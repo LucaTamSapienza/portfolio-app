@@ -28,11 +28,20 @@ class Road:
 
 class Plan:
     def __init__(s, name):
-        s.d = json.loads((ROOT / f"src/world/layouts/{name}.json").read_text()); s.name = name; s.roads = {r["id"]: Road(r) for r in s.d["roads"]}; s.lines = {r["id"]: r.get("lines") for r in s.d["roads"]}
+        s.d = json.loads((ROOT / f"src/world/layouts/{name}.json").read_text()); s.name = name; [b.setdefault("id", f"b{i}") for i, b in enumerate(s.d["buildings"])]; s.roads = {r["id"]: Road(r) for r in s.d["roads"]}; s.lines = {r["id"]: r.get("lines") for r in s.d["roads"]}
         h = s.d["height"]; s.h = np.array(h["data"], float).reshape(h["nz"], h["nx"]); s.h0 = h; s.sky = s.d["sky"]
+        from .portal import Bore
+        s.bores = [Bore(k, p) for k, p in s.d["portals"].items()]; s.holes = unary_union([b.hole for b in s.bores]); s.banks = unary_union([b.zone for b in s.bores])
         s.areas = {}
         for a in s.d["areas"]: s.areas.setdefault(a["surface"], []).append(Polygon(a["outer"], a["holes"]).buffer(0))
         s.areas = {k: unary_union(v) for k, v in s.areas.items()}
+    def clip_walls(s):
+        """Walls stop where the bank of a tunnel begins."""
+        from shapely.geometry import LineString
+        for w in s.d["walls"]:
+            g = LineString(w["pts"]).difference(s.banks)
+            for l in getattr(g, "geoms", [g]):
+                if l.length > .8: yield {**w, "pts": [list(p) for p in l.coords]}
     def y(s, x, z):
         """Same bilinear reading as Ground.terrain in the game."""
         h = s.h0; u = np.clip((np.asarray(x, float) - h["x0"]) / h["step"], 0, h["nx"] - 1.001); v = np.clip((np.asarray(z, float) - h["z0"]) / h["step"], 0, h["nz"] - 1.001); i, j = u.astype(int), v.astype(int); f, g = u - i, v - j; H = s.h

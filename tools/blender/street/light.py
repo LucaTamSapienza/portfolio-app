@@ -2,10 +2,12 @@
 import json, sys
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, label
 sys.path.insert(0, str(Path(__file__).parent)); from sheets import write_hdr
 D = Path(sys.argv[1]); passes = [D / f"{k}.npy" for k in ("sky", "sun", "lamps")]; A = [np.load(p).astype("f4") for p in passes if p.exists()]
 a = sum(x[..., :3] for x in A); ok = A[0][..., 3] > 0
+# texels cut by the edge of a window were half measured inside the wall, in the dark: they take the light of the wall next to them
+lab, k = label(~ok); size = np.bincount(lab.ravel()); hole = (lab > 0) & (size[lab] < 6000) & (lab != np.argmax(np.r_[0, size[1:]])); near = binary_dilation(hole, np.ones((3, 3))) & ok; good = ok & ~near; i = distance_transform_edt(~good, return_distances=False, return_indices=True); a = np.where((near & (a.sum(2) < .8 * a[i[0], i[1]].sum(2)))[..., None], a[i[0], i[1]], a)
 def nlm(img, ok, r=2, sig=.35):
     """Small bilateral in log space over valid texels only: takes the grain, leaves the edges of the light."""
     L = np.log(np.maximum(img, 1e-4)); acc, wt = np.zeros_like(L), np.zeros(L.shape[:2] + (1,), "f4"); g = np.where(ok[..., None], gaussian_filter(np.where(ok[..., None], L, 0), (1, 1, 0)) / np.maximum(gaussian_filter(ok.astype("f4"), 1), 1e-3)[..., None], 0)

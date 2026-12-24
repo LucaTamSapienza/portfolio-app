@@ -37,35 +37,123 @@ def glass(p, w, h, d, cw=.055, bars=0, frame=col("#e9e4d8"), own=0, two=True):
     if two: p.box((0, h / 2, z + .008), (.07, h - 2 * cw, .06), **T)
     for k in range(bars): p.box((0, h * (k + 1) / (bars + 1), z), (w - 2 * cw, .028, .045), **T)
     p.quad((-w / 2 + cw, cw, z + .004), X, Y, w - 2 * cw, h - 2 * cw, mat="glass", rough=.06, uv0=(0, 0))
-def leaf(p, x0, w, h, z, angle, side, slats=True):
+def leaf(p, x0, w, h, z, angle, side, pitch=.052):
     """One shutter leaf hinged at x0. side +1 opens to the right."""
     a = angle * side; U, W = v3(np.cos(a), 0, -np.sin(a)) * -side, None; W = np.cross(U, Y) if side < 0 else -np.cross(U, Y); U2 = U if side < 0 else -U; O = v3(x0, 0, z); rot = (U2, Y, W)
     at = lambda u, y, o=0: O + U * u + Y * y + W * o; f, t = .07, .036
     for u in (f / 2, w - f / 2): p.box(at(u, h / 2), (f, h, t), rough=.55, rot=rot, faces="lrfb")
     for y in (f / 2, h * .46, h - f / 2): p.box(at(w / 2, y), (w - 2 * f, f, t), rough=.55, rot=rot, faces="udfb")
     for y0, y1 in ((f, h * .46 - f / 2), (h * .46 + f / 2, h - f)):
-        n = int((y1 - y0) / .052)
+        n = int((y1 - y0) / pitch); s = pitch / .052
         for k in range(n):
-            y = y0 + (k + .5) * (y1 - y0) / n; a0, a1 = at(f if side < 0 else w - f, y - .024, .014), at(f if side < 0 else w - f, y + .024, -.014)
-            p.quad(a0, U2, a1 - a0, w - 2 * f, np.linalg.norm(a1 - a0), rough=.55, grime=.5); p.quad(at(w - f if side < 0 else f, y - .024, -.014), -U2, unit(Y * .048 + W * .028), w - 2 * f, .056, rough=.55, grime=.8)
+            y = y0 + (k + .5) * (y1 - y0) / n; a0, a1 = at(f if side < 0 else w - f, y - .024 * s, .014), at(f if side < 0 else w - f, y + .024 * s, -.014)
+            p.quad(a0, U2, a1 - a0, w - 2 * f, np.linalg.norm(a1 - a0), rough=.55, grime=.5); s == 1 and p.quad(at(w - f if side < 0 else f, y - .024, -.014), -U2, unit(Y * .048 + W * .028), w - 2 * f, .056, rough=.55, grime=.8)
 def window(w, h, state, d=.2):
     def b(p):
-        kind, _, v = state.partition(":")
+        kind, _, v = state.partition(":"); far = kind.endswith("~"); kind = kind.rstrip("~"); pitch = .13 if far else .052
         if kind == "shut": glass(p, w, h, d)
         elif kind == "roll":     # tapparella: v is how far down it is
             glass(p, w, h, d, own=0); v = float(v); n = int(h * v / .045)
             for k in range(n): p.quad((-w / 2 + .01, h - (k + 1) * .045, -d + .10), X, v3(0, .045, .012 if k % 1 == 0 else 0), w - .02, .044, rough=.5, grime=.25 + .3 * (k % 2)); 
             if n: p.box((0, h - n * .045 - .02, -d + .105), (w - .02, .04, .02), rough=.5)
+        elif kind == "grid":     # iron frame in tall panes
+            glass(p, w, h, d, cw=.045, bars=max(1, int(h / .75)), frame=(1, 1, 1, .5), own=1, two=False)
+            for x in (-w / 6, w / 6): p.box((x, h / 2, -d + .035), (.045, h, .06), rough=.45)
+            p.box((0, h * .68, -d + .04), (w, .09, .08), rough=.45); v = float(v or 0); n = int(h * v / .055)
+            for k in range(n): p.quad((-w / 2 + .02, h - (k + 1) * .055, -d + .085), X, v3(0, .055, .014), w - .04, .054, tint=col("#a89a7c"), own=0, rough=.55, grime=.3 + .25 * (k % 2))
+            if n: p.box((0, h - n * .055 - .02, -d + .09), (w - .04, .05, .02), tint=col("#a89a7c"), own=0, rough=.55)
         else: glass(p, w, h, d)
         if kind == "shut":
-            l, r = (float(q) for q in v.split(",")); hw = w / 2 + .005; leaf(p, -hw, hw - .004, h - .02, .02, l, -1); leaf(p, hw, hw - .004, h - .02, .02, r, 1)
+            l, r = (float(q) for q in v.split(",")); hw = w / 2 + .005; leaf(p, -hw, hw - .004, h - .02, .02, l, -1, pitch); leaf(p, hw, hw - .004, h - .02, .02, r, 1, pitch)
             for sx in (-1, 1): p.box((sx * (hw + .02), h * .2, .02), (.05, .03, .03), tint=col("#3a3834"), own=0); p.box((sx * (hw + .02), h * .8, .02), (.05, .03, .03), tint=col("#3a3834"), own=0)
         if kind == "bars":
             for x in np.arange(-w / 2 + .06, w / 2 - .03, .115): p.box((x, h / 2, -.05), (.014, h, .014), rough=.6, metal=.0, faces="lrf")
             for y in (h * .12, h * .5, h * .88): p.box((0, y, -.045), (w, .03, .008), rough=.6)
     return b
+def surround(w, h, kind):
+    """Stucco and stone around an opening. The instance colour is the colour of the stone."""
+    def b(p):
+        t, z = .17, .025; T = dict(rough=.85, grime=.55, mat="stone")
+        if kind == "thin":
+            for x in (-1, 1): p.box((x * (w / 2 + .05), h / 2, z), (.1, h + .2, .09), faces="lrfu", **T)
+            for y in (-.05, h + .05): p.box((0, y, z), (w, .1, .09), faces="udf", **T)
+            return
+        if kind in ("portal", "shop"): t = .30 if kind == "portal" else .22
+        for x in (-1, 1):
+            p.box((x * (w / 2 + t / 2), h / 2, z), (t, h, .07), faces="lrf", **T); p.box((x * (w / 2 + t * .72), h / 2, z + .02), (t * .3, h, .07), faces="lrf", **T)
+            if kind == "portal": p.box((x * (w / 2 + t / 2), .3, z + .03), (t + .06, .6, .12), faces="lrfu", **T); p.box((x * (w / 2 + t / 2), h - .02, z + .03), (t + .08, .14, .14), faces="lrfud", **T)
+        p.box((0, h + t / 2, z), (w + 2 * t, t, .07), faces="lrfud", **T); p.box((0, h + t * .72, z + .02), (w + 2 * t, t * .3, .07), faces="lrfud", **T)
+        if kind in ("flat", "hood", "ped"): p.box((0, -.05, .06), (w + .5, .09, .2), faces="lrfud", **T); [p.box((x * (w / 2 + .05), -.17, .04), (.12, .16, .1), faces="lrfd", **T) for x in (-1, 1)]
+        if kind == "flat": p.box((0, h + t + .035, .06), (w + 2 * t + .1, .07, .16), faces="lrfud", **T); return
+        if kind in ("hood", "ped", "portal", "shop"):
+            y = h + t + (.16 if kind != "shop" else .03); W = w + 2 * t + .16; p.box((0, y - .08, .02), (w + 2 * t, .16, .05), faces="f", **T); p.box((0, y + .03, .09), (W - .06, .06, .22), faces="lrfud", **T); p.box((0, y + .09, .12), (W, .07, .28), faces="lrfud", **T)
+            if kind != "shop": [p.box((x * (w / 2 + t / 2), y - .12, .08), (.13, .26, .16), faces="lrfd", **T) for x in (-1, 1)]
+            if kind == "ped":
+                a = np.arctan2(.42, W / 2); L = np.hypot(.42, W / 2)
+                for x in (-1, 1): U = v3(np.cos(a), -x * np.sin(a), 0); V = v3(x * np.sin(a), np.cos(a), 0); p.box((x * W / 4, y + .12 + .21, .12), (L + .03, .09, .28), faces="lrfud", rot=(U, V, Z), **T)
+                p.b.add(p.n, "stone", [v3(-W / 2 + .1, y + .12, .04), v3(W / 2 - .1, y + .12, .04), v3(0, y + .5, .04)], Z, [(0, 1, 2)], (0, 0), (.9, .9, .9, .5), (.85, 0, 1, .6))
+    return b
+def lantern():
+    """The iron arm and glass box that light the narrow streets, five metres up on the wall."""
+    def b(p):
+        T = dict(tint=col("#23221f"), own=0, rough=.6, grime=.3); a = np.linspace(0, 1, 7); p.tube(np.stack([0 * a, .25 + .28 * np.sin(a * 1.57), a * .72], 1), .016, 5, **T); p.tube([(0, -.05, .02), (0, .20, .34), (0, .46, .60)], .011, 4, **T); p.box((0, .15, .015), (.09, .5, .03), **T)
+        p.lathe([(.19, .30), (.20, .33), (.10, .43), (.03, .50), (.0, .52)], 6, c=(0, 0, .72), **T); p.lathe([(.0, -.13), (.05, -.12), (.10, -.08), (.11, -.06)], 6, c=(0, 0, .72), **T)
+        for k in range(6):
+            t0, t1 = k * np.pi / 3, (k + 1) * np.pi / 3; A, B, C, D = (v3(np.cos(t) * r, y, .72 + np.sin(t) * r) for t, r, y in ((t0, .105, -.06), (t1, .105, -.06), (t1, .185, .30), (t0, .185, .30))); n = unit(np.cross(D - A, B - A)); p.b.add(p.n, "glass", [A, B, C, D], n, [(0, 2, 1), (0, 3, 2)], [(0, 1.3), (.1, 1.3), (.1, 1.6), (0, 1.6)], (1, 1, 1, .5), (.06, 0, 0, 0)); p.tube([A, D], .007, 4, **T)
+    return b
+def portone(w, h):
+    """The street door of a Roman block: two leaves of old wood, a glazed fanlight with iron bars, brass worn by hands."""
+    def b(p):
+        z = -.2; hd = h - .72; T = dict(rough=.91, grime=.55)
+        for sx in (-1, 1):
+            p.box((sx * w / 4, hd / 2, z), (w / 2 - .008, hd, .07), **T)
+            for y0, y1 in ((.10, .62), (.72, 1.62), (1.72, hd - .1)): p.box((sx * w / 4, (y0 + y1) / 2, z + .045), (w / 2 - .22, y1 - y0, .04), bevel=.016, **T); p.box((sx * w / 4, (y0 + y1) / 2, z + .07), (w / 2 - .40, y1 - y0 - .18, .03), bevel=.012, **T)
+            p.lathe([(0, 0), (.035, .0), (.045, .02), (.02, .04), (0, .045)], 12, c=(sx * .13, 1.12, z + .10), tint=col("#a8843f"), rough=.28, metal=1, own=0); a = np.linspace(0, 2 * np.pi, 13); p.tube(np.stack([sx * .13 + np.cos(a) * .05, 1.05 + np.sin(a) * .05, 0 * a + z + .115], 1), .009, 5, tint=col("#a8843f"), rough=.28, metal=1, own=0)
+        p.box((0, hd / 2, z + .045), (.07, hd, .05), **T); p.box((0, hd + .05, z + .02), (w, .12, .12), **T); p.quad((-w / 2, hd + .1, z - .01), X, Y, w, h - hd - .1, mat="glass", rough=.06)
+        for x in np.arange(-w / 2 + .12, w / 2, .16): p.box((x, hd + .1 + (h - hd - .1) / 2, z + .04), (.018, h - hd - .1, .018), tint=col("#2d2c2a"), own=0, faces="lrf")
+        p.box((0, h - .02, z + .03), (w, .05, .08), **T)
+    return b
+def shop(w, h, state):
+    """A shop on the street: roller shutter down, half way, or the window behind it."""
+    def b(p):
+        z = -.26; y0 = {"shut": 0, "half": h * .52, "open": h - .42}[state]; r = .078; n = int((h - .34 - y0) / r); Q, Nn, F = [], [], []
+        for k in range(n + 1):
+            y = h - .34 - k * r
+            for q in range(4): a = q / 4; Q += [v3(-w / 2 + .03, y - a * r, z + .016 * np.sin(a * 2 * np.pi)), v3(w / 2 - .03, y - a * r, z + .016 * np.sin(a * 2 * np.pi))]; m = unit(v3(0, .016 * 2 * np.pi / r * np.cos(a * 2 * np.pi), 1)); Nn += [m, m]
+        m = (4 * n + 1) * 2; F = [t for i in range(4 * n) for t in ((2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1))]
+        if n > 0: p.b.add(p.n, "prop", Q[:m], Nn[:m], F, [(q[0], q[1]) for q in Q[:m]], (1, 1, 1, .5), (.5, .35, 1, .75)); p.box((0, y0 + .04, z + .01), (w - .06, .09, .05), rough=.5, metal=.3, grime=.8, faces="fdu")
+        for x in (-1, 1): p.box((x * (w / 2 - .02), h / 2, z + .02), (.05, h, .07), rough=.5, metal=.3, faces="lrf")
+        p.box((0, h - .18, z + .04), (w, .36, .1), rough=.6, tint=(.6, .6, .6), faces="fd")
+        if state != "shut":
+            zz = z - .06; F2 = dict(tint=col("#4a4238"), own=0, rough=.45); p.quad((-w / 2, .55, zz), X, Y, w, h - .9, mat="glass", rough=.05); p.box((-w * .22, .27, zz + .02), (w * .56, .54, .06), **F2)
+            for x in (-w / 2 + .04, w * .06, w * .5 - .04, w * .06 + .04): p.box((x, h / 2 - .1, zz + .02), (.07, h - .3, .07), **F2)
+            p.quad((w * .06, .02, zz), X, Y, w * .44, .6, mat="glass", rough=.05); p.box((w * .28, 1.05, zz + .05), (.35, .04, .04), tint=col("#b9b5aa"), metal=1, rough=.3, own=0)
+    return b
+def cellar(p):
+    p.quad((-.35, 0, -.16), X, Y, .7, .36, tint=(.05, .05, .05, .5), rough=.95, own=0)
+    for x in np.arange(-.28, .33, .11): p.box((x, .18, -.04), (.016, .36, .016), faces="lrf", grime=.9)
+    p.box((0, .18, -.035), (.7, .02, .01), faces="fud", grime=.9)
+def modillion(p): p.box((0, -.05, .22), (.17, .16, .42), rough=.85, grime=.6, faces="lrfd", mat="stone"); p.box((0, .05, .27), (.22, .05, .5), rough=.85, grime=.6, faces="lrfd", mat="stone")
+def bracket(p): p.box((0, -.07, .30), (.15, .14, .6), rough=.85, grime=.7, faces="lrfd", mat="stone"); p.box((0, -.21, .17), (.13, .16, .34), rough=.85, grime=.7, faces="lrfd", mat="stone"); p.box((0, -.34, .08), (.11, .12, .16), rough=.85, grime=.7, faces="lrfd", mat="stone")
+def awning(p):
+    w, d, dr = 3.1, 1.75, .95; n = 9; P, N, F, uv = [], [], [], []
+    for i in range(n):
+        x = -w / 2 + w * i / (n - 1)
+        for y, z in ((0, .05), (-dr * .55 - .025 * np.sin(i * 1.7), d * .55), (-dr, d), (-dr - .2 - .02 * (i % 2), d + .01)): P.append(v3(x, y, z)); N.append(unit(v3(0, d, dr)) if z < d else Z); uv.append((x, z))
+        if i: b = (i - 1) * 4; F += [t for q in range(3) for t in ((b + q, b + q + 1, b + q + 5), (b + q, b + q + 5, b + q + 4))]
+    for sg in (1, -1): p.b.add(p.n, "prop", P, [m * sg for m in N], F if sg > 0 else [f[::-1] for f in F], uv, (1, 1, 1, .5), (.95, 0, 1, .55))
+    for x in (-w / 2, w / 2): p.tube([(x, -.5, .04), (x, -dr, d)], .012, 4, tint=col("#c9c6bd"), own=0); 
+    p.tube([(-w / 2, -dr, d), (w / 2, -dr, d)], .02, 5, tint=col("#c9c6bd"), own=0); p.box((0, .03, .06), (w + .05, .12, .12), tint=col("#c9c6bd"), own=0, faces="lrfud")
+def sheet(p):
+    """A metre of the fence round a building site: ribbed steel, painted once."""
+    Q, N = [], []; prof = [(0, 0), (.05, 0), (.075, .03), (.125, .03), (.15, 0), (.2, 0)]
+    for k in range(5):
+        for x, z in prof[:-1] if k < 4 else prof: Q += [v3(k * .2 + x - .5, 0, z), v3(k * .2 + x - .5, 1, z)]
+    for i in range(len(Q) // 2): a, b = Q[max(0, 2 * i - 2)], Q[min(len(Q) - 2, 2 * i + 2)]; t = unit(b - a); m = v3(-t[2], 0, t[0]); N += [m, m]
+    F = [t for i in range(len(Q) // 2 - 1) for t in ((2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1))]
+    for sg in (1, -1): p.b.add(p.n, "prop", Q, [m * sg for m in N], F if sg > 0 else [f[::-1] for f in F], [(q[0], q[1] * 2.4) for q in Q], (1, 1, 1, .5), (.55, .15, 1, .8))
 def sill(w):
-    return lambda p: p.box((0, -.02, .0), (w + .16, .045, .24), rough=.75, bevel=.008, faces="udlrf", grime=.6, tint=(1, 1, 1))
+    return lambda p: p.box((0, -.02, .0), (w + .16, .045, .24), rough=.75, bevel=.008, faces="udlrf", grime=.6, tint=(1, 1, 1), mat="stone")
 def door(w, h, style, d=.2):
     def b(p):
         z = -d + .04
@@ -104,6 +192,25 @@ def rail(w, h, step=.115, top=.03):
         for x in np.arange(step / 2, w, step): p.box((x, h / 2, 0), (.013, h, .013), rough=.55, faces="lrfb")
         p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, faces="lrfbu")
     return b
+def bag(p):
+    rng = np.random.default_rng(3); n, m = 9, 6; P, N, F = [], [], []
+    for j in range(m):
+        for i in range(n): a, t = 2 * np.pi * i / n, j / (m - 1); r = (.02 + .17 * np.sin(np.pi * min(1, t * 1.15) ** .8)) * rng.uniform(.75, 1.2); q = v3(np.cos(a) * r, t * .24 + rng.normal(0, .008), np.sin(a) * r); P.append(q); N.append(unit(v3(np.cos(a), .5 * (t * 2 - 1) + rng.normal(0, .3), np.sin(a))))
+        if j: F += [t for i in range(n) for t in (((j - 1) * n + i, j * n + i, j * n + (i + 1) % n), ((j - 1) * n + i, j * n + (i + 1) % n, (j - 1) * n + (i + 1) % n))]
+    p.b.add(p.n, "prop", P, N, F, (0, 0), (1, 1, 1, .5), (.4, 0, 1, .4))
+def tyre(p):
+    a = np.linspace(0, 2 * np.pi, 11); p.lathe([(.235 + .065 * np.cos(t), .09 + .085 * np.sin(t)) for t in a[::-1]], 18, tint=col("#262523"), rough=.85, own=0, grime=.8)
+def crate(p):
+    for k in range(3):
+        for sg in (-1, 1): p.box((0, .05 + k * .1, sg * .17), (.5, .07, .012), tint=col("#8b6d45"), own=0, rough=.9, faces="fbud"); p.box((sg * .25, .05 + k * .1, 0), (.012, .07, .34), tint=col("#81643f"), own=0, rough=.9, faces="lrud")
+    p.box((0, .01, 0), (.5, .015, .34), tint=col("#75593a"), own=0, rough=.9, faces="ud")
+def bottle(p):
+    p.tube([(-.12, .036, 0), (.06, .036, 0)], .035, 8, tint=col("#5f7f62"), own=0, rough=.15); p.tube([(.06, .036, 0), (.15, .036, 0)], .014, 6, tint=col("#5f7f62"), own=0, rough=.15)
+def flagpole(p):
+    p.tube([(0, 0, 0), (0, .9, 1.5)], .022, 6, tint=col("#b9b5a8"), own=0, rough=.4); n = 7; Q, N = [], []
+    for i in range(n): t = i / (n - 1); x = .05 * np.sin(t * 9); [(Q.append(v3(x * (1 - k * .3) + .04 * k * np.sin(t * 5), .9 - (1 - t) * .55 - k * .72, 1.5 - (1 - t) * .9)), N.append(unit(v3(1, 0, -np.cos(t * 9) * .5)))) for k in (0, 1)]
+    F = [t for i in range(n - 1) for t in ((2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2))]
+    for sg in (1, -1): p.b.add(p.n, "prop", Q, [m * sg for m in N], F if sg > 0 else [f[::-1] for f in F], (0, 0), (1, 1, 1, .5), (.95, 0, 1, .3))
 def netpost(h):
     def b(p):
         p.tube([(0, -.1, 0), (0, h + .05, 0)], .024, 7, rough=.55, grime=.6); p.lathe([(.026, h + .05), (.02, h + .065), (0, h + .07)], 7, rough=.5)
@@ -137,10 +244,10 @@ def dish(p):
         for i in range(n): a, b2 = j * n + i, j * n + (i + 1) % n; F += [(a, a + n, b2 + n), (a, b2 + n, b2), (a, b2 + n, a + n), (a, b2, b2 + n)]
     p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), col("#cfccc4"), (.5, 0, 0, .7)); p.tube([(0, .1, 0), (0, .4, .1), c - ax * .02], .02, 5, tint=col("#777672"), own=0); p.tube([c - v * .36 + ax * .05, c + ax * .42], .009, 4, tint=col("#777672"), own=0); p.box(c + ax * .44, (.05, .05, .1), tint=col("#b9b6ac"), own=0, faces="udlrfb")
 def chimney(p):
-    p.box((0, .55, 0), (.45, 1.1, .45), rough=.9, faces="lrfb", bevel=.015); p.box((0, 1.13, 0), (.56, .06, .56), tint=col("#a49c8c"), rough=.9, own=0, faces="udlrfb", bevel=.01)
+    p.box((0, .55, 0), (.45, 1.1, .45), rough=.9, faces="lrfb", bevel=.015, mat="stone"); p.box((0, 1.13, 0), (.56, .06, .56), tint=col("#a49c8c"), rough=.9, own=0, faces="udlrfb", bevel=.01, mat="stone")
     for x in (-.17, .17):
-        for z in (-.17, .17): p.box((x, 1.24, z), (.09, .17, .09), tint=col("#a4624a"), own=0, rough=.9, faces="lrfb")
-    p.box((0, 1.36, 0), (.6, .06, .6), tint=col("#a4624a"), own=0, rough=.9, faces="udlrfb", bevel=.01)
+        for z in (-.17, .17): p.box((x, 1.24, z), (.09, .17, .09), tint=col("#a4624a"), own=0, rough=.9, faces="lrfb", mat="stone")
+    p.box((0, 1.36, 0), (.6, .06, .6), tint=col("#a4624a"), own=0, rough=.9, faces="udlrfb", bevel=.01, mat="stone")
 def meter(p):
     p.box((0, .3, .0), (.42, .6, .05), tint=col("#b9b7ae"), rough=.5, own=0, bevel=.006, grime=.7); p.box((.15, .3, .03), (.02, .05, .015), tint=col("#33322f"), own=0); p.box((0, .42, .027), (.12, .05, .004), tint=col("#d9d5c6"), own=0)
 def letterbox(p): p.box((0, .17, .05), (.24, .34, .1), rough=.45, bevel=.01, metal=0); p.box((0, .28, .103), (.17, .025, .006), tint=col("#1d1c1a"), own=0)
@@ -150,7 +257,7 @@ def buzzer(p):
 def lamp(p):
     p.box((0, .06, .02), (.09, .14, .04), tint=col("#2f2d2a"), own=0, rough=.5); p.tube([(0, .1, .03), (0, .22, .1), (0, .22, .2)], .012, 5, tint=col("#2f2d2a"), own=0); p.lathe([(.0, .1), (.055, .1), (.07, .16), (.05, .22), (0, .235)], 10, c=(0, -.03, .2), tint=col("#e9dfc4"), rough=.2, own=0); p.lathe([(.12, .19), (.05, .235), (0, .245)], 10, c=(0, -.03, .2), tint=col("#2f2d2a"), own=0)
 def pot(p):
-    p.lathe([(.0, .0), (.11, .0), (.155, .24), (.175, .24), (.18, .29), (.155, .29), (.15, .25), (0, .25)], 14, tint=col("#a65f42"), rough=.9, own=0, grime=.7)
+    p.lathe([(.0, .0), (.11, .0), (.155, .24), (.175, .24), (.18, .29), (.155, .29), (.15, .25), (0, .25)], 9, tint=col("#a65f42"), rough=.9, own=0, grime=.7)
 def tank(p):
     p.lathe([(0, 0), (.45, 0), (.46, .05), (.46, .95), (.42, 1.0), (0, 1.06)], 18, tint=col("#9fa09a"), rough=.4, metal=.6, own=0)
     for y in (.3, .6): p.lathe([(.462, y - .015), (.475, y), (.462, y + .015)], 18, tint=col("#9fa09a"), rough=.4, metal=.6, own=0)

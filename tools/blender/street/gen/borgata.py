@@ -35,7 +35,7 @@ def house(S, b):
         def put(u, y, wd, hg, name, build, depth=.2, color="#ffffff"): holes.append((u - wd / 2, u + wd / 2, y, y + hg, depth)); parts.place(name, build, at(u, y), yaw, 1, color, rng.random())
         def win(u, f, wd=ww, hg=wh, sy=1.1 if school else .98):
             y = fl + f * H + sy
-            if roll: v = rng.choice([0., .25, .4, .6, 1.], p=[.2, .25, .2, .15, .2]); put(u, y, wd, hg, f"win_{wd}_{hg}_r{v}", K.window(wd, hg, f"roll:{v}"), color=shutter)
+            if roll: v = rng.choice([0., .25, .4, .6, 1.], p=[.2, .25, .2, .15, .2] if not school else [.12, .2, .34, .24, .1]); (school and parts.place(f"sur_s{wd}", K.surround(wd, hg, "thin"), at(u, y), yaw, 1, "#cfc6b4")); put(u, y, wd, hg, f"win_{wd}_{hg}_r{v}", K.window(wd, hg, f"roll:{v}"), color=shutter)
             elif f == 0 and rng.random() < .55: put(u, y, wd, hg, f"win_{wd}_{hg}_bars", K.window(wd, hg, "bars"), color=iron)
             else: v = [("0", "0"), ("2.95", "2.95"), ("2.7", "3.0"), ("0", "2.9"), ("0.35", "0.2"), ("1.9", "2.6")][rng.choice(6, p=[.26, .30, .16, .08, .12, .08])]; put(u, y, wd, hg, f"win_{wd}_{hg}_s{v[0]}_{v[1]}", K.window(wd, hg, f"shut:{v[0]},{v[1]}"), color=shutter)
             parts.place(f"sill_{wd}", K.sill(wd), at(u, y), yaw, 1, STONE, rng.random())
@@ -46,7 +46,7 @@ def house(S, b):
         for f in range(n):
             for j, u in enumerate(us):
                 if u - ww / 2 < .35 or u + ww / 2 > w - .35: continue
-                if school and front and f == 0 and j == di: put(u, fl, 2.0, 2.75, "door_school", K.door(2.0, 2.75, "glass"), .3, "#4f5b50"); bag.box(ch, "sill", at(u, fl + 2.95, .5), U, UP, N, (3.2, .16, 1.1), bevel=.012, tint=(*hexrgb(STONE), .6), dens=6); continue
+                if school and front and f == 0 and j == di: put(u, fl, 2.0, 2.75, "door_school", K.door(2.0, 2.75, "glass"), .3, "#4f5b50"); parts.place("door_frame_s", K.surround(2.0, 2.75, "flat"), at(u, fl), yaw, 1, STONE); bag.box(ch, "cement", at(u, fl + 3.2, 1.2), U, UP, N, (5.2, .2, 2.5), bevel=.015, tint=(.70, .67, .61, .7), mask=(.7, 0, 1, 0), dens=7); [bag.box(ch, "cement", at(u + q, fl + 1.5, 2.2), U, UP, N, (.26, 3.3, .26), bevel=.015, tint=(.70, .67, .61, .7), mask=(.2, .3, .2, 0), dens=7, faces="flrb") for q in (-2.3, 2.3)]; bag.box(ch, "sill", at(u, fl - .28, 1.4), U, UP, N, (5.4, .5, 2.8), bevel=.015, tint=(*hexrgb("#b7ae9d"), .8), mask=(0, .4, 0, 0), dens=7); [parts.place("flagpole", K.flagpole, at(u + q, fl + 3.9, .1), yaw, 1, c_) for q, c_ in ((-1.0, "#2f7a4a"), (1.0, "#2b4a9a"))]; continue
                 if front and f == 0 and j == di: put(u, fl, 1.05, 2.3, f"door_{'g' if rng.random() < .4 else 'w'}", K.door(1.05, 2.3, "wood" if rng.random() < .6 else "glass"), .22, doorcol); parts.place("lamp", K.lamp, at(u + .85, fl + 2.15), yaw); continue
                 if stairs and f == 0 and j > di: continue
                 if front and f > 0 and n > 1 and j == di and not stairs and not school: put(u, fl + f * H + .02, 1.05, 2.3, f"french_{'r' if roll else 's'}", K.window(1.05, 2.3, "roll:0.35" if roll else "shut:2.9,2.95"), .2, shutter); balc = (u, f); balcony(S, ch, at, U, N, yaw, u, fl + f * H, rng.uniform(2.2, 3.4), rng, iron, tint); continue
@@ -76,7 +76,10 @@ def house(S, b):
             x = x1
         for h in holes:      # under doors the skirting carries on
             if h[2] < fl + dado and h[2] - y0 > .1: bag.quad(ch, "cement", at(h[0] - .03, y0, .012), U, UP, h[1] - h[0] + .06, h[2] - y0, tint=(*dcol, age), dens=6)
-        if band and n > 1: bag.sweep(ch, "sill", [at(-.05, fl + H - .06), at(w + .05, fl + H - .06)], [(0, 0), (.05, .02), (.06, .1), (0, .12)], side=N, tint=(*tint, .6), dens=4)
+        if school:
+            for f in range(1, n + 1): bag.sweep(ch, "sill", [at(-.03, fl + f * H - .12), at(w + .03, fl + f * H - .12)], [(0, 0), (.06, .02), (.07, .2), (0, .22)] if f < n else [(0, -.1), (.1, 0), (.42, .06), (.45, .24), (0, .28)], side=N, tint=(*hexrgb("#bfb6a3"), .7), mask=(.4, 0, .4, 0), dens=5)
+            for x in us[:-1]: bag.box(ch, "sill", at(x + (us[1] - us[0]) / 2, fl + dado + (n * H - dado) / 2, .03), U, UP, N, (.42, n * H - dado, .09), bevel=.01, tint=(*np.clip(np.array(tint) * 1.12, 0, .9), .6), mask=(.3, 0, .2, 0), dens=4, faces="flr") if len(us) > 1 and not (front and abs(x + (us[1] - us[0]) / 2 - us[di]) < 2.7) else None
+        if band and n > 1 and not school: bag.sweep(ch, "sill", [at(-.05, fl + H - .06), at(w + .05, fl + H - .06)], [(0, 0), (.05, .02), (.06, .1), (0, .12)], side=N, tint=(*tint, .6), dens=4)
         # steps where the door is higher than the street
         for h in holes:
             if h[2] > fl + .05 or h[1] - h[0] > 2: continue

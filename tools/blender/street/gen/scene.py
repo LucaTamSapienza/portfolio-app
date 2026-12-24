@@ -1,6 +1,6 @@
 """Builds one place from its plan and writes what the bake and the packer need.
    uv run ... python -m gen.scene <place> --out DIR [--clip x0,z0,x1,z1] [--texels N] [--width W]"""
-import argparse, json, sys, time
+import argparse, json, re, sys, time
 from pathlib import Path
 import numpy as np
 from shapely import contains_xy
@@ -9,27 +9,41 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import borgata, far, walls, parts as K, green
+from . import borgata, far, palazzo, walls, works, portal, parts as K, green
 
 class Scene:
     def __init__(s, name, clip=None):
-        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s)
+        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.night = name in ("minerva", "colosseo"); s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
+    def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
-    def chunk(s, pts, size=48): c = np.mean(np.asarray(pts, float), 0); return f"b{int(c[0] // size)}_{int(c[1] // size)}"
+    def chunk(s, pts, size=48): size = 48; c = np.mean(np.asarray(pts, float), 0); return f"b{int(c[0] // size)}_{int(c[1] // size)}"
     def green(s, *a): s.G.tuft(*a)
-    def decal(s, cell, c, U, V, w, h, dens=5):
+    def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
-        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; uv = [((cell % 4 + x) / 4, (cell // 4 + 1 - y) / 2) for x, y in ((.004, .004), (.996, .004), (.996, .996), (.004, .996))]
+        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / 4) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
         s.bag.add(s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
     def lay(s, cell, x, z, yaw, w, h, lift=.006):
         """The same on the ground, following its slope."""
         y = lambda a, b: float(s.plan.y(a, b)); e = .3; n = unit(v3(-(y(x + e, z) - y(x - e, z)) / (2 * e), 1, -(y(x, z + e) - y(x, z - e)) / (2 * e))); f = v3(np.sin(yaw), 0, np.cos(yaw)); U = unit(np.cross(f, n)); s.decal(cell, v3(x, y(x, z) + lift, z), U, unit(np.cross(n, U)), w, h)
+    def sign(s, o, k, u, y, w, h, out): s.decal(14 + k // 4, o.at(u, y, out), o.U, UP, w, h, part=((k % 4) / 4, (k % 4 + 1) / 4, 1))
+    def shop(s, o, u, y, w, h, state, rng, pharmacy=False):
+        """The board over a shop, what covers its shutter, an awning now and then."""
+        k = 0 if pharmacy else int(rng.integers(1, 8))
+        if state != "shut" or rng.random() < .6: bw = 2.2; bg = rng.choice(["#2f4a3c", "#5a2a24", "#2d3a4d", "#6b5a3a", "#d8d1bf"]) if not pharmacy else "#e4e0d6"; o.box(u, y + h + .47, .10, bw + .1, .56, .08, "sill", bg, .4, dens=6); s.sign(o, k, u, y + h + .47, bw, .55, .145)
+        if state == "shut" and rng.random() < .85: s.decal(int(rng.choice([8, 9, 10, 11])), o.at(u + rng.uniform(-.3, .3), y + rng.uniform(1.0, 1.5), -.235), o.U, UP, *(lambda q: (q, q * .8))(rng.uniform(1.3, 2.0)))
+        if state == "open" and rng.random() < .6: s.parts.place("awning", K.awning, o.at(u, y + h - .02, .08), o.yaw, (.8, 1, .75), rng.choice(["#3f6b4e", "#8a3b32", "#4a5d6b", "#b9a67c"]), rng.random())
+    def tags(s, o, fl, w, holes, rng, density):
+        """San Lorenzo writes on itself; elsewhere a word every now and then. Never over an opening."""
+        for _ in range(rng.poisson(w * .22 * density)):
+            t = rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .04, .04, .1, .08]); q = rng.uniform(.6, 1.5) if t < 12 else rng.uniform(.5, .75); hh = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .2, w - q / 2 - .2), fl + rng.uniform(1.0, 1.75)
+            if y + hh / 2 > fl + 3.4 or any(h[0] - .38 < u + q / 2 and u - q / 2 < h[1] + .38 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes): continue
+            s.decal(int(t), o.at(u, y, .008), unit(o.U + UP * rng.normal(0, .03)), UP, q, hh)
     def litter(s):
         rng = np.random.default_rng(31)
         for r in s.plan.roads.values():
             if r.surface not in ("asphalt", "sampietrini"): continue
             hw = r.width / 2
-            def ok(q): return s.near(q) and contains_xy(s.g.paved, *q)
+            def ok(q): return s.near(q) and contains_xy(s.g.paved, *q) and not s.plan.holes.buffer(1.2).contains(Point(*q))
             for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), .74, .74)
             for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.lay(3, *q, rng.uniform(0, 3), .24, .24)
             for d in np.arange(rng.uniform(5, 15), r.length, 31):
@@ -38,13 +52,26 @@ class Scene:
     def hedge(s, *a): s.G.hedge(*a)
     def over(s, *a): s.G.over(*a)
     def build(s):
-        s.g.roads(); s.g.kerbs(); s.g.land()
+        s.g.roads(); s.g.kerbs(); s.g.skirts(); s.g.land()
         for b in s.plan.d["buildings"]:
             if not s.near(np.mean(b["poly"], 0), 12): continue
             if b["style"] in ("borgata", "school"): borgata.house(s, b)
-        for i, w in enumerate(s.plan.d["walls"]):
+            elif b["style"] == "viaduct": works.viaduct(s, b)
+            else: getattr(palazzo, b["style"])(s, b)
+        for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); far.build(s); return s
+            else: works.wall(s, w, i)
+        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); far.build(s); s.home(); return s
+    def home(s):
+        """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
+        share = {"minerva": .22, "colosseo": .34}.get(s.plan.name)
+        if not share: return
+        rng = np.random.default_rng(77)
+        for n, v in s.parts.items.items():
+            if not re.match(r"(w_|wF_|wr_|wp_|wq_|win_|glass_por|door_por|door_uni|portone|shop_open)", n) or re.search(r"(_0_0~?|_r1\.0|_1\.0)$", n): continue
+            for i in range(len(v)):
+                public = n.startswith(("glass_por", "door_por", "door_uni", "shop_open"))
+                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * .8)).round(3).tolist()])
     def cables(s):
         rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
         def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)
@@ -77,6 +104,6 @@ def main():
         for k, (T, C, M) in enumerate(ims): r, c = divmod(k, cols); q = np.pad(np.dstack([T, C, M]), ((4, 4), (0, 0), (0, 0)), mode="edge"); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = (q * 255 + .5).astype("u1")
         Image.fromarray(sheet[..., 0]).resize((cols * 512, R * 112), Image.BOX).convert("RGB").save(out / "road.png"); Image.fromarray(sheet[..., [1, 1, 1, 2]]).save(out / "marks.png")
     tri = sum(m["tris"] for m in meshes if m["kind"] == "still"); per = {}; [per.__setitem__(m["chunk"], per.get(m["chunk"], 0) + m["tris"]) for m in meshes if m["kind"] == "part"]; it = sum(per[n] * len(v["yaw"]) for n, v in inst.items())
-    meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "clip": clip, "sky": S.plan.sky}
+    meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
     (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:8])
 if __name__ == "__main__": main()

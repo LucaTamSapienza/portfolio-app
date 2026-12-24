@@ -22,13 +22,13 @@ async function main() {
   if (Q.has("grey")) { const g = greybox(plan, ground, new Set(["ground", "buildings", "walls"])); asStatic(g); scene.add(g); }
   const [cx, cz, yaw, pitch, h] = (Q.get("cam") ?? "0.5,56,0,-0.02,1.6").split(",").map(Number); cam.position.set(cx, ground.height(cx, cz) + (h ?? 1.6), cz); cam.lookAt(cam.position.clone().add(new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)))); cam.updateMatrixWorld();
   const s = level.info.sun;
+  { const z = level.info.haze, t = s?.toward ?? [0, 1, 0], v = positionWorld.sub(cameraPosition).normalize(), g = clamp(dot(v, vec3(...t)), 0, 1).pow(6), density = num("haze", z.density); scene.fogNode = fog(mix(vec3(...z.away), vec3(...z.toward), s ? g : 0).mul(num("hazelight", 0.9)), float(1).sub(exp(positionView.length().mul(-density)))); }
+  if (Q.has("glow")) { const k = num("glow", 1); for (const [i, f] of level.info.anchors.office ?? []) if (k > 1 || f === 3) level.glow(i, 2.4, 1.7, 0.95); }
   if (s) {
     const sun = new DirectionalLight(); sun.color.setRGB(...s.color); sun.intensity = s.intensity; sun.position.set(...s.toward).multiplyScalar(100).add(cam.position); sun.target.position.copy(cam.position); sun.castShadow = true; scene.add(sun, sun.target);
     const sh = new SunShadow(sun, { far: 4096, near: 4096, moving: 512, nearSpan: 44, movingSpan: 8 }); (sun.shadow as any).shadowNode = sh; sh.attach(scene); sh.aim(new Vector3(...s.toward), cam.position, 260, 260); sh.follow(cam.position.clone().addScaledVector(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 12)); W.sh = sh;
-    // morning haze: thicker near the ground, gold towards the sun
-    const v = positionWorld.sub(cameraPosition).normalize(), g = clamp(dot(v, vec3(...s.toward)), 0, 1).pow(6), density = num("haze", 0.0014); scene.fogNode = fog(mix(vec3(0.62, 0.74, 0.92), vec3(2.6, 1.9, 1.15), g).mul(num("hazelight", 0.8)), float(1).sub(exp(positionView.length().mul(-density))));
   }
-  (stage.look.exposure as any).value = num("exp", 1.25); (stage.look.fade as any).value = 0; scene.matrixWorldAutoUpdate = true;
+  (stage.look.exposure as any).value = num("exp", level.info.exposure); (stage.look.fade as any).value = 0; scene.matrixWorldAutoUpdate = true;
   const frames = num("frames", 40); let n = 0, t0 = 0;
   stage.renderer.setAnimationLoop(() => { stage.render(); if (++n === 10) t0 = performance.now(); if (n === frames) { const i = stage.renderer.info.render as any; W.stats = { ms: +((performance.now() - t0) / (frames - 10)).toFixed(1), tris: i.triangles, calls: i.drawCalls ?? i.calls, tier: stage.tier.name, webgpu: stage.webgpu, size: stage.resolution }; W.done = true; } });
 }
