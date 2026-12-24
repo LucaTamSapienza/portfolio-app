@@ -1,5 +1,5 @@
 // The scooter's body: the modelled one when it is on disk, a few boxes until then. The physics only knows how to pose it.
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, Object3D, Quaternion, SpotLight, TorusGeometry, Vector3, type MeshPhysicalNodeMaterial } from "three/webgpu";
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, Object3D, Quaternion, TorusGeometry, Vector3, type MeshPhysicalNodeMaterial } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import * as TSL from "three/tsl";
 import { damp } from "../core/math.ts";
@@ -11,7 +11,13 @@ const mat = (c: number, r = 0.8) => new MeshStandardNodeMaterial({ color: c, rou
 const put = (p: Object3D, g: any, m: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 
 /** The scooter's moving parts, whatever model they come from. */
-export interface ScooterBody { root: Object3D; pose(b: Scooter, dt: number): void; /** Where the hands go, in the frame of the root. */ grip?(side: 1 | -1, out: Vector3): Vector3; night?(v: number): void; parked?(on: boolean): void }
+export interface ScooterBody {
+  root: Object3D; pose(b: Scooter, dt: number): void;
+  /** Bars straight, as they were modelled: hands learn their place from here. */
+  straight?(): void;
+  /** Where the headlight is and points (+z). */
+  lamp?: Object3D;
+}
 
 export function greyScooter(color: number): ScooterBody {
   const root = new Group(), body = mat(color, 0.4), dark = mat(0x1c1c1e), grey = mat(0x8a8a8a, 0.5), steer = new Group(), front = new Group(), rear = new Group();
@@ -25,9 +31,11 @@ export function greyScooter(color: number): ScooterBody {
   return { root, pose(b) { steer.rotation.set(0, b.steerAngle, 0); front.rotation.set(b.wheelF, 0, 0); rear.rotation.set(b.wheelR, 0, 0); } };
 }
 
+/** How far the side stand swings to touch the ground. */
+const STAND = 0;
 const RAKE = Math.cos((26.5 * Math.PI) / 180), SWING = 0.452, Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0);
-export function realScooter(gltf: GLTF, light: ActorLight, o: { beam?: boolean } = {}): ScooterBody {
-  const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone();
+export function realScooter(gltf: GLTF, light: ActorLight): ScooterBody {
+  const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), side = get("stand_side"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone(), qk = side?.quaternion.clone();
   // every lamp has its own switch
   const lamp = { tail: uniform(1), brake: uniform(0), head: uniform(1), dash: uniform(1) }, glow = (m: MeshPhysicalNodeMaterial, c: [number, number, number], u: any) => { (m as any).emissiveNode = vec3(...c).mul(u); };
   light.dress(root, (m, n) => {
@@ -36,17 +44,14 @@ export function realScooter(gltf: GLTF, light: ActorLight, o: { beam?: boolean }
     if (n === "light_head") glow(m, [30, 28, 22], lamp.head); if (n === "light_position") glow(m, [5, 5, 5], lamp.head); if (n === "emissive_dash") glow(m, [0.35, 0.5, 0.42], lamp.dash);
     if (/^glass/.test(n)) m.depthWrite = false;
   });
-  let beam: SpotLight | null = null; const hl = root.getObjectByName("socket_headlight");
-  if (o.beam && hl) { beam = new SpotLight(0xffe9c4, 0, 46, 0.52, 0.75, 1.55); beam.position.set(0, 0, 0.06); beam.target.position.set(0, -1.15, 9); hl.add(beam, beam.target); }
-  const v = new Vector3(); let brake = 0;
+  let brake = 0;
   return {
-    root,
+    root, lamp: root.getObjectByName("socket_headlight"),
+    straight() { steer.quaternion.copy(qs); front.position.copy(pf); root.updateMatrixWorld(true); },
     pose(b, dt) {
       steer.quaternion.copy(qs).multiply(q.setFromAxisAngle(Y, b.steerAngle)); front.position.copy(pf); front.position.y += b.fork / RAKE; front.quaternion.copy(qf).multiply(q.setFromAxisAngle(X, b.wheelF));
-      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR;
-      brake = damp(brake, b.braking > 0.05 ? 1 : 0, 26, dt); lamp.brake.value = brake;
+      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * b.stand));
+      const on = b.engineOn ? 1 : 0; brake = damp(brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); lamp.brake.value = brake; for (const l of [lamp.tail, lamp.head, lamp.dash]) l.value = damp(l.value, on, 12, dt);
     },
-    grip(side, out) { const s = root.getObjectByName(side > 0 ? "socket_grip_l" : "socket_grip_r")!; s.updateWorldMatrix(true, false); return root.worldToLocal(s.getWorldPosition(out)); },
-    night(k) { if (beam) beam.intensity = 260 * k; void v; },
   };
 }

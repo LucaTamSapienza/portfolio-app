@@ -69,8 +69,8 @@ export class Game {
   private wire() {
     const i = this.input, h = this.hud;
     const act = this.act; i.on("act", act); h.onAct = act;
-    i.on("tap", () => { if (this.scene) return; if (this.near && i.touch) { act(); return; } if (this.rider.mode === "walk") { this.rider.mount(); this.auto = true; return; } this.auto = !this.auto; this.rider.bike.engineOn = true; });
-    i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 3) { r.mount(); this.rig.snap(r.subject()); } });
+    i.on("tap", () => { if (this.scene) return; if (this.near && i.touch) { act(); return; } if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = true; }); return; } this.auto = !this.auto; this.rider.bike.engineOn = true; });
+    i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 4) r.board(); });
     i.on("awake", () => void this.sound.start()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
   }
   async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
@@ -98,7 +98,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = b.wet; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
+    this.clock.update(dt); this.hud.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = b.wet; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {
@@ -110,7 +110,7 @@ export class Game {
       else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; this.pilot.stopAt = this.stop(); c = this.pilot.drive(b, w.route, dt); this.hud.keys(false); if (this.pilot.stopAt - this.ride.s < 0.8 && Math.abs(b.speed) < 0.2) this.auto = false; }
       else c = i;
       b.step(dt, c, w.ground, w.walls, w.route, this.ride.s);
-    } else { b.step(dt, c, w.ground, w.walls); if (r.mode === "walk" && !this.scene) this.onFoot(dt); }
+    } else { b.step(dt, c, w.ground, w.walls); if (r.mode === "walk" && !this.scene && !r.busy) this.onFoot(dt); }
     const p = w.route.project(b.x, b.z, this.ride.s > 0 ? this.ride.s : undefined, 45); this.ride.s = p.d < 30 ? p.s : w.route.project(b.x, b.z).s; this.ride.time += dt;
     const turn = j.update(b); if (turn) { this.rig.carry(turn.yaw, b.y); this.ride.s = j.world.route.project(b.x, b.z).s; }
     if (j.dawn && !this.scene) void this.jump("borgata");
@@ -133,8 +133,10 @@ export class Game {
   }
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
-    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.open); this.rider.body.night?.(this.journey.passage || this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 : 1); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.open); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
   }
+  /** The headlight goes where the bars point. */
+  private beam() { const l = this.rider.body.lamp, on = this.rider.bike.engineOn; this.air.beam.intensity = l && on ? 260 * (this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 : 1) : 0; if (l) { l.updateWorldMatrix(true, false); this.air.beam.position.set(0, 0, 0.06).applyMatrix4(l.matrixWorld); this.air.beam.target.position.set(0, -1.15, 9).applyMatrix4(l.matrixWorld); } }
   /** Whoever stands on the ground hides some sky from it. */
   private touch() {
     const { bike: b, cat, mode } = this.rider, c = this.contact; c.wheels.set(b.x, b.y, b.z, b.yaw);

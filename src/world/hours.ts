@@ -1,5 +1,5 @@
 // The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
-import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, Vector3, type Scene, type Texture } from "three/webgpu";
+import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, SpotLight, Vector3, type Scene, type Texture } from "three/webgpu";
 import { asin, atan, cameraPosition, exp, float, fog, mix, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import { damp, lerp } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
@@ -26,6 +26,8 @@ export class Air {
   readonly sun = new DirectionalLight(0xffffff, 1); readonly fill = new HemisphereLight(0xffffff, 0x888888, 1); readonly shadow: SunShadow;
   /** Follow whoever rides through a tunnel. */
   readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 15, 1.7));
+  /** The headlight of whatever is being ridden. */
+  readonly beam = new SpotLight(0xffe9c4, 0, 46, 0.52, 0.75, 1.55);
   readonly toSun = new Vector3(0, 1, 0);
   readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014) };
   /** The photographed sky of the place, when it has one. */
@@ -36,7 +38,7 @@ export class Air {
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
     this.shadow = new SunShadow(s, { far: t.shadow, near: t.shadow, moving: t.dynShadow, nearSpan: 110, movingSpan: 9 }); (s.shadow as any).shadowNode = this.shadow;
-    this.rig.add(s, s.target, this.fill, ...this.lamps); this.shadow.attach(this.rig);
+    this.rig.add(s, s.target, this.fill, this.beam, this.beam.target, ...this.lamps); this.shadow.attach(this.rig);
     const u: any = this.u, dir = positionWorldDirection;
     const sky = (d: any) => {
       const up = d.y.max(0), toward = d.dot(u.dir).max(0), base = mix(u.horizon, u.zenith, pow(up, float(0.52)));

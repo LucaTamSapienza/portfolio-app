@@ -33,7 +33,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   const glow = new PointLight(0x7db4ff, 0, 3, 2); glow.position.set(-0.3, top + 0.35, 3.75); room.add(glow);
   const world = (x: number, y: number, z: number): [number, number, number] => room.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number];
   const act = async () => {
-    g.rider.dismount(g.journey.world, -1); g.rig.play(view(world(0.05, 1.62, 2.55), world(0, 0.93, 3.9), 40), 2.2); g.hud.say("At 12 I built a gaming PC. On my own."); await g.clock.wait(1.8); live = true; g.hud.hint(g.input.touch ? "" : "E", g.input.touch ? "Tap the parts" : "Put it together");
+    g.rider.dismount(g.journey.world); g.rig.play(view(world(0.05, 1.62, 2.55), world(0, 0.93, 3.9), 40), 2.2); g.hud.say("At 12 I built a gaming PC. On my own."); await g.clock.wait(1.8); live = true; g.hud.hint(g.input.touch ? "" : "E", g.input.touch ? "Tap the parts" : "Put it together");
     await new Promise<void>((r) => { done = r; const stop = g.input.on("back", () => { stop(); r(); }); }); live = false; g.hud.hint(null);
     if (parts.every((p) => p.in)) { await g.clock.wait(0.35); g.sound.hit("switch"); await g.clock.wait(0.4); await g.clock.tween(0.9, (k) => { glow.intensity = 2.2 * k; (screen.material as any).color.setScalar(0.4 + k * 2); }); const s2 = words([{ text: "luca@garage", size: 0.03, weight: 500, font: "Menlo, monospace", gap: 0.02 }, { text: "It works.", size: 0.055, weight: 600, font: "Menlo, monospace" }], { w: 0.5, h: 0.3, paper: "#071019", ink: "#bfe3ff", glow: 2.4, px: 900 }); s2.position.copy(screen.position); s2.position.z -= 0.004; s2.rotation.copy(screen.rotation); room.add(s2); await g.clock.wait(2.6); }
     g.rider.mount(); g.rig.snap(g.rider.subject());
