@@ -20,12 +20,12 @@ export const HOURS: Record<PlaceName, Hour> = {
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.26 },
   colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.34 },
 };
-export const TUNNEL_EXPOSURE = 1.05;
+export const TUNNEL_EXPOSURE = 2.1;
 
 export class Air {
   readonly sun = new DirectionalLight(0xffffff, 1); readonly fill = new HemisphereLight(0xffffff, 0x888888, 1); readonly shadow: SunShadow;
-  /** Follow whoever rides through a tunnel. */
-  readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 15, 1.7));
+  /** The lamps of a tunnel, for whoever moves under them. They are not in the scene: walls and road have their light already. */
+  readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 24, 2));
   /** The headlight of whatever is being ridden. */
   readonly beam = new SpotLight(0xffe9c4, 0, 46, 0.52, 0.75, 1.55);
   readonly toSun = new Vector3(0, 1, 0);
@@ -38,7 +38,7 @@ export class Air {
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
     this.shadow = new SunShadow(s, { far: t.shadow, near: t.shadow, moving: t.dynShadow, nearSpan: 110, movingSpan: 9 }); (s.shadow as any).shadowNode = this.shadow;
-    this.rig.add(s, s.target, this.fill, this.beam, this.beam.target, ...this.lamps); this.shadow.attach(this.rig);
+    this.rig.add(s, s.target, this.fill, this.beam, this.beam.target); this.shadow.attach(this.rig);
     const u: any = this.u, dir = positionWorldDirection;
     const sky = (d: any) => {
       const up = d.y.max(0), toward = d.dot(u.dir).max(0), base = mix(u.horizon, u.zenith, pow(up, float(0.52)));

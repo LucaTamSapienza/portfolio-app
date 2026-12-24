@@ -32,5 +32,11 @@ export const SCENES = [
   { name: "colosseum-first", place: "colosseo", js: `${go(24)} await sim(2.5);` },
   { name: "colosseum-arch", place: "colosseo", js: `const w = g.playing[0].spots[2]; g.stand(w.s - g.journey.place.open[0] - 6); g.auto = true; await sim(1.6);` },
   { name: "colosseum-arch-side", place: "colosseo", js: `g.rig.yawOff = 1.1; await sim(0.05);` },
-  { name: "tunnel", place: "borgata", fresh: true, js: `for (const p of g.playing) for (const s of p.spots) s.done = true; ${go(330)} await sim(18);` },
+  { name: "tun-mouth", place: "borgata", fresh: true, js: `for (const p of g.playing) for (const s of p.spots) s.done = true; const o = g.journey.place.open; ${go("g.journey.place.open[1] - g.journey.place.open[0] - 34")} await sim(1.2);` },
+  { name: "tun-in", place: "borgata", js: `await sim(3.6);` },
+  { name: "tun-look-back", place: "borgata", js: `g.rig.yawOff = 2.9; await sim(0.05);` },
+  { name: "tun-deep", place: "borgata", js: `g.rig.yawOff = 0; await sim(6.5);` },
+  { name: "tun-side", place: "borgata", js: `g.rig.yawOff = 1.2; await sim(0.6);` },
+  { name: "tun-out", place: "borgata", js: `g.rig.yawOff = 0; for (let i = 0; i < 90 && (g.journey.passage || g.journey.place.name === "borgata"); i++) { await sim(0.4); await new Promise((r) => setTimeout(r, 60)); } await sim(3.4);` },
+  { name: "tun-exit", place: "borgata", js: `await sim(2.2);` },
 ];

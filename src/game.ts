@@ -1,8 +1,8 @@
 // The ride: one loop that joins hands, wheels, places and the little scenes.
-import { Vector3 } from "three/webgpu";
+import { Color, Vector3 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
 import { enrol, enrolLater } from "./actors/cast.ts";
-import { ActorLight, type SoftLight } from "./actors/lit.ts";
+import { ActorLight, facing, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
 import { Assets } from "./core/assets.ts";
 import { Autopilot, type Controls } from "./actors/scooter.ts";
@@ -19,7 +19,7 @@ import { Journey } from "./world/journey.ts";
 import { StreetKit } from "./world/materials.ts";
 import type { Place, PlaceName } from "./world/place.ts";
 import { Surround } from "./world/surround.ts";
-import { TunnelKit } from "./world/tunnel.ts";
+import { TunnelKit } from "./world/tunnel/kit.ts";
 import { Hud } from "./ui/hud.ts";
 
 /** Somewhere you can stop and do something. `s` is its distance along the route. */
@@ -29,7 +29,9 @@ export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
   readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound(); readonly contact = new Contact();
-  assets!: Assets; surround!: Surround; light!: ActorLight; kit!: StreetKit;
+  assets!: Assets; surround!: Surround; light!: ActorLight; kit!: StreetKit; tunnels!: TunnelKit;
+  /** What shines into each tunnel from outside. */
+  private mouths: { x: number; z: number; light: Color }[] = [];
   /** Baked light of the place, once it has some. */
   soft: SoftLight | null = null;
   rainfall!: Rain;
@@ -51,10 +53,14 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider } = this;
-    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.light = new ActorLight(this.surround); this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; await enrol(this); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
+    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, this.air.fill, ...this.air.lamps]);
+    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]);
+    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
-    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null; };
+    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null;
+      const h = this.air.hour; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); return { x: m.x, z: m.z, light: this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6) }; });
+    };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
     this.wire(); this.pose(1 / 60); this.mirror(true); await this.warm(); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); this.hud.veil(false, 0.9);
@@ -133,7 +139,13 @@ export class Game {
   }
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
-    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.open); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+  }
+  /** Daylight at the nearest mouth, and how much of the air outside is between the eye and the tiles. */
+  private gloom(x: number, z: number) {
+    const k = this.tunnels.skin, u = this.air.u; let best = Infinity; k.out.value = this.journey.passage ? 0 : this.journey.open; if (this.journey.passage) return;
+    for (const m of this.mouths) { const d = Math.hypot(m.x - x, m.z - z); if (d < best) { best = d; k.outside.value.copy(m.light).multiplyScalar(1 - this.air.cloud * 0.5); } }
+    if (this.soft) { k.veil.value.copy(u.haze.value).lerp(u.gold.value, 0.18); k.thick.value = u.thick.value; } else { k.veil.value.copy(u.horizon.value); k.thick.value = 1 / u.air.value; }
   }
   /** The headlight goes where the bars point. */
   private beam() { const l = this.rider.body.lamp, on = this.rider.bike.engineOn; this.air.beam.intensity = l && on ? 260 * (this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 : 1) : 0; if (l) { l.updateWorldMatrix(true, false); this.air.beam.position.set(0, 0, 0.06).applyMatrix4(l.matrixWorld); this.air.beam.target.position.set(0, -1.15, 9).applyMatrix4(l.matrixWorld); } }

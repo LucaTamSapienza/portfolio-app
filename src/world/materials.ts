@@ -60,9 +60,13 @@ export class StreetKit {
     await Promise.all([...[...files].map((f) => this.load(f, f === "leaves" || f === "decals_c")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
   }
 
-  private macro(p: N) { return texture(this.ready.get("macro")!, p) as N; }
+  /** The same for surfaces that are not in the register of a level. */
+  async stock(...sets: string[]) { await Promise.all([this.load("macro"), ...sets.flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]); }
+
+  /** Slow noise in four channels. */
+  macro(p: N) { return texture(this.ready.get("macro")!, p) as N; }
   /** Colour, height and normal of a tiling surface at `p` metres, without a visible tile: two shifted copies are blended by slow noise. */
-  private surface(set: string, p: N, shuffle = true) {
+  surface(set: string, p: N, shuffle = true) {
     const s = SETS[set], c = this.ready.get(set + "_c")!, n = this.ready.get(set + "_n")!, q = p.mul(vec2(1 / s.size, -1 / s.size)).toVar();
     let col: N, nrm: N;
     if (shuffle) {
@@ -74,7 +78,7 @@ export class StreetKit {
     return { col: col.rgb, h: col.a, n: xy, rough: clamp(float(s.rough[0]).add(lum.mul(s.rough[1])).add(col.a.mul(s.rough[2])), 0.05, 1) };
   }
   /** Tangent-space bump, with the frame taken from how `p` runs over the surface. */
-  private bump(xy: N, p: N, amount: N = 1) {
+  bump(xy: N, p: N, amount: N = 1) {
     const dp1 = dFdx(positionView), dp2 = dFdy(positionView), d1 = dFdx(p), d2 = dFdy(p), Ng = normalView as N, a = cross(dp2, Ng), b = cross(Ng, dp1), T = a.mul(d1.x).add(b.mul(d2.x)), B = a.mul(d1.y).add(b.mul(d2.y)), k = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
     return normalize(T.mul(k).mul(xy.x.mul(amount)).add(B.mul(k).mul(xy.y.mul(amount))).add(Ng)) as N;
   }

@@ -1,5 +1,5 @@
 // Which place is in memory, which one comes next, and how the ride passes from one to the other without a seam.
-import { Vector3 } from "three/webgpu";
+import { Color } from "three/webgpu";
 import { clamp, smooth, wrap } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
 import type { Scooter } from "../actors/scooter.ts";
@@ -8,9 +8,12 @@ import { Colliders } from "./collide.ts";
 import type { Air } from "./hours.ts";
 import { Ground, Route, type Layout } from "./layout.ts";
 import type { Mouth } from "./map.ts";
-import { DAY, Place, loadPlan, type PlaceName } from "./place.ts";
+import { DAY, Place, lampOf, loadPlan, type PlaceName } from "./place.ts";
 import { asStatic } from "./sun.ts";
-import { LAMP_HEIGHT, SIGN_HEIGHT, SIGN_SIDE, TunnelKit, ageSign, lampAt, type TunnelRun } from "./tunnel.ts";
+import { LAMP_POWER, lobe } from "./tunnel/glow.ts";
+import type { TunnelKit, TunnelRun } from "./tunnel/kit.ts";
+import { LAMP_S, LAMP_Y } from "./tunnel/shape.ts";
+import { SIGN_HEIGHT, SIGN_SIDE, ageSign } from "./tunnel/signs.ts";
 
 /** What the wheels, the walls and the autopilot need, wherever the ride is. */
 export interface World { ground: Ground; walls: Colliders; route: Route }
@@ -22,7 +25,7 @@ class Passage implements World {
   s = 0; travelled = 0; private shown = 0; private signsAt: number[] = []; ages: number[];
   constructor(kit: TunnelKit, bends: Bend[], ages: number[], readonly to: PlaceName, readonly at: string, readonly from: { name: PlaceName; at: string }) {
     this.ages = ages; this.bore = new Bore({ x: 0, z: 0, yaw: 0 }, 0, bends);
-    this.ground = new Ground(FLAT, [{ x: 0, z: 0, r: 1e9, y: 0, test: () => true }]); this.run = kit.run(this.bore, 26); this.bore.bends.forEach((_, i) => this.bore.fence(this.walls, i));
+    this.ground = new Ground(FLAT, [{ x: 0, z: 0, r: 1e9, y: 0, test: () => true }]); this.run = kit.run(this.bore, lampOf(from.name, from.at), false, 26); this.bore.bends.forEach((_, i) => this.bore.fence(this.walls, i));
     this.route = new Route(this.bore.line(0, this.bore.length, -1.15));
     ages.forEach((_, k) => this.signsAt.push(HANDOVER + 22 + k * 30));
     while (this.bore.length < (this.signsAt.at(-1) ?? HANDOVER) + 40) this.grow();
@@ -45,8 +48,12 @@ class Passage implements World {
 export class Journey {
   place!: Place; passage: Passage | null = null;
   private next: { name: PlaceName; plan: Promise<Layout>; ready: Place | null } | null = null;
-  /** 1 under the sky, 0 deep inside. */
-  open = 1; private busy = false; private tmp = new Vector3();
+  /** 1 under the sky, 0 deep inside: how open the eye is, how far sounds go. */
+  open = 1;
+  /** Share of daylight left where the ride is. It falls much faster. */
+  day = 1; private busy = false;
+  /** Colour of the lamps overhead. */
+  readonly lamp = new Color(1, 0.5, 0.15);
   onEnter: ((p: Place, first: boolean) => void) | null = null; onLeave: ((p: Place) => void) | null = null; onAge: ((age: number) => void) | null = null;
   /** Asked before a tunnel closes behind the rider: how a place is dressed. */
   dress: (p: Place) => Promise<void> | void = () => {};
@@ -66,7 +73,7 @@ export class Journey {
   /** Straight there: at the start, and when somebody asks for the Colosseum. */
   async cut(name: PlaceName, marker = "spawn", scooter: Scooter) {
     this.busy = true;
-    const p = await this.build(name); this.leave(); this.show(p); const m = p.plan.markers[marker]; scooter.place(m.x, m.z, m.yaw, p.ground); this.air.u.inside.value = 0; this.open = 1; this.air.settle(1); this.busy = false; return p;
+    const p = await this.build(name); this.leave(); this.show(p); const m = p.plan.markers[marker]; scooter.place(m.x, m.z, m.yaw, p.ground); this.air.u.inside.value = 0; this.open = this.day = 1; this.air.settle(1); this.busy = false; return p;
   }
   private leave() {
     if (this.passage) { this.passage.run.dispose(); this.passage = null; }
@@ -78,7 +85,7 @@ export class Journey {
   update(sc: Scooter): { yaw: number } | null {
     if (this.busy) return null;
     if (this.passage) return this.inPassage(sc, this.passage);
-    const t = this.place.tunnel(sc.x, sc.z); this.open = t ? 1 - smooth(-6, 30, t.s) : 1;
+    const t = this.place.tunnel(sc.x, sc.z); this.open = t ? 1 - smooth(-6, 30, t.s) : 1; this.day = t ? 13 / (13 + t.s * t.s) : 1;
     for (const m of Object.values(this.place.mouths)) if (!this.next && this.place.near(m.id, sc.x, sc.z) < 70 && m.portal.to !== "borgata") this.next = { name: m.portal.to as PlaceName, plan: loadPlan(m.portal.to as PlaceName), ready: null };
     if (!t) return null;
     const inward = Math.cos(wrap(sc.yaw - t.yaw)) * sc.speed; if (t.s < HANDOVER || inward < 0) return null;
@@ -89,27 +96,30 @@ export class Journey {
     if (to === "borgata" && m.id === "exit") { /* a new day */ } else if (b > a) for (let k = a + 1; k <= b; k++) ages.push(k); else for (let k = a - 1; k >= b; k--) ages.push(k);
     const pass = new Passage(this.kit, [...m.bore.bends], ages, to, m.portal.at, { name: this.place.name, at: m.id }), q = pass.bore.at(t.s, t.lat), dy = wrap(q.yaw - t.yaw);
     sc.teleport(q.x, q.z, wrap(sc.yaw + dy), pass.ground); sc.y = 0; pass.s = t.s;
-    const old = this.place, plan = this.next?.name === to ? this.next.plan : loadPlan(to); this.passage = pass; this.stage.scene.add(pass.run.root); this.onLeave?.(old); old.dispose(); this.air.u.inside.value = 1; this.open = 0;
+    const old = this.place, plan = this.next?.name === to ? this.next.plan : loadPlan(to); this.passage = pass; this.stage.scene.add(pass.run.root); this.onLeave?.(old); old.dispose(); this.air.u.inside.value = 1; this.open = this.day = 0;
     const job = (this.next = { name: to, plan, ready: null as Place | null }); this.build(to, plan).then((p) => { if (this.next === job) job.ready = p; else p.dispose(); });
     return { yaw: dy };
   }
   private inPassage(sc: Scooter, pass: Passage) {
-    const before = pass.s, p = pass.update(sc.x, sc.z); pass.travelled += Math.abs(pass.s - before); this.open = 0;
+    const before = pass.s, p = pass.update(sc.x, sc.z); pass.travelled += Math.abs(pass.s - before); this.open = this.day = 0;
     if (!p || !this.next?.ready || !pass.aligned) return null;
     const place = this.next.ready, m = place.mouths[pass.at];
     if (!m) return null; // a new day has no tunnel at the other end: the game fades instead
     // from the inside the same bend turns the other way, so distance and side are mirrored
-    const s = HANDOVER - (pass.s % MODULE), q = m.bore.at(s, -p.lat), rel = wrap(sc.yaw - p.yaw), yaw = wrap(q.yaw + Math.PI + rel), dy = wrap(yaw - sc.yaw);
+    const s = HANDOVER - (pass.s % MODULE), q = m.bore.at(s, -p.lat);
+    place.runs[pass.at].carryOn(pass.s + s, -1); const rel = wrap(sc.yaw - p.yaw), yaw = wrap(q.yaw + Math.PI + rel), dy = wrap(yaw - sc.yaw);
     sc.teleport(q.x, q.z, yaw, place.ground); sc.y = m.portal.y; pass.run.dispose(); this.passage = null; this.next = null; this.air.u.inside.value = 0; this.show(place); this.air.settle(0); return { yaw: dy };
   }
   /** True when the tunnel that leads to a new day has done its part. */
   get dawn() { return !!this.passage && !!this.next?.ready && !this.next.ready.mouths[this.passage.at] && this.passage.travelled > 60; }
-  /** Lamps of the tunnel light whoever passes under them. */
+  /** The lamps before, above and after light whoever passes under them. */
   lights(x: number, y: number, z: number) {
-    const L = this.air.lamps, t = this.passage ? (() => { const p = this.passage!.bore.project(x, z, this.passage!.s); return p ? { bore: this.passage!.bore, s: p.s } : null; })() : (() => { const p = this.place?.tunnel(x, z); return p ? { bore: p.mouth.bore, s: p.s } : null; })();
-    if (!t) { for (const l of L) l.intensity = 0; return; }
-    const c = Math.round((t.s - 3) / 6);
-    for (let k = c - 1; k <= c + 1; k++) { const l = L[((k % 3) + 3) % 3], s = lampAt(k), q = t.bore.at(clamp(s, 0, t.bore.length)); l.position.set(q.x, y + LAMP_HEIGHT, q.z); l.intensity = s < 0 ? 0 : 26 * smooth(13, 7, Math.abs(s - t.s)); }
-    void this.tmp;
+    const L = this.air.lamps, near = this.place?.tunnel(x, z), bore = this.passage?.bore ?? near?.mouth.bore, t = this.passage ? bore!.project(x, z, this.passage.s) : near;
+    if (!t || !bore) { for (const l of L) l.intensity = 0; return; }
+    this.lamp.copy(this.passage ? this.passage.run.lamp : this.place.runs[near!.mouth.id].lamp); const c = Math.round((t.s - LAMP_S) / MODULE);
+    for (let k = c - 1; k <= c + 1; k++) {
+      const l = L[((k % 3) + 3) % 3], s = LAMP_S + k * MODULE, q = bore.at(clamp(s, 0, bore.length)), away = Math.abs(s - t.s), down = 4 / Math.hypot(4, away);
+      l.position.set(q.x, y + LAMP_Y, q.z); l.color.copy(this.lamp); l.intensity = s < 0 ? 0 : LAMP_POWER * lobe(down) * smooth(1.5 * MODULE, 1.2 * MODULE, away); l.updateMatrixWorld();
+    }
   }
 }
