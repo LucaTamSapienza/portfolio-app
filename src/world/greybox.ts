@@ -74,6 +74,7 @@ export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Se
   if (!skip.has("ground")) root.add(terrain(plan, ground));
   const solids: BufferGeometry[] = [], walls: BufferGeometry[] = [];
   if (!skip.has("buildings")) for (const b of plan.buildings) {
+    if (skip.has(b.id)) continue;
     if (b.style === "viaduct") { solids.push(prism(b.poly, 7.5, 9.6)); continue; }
     const storey = b.style === "umbertino" ? 3.9 : b.style === "rationalist" ? 4.4 : 3.1;
     solids.push(prism(b.poly, b.y - 1, b.y + b.floors * storey + 0.8));

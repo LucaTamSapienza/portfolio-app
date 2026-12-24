@@ -64,7 +64,7 @@ export class Journey {
   /** Straight there: at the start, and when somebody asks for the Colosseum. */
   async cut(name: PlaceName, marker = "spawn", scooter: Scooter) {
     this.busy = true;
-    const p = await this.build(name); this.leave(); this.show(p); const m = p.plan.markers[marker]; scooter.place(m.x, m.z, m.yaw, p.ground); this.open = 1; this.air.settle(1); this.busy = false; return p;
+    const p = await this.build(name); this.leave(); this.show(p); const m = p.plan.markers[marker]; scooter.place(m.x, m.z, m.yaw, p.ground); this.air.u.inside.value = 0; this.open = 1; this.air.settle(1); this.busy = false; return p;
   }
   private leave() {
     if (this.passage) { this.passage.run.dispose(); this.passage = null; }

@@ -81,9 +81,9 @@ export class CameraRig {
       this.mix = Math.min(1, this.mix + dt * this.mixRate);
       const k = this.mix * this.mix * this.mix * (this.mix * (this.mix * 6 - 15) + 10);
       if (this.shot) {
-        this.qa.copy(cam.quaternion); this.a.copy(this.shot.pos);
-        cam.position.copy(this.shot.pos); cam.lookAt(this.shot.look); cam.rotateY(-this.yawOff * 0.12); cam.rotateX(-this.pitchOff * 0.1);
-        cam.position.lerpVectors(this.p0, this.a, k); cam.quaternion.slerpQuaternions(this.q0, cam.quaternion, k);
+        this.a.copy(this.shot.pos);
+        cam.position.copy(this.shot.pos); cam.lookAt(this.shot.look); cam.rotateY(-this.yawOff * 0.12); cam.rotateX(-this.pitchOff * 0.1); this.qa.copy(cam.quaternion);
+        cam.position.lerpVectors(this.p0, this.a, k); cam.quaternion.slerpQuaternions(this.q0, this.qa, k);
         cam.fov = lerp(this.f0, (this.shot.fov ?? 45) * lerp(1, 1.25, portrait), k);
       } else {
         this.a.copy(cam.position); this.qa.copy(cam.quaternion);

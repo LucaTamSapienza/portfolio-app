@@ -43,6 +43,9 @@ try {
       await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]); await page.waitForTimeout(+(opt.wait ?? 700));
       const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }
+  } else if (cmd === "look") {
+    // look <place> <name> "<js>"   runs some code in the page, lets game time pass, takes a picture
+    const [p, n, js, secs = "3"] = rest; await open(p); await page.evaluate(() => { window.roma.manual = true; }); const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma;${js}})()`), js); await page.evaluate((s) => window.roma.simulate(+s), secs); await page.evaluate(async () => { for (let i = 0; i < 12; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(300); const st = await state(); report({ file: await shot(n), result: r, at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, scene: st.scene, calls: st.calls, tris: st.tris });
   } else if (cmd === "ride") {
     const p = rest[0] ?? "borgata", secs = +(rest[1] ?? 30), ready = await open(p); report({ readyMs: ready, MB: +(bytes / 1e6).toFixed(2), files }); if (opt.from) await page.evaluate((s) => window.roma.stand(+s), opt.from);
     await page.evaluate((skip) => { const g = window.roma; g.times.length = 0; g.auto = true; g.rider.bike.engineOn = true; if (skip) for (const x of g.playing) for (const s of x.spots) s.done = true; }, true);

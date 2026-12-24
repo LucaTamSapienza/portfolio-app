@@ -43,7 +43,7 @@ export class Game {
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider } = this;
     await stage.init(rig.camera); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
-    const j = this.journey; j.dress = (p) => { p.root.add(greybox(p.plan, p.ground)); };
+    const j = this.journey; j.dress = (p) => { p.root.add(greybox(p.plan, p.ground, new Set(["home"]))); };
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
     j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
@@ -87,7 +87,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
+    this.clock.update(dt); this.hud.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {

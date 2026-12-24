@@ -19,7 +19,7 @@ function shell(bend: Bend) {
     let e = 0; for (const l of [-3, ...LAMPS, 15]) { const d2 = (s - l) ** 2 + x * x + (CROWN - 0.4 - y) ** 2; e += 1 / (1 + d2 * 0.55); }
     glow.push(e);
   }
-  for (let j = 0; j < n; j++) for (let i = 0; i < P.length - 1; i++) { const a = j * P.length + i, b = a + P.length; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < P.length - 1; i++) { const a = j * P.length + i, b = a + P.length; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("glow", new BufferAttribute(new Float32Array(glow), 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
