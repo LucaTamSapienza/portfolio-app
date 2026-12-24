@@ -135,7 +135,7 @@ def umbertino(S, b):
         S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2.6], rng, 1.0 if front else 1.4)
         if S.night:
             for u in np.arange(min(w / 2, 5.0), w - 2, 15.0):
-                u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6); q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 9.0, 5.2, 2.1]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
+                u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6); q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
     top(S, ch, poly, T + .3, rng)
 
 def balcony(o, u, y, w, rng, iron, stone, d=.95):

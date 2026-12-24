@@ -86,7 +86,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));
   const made = new Map<string, any>(), use = (n: string, piece: boolean, lit = true) => { const k = `${n}/${piece}/${lit}`; let m = made.get(k); if (!m) made.set(k, (m = ctx.kit.build(n, { ...light, lightmap: lit ? lightmap : null }, { piece, road: sheet }))); return m; };
-  for (const m of S) { const n = matOf(m), o = new Mesh(m.geometry, use(n, false, !!m.geometry.attributes.uv1)); o.name = m.name; m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.receiveShadow = true; o.castShadow = !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !o.name.startsWith("far|"); o.layers.enable(STATIC); root.add(o); }
+  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m), o = new Mesh(m.geometry, use(n, false, !!m.geometry.attributes.uv1)); o.name = m.name; m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.receiveShadow = true; o.castShadow = !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(o.name); o.layers.enable(STATIC); root.add(o); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
@@ -132,5 +132,5 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   }, exposure(x, z, yaw) {
     let t = 0, n = 0; for (const d of yaw === undefined ? [0] : [0, 7, 15, 25]) { t += Math.log(Math.max(1e-3, probes.level(x + Math.sin(yaw ?? 0) * d, z + Math.cos(yaw ?? 0) * d))); n++; }
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
-  }, look(x, z, reach = ctx.light ? 85 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

@@ -127,7 +127,7 @@ export class StreetKit {
       const k = smoothstep(0.88, 0.96, crack.add(d.h.sub(0.5).mul(-0.07))).toVar(), t = tone.sub(0.5), chalk = smoothstep(0.42, 0.62, white.add(d.h.sub(0.5).mul(0.55)).add(this.macro(g.mul(0.9)).r.sub(0.5).mul(0.5))).mul(smoothstep(0.15, 0.4, white)).mul(0.86).toVar();
       // sun and dust bleach the old asphalt towards a warm grey, new patches stay blue-black
       const bare = d.col.mul(0.98).mul(t.mul(2.6).add(1).clamp(0.3, 1.32)).mul(mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.35).add(1)), col = mix(bare, vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1));
-      this.soak(m, col, clamp(d.rough.sub(t.mul(0.35)).add(k.mul(0.1)), 0.35, 1), this.bump(d.n.mul(k.oneMinus()), vec2(g.x, g.y.negate()).mul(vec2(1, -1)), 0.8), clamp(far.r.mul(0.75).add(tone.oneMinus().mul(0.45)).add(k.mul(0.15)), 0, 1), flatUp);
+      this.soak(m, col, clamp(d.rough.sub(t.mul(0.35)).add(k.mul(0.1)), 0.35, 1), this.bump(d.n.mul(k.oneMinus()), vec2(g.x, g.y.negate()).mul(vec2(1, -1)), 0.5), clamp(far.r.mul(0.75).add(tone.oneMinus().mul(0.45)).add(k.mul(0.15)), 0, 1), flatUp);
     } else if (name === "sampietrini") {
       // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
       const S = SETS.sampietrini, c = this.ready.get("sampietrini_c")!, n = this.ready.get("sampietrini_n")!, k = vec2(1 / S.size, -1 / S.size), dist = positionView.length(), near = smoothstep(16, 7, dist);

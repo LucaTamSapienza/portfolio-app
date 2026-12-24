@@ -1,6 +1,6 @@
 // A finished place seen from anywhere, with the renderer of the game. Only for judging.
 // ?place=borgata&cam=x,z,yaw,pitch,height&fov=50&wet=0&grey (grey boxes where the level has nothing)
-import { ACESFilmicToneMapping, DirectionalLight, Mesh, MeshBasicNodeMaterial, PerspectiveCamera, SphereGeometry, BackSide, Vector3, type Texture, PlaneGeometry } from "three/webgpu";
+import { ACESFilmicToneMapping, DirectionalLight, Frustum, Matrix4, Mesh, MeshBasicNodeMaterial, PerspectiveCamera, SphereGeometry, BackSide, Vector3, type Texture, PlaneGeometry } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { Stage } from "../../src/core/stage.ts";
@@ -19,7 +19,7 @@ async function main() {
   const place = Q.get("place") ?? "borgata", plan = (await (await fetch(`/src/world/layouts/${place}.json`)).json()) as Layout, ground = new Ground(plan), ktx2 = new KTX2Loader().setTranscoderPath("/node_modules/three/examples/jsm/libs/basis/").detectSupport(stage.renderer), kit = new StreetKit(ktx2);
   if (Q.has("mirror")) { const r = (TSL as any).reflector({ resolutionScale: 0.5 }), [mx, mz] = (Q.get("cam") ?? "0,0").split(",").map(Number); r.target.rotateX(-Math.PI / 2); r.target.position.y = ground.height(mx, mz); r.target.updateMatrixWorld(); stage.scene.add(r.target); kit.reflection = r; }
   const level: Level = await loadLevel(place, { ktx2, kit, light: Q.has("light") }); kit.wet.value = num("wet", 0); W.level = level; W.stage = stage; W.kit = kit;
-  { const [mx, mz] = (Q.get("cam") ?? "0.5,56").split(",").map(Number); level.look(mx, mz); }
+  { const [mx, mz] = (Q.get("cam") ?? "0.5,56").split(",").map(Number); level.look(mx, mz, Q.has("reach") ? num("reach", 85) : undefined); }
   const scene = stage.scene; scene.add(level.root, dome(level.sky, level.info.skyE < 0.1)); scene.environment = level.sky; scene.environmentIntensity = 1;
   if (Q.has("mural")) {      // a painted sheet on the named wall, lit by the wall's own baked light
     const S = level.info.walls!.mural, w = S.length * S[0].width, q = S[0], m = new StreetMaterial(); m.metalness = 0; m.openNode = float(0.4); m.colorNode = vec3(0.12, 0.3, 0.5); (m as any).lightMapNode = level.wallLight("mural");
@@ -30,12 +30,12 @@ async function main() {
   const s = level.info.sun;
   { const z = level.info.haze, t = s?.toward ?? [0, 1, 0], v = positionWorld.sub(cameraPosition).normalize(), g = clamp(dot(v, vec3(...t)), 0, 1).pow(6), density = num("haze", z.density); scene.fogNode = fog(mix(vec3(...z.away), vec3(...z.toward), s ? g : 0).mul(num("hazelight", 0.9)), float(1).sub(exp(positionView.length().mul(-density)))); }
   if (Q.has("glow")) { const k = num("glow", 1); for (const [i, f] of level.info.anchors.office ?? []) if (k > 1 || f === 3) level.glow(i, 2.4, 1.7, 0.95); }
-  if (s) {
+  if (s && !Q.has("noshadow")) {
     const sun = new DirectionalLight(); sun.color.setRGB(...s.color); sun.intensity = s.intensity; sun.position.set(...s.toward).multiplyScalar(100).add(cam.position); sun.target.position.copy(cam.position); sun.castShadow = true; scene.add(sun, sun.target);
     const sh = new SunShadow(sun, { far: 4096, near: 4096, moving: 512, nearSpan: 44, movingSpan: 8 }); (sun.shadow as any).shadowNode = sh; sh.attach(scene); sh.aim(new Vector3(...s.toward), cam.position, 260, 260); sh.follow(cam.position.clone().addScaledVector(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 12)); W.sh = sh;
   }
   (stage.look.exposure as any).value = num("exp", level.exposure(cx, cz, yaw)); (stage.look.fade as any).value = 0; scene.matrixWorldAutoUpdate = true;
   const frames = num("frames", 40); let n = 0, t0 = 0;
-  stage.renderer.setAnimationLoop(() => { stage.render(); if (++n === 10) t0 = performance.now(); if (n === frames) { const i = stage.renderer.info.render as any; W.stats = { ms: +((performance.now() - t0) / (frames - 10)).toFixed(1), tris: i.triangles, calls: i.drawCalls ?? i.calls, tier: stage.tier.name, webgpu: stage.webgpu, size: stage.resolution, exp: +(stage.look.exposure as any).value.toFixed(2) }; W.done = true; } });
+  stage.renderer.setAnimationLoop(() => { stage.render(); if (++n === 10) t0 = performance.now(); if (n === frames) { const i = stage.renderer.info.render as any; W.stats = { ms: +((performance.now() - t0) / (frames - 10)).toFixed(1), tris: i.triangles, calls: i.drawCalls ?? i.calls, tier: stage.tier.name, webgpu: stage.webgpu, size: stage.resolution, exp: +(stage.look.exposure as any).value.toFixed(2) }; { const f: any = {}; cam.updateMatrixWorld(); const fr = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); level.root.traverse((o: any) => { if (!o.isMesh || !o.visible || !fr.intersectsObject(o)) return; const k = (o.parent?.name || "") + "/" + o.material.name; f[k] = (f[k] ?? 0) + (o.geometry.index?.count ?? 0) / 3 * (o.count ?? 1); }); if (Q.has("who")) W.stats.who = Object.entries(f).sort((a: any, b: any) => b[1] - a[1]).slice(0, 14).map(([k, v]: any) => `${k} ${Math.round(v / 1000)}k`); } W.done = true; } });
 }
 main().catch((e) => { console.error("VIEW", e?.stack ?? e); W.failed = String(e?.stack ?? e); });

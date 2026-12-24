@@ -11,8 +11,9 @@ def wall(S, w, seed):
     if w["style"] == "hoarding": return hoarding(S, w, seed)
     rng = np.random.default_rng(500 + seed); mat, tint, cope, th, butt = LOOK[w["style"]]; th = w.get("thick") or th; mural = w.get("id") == "mural"; bag = S.bag; pts = np.array(w["pts"], float); H = w["h"]
     if mural: mat, tint = "plaster", (.70, .665, .60)
+    since = 9.0
     for a, b in zip(pts, pts[1:]):
-        L = np.linalg.norm(b - a)
+        L = np.linalg.norm(b - a); since += L
         if L < .05 or not S.near((a + b) / 2, L / 2 + 6): continue
         U = (b - a) / L; m = (a + b) / 2; r = min(S.plan.roads.values(), key=lambda r: abs(r.project(m[None])[1][0])); c = r.at(r.project(m[None])[0][0])[0]; N = np.array([-U[1], U[0]]); flip = N @ (c - m) < 0; N = -N if flip else N
         if np.cross(v3(U[0], 0, U[1]), UP) @ v3(N[0], 0, N[1]) < 0: a, b, U = b, a, -U
@@ -37,6 +38,8 @@ def wall(S, w, seed):
                 for x in np.arange(butt / 2, step, butt): bag.box(ch, mat, O + U3 * x + N3 * (th / 2 + .12) + UP * (g0 + slope * x + (H - .5) / 2), U3, UP, N3, (.9, H + .3, .28), bevel=.015, tint=(*tint, age), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x + uv0[0], 0))
             class o: pass
             o.S, o.U, o.N = S, U3, N3; o.at = lambda u, y, q=0.0: O + U3 * u + UP * y + N3 * (th / 2 + q)
+            if w["style"] == "tuff" and S.night and since > 15:      # the old walls are lit by a lantern here and there, with dark between them
+                since = 0.0; q = o.at(step / 2, g0 + slope * step / 2 + min(H - .55, 3.0)); S.parts.place("lantern", K.lantern(), q, float(np.arctan2(N3[0], N3[2])), 1, "#ffffff", rng.random()); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N3 * .72 - UP * .05), 0])
             if H > 3 and not mural: S.tags(o, (g0 + g1) / 2, step, [(x - .5, x + .5, 0, 99, 0) for x in np.arange(butt / 2, step, butt)] if butt else [], rng, 1.3)
             if H > 3 and rng.random() < .35: S.over(O, U3, N3, step * .6, g0 + H + .1, rng)
             if H > 3 and not mural and rng.random() < .5: S.parts.place("aircon", K.aircon, O, 0, 0) if False else None
