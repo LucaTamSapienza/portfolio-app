@@ -204,7 +204,7 @@ for w in outfits:
     for n in ('denim', 'knit'):
         M[n] = material(n, alb='cloth_albedo', nrm=w + '_normal', orm=w + '_orm')
         M[n].name = '%s_%s' % (n, w)
-    groups = {w: ['jeans', 'polo', 'collar', 'buttons', 'harness'], w + '_lod1': ['jeans_lod1', 'polo_lod1']}
+    groups = {w: ['jeans', 'polo', 'collar', 'buttons', 'harness'], w + '_lod1': ['jeans_lod1', 'polo_lod1', 'collar_lod1']}
     for o in D.values():
         if o.type != 'MESH':
             continue
@@ -227,6 +227,10 @@ for w in outfits:
             o.data.normals_split_custom_set_from_vertices([tuple(q) for q in nr])
         else:
             o.data.set_sharp_from_angle(angle=math.radians(50))
+    c = D['collar_lod1'] = D['collar'].copy()
+    c.data = D['collar'].data.copy()
+    bpy.context.scene.collection.objects.link(c)
+    thin(c, 360)
     for target, parts in groups.items():
         ps = [D[p] for p in parts if p in D]
         for q in ps:
@@ -248,4 +252,77 @@ for n in ('denim', 'knit'):                        # the plain name goes to the 
         if m.name == n:
             m.name = n + '_old'
     bpy.data.materials[f'{n}_{outfits[0]}'].name = n
+
+# ---- `leg_l`: when the left foot goes down at the lights the leg straightens, and cloth that fell on a bent knee would
+# blow up like a balloon. This key moves it to how the standing pair hangs, matching the two by their place on the pattern.
+def grid(w):
+    D = append('06_' + w, ['rig', 'jeans_high'])
+    o, r2 = D['jeans_high'], D['rig']
+    o.modifiers.clear()
+    bpy.context.view_layer.update()
+    k = weights_array(o, names); k /= np.maximum(k.sum(1, keepdims=True), 1e-9)
+    x = skin(coords(o), k, bone_matrices(r2, names), inverse=True)
+    vi = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', vi)
+    uv = np.empty(len(vi) * 2, np.float32); o.data.uv_layers['atlas'].data.foreach_get('uv', uv)
+    e = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', e)
+    bpy.data.objects.remove(o); bpy.data.objects.remove(r2)
+    return x, vi, uv.reshape(-1, 2), e.reshape(-1, 2)
+def calm(d, x, e, times):
+    # only the broad shape may travel: small folds of one drape on top of those of the other tear the cloth.
+    # Vertices in the same place (the two sides of a seam) count as one, so seams stay shut.
+    _, one = np.unique(np.round(x, 4), axis=0, return_inverse=True)
+    one = one.ravel(); n = one.max() + 1
+    q = np.zeros((n, 3)); np.add.at(q, one, d); q /= np.bincount(one, minlength=n)[:, None]
+    a, b = one[e[:, 0]], one[e[:, 1]]; a, b = a[a != b], b[a != b]
+    deg = np.maximum(np.bincount(a, minlength=n) + np.bincount(b, minlength=n), 1)[:, None]
+    for _ in range(times):
+        t = np.stack([np.bincount(a, q[b, c], n) + np.bincount(b, q[a, c], n) for c in range(3)], 1)
+        q = .5 * q + .5 * t / deg
+    return q[one]
+if set(outfits) == {'ride', 'walk'}:
+    from mathutils.kdtree import KDTree
+    (Rx, vi, uv, ed), (Wx, _, _, _) = grid('ride'), grid('walk')
+    Dx = calm(Wx - Rx, Rx, ed, 32)
+    # what is left of the pouch behind the knee: no point may stand further from the bone than the standing pair does there
+    B = [np.array(rig.data.bones[b].head_local) for b in ('thigh_l', 'calf_l', 'foot_l')]
+    def off(p):
+        best = None
+        for a, b in zip(B, B[1:]):
+            t = np.clip(((p - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)[:, None]
+            v = p - (a + t * (b - a)); r = np.linalg.norm(v, axis=1)
+            best = (v, r) if best is None else (np.where((r < best[1])[:, None], v, best[0]), np.minimum(r, best[1]))
+        return best
+    v, r = off(Rx + Dx)
+    cap = calm(np.repeat(off(Wx)[1][:, None], 3, 1), Rx, ed, 24)[:, 0] * 1.06
+    low = np.clip((B[0][2] - .16 - (Rx + Dx)[:, 2]) / .10, 0, 1)      # the seat of the trousers is not a leg
+    over = np.maximum(r - cap, 0) * low
+    print('POUCH', int((over > .01).sum()), 'most', round(float(over.max()), 3))
+    Dx = Dx + calm(-v * (over / np.maximum(r, 1e-6))[:, None], Rx, ed, 6)
+    kd = KDTree(len(vi))
+    for i, q in enumerate(uv):
+        kd.insert((q[0], q[1], 0), i)
+    kd.balance()
+    for n in ('ride', 'ride_lod1'):
+        o = obj(n)
+        x = coords(o)
+        lv = np.empty(len(o.data.loops), int); o.data.loops.foreach_get('vertex_index', lv)
+        lu = np.empty(len(lv) * 2, np.float32); o.data.uv_layers['atlas'].data.foreach_get('uv', lu); lu = lu.reshape(-1, 2)
+        mt = np.empty(len(o.data.polygons), int); o.data.polygons.foreach_get('material_index', mt)
+        cloth = np.repeat(np.array([m.name.startswith('denim') for m in o.data.materials])[mt], [p.loop_total for p in o.data.polygons])
+        w = weights_array(o, names); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        leg = w[:, [names.index(b) for b in ('thigh_l', 'calf_l', 'foot_l', 'ball_l') if b in names]].sum(1)
+        leg = np.clip((leg - .35) / .6, 0, 1); leg = leg * leg * (3 - 2 * leg)
+        d = np.zeros_like(x)
+        for l in np.flatnonzero(cloth):
+            v = lv[l]
+            if leg[v] <= 0:
+                continue
+            a = [(j, 1 / (h + 1e-5)) for _, j, h in kd.find_n((lu[l][0], lu[l][1], 0), 4)]
+            t = sum(b for _, b in a)
+            d[v] = sum(Dx[vi[j]] * (b / t) for j, b in a) * leg[v]
+        o.shape_key_add(name='Basis')
+        o.shape_key_add(name='leg_l')
+        set_coords(o, x + d, 'leg_l')
+        o.data.shape_keys.key_blocks['leg_l'].value = 0
+        print('LEG', n, 'moved', int((np.abs(d).sum(1) > 1e-4).sum()), 'most', round(float(np.linalg.norm(d, axis=1).max()), 3))
 save_blend('08_luca')

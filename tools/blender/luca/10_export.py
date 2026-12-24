@@ -28,6 +28,7 @@ def split(o, keep):
     import bmesh
     c = o.copy(); c.data = o.data.copy()
     bpy.context.scene.collection.objects.link(c)
+    c.shape_key_clear() if c.data.shape_keys else None
     ids = {i for i, m in enumerate(c.data.materials) if m.name.split('_walk')[0] in keep}
     bm = bmesh.new(); bm.from_mesh(c.data)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index not in ids], context='FACES')
@@ -92,6 +93,6 @@ print('TOTAL', what, total)
 f = os.path.join(RAW, what + '.glb')
 bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', export_yup=True, export_apply=False, export_animations=bool(rig), export_animation_mode='ACTIONS', export_anim_slide_to_zero=True,
                           export_optimize_animation_size=True, export_def_bones=False, export_rest_position_armature=True, export_all_influences=False, export_influence_nb=4,
-                          export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=False, export_tangents=False, export_morph=False,
+                          export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=False, export_tangents=False, export_morph=True, export_morph_normal=False, export_morph_animation=False,
                           export_image_format='AUTO', export_lights=False, export_cameras=False, export_force_sampling=True, export_frame_step=1, export_extras=False)
 print('WROTE', what, os.path.getsize(f) // 1024, 'KB')

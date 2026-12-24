@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 const [src, out, size = "2048", clips = ""] = process.argv.slice(2);
 await MeshoptEncoder.ready;
-const QUALITY = "etc1s-3";
+const QUALITY = "etc1s-4";
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
 const doc = await io.read(src), root = doc.getRoot();
 if (clips === "noclips") for (const a of root.listAnimations()) { for (const c of a.listChannels()) c.dispose(); for (const s of a.listSamplers()) s.dispose(); a.dispose(); }
@@ -24,17 +24,17 @@ for (const a of root.listAnimations()) for (const c of a.listChannels()) {
 }
 await doc.transform(dedup());
 // Hair is cut out, not blended: the game sorts nothing and gets clean edges from alpha to coverage.
-for (const m of root.listMaterials()) if (m.getName() === "hair") m.setAlphaMode("MASK").setAlphaCutoff(0.35);
+for (const m of root.listMaterials()) if (m.getName() === "hair") m.setAlphaMode("MASK").setAlphaCutoff(0.55);
 // Encoding is the slow part and most pictures do not change between two runs: keep what was made, by content.
 const work = join(tmpdir(), "luca-ktx2"); mkdirSync(work, { recursive: true });
 for (const t of root.listTextures()) {
-  const name = t.getName() || "texture", data = /normal|orm/.test(name), f = join(work, createHash("sha1").update(Buffer.from(t.getImage())).update(size + name + QUALITY).digest("hex"));
+  const name = t.getName() || "texture", data = /normal|orm/.test(name), f = join(work, createHash("sha1").update(Buffer.from(t.getImage())).update(size + name + QUALITY + "n196").digest("hex"));
   if (!existsSync(f + ".ktx2")) {
   let img = sharp(Buffer.from(t.getImage())); const meta = await img.metadata();
   const side = Math.min(+size, meta.width); if (side < meta.width) img = img.resize(side, side);
   await img.png().toFile(f + ".png");
   // The weave comes from its own tiles, so the big normal maps only hold folds and stitches and can take the small format.
-  const how = /normal/.test(name) ? ["-q", "255", "-comp_level", "3"] : ["-q", /orm/.test(name) ? "160" : "235", "-comp_level", "2"];
+  const how = /normal/.test(name) ? ["-q", "196", "-comp_level", "3"] : ["-q", /orm/.test(name) ? "160" : "235", "-comp_level", "2"];
   execFileSync("basisu", ["-ktx2", ...how, ...(data ? ["-linear"] : []), "-mipmap", "-output_file", f + ".ktx2", f + ".png"], { stdio: "ignore" });
   }
   const b = readFileSync(f + ".ktx2"); t.setImage(new Uint8Array(b)).setMimeType("image/ktx2"); console.log("TEX", name, (b.length / 1024) | 0, "KB");

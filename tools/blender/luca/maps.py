@@ -184,7 +184,7 @@ def cloth(blend, maps, out, outfits):
     info = json.load(open(os.path.join(blend, 'patterns.json')))
     N = 2048
     H = np.zeros((N, N), np.float32)
-    alb = np.zeros((N, N, 3), np.float32) + np.array([.0212, .0395, .1274])
+    alb = np.zeros((N, N, 3), np.float32) + np.array([.0220, .0370, .1000])
     rough = np.full((N, N), .9, np.float32)
     ji, pi = info['jeans'], info['polo']
     cell = ji['cell']
@@ -237,7 +237,7 @@ def cloth(blend, maps, out, outfits):
                 cuff_y = -(len(pi['sleeves']['l']) - 1 - pi['cuff']) * cell
                 paint_polo(c, part, W, 0, (pi['rows'] - 1 + pi['up']) * cell, cuff_y)
             fuzz = fbm(sh, 220, int(q) + 21, 2)
-            col = np.array([.0222, .0405, .1290]) * (1 + .10 * n1 + .07 * fuzz + .22 * np.clip(c.wear, 0, 1))[..., None]
+            col = np.array([.0228, .0380, .1010]) * (1 + .10 * n1 + .07 * fuzz + .22 * np.clip(c.wear, 0, 1))[..., None]
             lint = (fbm(sh, 330, int(q) + 31, 1) > 3.3)[..., None]
             col = np.where(lint, col * 1.5, col)
             col = np.maximum(col, .020)

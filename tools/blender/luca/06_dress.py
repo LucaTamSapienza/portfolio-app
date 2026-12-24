@@ -88,9 +88,27 @@ def lift_off(o, tree, gap, reach=.035, rounds=4):
     return n
 
 
-# The simulated cloth is a little jumpy at the last frame: calm it by a hair, keep every fold.
-set_coords(jeans, average(jeans, coords(jeans), 1, .35))
-set_coords(polo, average(polo, coords(polo), 1, .35))
+# Where cloth is squeezed the simulation lets one vertex pop out and the next one in, a chessboard no fabric has, and a low
+# sun finds it at once. Half a step towards the neighbours cancels exactly that and little else.
+def chess(o, x):
+    """How much each vertex disagrees with its neighbours: 1 when they all sit on the other side of the surface."""
+    set_coords(o, x)
+    nr = np.empty(len(x) * 3)
+    o.data.vertices.foreach_get('normal', nr)
+    h = ((average(o, x, 1, 1) - x) * nr.reshape(-1, 3)).sum(1)
+    e = edges(o)
+    alt = (h[e[:, 0]] * h[e[:, 1]] < 0) & (np.minimum(abs(h[e[:, 0]]), abs(h[e[:, 1]])) > .00012)
+    return np.bincount(e[alt].ravel(), minlength=len(x)) / np.maximum(np.bincount(e.ravel(), minlength=len(x)), 1)
+for o, times in ((jeans, 2), (polo, 1)):
+    x = coords(o)
+    was = int((chess(o, x) >= .75).sum())
+    x = average(o, x, times, .5)
+    # Where it is stubborn (the front of the thigh) the blobs are wider than one vertex: iron those patches, not the folds.
+    for _ in range(8):
+        c = average(o, np.repeat((chess(o, x) >= .75).astype(float)[:, None], 3, 1), 6)[:, 0]
+        x = average(o, x, 3, .5, np.clip(c * 6, 0, 1))
+    print('CHESS', o.name, was, 'to', int((chess(o, x) >= .75).sum()), 'vertices')
+    set_coords(o, x)
 def ring_fit(x, ids, waves, k):
     """Pull a closed ring of vertices onto its own smooth outline: only the first few waves survive."""
     p = x[ids]

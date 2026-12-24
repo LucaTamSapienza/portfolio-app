@@ -43,6 +43,7 @@ const clip = q.get("clip") ?? "ride", seated = ["ride", "mount", "dismount"].inc
 for (const [n, on] of [["ride", outfit === "ride"], ["walk", outfit !== "ride"], ["helmet", !bare], ["hair", bare], ["hair_nape", !bare]] as const) part(n).visible = on;
 if (bike && seated) { scene.add(bike.scene); bike.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); }
 const mixer = new AnimationMixer(body); mixer.clipAction(man.animations.find((a) => a.name === clip)!).play();
+body.traverse((o: any) => { const k = o.morphTargetDictionary?.leg_l; if (k !== undefined) o.morphTargetInfluences[k] = num("leg", clip === "ride" ? 0 : 1); });
 const cam = new PerspectiveCamera(num("fov", 35), innerWidth / innerHeight, 0.05, 200); cam.position.copy(vec("cam", [0, 1.6, -3.6])); const at = vec("at", [0, 0.95, 0]); cam.lookAt(at);
 const step = (dt: number) => mixer.update(dt);
 Object.assign(window as any, { step, info: renderer.info });

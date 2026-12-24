@@ -15,6 +15,7 @@ const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 
 
 export class Luca {
   readonly root: Group; readonly socket: Object3D; private bones = new Map<string, Object3D>(); private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private goal = new Map<string, number>();
+  private straight: [number[], number][] = [];
   private hands: [Grip, Grip] | null = null; private held: ScooterBody | null = null; private touched: [Object3D, Quaternion][] = [];
   private t = 0; private down = 0; private once: { name: string; left: number } | null = null; private q = new Quaternion(); private w = new Quaternion(); private v = new Vector3(); private f = new Quaternion();
   /** Seconds a clip takes. */
@@ -24,6 +25,8 @@ export class Luca {
     light.dress(this.root, (m, n) => tailor(m, n, cloth));
     this.root.traverse((o) => { o.frustumCulled = false; });
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
+    // cloth that fell on a bent knee balloons when the leg goes straight: a morph brings it back to the leg
+    get("ride").traverse((o: any) => { const at = o.morphTargetDictionary?.leg_l; if (at !== undefined) this.straight.push([o.morphTargetInfluences, at]); });
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
     for (const c of gltf.animations as AnimationClip[]) { const a = this.mixer.clipAction(c); this.seconds[c.name] = c.duration; this.clips.set(c.name, a); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; }
     for (const n of ["spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
@@ -53,7 +56,7 @@ export class Luca {
     if (mode === "walk") this.gait(pace); else if (mode === "ride") { this.goal.clear(); this.goal.set("ride", 1); }
     this.clips.forEach((a, n) => { const g = this.goal.get(n) ?? 0; a.weight = Math.abs(a.weight - g) < 0.004 ? g : damp(a.weight, g, mode === "act" ? 7 : 10, dt); });
     this.mixer.update(dt); for (const e of this.touched) e[1].copy(e[0].quaternion);
-    if (mode !== "ride") { this.held = null; return; }
+    if (mode !== "ride") { this.slack(); this.held = null; return; }
     this.root.updateWorldMatrix(true, true); this.hold(body);
     // he stays a little more upright than the scooter, sits back when it pulls and looks where the road goes
     const v = Math.abs(b.speed), up = b.lean * 0.3, back = clamp(-b.accel * 0.017, -0.1, 0.07) + b.rattle * (noise1(this.t * 17) - 0.5) * 0.014, idle = b.engineOn ? Math.sin(this.t * 88) * 0.0016 * smooth(4, 0, v) : 0;
@@ -69,7 +72,14 @@ export class Luca {
       const from = this.v.clone(), s = Math.sin(b.yaw), c = Math.cos(b.yaw), to = new Vector3(b.x + c * 0.335 + s * 0.12, b.y + 0.092, b.z - s * 0.335 + c * 0.12);
       from.lerp(to, k); from.y += lift; this.w.setFromAxisAngle(this.v.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), lerp(0, 0.02, k)); reach(this.bone("thigh_l"), this.bone("calf_l"), foot, from, this.w.multiply(this.q));
     }
+    this.slack();
     void orient; void this.once;
+  }
+  /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
+  private slack() {
+    if (!this.straight.length || !this.bone("ride").visible) return;
+    const bend = 2 * Math.acos(Math.min(1, Math.abs(this.bone("calf_l").quaternion.w))), k = smooth(1.35, 0.7, bend);
+    for (const [a, i] of this.straight) a[i] = k;
   }
   /** How far the foot is on its way to the ground: the scooter leans on it. */
   get foot() { return this.down; }

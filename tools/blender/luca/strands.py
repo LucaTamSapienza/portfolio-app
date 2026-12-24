@@ -17,7 +17,7 @@ for strip in range(4):
         x = x0 + w * (u + (clump - u) * .55 * t ** 1.6 + r.normal(0, .02) * np.sin(t * r.uniform(2, 5) + r.uniform(0, 6)))
         width = r.uniform(.8, 1.7) * (1 - .6 * t)
         shade = r.uniform(.6, 1.7)
-        c = np.array([.040, .028, .020]) * shade * (1 + .25 * r.random() * np.array([1, .8, .6]))
+        c = np.array([.029, .021, .016]) * shade * (1 + .25 * r.random() * np.array([1, .8, .6]))
         for y in range(int(end * N)):
             lo, hi = int(x[y] - 3), int(x[y] + 4)
             xs = np.arange(max(lo, 0), min(hi, N))
