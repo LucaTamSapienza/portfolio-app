@@ -44,6 +44,8 @@ export class StreetKit {
   readonly wet = uniform(0);
   /** Colour of a mirror image of the street, given by the engine for flat places. */
   reflection: N | null = null;
+  /** How much sky is left on the ground under whoever stands on it. */
+  contact: N | null = null;
   private maps = new Map<string, Promise<Texture>>(); private ready = new Map<string, Texture>();
   constructor(private loader: KTX2Loader, private base = "/assets/tex/", private aniso = 8) {}
   load(file: string, colour = false): Promise<Texture> {
@@ -91,6 +93,7 @@ export class StreetKit {
       e = side(n.x, 0).mul(q.x).add(side(n.y, 2).mul(q.y)).add(side(n.z, 4).mul(q.z));
     } else if (light.lightmap) e = texture(light.lightmap, uv(1)).rgb;
     else e = vec3(light.sky);
+    if (!piece && this.contact) m.aoNode = this.contact;
     (m).lightMapNode = e; m.openNode = clamp(dot(e, vec3(0.2126, 0.7152, 0.0722)).div(light.sky), 0, 1);
   }
   /** Number of the placed piece this pixel belongs to. */

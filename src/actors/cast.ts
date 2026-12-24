@@ -1,10 +1,12 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
+import { NoColorSpace, TextureLoader } from "three/webgpu";
 import type { Game } from "../game.ts";
 import { realScooter } from "./bodies.ts";
 import { Lulu } from "./lulu/body.ts";
 
 /** What has to be there before the first frame. */
 export async function enrol(g: Game) {
+  new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
   const [symphony, cat] = await Promise.all([g.assets.model("vehicles/scooter.glb"), g.assets.model("actors/lulu.glb")]);
   if (symphony) { g.rider.garage.symphony = () => realScooter(symphony, g.light, { beam: true }); g.rider.ride(); }
   if (cat) {

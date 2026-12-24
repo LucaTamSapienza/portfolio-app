@@ -22,7 +22,7 @@ export function grey(color: number, grid = 0.12) {
 }
 const TINT: Record<Surface, number> = { grass: 0x6c7560, asphalt: 0x4d4f53, sampietrini: 0x5b5751, sidewalk: 0x8b877e, travertine: 0xa79f8f, dirt: 0x857860, water: 0x3a5566 };
 
-export function terrain(plan: Layout, ground: Ground, step = 2) {
+export function terrain(plan: Layout, ground: Ground, contact: any = null, step = 2) {
   // the ground gives way to the floor of the tunnels
   const h = (x: number, z: number) => { const y = ground.terrain(x, z); return ground.floors.some((f) => f.test(x, z)) ? y - 0.6 : y; };
   const [x0, z0, x1, z1] = plan.bounds, nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step);
@@ -39,7 +39,7 @@ export function terrain(plan: Layout, ground: Ground, step = 2) {
     px.set([c.r * 255, c.g * 255, c.b * 255, 255], (j * tw + i) * 4);
   }
   const t = new DataTexture(px, tw, th, RGBAFormat); t.colorSpace = "srgb"; t.magFilter = NearestFilter; t.needsUpdate = true;
-  const m = new Mesh(g, new MeshStandardNodeMaterial({ map: t, roughness: 0.95 })); m.receiveShadow = true; m.name = "ground";
+  const m = new Mesh(g, new MeshStandardNodeMaterial({ map: t, roughness: 0.95 })); m.material.aoNode = contact; m.receiveShadow = true; m.name = "ground";
   return m;
 }
 
@@ -69,9 +69,9 @@ const PROP: Record<string, [BufferGeometry[], number]> = {
 };
 export const kindOf = (type: string) => (type in PROP ? type : type.split("_")[0]);
 
-export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Set()) {
+export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Set(), contact: any = null) {
   const root = new Group(); root.name = "greybox";
-  if (!skip.has("ground")) root.add(terrain(plan, ground));
+  if (!skip.has("ground")) root.add(terrain(plan, ground, contact));
   const solids: BufferGeometry[] = [], walls: BufferGeometry[] = [];
   if (!skip.has("buildings")) for (const b of plan.buildings) {
     if (skip.has(b.id)) continue;

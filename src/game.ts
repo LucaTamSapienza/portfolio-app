@@ -7,6 +7,7 @@ import { Rider } from "./actors/rider.ts";
 import { Assets } from "./core/assets.ts";
 import { Autopilot, type Controls } from "./actors/scooter.ts";
 import { Clock } from "./core/clock.ts";
+import { Contact } from "./world/contact.ts";
 import { Input } from "./core/input.ts";
 import { clamp, smooth, wrap } from "./core/math.ts";
 import { Sound } from "./core/sound.ts";
@@ -27,7 +28,7 @@ export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): vo
 export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
-  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound();
+  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound(); readonly contact = new Contact();
   assets!: Assets; surround!: Surround; light!: ActorLight; kit!: StreetKit;
   /** Baked light of the place, once it has some. */
   soft: SoftLight | null = null;
@@ -50,7 +51,7 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider } = this;
-    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.light = new ActorLight(this.surround); this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); await enrol(this); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
+    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.light = new ActorLight(this.surround); this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; await enrol(this); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
     j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null; };
@@ -132,7 +133,12 @@ export class Game {
   }
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
-    this.rider.pose(dt, this.rig.camera.position); this.focus.set(s.x, s.y + 0.6, s.z); this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.open); this.rider.body.night?.(this.journey.passage || this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 : 1); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.open); this.rider.body.night?.(this.journey.passage || this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 : 1); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+  }
+  /** Whoever stands on the ground hides some sky from it. */
+  private touch() {
+    const { bike: b, cat, mode } = this.rider, c = this.contact; c.wheels.set(b.x, b.y, b.z, b.yaw);
+    if (mode === "ride") { c.feet.off(); c.paws.off(); } else { const r = this.rider; c.feet.set(r.x, r.y, r.z, r.yaw); c.paws.set(cat.x, cat.y, cat.z, cat.yaw, cat.out ? 1 : 0); }
   }
   /** For the test driver and the curious: where we are, in numbers. */
   get state() { const b = this.rider.bike, j = this.journey; return { place: j.passage ? "tunnel" : j.place?.name, s: this.ride.s, length: j.world.route.length, x: b.x, y: b.y, z: b.z, cam: this.rig.camera.position.toArray().map((v) => +v.toFixed(2)), speed: b.speed, lean: b.lean, mode: this.rider.mode, scene: this.scene, auto: this.auto, near: this.near?.id ?? null, tier: this.stage.tier.name, factor: this.stage.governor.factor, webgpu: this.stage.webgpu, res: this.stage.resolution, calls: this.stage.renderer.info.render.drawCalls, tris: this.stage.renderer.info.render.triangles, time: this.ride.time }; }

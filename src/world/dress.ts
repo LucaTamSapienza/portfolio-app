@@ -9,5 +9,5 @@ export async function dress(g: Game, p: Place) {
   if (!grey && (await g.assets.has(`levels/${p.name}/level.json`))) {
     const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: g.stage.tier.lod === 1 }); l.covers.forEach((c) => skip.add(c)); p.level = l; p.root.add(l.root);
   }
-  p.root.add(greybox(p.plan, p.ground, skip));
+  p.root.add(greybox(p.plan, p.ground, skip, g.contact.node));
 }
