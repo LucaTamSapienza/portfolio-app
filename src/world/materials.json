@@ -13,6 +13,32 @@
     "grass": {"src": "ph:grass_path_2", "res": 1024, "size": 1.0, "mean": [0.2861, 0.2343, 0.1382], "rough": [0.92, 0.273, -0.038]},
     "paint": {"src": "ph:green_metal_rust", "res": 1024, "neutral": true, "size": 1.0, "mean": [0.42, 0.42, 0.42], "rough": [0.528, -0.061, 0.002]}
   },
-  "materials": {},
-  "palette": {}
+  "materials": {
+    "asphalt": {"set": "asphalt"},
+    "sidewalk": {"set": "asphalt_new", "gain": 2.2},
+    "dirt": {"set": "dirt"},
+    "land": {"set": "grass"},
+    "grass": {"set": "grass"},
+    "plaster": {"set": "plaster", "tinted": true},
+    "cement": {"set": "concrete", "tinted": true},
+    "block": {"set": "concrete", "tinted": true},
+    "sill": {"set": "concrete", "tinted": true},
+    "kerb": {"set": "travertine", "tinted": true, "gain": 0.62},
+    "coppi": {"set": "coppi"},
+    "ridge": {"tinted": true},
+    "prop": {"tinted": true},
+    "glass": {},
+    "leaf": {}
+  },
+  "palette": {
+    "yellow": "#d6ae6a",
+    "ochre": "#c48a4c",
+    "pink": "#cb967a",
+    "white": "#d3ccbd",
+    "cream": "#d9c79f",
+    "red": "#a5503a",
+    "brick": "#a2664c",
+    "grey": "#b0a99b",
+    "salmon": "#cf987c"
+  }
 }

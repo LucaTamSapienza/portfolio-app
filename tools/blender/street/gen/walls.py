@@ -28,7 +28,7 @@ def garden(S, w, seed):
             A, B = at(x0), at(x1); U = v3(B[0] - A[0], 0, B[1] - A[1]); l = np.linalg.norm(U); U /= l; m = (A + B) / 2; T = road.project(m[None])[1][0]; c = road.at(road.project(m[None])[0][0])[0]; N = np.cross(U, UP); N = N if (c - m) @ N[[0, 2]] > 0 else -N
             if N @ np.cross(U, UP) > 0: A, B, U = B, A, -U          # U to the right as seen from the road
             ga, gb = float(plan.y(*A)), float(plan.y(*B)); g = max(ga, gb); O = v3(A[0], 0, A[1]); yaw = float(np.arctan2(N[0], N[2])); ch = S.chunk([m]); th = .22 if kind != "block" else .2; top = g + h; uvo = rng.uniform(0, 30, 2)
-            if t:
+            if t != "wall":
                 gh = 1.95 if t == "ped" else 1.85; parts.place(f"gate_{t}{int(kind == 'fence')}", K.gate(round(l, 1), gh, ["sheet", "full"][rng.integers(2)] if kind != "fence" else "sheet"), O + U * l / 2 + UP * (g + .04), yaw, (l / round(l, 1), 1, 1), iron, rng.random())
                 for x in (0, l): pier(S, ch, O + U * (x + (.17 if x else -.17)), U, N, min(ga, gb), g + max(h, 1.95) + .12, tint, age, rng)
                 bag.quad(ch, "cement", O + UP * (g + .02) + N * .3, U, -N, l, .6, tint=(.6, .57, .53, .7), dens=8)

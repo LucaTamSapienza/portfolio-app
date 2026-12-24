@@ -14,7 +14,8 @@ class Atlas:
     def __init__(s): s.w, s.h, s.d = [], [], []
     def chart(s, w, h, dens): s.w.append(max(w, 1e-3)); s.h.append(max(h, 1e-3)); s.d.append(dens); return len(s.w) - 1
     def pack(s, width, pad=2, scale=1.0):
-        d = np.array(s.d) * scale; pw = np.ceil(np.array(s.w) * d).astype(int) + 1 + 2 * pad; ph = np.ceil(np.array(s.h) * d).astype(int) + 1 + 2 * pad
+        # slivers (edges of sills, kerbs, steps) get one texel of margin, not two: there are thousands of them
+        d = np.array(s.d) * scale; w, h = np.array(s.w), np.array(s.h); pad = np.where(np.minimum(w, h) * d < 5, 1, pad); pw = np.ceil(w * d).astype(int) + 1 + 2 * pad; ph = np.ceil(h * d).astype(int) + 1 + 2 * pad
         rot = (ph > pw); W, H = np.where(rot, ph, pw), np.where(rot, pw, ph)
         if W.max() > width: raise ValueError(f"chart of {W.max()} texels does not fit {width}")
         x = np.zeros(len(W), int); y = np.zeros(len(W), int); free = []; top = 0
@@ -27,7 +28,7 @@ class Atlas:
         return s.size
     def uv(s, ch, L):
         """Texel coordinates (origin top left) of chart-local metres."""
-        k = s.k[ch][:, None]; p = L * k + s.pad + 0.5; r = s.rot[ch][:, None]; p = np.where(r, p[:, ::-1], p)
+        k = s.k[ch][:, None]; p = L * k + s.pad[ch][:, None] + 0.5; r = s.rot[ch][:, None]; p = np.where(r, p[:, ::-1], p)
         return (p + np.stack([s.x[ch], s.y[ch]], 1)) / np.array(s.size)
 
 class Bag:

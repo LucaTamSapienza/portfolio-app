@@ -1,0 +1,63 @@
+# Light, and only light. One short pass per call, so the queue stays free for others:
+#   Blender -b --factory-startup -P bake.py -- DIR sky|sun|lamps|probes_sky|probes_sun [samples] [tile/of]
+# DIR holds scene.npz and scene.json from gen.scene. Writes DIR/<pass>.npy: diffuse radiance without colour,
+# to be multiplied by pi. The sun's own light is left out of `sun`: only what it bounces is kept.
+import bpy, json, sys, time
+import numpy as np
+from pathlib import Path
+
+args = sys.argv[sys.argv.index("--") + 1:]; DIR, PASS = Path(args[0]), args[1]; SPP = int(args[2]) if len(args) > 2 else 32; ROOT = Path(__file__).resolve().parents[3]; T0 = time.time()
+Z = np.load(DIR / "scene.npz"); meta = json.loads((DIR / "scene.json").read_text()); reg = json.loads((ROOT / "src/world/materials.json").read_text()); skyinfo = json.loads((ROOT / f".lavoro/tmp/strade/tex/sky_{meta['place']}.json").read_text())
+scene = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]
+lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def B(p): return np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1)
+def albedo(mat, tint, mask):
+    """Average colour of a surface, as the game will show it."""
+    m = reg["materials"].get(mat, {}); t = lin(tint[:, :3].astype("f4") / 255); s = reg["sets"].get(m.get("set", ""), None)
+    if mat == "leaf": return np.tile(np.array([.07, .095, .035], "f4"), (len(t), 1))
+    if mat == "glass": return np.full_like(t, .04)
+    if s and not s.get("neutral"): t = np.tile(np.array(s["mean"], "f4") * m.get("gain", 1), (len(t), 1)) * (t if m.get("tinted") else 1)
+    return np.clip(t * .92, .02, .85)
+def mesh(name, P, F, A, uv=None):
+    me = bpy.data.meshes.new(name); P, F = B(P), F.astype("i4"); me.vertices.add(len(P)); me.vertices.foreach_set("co", P.astype("f4").ravel()); me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 3, dtype="i4")); me.polygons.foreach_set("loop_total", np.full(len(F), 3, "i4"))
+    a = me.color_attributes.new("alb", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.concatenate([A, np.ones((len(A), 1))], 1).astype("f4").ravel())
+    if uv is not None: l = me.uv_layers.new(name="lm"); q = uv[F.ravel()].copy(); q[:, 1] = 1 - q[:, 1]; l.data.foreach_set("uv", q.astype("f4").ravel())
+    me.update(calc_edges=True); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); return o
+def material(name, clear=0.0):
+    m = bpy.data.materials.new(name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear(); out = n.new("ShaderNodeOutputMaterial"); d = n.new("ShaderNodeBsdfDiffuse"); c = n.new("ShaderNodeVertexColor"); c.layer_name = "alb"; l.new(c.outputs[0], d.inputs[0]); s = d.outputs[0]
+    if clear: t = n.new("ShaderNodeBsdfTransparent"); x = n.new("ShaderNodeMixShader"); x.inputs[0].default_value = clear; l.new(s, x.inputs[1]); l.new(t.outputs[0], x.inputs[2]); s = x.outputs[0]
+    l.new(s, out.inputs[0]); return m
+def join(parts):
+    k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]
+solid, clear = material("solid"), material("leaves", .5); target, extra, leafy = [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
+for m in meta["meshes"]:
+    k = m["key"]; A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
+    if m["kind"] == "still":
+        if m["lm"]: target.append((g(k, "P"), g(k, "F"), A, g(k, "lm")))
+        else: (leafy if m["mat"] == "leaf" else extra).append((g(k, "P"), g(k, "F"), A))
+    else:      # every placed copy becomes real geometry: small, and it shades like the thing itself
+        n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] == "prop" else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]
+        AA = A[None] * (1 - own + own * lin(col)[:, None]); (leafy if m["mat"] == "leaf" else extra).append((W.reshape(-1, 3), (F[None] + np.arange(len(yaw))[:, None, None] * len(P)).reshape(-1, 3), np.broadcast_to(AA, W.shape).reshape(-1, 3)))
+world = mesh("target", *join(target)); world.data.materials.append(solid)
+if extra: mesh("extra", *join(extra)).data.materials.append(solid)
+if leafy: mesh("leafy", *join(leafy)).data.materials.append(clear)
+obj, size = world, tuple(meta["atlas"])
+if PASS.startswith("probes"):
+    C = np.load(DIR / "probes.npy"); n = len(C); W = 768; per = W // 12; rows = -(-n // per); size = (W, max(4, rows * 2)); r = .01
+    D = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], "f4"); P, F, uv = [], [], []
+    for f, d in enumerate(D):
+        a = np.roll(np.abs(d), 1); b = np.cross(d, a); quad = np.stack([d * r + (-a - b) * r, d * r + (a - b) * r, d * r + (a + b) * r, d * r + (-a + b) * r]); P.append(C[:, None] + quad[None]); x, y = (np.arange(n) % per) * 12 + f * 2, (np.arange(n) // per) * 2; uv.append(np.stack([np.stack([x + u, y + v], 1) for u, v in ((0, 0), (2, 0), (2, 2), (0, 2))], 1)); F.append(np.array([[0, 1, 2], [0, 2, 3]])[None] + (np.arange(n) * 4 + f * n * 4)[:, None, None])
+    P, uv, F = np.concatenate(P).reshape(-1, 3), np.concatenate(uv).reshape(-1, 2) / size, np.concatenate(F).reshape(-1, 3); obj = mesh("probes", P, F, np.full_like(P, .5), uv); obj.data.materials.append(solid)
+    for v in ("diffuse", "glossy", "shadow", "transmission", "camera"): setattr(obj, "visible_" + v, False)
+kind = PASS.replace("probes_", ""); w = bpy.data.worlds.new("w"); scene.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]
+if kind == "sky":
+    e = w.node_tree.nodes.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(str(ROOT / f".lavoro/tmp/strade/tex/sky_{meta['place']}_1k.hdr")); w.node_tree.links.new(e.outputs[0], bg.inputs[0])
+else: bg.inputs[1].default_value = 0
+if kind == "sun":
+    from mathutils import Vector
+    E = np.array(skyinfo["sunE"]); L = bpy.data.lights.new("sun", "SUN"); L.energy = float(E.max()); L.color = E / E.max(); L.angle = .012; o = bpy.data.objects.new("sun", L); s = meta["sky"]; el = np.radians(s["sunElevation"]); h = np.array(s["sunToward"]) / np.linalg.norm(s["sunToward"]); o.rotation_euler = Vector((h[0] * np.cos(el), -h[1] * np.cos(el), np.sin(el))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o)
+scene.render.engine = "CYCLES"; c = scene.cycles; pref = bpy.context.preferences.addons["cycles"].preferences; pref.compute_device_type = "METAL"; pref.get_devices(); [setattr(d, "use", d.type == "METAL") for d in pref.devices]; c.device = "GPU"; c.samples = SPP; c.use_adaptive_sampling = False; c.max_bounces = c.diffuse_bounces = 5; c.transparent_max_bounces = 12; c.use_denoising = False; c.sample_clamp_indirect = 20
+img = bpy.data.images.new("out", *size, float_buffer=True, alpha=True); img.generated_color = (0, 0, 0, 0); t = solid.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; solid.node_tree.nodes.active = t
+bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True); bpy.context.view_layer.objects.active = obj; T1 = time.time()
+bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} if kind == "sun" else {"DIRECT", "INDIRECT"}, margin=0, use_clear=True)
+a = np.empty(size[0] * size[1] * 4, "f4"); img.pixels.foreach_get(a); a = a.reshape(size[1], size[0], 4)[::-1]; np.save(DIR / f"{PASS}.npy", a.astype("f2")); print(f"BAKE {PASS} {size} {SPP} spp: load {T1 - T0:.1f}s bake {time.time() - T1:.1f}s, covered {(a[..., 3] > 0).mean():.2f}, mean {a[a[..., 3] > 0][:, :3].mean(0).round(3)}, bad {int((~np.isfinite(a)).sum())}")
