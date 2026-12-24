@@ -2,7 +2,7 @@
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
 export class Hud {
-  private line = $("#say"); private key = $("#hint"); private veil = $("#veil"); private timer = 0; private queue: { text: string; hold: number }[] = []; private busy = false;
+  private line = $("#say"); private key = $("#hint"); private dark = $("#veil"); private timer = 0; private queue: { text: string; hold: number }[] = []; private busy = false;
   onAct: (() => void) | null = null;
   constructor() { this.key.addEventListener("click", (e) => { e.stopPropagation(); this.onAct?.(); }); }
   /** One sentence at a time, like the subtitles of a film. */
@@ -17,5 +17,5 @@ export class Hud {
   /** The last frame: the contacts, large. */
   end(on: boolean) { document.body.classList.toggle("ending", on); }
   keys(on: boolean) { $("#keys").classList.toggle("on", on); }
-  async fade(on: boolean, ms = 420) { this.veil.style.transitionDuration = `${ms}ms`; this.veil.classList.toggle("on", on); await new Promise((r) => setTimeout(r, ms)); }
+  veil(on: boolean, s = 0.42) { this.dark.style.transitionDuration = `${s}s`; this.dark.classList.toggle("on", on); }
 }

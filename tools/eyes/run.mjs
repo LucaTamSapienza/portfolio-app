@@ -43,19 +43,24 @@ try {
       await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]); await page.waitForTimeout(+(opt.wait ?? 700));
       const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }
-  } else if (cmd === "ride" || cmd === "tour") {
-    const p = rest[0] ?? "borgata", secs = +(rest[1] ?? (cmd === "tour" ? 420 : 30)), ready = await open(p); report({ readyMs: ready, MB: +(bytes / 1e6).toFixed(2), files });
-    await page.evaluate(() => { const g = window.roma; g.times.length = 0; g.auto = true; g.rider.bike.engineOn = true; if (location.search.includes("skip")) for (const x of g.playing) for (const s of x.spots) s.done = true; });
-    const t0 = Date.now(); let last = null, still = 0, k = 0; const seen = new Set();
-    while (Date.now() - t0 < secs * 1000) {
-      await page.waitForTimeout(500); const st = await state(); k++;
-      if (st.place !== last) { report({ t: +((Date.now() - t0) / 1000).toFixed(1), enters: st.place, ...stats(await page.evaluate(() => window.roma.times.splice(0))), calls: st.calls, tris: st.tris, tier: st.tier, factor: st.factor }); last = st.place; seen.add(st.place); await shot(`tour-${String(k).padStart(3, "0")}-${st.place}`); }
-      // the driver taps or presses E when something is offered, like a curious person would
-      if (st.near && !st.scene && cmd === "tour") { report({ t: +((Date.now() - t0) / 1000).toFixed(1), does: st.near }); await page.keyboard.press("KeyE"); }
-      still = Math.abs(st.speed) < 0.2 && !st.scene ? still + 1 : 0; if (still > 5) { await page.evaluate(() => { window.roma.auto = true; for (const x of window.roma.playing) for (const s of x.spots) if (Math.hypot(s.x - window.roma.rider.bike.x, s.z - window.roma.rider.bike.z) < s.r) s.done = true; }); still = 0; }
-      if (cmd === "tour" && seen.size > 5 && st.place === "borgata") break;
-    }
+  } else if (cmd === "ride") {
+    const p = rest[0] ?? "borgata", secs = +(rest[1] ?? 30), ready = await open(p); report({ readyMs: ready, MB: +(bytes / 1e6).toFixed(2), files }); if (opt.from) await page.evaluate((s) => window.roma.stand(+s), opt.from);
+    await page.evaluate((skip) => { const g = window.roma; g.times.length = 0; g.auto = true; g.rider.bike.engineOn = true; if (skip) for (const x of g.playing) for (const s of x.spots) s.done = true; }, true);
+    const t0 = Date.now(); let last = null; while (Date.now() - t0 < secs * 1000) { await page.waitForTimeout(400); const st = await state(); if (st.place !== last) { report({ t: +((Date.now() - t0) / 1000).toFixed(1), enters: st.place, ...stats(await page.evaluate(() => window.roma.times.splice(0))), calls: st.calls, tris: st.tris, tier: st.tier, factor: st.factor }); last = st.place; } }
     const st = await state(); report({ end: st.place, s: +st.s.toFixed(0), tier: st.tier, factor: st.factor, res: st.res, ...stats(await page.evaluate(() => window.roma.times)), calls: st.calls, tris: st.tris, MB: +(bytes / 1e6).toFixed(2) }); await shot("ride-end");
+  } else if (cmd === "tour") {
+    // game time runs as fast as it can; pictures are taken where something happens
+    await open(rest[0] ?? "borgata"); await page.evaluate(() => { const g = window.roma; g.manual = true; g.auto = true; g.rider.bike.engineOn = true; });
+    let t = 0, last = null, k = 0, idle = 0, held = 0; const limit = +(rest[1] ?? 620), seen = [], did = new Set(); const pic = async (n) => { await page.evaluate(() => window.roma.tick(1 / 60)); await shot(`tour-${String(++k).padStart(2, "0")}-${n}`); };
+    while (t < limit) {
+      await page.evaluate(() => window.roma.simulate(0.5)); t += 0.5; const st = await state();
+      if (st.place !== last) { report({ t, enters: st.place, s: +st.s.toFixed(0) }); last = st.place; seen.push(st.place); await page.evaluate(() => window.roma.simulate(1.2)); t += 1.2; await pic(st.place); }
+      if (st.near && !st.scene && !did.has(st.near) && !/^work/.test(st.near)) { did.add(st.near); report({ t, does: st.near }); await page.keyboard.press("KeyE"); await page.evaluate(() => window.roma.simulate(3)); t += 3; await pic(st.near); held = 0; }
+      if (st.scene && st.scene !== "jump") { held++; if (held % 4 === 0) { if (st.scene === "office") { await page.keyboard.down("KeyE"); await page.evaluate(() => window.roma.simulate(0.8)); await page.keyboard.up("KeyE"); t += 0.8; } else if (st.scene === "ask") { await page.evaluate((i) => { const b = document.querySelectorAll("#ask .chips button"); (i < 3 ? b[i] : document.querySelector("#ask .leave"))?.click(); }, Math.floor(held / 4) - 1); await page.evaluate(() => window.roma.simulate(2.2)); t += 2.2; } else await page.keyboard.press("KeyE"); } if (held === 9 || held === 17) await pic(`${st.scene}-${held}`); if (held > 90) { report({ t, STUCK: st.scene }); problems.push(`eyes: stuck in ${st.scene}`); break; } }
+      idle = !st.scene && Math.abs(st.speed) < 0.2 ? idle + 1 : 0; if (idle > 3) { await page.evaluate(() => { window.roma.auto = true; }); if (idle > 40) { report({ t, STUCK: st }); problems.push("eyes: stuck on the road"); break; } }
+      if (seen.length > 3 && st.place === "borgata" && seen[0] === "borgata") { report({ t, newDay: true }); break; }
+    }
+    report({ minutes: +(t / 60).toFixed(1), places: seen, did: [...did] });
   } else if (cmd === "film") {
     const [p, s = ""] = (rest[0] ?? "borgata").split(":"), secs = +(rest[1] ?? 12), fps = +(opt.fps ?? 30), file = `${out}/${name}film-${p}${phone ? "-phone" : ""}.mp4`; await open(p); if (s) await page.evaluate((s) => window.roma.stand(+s, 0, 1), s);
     await page.evaluate((script) => { const g = window.roma; g.manual = true; g.auto = true; g.rider.bike.engineOn = true; if (script) (0, eval)(script); }, opt.js ?? "");

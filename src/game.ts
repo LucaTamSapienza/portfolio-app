@@ -48,7 +48,7 @@ export class Game {
     j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
-    this.wire(); this.pose(1 / 60); await this.warm(); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); await this.hud.fade(false, 900);
+    this.wire(); this.pose(1 / 60); await this.warm(); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); this.hud.veil(false, 0.9);
     if (!this.input.touch) this.hud.keys(true);
   }
   /** Shaders are compiled before anybody sees the first frame. */
@@ -68,8 +68,8 @@ export class Game {
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   async jump(name: PlaceName, marker = "spawn") {
-    if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); await this.hud.fade(true, 350); this.rider.mount(); this.auto = false;
-    await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.scene = null; await this.hud.fade(false, 700);
+    if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); await this.fade(true, 0.35); this.rider.mount(); this.auto = false;
+    await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.scene = null; await this.fade(false, 0.7);
   }
 
   frame(now: number) {
@@ -78,6 +78,10 @@ export class Game {
     this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.stage.render();
   }
   tick(dt: number) { this.input.update(); this.step(dt); this.stage.render(); }
+  /** Game time without drawing: a whole ride in a few seconds, for tests. */
+  async simulate(seconds: number, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) { this.input.update(); this.step(dt); for (let k = 0; k < 6; k++) await null; } }
+  /** Down to black and back, in game time. */
+  async fade(on: boolean, s = 0.42) { this.hud.veil(on, s); await this.clock.wait(s); }
   /** Puts the ride at a distance along the route, looking `yaw` radians aside: pictures. */
   stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; }
   /** Everything but the drawing, so tests can run faster than the screen. */

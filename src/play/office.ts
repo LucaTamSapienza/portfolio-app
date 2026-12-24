@@ -44,10 +44,10 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   };
   const act = async () => {
     const W = (x: number, y: number, z: number): [number, number, number] => room.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], r = g.rider, sill = W(0.1, 1.5, -0.4); r.dismount(g.journey.world, 1); r.yaw = -Math.PI / 2;
-    g.rig.play(view([m.x + 9, m.y + 1.7, m.z - 5], sill, 42), 1.8); g.hud.say("When I joined, Martes AI wasn't even a company yet."); await g.clock.wait(3.4); await g.hud.fade(true, 380); room.visible = true; lamp.intensity = 16; g.rig.play(view(W(0.55, 1.72, 1.15), W(-0.05, 1.78, 6.2), 44), 0.01); await g.clock.wait(0.15); await g.hud.fade(false, 420);
+    g.rig.play(view([m.x + 9, m.y + 1.7, m.z - 5], sill, 42), 1.8); g.hud.say("When I joined, Martes AI wasn't even a company yet."); await g.clock.wait(3.4); await g.fade(true, 0.38); room.visible = true; lamp.intensity = 16; g.rig.play(view(W(0.55, 1.72, 1.15), W(-0.05, 1.78, 6.2), 44), 0.01); await g.clock.wait(0.15); await g.fade(false, 0.42);
     live = true; pos.copy(start); g.hud.hint(g.input.touch ? "" : "E", "Hold, then let go"); await new Promise<void>((d) => { end = d; const stop = g.input.on("back", () => { stop(); d(); }); }); live = false; g.hud.hint(null);
     if (scored || visited) { g.hud.say("Now it has an office. And a hoop."); visited = true; } const order = Array.from({ length: win.count }, (_, k) => k).sort((x, y) => Math.abs(x - chosen) - Math.abs(y - chosen)); order.forEach((k, i) => win.light(k, k === chosen ? 1 : ((k * 7919) % 11) / 11 > 0.12 ? 0.85 : 0.0, 0.9 + i * 0.045));
-    await g.clock.wait(1.6); await g.hud.fade(true, 380); room.visible = false; lamp.intensity = 0; g.rig.play(view([m.x + 15, m.y + 1.6, m.z - 9], [mid[0], b.y + 7.5, mid[1]], 48), 0.01); await g.hud.fade(false, 420); await g.clock.wait(2.6); r.mount(); g.rig.snap(r.subject());
+    await g.clock.wait(1.6); await g.fade(true, 0.38); room.visible = false; lamp.intensity = 0; g.rig.play(view([m.x + 15, m.y + 1.6, m.z - 9], [mid[0], b.y + 7.5, mid[1]], 48), 0.01); await g.fade(false, 0.42); await g.clock.wait(2.6); r.mount(); g.rig.snap(r.subject());
   };
   void Matrix4; void BoxGeometry; asStatic(win.mesh);
   return {

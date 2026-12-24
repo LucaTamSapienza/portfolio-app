@@ -10,9 +10,9 @@ export const tweet: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.tweet, y = place.ground.height(m.x, m.z), decoy = new Rider(); const bike = decoy.body.root; decoy.swapScooter(0x141416); const shape = decoy.body.root; void bike;
   shape.removeFromParent(); shape.position.set(m.x, y, m.z); shape.rotation.set(0, m.yaw + 0.25, 0.14); place.root.add(shape); asStatic(shape); let riding = false;
   const act = async () => {
-    await g.hud.fade(true, 260); const b = g.rider.bike;
+    await g.fade(true, 0.26); const b = g.rider.bike;
     if (!riding) { riding = true; g.rider.swapScooter(0x141416, TWEET); shape.visible = false; b.place(m.x + 1.1 * Math.cos(m.yaw), m.z - 1.1 * Math.sin(m.yaw), m.yaw, place.ground); b.engineOn = true; g.rig.snap(g.rider.subject()); }
-    await g.hud.fade(false, 420); g.hud.say("My first scooter, a Peugeot Tweet 50. Yes, that's as fast as it goes.");
+    await g.fade(false, 0.42); g.hud.say("My first scooter, a Peugeot Tweet 50. Yes, that's as fast as it goes.");
   };
   return { spots: [{ id: "tweet", x: m.x, z: m.z, r: 4.2, s: place.route.project(m.x, m.z).s, label: "Take the old one", act, quiet: true }], dispose() { if (riding) g.rider.swapScooter(0x4a5057, SYMPHONY); } };
 };

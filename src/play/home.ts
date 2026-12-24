@@ -39,5 +39,5 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     g.rider.mount(); g.rig.snap(g.rider.subject());
   };
   void plain; void ease;
-  return { spots: [{ id: "home", x: m.x, z: m.z, r: 7.5, s: place.route.project(m.x, m.z).s, label: "Go in", act }], update() { if (!live) return; const o = g.input.touch ? null : under(g, nodes); if (o !== over) { for (const n of nodes) ((n as Mesh).material as any).emissive?.setScalar(n === o ? 0.12 : 0); over = o; g.stage.canvas.style.cursor = o ? "pointer" : ""; } }, dispose() { off.forEach((f) => f()); g.stage.canvas.style.cursor = ""; } };
+  return { spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "Go in", act }], update() { if (!live) return; const o = g.input.touch ? null : under(g, nodes); if (o !== over) { for (const n of nodes) ((n as Mesh).material as any).emissive?.setScalar(n === o ? 0.12 : 0); over = o; g.stage.canvas.style.cursor = o ? "pointer" : ""; } }, dispose() { off.forEach((f) => f()); g.stage.canvas.style.cursor = ""; } };
 };
