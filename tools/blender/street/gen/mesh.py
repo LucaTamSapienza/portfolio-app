@@ -48,7 +48,7 @@ class Bag:
     # ---- shapes ----
     def panel(s, chunk, mat, O, U, V, us, vs, skip=None, tint=(1, 1, 1), mask=None, dens=8, uv0=(0, 0), N=None, lm=True):
         """Flat grid seen from U x V. `skip(u, v)` removes cells by their centre, `mask(u, v)` paints vertices."""
-        us, vs = np.asarray(us, float), np.asarray(vs, float); a, b = np.meshgrid(us, vs); a, b = a.ravel(), b.ravel(); nu = len(us)
+        U, V = unit(U), unit(V); us, vs = np.asarray(us, float), np.asarray(vs, float); a, b = np.meshgrid(us, vs); a, b = a.ravel(), b.ravel(); nu = len(us)
         P = np.asarray(O, float) + a[:, None] * U + b[:, None] * V; F = []
         for j in range(len(vs) - 1):
             for i in range(nu - 1):
