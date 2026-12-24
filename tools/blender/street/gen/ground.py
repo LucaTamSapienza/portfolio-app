@@ -3,7 +3,7 @@ import numpy as np, mapbox_earcut as earcut
 from shapely.geometry import Polygon, box as sbox, Point
 from shapely.ops import unary_union
 from shapely import prepare, contains_xy
-from .mesh import UP, unit
+from .mesh import UP, unit, v3
 
 ROW = 24.0            # metres of road in one strip of the road painting
 KERB = 0.11           # height of a pavement above the road
@@ -34,9 +34,17 @@ class Ground:
         W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]); e = 0.25
         N = np.stack([-(s.p.y(W[:, 0] + e, W[:, 1]) - s.p.y(W[:, 0] - e, W[:, 1])) / (2 * e), np.ones(len(W)), -(s.p.y(W[:, 0], W[:, 1] + e) - s.p.y(W[:, 0], W[:, 1] - e)) / (2 * e)], 1); N /= np.linalg.norm(N, axis=1)[:, None]
         bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens)
-        s.b.add(chunk, mat, np.stack([W[:, 0], y + lift, W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch)
-    def inside(s, g): return g if s.only is None else g.intersection(s.only)
+        s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch)
+    def inside(s, g):
+        """What is inside the picture and outside the tunnels: there the ground is theirs."""
+        g = g.difference(s.p.holes); return g if s.only is None else g.intersection(s.only)
+    def fall(s, X):
+        """1 on open ground, 0 at the mouth of a tunnel: pavements come down to the road before going in."""
+        X = np.atleast_2d(X); k = np.ones(len(X))
+        for b in s.p.bores: d = b.depth(X); near = np.linalg.norm(X - b.p0, axis=1) < 9; k = np.where(near, np.minimum(k, np.clip((d - .75) / 1.5, 0, 1)), k)
+        return np.where(contains_xy(s.p.holes, X[:, 0], X[:, 1]), 0, k)
 
+    def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; return f"b{int(c[0] // 48)}_{int(c[1] // 48)}"
     def local(s, road, world, s0, s1, a, b):
         """A piece of a road, in (along, left) coordinates."""
         g = s.inside(world).intersection(road.ribbon(a, b, max(0, s0 - 0.5), min(road.length, s1 + 0.5))); out = []
@@ -49,25 +57,26 @@ class Ground:
         p = s.p; taken = None; s.lanes = {}
         for r in p.roads.values():
             g = r.ribbon(-r.width / 2, r.width / 2); g = g if taken is None else g.difference(taken); s.lanes[r.id] = g; taken = g if taken is None else taken.union(g)
-        s.paved = taken; squares = {k: v.difference(taken) for k, v in p.areas.items() if k not in ("sidewalk",)}; walk_all = p.areas.get("sidewalk", Polygon())
+        s.paved = taken; squares = {k: v.difference(taken) for k, v in p.areas.items() if k not in ("sidewalk",)}; walk_all = p.areas.get("sidewalk", Polygon()); left = walk_all
         for r in p.roads.values():
             n = int(np.ceil(r.length / ROW)); h = r.width / 2
             for k in range(n):
                 s0, s1 = k * ROW, min(r.length, (k + 1) * ROW)
                 for q in s.local(r, s.lanes[r.id], s0, s1, -h, h):
                     row = len(s.rows); s.rows.append((r.id, k))
-                    s.emit(f"{r.id}{k // 2}", r.surface, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, 0, 0, 0), cell=1.0)
+                    s.emit(s.cell(r, k), r.surface, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, k / 255, r.width / 20, 0), cell=1.0)
                 for sg, w in ((1, r.walkL), (-1, r.walkR)):
                     if not w: continue
-                    a, b = (h, h + w) if sg > 0 else (-h - w, -h)
-                    for q in s.local(r, walk_all, s0, s1, a, b):
-                        s.emit(f"{r.id}{k // 2}", "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
+                    a, b = (h, h + w) if sg > 0 else (-h - w, -h); mine = left.intersection(r.ribbon(a, b, max(0, s0 - .5), min(r.length, s1 + .5)))      # at a corner two pavements claim the same square
+                    for q in s.local(r, mine, s0, s1, a, b):
+                        s.emit(s.cell(r, k), "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
+                    left = left.difference(r.ribbon(a, b, s0, s1))
         s.squares = {}
         for surf, g in squares.items():
-            g = s.inside(g.buffer(-0.01).buffer(0.01))
+            g = s.inside(g.buffer(-0.01).buffer(0.035))      # a finger under the edge of the road: no light through the seam
             for i, q in enumerate(polys(g)):
                 if q.area < 1: continue
-                s.squares.setdefault(surf, []).append(q); b = q.bounds; s.emit(f"sq_{surf}{i}", surf, q, lambda L: L, lambda L, W: W, b, dens=8)
+                s.squares.setdefault(surf, []).append(q); b = q.bounds; c = "_".join(str(int(v // 48)) for v in q.centroid.coords[0]); s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))
         s.covered = unary_union([taken, walk_all] + [q for v in s.squares.values() for q in v])
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""
@@ -80,12 +89,33 @@ class Ground:
                 d = 0.0
                 while d < r.length - 0.4:
                     l = min(rng.uniform(0.8, 1.15), r.length - d); m = d + l / 2; c = r.at(m, sg * (r.width / 2 + 0.3))[0]; f = r.at(m, sg * (r.width / 2 - 0.3))[0]
-                    if contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
-                        a, b = r.at(d + 0.006, sg * (r.width / 2 + width / 2))[0], r.at(d + l - 0.006, sg * (r.width / 2 + width / 2))[0]
+                    low = float(s.fall(c)[0])
+                    if low > .02 and contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
+                        a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2))[0]
                         A, B = (np.array([q[0], s.p.y(q[0], q[1]), q[1]]) for q in (a, b)); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
                         # front of the stone looks at the road
-                        g = rng.uniform(0.75, 1.1); s.b.box(f"{r.id}{int(d // (2 * ROW))}", stone, (A + B) / 2 + UP * (KERB + 0.006 - 0.13 + rng.uniform(-.006, .008)) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fulr", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+                        # earth and mortar show in the joints, never the void
+                        s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 + UP * (KERB * low - .143) - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
+                        g = rng.uniform(0.5, .82); s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * (KERB * low + 0.006 - 0.13 + rng.uniform(-.006, .008)) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fu", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
                     d += l
+    def skirts(s):
+        """Where a pavement ends without a kerb its thickness shows: at the head of a street, along a lawn."""
+        walk = s.p.areas.get("sidewalk")
+        if walk is None: return
+        solid = unary_union([Polygon(b["poly"]).buffer(.05) for b in s.p.d["buildings"]] + [s.p.holes]); rng = np.random.default_rng(8)
+        for q in polys(s.inside(walk)):
+            for ring in [q.exterior, *q.interiors]:
+                C = np.array(ring.segmentize(2.5).coords)
+                for a, b in zip(C[:-1], C[1:]):
+                    d = b - a; l = np.linalg.norm(d)
+                    if l < .02: continue
+                    d /= l; n = np.array([d[1], -d[0]]); m = (a + b) / 2; n = -n if contains_xy(q, *(m + n * .04)) else n; o = m + n * .06
+                    if contains_xy(s.paved, *o) or contains_xy(walk, *o) or contains_xy(solid, *o): continue
+                    k = float(s.fall(m)[0]) * KERB
+                    if k < .01: continue
+                    A, B = (v3(p[0], s.p.y(*p) + k + .002, p[1]) for p in (a, b)); U = B - A; N = v3(n[0], 0, n[1])
+                    if np.cross(U, UP) @ N < 0: A, B, U = B, A, -U
+                    g = rng.uniform(.45, .7); L = np.linalg.norm(U); s.b.quad(f"b{int(m[0] // 48)}_{int(m[1] // 48)}", "kerb", A - UP * (k + .06), U, UP, L, k + .06, tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=4)
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
         x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
@@ -95,12 +125,12 @@ class Ground:
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
                 for q in polys(g):
                     if q.area < 0.02: continue
-                    d = near.distance(Point(q.centroid)); s.emit(f"land{i}_{j}", "land", q, lambda L: L, lambda L, W: W, q.bounds, dens=dens if d > 1 else 8, cell=2.0 if d > 1 else 1.0); k += 1
+                    d = near.distance(Point(q.centroid)); s.emit(f"land{i // 3}_{j // 3}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, dens=dens if d > 1 else 8, cell=2.0 if d > 1 else 1.0); k += 1
 
 def _paint_road(job):
     """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""
     from scipy.ndimage import gaussian_filter, zoom
-    length, width, seed, (W, H) = job; px = W / ROW; n = int(np.ceil(length / ROW)); w, hw, py = W * n, width / 2, H / width; rng = np.random.default_rng(seed)
+    length, width, seed, (W, H), marks, wear = job; px = W / ROW; n = int(np.ceil(length / ROW)); w, hw, py = W * n, width / 2, H / width; rng = np.random.default_rng(seed)
     def noise(sx, sy, o, cols):
         a = np.zeros((H, cols), np.float32); amp = 1.0; L = cols / px
         for k in range(o):
@@ -112,42 +142,65 @@ def _paint_road(job):
     T = 0.5 + 0.030 * big + 0.020 * mid[:, np.arange(w) % stretch]; C = np.zeros((H, w), np.float32); y = ((np.arange(H) + 0.5) / py - hw)[:, None]
     # wheels polish two lines per lane, the middle of the lane keeps the oil
     for c, a, k in ((-hw * .72, .05, .25), (-hw * .24, .05, .25), (hw * .24, .05, .25), (hw * .72, .05, .25), (-hw * .48, -.055, .2), (hw * .48, -.055, .2)): T += a * np.exp(-((y - c - wob * .05) / k) ** 2) * (0.7 + 0.3 * slow)
+    # cracks are kept as a distance (1 on the line, 0 at REACH texels): the shader cuts a sharp edge out of it at any zoom
+    REACH = 3.5; near = np.array([(i, j) for i in range(-4, 5) for j in range(-4, 5)])
     def crack(x0, y0, dx, dy, l, wd=0.012, a=0.9, turn=0.35):
         m = max(2, int(l / .02)); aim = np.arctan2(dy, dx); e = rng.normal(size=m) * turn * .35; g = np.empty(m); v = 0.0
         for i in range(m): v = v * .94 + e[i]; g[i] = v
-        X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; q = np.maximum(1, np.round(wd * py * rng.uniform(.5, 1.6, m))).astype(int); ix, iy = (X * px).astype(int), ((Y + hw) * py).astype(int)
-        for d in range(int(q.max())):
-            for u, v2 in ((0, d), (d, 0)):
-                k = (q > d) & (ix + u >= 0) & (ix + u < w) & (iy + v2 >= 0) & (iy + v2 < H); np.maximum.at(C, (iy[k] + v2, ix[k] + u), a)
+        X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; t = np.linspace(0, 1, m)
+        half = (wd / 2 * (1 + .6 * np.interp(t, np.linspace(0, 1, max(3, int(l / .25))), rng.normal(size=max(3, int(l / .25))))) - .010 * (1 - np.clip(np.minimum(t, 1 - t) * l / .3, 0, 1)) - .008 * (1 - a)) * px
+        fx, fy = X * px - .5, (Y + hw) * py - .5; ix, iy = np.round(fx).astype(int), np.round(fy).astype(int); gx, gy = ix[:, None] + near[:, 0], iy[:, None] + near[:, 1]
+        d = 1 - np.maximum(np.hypot(gx - fx[:, None], gy - fy[:, None]) - half[:, None], -.8) / REACH; k = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < H) & (d > 0); np.maximum.at(C, (gy[k], gx[k]), np.minimum(d[k], 1.2))
         for i in np.nonzero(rng.random(m) < .0025)[0]:
-            if l > .4: t = aim + g[i] + rng.choice([-1, 1]) * 1.1; crack(X[i], Y[i], np.cos(t), np.sin(t), min(1.5, (l - i * .02) * .5), wd * .7, a * .8, turn)
+            if l > .4: t_ = aim + g[i] + rng.choice([-1, 1]) * 1.1; crack(X[i], Y[i], np.cos(t_), np.sin(t_), min(1.5, (l - i * .02) * .5), wd * .7, a * .8, turn)
     def patch(s0, s1, a, b, tone, skew=0.0):
         i0, i1 = max(0, int((s0 - 1) * px)), min(w, int((s1 + 1) * px))
         if i1 - i0 < 4: return
         X = ((np.arange(i0, i1) + .5) / px)[None]; e, f = cut(fine, i0, i1), cut(mid, i0, i1); m = np.minimum(np.minimum(X - s0 - skew * y, s1 + skew * y - X), np.minimum(y - a, b - y)) + e * .012; k = np.clip(m * 90 + .5, 0, 1); S = np.s_[:, i0:i1]
-        T[S] = T[S] * (1 - k) + k * (tone + .018 * f); C[S] = np.maximum(C[S] * (1 - k * .9), np.clip(1 - np.abs(m) / .022, 0, 1) * (.55 + .35 * np.clip(f, -1, 1)))
+        T[S] = T[S] * (1 - k) + k * (tone + .018 * f); C[S] = np.maximum(C[S] * (1 - k), np.clip(1 - (np.abs(m) * px + .9 - .7 * np.clip(f, -1, 1.4)) / REACH, 0, 1))
     L, s0, U = length, 0.0, rng.uniform
     while s0 < L:      # repaving in long pieces, one half older than the other
         l = U(18, 60); d = rng.normal(0, .035); T[:, int(s0 * px):int(min(L, s0 + l) * px)] += np.where(y > .1, d, -d * .6)
         if s0 > 0: crack(s0, -hw, 0, 1, width, .018, .8, .1)
         s0 += l
-    for s0 in np.arange(0, L, 9): (rng.random() < .8) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .02, .85, .12)
-    for _ in range(int(L / 11)): s0 = U(0, L); l = rng.choice([U(.6, 1.8), U(2, 7)]); a = U(-hw, hw - .6); patch(s0, s0 + l, a, a + U(.6, 1.9), .5 + rng.choice([-.17, -.12, -.08, .06, .09]) + rng.normal(0, .02), U(-.06, .06))
+    for s0 in np.arange(0, L, 9): (rng.random() < .8 * wear) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .02, .85, .12)
+    for _ in range(int(L / 7 * wear)): s0 = U(0, L); l = rng.choice([U(.6, 1.8), U(2, 7)]); a = U(-hw, hw - .6); patch(s0, s0 + l, a, a + U(.6, 1.9), .5 + rng.choice([-.17, -.12, -.08, .06, .09]) + rng.normal(0, .02), U(-.06, .06))
     for _ in range(int(L / 45)): s0 = U(4, L - 4); patch(s0, s0 + U(.45, .7), -hw, hw, .5 + rng.choice([-.15, -.1, .05]), U(-.15, .15))      # pipes across the road
     for _ in range(max(1, int(L / 130))): s0 = U(0, L * .7); a = U(-hw * .6, hw * .4); patch(s0, s0 + U(25, 50), a, a + U(.4, .55), .5 + rng.choice([-.11, -.07]))    # a trench along it
-    for _ in range(int(L / 7)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .011, .75)
-    for _ in range(int(L / 28)):       # crocodile skin
+    for _ in range(int(L / 4 * wear)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .011, .75)
+    for _ in range(int(L / 16 * wear)):       # crocodile skin
         cx, cy = U(0, L), rng.choice([-1, 1]) * hw * U(.45, .95)
         for _ in range(26): crack(cx + rng.normal() * .5, cy + rng.normal() * .28, rng.normal(), rng.normal(), U(.2, .7), .009, .7, .5)
     for _ in range(int(L / 5)):        # oil
         cx, cy, q = U(0, L), rng.normal(0, .3) + rng.choice([-1, 1]) * hw * .48, U(.03, .16); i0, i1 = max(0, int((cx - .6) * px)), min(w, int((cx + .6) * px)); X = ((np.arange(i0, i1) + .5) / px)[None]; T[:, i0:i1] -= .13 * np.exp(-(((X - cx) ** 2 + (y - cy) ** 2) / q ** 2) ** 1.4)
     T += np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10      # dust along the edges
-    C = np.maximum(C, gaussian_filter(C, 1.0)); T -= gaussian_filter(C, 5) * .10
-    return np.clip(T, 0, 1), np.clip(C, 0, 1)
+    T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .16
+    return np.clip(T, 0, 1), np.clip(C, 0, 1), _marks(np.zeros_like(C), marks, px, hw, y, cut, fine, mid)
 
+def _marks(M, marks, px, hw, y, cut, fine, mid):
+    """White paint: crossings, centre lines, stop lines. The wear is left to the shader, which knows the stones."""
+    w = M.shape[1]
+    for kind, s0, s1, a, b in marks:
+        i0, i1 = max(0, int((s0 - .2) * px)), min(w, int((s1 + .2) * px))
+        if i1 - i0 < 2: continue
+        X = ((np.arange(i0, i1) + .5) / px)[None]; e = cut(fine, i0, i1) * .008; bar = lambda u0, u1, v0, v1: np.clip(np.minimum(np.minimum(X - u0, u1 - X), np.minimum(y - v0, v1 - y)) * px + .5 + e * px, 0, 1); q = np.zeros((M.shape[0], i1 - i0), np.float32)
+        if kind == "zebra":
+            for v in np.arange(a + .25, b - .4, 1.0): q = np.maximum(q, bar(s0, s1, v, v + .5))
+        elif kind == "dash":
+            for u in np.arange(s0, s1 - 3, 7.5): q = np.maximum(q, bar(u, u + 3, a, b))
+        else: q = bar(s0, s1, a, b)
+        M[:, i0:i1] = np.maximum(M[:, i0:i1], q * (.62 + .13 * np.clip(cut(mid, i0, i1), -2, 2)))
+    return np.clip(M, 0, 1)
+
+def marks_of(plan, road):
+    r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for z in plan.d["zones"].values() if isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]
+    if plan.lines.get(road) == "centre": m.append(("dash", 2, r.length, -.06, .06))
+    return m
+# how long since the last repaving: the edge of the city waits longest
+WEAR = {"martes": .55, "minerva": .22, "colosseo": .5}
 def painting(plan, rows, seed=1, res=(1024, 216)):
-    """(tone, crack) of every strip of road in `rows`, 0..1 with 0.5 as untouched asphalt. One process per road."""
+    """(tone, crack, white paint) of every strip of road in `rows`, 0..1 with 0.5 as untouched asphalt. One process per road."""
     from concurrent.futures import ProcessPoolExecutor
-    ids = list(dict.fromkeys(r for r, _ in rows)); jobs = [(plan.roads[i].length, plan.roads[i].width, seed * 97 + sum(map(ord, i)), res) for i in ids]
+    ids = list(dict.fromkeys(r for r, _ in rows)); jobs = [(plan.roads[i].length, plan.roads[i].width, seed * 97 + sum(map(ord, i)), res, marks_of(plan, i), WEAR.get(plan.name, 1.0)) for i in ids]
     with ProcessPoolExecutor(min(3, len(jobs))) as ex: full = dict(zip(ids, ex.map(_paint_road, jobs)))
     W = res[0]; return [tuple(a[:, k * W:(k + 1) * W] for a in full[r]) for r, k in rows]

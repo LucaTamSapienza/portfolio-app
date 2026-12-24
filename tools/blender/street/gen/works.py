@@ -1,0 +1,69 @@
+"""What the railway, the city and the archaeologists built: long walls, a viaduct, site fences, low walls of stone."""
+import numpy as np
+from shapely.geometry import Polygon
+from .mesh import UP, v3, unit, hexrgb
+from . import parts as K
+
+LOOK = {   # skin, colour, coping, thickness, buttress every so many metres
+    "railway": ("brick", (.86, .80, .74), "#b3ab98", .8, 6.2), "parapet": ("plaster", (.72, .68, .60), "#b9b1a1", .3, 0), "travertine": ("slab", (.76, .71, .61), "#c9c0ad", .45, 0), "tuff": ("tuff", (1.05, 1.0, .95), "#b3a88f", .5, 0), "basin": ("slab", (.80, .755, .655), "#cfc6b2", .5, 0),
+}
+def wall(S, w, seed):
+    if w["style"] == "hoarding": return hoarding(S, w, seed)
+    rng = np.random.default_rng(500 + seed); mat, tint, cope, th, butt = LOOK[w["style"]]; th = w.get("thick") or th; mural = w.get("id") == "mural"; bag = S.bag; pts = np.array(w["pts"], float); H = w["h"]
+    if mural: mat, tint = "plaster", (.70, .665, .60)
+    for a, b in zip(pts, pts[1:]):
+        L = np.linalg.norm(b - a)
+        if L < .05 or not S.near((a + b) / 2, L / 2 + 6): continue
+        U = (b - a) / L; m = (a + b) / 2; r = min(S.plan.roads.values(), key=lambda r: abs(r.project(m[None])[1][0])); c = r.at(r.project(m[None])[0][0])[0]; N = np.array([-U[1], U[0]]); flip = N @ (c - m) < 0; N = -N if flip else N
+        if np.cross(v3(U[0], 0, U[1]), UP) @ v3(N[0], 0, N[1]) < 0: a, b, U = b, a, -U
+        U3, N3 = v3(U[0], 0, U[1]), v3(N[0], 0, N[1]); k = max(1, round(L / 12)); step = L / k; age = float(rng.uniform(.55, .9)) if not mural else .8
+        for i in range(k):
+            p0, p1 = a + U * step * i, a + U * step * (i + 1); g0, g1 = float(S.plan.y(*p0)), float(S.plan.y(*p1)); lo = min(g0, g1) - .4; walk = S.plan.areas.get("sidewalk"); O = v3(p0[0], 0, p0[1]); ch = S.chunk([(p0 + p1) / 2], 40); slope = (g1 - g0) / step; T = lambda u: g0 + slope * u + H; vs = [0, .4 - min(0, 0), 1.2, H * .55, H - .5, H] if H > 2 else [0, H * .5, H]
+            us = np.linspace(0, step, max(2, round(step / 3) + 1)); V = unit(UP); uv0 = (i * step + seed * 3.7, 0)
+            def face(off, u_, n_, near):      # follows the slope of the ground
+                P, M, L2, q = [], [], [], []
+                hs = [-.5] + vs
+                for h in hs:
+                    for u in us: P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * max(0, 1 - (H - h) / 1.6), np.clip(1 - h / .8, 0, 1), np.clip(1 - (H - h) / .5, 0, 1), 0)); L2.append((u, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
+                n = len(us); F = [t for j in range(len(hs) - 1) for x in range(n - 1) for t in ((j * n + x, j * n + x + 1, (j + 1) * n + x + 1), (j * n + x, (j + 1) * n + x + 1, (j + 1) * n + x))]; F = F if n_ > 0 else [f[::-1] for f in F]
+                bag.add(ch, mat, P, N3 * n_, F, q, (*tint, age), M, L2, bag.atlas.chart(step, H + .5, 8 if near else 3))
+            face(th / 2, U3, 1, True); face(-th / 2, U3, -1, w["style"] in ("travertine", "tuff", "parapet", "basin"))
+            along = unit(v3(p1[0], g1, p1[1]) - v3(p0[0], g0, p0[1])); mid = v3(*((lambda q: (q[0], (g0 + g1) / 2, q[1]))((p0 + p1) / 2))); ov = .06 if H > 1.4 else .04; hc = .16 if H > 2 else .12; stones = max(1, round(step / 1.4))
+            for j in range(stones): t = (j + .5) / stones - .5; bag.box(ch, "sill" if mat != "slab" else "slab", mid + along * t * step + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones - .006, hc, th + 2 * ov), bevel=.02, tint=(*(np.array(hexrgb(cope)) * rng.uniform(.86, 1.04)), .8), mask=(.2, 0, .2, rng.random()), dens=7, faces="uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+            if H > 2: bag.sweep(ch, "sill", [O + UP * g0 + N3 * th / 2, O + U3 * step + UP * g1 + N3 * th / 2], [(.08, -.4), (.08, .55), (.03, .62), (0, .63)], side=N3, tint=(*hexrgb("#9c9484"), .9), mask=[(0, 1, 0, 0), (0, .3, 0, 0), (.3, 0, 0, 0), (0, 0, 0, 0)], dens=7, uv0=uv0)
+            if butt and not mural:
+                for x in np.arange(butt / 2, step, butt): bag.box(ch, mat, O + U3 * x + N3 * (th / 2 + .12) + UP * (g0 + slope * x + (H - .5) / 2), U3, UP, N3, (.9, H + .3, .28), bevel=.015, tint=(*tint, age), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x + uv0[0], 0))
+            class o: pass
+            o.S, o.U, o.N = S, U3, N3; o.at = lambda u, y, q=0.0: O + U3 * u + UP * y + N3 * (th / 2 + q)
+            if H > 3 and not mural: S.tags(o, (g0 + g1) / 2, step, [(x - .5, x + .5, 0, 99, 0) for x in np.arange(butt / 2, step, butt)] if butt else [], rng, 1.3)
+            if H > 3 and rng.random() < .35: S.over(O, U3, N3, step * .6, g0 + H + .1, rng)
+            if H > 3 and not mural and rng.random() < .5: S.parts.place("aircon", K.aircon, O, 0, 0) if False else None
+
+def hoarding(S, w, seed):
+    """Corrugated steel round a site that opened years ago, with posters."""
+    rng = np.random.default_rng(700 + seed); pts = np.array(w["pts"], float); H = w["h"]; paint = rng.choice(["#5d6f7c", "#7f8a86", "#8a7f6a"])
+    for a, b in zip(pts, pts[1:]):
+        L = np.linalg.norm(b - a); U = (b - a) / L; m = (a + b) / 2; r = min(S.plan.roads.values(), key=lambda r: abs(r.project(m[None])[1][0])); c = r.at(r.project(m[None])[0][0])[0]; N = np.array([-U[1], U[0]]); N = -N if N @ (c - m) < 0 else N
+        if np.cross(v3(U[0], 0, U[1]), UP) @ v3(N[0], 0, N[1]) < 0: a, b, U = b, a, -U
+        yaw = float(np.arctan2(N[0], N[1])); n = round(L); U3, N3 = v3(U[0], 0, U[1]), v3(N[0], 0, N[1])
+        for i in range(n):
+            q = a + U * (i + .5) * L / n; g = float(S.plan.y(*q)); S.parts.place("sheet", K.sheet, v3(q[0], g + .06 + rng.uniform(-.03, .03), q[1]), yaw + rng.normal(0, .012), (L / n, H + rng.uniform(-.04, .04), 1), tuple(np.clip(np.array(hexrgb(paint)) * rng.uniform(.8, 1.12), 0, 1)), rng.random())
+            if i % 3 == 0: S.parts.place(f"netpost{H:.1f}", K.netpost(H), v3(q[0], g, q[1]) - N3 * .06, yaw, 1, "#5a5750", rng.random())
+            if rng.random() < .3: S.decal(int(rng.choice([12, 13, 12, 9])), v3(q[0], g + rng.uniform(1.1, 1.5), q[1]) + N3 * .04, U3, UP, .7, .95)
+
+def viaduct(S, b):
+    """A road on stilts over the street: beams, a stained deck, square piers. The rail lines pass above and nobody looks up."""
+    P = np.array(b["poly"], float); U, V = P[1] - P[0], P[3] - P[0]; L, W = np.linalg.norm(U), np.linalg.norm(V); U, V = U / L, V / W; base = float(np.median(S.plan.y(P[:, 0], P[:, 1]))); y = base + 6.1; ch = "viaduct"; U3, V3 = v3(U[0], 0, U[1]), v3(V[0], 0, V[1]); O = v3(P[0][0], 0, P[0][1]); con = (.60, .57, .52); at = lambda u, v, h: O + U3 * u + V3 * v + UP * h; F = np.cross(U3, UP)
+    down = 1 if np.cross(U3, V3)[1] < 0 else -1
+    S.bag.panel(ch, "cement", at(0, 0, y + .9) if down > 0 else at(0, W, y + .9), U3, V3 * down, np.linspace(0, L, 13), [0, W], None, (*con, .8), lambda u, v: (.6, 0, .8, 0), 5)
+    n = 5
+    for k in range(n): v = (k + .5) * W / n; S.bag.box(ch, "cement", at(L / 2, v, y + .45), U3, UP, V3, (L, .95, .55), bevel=.03, tint=(*con, .75), mask=(.8, 0, .4, 0), dens=5, faces="fbd", uv0=(k * 7, 0))
+    for v, sg in ((0, -1), (W, 1)):
+        S.bag.box(ch, "cement", at(L / 2, v + sg * .25, y + 1.15), U3, UP, V3, (L, .5, .9), bevel=.03, tint=(*con, .9), mask=(.9, 0, 1, 0), dens=7, faces="fbdu"); S.bag.box(ch, "cement", at(L / 2, v + sg * .42, y + 1.9), U3, UP, V3, (L, 1.0, .18), bevel=.02, tint=(*con, .9), mask=(.8, 0, .8, 0), dens=6, faces="fbu"); r = 2.0
+        for u in np.arange(0, L, 2.0): S.parts.place("rail_2.0", K.rail(2.0, 1.0, .4), at(u, v + sg * .42, y + 2.4), float(np.arctan2(V[0], V[1])), 1, "#6f7672", .5)
+    roads = [r.ribbon(-r.width / 2 - r.walkR - .7, r.width / 2 + r.walkL + .7) for r in S.plan.roads.values()]
+    for u in np.arange(6, L - 3, 14.0):
+        spot = lambda u: Polygon([(at(u + i, v, 0))[[0, 2]] for i, v in ((-.6, 0), (.6, 0), (.6, W), (-.6, W))])
+        while any(g.intersects(spot(u)) for g in roads) and u < L: u += .5
+        S.bag.box(ch, "cement", at(u, W / 2, y - .35), U3, UP, V3, (1.3, .8, W - .6), bevel=.03, tint=(*con, .8), mask=(.8, 0, .7, 0), dens=6)
+        for v in (1.4, W - 1.4): S.bag.box(ch, "cement", at(u, v, base + (y - base - .7) / 2 - .2), U3, UP, V3, (.95, y - base - .3, .95), bevel=.05, tint=(*con, .8), mask=(.3, .35, .2, 0), dens=8, faces="flrb"); S.anchors.setdefault("piers", []).append([*map(lambda q: round(float(q), 2), at(u, v, base)[[0, 2]]), .7])

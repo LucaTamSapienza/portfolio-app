@@ -7,7 +7,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | Three.js | engine | mrdoob and contributors | MIT | https://threejs.org |
 | Painted Plaster Wall | street surface `plaster` | Amal Kumar | CC0 | https://polyhaven.com/a/painted_plaster_wall |
 | Grey Plaster 03 | street surface `plaster_old` | Rob Tuytel | CC0 | https://polyhaven.com/a/grey_plaster_03 |
-| Asphalt 02 | street surface `asphalt` | Rob Tuytel | CC0 | https://polyhaven.com/a/asphalt_02 |
+| Asphalt Floor | street surface `asphalt` | eye-candy.xyz | CC0 | https://polyhaven.com/a/asphalt_floor |
 | Clean Asphalt | street surface `asphalt_new` | Dimitrios Savva | CC0 | https://polyhaven.com/a/clean_asphalt |
 | Concrete Wall 008 | street surface `concrete` | Dario Barresi, Charlotte Baglioni | CC0 | https://polyhaven.com/a/concrete_wall_008 |
 | Travertine009 | street surface `travertine` | ambientCG | CC0 | https://ambientcg.com/a/Travertine009 |

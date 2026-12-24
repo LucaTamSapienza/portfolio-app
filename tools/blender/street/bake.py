@@ -15,8 +15,8 @@ def albedo(mat, tint, mask):
     """Average colour of a surface, as the game will show it."""
     m = reg["materials"].get(mat, {}); t = lin(tint[:, :3].astype("f4") / 255); s = reg["sets"].get(m.get("set", ""), None)
     if mat == "leaf": return np.tile(np.array([.07, .095, .035], "f4"), (len(t), 1))
-    if mat == "glass": return np.full_like(t, .04)
-    if s and not s.get("neutral"): t = np.tile(np.array(s["mean"], "f4") * m.get("gain", 1), (len(t), 1)) * (t if m.get("tinted") else 1)
+    if mat in ("glass", "water"): return np.full_like(t, .04)
+    if s and not s.get("neutral") and (m.get("own") or not m.get("tinted")): t = np.tile(np.array(s["mean"], "f4") * m.get("gain", 1), (len(t), 1)) * (t if m.get("tinted") else 1)
     return np.clip(t * .92, .02, .85)
 def mesh(name, P, F, A, uv=None):
     me = bpy.data.meshes.new(name); P, F = B(P), F.astype("i4"); me.vertices.add(len(P)); me.vertices.foreach_set("co", P.astype("f4").ravel()); me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 3, dtype="i4")); me.polygons.foreach_set("loop_total", np.full(len(F), 3, "i4"))
@@ -29,17 +29,22 @@ def material(name, clear=0.0):
     l.new(s, out.inputs[0]); return m
 def join(parts):
     k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]
-solid, clear = material("solid"), material("leaves", .5); target, extra, leafy = [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
+solid, clear = material("solid"), material("leaves", .5); target, loose, extra, leafy = [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
 for m in meta["meshes"]:
     k = m["key"]; A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
+    if m["mat"] == "net": continue
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
-        if m["lm"]: target.append((g(k, "P"), g(k, "F"), A, g(k, "lm")))
+        if m["lm"]: (loose if m["mat"] == "decal" else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
         else: (leafy if m["mat"] == "leaf" else extra).append((g(k, "P"), g(k, "F"), A))
     else:      # every placed copy becomes real geometry: small, and it shades like the thing itself
-        n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] == "prop" else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]
+        n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] in ("prop", "stone") else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]
         AA = A[None] * (1 - own + own * lin(col)[:, None]); (leafy if m["mat"] == "leaf" else extra).append((W.reshape(-1, 3), (F[None] + np.arange(len(yaw))[:, None, None] * len(P)).reshape(-1, 3), np.broadcast_to(AA, W.shape).reshape(-1, 3)))
 world = mesh("target", *join(target)); world.data.materials.append(solid)
+lying = None
+if loose:      # what is stuck on the ground must not darken the ground under it
+    lying = mesh("loose", *join(loose)); lying.data.materials.append(solid)
+    for v in ("diffuse", "glossy", "shadow", "transmission", "camera"): setattr(lying, "visible_" + v, False)
 if extra: mesh("extra", *join(extra)).data.materials.append(solid)
 if leafy: mesh("leafy", *join(leafy)).data.materials.append(clear)
 obj, size = world, tuple(meta["atlas"])
@@ -57,8 +62,19 @@ else: bg.inputs[1].default_value = 0
 if kind == "sun":
     from mathutils import Vector
     E = np.array(skyinfo["sunE"]); L = bpy.data.lights.new("sun", "SUN"); L.energy = float(E.max()); L.color = E / E.max(); L.angle = .012; o = bpy.data.objects.new("sun", L); s = meta["sky"]; el = np.radians(s["sunElevation"]); h = np.array(s["sunToward"]) / np.linalg.norm(s["sunToward"]); o.rotation_euler = Vector((h[0] * np.cos(el), -h[1] * np.cos(el), np.sin(el))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o)
+if kind == "lamps":
+    # head of each lamp: height, reach over the road, irradiance wanted on the ground under it, colour
+    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 1.7, (1, .72, .44)), "lamp_roman": (5.0, 0, 2.6, (1, .58, .26)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
+    for t, x, y, z, yaw in meta["lamps"]:
+        h, reach, e, col = HEAD.get(t, HEAD["lamp"]); at = (x + np.sin(yaw) * reach, -(z + np.cos(yaw) * reach), y + h)
+        for typ, k in (("SPOT", 1.0), ("POINT", .35)) if t == "lantern" else (("SPOT", 1.0), ("POINT", .12)):
+            L = bpy.data.lights.new("lamp", typ); L.energy = k * e * 4 * np.pi * (h or 4.0) ** 2; L.color = col; L.shadow_soft_size = .16; o = bpy.data.objects.new("lamp", L); o.location = at; scene.collection.objects.link(o)
+            if typ == "SPOT": L.spot_size = np.radians(165); L.spot_blend = .6
+    for n, i, *c in meta["lit"]:
+        if n == "lantern": continue      # a window lights the pavement in front of it
+        pos, yaw, col = Z[f"i/{n}/pos"][i], float(Z[f"i/{n}/yaw"][i]), np.array(c); L = bpy.data.lights.new("pane", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 1.0, 1.6; L.energy = float(col.max() * .45 * np.pi * 1.6); L.color = col / col.max(); o = bpy.data.objects.new("pane", L); o.location = (pos[0] + np.sin(yaw) * .12, -(pos[2] + np.cos(yaw) * .12), pos[1] + 1.0); o.rotation_euler = (np.pi / 2, 0, yaw); scene.collection.objects.link(o)
 scene.render.engine = "CYCLES"; c = scene.cycles; pref = bpy.context.preferences.addons["cycles"].preferences; pref.compute_device_type = "METAL"; pref.get_devices(); [setattr(d, "use", d.type == "METAL") for d in pref.devices]; c.device = "GPU"; c.samples = SPP; c.use_adaptive_sampling = False; c.max_bounces = c.diffuse_bounces = 5; c.transparent_max_bounces = 12; c.use_denoising = False; c.sample_clamp_indirect = 20
 img = bpy.data.images.new("out", *size, float_buffer=True, alpha=True); img.generated_color = (0, 0, 0, 0); t = solid.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; solid.node_tree.nodes.active = t
-bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True); bpy.context.view_layer.objects.active = obj; T1 = time.time()
+bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True); (lying and obj is world) and lying.select_set(True); bpy.context.view_layer.objects.active = obj; T1 = time.time()
 bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} if kind == "sun" else {"DIRECT", "INDIRECT"}, margin=0, use_clear=True)
 a = np.empty(size[0] * size[1] * 4, "f4"); img.pixels.foreach_get(a); a = a.reshape(size[1], size[0], 4)[::-1]; np.save(DIR / f"{PASS}.npy", a.astype("f2")); print(f"BAKE {PASS} {size} {SPP} spp: load {T1 - T0:.1f}s bake {time.time() - T1:.1f}s, covered {(a[..., 3] > 0).mean():.2f}, mean {a[a[..., 3] > 0][:, :3].mean(0).round(3)}, bad {int((~np.isfinite(a)).sum())}")

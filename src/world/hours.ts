@@ -64,7 +64,7 @@ export class Air {
     u.zenith.value.setRGB(h.zenith[0], h.zenith[1], h.zenith[2]); u.horizon.value.setRGB(h.horizon[0], h.horizon[1], h.horizon[2]); u.glow.value.setRGB(h.glow[0], h.glow[1], h.glow[2]); u.ground.value.setRGB(h.ground[0], h.ground[1], h.ground[2]); u.air.value = h.air * 2.2;
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
     this.fine = !!level; u.photo.value = level ? 1 : 0; this.stage.scene.environment = level?.sky ?? null; this.exposure = level?.info.exposure ?? h.exposure; this.power = h.power;
-    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } }
+    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } const z = level.info.haze; if (z) { u.haze.value.setRGB(z.away[0], z.away[1], z.away[2]); u.gold.value.setRGB(z.toward[0], z.toward[1], z.toward[2]); u.thick.value = z.density; } }
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
     this.stage.look.bloom.value = h.bloom; this.cloud = 0;
   }

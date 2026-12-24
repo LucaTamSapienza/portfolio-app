@@ -40,12 +40,15 @@ def load(p, res, mode):
     return np.asarray(Image.open(p).convert(mode).resize((res, res), Image.LANCZOS), np.float32) / 255
 
 def pack(name, s):
-    d, info = fetch(s["src"]); res = s["res"]
-    c = lin(load(d / "c.img", res, "RGB")); n = load(d / "n.img", res, "RGB"); r = load(d / "r.img", res, "L")
-    h = load(d / "h.img", res, "L") if (d / "h.img").exists() else (c @ [0.2126, 0.7152, 0.0722])
+    res = s["res"]
+    if s["src"].startswith("own:"): import stones; info = {"name": s["src"], "author": "this project"}; c, n, r, h = getattr(stones, s["src"][4:])(res, s["size"])
+    else:
+        d, info = fetch(s["src"]); c = lin(load(d / "c.img", res, "RGB")); n = load(d / "n.img", res, "RGB"); r = load(d / "r.img", res, "L")
+        h = load(d / "h.img", res, "L") if (d / "h.img").exists() else (c @ [0.2126, 0.7152, 0.0722])
     lo, hi = np.percentile(h, [0.5, 99.5]); h = np.clip((h - lo) / max(1e-4, hi - lo), 0, 1)
     mean = c.reshape(-1, 3).mean(0)
     if s.get("neutral"): c = c / mean * 0.42; stored = np.full(3, 0.42)
+    elif "target" in s: c = c / mean * np.array(s["target"]); stored = np.array(s["target"])      # same stones, another quarry
     else: stored = mean
     lum = c @ [0.2126, 0.7152, 0.0722]; A = np.stack([np.ones(res * res), lum.ravel(), h.ravel()], 1)
     k = np.linalg.lstsq(A[::7], r.ravel()[::7], rcond=None)[0]
@@ -61,7 +64,7 @@ def pack(name, s):
     return name, {"size": round(s.get("size") or info.get("size") or 2, 3), "mean": [round(float(x), 4) for x in stored], "rough": [round(float(x), 3) for x in k]}
 
 if __name__ == "__main__":
-    reg = json.loads(REG.read_text()); want = sys.argv[1:] or [k for k, s in reg["sets"].items() if s["src"].split(":")[0] in ("ph", "acg")]
+    reg = json.loads(REG.read_text()); want = sys.argv[1:] or [k for k, s in reg["sets"].items() if s["src"].split(":")[0] in ("ph", "acg", "own")]
     with ThreadPoolExecutor(4) as ex:
         for name, extra in ex.map(lambda k: pack(k, reg["sets"][k]), want): reg["sets"][name].update(extra)
     lines = lambda o: "{\n" + ",\n".join(f"    {json.dumps(k)}: {json.dumps(v)}" for k, v in o.items()) + "\n  }" if o else "{}"
