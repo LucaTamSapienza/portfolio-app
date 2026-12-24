@@ -127,7 +127,7 @@ if want('sit_wall') or want('pet'):
         def f(i):
             t = i / N
             c = sit(i, N)
-            c.spine(yaw=-13, roll=-5, pitch=1).bend('head', yaw=-26, pitch=10)
+            c.spine(yaw=-14, roll=-9, pitch=2).bend('head', yaw=-30, pitch=16)
             k = (t * 2) % 1                              # two strokes: head to lower back, then lift and return
             if k < .66:
                 u = act.ease(k / .66)
@@ -136,7 +136,7 @@ if want('sit_wall') or want('pet'):
                 u = act.ease((k - .66) / .34)
                 y, z, lift = .17 - .27 * u, WALL + .19 + .115 * u, .06 * math.sin(math.pi * u)
             sl = -.35 - .25 * math.sin(math.pi * min(k / .66, 1))
-            c.hand('r', pos=[-.335, y + .085, z + .052 + lift], fingers=[-.12, -.9, sl + .15], palm=[0, sl * .5, -1], elbow=[-1, .55, .15])
+            c.hand('r', pos=[-.335, y + .085, z + .052 + lift], fingers=[-.12, -.9, sl + .15], palm=[0, sl * .5, -1], elbow=[-.42, .75, -.62])
             c.fingers('r', .16 + .05 * math.sin(W * k), .15)
             return c.pose()
         record(rig, 'pet', N, f, 2)
@@ -229,6 +229,7 @@ if want('walk') or want('jog'):
     scale = leg_len(lambda n: sk.head[n]) / leg_len(lambda n: src.matrix_world @ src.data.bones[NAME[n]].head_local)
     hips0 = src.matrix_world @ src.data.bones['DEF-hips'].head_local
     print('SCALE', round(scale, 3))
+    easy = stand.pose().solve()[0]
     for mine, theirs in (('walk', 'Walk_Loop'), ('jog', 'Jog_Fwd_Loop')):
         if not want(mine):
             continue
@@ -243,7 +244,11 @@ if want('walk') or want('jog'):
             p = fk.Pose(sk)
             for b, u in NAME.items():
                 R = (A @ src.pose.bones[u].matrix.to_3x3()) @ rest[b].transposed()
-                p.absolute[b] = R @ Q[b]
+                R = R @ Q[b]
+                # The library runs like an athlete and walks with the chin out: bring both back to somebody in no hurry.
+                k = b.rsplit('_', 1)[0]
+                calm = (dict(spine=.45, neck=.5, thigh=.10, upperarm=.15) if mine == 'walk' else dict(spine=.55, neck=.5, thigh=.26, calf=.14, upperarm=.30, lowerarm=.12)).get(k, .5 if b in ('head', 'pelvis') else 0)
+                p.absolute[b] = R.to_quaternion().slerp(easy[b].to_quaternion(), calm).to_matrix() if calm else R
             h = src.matrix_world @ src.pose.bones['DEF-hips'].head
             p.offset = Vector(((h - hips0).x * scale, (h - hips0).y * scale, (h - hips0).z * scale))
             for s in 'lr':
@@ -252,17 +257,34 @@ if want('walk') or want('jog'):
                     if x.endswith('_' + s):
                         p.local[x] = Quaternion(c.r[x]).to_matrix()
             poses.append(p)
-        # Shoes on the ground: the lowest sole point of the cycle touches zero.
-        low = 9
-        for p in poses:
-            for s in 'lr':
-                for pt in ((0, .055, 0), (0, -.13, 0)):
-                    low = min(low, p.tip('foot_' + s, Vector((sk.head['foot_' + s].x, pt[1], 0))).z)
-                low = min(low, p.tip('ball_' + s, Vector((sk.head['foot_' + s].x, -.20, .01))).z)
+        # Shoes on the ground. Some foot carries him most of the time, so the usual lowest point is the floor;
+        # whatever would still sink below it (a heel landing, a toe leaving) is lifted by bending that leg.
+        def lowest(p, s):
+            x = sk.head['foot_' + s].x
+            return min([p.tip('foot_' + s, Vector((x, y, 0))).z for y in (.055, -.10)] + [p.tip('ball_' + s, Vector((x, -.20, .01))).z])
+        lows = sorted(min(lowest(p, 'l'), lowest(p, 'r')) for p in poses[:-1])
+        low = lows[int(len(lows) * (.5 if mine == 'walk' else .3))]
+        lifted = 0
         for p in poses:
             p.offset.z -= low
+            for s in 'lr':
+                d = lowest(p, s)
+                if d < 0:
+                    c = Ctl.of(p)
+                    keep = p.absolute['foot_' + s]
+                    p.leg(s, Vector(c.v['foot_' + s]) + Vector((0, 0, -d)), Vector(c.v['knee_' + s]))
+                    p.absolute['foot_' + s] = keep
+                    lifted = max(lifted, -d)
             p.hold_pack(act.hang(p))
-        print('GROUND', mine, round(low, 4), 'frames', n)
+        # Metres covered by one cycle: how fast the sole on the ground slides back under him.
+        go = []
+        for i in range(n):
+            for s in 'lr':
+                a, b = (poses[k].tip('foot_' + s, Vector((sk.head['foot_' + s].x, -.02, 0))) for k in (i, i + 1))
+                if max(a.z, b.z) < (.012 if mine == "walk" else .035):
+                    go.append(b.y - a.y)
+        print('STRIDE', mine, 'metres per cycle', round(float(np.median(go)) * n, 3), len(go)) if go else print('STRIDE none')
+        print('GROUND', mine, round(low, 4), 'lifted', round(lifted, 3), 'frames', n)
         record(rig, mine, n, lambda i: poses[i])
     for o in new:
         bpy.data.objects.remove(o)

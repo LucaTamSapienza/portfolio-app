@@ -78,6 +78,20 @@ def clean(o, uvs, color=False):
         o.data.color_attributes.remove(o.data.color_attributes['ao'])
 
 
+def thin(o, target):
+    """Collapse to about `target` triangles, keeping the seams of the texture layout."""
+    tri = sum(p.loop_total - 2 for p in o.data.polygons)
+    if tri <= target:
+        return
+    activate(o)
+    m = o.modifiers.new('d', 'DECIMATE')
+    m.ratio, m.delimit = target / tri, {'UV', 'MATERIAL'}
+    while o.modifiers[0] != m:
+        bpy.ops.object.modifier_move_up(modifier='d')
+    bpy.ops.object.modifier_apply(modifier='d')
+    print('THIN', o.name, tri, '->', sum(p.loop_total - 2 for p in o.data.polygons))
+
+
 def on_rig(o, rig):
     o.parent = rig
     for m in list(o.modifiers):
@@ -104,6 +118,7 @@ if opt('what', 'luca') == 'pack':
     for n, o in P.items():
         dress(o, plain)
     clean(P['pack_low'], ['atlas', 'metric']); clean(P['pack_parts'], ['metric'], True)
+    thin(P['pack_low'], 5600); thin(P['pack_parts'], 5600); thin(P['pack_lining'], 1000)
     P['pack_low'].name, P['pack_parts'].name, P['pack_lining'].name = 'backpack', 'backpack_parts', 'backpack_lining'
     rim = coords(P['pack_parts'])
     e = bpy.data.objects.new('socket_lulu', None)
@@ -125,12 +140,17 @@ skin_m = dict(skin=material('skin', alb='skin_albedo', orm='skin_orm'), eye=mate
 skin_m['hair'].surface_render_method = 'DITHERED'
 for n, o in B.items():
     dress(o, skin_m)
+    if n == 'body':
+        thin(o, 7600)
+    if n == 'eyes':
+        thin(o, 500)
     clean(o, ['atlas'] if n == 'body' else ['UVMap'])
     on_rig(o, rig)
 for o in [o for o in bpy.data.objects if o.type == 'ARMATURE' and o is not rig]:
     bpy.data.objects.remove(o)                    # came along with the body
 sneaker = material('sneaker', alb='sneaker_albedo', nrm='sneaker_normal', orm='sneaker_orm', uv='UVMap', both=True)
 S_ = append('05_shoe', ['shoe_low'])['shoe_low']
+thin(S_, 2600)
 sh = []
 for s, sg in (('l', 1), ('r', -1)):
     o = S_ if s == 'l' else S_.copy()
@@ -159,6 +179,7 @@ clean(sho, ['UVMap']); on_rig(sho, rig)
 H = append('05_helmet', ['helmet', 'visor'])
 for o in H.values():
     dress(o, plain); clean(o, ['metric'], True)
+thin(H['helmet'], 4400); thin(H['visor'], 1300)
 h, vis = H['helmet'], H['visor']
 hb = rig.data.bones['head']
 def hang(o, world):
@@ -172,6 +193,7 @@ vis.location = (0, hm.PIVOT_Y, hm.PIVOT_Z)
 vis.rotation_euler.x = math.radians(hm.VISOR_UP)
 
 names = deform_bones(rig)
+LEAN = dict(harness=5200, collar=1100, buttons=120, jeans=8600, polo=7600)
 for w in outfits:
     # The pose this outfit was simulated in, to undo it.
     D = append('06_' + w, ['rig', 'jeans', 'polo', 'collar', 'buttons', 'harness', 'jeans_lod1', 'polo_lod1'])
@@ -186,6 +208,8 @@ for w in outfits:
     for o in D.values():
         if o.type != 'MESH':
             continue
+        if o.name.split('.')[0] in LEAN:
+            thin(o, LEAN[o.name.split('.')[0]])
         o.parent = None
         o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
         k = weights_array(o, names)

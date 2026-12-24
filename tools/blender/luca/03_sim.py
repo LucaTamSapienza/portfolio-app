@@ -111,6 +111,12 @@ if not opt('nopack') and only == 'polo':
     loc = np.c_[x, -.010 + 3.0 * (np.abs(x) ** 2.4) , z]
     m4 = np.array(PM)
     back = loc @ m4[:3, :3].T + m4[:3, 3]
+    # Never closer to the skin than two layers of cloth, or the knit is squeezed through the back.
+    for i, q in enumerate(back):
+        co, no, _, d = tree.find_nearest(Vector(q))
+        h = (Vector(q) - co).dot(no)
+        if h < .016:
+            back[i, 1] += (.016 - h) / max(no.y, .5)
     set_coords(o, back)
     o.shape_key_add(name='on')
     k = o.shape_key_add(name='off')
@@ -124,9 +130,9 @@ if not opt('nopack') and only == 'polo':
 
 CLOTH = {
     # light heavy cotton: holds its folds, does not stretch
-    'jeans': dict(mass=0.45, tension=40, compression=40, shear=18, bend=3.2, damp=8, air=1.2),
+    'jeans': dict(mass=0.45, tension=40, compression=40, shear=22, bend=11, damp=8, air=1.2),
     # fine merino knit: soft, a bit elastic, hugs the shoulders
-    'polo': dict(mass=0.22, tension=14, compression=10, shear=3.5, bend=0.35, damp=6, air=1.0),
+    'polo': dict(mass=0.24, tension=14, compression=12, shear=4, bend=1.3, damp=6, air=1.0),
 }
 if only == 'jeans':
     bpy.data.objects.remove(obj('polo'))
@@ -224,7 +230,8 @@ for f in range(1, END + 1):
             if True:
                 c = coords(obj(n), evaluated=True)
                 r.append((n, np.round(c.min(0), 2).tolist(), np.round(c.max(0), 2).tolist()))
-        print('FRAME', f, round(time.time() - t), 's', r, flush=True)
+        hem = c[info['polo']['rings'][0]] if only == 'polo' else c[info['jeans']['top'][0]]
+        print('FRAME', f, round(time.time() - t), 's', 'hem back', hem[hem[:, 1].argmax()].round(3).tolist(), r, flush=True)
 if kept_frames:
     np.save(os.path.join(TMP, f'frames_{which}_jeans.npy'), np.array(kept_frames))
 np.save(os.path.join(BLEND, f'sim_{which}_{only}.npy'), coords(obj(only), evaluated=True))

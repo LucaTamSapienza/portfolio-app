@@ -7,7 +7,7 @@ from shoes import step, noise2
 
 H = 0.435            # height of the body
 CELL = 0.0085
-PLACE = dict(ride=(Vector((0, 0.231, 1.392)), 14.0), walk=(Vector((0, 0.064, 1.540)), 1.5))
+PLACE = dict(ride=(Vector((0, 0.233, 1.392)), 16.5), walk=(Vector((0, 0.064, 1.540)), 1.5))
 
 
 def matrix(which='ride'):

@@ -140,7 +140,7 @@ def hang(p):
     g, pos = p.solve()
     x = g['spine_03'].to_euler('XYZ').x
     (x0, t0, q0), (x1, t1, q1) = _hang['walk'], _hang['ride']
-    k = max(-.4, min(1.3, (x - x0) / (x1 - x0)))
+    k = max(0., min(1., (x - x0) / (x1 - x0)))
     rel = Matrix.Translation(t0.lerp(t1, k)) @ q0.slerp(q1, k).to_matrix().to_4x4()
     return Matrix.Translation(pos['spine_03']) @ g['spine_03'].to_4x4() @ rel
 

@@ -68,6 +68,9 @@ other = 'walk' if which == 'ride' else 'ride'
 for o in bpy.data.objects:
     if o.name in (other, other + '_lod1', which + '_lod1') or (o.name == 'hair' and not opt('bare')) or (o.name == 'hair_nape' and opt('bare')) or (opt('bare') and o.name in ('helmet', 'visor')):
         o.hide_render = True
+for n in (opt('hide') or '').split(','):
+    if n in bpy.data.objects:
+        bpy.data.objects[n].hide_render = True
 if which == 'ride':
     scene.mannequin()
 scene.light(opt('light', 'day'))
