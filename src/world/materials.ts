@@ -54,8 +54,8 @@ export class StreetKit {
   /** Fetches what a list of materials needs. */
   async prepare(names: Iterable<string>) {
     const files = new Set<string>(["macro"]), sets = new Set<string>();
-    for (const n of names) { const s = MATERIALS[n]?.set; if (s) sets.add(s); if (n === "land") sets.add("dirt"); if (n === "leaf") files.add("leaves"); if (n === "prop") sets.add("paint"); if (n === "plaster") sets.add("plaster_old"); }
-    await Promise.all([...[...files].map((f) => this.load(f, f === "leaves")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
+    for (const n of names) { const s = MATERIALS[n]?.set; if (s) sets.add(s); if (n === "land") sets.add("dirt"); if (n === "leaf") files.add("leaves"); if (n === "decal") files.add("decals_c").add("decals_n"); if (n === "prop") sets.add("paint"); if (n === "plaster") sets.add("plaster_old"); }
+    await Promise.all([...[...files].map((f) => this.load(f, f === "leaves" || f === "decals_c")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
   }
 
   private macro(p: N) { return texture(this.ready.get("macro")!, p) as N; }
@@ -122,12 +122,16 @@ export class StreetKit {
       // a dark room behind a pane that is never quite flat, a curtain in some of them
       const id = o.piece ? varying(attribute("iid", "float")) : float(3), seed = fract(sin(id.mul(12.9898)).mul(43758.5453)), a = this.macro(p.mul(0.23).add(seed)), fold = sin(p.x.mul(58).add(seed.mul(20)).add(a.r.mul(6))).mul(0.5).add(0.5), curtain = smoothstep(0.42, 0.44, seed).mul(smoothstep(0.02, 0.05, p.x.sub(seed.sub(0.6).mul(0.7)).abs())), room = vec3(0.022, 0.02, 0.018);
       m.colorNode = vec4(mix(room, vec3(0.42, 0.39, 0.33).mul(fold.mul(0.35).add(0.6)).mul(0.5), curtain).mul(a.b.mul(0.15).add(0.9)), 1); m.roughnessNode = float(0.05).add(a.g.mul(0.1)); m.normalNode = this.bump(a.rg.sub(0.5).mul(0.03), p); m.envMapIntensity = 1; m.openNode = max(m.openNode, 0.35);
+    } else if (name === "decal") {
+      // iron covers, leaves, scraps and tags: iron is the only one that shines
+      const t = texture(this.ready.get("decals_c")!, p), cell = round(mask.x.mul(255)), iron = cell.lessThan(4).select(float(1), float(0)), n = texture(this.ready.get("decals_n")!, p).ra.mul(2).sub(1), top = dot(t.rgb, vec3(0.333)).mul(6).clamp(0, 1);
+      m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.colorNode = vec4(t.rgb, t.a); m.roughnessNode = mix(float(0.9), mix(0.75, 0.38, top), iron); m.metalnessNode = iron.mul(top).mul(0.35); m.normalNode = this.bump(n, vec2(p.x, p.y.negate()), 1);
     } else if (name === "leaf") {
       const t = texture(this.ready.get("leaves")!, p) as N, id = varying(attribute("iid", "float")) as N, v = fract(sin(id.mul(78.233)).mul(43758.5453)); m.side = DoubleSide; m.alphaTest = 0.42; m.alphaHash = false;
-      const c = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)).mul(mask.y.mul(0.45).add(0.6)); m.colorNode = vec4(c, t.a); m.roughnessNode = float(0.55); m.thicknessColorNode = c.mul(vec3(1.5, 1.7, 0.6)); m.thicknessDistortionNode = float(0.3); m.thicknessAmbientNode = float(0.0); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(1.2);
+      const c = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)).mul(mask.y.mul(0.45).add(0.6)); m.colorNode = vec4(c, t.a); m.roughnessNode = float(0.72); m.specularIntensity = 0.35; m.thicknessColorNode = c.mul(vec3(1.2, 1.5, 0.45)); m.thicknessDistortionNode = float(0.3); m.thicknessAmbientNode = float(0.0); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(0.22);
     } else if (name === "prop") {
       const d = this.surface("paint", p.add(w.xy.mul(0.37)).add(w.z.mul(0.21)), false), a = this.macro(w.xz.add(w.y.mul(vec2(0.7, 0.4))).mul(0.35)), own = this.pieceColour(o.piece ? light : null) as N;
-      const base = paint.mul(mix(vec3(1), own, mask.z)), dirt = smoothstep(0.45, 0.85, a.b.mul(0.55).add(mask.w.mul(0.55)).add(a.g.mul(0.12))), chip = smoothstep(0.80, 0.84, a.r.add(a.b.mul(0.2))).mul(mask.w).mul(mask.z);
+      const fade = this.macro(w.xz.add(w.y.mul(vec2(0.7, 0.4))).mul(0.12)), base = paint.mul(mix(vec3(1), own, mask.z)).mul(fade.r.sub(0.5).mul(0.35).add(1)), dirt = smoothstep(0.35, 1.05, a.r.mul(0.6).add(mask.w.mul(0.5)).add(a.g.mul(0.2))), fine = this.macro(p.mul(1.1).add(w.y.mul(0.13))), chip = smoothstep(0.70, 0.76, fine.b.mul(0.5).add(a.r.mul(0.42))).mul(smoothstep(0.2, 0.45, mask.w)).mul(mask.z);
       m.colorNode = vec4(mix(mix(base.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), base.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), vec3(0.17, 0.085, 0.045), chip), 1); m.roughnessNode = clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1); m.metalnessNode = mask.y.mul(dirt.mul(0.6).oneMinus()); m.normalNode = this.bump(d.n, p, 0.35);
     } else if (name === "coppi") {
       const d = this.surface("coppi", p, false), a = this.macro(p.mul(0.06)), b = this.macro(p.mul(0.4)), lichen = smoothstep(0.55, 0.8, a.r.mul(0.6).add(b.b.mul(0.45)));
@@ -136,7 +140,8 @@ export class StreetKit {
       // plaster and everything that is cast or cut: paint over an older coat over the bare render, stained by water
       const set = MATERIALS[name]?.set ?? "concrete", wall = name === "plaster", d = this.surface(set, p), a = this.macro(p.mul(vec2(0.055, 0.075))).toVar(), b = this.macro(p.mul(0.37)).toVar(), run = this.macro(p.mul(vec2(0.52, 0.05))).g, neutral = SETS[set].neutral, det = neutral ? d.col.div(0.42) : d.col.div(vec3(...(SETS[set].mean as [number, number, number])));
       let col: N = paint.mul(det.mul(wall ? 0.75 : 1).add(wall ? 0.25 : 0)), nrm = d.n, rough = d.rough, h = d.h;
-      col = col.mul(a.r.sub(0.5).mul(0.42).add(1)).mul(mix(vec3(1), vec3(0.96, 0.9, 0.84), a.b.mul(0.5)));
+      const blot = this.macro(p.mul(vec2(0.021, 0.027)).add(0.37));
+      col = col.mul(a.r.sub(0.5).mul(0.6).add(1)).mul(b.r.sub(0.5).mul(0.22).add(1)).mul(mix(vec3(1.05, 1.01, 0.95), vec3(0.9, 0.84, 0.8), smoothstep(0.25, 0.75, blot.r.mul(0.7).add(a.b.mul(0.3)))));
       if (wall) {
         const old = this.surface("plaster_old", p.mul(0.8)), lost = smoothstep(0.0, 0.05, a.b.mul(0.34).add(b.r.mul(0.3)).add(mask.y.mul(0.34)).add(mask.x.mul(0.1)).add(old.h.mul(0.05)).sub(float(1.0).sub(age.mul(0.42)))).toVar(), rim = lost.mul(lost.oneMinus()).mul(4);
         col = mix(col, vec3(0.34, 0.30, 0.245).mul(old.col.div(0.42)), lost).mul(rim.mul(-0.35).add(1)); nrm = mix(nrm.mul(0.9), old.n.mul(1.3), lost); rough = mix(rough, 0.95, lost); h = mix(h, old.h, lost);

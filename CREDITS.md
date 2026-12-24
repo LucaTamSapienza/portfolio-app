@@ -5,3 +5,23 @@ Everything here can be redistributed. What is not in this list was made for this
 | What | Where it is used | Author | Licence | Source |
 |---|---|---|---|---|
 | Three.js | engine | mrdoob and contributors | MIT | https://threejs.org |
+| Painted Plaster Wall | street surface `plaster` | Amal Kumar | CC0 | https://polyhaven.com/a/painted_plaster_wall |
+| Grey Plaster 03 | street surface `plaster_old` | Rob Tuytel | CC0 | https://polyhaven.com/a/grey_plaster_03 |
+| Asphalt 02 | street surface `asphalt` | Rob Tuytel | CC0 | https://polyhaven.com/a/asphalt_02 |
+| Clean Asphalt | street surface `asphalt_new` | Dimitrios Savva | CC0 | https://polyhaven.com/a/clean_asphalt |
+| Concrete Wall 008 | street surface `concrete` | Dario Barresi, Charlotte Baglioni | CC0 | https://polyhaven.com/a/concrete_wall_008 |
+| Travertine009 | street surface `travertine` | ambientCG | CC0 | https://ambientcg.com/a/Travertine009 |
+| Clay Roof Tiles 02 | street surface `coppi` | Amal Kumar | CC0 | https://polyhaven.com/a/clay_roof_tiles_02 |
+| Gravel Ground 01 | street surface `dirt` | Rob Tuytel | CC0 | https://polyhaven.com/a/gravel_ground_01 |
+| Gravel Floor 02 | street surface `gravel` | Jenelle van Heerden, Dimitrios Savva | CC0 | https://polyhaven.com/a/gravel_floor_02 |
+| Grass Path 2 | street surface `grass` | Rob Tuytel | CC0 | https://polyhaven.com/a/grass_path_2 |
+| Green Metal Rust | street surface `paint` | Rob Tuytel | CC0 | https://polyhaven.com/a/green_metal_rust |
+| LeafSet009 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet009 |
+| LeafSet010 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet010 |
+| LeafSet017 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet017 |
+| LeafSet029 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet029 |
+| Foliage001 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage001 |
+| Foliage002 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage002 |
+| Foliage003 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage003 |
+| Foliage007 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage007 |
+| quarry_01_puresky | sky of `borgata` | Jarod Guest, Sergej Majboroda | CC0 | https://polyhaven.com/a/quarry_01_puresky |

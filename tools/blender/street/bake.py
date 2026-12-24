@@ -32,6 +32,7 @@ def join(parts):
 solid, clear = material("solid"), material("leaves", .5); target, extra, leafy = [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
 for m in meta["meshes"]:
     k = m["key"]; A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
+    if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
         if m["lm"]: target.append((g(k, "P"), g(k, "F"), A, g(k, "lm")))
         else: (leafy if m["mat"] == "leaf" else extra).append((g(k, "P"), g(k, "F"), A))

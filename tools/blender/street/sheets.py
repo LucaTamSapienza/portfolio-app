@@ -51,6 +51,55 @@ def macro(n=1024):
     y, x = np.mgrid[:n, :n]; q = np.stack([y + noise(1.6, 2, 120) * 9, x + noise(1.6, 2, 120) * 9], -1).reshape(-1, 2); d, _ = cKDTree(from_).query(q, k=2); A = np.clip(1 - (d[:, 1] - d[:, 0]).reshape(n, n) / 2.2, 0, 1) * np.clip(noise(1.6, 1, 14) * .8, 0, 1)
     Image.fromarray((np.dstack([R, G, B, A]) * 255 + .5).astype("u1")).save(TMP / "macro.png"); basis("-file", TMP / "macro.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 2, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "macro.ktx2")
 
+def decals():
+    """Things lying on the street or written on it, all drawn here. 4 x 2 cells: round cover, square cover, grate, small cover,
+    fallen leaves, scraps, two tags. Colour + alpha, and a normal from the same heights."""
+    from PIL import ImageDraw, ImageFont
+    S = 512; rng = np.random.default_rng(21); y, x = (np.mgrid[:S, :S] + .5) / S * 2 - 1; r, a = np.hypot(x, y), np.arctan2(y, x); H, C, A = np.zeros((2 * S, 4 * S)), np.zeros((2 * S, 4 * S, 3)), np.zeros((2 * S, 4 * S))
+    def noise(p, hi=200): f = np.hypot(np.fft.fftfreq(S)[:, None], np.fft.fftfreq(S)[None]) * S; q = np.fft.ifft2(np.fft.fft2(rng.normal(size=(S, S))) * np.where((f > 0) & (f < hi), np.maximum(f, 1) ** -p, 0)).real; return q / q.std()
+    def ring_text(t, rad, size, turn=0):
+        im = Image.new("L", (S, S)); f = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", size); n = len(t)
+        for i, ch in enumerate(t): b = turn + (i - (n - 1) / 2) * size * .8 / (rad * S / 2); g = Image.new("L", (size * 2, size * 2)); ImageDraw.Draw(g).text((size, size), ch, 255, font=f, anchor="mm"); g = g.rotate(-np.degrees(b), resample=Image.BICUBIC); im.paste(255, (int(S / 2 + np.sin(b) * rad * S / 2 - size), int(S / 2 - np.cos(b) * rad * S / 2 - size)), g)
+        return np.asarray(im) / 255.
+    def iron(i, h, alpha):
+        """Cast iron: dark in the recesses, polished on top, rust where tyres do not pass."""
+        n, m = noise(1.4), noise(.6); rust = np.clip(.45 + n * .28 - h * .35, 0, 1)[..., None]; c = np.array([.115, .108, .10]) * (.55 + .8 * h[..., None]) * (1 + .12 * m[..., None]); c = c * (1 - rust * .6) + np.array([.17, .085, .045]) * rust * .6 * (.5 + .6 * h[..., None]); dust = np.clip((.35 - h) * 1.4 + n * .1, 0, .7)[..., None]; put(i, c * (1 - dust) + np.array([.15, .135, .11]) * dust, alpha, h * 5 + m * .12)
+    def put(i, c, al, h): s = np.s_[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S]; C[s], A[s], H[s] = np.clip(c, 0, 1), np.clip(al, 0, 1), h
+    st = lambda v, e=.012: np.clip(v / e + .5, 0, 1); edge = noise(1.5) * .012
+    # round sewer cover: frame, gap, studs in rings and the words
+    lid = st(.80 - r); frame = st(.93 - r) * st(r - .825); studs = st(.35 - np.hypot((r / .085) % 1 - .5, ((a / (2 * np.pi) * np.round(r / .085) * 6) % 1 - .5) * 1.1), .08) * st(.46 - r); word = np.maximum(ring_text("FOGNATURA", .62, 52), ring_text("ROMA", .62, 52, np.pi)); rings = st(.012 - abs(r - .50)) + st(.012 - abs(r - .765)); hole = st(.045 - np.hypot(abs(x) - .30, y)); h = np.clip(lid * .45 + frame * .7 + studs * .5 + word * .5 + rings * .5, 0, 1) * (1 - hole); iron(0, h, st(.955 - r + edge))
+    # square cover with a raised grid
+    q = np.maximum(abs(x), abs(y)); g = st(.30 - abs(((x + y) * 6) % 1 - .5), .1) * st(.30 - abs(((x - y) * 6) % 1 - .5), .1); lab = np.zeros((S, S)); im = Image.new("L", (S, S)); ImageDraw.Draw(im).text((S / 2, S / 2), "ACQUA", 255, font=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 60), anchor="mm"); lab = np.asarray(im) / 255.; plate = st(.42 - abs(x)) * st(.13 - abs(y)); h = np.clip(st(.78 - q) * (.4 + .45 * g * (1 - plate) + .5 * lab) + st(.93 - q) * st(q - .805) * .75, 0, 1); iron(1, h, st(.955 - q + edge))
+    # drain by the kerb, bars across, black below
+    bars = st(.20 - abs((y * 5.5) % 1 - .5), .06) * st(.80 - abs(x)); mid = st(.05 - abs(x)); h = np.clip(st(.94 - q) * st(q - .80) * .8 + st(.80 - q) * np.maximum(bars, mid) * .75, 0, 1); iron(2, h, st(.96 - q + edge)); s = np.s_[:S, 2 * S:3 * S]; C[s] *= np.where((q < .80) & (h < .3), .08, 1)[..., None]
+    h = np.clip(st(.72 - r) * (.5 + .4 * st(.03 - abs(r - .45)) + .4 * st(.3 - abs((a * 8 / np.pi) % 1 - .5), .1) * st(r - .5) * st(.66 - r)) + st(.93 - r) * st(r - .75) * .7, 0, 1); iron(3, h, st(.95 - r + edge))
+    # leaves the wind gathers along the kerb
+    cell = Image.new("RGBA", (S, S)); L = [recolour_dry(im, rng) for n in ("LeafSet010", "LeafSet009") for im in singles(n)]
+    for _ in range(46): im = L[rng.integers(len(L))]; k = S * rng.uniform(.05, .10) / max(im.size); q2 = im.resize((max(3, int(im.width * k)), max(3, int(im.height * k))), Image.LANCZOS).rotate(rng.uniform(0, 360), expand=True); cell.alpha_composite(q2, (int(np.clip(rng.normal(.5, .2), .02, .86) * S), int(np.clip(rng.normal(.5, .16), .02, .86) * S)))
+    b = np.asarray(cell) / 255.; put(4, b[..., :3] ** 2.2, b[..., 3], b[..., 3] * 1.5)
+    # crumbs of plaster, gravel and paper
+    im = Image.new("RGBA", (S, S)); d = ImageDraw.Draw(im)
+    for _ in range(170): px, py, w = *(np.clip(rng.normal(.5, .2, 2), .03, .95) * S), rng.uniform(1.5, 6); g = int(rng.uniform(95, 190)); t = rng.uniform(0, 6.28); d.polygon([(px + np.cos(t + k * 1.3) * w * rng.uniform(.6, 1.1), py + np.sin(t + k * 1.3) * w * rng.uniform(.6, 1.1)) for k in range(5)], fill=(g, int(g * .95), int(g * .86), 255))
+    b = np.asarray(im) / 255.; put(5, b[..., :3] ** 2.2, b[..., 3], gaussian_filter(b[..., 3], 1.2) * 3)
+    # words sprayed in one go: letters as a few strokes, a slant, a wrist that speeds up, paint that runs where it slowed down
+    G = {"D": [[(0, 0), (0, 1)], [(0, .02), (.55, .15), (.7, .5), (.5, .9), (-.05, 1)]], "A": [[(0, 1), (.33, 0), (.68, 1.02)], [(.1, .62), (.62, .58)]], "J": [[(.1, .02), (.75, 0)], [(.48, 0), (.5, .75), (.3, 1), (.02, .85)]], "E": [[(.62, .02), (.05, .05), (.04, .5), (.02, .98), (.66, .96)], [(.05, .5), (.5, .47)]], "M": [[(0, 1), (.1, 0), (.4, .6), (.72, 0), (.84, 1)]], "R": [[(0, 1), (.03, 0)], [(.02, .03), (.6, .12), (.55, .45), (.05, .52), (.66, 1.02)]], " ": []}
+    from scipy.interpolate import CubicSpline
+    for i, word, col in ((6, "DAJE", (.02, .03, .09)), (7, "A MARE", (.10, .012, .012))):
+        im = Image.new("L", (S * 2, S * 2)); d = ImageDraw.Draw(im); wd = .84 / (len(word) * .95); hh = min(.5, wd * 1.7); px0 = .08
+        for ch in word:
+            up = rng.normal(0, .03); k = rng.uniform(.92, 1.15)
+            for st_ in G[ch]:
+                q = np.array(st_, float) + rng.normal(0, .035, (len(st_), 2)); X = px0 + q[:, 0] * wd * k + (1 - q[:, 1]) * .05; Y = .5 + up + (q[:, 1] - .5) * hh * k; seg = np.concatenate([[0], np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]); t = np.linspace(0, seg[-1], max(60, int(seg[-1] * 1400))); fx, fy = CubicSpline(seg, X, bc_type="natural"), CubicSpline(seg, Y, bc_type="natural")
+                for u in t: r_ = S * 2 * (.0115 + .004 * np.sin(u * 23 + up * 99)); d.ellipse([fx(u) * 2 * S - r_, fy(u) * 2 * S - r_, fx(u) * 2 * S + r_, fy(u) * 2 * S + r_], fill=255)
+                if rng.random() < .45: x_, y_ = float(fx(seg[-1])) * 2 * S, float(fy(seg[-1])) * 2 * S; d.line([x_, y_, x_, y_ + rng.uniform(.03, .13) * 2 * S], fill=240, width=6)
+            px0 += wd * (.55 if ch == " " else .98)
+        b = np.asarray(im.resize((S, S), Image.LANCZOS)) / 255.; mist = gaussian_filter(b, 7); b = np.clip(b * (.86 + .1 * noise(.8)) + mist * .5 * (rng.random((S, S)) < .28), 0, 1); put(i, np.ones((S, S, 3)) * np.array(col), b * .9, b * 0)
+    w = A[..., None]; f = gaussian_filter(C * w, (6, 6, 0)) / np.maximum(gaussian_filter(w, (6, 6, 0)), 1e-3); C = np.where(w > .3, C, f); sr = np.where(C <= .0031308, C * 12.92, 1.055 * np.maximum(C, 1e-6) ** (1 / 2.4) - .055)
+    Image.fromarray((np.clip(np.dstack([sr, A]), 0, 1) * 255 + .5).astype("u1")).save(TMP / "decals_c.png"); H = gaussian_filter(H, .8); gy, gx = np.gradient(H); n = np.dstack([-gx, gy, np.ones_like(H)]); n /= np.linalg.norm(n, axis=2)[..., None]; e = ((n[..., :2] * .5 + .5) * 255 + .5).astype("u1"); Image.fromarray(np.dstack([e[..., 0]] * 3 + [e[..., 1]])).resize((2 * S, S), Image.LANCZOS).save(TMP / "decals_n.png")
+    basis("-file", TMP / "decals_c.png", "-etc1s", "-q", 230, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / "decals_c.ktx2"); basis("-file", TMP / "decals_n.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 3, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "decals_n.ktx2")
+def recolour_dry(im, rng):
+    a = np.asarray(im).astype(float); l = a[..., :3].mean(2, keepdims=True); l = l / max(1, np.percentile(l[a[..., 3] > 128], 60)); c = np.array([(146, 106, 58), (118, 80, 42), (160, 128, 70), (96, 70, 44)][rng.integers(4)]) * np.clip(l, .4, 1.5); return Image.fromarray(np.dstack([np.clip(c, 0, 255), a[..., 3:]]).astype("u1"))
+
 def read_hdr(p):
     b = Path(p).read_bytes(); i = b.index(b"\n\n") + 2; j = b.index(b"\n", i); _, h, _, w = b[i:j].split(); h, w = int(h), int(w); d = memoryview(b)[j + 1:]; o = np.zeros((h, w, 4), "u1"); k = 0
     for y in range(h):
@@ -80,4 +129,4 @@ def sky(place, w=2048):
     up = np.sin(np.radians(90 - (np.arange(h) + .5) / h * 180)).clip(0)[:, None, None]; open_ = float(((a * up * dw).sum((0, 1))) @ np.array([.2126, .7152, .0722]))
     info = {"hdri": name, "skyE": round(open_, 3), "sunE": [round(float(v) * gain, 3) for v in E], "hdriElevation": round(float(el), 1)}; (TMP / f"sky_{place}.json").write_text(json.dumps(info)); print(place, info, (OUT / f"sky_{place}.ktx2").stat().st_size // 1024, "KB")
 if __name__ == "__main__":
-    for a in sys.argv[1:]: {"leaves": leaves, "macro": macro}[a]() if ":" not in a else sky(a.split(":")[1])
+    for a in sys.argv[1:]: {"leaves": leaves, "macro": macro, "decals": decals}[a]() if ":" not in a else sky(a.split(":")[1])

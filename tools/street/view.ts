@@ -28,7 +28,7 @@ async function main() {
     // morning haze: thicker near the ground, gold towards the sun
     const v = positionWorld.sub(cameraPosition).normalize(), g = clamp(dot(v, vec3(...s.toward)), 0, 1).pow(6), density = num("haze", 0.0014); scene.fogNode = fog(mix(vec3(0.62, 0.74, 0.92), vec3(2.6, 1.9, 1.15), g).mul(num("hazelight", 0.8)), float(1).sub(exp(positionView.length().mul(-density))));
   }
-  (stage.look.exposure as any).value = num("exp", level.info.exposure); (stage.look.fade as any).value = 0; scene.matrixWorldAutoUpdate = true;
+  (stage.look.exposure as any).value = num("exp", 1.25); (stage.look.fade as any).value = 0; scene.matrixWorldAutoUpdate = true;
   const frames = num("frames", 40); let n = 0, t0 = 0;
   stage.renderer.setAnimationLoop(() => { stage.render(); if (++n === 10) t0 = performance.now(); if (n === frames) { const i = stage.renderer.info.render as any; W.stats = { ms: +((performance.now() - t0) / (frames - 10)).toFixed(1), tris: i.triangles, calls: i.drawCalls ?? i.calls, tier: stage.tier.name, webgpu: stage.webgpu, size: stage.resolution }; W.done = true; } });
 }

@@ -14,7 +14,7 @@ const reg = JSON.parse(readFileSync("src/world/materials.json")), missing = Obje
 rmSync(work, { recursive: true, force: true });
 await Promise.all([
   missing.length && run("textures", py, `${here}/textures.py`, ...missing),
-  ...["leaves", "macro"].filter((k) => !existsSync(`${tex}/${k}.ktx2`)).map((k) => run(k, py, `${here}/sheets.py`, k)),
+  ...["leaves", "macro", "decals"].filter((k) => !existsSync(`${tex}/${k}.ktx2`) && !existsSync(`${tex}/${k}_c.ktx2`)).map((k) => run(k, py, `${here}/sheets.py`, k)),
   !(existsSync(`${tex}/sky_${place}.ktx2`) && existsSync(`.lavoro/tmp/strade/tex/sky_${place}.json`)) && run("sky", py, `${here}/sheets.py`, `sky:${place}`),
   run("scene", py, "-m", "gen.scene", place, "--out", work, "--scale", draft ? "0.5" : "1", ...(clip ? [`--clip=${clip}`] : [])),
 ]);
