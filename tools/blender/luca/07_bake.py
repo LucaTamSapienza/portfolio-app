@@ -65,7 +65,7 @@ if what == 'skin':
     no.inputs['Scale'].default_value = 900
     mx.data_type = 'RGBA'
     mr = nw('ShaderNodeMapRange')
-    mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = .55, 1.15
+    mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = .84, 1.25
     mu = nw('ShaderNodeMath'); mu.operation = 'MULTIPLY'; mu.use_clamp = True
     L = nt.links.new
     L(uvn.outputs[0], tx.inputs[0]); L(tx.outputs[0], mx.inputs['A']); mx.inputs['B'].default_value = (.026, .019, .015, 1)

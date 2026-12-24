@@ -24,7 +24,7 @@ for (const a of root.listAnimations()) for (const c of a.listChannels()) {
 }
 await doc.transform(dedup());
 // Hair is cut out, not blended: the game sorts nothing and gets clean edges from alpha to coverage.
-for (const m of root.listMaterials()) if (m.getName() === "hair") m.setAlphaMode("MASK").setAlphaCutoff(0.35);
+for (const m of root.listMaterials()) if (m.getName() === "hair") m.setAlphaMode("MASK").setAlphaCutoff(0.55);
 // Encoding is the slow part and most pictures do not change between two runs: keep what was made, by content.
 const work = join(tmpdir(), "luca-ktx2"); mkdirSync(work, { recursive: true });
 for (const t of root.listTextures()) {
