@@ -172,7 +172,7 @@ for j in range(seg + 1):
     a = 2 * math.pi * j / seg
     u = ex * math.cos(a) + ey * math.sin(a)
     for k, (w, h) in enumerate(prof):
-        v.append(O + u * (ring[j % seg] + lift + h) + Nn * w); uv.append((j / seg * 12, k / 5))
+        v.append(O + u * (ring[j % seg] + lift + 0.0040 * max(0.0, math.sin(a)) ** 2 + h) + Nn * w); uv.append((j / seg * 12, k / 5))
 for j in range(seg):
     for k in range(len(prof) - 1):
         a, b = j * 6 + k, (j + 1) * 6 + k
@@ -181,9 +181,14 @@ collar = add("collar", v, f, "neck_02", uv)
 # the strap moves with the skin under it, or it cuts the nape when she sits
 W_ = d["weights"]; names_ = [str(x) for x in d["bones"]]
 near_ring = [int(np.argmin(np.linalg.norm(d["v"] - v[j * 6], axis=1))) for j in range(seg)]
-wr = np.array([W_[i] for i in near_ring])
+CORE = ("chest", "neck_01", "neck_02", "head")
+wr = np.array([W_[i] for i in near_ring]) * np.array([n_ in CORE for n_ in names_]) + 1e-6 * np.array([n_ == "neck_01" for n_ in names_])
+wr /= wr.sum(1)[:, None]
+wr = (wr + wr[(seg // 2 - np.arange(seg)) % seg]) / 2                       # the same on both sides
 Fw = np.fft.rfft(wr, axis=0); Fw[4:] = 0; wr = np.clip(np.fft.irfft(Fw, seg, axis=0), 0, None)
-wr[:, np.argsort(-wr.sum(0))[4:]] = 0
+# at the throat it hangs from one bone, the same that carries the bell
+hang = np.clip(np.sin(2 * np.pi * np.arange(seg) / seg) * 1.6 - 0.5, 0, 1)[:, None]
+wr = wr * (1 - hang) + hang * np.array([n_ == "neck_01" for n_ in names_])
 wr /= wr.sum(1)[:, None]
 collar.vertex_groups.clear()
 for b_ in np.where(wr.max(0) > 0.01)[0]:
@@ -191,7 +196,7 @@ for b_ in np.where(wr.max(0) > 0.01)[0]:
     for j in range(seg + 1):
         g.add([j * 6 + k for k in range(6)], float(wr[j % seg, b_]), "REPLACE")
 
-front = O + ey * (ring[seg // 4] + lift + thick)
+front = O + ey * (ring[seg // 4] + lift + 0.0040 + thick)
 bc = front + ey * 0.0015 + np.array([0, -0.0030, -0.0125])                 # centre of the bell
 r = 0.0072
 v, f = [], []
@@ -231,6 +236,7 @@ bpy.context.view_layer.objects.active = arm
 bpy.ops.object.mode_set(mode="EDIT")
 e = arm.data.edit_bones["bell"]
 e.head = a0 + np.array([0, 0, 0.0025]); e.tail = e.head + Vector((0, 0, -0.018)); e.roll = 0
+e.parent = arm.data.edit_bones["neck_01"]
 bpy.ops.object.mode_set(mode="OBJECT")
 for o in (collar, bell, hairs, *[bpy.data.objects[f"{k}_{q}"] for k in ("eyeball", "cornea") for q in "lr"]):
     me = o.data

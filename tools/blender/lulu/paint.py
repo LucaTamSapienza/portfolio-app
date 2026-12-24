@@ -133,7 +133,8 @@ tone = mix(tone, np.tile(hexa("a58a63"), (n, 1)), tail * step(-N[:, 2], -0.1, 0.
 
 # ---- head by rule: a black cap, cream face; her photographs do the drawing
 nb, ei, eo, et = LM["nose_b"], LM["eye_in"], LM["eye_out"], LM["eye_top"]
-cap = step(z + 0.45 * (y + 0.19) + 0.004 * rag, 0.322, 0.336) * step(y, -0.232, -0.208)
+cap = step(z + 0.45 * (y + 0.19) + 0.004 * rag, 0.312, 0.328) * step(y, -0.234, -0.212)
+cap = np.maximum(cap, 0.85 * step(y, -0.205, -0.180) * step(N[:, 2], 0.2, 0.7) * step(0.020 + 0.004 * tuft - ax, -0.004, 0.006))        # and down the nape
 muzzle = np.exp(-(((np.c_[ax, y, z] - [0.012, nb[1] + 0.010, nb[2] - 0.004]) / [0.018, 0.018, 0.013]) ** 2).sum(1))
 htone = mix(tone, np.tile(CREAM, (n, 1)), np.clip(muzzle * 1.3, 0, 1))
 chin = step(nb[2] - 0.008 - z, 0, 0.007) * step(-y, 0.212, 0.226)
@@ -142,9 +143,11 @@ hdark = np.maximum(cap, bars(qy + 0.5 * qz, 0.026, 0.35) * step(-y, 0.17, 0.19) 
 hdark *= 1 - chin
 # black behind, light in front up to a thin golden rim, a black brush at the very tip
 et_ = LM["ear_tip"]
-to_inner = cKDTree(P[(region == 2)][::7]).query(P)[0]
-earback = ear * (region != 2) * step(ear, 0.3, 0.7) * np.maximum(step(to_inner, 0.0022, 0.0045), step(0.005 - np.linalg.norm(np.c_[ax, y, z] - et_, axis=1), 0, 0.003))
-gold = ear * (region != 2) * step(ear, 0.3, 0.7) * (1 - step(to_inner, 0.0018, 0.0032))
+inn_ = np.where(region == 2)[0][::7]
+to_inner, ii_ = cKDTree(P[inn_]).query(P)
+other_side = step(-(N * N[inn_[ii_]]).sum(1), -0.45, 0.05) * step(to_inner, 0.0008, 0.0022)      # the back of the ear looks away from the hollow
+earback = ear * (region != 2) * step(ear, 0.3, 0.7) * np.maximum(other_side, step(0.005 - np.linalg.norm(np.c_[ax, y, z] - et_, axis=1), 0, 0.003))
+gold = ear * (region != 2) * step(ear, 0.3, 0.7) * (1 - other_side)
 hdark = np.maximum(hdark, earback * 0.97)
 tone = mix(tone, htone, head)
 dark = dark * (1 - head) + head * hdark
@@ -215,7 +218,7 @@ for name, file, gain, side, power in (("bed", "face_bed.jpg", 1.0, 0, 1.0), ("pa
     acc += c * w[:, None]; wsum += w
     np.save(join(W, f"face_{name}.npy"), w.astype(np.float32))
 face = acc / np.maximum(wsum, 1e-6)[:, None]
-FACE_GAIN = 0.95                                 # lit photograph to albedo
+FACE_GAIN = 0.70                                 # lit photograph to albedo
 wf = np.clip(wsum * 1.6, 0, 1)
 # where the photograph fades out it hands its colour over: the rule is tuned on its border
 band = (wf > 0.15) & (wf < 0.9) & (dark < 0.3) & (inner < 0.5)
@@ -293,7 +296,8 @@ col = mix(col, np.tile(hexa("17110f"), (n, 1)), rim)
 
 # her light hair is straw, not grey: the bedroom window and the phone cooled it down
 straw = step(lum(col), 0.05, 0.16) * (1 - 0.65 * step(lum(col), 0.40, 0.60)) * (1 - leather) * (1 - mouth) * (1 - inner)
-col = mix(col, col * [1.02, 0.93, 0.68], straw)
+col = mix(col, col * [0.99, 0.935, 0.74], straw)
+col = mix(col, col * [1.05, 0.97, 0.80], straw * wf)
 col = np.clip(col, 0.010, 0.80)
 stripe = 1 - step(lum(col), 0.022, 0.085)
 light = step(lum(col), 0.26, 0.45)

@@ -157,7 +157,7 @@ def ear(q, back=0.0, out=0.0):
 
 def lids(close):
     """1 is a shut eye."""
-    return {f"lid_{l}_{q}": Quaternion((1, 0, 0), deg((27 if l == "up" else -13) * close)) for l in ("up", "lo") for q in "lr"}
+    return {f"lid_{l}_{q}": Quaternion((1, 0, 0), deg((34 if l == "up" else -17) * close)) for l in ("up", "lo") for q in "lr"}
 
 
 HIND = lambda y: ((0.047, y, 0.012), (0.10, -1.0, -0.16), (0.35, -1.0, 1.0))
@@ -199,7 +199,7 @@ def lick(t):
     paw = (tuple(ball), mixv(ground[1], high[1]), mixv(ground[2], high[2]))
     p, legs, tail = seated(t, wave(t, 1 / 2.5), ((33 + 7 * rock) * up, 6 * up, 8 * up), paw)
     p.soft = {"f_l": turn(-50 * up)}
-    p.basis.update(lids(0.55 * up)); p.basis["jaw"] = Quaternion((1, 0, 0), deg(9 * beat * up))
+    p.basis.update(lids(0.55 * up)); p.basis["jaw"] = Quaternion((1, 0, 0), deg(-9 * beat * up))
     return p.solve(legs, tail), p.hips, getattr(p, "miss", 0)
 
 
@@ -207,8 +207,8 @@ def backpack(t):
     """Origin in the middle of the opening. Trunk upright in the bag, paws on the rim, chin just above them."""
     br = wave(t, 1 / 2.6667)
     p = Pose()
-    p.hips = Vector((0, 0.048, -0.142))
-    p.set(hips=-78, spine_01=-86, spine_02=-86, spine_03=-72 - 0.6 * br, chest=-46 + 0.5 * br)
+    p.hips = Vector((0, 0.052, -0.142))
+    p.set(hips=-78, spine_01=-92, spine_02=-92, spine_03=-76 - 0.6 * br, chest=-46 + 0.5 * br)
     sway = 1.3 * wave(t, 1 / 8)
     p.set(neck_01=(-44, 0, sway * 0.4), neck_02=(-30, 0, sway * 0.7), head=(3 + 0.7 * br, 0.8 * sway, sway))
     for q in "lr":
@@ -217,7 +217,7 @@ def backpack(t):
     p.hips.z += 0.0010 * br
     grip = lambda s: ((0.067 + s, -0.103, 0.009), (0.02, -0.93, -0.36), (0.25, 0.60, -1.0))
     legs = {"f_l": grip(0.0), "f_r": grip(-0.004), "h_l": ((0.045, -0.018, -0.215), (0.05, -1, -0.2), (0.3, -1, 1)), "h_r": ((0.045, -0.018, -0.215), (0.05, -1, -0.2), (0.3, -1, 1))}
-    tail = [(0.35, 0.40, -0.85), (0.80, 0.30, -0.5), (1.0, -0.2, -0.1), (0.7, -0.8, 0), (0.1, -1, 0), (-0.6, -0.8, 0), (-1, -0.2, 0), (-0.8, 0.6, 0), (-0.2, 1, 0)]
+    tail = [(0.50, -0.20, -0.80), (0.90, -0.40, -0.20), (0.40, -0.90, 0), (-0.50, -0.85, 0), (-1, -0.10, 0), (-0.80, 0.60, 0), (0, 1, 0), (0.80, 0.60, 0), (1, 0, 0)]
     p.basis.update(lids(max(pulse(t, 1.9, 2.0), pulse(t, 5.6, 5.7), pulse(t, 5.95, 6.05))))
     p.basis["ear_01_l"] = ear("l", 30 * pulse(t, 3.2, 3.3, 0.07) + 18 * pulse(t, 3.5, 3.56, 0.06), 6 * pulse(t, 3.2, 3.6))
     p.basis["ear_01_r"] = ear("r", 26 * pulse(t, 6.7, 6.8, 0.07))
@@ -264,7 +264,7 @@ for q in "lr":
 def meow(t):
     o = ease(t / 0.16) * (1 - ease((t - 0.42) / 0.33)); f = 0.88 + 0.12 * wave(t, 5)
     X = lambda a: Quaternion((1, 0, 0), deg(a))
-    return {"jaw": X(17 * o * f), "head": X(7 * o), "neck_02": X(3 * o), **{f"ear_01_{q}": ear(q, 7 * o, 4 * o) for q in "lr"}, **lids(0.30 * o)}, None, 0
+    return {"jaw": X(-19 * o * f), "head": X(7 * o), "neck_02": X(3 * o), **{f"ear_01_{q}": ear(q, 7 * o, 4 * o) for q in "lr"}, **lids(0.30 * o)}, None, 0
 
 
 write("meow", 0.8, meow)
