@@ -23,6 +23,9 @@ def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 
 
+A_ = lambda x: np.asarray(x, float)
+
+
 class Chunk:
     __slots__ = ("P", "N", "F", "UV", "mat")
 
@@ -193,6 +196,14 @@ def ellipse(cx, cy, rx, ry=None, n=64, rot_deg=0):
     return np.stack([cx + x * c - y * s, cy + x * s + y * c], 1)
 
 
+def half(P):
+    """The x >= 0 side of a closed outline drawn on both sides of the mirror plane, so nothing gets rounded on the seam itself."""
+    P = np.asarray(P, float); P = P[np.abs(P[:, 0]) > 1e-7]; n = len(P); on = P[:, 0] > 0
+    k = next(i for i in range(n) if on[i] and not on[i - 1]); Q_ = np.roll(P, -k, 0); m = int((Q_[:, 0] > 0).argmin()); Q_ = np.vstack([Q_[-1], Q_[:m], Q_[m]])
+    a = Q_[0] + (Q_[1] - Q_[0]) * (-Q_[0, 0] / (Q_[1, 0] - Q_[0, 0])); b = Q_[-2] + (Q_[-1] - Q_[-2]) * (Q_[-2, 0] / (Q_[-2, 0] - Q_[-1, 0]))
+    a[0] = b[0] = 0; return np.vstack([a, Q_[1:-1], b])
+
+
 def off_seam(P, on):
     """The part of a closed outline that is not on the mirror plane, in order, whatever point the outline starts from."""
     n = len(P); k = next(i for i in range(n) if on[i] and not on[(i + 1) % n]); i = (np.arange(n) + k + 1) % n
@@ -250,9 +261,10 @@ class Surf:
         X = self.f(U, V)[..., ax].reshape(-1, 2)
         k = np.array([np.argmin(((X - p) ** 2).sum(1)) for p in pts])
         u, v = U.reshape(-1)[k], V.reshape(-1)[k]
-        for _ in range(iters):
+        bu, bv, be = u.copy(), v.copy(), np.full(len(u), 1e9)
+        for _ in range(iters + 1):
             P, _, Su, Sv = self.frame(u, v)
-            e = pts - P[:, ax]
+            e = pts - P[:, ax]; en = (e ** 2).sum(1); q = en < be; bu, bv, be = np.where(q, u, bu), np.where(q, v, bv), np.where(q, en, be)   # near a tight corner the steps can run away: keep the best
             a, b, c, d = Su[:, ax[0]], Sv[:, ax[0]], Su[:, ax[1]], Sv[:, ax[1]]
             det = a * d - b * c
             ok = np.abs(det) > 1e-6
@@ -260,7 +272,7 @@ class Surf:
             du = np.where(ok, (d * e[:, 0] - b * e[:, 1]) / det, 0); dv = np.where(ok, (-c * e[:, 0] + a * e[:, 1]) / det, 0)
             m = np.maximum(1, np.maximum(np.abs(du), np.abs(dv)) / .05)
             u, v = np.clip(u + du / m, lo_u, hi_u), np.clip(v + dv / m, lo_v, hi_v)
-        return np.stack([u, v], 1)
+        return np.stack([bu, bv], 1)
 
 
 def bspline_basis(x, n):
@@ -362,7 +374,7 @@ def quads(P, N, mat, UV=None):
 
 
 # ---------------------------------------------------------------- trimmed panels
-def cdt(outer, holes, inner):
+def cdt(outer, holes, inner, rows=()):
     from mathutils.geometry import delaunay_2d_cdt
     from mathutils import Vector
     V, E = [], []
@@ -372,6 +384,7 @@ def cdt(outer, holes, inner):
         E += [(b + i, b + (i + 1) % n) for i in range(n)]
     nb = len(V)
     V += [Vector((float(p[0]), float(p[1]))) for p in inner]
+    E += [(int(i), int(j)) for i, j in rows]
     vo, _, fo, ov, _, _ = delaunay_2d_cdt(V, E, [], 0, 1e-7)
     tri = np.array([f for f in fo if len(f) == 3], int).reshape(-1, 3)
     X = np.array([(p.x, p.y) for p in vo])
@@ -404,7 +417,7 @@ def dist_loop(p, loop, closed=True):
 
 
 def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05, ds=.03, center=False, rim=True,
-          flange_mat=None, hole_gap=None):
+          flange_mat=None, hole_gap=None, crease=False):
     """Piece of S inside `loop` (parameters), inset by half a gap, with a rolled edge and a flange going in.
     center: boundary points on x = 0 are a mirror seam, they stay put and get no edge."""
     sc = np.array([S.Lu, S.Lv])
@@ -416,6 +429,10 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
         dense = resample(np.hstack([X, lp]), ds=.002, closed=True)[:, 3:]
         X3 = S(dense[:, 0], dense[:, 1])
         idx = pick(X3, ds / max(Q[0], .1) ** .5, tol(a * 1.6))
+        if center:                                         # the two points where the outline leaves the mirror plane must be there exactly
+            on = np.abs(X[:, 0]) < 4e-4
+            for i in np.where(on & ~(np.roll(on, 1) & np.roll(on, -1)))[0]:
+                d_ = np.linalg.norm(X3 - X[i], axis=1); j = int(d_.argmin()); dense[j] = lp[i]; X3[j] = X[i]; idx = np.unique(np.append(idx[d_[idx] > .003], j))
         lp = dense[idx]
         P, N, Su, Sv = S.frame(lp[:, 0], lp[:, 1])
         seam = np.abs(P[:, 0]) < 4e-4 if center else np.zeros(len(P), bool)
@@ -445,11 +462,35 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
     # interior points on lines that crowd where the surface bends
     lo, hi = outer.min(0), outer.max(0)
     u = lines(S, 0, tol(a), lo[0], hi[0], hmax); v = lines(S, 1, tol(a), lo[1], hi[1], hmax)
+    L_ = (u, v); tight = [[j for j in range(1, len(w) - 1) if crease and (w[j + 1] - w[j - 1]) * sc[x] < .045] for x, w in enumerate(L_)]
+    if tight[0] or tight[1]:                               # pressed lines run right up to the edge: give the outline a point there
+        def cross_points(lp, seam):
+            q, s = [], []
+            for i in range(len(lp)):
+                a_, b_ = lp[i], lp[(i + 1) % len(lp)]; q.append(a_); s.append(seam[i]); h = b_ - a_
+                for w in sorted(t for x in (0, 1) if abs(h[x]) > 1e-9 for t in [(L_[x][j] - a_[x]) / h[x] for j in tight[x]] if .03 < t < .97):
+                    q.append(a_ + h * w); s.append(seam[i] and seam[(i + 1) % len(lp)])
+            q = A_(q); keep = np.linalg.norm((q - np.roll(q, 1, 0)) * sc, axis=1) > 1e-4; return q[keep], np.array(s)[keep]
+        outer, so = cross_points(outer, so); hs = [cross_points(*h) for h in hs]
     U, V = np.meshgrid(u, v, indexing="ij"); G = np.stack([U.ravel(), V.ravel()], 1) * sc
     ok = inside(G, outer * sc) & (dist_loop(G, outer * sc) > min(.35 * hmax, .008) / max(Q[0], .2) ** .5)
     for h, _ in hs:
         ok &= ~inside(G, h * sc) & (dist_loop(G, h * sc) > .006)
-    X, tri, _, _ = cdt(outer * sc, [h * sc for h, _ in hs], G[ok])
+    # neighbours along a crease stay joined, or thin rows get skipped and the sheet looks crumpled
+    idx = np.where(ok, np.cumsum(ok) - 1, -1).reshape(len(u), len(v)); rows = []
+    if crease:
+        B = np.vstack([outer] + [h for h, _ in hs]); nb = len(B)
+        for x in (1, 0):                                   # along u for every v, then along v (a tight corner of the body)
+            for j in range(len(L_[x])):
+                line = idx[:, j] if x else idx[j]; w = L_[1 - x]
+                e = [(w[i], nb + line[i]) for i in range(len(w)) if line[i] >= 0] + ([(B[k][1 - x], k) for k in np.where(np.abs(B[:, x] - L_[x][j]) < 1e-7)[0]] if j in tight[x] else []); e.sort()
+                m = A_([((e[i][0] + e[i + 1][0]) / 2, L_[x][j])[::1 if x else -1] for i in range(len(e) - 1)]).reshape(-1, 2) * sc
+                if len(m):
+                    g = inside(m, outer * sc)
+                    for h, _ in hs:
+                        g &= ~inside(m, h * sc)
+                    rows += [(e[i][1], e[i + 1][1]) for i in range(len(m)) if g[i]]
+    X, tri, _, _ = cdt(outer * sc, [h * sc for h, _ in hs], G[ok], rows)
     uv = X / sc
     P, N, *_ = S.frame(uv[:, 0], uv[:, 1])
     if center:

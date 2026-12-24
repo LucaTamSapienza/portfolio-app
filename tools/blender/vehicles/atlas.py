@@ -17,9 +17,12 @@ import materials
 a = sys.argv[sys.argv.index("--") + 1:]; opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
 SIZE = int(opt("--size", 2048))
 T0 = time.time()
-MESH = [o for o in bpy.data.objects if o.type == "MESH"]
+if bpy.context.scene.get("vehicle"):
+    materials.variant(bpy.context.scene["vehicle"])
+MESH = list({o.data.name: o for o in reversed(bpy.data.objects) if o.type == "MESH" and not o.name.startswith("sign")}.values())     # four wheels, one mesh; the card has its own picture
 # these stay plain factors: see-through parts, lamps the game switches, mirrors
-PLAIN = ("glass_", "light_", "mirror", "emissive_dash", "tell_", "needle", "black_hole", "dash_marks")
+PLAIN = tuple(n for n in materials.TABLE if n.startswith(("glass_", "light_", "sign_", "emissive_")) and n not in ("glass_dark", "light_plate", "light_position", "light_turn"))
+COARSE = {"underbody": .25, "trim_": .30, "cloth": .40, "black_hole": .10, "mirror": .30}         # what you hardly see gets fewer pixels
 
 
 def activate(objs):
@@ -36,7 +39,10 @@ def pack(out):
         me = o.data; n = len(me.loops); uv = np.empty(n * 2); me.uv_layers["UVMap"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
         ids = np.empty(len(me.polygons), int); me.attributes["island"].data.foreach_get("value", ids); li = np.repeat(ids, 3)
         for i in np.unique(ids):
-            k = np.where(li == i)[0]; q = uv[k]; q = q - q.min(0); w, h = q.max(0); rot = h > w
+            k = np.where(li == i)[0]; mat = me.materials[me.polygons[int(k[0]) // 3].material_index].name
+            if mat.startswith("sign_"):
+                continue
+            q = uv[k]; q = (q - q.min(0)) * (.08 if mat in PLAIN else next((v for n, v in COARSE.items() if mat.startswith(n)), 1)); w, h = q.max(0); rot = h > w
             if rot:
                 q = q[:, ::-1]; w, h = h, w
             isl.append([o.name, k, q, w, h])

@@ -45,14 +45,24 @@ def world(n):
 
 
 def assemble(name, lod=0, only=None):
-    K.LEVEL[0], K.Q[0] = lod, LODQ[lod]
+    K.LEVEL[0], K.Q[0] = lod, LODQ[lod]; materials.variant(name)
     parts = importlib.import_module(name).build()
     if only:
         parts = {k: v for k, v in parts.items() if k in only}
     by = {}
     for g, ch in parts.items():
-        by.setdefault(NODES[g], []).extend(ch)
-    PIVOT["needle"] = K.META["needle"]
+        n = NODES[g]
+        if lod == 1 and n not in ("steer_mesh", "wheel_front", "wheel_rear"):       # far away only bars and wheels move
+            n = "body" if n != "needle" else "steer_mesh"
+        by.setdefault("body" if lod == 2 else n, []).extend(ch)
+    if lod:
+        by = {n: materials.slim(ch, lod) for n, ch in by.items()}
+        for c in by.get("steer_mesh", ()):
+            c.mat = "paint_flat" if c.mat == "paint" else c.mat
+        if lod == 2:
+            by = materials.cull(by, need=.14)
+    if "needle" in by:
+        PIVOT["needle"] = K.META["needle"]
     ob, col = {}, bpy.context.scene.collection
 
     def node(n):
@@ -71,8 +81,7 @@ def assemble(name, lod=0, only=None):
         if n in by or n.startswith("socket_"):
             node(n)
     count = {n: K.tris(c) for n, c in by.items()}
-    if name == "tweet":
-        materials.TABLE["paint"] = materials.TABLE["paint_tweet"]
+    materials.variant(name); bpy.context.scene["vehicle"] = name
     print("TRIS", name, "lod", lod, sum(count.values()), count)
     return ob
 

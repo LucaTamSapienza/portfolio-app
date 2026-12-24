@@ -57,12 +57,12 @@ def flank(res):
     #         z     xt    yt    xs    ys    xc    yc    xm    ym    xl    yl
     for z, xt, yt, xs, ys, xc, yc, xm, ym, xl, yl in ((.022, .100, .640, .110, .610, .124, .520, .140, .440, .152, .372), (-.040, .108, .640, .120, .615, .140, .520, .156, .455, .163, .398), (-.110, .114, .644, .128, .624, .150, .550, .168, .490, .172, .446), (-.200, .119, .655, .135, .640, .158, .596, .176, .530, .177, .466),
                                                       (-.300, .122, .696, .142, .682, .164, .644, .180, .570, .179, .478), (-.400, .124, .735, .147, .722, .167, .682, .179, .620, .176, .524), (-.500, .123, .769, .148, .756, .166, .716, .174, .664, .169, .580), (-.600, .118, .800, .142, .787, .158, .748, .163, .702, .156, .630),
-                                                      (-.690, .104, .823, .128, .811, .144, .776, .147, .734, .140, .668), (-.770, .086, .834, .110, .822, .126, .792, .129, .756, .122, .706), (-.810, .072, .834, .096, .822, .112, .794, .115, .762, .109, .722)):
+                                                      (-.690, .104, .823, .128, .811, .144, .776, .147, .734, .140, .668), (-.770, .086, .834, .110, .822, .126, .792, .129, .756, .122, .706), (-.810, .072, .834, .096, .822, .112, .794, .115, .762, .109, .722), (-.850, .060, .834, .084, .822, .100, .794, .103, .762, .097, .730)):
         st.append([(xt, yt, z), (xs, ys, z, .012), (xc, yc, z, .010), (xm, ym, z), (xl, yl, z)])
     S = loft(st, out=(1, 0, 0))
-    top = [(.004, .634), (-.10, .646), (-.2, .660), (-.3, .700), (-.4, .738), (-.5, .772), (-.6, .802), (-.68, .822), (-.755, .834)]
-    low = [(.006, .388), (-.040, .428), (-.100, .456), (-.200, .474), (-.310, .484), (-.380, .522), (-.500, .586), (-.600, .632), (-.700, .672), (-.788, .712)]
-    loop = path2(([low[0], (.010, .45), (.002, .54), top[0]], .008), (top, .010), ([top[-1], (-.772, .800), (-.768, .775), (-.788, .712)], .004), (low[::-1], .004))
+    top = [(.004, .634), (-.10, .646), (-.2, .660), (-.3, .700), (-.4, .738), (-.5, .772), (-.6, .802), (-.68, .822), (-.755, .834), (-.826, .835)]
+    low = [(.006, .388), (-.040, .428), (-.100, .456), (-.200, .474), (-.310, .484), (-.380, .522), (-.500, .586), (-.600, .632), (-.700, .672), (-.760, .703), (-.800, .737)]
+    loop = path2(([low[0], (.010, .45), (.002, .54), top[0]], .008), (top, .010), ([top[-1], (-.812, .8215), (-.786, .8085), (-.7665, .791), (-.7655, .776), (-.767, .763), (-.780, .7505), low[-1]], .003), (low[::-1], .004))
     res["paint"] += both(panel(S, S.inv(loop, "zy"), "paint", depth=.012, a=5, hmax=.035))
     # black strip underneath, down to the foot board
     st = []
@@ -79,14 +79,14 @@ def tail(res):
     red = np.vstack([[(0, v) for v in np.linspace(0, vs, 12)], np.stack([u, bow(u)], 1)[1:], [(1, v) for v in np.linspace(vs, 0, 12)[1:]], [(q, 0) for q in np.linspace(1, 0, 8)[1:-1]]])
     clear = np.vstack([np.stack([u, bow(u)], 1)[::-1], [(0, v) for v in np.linspace(vs, .985, 16)[1:]], [(1, v) for v in np.linspace(.985, vs, 16)[:-1]]])
     b = panel(L, red, "glass_red", center=True, gap=.0006, r=.0012, depth=.004, a=6, hmax=.02) + panel(L, clear, "glass_clear", gap=.0006, r=.0012, depth=.004, a=6, hmax=.02)
-    D = loft([[tuple(A(p) + [0, 0, .030]) for p in s] for s in st], out=(0, 0, -1), vsym=True); g, m = (9, 10) if LEVEL[0] == 0 else (3, 4)
-    for v0, v1, mt in ((0, vs + .06, "reflector_red"), (vs + .08, .93, "reflector")):
-        U, V = np.meshgrid(np.linspace(.04, .96, g), np.linspace(v0, v1, m), indexing="ij"); X = D(U, V); X[..., 2] += .010 * (np.indices(U.shape).sum(0) % 2); b += faceted(X.transpose(1, 0, 2), X.mean((0, 1)) + A([0, 0, -.2]), mt)
+    D = loft([[tuple(A(p) + [0, 0, .022]) for p in s] for s in st], out=(0, 0, -1), vsym=True); g, m = (9, 10) if LEVEL[0] == 0 else (3, 4)
+    for v0, v1, mt in ((0, vs + .06, "reflector_red"), (vs + .07, 1.0, "reflector")):
+        U, V = np.meshgrid(np.linspace(.0, 1.0, g), np.linspace(v0, v1, m), indexing="ij"); X = D(U, V); X[..., 2] += .010 * (np.indices(U.shape).sum(0) % 2); b += faceted(X.transpose(1, 0, 2), X.mean((0, 1)) + A([0, 0, -.2]), mt)
     for q in (0, 1):
         v = np.linspace(0, 1, 16); P0, P1 = L(np.full(16, q), v), D(np.full(16, q), v); b.append(quads(np.stack([P0, P1], 1), np.tile([0, -1.0 if q == 0 else 1.0, 0], (16, 2, 1)), "reflector"))
     P0, P1 = L(u, bow(u)), D(u, bow(u)); b.append(quads(np.stack([P0, P1], 1), np.tile([1.0, 0, 0], (13, 2, 1)), "reflector"))
     res["black"] += both(b)
-    p = L(.52, .74) + A([0, 0, .020])
+    p = L(.52, .74) + A([-.005, 0, .026])
     for k, sg in (("l", 1), ("r", -1)):
         res["lamp_turn_" + k] += lathe([(.0090, 0), (.010, .008, .004), (.007, .016, .004), (0, .019)], "light_turn_" + k, axis=(sg * .45, 0, -1), c=p * [sg, 1, 1], n=14)
     for x in np.linspace(-.05, .05, 7):
@@ -108,9 +108,9 @@ def sill(res):
     for z, xt, yt, xm, ym, xl, yl in ((.318, .160, .284, .164, .240, .150, .200), (.270, .163, .279, .169, .240, .158, .198), (.180, .166, .278, .172, .246, .162, .206), (.080, .168, .279, .175, .250, .164, .214), (.000, .169, .286, .178, .256, .167, .224), (-.060, .171, .312, .181, .280, .170, .236), (-.110, .172, .340, .182, .304, .172, .250), (-.160, .173, .362, .181, .326, .172, .276), (-.205, .173, .376, .178, .354, .172, .326), (-.238, .173, .386, .174, .382, .172, .376)):
         st.append([(xt - .008, yt + .001, z), (xt, yt, z, .004), (xm, ym, z, .02), (xl, yl + (ym - yl) * .25, z), (xl - .012, yl, z)])
     S = loft(st, out=(1, 0, 0)); v = np.linspace(0, 1, 50)
-    res["paint"] += both(panel(S, A([(0, q) for q in v] + [(u, 1) for u in np.linspace(0, 1, 8)[1:]] + [(1, q) for q in v[::-1][1:]] + [(u, 0) for u in np.linspace(1, 0, 8)[1:-1]]), "paint", gap=.001, depth=.012, a=5, hmax=.04))
+    res["paint"] += both([grid(S, "paint", a=5, hmax=.04)])
     # folded passenger pegs in bare metal
-    res["black"] += both(extrude(poly_r([(-.120, .346, .004), (-.120, .358, .004), (-.245, .388, .006), (-.250, .372, .006)]), .168, .186, "rim_silver", r=.003))
+    res["black"] += both(extrude(poly_r([(-.118, .352, .004), (-.122, .366, .004), (-.245, .398, .006), (-.252, .380, .006)]), .166, .200, "rim_silver", r=.004, r0=.004))
     p, n, *_ = S.frame(*S.inv(A([(.262, .220)]), "zy").T); res["black"] += both(bolt(p[0], n[0], "metal_dark", r=.0045, kind="allen"))
 
 
@@ -130,7 +130,7 @@ LAMP = [(0, 1.094), (.060, 1.090, .014), (.094, 1.066, .012), (.080, 1.018, .022
 def build():
     from collections import defaultdict
     res = defaultdict(list)
-    front(res); shield(res); Y.floor(res); Y.under_seat(res); flank(res); tail(res); Y.seat(res); rail(res); Y.plate_holder(res); sill(res); fender(res)
+    front(res); shield(res); Y.floor(res); Y.under_seat(res); flank(res); tail(res); Y.seat(res); rail(res); Y.plate_holder(res, "plastic_grey"); sill(res); fender(res)
     Y.headset(res, lamp=LAMP, face=FACE, bowls=((1.046, .058, .034, .380, "light_head"),), blades=False)
     mechanics.build(res, rim_mat="rim_silver", rim_style="twin", case="metal_cast", kick=True, bright="rim_silver", fork_mat="rim_silver")
     return res
