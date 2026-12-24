@@ -67,7 +67,7 @@ def pine(seed, H, R, dome, bole, foot, forks, lean=(0, 0), pads=26, hang=6, squa
             if rng.random() < flat: r = side(n, rng); u = np.cross(n, r); it.append((p - u * s * .5 + n * .02, r, u, s, s, "pine_top", V[q], t, sw, fl))
             else: r = side(grow, rng); it.append((p - grow * s * .52, r, grow, s, s, f"pine{rng.integers(3)}", V[q], t, sw, fl))
         m = Mesh(); cards(m, it, UV); return m
-    puffs, sz, out = P - N * .1, size * (2600 / tufts), {}; ids = rng.permutation(len(P)); shade = dict(density=.34, spread=.62, floor=.06)
+    puffs, sz, out = P - N * .1, size * (2600 / tufts), {}; ids = rng.permutation(len(P)); shade = dict(density=2.6, spread=.62, floor=.06)
     for lod, limits, tris, k, flat in ((0, [(.12, 9, .6), (.05, 5, .7), (.026, 3, .8), (.0165, 3, 1.3)], 8900, .74, .26), (1, [(.12, 6, 1.1), (.05, 4, 1.3), (.03, 3, 1.7)], 2150, 1.2, .3)):
         b = bark(w, "pine", foot, far, limits, .32, tone, .045); nb = sum(len(f) for f in b.F); n = min(len(ids), (tris - nb) // 2); out[lod] = (light(b, puffs, sz, **shade), light(leaf(ids[:n], k, flat), puffs, sz, **shade)); print(f"   lod{lod}: bark {nb}, cards {n} of {len(ids)}")
     return out
@@ -96,7 +96,7 @@ def cypress(seed, H, R, lean=(0, 0), split=.0):
     n = 4200; t = (np.arange(n) + .5) / n; t = .035 + .965 * t ** 1.22; a = np.arange(n) * 2.399963; prof = np.minimum(1, (t / .16) ** .55) * np.maximum(0, 1 - np.maximum(0, t - .26) / .74) ** .92
     lump = 1 + .13 * np.sin(a * 3 + t * 17 + seed) + .10 * np.sin(a * 5 - t * 31) + .07 * np.sin(a * 2 + t * 53) - split * np.exp(-((np.mod(a - t * 1.5, 6.283) - 3) / .35) ** 2) * (t > .35); deep = np.where(rng.random(n) < .24, rng.uniform(.45, .8, n), 1.); r = (R * prof + .05) * lump * deep
     P = np.array([axis(q) for q in t]) + np.stack([np.cos(a) * r, t * (H - .45) + .1, np.sin(a) * r], 1); N = unit(np.stack([np.cos(a), np.full(n, .28), np.sin(a)], 1)); V = unit(N + rng.normal(0, .16, P.shape)); sway = lambda p: .1 + .75 * (p[1] / H) ** 1.5
-    return pickle_(w, "cypress", .17, sway, ([(.05, 8, 1.2)], [(.05, 5, 3.)]), P, N, V, (6600, 1700), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("cypress0", "cypress1"), (.98, 1.75)[lod], (.52, .56)[lod], .13, .09, tuck=.42, taper=lambda p: 1.05 - .62 * np.clip(p[1] / H, 0, 1) ** 3), (P, np.ones(n)), dict(density=.16, spread=.75, floor=.12), .5)
+    return pickle_(w, "cypress", .17, sway, ([(.05, 8, 1.2)], [(.05, 5, 3.)]), P, N, V, (5300, 1500), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("cypress0", "cypress1"), (1.08, 1.58)[lod], (.52, .52)[lod], .13, .09, tuck=.42, taper=lambda p: 1.05 - .62 * np.clip(p[1] / H, 0, 1) ** 3), (P, np.ones(n)), dict(density=1.5, spread=.75, floor=.1), .5)
 
 def plane(seed, H, R, bole, lean=(0, 0)):
     """City plane: cut back again and again, so heavy knuckled limbs go up like a candlestick and young shoots carry big leaves."""
@@ -108,9 +108,9 @@ def plane(seed, H, R, bole, lean=(0, 0)):
     for h in sorted(hubs, key=lambda q: np.linalg.norm(q - top)): w.reach(h, "twig", bend=1., root=.35, rise=1.2, lift=.6, min_far=w.far[trunk] + .5, step=.45, wob=.05)
     w.thickness(.23, .010, 2.25); P, N = [], []
     for h in hubs:
-        m = 58; z = 1 - (np.arange(m) + .5) / m * 1.75; a = np.arange(m) * 2.399963; d = np.stack([np.sqrt(1 - z * z) * np.cos(a), z, np.sqrt(1 - z * z) * np.sin(a)], 1); P.append(h + d * np.array([.80, .66, .80]) * R / 3.7 * rng.uniform(.6, 1.1, (m, 1))); N.append(d)
+        m = 50; z = 1 - (np.arange(m) + .5) / m * 1.75; a = np.arange(m) * 2.399963; d = np.stack([np.sqrt(1 - z * z) * np.cos(a), z, np.sqrt(1 - z * z) * np.sin(a)], 1); P.append(h + d * np.array([.80, .66, .80]) * R / 3.7 * rng.uniform(.6, 1.1, (m, 1))); N.append(d)
     P, N = np.concatenate(P), np.concatenate(N); V = unit(N * .5 + unit((P - mid) / [R, hy, R]) * .7 + rng.normal(0, .15, P.shape)); sway = lambda p: float(np.clip(np.linalg.norm(p - top) / R, 0, 1) ** 1.5 * .7) if p[1] > bole else 0.
-    return pickle_(w, "plane", .23, sway, ([(.1, 10, .45), (.045, 6, .6), (.018, 4, .8)], [(.1, 6, 1.1), (.045, 3, 1.5)]), P, N, V, (7600, 2000), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("plane",), (.98, 1.5)[lod], 1., .62, .35), (P, np.full(len(P), 1.)), dict(density=.17, spread=.6, floor=.1), .35)
+    return pickle_(w, "plane", .23, sway, ([(.1, 10, .45), (.045, 6, .6), (.018, 4, .8)], [(.1, 6, 1.1), (.045, 3, 1.5)]), P, N, V, (7600, 2000), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("plane",), (1.05, 1.5)[lod], 1., .62, .35), (P, np.full(len(P), 1.)), dict(density=1.7, spread=.6, floor=.08), .35)
 
 def ball(m, c, r, long, n, k, cell, tone, sway):
     """A lemon: an egg with a small nipple, hanging."""
@@ -125,7 +125,7 @@ def lemon(seed=5, H=2.6, R=1.05):
     P, N = np.concatenate(P), np.concatenate(N); V = unit(N * .45 + unit((P - mid) / [R, hy, R]) * .7 + rng.normal(0, .15, P.shape)); sway = lambda p: float(np.clip(np.linalg.norm(p - top) / R, 0, 1) * .4); fr = np.random.default_rng(8); spots = [mid + np.array([np.cos(a) * np.sqrt(1 - z * z) * R, z * hy, np.sin(a) * np.sqrt(1 - z * z) * R]) * fr.uniform(.9, 1.06) for a, z in zip(np.arange(38) * 2.4, fr.uniform(-.8, .72, 38))]
     def fruit(lod):
         m = Mesh(); [ball(m, c, .031 * q, .044 * q, (6, 4)[lod], (5, 3)[lod], "lemon_skin", t, .35) for c, q, t in zip(spots, np.linspace(.85, 1.12, 38), np.linspace(0, 1, 38))]; return m
-    return pickle_(w, "cypress", .062, sway, ([(.03, 7, .2), (.012, 4, .25), (.006, 3, .3)], [(.03, 4, .5), (.014, 3, .5)]), P, N, V, (6400, 1900), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("lemon",), (.4, .62)[lod], 1., .6, .4), (P * 2.2, np.full(len(P), .8)), dict(density=.12, spread=.6, floor=.12), .25, fruit)
+    return pickle_(w, "cypress", .062, sway, ([(.03, 7, .2), (.012, 4, .25), (.006, 3, .3)], [(.03, 4, .5), (.014, 3, .5)]), P, N, V, (5000, 1700), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("lemon",), (.42, .62)[lod], 1., .6, .4), (P * 2.2, np.full(len(P), .8)), dict(density=1.1, spread=.6, floor=.1), .25, fruit)
 def oleander(seed, colour, H=2.4, R=1.15):
     """A dozen canes from one foot, bowed outwards by their own flowers."""
     w = Wood(seed); rng = w.rng; root = w.node(np.zeros(3) - UP * .05, UP, -1, "trunk"); P, N, T = [], [], []
@@ -138,7 +138,7 @@ def oleander(seed, colour, H=2.4, R=1.15):
         k = (.72, 1.05)[lod]; m = Mesh(); it = []
         for i in ids: f = T[i]; grow = unit(N[i] * .45 + UP * .75 + rng.normal(0, .2, 3)); s = k * rng.uniform(.8, 1.15) * (1 if f else .72); it.append((P[i] - grow * s * .45, side(grow, rng), grow, s * (.5 if f else .8), s, colour if f else "olean_leaf", V[i], rng.random(), sway(P[i]), rng.random() < .5))
         cards(m, it, UV); return m
-    return pickle_(w, "cypress", .02, sway, ([(.006, 4, .5)], [(.006, 3, 1.2)]), P, N, V, (2400, 760), leafs, (P * 2.2, np.full(len(P), 1.)), dict(density=.10, spread=.6, floor=.12), 0.)
+    return pickle_(w, "cypress", .02, sway, ([(.006, 4, .5)], [(.006, 3, 1.2)]), P, N, V, (2400, 760), leafs, (P * 2.2, np.full(len(P), 1.)), dict(density=1.2, spread=.6, floor=.1), 0.)
 
 KINDS = {
     "pine_a": lambda: pine(11, 15.4, 5.3, 3.3, 7.6, .30, 3, lean=(-.8, .3), pads=38, hang=7, tufts=4600, off=(.3, 0), pad=(1.05, 1.5)),                      # old and wide

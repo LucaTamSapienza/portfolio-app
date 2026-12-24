@@ -3,21 +3,14 @@
 import { BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshSSSNodeMaterial, MeshStandardNodeMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3, type Material, type Mesh, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Assets } from "../core/assets.ts";
-import { smooth } from "../core/math.ts";
 import type { Prop } from "./layout.ts";
 import type { FarPine, Probes } from "./level.ts";
 import { STATIC } from "./sun.ts";
+import { KINDS, modelOf, share } from "./woods.ts";
 
 const { Fn, attribute, cameraViewMatrix, dFdx, dFdy, float, frontFacing, interleavedGradientNoise, max, mix, normalLocal, normalWorld, positionLocal, positionPrevious, positionView, positionWorld, screenCoordinate, sign, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
-/** Types of the plans and the models that stand for them. */
-const KINDS: Record<string, { models: string[]; /** Real height: small plants lose their detail sooner. */ tall: number }> = {
-  pine: { models: ["pine_a", "pine_b", "pine_c"], tall: 14 }, cypress: { models: ["cypress_a", "cypress_b"], tall: 12 }, tree_plane: { models: ["tree_plane_a", "tree_plane_b"], tall: 11 },
-  lemon: { models: ["lemon_a"], tall: 4 }, oleander: { models: ["oleander_a", "oleander_b"], tall: 4 }, pine_far: { models: ["pine_far_a", "pine_far_b"], tall: 14 },
-};
-/** Metres at which the second and the third version take over, for a tree of fourteen metres, and half the stretch they need. */
-const TO1 = 25, TO2 = 70, BLEND = 3;
 /** Bark repeats upwards: v is stored divided by this. */
 const BARK_V = 32;
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
@@ -48,12 +41,8 @@ class Stand {
   }
   update(x: number, z: number) {
     if (Math.hypot(x - this.x, z - this.z) < 0.2) return; this.x = x; this.z = z;
-    const sets: [number, number][][] = [[], [], []], only = !this.model[0], far = this.light ? 0.6 : 1;
-    this.spots.forEach((s, i) => {
-      const d = Math.hypot(s.x - x, s.z - z) / this.scale, a = this.light || s.far ? 1 : smooth(TO1 - BLEND, TO1 + BLEND, d), b = smooth(TO2 * far - BLEND, TO2 * far + BLEND, d); if (only) { sets[2].push([i, 1]); return; }
-      // the one that arrives keeps the pixels the other gives up: positive numbers arrive, negative ones leave
-      if (a < 1) sets[0].push([i, a > 0 ? -a : 1]); if (a > 0 && b < 1) sets[1].push([i, b > 0 ? -b : a]); if (b > 0) sets[2].push([i, b]);
-    });
+    const sets: [number, number][][] = [[], [], []], only = !this.model[0];
+    this.spots.forEach((s, i) => { if (only) sets[2].push([i, 1]); else share(Math.hypot(s.x - x, s.z - z) / this.scale, this.light, s.far).forEach((k, l) => { if (k !== null) sets[l].push([i, k]); }); });
     const key = sets.map((s) => s.map(([i, k]) => `${i}:${k.toFixed(2)}`).join()).join("|"); if (key === this.was) return; this.was = key; sets.forEach((s, l) => this.model[l] && this.fill(this.lods[l], this.model[l]!, s));
   }
 }
@@ -133,7 +122,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     place(props, ground, probes, { beyond = [], night = false } = {}) {
       const root = new Group(), mats = materials(probes, night), by = new Map<string, Spot[]>(), kinds = new Set<string>(), one = new Vector3(), q = new Quaternion(), up = new Vector3(0, 1, 0); root.name = "trees";
       for (const t of props) {
-        const kind = KINDS[t.type]; if (!kind || !kind.models.every((m) => models.has(m))) continue; kinds.add(t.type); const n = kind.models.length, name = kind.models[(t.seed + Math.floor(t.seed / n)) % n], y = ground.height(t.x, t.z) - 0.03, s = (t.scale ?? 1) * (0.93 + 0.14 * rnd(t.seed * 3.1));
+        const kind = KINDS[t.type]; if (!kind || !kind.models.every((m) => models.has(m))) continue; kinds.add(t.type); const name = modelOf(t.type, t.seed), y = ground.height(t.x, t.z) - 0.03, s = (t.scale ?? 1) * (0.93 + 0.14 * rnd(t.seed * 3.1));
         const l = by.get(name) ?? []; by.set(name, l); l.push({ m: new Matrix4().compose(new Vector3(t.x, y, t.z), q.setFromAxisAngle(up, t.yaw + (t.type === "pine_far" ? 0 : rnd(t.seed) * Math.PI * 2)), one.setScalar(s)), x: t.x, y, z: t.z, tone: rnd(t.seed * 5.7) });
       }
       beyond.forEach((t, i) => { const name = KINDS.pine.models[Math.floor(rnd(i * 1.7) * 3)], l = by.get(name) ?? []; by.set(name, l); l.push({ m: new Matrix4().compose(new Vector3(t.x, t.y - 0.05, t.z), q.setFromAxisAngle(up, t.yaw), one.setScalar(t.scale)), x: t.x, y: t.y, z: t.z, tone: rnd(i * 5.7), far: true }); });
