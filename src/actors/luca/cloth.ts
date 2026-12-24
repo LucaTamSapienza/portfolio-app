@@ -2,7 +2,7 @@
 import { DoubleSide, RepeatWrapping, TextureLoader, type MeshPhysicalNodeMaterial, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 
-const { Fn, dFdx, dFdy, faceDirection, normalView, positionView, texture, uv, vec3 } = TSL as any;
+const { Fn, dFdx, dFdy, faceDirection, normalView, normalWorldGeometry, positionView, positionWorld, texture, uv, vec3 } = TSL as any;
 type N = any;
 
 /** One tile of cloth: normal in red and green, brightness of the thread in blue. */
@@ -53,6 +53,9 @@ export function tailor(m: MeshPhysicalNodeMaterial, name: string, f: Fabrics | n
     })();
     if (w.sheen) { any.sheenNode = vec3(...w.sheen); any.sheenRoughness = w.sheenRoughness; }
   }
+  // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
+  // shadow. Asking for the shadow a finger above the cloth hides them.
+  if (kind === "denim" || kind === "knit") any.receivedShadowPositionNode = positionWorld.add(normalWorldGeometry.mul(0.012));
   if (kind === "helmet_shell") { m.clearcoat = 0.55; m.clearcoatRoughness = 0.18; }
   if (kind === "visor") { m.transparent = true; m.depthWrite = false; m.side = DoubleSide; m.opacity = 0.2; m.roughness = 0.04; }
   if (kind === "hair") { m.side = DoubleSide; m.transparent = false; m.alphaTest = 0.55; m.alphaToCoverage = true; m.roughness = 0.62; m.specularIntensity = 0.45; any.normalNode = normalView.mul(faceDirection); } // every lock shines like the skull under it, whichever side it shows
