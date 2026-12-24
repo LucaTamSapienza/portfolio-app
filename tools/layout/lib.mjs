@@ -64,6 +64,15 @@ export function nearestS(c, x, z) {
   return s;
 }
 
+/** The same line with a point every `step` metres. */
+const even = (pts, step) => {
+  const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = s[s.length - 1], n = Math.max(2, Math.round(L / step)), out = [];
+  for (let i = 0, k = 0; i <= n; i++) { const t = (L * i) / n; while (k < s.length - 2 && s[k + 1] < t) k++; const f = (t - s[k]) / Math.max(1e-6, s[k + 1] - s[k]); out.push([pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f]); }
+  return out;
+};
+const turn = (a, p, b) => { const x = Math.atan2(b[0] - p[0], b[1] - p[1]) - Math.atan2(p[0] - a[0], p[1] - a[1]); return Math.atan2(Math.sin(x), Math.cos(x)); };
+
 const ribbon = (c, wl, wr, s0 = 0, s1 = c.length) => {
   const L = [], R = [];
   const n = Math.max(1, Math.ceil((s1 - s0) / 2));
@@ -172,6 +181,34 @@ export class Place {
     return this;
   }
 
+  /** Bends the way through around whatever stands on it, so nobody ever rides into a parked car. */
+  clearRoute(room = 1.15) {
+    const { segments, circles, boxes } = this.out.colliders, walls = [...segments.map((s) => [...s, 0]), ...circles.map(([x, z, r]) => [x, z, x, z, r])];
+    for (const [x, z, hx, hz, yaw] of boxes) {
+      const s = Math.sin(yaw), c = Math.cos(yaw), k = (u, v) => [x + u * c + v * s, z - u * s + v * c], q = [k(-hx, -hz), k(hx, -hz), k(hx, hz), k(-hx, hz)];
+      q.forEach((p, i) => walls.push([...p, ...q[(i + 1) % 4], 0, x, z]));
+    }
+    let pts = even(this.out.route, 1.5); const tight = 1 / 9;
+    // corners open up first, so a scooter can take them without stopping
+    const open = (times) => { for (let it = 0; it < times; it++) { let worst = 0; for (let i = 1; i < pts.length - 1; i++) { const [a, p, b] = [pts[i - 1], pts[i], pts[i + 1]], l = (Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(b[0] - p[0], b[1] - p[1])) / 2 || 1, t = Math.abs(turn(a, p, b)) / l; worst = Math.max(worst, t); if (t > tight * 0.8) for (let k = Math.max(1, i - 3); k <= Math.min(pts.length - 2, i + 3); k++) for (const c of [0, 1]) pts[k][c] += ((pts[k - 1][c] + pts[k + 1][c]) / 2 - pts[k][c]) * 0.5; } if (worst < tight) break; if (it % 40 === 39) pts = even(pts, 1.5); } pts = even(pts, 1.5); };
+    open(900);
+    const home = pts.map((p) => [...p]);
+    for (let it = 0; it < 260; it++) {
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p = pts[i];
+        for (const w of walls) {
+          const dx = w[2] - w[0], dz = w[3] - w[1], l2 = dx * dx + dz * dz, f = l2 ? Math.max(0, Math.min(1, ((p[0] - w[0]) * dx + (p[1] - w[1]) * dz) / l2)) : 0;
+          let ox = p[0] - w[0] - dx * f, oz = p[1] - w[1] - dz * f; const d = Math.hypot(ox, oz) || 1e-6, lack = room + w[4] - d; if (lack <= 0) continue;
+          // out of a box always means away from its centre
+          if (w.length > 5 && (p[0] - w[5]) * ox + (p[1] - w[6]) * oz < 0) { ox = -ox; oz = -oz; }
+          p[0] += (ox / d) * lack * 0.35; p[1] += (oz / d) * lack * 0.35;
+        }
+      }
+      if (it < 235) for (let i = 1; i < pts.length - 1; i++) for (const c of [0, 1]) pts[i][c] += (home[i][c] - pts[i][c]) * 0.01 + ((pts[i - 1][c] + pts[i + 1][c]) / 2 - pts[i][c]) * 0.42;
+    }
+    this.out.route = pts.map((p) => p.map(r2));
+  }
+
   build() {
     const o = this.out, bySurface = {};
     for (const r of Object.values(this._roads)) (bySurface[r.surface] ??= []).push(r.poly);
@@ -188,6 +225,8 @@ export class Place {
       taken = taken ? union(taken, u) : u;
     }
     if (this._walks.length) { let w = union(...this._walks); if (taken) w = difference(w, taken); if (cut) w = difference(w, cut); push("sidewalk", w); }
+
+    this.clearRoute();
 
     // ground height on a 2 m grid, from the road profiles
     const all = [...this._heights, ...o.buildings.flatMap((b) => b.poly.map((p) => [...p, null]))];

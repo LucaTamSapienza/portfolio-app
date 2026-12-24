@@ -1,0 +1,81 @@
+// The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
+import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, SpotLight, Vector3, type Scene, type Texture } from "three/webgpu";
+import { asin, atan, cameraPosition, exp, float, fog, mix, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
+import { damp, lerp } from "../core/math.ts";
+import type { Stage } from "../core/stage.ts";
+import { SunShadow } from "./sun.ts";
+import type { Layout } from "./layout.ts";
+import type { Level } from "./level.ts";
+import type { PlaceName } from "./place.ts";
+
+export interface Hour {
+  sun: number[]; power: number; zenith: number[]; horizon: number[]; glow: number[]; ground: number[]; ambient: number;
+  /** Metres after which a third of the view is air. */
+  air: number; exposure: number; bloom: number;
+}
+export const HOURS: Record<PlaceName, Hour> = {
+  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.16 },
+  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1 },
+  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.2 },
+  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.26 },
+  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.34 },
+};
+export const TUNNEL_EXPOSURE = 2.1;
+
+export class Air {
+  readonly sun = new DirectionalLight(0xffffff, 1); readonly fill = new HemisphereLight(0xffffff, 0x888888, 1); readonly shadow: SunShadow;
+  /** The lamps of a tunnel, for whoever moves under them. They are not in the scene: walls and road have their light already. */
+  readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 24, 2));
+  /** The headlight of whatever is being ridden. */
+  readonly beam = new SpotLight(0xffe9c4, 0, 46, 0.52, 0.75, 1.55);
+  readonly toSun = new Vector3(0, 1, 0);
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014) };
+  /** The photographed sky of the place, when it has one. */
+  private photo = texture(new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)) as any;
+  /** 0 clear, 1 a lid of cloud over everything. */
+  cloud = 0;
+  hour: Hour = HOURS.borgata; private open = 1; private fine = false; private exposure = 1; private power = 1; private rig = new Group();
+  constructor(readonly stage: Stage) {
+    const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
+    this.shadow = new SunShadow(s, { far: t.shadow, near: t.shadow, moving: t.dynShadow, nearSpan: 110, movingSpan: 9 }); (s.shadow as any).shadowNode = this.shadow;
+    this.rig.add(s, s.target, this.fill, this.beam, this.beam.target); this.shadow.attach(this.rig);
+    const u: any = this.u, dir = positionWorldDirection;
+    const sky = (d: any) => {
+      const up = d.y.max(0), toward = d.dot(u.dir).max(0), base = mix(u.horizon, u.zenith, pow(up, float(0.52)));
+      const veil = u.glow.mul(pow(toward, float(7)).mul(0.32).add(pow(toward, float(90)).mul(0.9))).mul(exp(up.mul(-3.2)));
+      const lid = mix(vec3(0.42, 0.45, 0.5), vec3(0.26, 0.29, 0.34), pow(up, float(0.6)));
+      return mix(mix(base.add(veil), lid, u.cloud), u.ground, smoothstep(float(0), float(-0.12), d.y));
+    };
+    this.sky = sky;
+    const across = (d: any) => vec2((atan as any)(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(0.004, 0.9999)).div(Math.PI)));
+    const pd = normalize(dir) as any, shot = this.photo.sample(across(pd)).level(0).rgb;
+    (stage.scene as any).backgroundNode = mix(sky(pd), mix(shot, vec3(0.3, 0.33, 0.38), u.cloud), u.photo).mul(u.inside.oneMinus());
+    const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
+    // haze over a finished place: cool away from the sun, gold towards it
+    const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(6), haze = mix(mix(u.haze, u.gold, toward), vec3(0.3, 0.33, 0.38), u.cloud), density = mix(far.div(u.air), far.mul(u.thick), u.photo);
+    (stage.scene as any).fogNode = fog(mix(sky(d), haze, u.photo).mul(u.inside.oneMinus()), exp(density.negate()).oneMinus().mul(u.inside.oneMinus()));
+  }
+  readonly sky: (d: any) => any;
+  join(scene: Scene) { scene.add(this.rig); }
+  /** A new place: sun where its plan says, and shadows drawn again. */
+  enter(name: PlaceName, plan: Layout, level: Level | null = null) {
+    const h = (this.hour = HOURS[name]), u = this.u, [x, z] = plan.sky.sunToward, e = (Math.max(plan.sky.sunElevation, 2.2) * Math.PI) / 180, l = Math.hypot(x, z) || 1;
+    this.toSun.set((x / l) * Math.cos(e), Math.sin(e), (z / l) * Math.cos(e)); u.dir.value.copy(this.toSun);
+    u.zenith.value.setRGB(h.zenith[0], h.zenith[1], h.zenith[2]); u.horizon.value.setRGB(h.horizon[0], h.horizon[1], h.horizon[2]); u.glow.value.setRGB(h.glow[0], h.glow[1], h.glow[2]); u.ground.value.setRGB(h.ground[0], h.ground[1], h.ground[2]); u.air.value = h.air * 2.2;
+    this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
+    this.fine = !!level; u.photo.value = level ? 1 : 0; this.stage.scene.environment = level?.sky ?? null; this.exposure = level?.info.exposure ?? h.exposure; this.power = h.power;
+    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } }
+    const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
+    this.stage.look.bloom.value = h.bloom; this.cloud = 0;
+  }
+  /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
+  update(dt: number, open: number, p: Vector3) {
+    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt);
+    const h = this.hour; this.stage.look.exposure.value = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open));
+    this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = this.power * (1 - this.cloud) ** 2 * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; if (!this.u.inside.value) this.shadow.follow(p);
+  }
+  /** How much light there is around, 0 to 1: pupils care. */
+  get brightness() { return this.open * (this.hour.power > 0 ? Math.min(1, 0.25 + this.hour.power * 0.09) * (1 - this.cloud * 0.45) : 0.08) + (1 - this.open) * 0.22; }
+  /** Instantly, after a cut. */
+  settle(open: number) { this.open = open; }
+}

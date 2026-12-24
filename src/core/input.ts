@@ -63,6 +63,7 @@ export class Input {
   on(name: string, fn: (e?: any) => void) { let l = this.listeners.get(name); if (!l) this.listeners.set(name, (l = new Set())); l.add(fn); return () => l!.delete(fn); }
   emit(name: string, e?: unknown) { this.listeners.get(name)?.forEach((f) => f(e)); }
   get dragging() { return !!this.drag; }
+  held(...codes: string[]) { return codes.some((c) => this.keys.has(c)); }
   /** Held by the test driver as if they were keys. */
   hold(code: string, on: boolean) { if (on) { this.keys.add(code); this.wake(); } else this.keys.delete(code); }
 

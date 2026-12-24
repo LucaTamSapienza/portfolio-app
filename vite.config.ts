@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
 
 // While an asset is still being worked on it lives in .lavoro/assets, outside git.
@@ -28,8 +28,18 @@ function workingAssets(): Plugin {
   };
 }
 
+// The decoder of compressed textures travels with the site instead of coming from somebody else's server.
+function basis(): Plugin {
+  const dir = join(process.cwd(), "node_modules/three/examples/jsm/libs/basis"), files = { "basis_transcoder.js": "text/javascript", "basis_transcoder.wasm": "application/wasm" };
+  return {
+    name: "basis",
+    configureServer(server) { server.middlewares.use((req, res, next) => { const f = (req.url ?? "").split("?")[0].replace("/basis/", ""); if (!req.url?.startsWith("/basis/") || !(f in files)) return next(); res.setHeader("Content-Type", files[f as keyof typeof files]); createReadStream(join(dir, f)).pipe(res); }); },
+    generateBundle() { for (const f of Object.keys(files)) this.emitFile({ type: "asset", fileName: `basis/${f}`, source: readFileSync(join(dir, f)) }); },
+  };
+}
+
 export default defineConfig({
-  plugins: [workingAssets()],
+  plugins: [workingAssets(), basis()],
   build: {
     target: "es2023",
     assetsDir: "app", // /assets is for the world, /app for the code

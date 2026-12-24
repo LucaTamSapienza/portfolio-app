@@ -50,6 +50,8 @@ export class StreetKit {
     const draw = base.updateBefore.bind(base); base.updateBefore = (frame: any) => { this.floors.forEach((m) => (m.visible = false)); const r = draw(frame); this.floors.forEach((m) => (m.visible = true)); return r; };
   }
   private mirror: N | null = null; private floors = new Set<any>();
+  /** How much sky is left on the ground under whoever stands on it. */
+  contact: N | null = null;
   private maps = new Map<string, Promise<Texture>>(); private ready = new Map<string, Texture>();
   constructor(private loader: KTX2Loader, private base = "/assets/tex/", private aniso = 8) {}
   load(file: string, colour = false): Promise<Texture> {
@@ -64,9 +66,13 @@ export class StreetKit {
     await Promise.all([...[...files].map((f) => this.load(f, f === "leaves" || f === "decals_c")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
   }
 
-  private macro(p: N) { return texture(this.ready.get("macro")!, p) as N; }
+  /** The same for surfaces that are not in the register of a level. */
+  async stock(...sets: string[]) { await Promise.all([this.load("macro"), ...sets.flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]); }
+
+  /** Slow noise in four channels. */
+  macro(p: N) { return texture(this.ready.get("macro")!, p) as N; }
   /** Colour, height and normal of a tiling surface at `p` metres, without a visible tile: two shifted copies are blended by slow noise. */
-  private surface(set: string, p: N, shuffle = true) {
+  surface(set: string, p: N, shuffle = true) {
     const s = SETS[set], c = this.ready.get(set + "_c")!, n = this.ready.get(set + "_n")!, q = p.mul(vec2(1 / s.size, -1 / s.size)).toVar();
     let col: N, nrm: N;
     if (shuffle) {
@@ -78,7 +84,7 @@ export class StreetKit {
     return { col: col.rgb, h: col.a, n: xy, rough: clamp(float(s.rough[0]).add(lum.mul(s.rough[1])).add(col.a.mul(s.rough[2])), 0.05, 1) };
   }
   /** Tangent-space bump, with the frame taken from how `p` runs over the surface. */
-  private bump(xy: N, p: N, amount: N = 1) {
+  bump(xy: N, p: N, amount: N = 1) {
     const dp1 = dFdx(positionView), dp2 = dFdy(positionView), d1 = dFdx(p), d2 = dFdy(p), Ng = normalView as N, a = cross(dp2, Ng), b = cross(Ng, dp1), T = a.mul(d1.x).add(b.mul(d2.x)), B = a.mul(d1.y).add(b.mul(d2.y)), k = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
     return normalize(T.mul(k).mul(xy.x.mul(amount)).add(B.mul(k).mul(xy.y.mul(amount))).add(Ng)) as N;
   }
@@ -99,6 +105,7 @@ export class StreetKit {
       e = side(n.x, 0).mul(q.x).add(side(n.y, 2).mul(q.y)).add(side(n.z, 4).mul(q.z));
     } else if (light.lightmap) e = texture(light.lightmap, uv(1)).rgb;
     else e = vec3(light.sky);
+    if (!piece && this.contact) m.aoNode = this.contact;
     // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still
     const open = clamp(dot(e, vec3(0.2126, 0.7152, 0.0722)).div(light.sky), 0, 1).toVar();
     m.lightMapNode = e.mul(mix(0.5, 1, clamp(open.div(0.3), 0, 1).pow(0.45))); m.openNode = open;

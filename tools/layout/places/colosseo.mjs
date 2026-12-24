@@ -22,17 +22,17 @@ p.out.colosseum = { a: A, b: B, arches: 80, height: 48.5, outerFrom: 18, outerTo
 
 // terrace edge, looking down at it
 p.wall({ id: "muretto", pts: [[52, 156.2], [26, 158.6], [0, 159.6], [-26, 158.6], [-52, 156.2]], h: 0.75, thick: 0.5, style: "travertine" });
-p.wall({ road: "salita_o", side: "L", from: 14, to: 150, set: 0.1, h: 0.9, style: "travertine" });
-p.wall({ road: "salita_e", side: "L", from: 10, to: 150, set: 0.4, h: 1.0, style: "travertine" });
+p.wall({ road: "salita_o", side: "L", from: 14, to: 122, set: 0.1, h: 0.9, style: "travertine" });
+p.wall({ road: "salita_e", side: "L", from: 42, to: 150, set: 0.4, h: 1.0, style: "travertine" });
 p.wall({ road: "salita_o", side: "R", from: 6, to: 150, set: 0.4, h: 3, style: "tuff" });
-p.wall({ road: "salita_e", side: "R", from: 6, to: 150, set: 0.1, h: 3, style: "tuff" });
+p.wall({ road: "salita_e", side: "R", from: 44, to: 150, set: 0.1, h: 3, style: "tuff" });
 p.row("arrivo", "R", 34, [ { w: 14, set: 0.4, floors: 4, color: "ochre" } ], { style: "umbertino", d: 12 });
 p.building({ poly: [[21, 236], [21, 196], [13, 184.5], [-15, 184.5], [-23, 196], [-23, 236]], style: "umbertino", floors: 4, color: "salmon", fronts: [0, 1, 2, 3, 4], seed: 9 });
 p.wall({ pts: [[36, 240], [36, 200], [52, 170]], h: 4, style: "tuff" }).wall({ pts: [[-38, 240], [-38, 200], [-52, 169]], h: 4, style: "tuff" });
 
 p.line("lamp_roman", "anello", "R", 10, 240, 24, 4, { r: 0.18 });
 p.line("lamp_roman", "terrazza", "R", 6, 90, 21, 2.4, { r: 0.18 });
-p.line("pine", "salita_o", "R", 20, 120, 17, 5, {}).line("pine", "salita_e", "R", 20, 120, 17, 5, {});
+p.line("pine", "salita_o", "R", 20, 120, 17, 5, {}).line("pine", "salita_e", "R", 62, 130, 17, 5, {});
 p.line("cypress", "salita_o", "L", 60, 120, 9, 6, {});
 
 p.zone("arches", { projects: [148, 132, 116, 100, 84, 68, 52, 36] });
@@ -40,5 +40,5 @@ p.marker("muretto", 0, 161.2, Math.PI, { look: [0, 40] });
 p.portal("entry", "arrivo", 30, -1, { to: "minerva", at: "exit" });
 p.portal("exit", "uscita", 58, 1, { to: "borgata", at: "spawn" });
 p.markerOn("spawn", "arrivo", 36, -1.6);
-p.route(["arrivo", 30, 62], ["terrazza", 44, 88], ["salita_o", 6, 170], ["anello", 14, 236], ["salita_e", 14, 168], ["terrazza", 4, 44]);
+p.route(["arrivo", 30, 62], ["terrazza", 44, 88], ["salita_o", 6, 170], ["anello", 14, 236], ["salita_e", 14, 168], ["terrazza", 4, 40], ["uscita", 10, 56]);
 export default p;
