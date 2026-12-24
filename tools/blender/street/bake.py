@@ -47,6 +47,15 @@ if loose:      # what is stuck on the ground must not darken the ground under it
     for v in ("diffuse", "glossy", "shadow", "transmission", "camera"): setattr(lying, "visible_" + v, False)
 if extra: mesh("extra", *join(extra)).data.materials.append(solid)
 if leafy: mesh("leafy", *join(leafy)).data.materials.append(clear)
+plan = json.loads((ROOT / f"src/world/layouts/{meta['place']}.json").read_text())
+if "colosseum" in plan:      # the monument is not mine, its shadow and its light are: a shell that hides the sky, and gold in the arches
+    q = plan["colosseum"]; n = q["arches"]; t = np.arange(n + 1) / n * 2 * np.pi; ring = lambda r, y: np.stack([np.cos(t) * (q["a"] - r), np.full(n + 1, y), np.sin(t) * (q["b"] - r)], 1); high = np.where((np.degrees(t) >= q["outerFrom"]) & (np.degrees(t) <= q["outerTo"]), q["height"], 32.0)
+    lo, hi = ring(0, -1), ring(0, 0); hi[:, 1] = high; i = np.arange(n); F = np.concatenate([np.stack([i, i + 1, i + n + 2], 1), np.stack([i, i + n + 2, i + n + 1], 1)]); P = np.concatenate([lo, hi]); mesh("shell", P, F, np.full_like(P, .4)).data.materials.append(solid)
+    if PASS.endswith("lamps"):
+        t = (np.arange(n)[:, None] + np.array([.24, .76])) / n * 2 * np.pi; P, F = [], []
+        for y0, y1 in ((1.2, 7.0), (12.5, 18.4), (24.2, 29.8)):
+            k = sum(map(len, P)); e = np.stack([np.cos(t) * (q["a"] + .1), np.zeros_like(t), np.sin(t) * (q["b"] + .1)], -1); a, b = e.copy(), e.copy(); a[..., 1], b[..., 1] = y0, y1; P.append(np.concatenate([a, b], 1).reshape(-1, 3)); j = np.arange(n)[:, None] * 4 + k; F += [j + np.array([0, 1, 3]), j + np.array([0, 3, 2])]
+        gold = bpy.data.materials.new("gold"); gold.use_nodes = True; N_ = gold.node_tree; N_.nodes.clear(); em, o_ = N_.nodes.new("ShaderNodeEmission"), N_.nodes.new("ShaderNodeOutputMaterial"); em.inputs[0].default_value = (1, .57, .22, 1); em.inputs[1].default_value = 1.05; N_.links.new(em.outputs[0], o_.inputs[0]); P = np.concatenate(P); mesh("arches", P, np.concatenate(F), np.full_like(P, .4)).data.materials.append(gold)
 obj, size = world, tuple(meta["atlas"])
 if PASS.startswith("probes"):
     C = np.load(DIR / "probes.npy"); n = len(C); W = 768; per = W // 12; rows = -(-n // per); size = (W, max(4, rows * 2)); r = .01
@@ -64,12 +73,12 @@ if kind == "sun":
     E = np.array(skyinfo["sunE"]); L = bpy.data.lights.new("sun", "SUN"); L.energy = float(E.max()); L.color = E / E.max(); L.angle = .012; o = bpy.data.objects.new("sun", L); s = meta["sky"]; el = np.radians(s["sunElevation"]); h = np.array(s["sunToward"]) / np.linalg.norm(s["sunToward"]); o.rotation_euler = Vector((h[0] * np.cos(el), -h[1] * np.cos(el), np.sin(el))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o)
 if kind == "lamps":
     # head of each lamp: height, reach over the road, irradiance wanted on the ground under it, colour
-    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 1.7, (1, .72, .44)), "lamp_roman": (5.0, 0, 2.6, (1, .58, .26)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
+    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 1.7, (1, .72, .44)), "lamp_roman": (5.0, 0, 3.8, (1, .49, .15)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
     for t, x, y, z, yaw in meta["lamps"]:
         h, reach, e, col = HEAD.get(t, HEAD["lamp"]); at = (x + np.sin(yaw) * reach, -(z + np.cos(yaw) * reach), y + h)
         for typ, k in (("SPOT", 1.0), ("POINT", .35)) if t == "lantern" else (("SPOT", 1.0), ("POINT", .12)):
             L = bpy.data.lights.new("lamp", typ); L.energy = k * e * 4 * np.pi * (h or 4.0) ** 2; L.color = col; L.shadow_soft_size = .16; o = bpy.data.objects.new("lamp", L); o.location = at; scene.collection.objects.link(o)
-            if typ == "SPOT": L.spot_size = np.radians(165); L.spot_blend = .6
+            if typ == "SPOT": L.spot_size = np.radians(150 if t == "lamp_roman" else 165); L.spot_blend = .6
     for n, i, *c in meta["lit"]:
         if n == "lantern": continue      # a window lights the pavement in front of it
         pos, yaw, col = Z[f"i/{n}/pos"][i], float(Z[f"i/{n}/yaw"][i]), np.array(c); L = bpy.data.lights.new("pane", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 1.0, 1.6; L.energy = float(col.max() * .45 * np.pi * 1.6); L.color = col / col.max(); o = bpy.data.objects.new("pane", L); o.location = (pos[0] + np.sin(yaw) * .12, -(pos[2] + np.cos(yaw) * .12), pos[1] + 1.0); o.rotation_euler = (np.pi / 2, 0, yaw); scene.collection.objects.link(o)

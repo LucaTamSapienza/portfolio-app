@@ -13,7 +13,7 @@ from . import borgata, far, palazzo, walls, works, portal, parts as K, green
 
 class Scene:
     def __init__(s, name, clip=None):
-        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.night = name in ("minerva", "colosseo"); s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
+        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = 48; c = np.mean(np.asarray(pts, float), 0); return f"b{int(c[0] // size)}_{int(c[1] // size)}"
@@ -29,7 +29,7 @@ class Scene:
     def shop(s, o, u, y, w, h, state, rng, pharmacy=False):
         """The board over a shop, what covers its shutter, an awning now and then."""
         k = 0 if pharmacy else int(rng.integers(1, 8))
-        if state != "shut" or rng.random() < .6: bw = 2.2; bg = rng.choice(["#2f4a3c", "#5a2a24", "#2d3a4d", "#6b5a3a", "#d8d1bf"]) if not pharmacy else "#e4e0d6"; o.box(u, y + h + .47, .10, bw + .1, .56, .08, "sill", bg, .4, dens=6); s.sign(o, k, u, y + h + .47, bw, .55, .145)
+        if state != "shut" or rng.random() < .6: bw = 2.2; bg = rng.choice(["#2f4a3c", "#5a2a24", "#2d3a4d", "#6b5a3a", "#d8d1bf"]) if not pharmacy else "#e4e0d6"; o.box(u, y + h + .74, .06, bw + .1, .56, .08, "sill", bg, .4, dens=6); s.sign(o, k, u, y + h + .74, bw, .55, .105)
         if state == "shut" and rng.random() < .85: s.decal(int(rng.choice([8, 9, 10, 11])), o.at(u + rng.uniform(-.3, .3), y + rng.uniform(1.0, 1.5), -.235), o.U, UP, *(lambda q: (q, q * .8))(rng.uniform(1.3, 2.0)))
         if state == "open" and rng.random() < .6: s.parts.place("awning", K.awning, o.at(u, y + h - .02, .08), o.yaw, (.8, 1, .75), rng.choice(["#3f6b4e", "#8a3b32", "#4a5d6b", "#b9a67c"]), rng.random())
     def tags(s, o, fl, w, holes, rng, density):
@@ -61,23 +61,35 @@ class Scene:
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
-        share = {"minerva": .22, "colosseo": .34}.get(s.plan.name)
+        share = {"minerva": .22, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
         if not share: return
         rng = np.random.default_rng(77)
         for n, v in s.parts.items.items():
             if not re.match(r"(w_|wF_|wr_|wp_|wq_|win_|glass_por|door_por|door_uni|portone|shop_open)", n) or re.search(r"(_0_0~?|_r1\.0|_1\.0)$", n): continue
             for i in range(len(v)):
+                if not s.night:      # by day only offices and shops keep the light on, and it is cold
+                    if n.startswith(("wr_", "shop_open")) and rng.random() < (.5 if n[0] == "s" else .09): s.lit.append([n, i, *(np.array([1.0, .97, .86]) * rng.uniform(.5, 1.3)).round(3).tolist()])
+                    continue
                 public = n.startswith(("glass_por", "door_por", "door_uni", "shop_open"))
-                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * .8)).round(3).tolist()])
+                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
     def cables(s):
         rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
         def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)
         for a, b in zip(P, P[1:]):
             if np.linalg.norm(a - b) < 70 and s.near((a + b)[[0, 2]] / 2, 40):
                 for dy, dx in ((0, 0), (-.35, .06), (-.7, 0)): hang(a + UP * dy + v3(dx, 0, 0), b + UP * dy + v3(dx, 0, 0), rng.uniform(.5, .9))
+        from shapely.geometry import Polygon
+        tall = [Polygon(b["poly"]) for b in s.plan.d["buildings"] if b["style"] == "umbertino"]
+        for r in s.plan.roads.values():      # what the electrician left between two fronts
+            d = 9.0
+            while tall and d < r.length - 9:
+                q = [r.at(d + rng.uniform(-2, 2), sg * (r.width / 2 + w + .05))[0] for sg, w in ((1, r.walkL), (-1, r.walkR))]; t = [unit(q[0] - q[1]) * .8 * k for k in (1, -1)]
+                if all(any(g.contains(Point(*(a + b))) for g in tall) for a, b in zip(q, t)):
+                    h = rng.uniform(6.5, 13); A, B = (v3(p[0], s.plan.y(*p) + h + rng.uniform(-.7, .7), p[1]) for p in q); hang(A, B, rng.uniform(.15, .5), .010); (rng.random() < .6) and hang(A - UP * .25, B - UP * .1, rng.uniform(.2, .6), .007)
+                d += rng.uniform(13, 27)
         for b in s.plan.d["buildings"]:
             if b["style"] != "borgata" or not P: continue
             m = np.mean(b["poly"][:2], 0); q = min(P, key=lambda p: np.linalg.norm(p[[0, 2]] - m)); e = v3(m[0], b["y"] + b["floors"] * 3.1 - .1, m[1])
@@ -104,6 +116,6 @@ def main():
         for k, (T, C, M) in enumerate(ims): r, c = divmod(k, cols); q = np.pad(np.dstack([T, C, M]), ((4, 4), (0, 0), (0, 0)), mode="edge"); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = (q * 255 + .5).astype("u1")
         Image.fromarray(sheet[..., 0]).resize((cols * 512, R * 112), Image.BOX).convert("RGB").save(out / "road.png"); Image.fromarray(sheet[..., [1, 1, 1, 2]]).save(out / "marks.png")
     tri = sum(m["tris"] for m in meshes if m["kind"] == "still"); per = {}; [per.__setitem__(m["chunk"], per.get(m["chunk"], 0) + m["tris"]) for m in meshes if m["kind"] == "part"]; it = sum(per[n] * len(v["yaw"]) for n, v in inst.items())
-    meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
+    meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "night": S.night, "walls": {n: [{**{k: v for k, v in q.items() if k != "chart"}, "map": S.bag.atlas.uv(np.full(3, q["chart"]), np.array([[0, 0], [q["width"], 0], [0, q["height"] + .5]])).round(6).tolist()} for q in v] for n, v in S.faces.items()}, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
     (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:8])
 if __name__ == "__main__": main()

@@ -46,8 +46,8 @@ class Wall:
         for h in H:
             lo, hi = max(h[2], y0), min(h[3], y1); d = h[4]; r = dict(tint=tint, dens=8 if dens > 5 else 4, uv0=s.uvo); m = reveal or mat; q = s.S.bag.quad
             q(s.ch, m, s.at(h[0], lo), -s.N, UP, d, hi - lo, **r); q(s.ch, m, s.at(h[1], lo, -d), s.N, UP, d, hi - lo, **r)
-            if hi == h[3]: q(s.ch, m, s.at(h[0], hi), s.U, -s.N, h[1] - h[0], d, **r)
-            if lo == h[2]: q(s.ch, "sill", s.at(h[0], lo, -d), s.U, s.N, h[1] - h[0], d, tint=(*hexrgb("#b9b09d"), .7), dens=6)
+            if hi == h[3]: q(s.ch, m, s.at(h[0], hi, -d), s.U, s.N, h[1] - h[0], d, **r)
+            if lo == h[2]: q(s.ch, "sill", s.at(h[0], lo), s.U, -s.N, h[1] - h[0], d, tint=(*hexrgb("#b9b09d"), .7), dens=6)
 
 def sides(S, b):
     """Every side seen from outside, and what stands against it: (index, start, direction, width, outward, kind, height of the neighbour)."""
@@ -73,9 +73,14 @@ def top(S, ch, poly, y, rng, kind="flat"):
 def shutters(rng, f): 
     v = [("0", "0"), ("2.95", "2.95"), ("2.7", "3.0"), ("0", "2.9"), ("0.35", "0.2"), ("1.9", "2.6"), ("0.0", "0.35")][rng.choice(7, p=[.36, .22, .12, .07, .11, .06, .06])]; return v[0], v[1]
 
+PAINTS = ["#c7a07a", "#b98a63", "#d8c39c", "#9c6750", "#c8b39e", "#b9a98c", "#d09a66", "#a98b72", "#c9a184", "#b7785a"]
+def hue(c, rng):
+    """The colour in the plan, as each owner mixed it: no two houses on a street are painted the same."""
+    k = rng.uniform(0, .6); q = np.array(hexrgb(c)) * (1 - k) + np.array(hexrgb(rng.choice(PAINTS))) * k; q = q * .72 + q.mean() * np.array([1.04, 1.0, .95]) * .28      # forty years of traffic take the orange out
+    return tuple(np.clip(q * rng.uniform(.80, 1.08) + rng.normal(0, .012, 3), .05, .92))
 def umbertino(S, b):
     rng = np.random.default_rng(4000 + b["seed"] * 11 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .12; H0, H = 4.7, 3.85; T = fl + H0 + (n - 1) * H; y1 = fl + H0
-    tint = shade(COLORS[b.get("color", "ochre")], rng); base = np.array(hexrgb(rng.choice(["#b9ae99", "#c2b190", "#ad9f8b", "#c9b591"]))) if rng.random() < .75 else np.array(tint) * .92; age = float(np.clip(rng.beta(2.6, 2), .2, .95)); stone = rng.choice(STONES); shut = ["#38523c", "#3f5a45", "#4b3a2c", "#54402f", "#2f4a3a", "#5b5142"][rng.integers(6)]; iron = IRON[rng.integers(len(IRON))]; hood = rng.permutation(["ped", "hood", "flat"]); quoin = rng.random() < .6; door = SHUTTER[rng.integers(1, 5)]; ww, pitch = rng.uniform(1.08, 1.2), rng.uniform(2.85, 3.3); ww = round(ww, 1) + .05
+    tint = hue(COLORS[b.get("color", "ochre")], rng); base = np.array(hexrgb(rng.choice(["#b9ae99", "#c2b190", "#ad9f8b", "#c9b591"]))) if rng.random() < .75 else np.array(tint) * .92; age = float(np.clip(rng.beta(2.6, 2), .2, .95)); stone = rng.choice(STONES); shut = ["#38523c", "#3f5a45", "#4b3a2c", "#54402f", "#2f4a3a", "#5b5142"][rng.integers(6)]; iron = IRON[rng.integers(len(IRON))]; hood = rng.permutation(["ped", "hood", "flat"]); quoin = rng.random() < .6; door = SHUTTER[rng.integers(1, 5)]; ww, pitch = rng.uniform(1.08, 1.2), rng.uniform(2.85, 3.3); ww = round(ww, 1) + .05
     for i, a, U, w, N, kind, by in W:
         o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if kind in ("front", "side") else 2.5); y0 = min(o.g0, o.g1) - .4
         if kind == "party":
@@ -91,9 +96,9 @@ def umbertino(S, b):
         if front and not b.get("shop") and rng.random() < .5: shops = {k for k in rng.permutation(nb)[:1] if k != di}
         # ground floor
         for k, u in enumerate(us):
-            if front and k == di and k not in shops: o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); o.part("portal", K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); o.box(u, fl - .08, .12, 2.1, .14, .5, col="#b9b09d"); o.part("buzzer", K.buzzer, u + 1.32, fl + 1.35, .06); continue
+            if front and k == di and k not in shops: o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); o.part("portal", K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); o.box(u, fl - .27, .02, 2.1, .52, .72, col="#a39a87", mask=(.1, .5, 0, 0), faces="ulrf"); o.part("buzzer", K.buzzer, u + 1.32, fl + 1.35, .06); continue
             if k in shops:
-                sw = 2.35; st = "shut" if rng.random() < .55 else "half" if rng.random() < .3 else "open"; o.hole(u, fl - .1, sw, 3.0, .34); o.part(f"shop_{st}", K.shop(sw, 3.0, st), u, fl - .1, 0, rng.choice(["#8a8d8a", "#6d7a72", "#7a6a58", "#5f6d78", "#8f8a80"])); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); S.shop(o, u, fl - .1, sw, 3.0, st, rng, bool(b.get("pharmacy")) and k == min(shops)); continue
+                sw = 2.35; st = "shut" if rng.random() < .55 else "half" if rng.random() < .3 else "open"; o.hole(u, fl - .1, sw, 3.0, .34); o.part(f"shop_{st}", K.shop(sw, 3.0, st), u, fl - .1, 0, rng.choice(["#8a8d8a", "#6d7a72", "#7a6a58", "#5f6d78", "#8f8a80"])); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.box(u, fl - .33, -.10, sw + .06, .5, .42, col="#9c9482", mask=(.1, .5, 0, 0), faces="ulrf"); S.shop(o, u, fl - .1, sw, 3.0, st, rng, bool(b.get("pharmacy")) and k == min(shops)); continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g", K.window(1.0, 1.65, "bars"), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
             if rng.random() < .7: o.hole(u, fl + .16, .7, .36, .2); o.part("cellar", K.cellar, u, fl + .16, 0, iron)
         c = (.44, .026); dcol = np.array(hexrgb(stone)) * .8; pl = fl + .92; xs = sorted((h[0] - .2, h[1] + .2) for h in o.holes if h[2] < fl); x = 0.0      # plinth between the doors
@@ -107,7 +112,7 @@ def umbertino(S, b):
             for k, u in enumerate(us):
                 if front and f == 1 and k == di and rng.random() < .75: o.hole(u, yf + .06, ww, 2.95); p, q = shutters(rng, f); o.part(f"wF_{ww}_{p}_{q}", K.window(ww, 2.95, f"shut:{p},{q}"), u, yf + .06, 0, shut); o.part(f"sF_{ww}_{kindw}", K.surround(ww, 2.95, kindw), u, yf + .06, 0, stone); balcony(o, u, yf, 2.6, rng, iron, stone); continue
                 p, q = shutters(rng, f); o.hole(u, yf + .95, ww, hg); o.part(f"w_{ww}_{hg}_{p}_{q}{lod}", K.window(ww, hg, f"shut{lod}:{p},{q}"), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
-                if rng.random() < .10: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
+                if rng.random() < .19: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
                 elif rng.random() < .10: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
         o.skin(y1 - .12, T, "plaster")
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0)); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
@@ -130,7 +135,7 @@ def umbertino(S, b):
         S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2.6], rng, 1.0 if front else 1.4)
         if S.night:
             for u in np.arange(min(w / 2, 5.0), w - 2, 15.0):
-                u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6); q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 9.0, 5.2, 2.1]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
+                u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6); q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
     top(S, ch, poly, T + .3, rng)
 
 def balcony(o, u, y, w, rng, iron, stone, d=.95):
@@ -150,7 +155,7 @@ def palazzina(S, b):
             continue
         di = nb // 2
         if front and pil:       # open ground floor on square pillars, the glass door set back in the shade
-            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, trav, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .15); r.part("door_hall", K.door(2.4, 2.6, "glass"), us[di], fl, 0, "#6b5a3e"); r.skin(y0, fl + H - .3, "slab", trav, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, 0), U, -N, w, back, tint=(.70, .67, .62, .4), dens=4); S.bag.quad(ch, "slab", o.at(0, fl, .0), U, -N, w, back, tint=(*trav, .6), dens=5); S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*trav, .7), dens=5)
+            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, trav, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .15); r.part("door_hall", K.door(2.4, 2.6, "glass"), us[di], fl, 0, "#6b5a3e"); r.skin(y0, fl + H - .3, "slab", trav, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(.70, .67, .62, .4), dens=4); S.bag.quad(ch, "slab", o.at(0, fl, .0), U, -N, w, back, tint=(*trav, .6), dens=5); S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*trav, .7), dens=5)
             for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", trav, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
         for f in range(n):
             y = fl + f * H
@@ -189,7 +194,7 @@ def palazzina(S, b):
 
 def rationalist(S, b):
     """The university of the thirties: travertine or brick, tall windows in a grid that never moves, no ornament at all."""
-    rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#cdc6b6", "#6a6f66", "#8d8570"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .755, .655)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .755, .655); age = .45; port = b.get("portico"); ww = 1.5
+    rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .755, .655)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .755, .655); age = .72; port = b.get("portico"); ww = 1.5
     for i, a, U, w, N, kind, by in W:
         front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 6 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; nb = max(2, round(w / 3.4)); us = [(k + .5) * w / nb for k in range(nb)]; mid = nb // 2; P = 3 * H - .6 if n > 3 else 2 * H - .6
         if kind == "party":
@@ -201,18 +206,18 @@ def rationalist(S, b):
             for k, u in enumerate(us):
                 if k in bays and y < fl + P: continue
                 if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "glass"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "flat"), u, fl, 0, "#cfc6b2"); continue
-                hg = 2.75 if f else 2.2; o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
+                hg = 2.75 if f else 2.2; o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.part("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
         if bays:        # tall portico: the wall goes back, square pillars stay in front
             x0, x1 = us[bays[0]] - w / nb / 2, us[bays[-1]] + w / nb / 2; o.holes.append((x0, x1, y0 - 1, fl + P, 0.01)); d = 4.6; r = Wall(S, ch, a + U[[0, 2]] * x0 - N[[0, 2]] * d, U, x1 - x0, N, trav, age, o.uvo, 5); m = (x1 - x0) / 5
             for k in range(5): r.hole((k + .5) * m, fl, 1.9, 3.4, .3); r.part("door_por", K.door(1.9, 3.4, "glass"), (k + .5) * m, fl, 0, "#5b4a34"); r.hole((k + .5) * m, fl + 4.3, 1.9, P - 5.4, .3); r.part("glass_por", K.window(1.9, P - 5.4, "grid"), (k + .5) * m, fl + 4.3, 0, "#6f6a5c")
-            r.skin(fl - .1, fl + P, "slab", trav); q = S.bag.quad; q(ch, "slab", o.at(x0, fl + P), U, -N, x1 - x0, d, tint=(*trav, .3), dens=4); q(ch, "slab", o.at(x0, fl, 0), U, -N, x1 - x0, d, tint=(*trav, .7), dens=5); q(ch, "slab", o.at(x0, fl, 0), -N, UP, d, P, tint=(*trav, .4), dens=5); q(ch, "slab", o.at(x1, fl, -d), N, UP, d, P, tint=(*trav, .4), dens=5)
+            r.skin(fl - .1, fl + P, "slab", trav); q = S.bag.quad; q(ch, "slab", o.at(x0, fl + P, -d), U, N, x1 - x0, d, tint=(*trav, .3), dens=4); q(ch, "slab", o.at(x0, fl, 0), U, -N, x1 - x0, d, tint=(*trav, .7), dens=5); q(ch, "slab", o.at(x0, fl, 0), -N, UP, d, P, tint=(*trav, .4), dens=5); q(ch, "slab", o.at(x1, fl, -d), N, UP, d, P, tint=(*trav, .4), dens=5)
             for k in range(6): o.box(np.clip(x0 + k * m, x0 + .45, x1 - .45), fl + P / 2, -.45, .9, P, .9, "slab", trav, age=.5, bevel=.01, mask=(.1, .3, .2, 0), dens=6, faces="fblr")
             for k in range(4): o.box((x0 + x1) / 2, fl - .02 - k * .15 - .07, .2 + k * .36, x1 - x0 + 1 + k * .7, .15, 1.2 + k * .7, "sill", (.76, .71, .62), dens=6, mask=(0, .3, 0, 0))
         low = fl + H - .5 if skin != "slab" else T
         if kind != "back" and not bays:
             for f in range(1, n): o.band(fl + f * H + .28, [(0, 0), (.05, .01), (.05, .16), (0, .18)], mat="slab", col=(.74, .69, .60), mask=(.35, 0, .2, 0), dens=5)
             for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.box(u, fl + H * .5 + (T - fl - H * .5) / 2, .04, .55, T - fl - H * .5 - .2, .14, "slab", (.79, .74, .64), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
-            o.box(w / 2, fl + .45, .05, w, 1.1, .12, "slab", (.62, .57, .49), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fu") if not front else [o.box((x0 + x1) / 2, fl + .45, .05, x1 - x0, 1.1, .12, "slab", (.62, .57, .49), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr") for x0, x1 in ((0, us[mid] - 1.3), (us[mid] + 1.3, w))]
+            o.box(w / 2, fl + .45, .05, w, 1.1, .12, "slab", (.70, .66, .585), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fu") if not front else [o.box((x0 + x1) / 2, fl + .45, .05, x1 - x0, 1.1, .12, "slab", (.70, .66, .585), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr") for x0, x1 in ((0, us[mid] - 1.3), (us[mid] + 1.3, w))]
         if skin != "slab": o.skin(y0, low, "slab", trav, cap=False)
         o.skin(low if skin != "slab" else y0, T, skin, tint, foot=skin == "slab", reveal="slab"); o.band(T - .05, [(0, 0), (.10, .01), (.10, .32), (-.2, .34)], mat="slab", col=trav, mask=(.5, 0, .3, 0), dens=4)
         if skin != "slab": o.band(low - .05, [(0, 0), (.05, .01), (.05, .2), (0, .22)], mat="slab", col=trav, mask=(.4, 0, 0, 0), dens=5)

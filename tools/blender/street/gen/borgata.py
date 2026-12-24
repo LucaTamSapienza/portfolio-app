@@ -68,7 +68,7 @@ def house(S, b):
         P = [C + UP * y for y in vv] + [D + UP * y for y in vv]; m = [mask(w, y) for y in vv] * 2; bag.add(ch, "plaster", P, [N] * 3 + [n2] * 3, [(0, 3, 4), (0, 4, 1), (1, 4, 5), (1, 5, 2)], [(x + uvo[0] + i * 7.3 + w, y + uvo[1]) for x in (0, L) for y in vv], (*tint, min(1, age + .2)), m, [(x, y - y0) for x in (0, L) for y in vv], bag.atlas.chart(L, T - y0, 5))
         for h in holes:      # reveals
             d = h[4]; sd = dict(tint=(*tint, age), dens=9 if near else 5, uv0=uvo)
-            bag.quad(ch, "plaster", at(h[0], h[2], 0), -N, UP, d, h[3] - h[2], **sd); bag.quad(ch, "plaster", at(h[1], h[2], -d), N, UP, d, h[3] - h[2], **sd); bag.quad(ch, "plaster", at(h[0], h[3], 0), U, -N, h[1] - h[0], d, **sd); bag.quad(ch, "sill", at(h[0], h[2], -d), U, N, h[1] - h[0], d, tint=(*hexrgb(STONE), .5), dens=6)
+            bag.quad(ch, "plaster", at(h[0], h[2], 0), -N, UP, d, h[3] - h[2], **sd); bag.quad(ch, "plaster", at(h[1], h[2], -d), N, UP, d, h[3] - h[2], **sd); bag.quad(ch, "plaster", at(h[0], h[3], -d), U, N, h[1] - h[0], d, **sd); bag.quad(ch, "sill", at(h[0], h[2], 0), U, -N, h[1] - h[0], d, tint=(*hexrgb(STONE), .5), dens=6)
         # cement skirting, broken where the doors are
         xs = sorted([(h[0] - .03, h[1] + .03) for h in holes if h[2] < fl + dado]); x = 0.0
         for x0, x1 in xs + [(w, w)]:

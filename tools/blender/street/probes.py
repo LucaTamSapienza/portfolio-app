@@ -16,7 +16,7 @@ else:
     n = len(np.load(DIR / "probes.npy")); per = 64; tot = 0
     for k in ("sky", "sun", "lamps"):
         f = DIR / f"probes_{k}.npy"
-        if f.exists(): a = np.load(f).astype("f4")[::-1, :, :3]; h = a.shape[0] // 2; tot = tot + a.reshape(h, 2, per, 6, 2, 3).mean((1, 4)).reshape(-1, 6, 3)[:n]
+        if f.exists(): a = np.load(f).astype("f4")[..., :3]; h = a.shape[0] // 2; tot = tot + a.reshape(h, 2, per, 6, 2, 3).mean((1, 4)).reshape(-1, 6, 3)[:n]
     E = np.maximum(tot, 0) * np.pi; m = int(ok.sum()); g = np.zeros((2, 6, G[3], G[2], 3), "f4")
     from scipy.ndimage import distance_transform_edt
     near = distance_transform_edt(~ok, return_distances=False, return_indices=True)

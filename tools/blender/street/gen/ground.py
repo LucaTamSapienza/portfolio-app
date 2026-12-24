@@ -83,10 +83,11 @@ class Ground:
         rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk")
         if walk is None: return
         prepare(walk)
+        s.underlay()
         for r in s.p.roads.values():
             for sg, w in ((1, r.walkL), (-1, r.walkR)):
                 if not w: continue
-                d = 0.0
+                d = 0.0; stood = lambda q: 0 < q < r.length and float(s.fall(r.at(q, sg * (r.width / 2 + .3))[0])[0]) > .02 and contains_xy(walk, *r.at(q, sg * (r.width / 2 + .3))[0]) and contains_xy(s.paved, *r.at(q, sg * (r.width / 2 - .3))[0])
                 while d < r.length - 0.4:
                     l = min(rng.uniform(0.8, 1.15), r.length - d); m = d + l / 2; c = r.at(m, sg * (r.width / 2 + 0.3))[0]; f = r.at(m, sg * (r.width / 2 - 0.3))[0]
                     low = float(s.fall(c)[0])
@@ -96,13 +97,25 @@ class Ground:
                         # front of the stone looks at the road
                         # earth and mortar show in the joints, never the void
                         s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 + UP * (KERB * low - .143) - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
-                        g = rng.uniform(0.5, .82); s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * (KERB * low + 0.006 - 0.13 + rng.uniform(-.006, .008)) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fu", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+                        g = rng.uniform(0.5, .82); s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * (KERB * low + 0.006 - 0.13 + rng.uniform(-.006, .008)) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fu" if stood(d - .5) and stood(d + l + .5) else "fulr", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
                     d += l
+    def underlay(s, cell=6.0):
+        """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""
+        P, F = [], []; near = s.covered.buffer(1.5).difference(s.p.holes.buffer(1.2)); x0, z0, x1, z1 = near.bounds; prepare(near)
+        for x in np.arange(x0, x1, cell):
+            for z in np.arange(z0, z1, cell):
+                for q in polys(near.intersection(sbox(x, z, x + cell, z + cell))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
+        P = np.array(P); s.b.add("under", "cement", np.stack([P[:, 0], s.p.y(P[:, 0], P[:, 1]) - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.16, .145, .125, .9), (0, 1, 0, 0))
     def skirts(s):
         """Where a pavement ends without a kerb its thickness shows: at the head of a street, along a lawn."""
         walk = s.p.areas.get("sidewalk")
         if walk is None: return
         solid = unary_union([Polygon(b["poly"]).buffer(.05) for b in s.p.d["buildings"]] + [s.p.holes]); rng = np.random.default_rng(8)
+        def kerbed(m):
+            for r in s.p.roads.values():
+                (a,), (t,) = r.project(m)
+                if (r.walkL if t > 0 else r.walkR) and abs(abs(t) - r.width / 2) < .2 and .3 < a < r.length - .3: return True
+            return False
         for q in polys(s.inside(walk)):
             for ring in [q.exterior, *q.interiors]:
                 C = np.array(ring.segmentize(2.5).coords)
@@ -110,7 +123,7 @@ class Ground:
                     d = b - a; l = np.linalg.norm(d)
                     if l < .02: continue
                     d /= l; n = np.array([d[1], -d[0]]); m = (a + b) / 2; n = -n if contains_xy(q, *(m + n * .04)) else n; o = m + n * .06
-                    if contains_xy(s.paved, *o) or contains_xy(walk, *o) or contains_xy(solid, *o): continue
+                    if contains_xy(walk, *o) or contains_xy(solid, *o) or contains_xy(s.paved, *o) and kerbed(m): continue
                     k = float(s.fall(m)[0]) * KERB
                     if k < .01: continue
                     A, B = (v3(p[0], s.p.y(*p) + k + .002, p[1]) for p in (a, b)); U = B - A; N = v3(n[0], 0, n[1])

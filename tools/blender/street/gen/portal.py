@@ -68,7 +68,7 @@ def build(S):
         # fence on the edge, ivy over it, the bank behind
         for a in np.arange(-reach[-1] + .5, reach[1] - .6, 2.4):
             y = float(prof(a)); S.parts.place("netpost1.4", K.netpost(1.4), O + U * a + UP * y - N * .7, float(np.arctan2(N[0], N[2])), 1, "#5b6158", rng.random()); y2 = float(prof(min(a + 2.4, reach[1]))); p, q = O + U * a - N * .7, O + U * (a + 2.4) - N * .7; Q = [p + UP * y, q + UP * y2, q + UP * (y2 + 1.4), p + UP * (y + 1.4)]; S.bag.add(ch, "net", Q, N, [(0, 1, 2), (0, 2, 3)], [(0, 0), (2.4, 0), (2.4, 1.4), (0, 1.4)], (*hexrgb("#5b6158"), .5))
-            if rng.random() < .75: S.over(O + U * a + UP * 0, U, N, 2.2, B.y + (y + y2) / 2 - B.y + O[1] + .12, rng, .85)
+            if rng.random() < .75: S.over(O + U * a + UP * 0, U, N, 2.2, (y + y2) / 2 + .12, rng, .85)
         bank(S, B, reach, prof, ch, rng)
 
 def bank(S, B, reach, prof, ch, rng):

@@ -48,6 +48,20 @@ class Green:
         if k in ("tall", "straw"): s.S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), q, yaw, (rng.uniform(.7, 1.25), rng.uniform(.5, 1.15) * tall, rng.uniform(.7, 1.25)), "#ffffff", rng.random())
         elif k == "bramble": s.S.parts.place(f"bramble{v}", bush("ivy" if v else "shrub", 90 + v, 26, (.8, .42, .7), .5), q, yaw, rng.uniform(.6, 1.3), "#ffffff", rng.random())
         else: s.S.parts.place(f"weed{v}", tuft("weed", 60 + v, 4), q, yaw, rng.uniform(.7, 1.6), "#ffffff", rng.random())
+    def verge(s, dens):
+        """What grows between a road and the houses when the city forgets to mow."""
+        from shapely.geometry import Polygon
+        from shapely.ops import unary_union
+        from shapely import contains_xy, prepare
+        S, rng = s.S, np.random.default_rng(321); P = S.plan; no = unary_union([Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(1), S.g.covered.buffer(.25)]); prepare(no); x0, z0, x1, z1 = P.d["bounds"]
+        lump = lambda x, z: np.sin(x * .31 + 1.7 * np.sin(z * .13)) + np.sin(z * .27 + 1.3 * np.sin(x * .19))
+        for r in P.roads.values():
+            for d in np.arange(2, r.length - 2, .5):
+                for sg, w in ((1, r.walkL), (-1, r.walkR)):
+                    for _ in range(rng.poisson(dens)):
+                        q = r.at(d + rng.uniform(-.3, .3), sg * (r.width / 2 + w + .3 + rng.exponential(5)))[0]
+                        if not (x0 < q[0] < x1 and z0 < q[1] < z1) or contains_xy(no, *q) or lump(*q) < rng.normal(-.2, .6): continue
+                        s.rough(v3(q[0], float(P.y(*q)), q[1]), rng, .55)
     def fields(s):
         """Empty land at the edge of the city: high dry grass by the road, a cane brake, a path people made, what they left."""
         from shapely.geometry import Polygon, LineString

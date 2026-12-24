@@ -6,7 +6,7 @@ import type { Stage } from "../core/stage.ts";
 import { Beam } from "./beam.ts";
 import { SunShadow } from "./sun.ts";
 import type { Layout } from "./layout.ts";
-import type { Level } from "./level.ts";
+import { stars, type Level } from "./level.ts";
 import type { PlaceName } from "./place.ts";
 
 export interface Hour {
@@ -34,12 +34,12 @@ export class Air {
   /** The headlight of whatever is being ridden. */
   readonly beam = new Beam();
   readonly toSun = new Vector3(0, 1, 0);
-  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014) };
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0) };
   /** The photographed sky of the place, when it has one. */
   private photo = texture(new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)) as any;
   /** 0 clear, 1 a lid of cloud over everything. */
   cloud = 0;
-  hour: Hour = HOURS.borgata; private open = 1; private fine = false; private exposure = 1; private power = 1; private rig = new Group();
+  hour: Hour = HOURS.borgata; private open = 1; private fine = false; private place: Level | null = null; private exposure = 1; private power = 1; private rig = new Group();
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
     this.shadow = new SunShadow(s, { far: t.shadow, near: t.shadow, moving: t.dynShadow, nearSpan: 110, movingSpan: 9 }); (s.shadow as any).shadowNode = this.shadow;
@@ -54,7 +54,7 @@ export class Air {
     this.sky = sky;
     const across = (d: any) => vec2((atan as any)(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(0.004, 0.9999)).div(Math.PI)));
     const pd = normalize(dir) as any, shot = this.photo.sample(across(pd)).level(0).rgb;
-    (stage.scene as any).backgroundNode = mix(sky(pd), mix(shot, vec3(0.3, 0.33, 0.38), u.cloud), u.photo).mul(u.inside.oneMinus());
+    (stage.scene as any).backgroundNode = mix(sky(pd), mix(shot, vec3(0.3, 0.33, 0.38), u.cloud), u.photo).add(stars(pd).mul(u.stars)).mul(u.inside.oneMinus());
     const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
     // haze over a finished place: cool away from the sun, gold towards it
     const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(6), haze = mix(mix(u.haze, u.gold, toward), vec3(0.3, 0.33, 0.38), u.cloud), density = mix(far.div(u.air), far.mul(u.thick), u.photo);
@@ -68,14 +68,16 @@ export class Air {
     this.toSun.set((x / l) * Math.cos(e), Math.sin(e), (z / l) * Math.cos(e)); u.dir.value.copy(this.toSun);
     u.zenith.value.setRGB(h.zenith[0], h.zenith[1], h.zenith[2]); u.horizon.value.setRGB(h.horizon[0], h.horizon[1], h.horizon[2]); u.glow.value.setRGB(h.glow[0], h.glow[1], h.glow[2]); u.ground.value.setRGB(h.ground[0], h.ground[1], h.ground[2]); u.air.value = h.air * 2.2;
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
-    this.fine = !!level; u.photo.value = level ? 1 : 0; this.stage.scene.environment = level?.sky ?? null; this.exposure = level?.info.exposure ?? h.exposure; this.power = h.power;
-    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } const z = level.info.haze; if (z) { u.haze.value.setRGB(z.away[0], z.away[1], z.away[2]); u.gold.value.setRGB(z.toward[0], z.toward[1], z.toward[2]); u.thick.value = z.density; } }
+    this.fine = !!level; u.photo.value = level ? 1 : 0; this.stage.scene.environment = level?.sky ?? null; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
+    // the air was measured on the sky it hangs in front of: by night it is blue and nearly black
+    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away; u.haze.value.setRGB(a.away[0] * 0.9, a.away[1] * 0.9, a.away[2] * 0.9); u.gold.value.setRGB(g[0] * 0.9, g[1] * 0.9, g[2] * 0.9); u.thick.value = a.density; }
+    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } }
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
     this.stage.look.bloom.value = h.bloom; this.cloud = 0;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3) {
-    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt);
+    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt); this.place.look(p.x, p.z); }
     const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log(h.key), this.open)));
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = this.power * (1 - this.cloud) ** 2 * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; if (!this.u.inside.value) this.shadow.follow(p);
   }

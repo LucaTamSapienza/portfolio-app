@@ -21,7 +21,7 @@ def garden(S, w, seed):
     for a, b, o in lots:
         q = at((a + b) / 2)
         if S.only is not None and not S.near(q, 14): continue
-        kind = rng.choice(["plaster", "fence", "block"], p=[.5, .36, .14]); base = PLASTER[o[1].get("color", "cream")] if o and rng.random() < .6 else rng.choice(["#c9bda6", "#bfae92", "#c2b8a8", "#c7a98a", "#b9b2a4"]); tint = shade(base, rng); age = float(np.clip(rng.beta(2.6, 1.8), .2, 1)); iron = IRON[rng.integers(len(IRON))]; h = H + rng.uniform(-.25, .12) if kind != "fence" else rng.uniform(.5, .85); holes = []; rh = 1.05; green = kind == "fence"
+        kind = rng.choice(["plaster", "fence", "block"], p=[.5, .36, .14]); base = PLASTER[o[1].get("color", "cream")] if o and rng.random() < .6 else rng.choice(["#c9bda6", "#bfae92", "#c2b8a8", "#c7a98a", "#b9b2a4"]); tint = tuple(np.array(shade(base, rng)) * .9); age = float(np.clip(rng.beta(2.6, 1.8), .55 if plan.name == 'martes' else .3, 1)); iron = IRON[rng.integers(len(IRON))]; h = H + rng.uniform(-.25, .12) if kind != "fence" else rng.uniform(.5, .85); holes = []; rh = 1.05; green = kind == "fence"
         if style == "railing": kind, h, (tint, iron) = "fence", .45 if H > 1.5 else .3, one; rh = H - h; green = rng.random() < .35
         elif style == "mesh": kind, h, rh, green = "net", .22, H - .25, rng.random() < .6
         elif style == "hedge": kind, h, green = "hedge", .16, True
@@ -40,7 +40,7 @@ def garden(S, w, seed):
                 if t == "ped": parts.place("buzzer", K.buzzer, O + U * (l + .18) + UP * (g + 1.35) + N * .18, yaw); parts.place("letterbox", K.letterbox, O - U * .55 + UP * (g + 1.0) + N * .12, yaw, 1, rng.choice(["#6d2f2a", "#3f5a45", "#8a8b86"]))
                 continue
             y0 = min(ga, gb) - .35; sag = [rng.normal(0, .012) for _ in range(2)]; mat = {"block": "block", "net": "cement", "hedge": "cement"}.get(kind, "plaster")
-            def mask(u, v): gy = ga + (gb - ga) * u / l; return (.75 * float(np.clip(1 - (top - v) / 1.2, 0, 1)) * (kind in ('plaster', 'block')), float(np.clip(1 - (v - gy) / .7, 0, 1)), float(np.clip(1 - (top - v) / .35, 0, 1)), 0)
+            def mask(u, v): gy = ga + (gb - ga) * u / l; return (1.0 * float(np.clip(1 - (top - v) / 1.3, 0, 1)) * (kind in ('plaster', 'block')), float(np.clip(1 - (v - gy) / .7, 0, 1)), float(np.clip(1 - (top - v) / .35, 0, 1)), 0)
             vs = sorted({y0, max(ga, gb) + .02, top - .35, top} | ({max(ga, gb) + .7} if h > 1.1 else set())); us = np.linspace(0, l, 3)
             bag.panel(ch, mat, O + N * th / 2, U, UP, us, vs, None, (*tint, age), mask, 10, uv0=uvo); bag.panel(ch, mat, O + U * l - N * th / 2, -U, UP, [0, l], [y0, top], None, (*tint, age), None, 3, uv0=uvo + 5)
             for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - .5) + N * th / 2 * sg, -N * sg, UP, th, .5, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
