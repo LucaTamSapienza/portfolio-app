@@ -1,0 +1,16 @@
+# Adds the passes, fills the gaps between charts and writes the lightmap as Radiance.   uvrun.sh light.py DIR
+import json, sys
+from pathlib import Path
+import numpy as np
+from scipy.ndimage import distance_transform_edt, gaussian_filter
+sys.path.insert(0, str(Path(__file__).parent)); from sheets import write_hdr
+D = Path(sys.argv[1]); passes = [D / f"{k}.npy" for k in ("sky", "sun", "lamps")]; A = [np.load(p).astype("f4") for p in passes if p.exists()]
+a = sum(x[..., :3] for x in A); ok = A[0][..., 3] > 0
+def nlm(img, ok, r=2, sig=.35):
+    """Small bilateral in log space over valid texels only: takes the grain, leaves the edges of the light."""
+    L = np.log(np.maximum(img, 1e-4)); acc, wt = np.zeros_like(L), np.zeros(L.shape[:2] + (1,), "f4"); g = np.where(ok[..., None], gaussian_filter(np.where(ok[..., None], L, 0), (1, 1, 0)) / np.maximum(gaussian_filter(ok.astype("f4"), 1), 1e-3)[..., None], 0)
+    for y in range(-r, r + 1):
+        for x in range(-r, r + 1): q, m, o = (np.roll(v, (y, x), (0, 1)) for v in (L, g, ok)); w = np.exp(-((g - m) ** 2).sum(2) / (2 * sig ** 2) - (x * x + y * y) / (2 * r * r / 2))[..., None] * (o & ok)[..., None]; acc += q * w; wt += w
+    return np.where(ok[..., None], np.exp(acc / np.maximum(wt, 1e-6)), 0)
+a = nlm(a, ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
+write_hdr(D / "lightmap.hdr", np.maximum(a, 0)); print("LIGHTMAP", a.shape, "irradiance p5/p50/p95", np.percentile(a.mean(2), [5, 50, 95]).round(2))

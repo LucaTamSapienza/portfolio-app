@@ -1,0 +1,161 @@
+"""Small pieces that repeat. Each is built once in its own axes (front +Z, foot or opening on y = 0, wall plane on z = 0)
+and placed many times. Material `prop`: tint is its own colour, mask = (roughness, metal, takes the instance colour, grime)."""
+import numpy as np
+from .mesh import Bag, UP, v3, unit, hexrgb
+
+X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
+WHITE = (1, 1, 1)
+def col(h, a=.5): return (*hexrgb(h), a)
+
+class Parts:
+    def __init__(s): s.bag, s.names, s.items = Bag(), [], {}
+    def place(s, name, build, pos, yaw=0.0, scale=1.0, color="#ffffff", seed=0.5, probe=None):
+        if name not in s.items: s.names.append(name); s.items[name] = []; build(P(s.bag, name))
+        sc = np.broadcast_to(np.asarray(scale, float), 3); n = v3(np.sin(yaw), 0, np.cos(yaw)); pos = np.asarray(pos, float)
+        s.items[name].append((pos, yaw, sc, hexrgb(color) if isinstance(color, str) else color, seed, pos + (n * .25 + UP * .6 if probe is None else np.asarray(probe, float))))
+
+class P:
+    """Short names for building one part."""
+    def __init__(s, bag, name): s.b, s.n = bag, name
+    def box(s, c, size, tint=WHITE, rough=.6, metal=0, own=1, grime=.3, bevel=0, faces="udlrf", mat="prop", rot=None):
+        U, V, W = (X, Y, Z) if rot is None else rot; s.b.box(s.n, mat, v3(*c), U, V, W, size, bevel=bevel, tint=tint if len(tint) == 4 else (*tint, .5), mask=(rough, metal, own, grime), faces=faces, lm=False)
+    def quad(s, o, u, v, w, h, tint=WHITE, rough=.6, metal=0, own=1, grime=.3, mat="prop", uv0=(0, 0), N=None): s.b.quad(s.n, mat, v3(*o), unit(u), unit(v), w, h, tint=tint if len(tint) == 4 else (*tint, .5), mask=lambda a, b: (rough, metal, own, grime), uv0=uv0, N=N, lm=False)
+    def tube(s, path, r, n=6, tint=WHITE, rough=.5, metal=0, own=1, grime=.3): s.b.tube(s.n, "prop", path, r, n, tint=tint if len(tint) == 4 else (*tint, .5), mask=(rough, metal, own, grime))
+    def lathe(s, prof, n=12, c=(0, 0, 0), tint=WHITE, rough=.6, metal=0, own=1, grime=.3):
+        prof = np.array(prof, float); k = len(prof); d = np.gradient(prof, axis=0); Pp, Nn, F = [], [], []
+        for j in range(n + 1):
+            a = 2 * np.pi * j / n; o = v3(np.cos(a), 0, np.sin(a))
+            for (r, y), (dr, dy) in zip(prof, d): Pp.append(v3(*c) + o * r + UP * y); Nn.append(unit(o * dy - UP * dr))
+            if j: b = (j - 1) * k; F += [t for i in range(k - 1) for t in ((b + i, b + i + 1, b + k + i + 1), (b + i, b + k + i + 1, b + k + i))]
+        s.b.add(s.n, "prop", Pp, Nn, F, (0, 0), tint if len(tint) == 4 else (*tint, .5), (rough, metal, own, grime))
+
+# ---- openings: origin at the middle of the sill, on the face of the wall; the reveal goes back `d` ----
+def glass(p, w, h, d, cw=.055, bars=0, frame=col("#e9e4d8"), own=0, two=True):
+    z = -d + .03; T = dict(tint=frame, rough=.45, own=own)
+    for x in (-w / 2 + cw / 2, w / 2 - cw / 2): p.box((x, h / 2, z), (cw, h, .06), **T)
+    for y in (cw / 2, h - cw / 2): p.box((0, y, z), (w - 2 * cw, cw, .06), **T)
+    if two: p.box((0, h / 2, z + .008), (.07, h - 2 * cw, .06), **T)
+    for k in range(bars): p.box((0, h * (k + 1) / (bars + 1), z), (w - 2 * cw, .028, .045), **T)
+    p.quad((-w / 2 + cw, cw, z + .004), X, Y, w - 2 * cw, h - 2 * cw, mat="glass", rough=.06, uv0=(0, 0))
+def leaf(p, x0, w, h, z, angle, side, slats=True):
+    """One shutter leaf hinged at x0. side +1 opens to the right."""
+    a = angle * side; U, W = v3(np.cos(a), 0, -np.sin(a)) * -side, None; W = np.cross(U, Y) if side < 0 else -np.cross(U, Y); U2 = U if side < 0 else -U; O = v3(x0, 0, z); rot = (U2, Y, W)
+    at = lambda u, y, o=0: O + U * u + Y * y + W * o; f, t = .07, .036
+    for u in (f / 2, w - f / 2): p.box(at(u, h / 2), (f, h, t), rough=.55, rot=rot, faces="lrfb")
+    for y in (f / 2, h * .46, h - f / 2): p.box(at(w / 2, y), (w - 2 * f, f, t), rough=.55, rot=rot, faces="udfb")
+    for y0, y1 in ((f, h * .46 - f / 2), (h * .46 + f / 2, h - f)):
+        n = int((y1 - y0) / .052)
+        for k in range(n):
+            y = y0 + (k + .5) * (y1 - y0) / n; a0, a1 = at(f if side < 0 else w - f, y - .024, .014), at(f if side < 0 else w - f, y + .024, -.014)
+            p.quad(a0, U2, a1 - a0, w - 2 * f, np.linalg.norm(a1 - a0), rough=.55, grime=.5); p.quad(at(w - f if side < 0 else f, y - .024, -.014), -U2, unit(Y * .048 + W * .028), w - 2 * f, .056, rough=.55, grime=.8)
+def window(w, h, state, d=.2):
+    def b(p):
+        kind, _, v = state.partition(":")
+        if kind == "shut": glass(p, w, h, d)
+        elif kind == "roll":     # tapparella: v is how far down it is
+            glass(p, w, h, d, own=0); v = float(v); n = int(h * v / .045)
+            for k in range(n): p.quad((-w / 2 + .01, h - (k + 1) * .045, -d + .10), X, v3(0, .045, .012 if k % 1 == 0 else 0), w - .02, .044, rough=.5, grime=.25 + .3 * (k % 2)); 
+            if n: p.box((0, h - n * .045 - .02, -d + .105), (w - .02, .04, .02), rough=.5)
+        else: glass(p, w, h, d)
+        if kind == "shut":
+            l, r = (float(q) for q in v.split(",")); hw = w / 2 + .005; leaf(p, -hw, hw - .004, h - .02, .02, l, -1); leaf(p, hw, hw - .004, h - .02, .02, r, 1)
+            for sx in (-1, 1): p.box((sx * (hw + .02), h * .2, .02), (.05, .03, .03), tint=col("#3a3834"), own=0); p.box((sx * (hw + .02), h * .8, .02), (.05, .03, .03), tint=col("#3a3834"), own=0)
+        if kind == "bars":
+            for x in np.arange(-w / 2 + .06, w / 2 - .03, .115): p.box((x, h / 2, -.05), (.014, h, .014), rough=.6, metal=.0, faces="lrf")
+            for y in (h * .12, h * .5, h * .88): p.box((0, y, -.045), (w, .03, .008), rough=.6)
+    return b
+def sill(w):
+    return lambda p: p.box((0, -.02, .0), (w + .16, .045, .24), rough=.75, bevel=.008, faces="udlrf", grime=.6, tint=(1, 1, 1))
+def door(w, h, style, d=.2):
+    def b(p):
+        z = -d + .04
+        if style == "wood":
+            for sx in (-1, 1):
+                p.box((sx * w / 4, h / 2, z), (w / 2 - .006, h, .05), rough=.5)
+                for y0, y1 in ((.12, .42), (.47, h * .66), (h * .69, h - .1)): p.box((sx * w / 4, (y0 + y1) / 2, z + .03), (w / 2 - .2, y1 - y0, .025), rough=.45, bevel=.012, grime=.5)
+            p.box((.05, 1.02, z + .06), (.035, .035, .05), tint=col("#b08d4a"), rough=.3, metal=1, own=0, bevel=.01); p.box((-.05, 1.02, z + .06), (.035, .035, .05), tint=col("#b08d4a"), rough=.3, metal=1, own=0, bevel=.01)
+        elif style == "glass":       # iron and frosted glass, as in any landing of the fifties
+            glass(p, w, h, d, cw=.08, bars=2, frame=(1, 1, 1, .5), own=1); p.box((0, .2, z), (w, .4, .05), rough=.5)
+            for k in range(5): x = (k - 2) * w / 5.4; p.box((x, h / 2 + .2, z + .05), (.014, h - .5, .014), rough=.5, faces="lrf")
+        p.box((0, .01, -.04), (w, .03, .3), tint=col("#b7b0a2"), rough=.7, own=0, bevel=.006)
+    return b
+def garage(w, h):
+    def b(p):
+        n = int(w / .11)
+        for k in range(n): x = -w / 2 + (k + .5) * w / n; p.box((x, h / 2, -.12 + (.0 if k % 2 else .012)), (w / n - .004, h, .03), rough=.5, faces="lrf", grime=.4)
+        for y in (.05, h * .5, h - .05): p.box((0, y, -.09), (w, .07, .03), rough=.5)
+        p.box((.12, 1.0, -.07), (.03, .14, .03), tint=col("#2c2b28"), own=0, rough=.4)
+    return b
+
+# ---- on the street ----
+def gate(w, h, style):
+    def b(p):
+        for sx in (-1, 1): p.box((sx * (w / 2 - .02), h / 2, 0), (.04, h, .04), rough=.55, faces="lrfbu")
+        if w > 1.6: p.box((0, h / 2, 0), (.07, h, .04), rough=.55, faces="lrfbu")
+        for y in (.1, h * .45, h - .06): p.box((0, y, 0), (w, .04, .025), rough=.55, faces="udfb")
+        if style == "sheet": p.box((0, h * .275, -.005), (w - .04, h * .35, .006), rough=.6, faces="fb"); 
+        if style == "full": p.box((0, h * .5, -.005), (w - .04, h * .9, .006), rough=.6, faces="fb")
+        for x in np.arange(-w / 2 + .11, w / 2 - .05, .115): p.box((x, h * .53, 0), (.014, h * .98, .014), rough=.55, faces="lrfb"); p.b.add(p.n, "prop", [v3(x - .012, h * 1.02, 0), v3(x + .012, h * 1.02, 0), v3(x, h * 1.07, 0)], Z, [(0, 1, 2), (0, 2, 1)], (0, 0), (1, 1, 1, .5), (.55, 0, 1, .3))
+    return b
+def rail(w, h, step=.115, top=.03):
+    """Straight iron railing from x = 0 to w."""
+    def b(p):
+        for y in (.05, h - .02): p.box((w / 2, y, 0), (w, top, .022), rough=.55, faces="udfb")
+        for x in np.arange(step / 2, w, step): p.box((x, h / 2, 0), (.013, h, .013), rough=.55, faces="lrfb")
+        p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, faces="lrfbu")
+    return b
+def pipe(l):
+    def b(p):
+        p.tube([(0, 0, .07), (0, l, .07)], .045, 8, rough=.5)
+        for y in (.3, l - .3): p.tube([(0, y - .02, .07), (0, y + .02, .07)], .053, 8, rough=.5, grime=.6); p.box((0, y, .02), (.02, .03, .06), rough=.6)
+        p.tube([(0, l - .06, .07), (0, l, .07)], .052, 8, rough=.5)
+    return b
+def aircon(p):
+    p.box((0, .3, .2), (.82, .56, .28), tint=col("#dcd8cd"), rough=.45, own=0, bevel=.02, faces="udlrf", grime=.6)
+    p.lathe([(.0, .0), (.23, .0), (.235, .012), (.24, 0)], 18, tint=col("#4a4a47"), own=0) if False else None
+    c = v3(-.12, .3, .345)
+    for r in (.06, .11, .16, .21): a = np.linspace(0, 2 * np.pi, 19); p.tube(c + np.stack([np.cos(a) * r, np.sin(a) * r, 0 * a], 1), .005, 3, tint=col("#8d8b84"), own=0)
+    a = np.linspace(0, 2 * np.pi, 19)[:-1]; p.b.add(p.n, "prop", np.vstack([c - Z * .003, c - Z * .003 + np.stack([np.cos(a) * .225, np.sin(a) * .225, 0 * a], 1)]), Z, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], (0, 0), col("#2b2b2a"), (.8, 0, 0, .3))
+    for x in (-.3, .3): p.box((x, 0, .17), (.035, .04, .34), tint=col("#c9c5bb"), own=0, faces="udlrf")
+    p.tube([(.41, .2, .15), (.5, .1, .06), (.52, -.4, .02), (.52, -1.1, .02)], .016, 5, tint=col("#e4e0d5"), own=0)
+def antenna(p):
+    p.tube([(0, 0, 0), (0, 2.6, 0)], .018, 5, tint=col("#8f908d"), rough=.4, metal=.7, own=0); p.tube([(0, 2.4, -.5), (0, 2.45, .7)], .009, 4, tint=col("#a5a6a3"), metal=.7, own=0)
+    for k in range(9): z = -.45 + k * .13; l = .34 - k * .022; p.tube([(-l, 2.41 + z * .04, z), (l, 2.41 + z * .04, z)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
+    p.tube([(-.2, 1.9, 0), (.5, 1.9, 0)], .009, 4, tint=col("#a5a6a3"), metal=.7, own=0)
+    for k in range(5): x = -.15 + k * .15; p.tube([(x, 1.5 + k * .03, 0), (x, 2.3 - k * .03, 0)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
+def dish(p):
+    c = v3(0, .55, .32); ax = unit(v3(.25, .5, 1)); u = unit(np.cross(Y, ax)); v = np.cross(ax, u); n = 16; Pp, Nn, F = [], [], []
+    for j in range(4):
+        r = .4 * j / 3
+        for i in range(n): a = 2 * np.pi * i / n; Pp.append(c + (u * np.cos(a) + v * np.sin(a) * 1.08) * r + ax * (r * r * .5)); Nn.append(unit(ax - (u * np.cos(a) + v * np.sin(a)) * r))
+    for j in range(3):
+        for i in range(n): a, b2 = j * n + i, j * n + (i + 1) % n; F += [(a, a + n, b2 + n), (a, b2 + n, b2), (a, b2 + n, a + n), (a, b2, b2 + n)]
+    p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), col("#cfccc4"), (.5, 0, 0, .7)); p.tube([(0, .1, 0), (0, .4, .1), c - ax * .02], .02, 5, tint=col("#777672"), own=0); p.tube([c - v * .36 + ax * .05, c + ax * .42], .009, 4, tint=col("#777672"), own=0); p.box(c + ax * .44, (.05, .05, .1), tint=col("#b9b6ac"), own=0, faces="udlrfb")
+def chimney(p):
+    p.box((0, .55, 0), (.45, 1.1, .45), rough=.9, faces="lrfb", bevel=.015); p.box((0, 1.13, 0), (.56, .06, .56), tint=col("#a49c8c"), rough=.9, own=0, faces="udlrfb", bevel=.01)
+    for x in (-.17, .17):
+        for z in (-.17, .17): p.box((x, 1.24, z), (.09, .17, .09), tint=col("#a4624a"), own=0, rough=.9, faces="lrfb")
+    p.box((0, 1.36, 0), (.6, .06, .6), tint=col("#a4624a"), own=0, rough=.9, faces="udlrfb", bevel=.01)
+def meter(p):
+    p.box((0, .3, .0), (.42, .6, .05), tint=col("#b9b7ae"), rough=.5, own=0, bevel=.006, grime=.7); p.box((.15, .3, .03), (.02, .05, .015), tint=col("#33322f"), own=0); p.box((0, .42, .027), (.12, .05, .004), tint=col("#d9d5c6"), own=0)
+def letterbox(p): p.box((0, .17, .05), (.24, .34, .1), rough=.45, bevel=.01, metal=0); p.box((0, .28, .103), (.17, .025, .006), tint=col("#1d1c1a"), own=0)
+def buzzer(p):
+    p.box((0, .09, .012), (.1, .18, .025), tint=col("#a7a49a"), rough=.35, metal=.8, own=0, bevel=.005)
+    for k in range(2): p.box((.02, .05 + k * .07, .028), (.02, .02, .01), tint=col("#e8e4d6"), own=0); p.box((-.02, .05 + k * .07, .026), (.035, .02, .004), tint=col("#efeadb"), own=0)
+def lamp(p):
+    p.box((0, .06, .02), (.09, .14, .04), tint=col("#2f2d2a"), own=0, rough=.5); p.tube([(0, .1, .03), (0, .22, .1), (0, .22, .2)], .012, 5, tint=col("#2f2d2a"), own=0); p.lathe([(.0, .1), (.055, .1), (.07, .16), (.05, .22), (0, .235)], 10, c=(0, -.03, .2), tint=col("#e9dfc4"), rough=.2, own=0); p.lathe([(.12, .19), (.05, .235), (0, .245)], 10, c=(0, -.03, .2), tint=col("#2f2d2a"), own=0)
+def pot(p):
+    p.lathe([(.0, .0), (.11, .0), (.155, .24), (.175, .24), (.18, .29), (.155, .29), (.15, .25), (0, .25)], 14, tint=col("#a65f42"), rough=.9, own=0, grime=.7)
+def tank(p):
+    p.lathe([(0, 0), (.45, 0), (.46, .05), (.46, .95), (.42, 1.0), (0, 1.06)], 18, tint=col("#9fa09a"), rough=.4, metal=.6, own=0)
+    for y in (.3, .6): p.lathe([(.462, y - .015), (.475, y), (.462, y + .015)], 18, tint=col("#9fa09a"), rough=.4, metal=.6, own=0)
+def washing(seed):
+    def b(p):
+        rng = np.random.default_rng(seed); L = 2.6
+        for z in (0, .22): p.tube([(-L / 2, .0, .12 + z), (0, -.03, .12 + z), (L / 2, 0, .12 + z)], .003, 3, tint=col("#e5e2d8"), own=0)
+        x = -L / 2 + .1
+        while x < L / 2 - .25:
+            w, h = rng.choice([.3, .5, .75, .42]), rng.uniform(.35, .85); c = rng.choice(["#e8e4da", "#d9d6cf", "#8fa3b8", "#a34b42", "#c9b483", "#5f6b73", "#e2d3c6", "#3d4756"]); z = .12 + .22 * rng.integers(0, 2); n = 7; us = np.linspace(0, min(w, L / 2 - x), n); Pp = [v3(x + u, -.02 - t * h, z + (.02 + .035 * t) * np.sin(u * 19 + seed + t * 1.5)) for t in (0, .5, 1) for u in us]; F = [q for j in range(2) for i in range(n - 1) for q in ((j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1), (j * n + i, (j + 1) * n + i + 1, j * n + i + 1))]
+            for sg in (1, -1): p.b.add(p.n, "prop", Pp, [unit(v3(-np.cos(q[0] * 19 + seed) * .5, 0, 1)) * sg for q in Pp], F if sg > 0 else [f[::-1] for f in F], (0, 0), col(c), (.95, 0, 0, .1))
+            x += w + rng.uniform(.03, .12)
+    return b
