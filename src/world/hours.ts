@@ -1,8 +1,9 @@
 // The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
-import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, SpotLight, Vector3, type Scene, type Texture } from "three/webgpu";
+import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, Vector3, type Scene, type Texture } from "three/webgpu";
 import { asin, atan, cameraPosition, exp, float, fog, mix, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
 import { damp, lerp } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
+import { Beam } from "./beam.ts";
 import { SunShadow } from "./sun.ts";
 import type { Layout } from "./layout.ts";
 import type { Level } from "./level.ts";
@@ -31,7 +32,7 @@ export class Air {
   /** The lamps of a tunnel, for whoever moves under them. They are not in the scene: walls and road have their light already. */
   readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 24, 2));
   /** The headlight of whatever is being ridden. */
-  readonly beam = new SpotLight(0xffe9c4, 0, 46, 0.52, 0.75, 1.55);
+  readonly beam = new Beam();
   readonly toSun = new Vector3(0, 1, 0);
   readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014) };
   /** The photographed sky of the place, when it has one. */
