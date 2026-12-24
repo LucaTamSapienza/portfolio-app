@@ -424,7 +424,7 @@ def build_car(c):
             i0, i1 = mix(ta, td, t0), mix(ta, td, t1); oo = A([at_(t_out, x) for x in np.linspace(t0, t1, 8)]); lp = chain(t_top if t0 == 0 else run(i0, oo[0], 14), oo, t_bot if t1 == 1 else run(oo[-1], i1, 14), run(i1, i0, 6)); qd = (i0, oo[0], oo[-1], i1)
         res["lamps"] += both(panel(S, lp, lens, gap=.0012, r=.0015, depth=.008, a=9, hmax=.08, ds=.05)); res["lamps"] += both(ribs(S, qd, .013, bowl)) if L < 2 else []
     # black openings in the nose
-    T = S.displaced(lambda P, u, v: np.full(P.shape[:-1], .006 if not c.get("bands") else .0105))
+    T = S.displaced(lambda P, u, v: np.full(P.shape[:-1], .006 if not c.get("bands") else (.0105, .021, .028)[L]))
     for x1, yl, yh, taper_, slats in c["mouths"]:
         q = B.front(half(poly_r([(-x1 + taper_, yl, .02), (x1 - taper_, yl, .02), (x1, yh, .02), (-x1, yh, .02)]))); q = q if q[0, 1] < q[-1, 1] else q[::-1]; q[0, 0] = q[-1, 0] = 0
         res["black"] += both(panel(T, q, "black_hole", center=True, gap=0, r=.002, depth=.010, a=8, hmax=.10))
@@ -481,7 +481,7 @@ def build_car(c):
     for z, y in c["handles"]:
         p, n, *_ = S.frame(*fz([(z, y)]).T); Rh = aim(n[0], up=(0, 1, 0)); res["black"] += both(xf(extrude(poly_r([(-.085, -.013, .012), (.085, -.013, .012), (.085, .013, .012), (-.085, .013, .012)]), .010, .026, c.get("handle_mat", "plastic_black"), r=.006, axis="z"), Rh, p[0]) + xf(extrude(ellipse(0, 0, .055, .022, n=16), -.003, .001, "black_hole", r=0, axis="z"), Rh, p[0]))
     for fn, y, w, h, end in ((B.front, c["plate_f"], .26, .056, 1), (B.back, c["plate_r"], .26, .056, -1)):
-        p = S(*fn([(1e-6, y)])[0]); n = A([0, .03, end]); Rn = aim(unit(n)); o = p * [0, 1, 1] + A([0, 0, end * .012])
+        p = S(*fn([(1e-6, y)])[0]); n = A([0, .03, end]); Rn = aim(unit(n)); o = p * [0, 1, 1] + A([0, 0, end * (.012 if not c.get("bands") or end < 0 else (.012, .025, .031)[L])])
         res["black"] += xf(extrude(poly_r([(-w - .008, -h - .008, .008), (w + .008, -h - .008, .008), (w + .008, h + .008, .008), (-w - .008, h + .008, .008)]), -.05, .001, "plastic_black", r=.002, axis="z"), Rn, o); res["plate"] += xf(extrude(poly_r([(-w, -h, .006), (w, -h, .006), (w, h, .006), (-w, h, .006)]), .001, .003, "plate", r=.0006, axis="z"), Rn, o)
         for s_ in (-1, 1):
             res["plate"] += xf(extrude(poly_r([(s_ * (w - .002), -h + .002, .004), (s_ * (w - .002), h - .002, .004), (s_ * (w - .036), h - .002), (s_ * (w - .036), -h + .002)]), .003, .0032, "plate_blue", r=0, axis="z", caps=(False, True)), Rn, o)
@@ -490,7 +490,7 @@ def build_car(c):
         res["black"] += both(panel(plain.S.displaced(lambda P, u, v: np.full(P.shape[:-1], .014)), plain.side(poly_r(lp)), mt, gap=0, r=.004, depth=.020, a=8, hmax=.12, ds=.07))
     for end, y1_, y2_, mt in c.get("bands", ()):                  # black strips that run round a bumper
         zc, fn, u0, sg = (zF, B.front, 0, 1) if end == "front" else (zR, B.back, 1, -1); pf = plain.front if end == "front" else plain.back; e_ = lambda y: plain.side([(zc + sg * (math.sqrt(max(Ra ** 2 - (y - R) ** 2, 0)) + .036), y)])[0]; c0_ = lambda y: A([u0, pf([(1e-6, y)])[0][1]])
-        res["black"] += both(panel(flared.displaced(lambda P, u, v: np.full(P.shape[:-1], .008)), chain(run(c0_(y1_), e_(y1_), 30), run(e_(y1_), e_(y2_), 3), run(e_(y2_), c0_(y2_), 30), run(c0_(y2_), c0_(y1_), 3)), mt, center=True, gap=0, r=.004, depth=.016, a=8, hmax=.14, ds=.06))
+        res["black"] += both(panel(flared.displaced(lambda P, u, v: np.full(P.shape[:-1], (.008, .018, .024)[L])), chain(run(c0_(y1_), e_(y1_), 30), run(e_(y1_), e_(y2_), 3), run(e_(y2_), c0_(y2_), 30), run(c0_(y2_), c0_(y1_), 3)), mt, center=True, gap=0, r=.004, depth=.016, a=8, hmax=.14, ds=.06))
     if c.get("split"):                                            # vans open at the back like a wardrobe
         ys_ = np.linspace(yrb + .01, yB - .004, 8); res["black"] += tube(S(*B.back([(1e-6, y) for y in ys_]).T) * [0, 1, 1], .003, "black_hole", n=4) + tube(S(*B.back([(1e-6, y) for y in np.linspace(yB - .004, yt, 10)]).T) * [0, 1, 1], .003, "black_hole", n=4)
 
