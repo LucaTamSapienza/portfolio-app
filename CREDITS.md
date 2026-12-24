@@ -5,10 +5,8 @@ Everything here can be redistributed. What is not in this list was made for this
 | What | Where it is used | Author | Licence | Source |
 |---|---|---|---|---|
 | Three.js | engine | mrdoob and contributors | MIT | https://threejs.org |
-<<<<<<< HEAD
 | MakeHuman base mesh, rig and "young caucasian male" skin, through MPFB 2 | Luca's body, hands and head, reshaped and repainted | MakeHuman Community | CC0 1.0 | https://static.makehumancommunity.org/mpfb.html |
 | Universal Animation Library (Standard) | Luca's walk and jog, carried over to his body and calmed down | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalanimationlibrary.html |
-=======
 | Painted Plaster Wall | street surface `plaster` | Amal Kumar | CC0 | https://polyhaven.com/a/painted_plaster_wall |
 | Grey Plaster 03 | street surface `plaster_old` | Rob Tuytel | CC0 | https://polyhaven.com/a/grey_plaster_03 |
 | Asphalt Floor | street surface `asphalt` | eye-candy.xyz | CC0 | https://polyhaven.com/a/asphalt_floor |
@@ -31,4 +29,6 @@ Everything here can be redistributed. What is not in this list was made for this
 | quarry_01_puresky | sky of `borgata` | Jarod Guest, Sergej Majboroda | CC0 | https://polyhaven.com/a/quarry_01_puresky |
 | Sphynx Cat, Rigged & Animated (10 Anims) | Lulù: skeleton, skin weights as a start, and the clips idle, walk, trot, run and jump, moved onto a new body | Animal Animator | CC BY 4.0 | https://sketchfab.com/3d-models/sphynx-cat-rigged-animated-10-anims-0b86bde7a8b64fd7a459035b339a790f and https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/ |
 | Curious Cat 3d model free | Lulù: starting volume of head and body, reshaped, remeshed and repainted | iRahulRajput | CC BY 4.0 | https://sketchfab.com/3d-models/curious-cat-3d-model-free-c1465490a7c74d48b599e1d68ff990ef |
->>>>>>> origin/feature/cast
+| Pine Bark | bark of the stone pines, recoloured | Dimitrios Savva | CC0 | https://polyhaven.com/a/pine_bark |
+| Bark Platanus | bark of the plane trees, repainted | Dimitrios Savva | CC0 | https://polyhaven.com/a/bark_platanus |
+| Chinese Cedar Bark | bark of cypress, lemon and oleander, recoloured | Charlotte Baglioni | CC0 | https://polyhaven.com/a/chinese_cedar_bark |
