@@ -18,8 +18,8 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   const spots: Spot[] = works.map((k) => ({ id: `work-${k.w.id}`, x: k.q.x, z: k.q.z, r: 8.5, s: k.s, label: `Open ${k.w.name}`, quiet: true, act: async () => { window.open(k.w.url, "_blank", "noopener"); await g.clock.wait(0.2); } }));
   const m = place.plan.markers.muretto, sit: Spot = {
     id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", act: async () => {
-      const r = g.rider; r.dismount(g.journey.world, -1); const y = place.ground.height(m.x, 161); goal.fill(0.9); r.mode = "still"; r.x = m.x; r.z = 159.62; r.y = y + 0.02; r.yaw = Math.PI; r.pace = 0; Object.assign(r.cat, { x: m.x - 0.62, z: 159.6, y: y + 0.75, yaw: Math.PI, pace: 0, sit: 1 });
-      g.rig.play(view([m.x + 1.9, y + 1.75, 163.6], [m.x - 2.2, y + 2.9, 120], 46), 3.2); await g.clock.wait(2.6); g.hud.end(true); g.hud.say("That's my day. Come say hi."); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.clock.wait(1.2); await new Promise<void>((d) => { const a = g.input.on("act", go), t = g.input.on("tap", go); g.hud.onAct = go; function go() { a(); t(); d(); } }); g.hud.end(false); g.hud.hint(null); g.rewire(); r.mode = "walk"; r.mount(); g.rig.snap(r.subject());
+      const r = g.rider; r.dismount(g.journey.world); const y = place.ground.height(m.x, 161); goal.fill(0.9); r.doing = "sit_wall"; r.x = m.x; r.z = 159.62; r.y = y + 0.02; r.yaw = Math.PI; r.pace = 0; Object.assign(r.cat, { x: m.x - 0.62, z: 159.6, y: y + 0.75, yaw: Math.PI, pace: 0, sit: 1 });
+      g.rig.play(view([m.x + 1.9, y + 1.75, 163.6], [m.x - 2.2, y + 2.9, 120], 46), 3.2); await g.clock.wait(2.6); g.hud.end(true); g.hud.say("That's my day. Come say hi."); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.clock.wait(1.2); await new Promise<void>((d) => { const a = g.input.on("act", go), t = g.input.on("tap", go); g.hud.onAct = go; function go() { a(); t(); d(); } }); g.hud.end(false); g.hud.hint(null); g.rewire(); r.mount(); g.rig.snap(r.subject());
     },
   };
   sit.s = place.route.project(m.x, m.z + 4, place.open[1] - 60, 60).s; spots.push(sit);

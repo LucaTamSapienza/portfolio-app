@@ -22,6 +22,8 @@ export class ActorLight {
   private cube = uniformArray(this.now, "color"); private heights = uniform(new Vector2(0.6, 3)); private floor = uniform(0);
   private made = new Map<Material, Material>();
   readonly ambient: N;
+  /** A bounce card for whoever the picture is about: soft light only. */
+  readonly card = uniform(1.7);
   constructor(readonly surround: Surround) {
     const n = normalWorld, w = n.mul(n), k = clamp(positionWorld.y.sub(this.floor).sub(this.heights.x).div(this.heights.y.sub(this.heights.x)), 0, 1);
     const side = (v: N, i: number) => mix(this.cube.element(v.greaterThan(0).select(int(i), int(i + 1))), this.cube.element(v.greaterThan(0).select(int(i + 6), int(i + 7))), k);
@@ -34,6 +36,8 @@ export class ActorLight {
     if ((m as any).isNodeMaterial) out = m as any; else { out = (m as any).isMeshPhysicalMaterial ? new MeshPhysicalNodeMaterial() : new MeshStandardNodeMaterial(); for (const k in m) if (k !== "uuid" && k !== "id" && k !== "type") (out as any)[k] = (m as any)[k]; }
     (out as any).lightMapNode = this.ambient; (out as any).setupEnvironment = () => new Reflection(this.surround.node); tweak?.(out as MeshPhysicalNodeMaterial); this.made.set(m, out!); this.made.set(out!, out!); return out!;
   }
+  /** The same, for somebody small and dark who has to be seen. */
+  favour(o: Object3D) { o.traverse((c) => { const m = (c as Mesh).material as any; if (m?.isNodeMaterial && m.lightMapNode === this.ambient) m.lightMapNode = this.ambient.mul(this.card); }); }
   dress(o: Object3D, tweak?: (m: MeshPhysicalNodeMaterial, name: string) => void) { o.traverse((c) => { const q = c as Mesh; if (!q.isMesh) return; q.material = Array.isArray(q.material) ? q.material.map((m) => this.adopt(m, (x) => tweak?.(x, m.name))) : this.adopt(q.material, (x) => tweak?.(x, (q.material as Material).name)); q.castShadow = q.receiveShadow = !(q.material as Material).transparent; }); }
 
   /** Reads the place at a point. Places still in grey have a hemisphere light instead, so here they give nothing. */

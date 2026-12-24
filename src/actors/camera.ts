@@ -49,10 +49,10 @@ export class CameraRig {
     this.yaw = dampAngle(this.yaw, s.yaw + clamp(s.yawRate * 0.16, -0.2, 0.2), lerp(2.6, 4.6, smooth(1, 9, v)), dt);
     this.y = damp(this.y, s.y, 9, dt);
     const lift = this.lift.step(clamp(-s.accel * 0.012, -0.05, 0.09), dt);
-    this.dist = damp(this.dist, (s.walking ? 2.7 : lerp(3.15, 3.75, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
+    this.dist = damp(this.dist, (s.walking ? 3.1 : lerp(3.05, 3.65, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
     const portrait = smooth(1.25, 0.55, aspect), d = this.dist * this.zoom * this.b.dist * lerp(1, 1.12, portrait);
-    const yaw = this.yaw + this.yawOff + this.b.yaw, pitch = clamp(0.115 + this.pitchOff + this.b.height * 0.1, -0.12, 1.25);
-    const pivot = (s.walking ? 1.42 : 1.3) + lift + this.b.height;
+    const yaw = this.yaw + this.yawOff + this.b.yaw, pitch = clamp(lerp(0.15, 0.12, fast) + this.pitchOff + this.b.height * 0.1, -0.12, 1.25);
+    const pivot = (s.walking ? 1.24 : lerp(1.3, 1.34, fast)) + lift + this.b.height;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw), side = this.b.side;
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
     const cp = Math.cos(pitch);
