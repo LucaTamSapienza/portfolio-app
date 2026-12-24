@@ -3,8 +3,8 @@ Each piece has two layers of four numbers: own, left, right, above  and  city re
 They are stored as square roots, divided by a scale that is written in light.json. Holes between charts are filled."""
 import sys, json, pathlib, numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
-from plan import PIECES
+from scipy.ndimage import distance_transform_edt, gaussian_filter, median_filter
+from plan import PIECES, W, W_IN
 D, O = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]); names = [n for n in PIECES if (D / f"{n}.light.npy").exists() and (D / f"{n}.mesh.npz").exists()]
 L = {n: np.load(D / f"{n}.light.npy").astype("f4") for n in names}; px = L[names[0]].shape[0]
 def heal(n, a, cov):
@@ -13,11 +13,13 @@ def heal(n, a, cov):
     z = np.load(D / f"{n}.mesh.npz"); T, L3 = raster(z["uv"].astype("f4"), z["F"].astype("i4"), px); ok = (T >= 0) & cov; f = z["F"][T[ok]]; b = np.stack([L3[ok][:, 0], L3[ok][:, 1], 1 - L3[ok].sum(1)], 1)[..., None]; P, N = (z["P"][f] * b).sum(1), (z["N"][f] * b).sum(1)
     # a chart is an island of the unfolding, not of the picture
     F = z["F"]; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; e = np.concatenate([F[:, :2], F[:, 1:]]); lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(z["P"]),) * 2), directed=False)[1]; isl = lab[f[:, 0]]; size = np.bincount(isl, minlength=lab.max() + 1)[isl]
-    good = size > 40; tree = cKDTree(np.concatenate([P[good], N[good] * .22], 1)); v = a[ok]; bad = ~good
+    # and where two pieces overlap each sits in the dark of the other: the edge borrows from the stone just inside
+    half = (W_IN if PIECES[n]['kind'] == 'inner' else W) / 2; good = (size > 12) & (np.abs(P[:, 0]) < half - .07); tree = cKDTree(np.concatenate([P[good], N[good] * .22], 1)); v = a[ok]; bad = ~good
     if bad.any(): d, i = tree.query(np.concatenate([P[bad], N[bad] * .22], 1), k=6); w = 1 / (d + .02) ** 2; v[bad] = (v[good][i] * w[..., None]).sum(1) / w.sum(1)[:, None]
     a = a.copy(); a[ok] = v; return a, ok
 def clean(a, cov):
     """Lone bright texels are noise of the lamps, not light: pull them to what stands around them, inside the chart."""
+    i = distance_transform_edt(~cov, return_distances=False, return_indices=True); f = a[tuple(i)]; m = np.stack([median_filter(f[..., k], 5) for k in range(a.shape[-1])], -1); a = np.where(a > m * 1.8 + .004, m, a)
     w = gaussian_filter(cov.astype("f4"), .7); m = np.stack([gaussian_filter(a[..., k] * cov, .7) for k in range(a.shape[-1])], -1) / np.maximum(w, 1e-4)[..., None]; a = np.where(cov[..., None], np.minimum(a * .35 + m * .65, m * 1.6), 0); i = distance_transform_edt(~cov, return_distances=False, return_indices=True); return a[tuple(i)]
 C = {n: clean(*heal(n, v[..., :8], v[..., 8] > 0)) for n, v in L.items()}
 top = lambda k: float(max(np.percentile(C[n][..., k][L[n][..., 8] > 0], 99.6) for n in names)) or 1.

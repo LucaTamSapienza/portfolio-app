@@ -29,7 +29,7 @@ def bays(kind, f):
         for g in range(max(0, f - 1), min(3, f + 1) + 1): out += [(ring[k % 2][g], k, g)] + ([(f"c{g + 1}", k, g)] if g < 3 else [])
     return out
 def have(n): return n if (D / f"{n}.mesh.npz").exists() else n.replace("b", "a").replace("a2", "a1")
-LAMPZ, LAMPY = [-4.3, -3.0, -2.95], [.85, 1.2, 1.15]
+LAMPZ, LAMPY = [-3.5, -2.95, -2.9], [.6, 1.15, 1.1]
 def lamps(kind, f, K, w):
     """A warm lamp on the floor of every corridor; floodlights lying on the third cornice wash the attic."""
     for k in range(-3, 4):
@@ -46,7 +46,7 @@ w0 = bpy.data.worlds.new("w"); S.world = w0; w0.use_nodes = True; nt = w0.node_t
 # the sky over a lit city: blue black above, sodium near the roofs
 ramp.color_ramp.elements[0].color = (.30, .17, .085, 1); ramp.color_ramp.elements[1].position = .55; ramp.color_ramp.elements[1].color = (.030, .042, .078, 1)
 for name in NAMES:
-    t0 = time.time(); [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; groups = {}; stone, target, land = material("stone", (.42, .37, .30)), material("target", (.42, .37, .30)), material("land", (.09, .085, .08))
+    t0 = time.time(); [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; groups = {}; stone, target, land = material("stone", (.34, .29, .22)), material("target", (.34, .29, .22)), material("land", (.09, .085, .08))
     p = PIECES.get(name, dict(kind="ground", f=0)); kind, f = p["kind"], p["f"]; inner = kind == "inner"; K, w = (1 / 80., W_IN) if inner else (1 / 88., W); parts, base = [], 0
     for n, k, g in bays(kind, f):
         if k == 0 and g == f and kind != "ground" and (n[0] == name[0] or (kind in ("outer", "attic") and n[0] in "sa")): continue

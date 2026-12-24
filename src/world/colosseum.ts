@@ -10,14 +10,17 @@ import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetMaterial, type StreetKit } from "./materials.ts";
 
 const {
-  Fn, abs, attribute, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, int, ivec2, length, max, min, mix, mod, normalize, positionGeometry, positionWorld, round, select, sign, sin,
+  Fn, abs, attribute, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, int, ivec2, length, max, min, mix, mod, normalGeometry, normalize, positionGeometry, positionWorld, pow, round, select, sign, sin,
   smoothstep, sqrt, step, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 type N = any;
 
 /** The plan, the same numbers as tools/blender/colosseum/plan.py. */
 export const PLAN = { a: 94, b: 78, bays: 80, from: 4, to: 36, inset: 9.4, floors: [0, 10.6, 22.45, 34.05], top: 48.5 };
-const LAMPS: [number, number, number][] = [[0, 0.85, -4.3], [0, 1.2, -3], [0, 1.15, -2.95], [0, 0.2, 0.8]];
+const LAMPS: [number, number, number][] = [[0, 0.6, -3.5], [0, 1.15, -2.95], [0, 1.1, -2.9], [0, 0.2, 0.8]];
+
+/** Where the projector stands: metres from the wall and from the ground, and the band it covers as a slope from there. */
+export const BEAM = { out: 13.5, eye: 1.9, low: 0.475, high: 0.79 };
 
 export interface Bay { i: number; x: number; z: number; nx: number; nz: number; yaw: number; /** Metres along the wall from bay 0. */ s: number; /** One over the radius of the wall here. */ bend: number; tall: boolean }
 export interface ColosseumContext { ktx2: KTX2Loader; kit: StreetKit; camera: Camera; base?: string; /** Fewer triangles, for phones. */ light?: boolean }
@@ -95,7 +98,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const levels = new Float32Array(n * 4), lit = new DataTexture(levels, n, 4, RedFormat, FloatType); lit.minFilter = lit.magFilter = NearestFilter; lit.needsUpdate = true;
 
   // ---- shader
-  const base = uniform(1), lamp = uniform(1), warm = uniform(new Color(1, 0.4, 0.075)), wash = uniform(new Color(1, 0.7, 0.4)), throws = uniform(3.2), black = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); black.needsUpdate = true;
+  const base = uniform(1), lamp = uniform(1), warm = uniform(new Color(1, 0.5, 0.035)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(3.2), black = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); black.needsUpdate = true;
   const slots = [0, 1].map(() => ({ tex: texture(black) as N, at: uniform(new Vector4(0, 1, 0, 0)) }));
   const lookup = (i: N, f: N) => textureLoad(lit, ivec2(int(mod(i.add(n * 2 + 0.5), n)), int(f.add(0.5)))).r, S = info.scale;
   const material = () => {
@@ -113,27 +116,32 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const z0 = sqrt(max(dot(bump, bump).oneMinus(), 0.05)), N1 = normalize(N0.mul(z0).add(frame(q, bump, N0))).toVar();
     // travertine close by: the real thing, one and a half metres of it, laid on whichever face this is
     const an = abs(N0), lying = step(0.7, an.y), across = step(an.z, an.x).mul(lying.oneMinus()), t = mix(mix(vec2(wall.x, P.y), vec2(P.z, P.y), across), vec2(wall.x, P.z), lying).div(1.6).toVar(), tc = texture(travC, vec2(t.x, t.y.negate())).toVar(), tn = texture(travN, vec2(t.x, t.y.negate())).ra.mul(2).sub(1), fine = tc.rgb.div(vec3(0.7411, 0.601, 0.4146));
-    const big = texture(macro, wall.mul(vec2(0.017, 0.023))).toVar(), mid = texture(macro, wall.mul(vec2(0.11, 0.09))).toVar(), run = texture(macro, wall.mul(vec2(0.42, 0.035))).g, brick = max(M.x, kind.x).toVar();
+    const big = texture(macro, wall.mul(vec2(0.017, 0.023))).toVar(), mid = texture(macro, wall.mul(vec2(0.11, 0.09))).toVar(), run = texture(macro, wall.mul(vec2(0.31, 0.045))).g, brick = max(M.x, kind.x).toVar();
     // bricks: courses of six and a half centimetres, until they are too far to tell
     const by = vec2(mix(wall.x, P.z, across), P.y).div(vec2(0.28, 0.066)), row = floor(by.y), bx = by.x.add(mod(row, 2).mul(0.5)), fr = vec2(fract(bx), fract(by.y)), far = smoothstep(0.9, 0.25, fwidth(by.y)), gap = max(smoothstep(0.09, 0.02, min(fr.x, fr.x.oneMinus()).mul(4)), smoothstep(0.2, 0.06, min(fr.y, fr.y.oneMinus()))).mul(far), one = mix(0.5, hash(floor(bx).add(row.mul(57)).add(4000)), far);
-    let col: N = stone.mul(mix(vec3(1), fine.mul(mix(vec3(1), vec3(0.96, 1, 1.08), 0.6)), near.mul(0.85).add(0.15)));
-    col = col.mul(big.r.sub(0.5).mul(1.1).add(1)).mul(mid.r.sub(0.5).mul(0.42).add(1)).mul(mix(vec3(1.06, 1, 0.9), vec3(0.9, 0.95, 1), smoothstep(0.35, 0.65, big.b))).mul(smoothstep(0.55, 0.85, run.mul(0.7).add(big.g.mul(0.4))).mul(0.45).oneMinus());
+    let col: N = stone.mul(mix(vec3(1), fine.mul(mix(vec3(1), vec3(0.96, 1, 1.08), 0.6)), near.mul(0.5).add(0.15)));
+    // travertine is full of small holes that lie along its beds; without them it looks like silk
+    const pit = texture(macro, vec2(t.x.mul(1.9), t.y.mul(6.3))).b, clot = texture(macro, t.mul(vec2(0.9, 1.3))).g; col = col.mul(smoothstep(0.56, 0.72, pit.mul(0.75).add(clot.mul(0.25))).mul(near).mul(-0.42).add(1));
+    col = col.mul(big.r.sub(0.5).mul(1.1).add(1)).mul(mid.r.sub(0.5).mul(0.42).add(1)).mul(mix(vec3(1.06, 1, 0.9), vec3(0.9, 0.95, 1), smoothstep(0.35, 0.65, big.b))).mul(smoothstep(0.55, 0.85, run.mul(0.6).add(big.g.mul(0.4))).mul(smoothstep(-1.2, -0.3, P.z)).mul(0.16).oneMinus());
     // nine real bays of dirt, read from a scan of the real wall and laid on the same mouldings; the inner ring has only clouds
-    const real = texture(stains, vec2(wall.x.div(W).add(0.5).div(9).negate(), float(1).sub(wall.y.div(PLAN.top)))).rgb.mul(2.2); col = col.mul(mix(mix(vec3(1), real, 0.85), vec3(1), max(kind.y, smoothstep(-0.9, -2.2, P.z))));
-    const clay = mix(vec3(0.33, 0.185, 0.115), vec3(0.42, 0.27, 0.17), one).mul(mix(1, 0.72, gap)).mul(mid.r.mul(0.5).add(0.72)), lum = dot(stone, vec3(0.2126, 0.7152, 0.0722));
-    col = mix(col, clay.mul(mix(lum.div(0.19), lum.div(0.3), kind.x)).mul(big.r.mul(0.6).add(0.7)), brick.mul(0.9)); m.colorNode = vec4(clamp(col, 0.012, 0.8), 1);
-    const N2 = normalize(N1.add(frame(t, tn.mul(mix(0.75, 0.3, brick)), N0).mul(near)).add(vec3(0, sin(by.y.mul(6.2832)).mul(0.16).mul(brick).mul(far).mul(near), 0))).toVar();
+    const real = texture(stains, vec2(wall.x.div(W).add(0.5).div(9).negate(), float(1).sub(wall.y.div(PLAN.top)))).rgb.mul(2.2), broad = texture(stains, vec2(wall.x.div(W).add(0.5).div(9).negate(), float(1).sub(wall.y.div(PLAN.top)))).level(4).rgb.mul(2.2); col = col.mul(mix(mix(vec3(1), mix(real, broad, step(PLAN.floors[3], wall.y)), 0.85), vec3(1), max(kind.y, smoothstep(-0.9, -2.2, P.z))));
+    const clay = mix(vec3(0.34, 0.235, 0.15), vec3(0.45, 0.335, 0.22), one).mul(mix(1, 0.72, gap)).mul(mid.r.mul(0.5).add(0.72)), lum = dot(stone, vec3(0.2126, 0.7152, 0.0722)), lift = hash(floor(wall.y.div(1.35).add(mid.b.mul(0.5))).add(floor(wall.x.div(3.1)).mul(31)).add(700)), age = mix(0.72, 1.22, lift).mul(smoothstep(0.42, 0.72, texture(macro, wall.mul(vec2(0.19, 0.021))).r).mul(-0.42).add(1)).mul(texture(macro, wall.mul(vec2(0.9, 1.7))).g.sub(0.5).mul(0.55).add(1)), hole = vec2(wall.x.div(1.55).add(hash(floor(wall.y.div(1.35)).add(300)).mul(0.35)), wall.y.div(1.35)), which = hash(floor(hole.x).add(floor(hole.y).mul(83)).add(1200)), putlog = smoothstep(0.1, 0.065, max(abs(fract(hole.x).sub(which.mul(0.3).add(0.35)).mul(1.55)), abs(fract(hole.y).sub(0.5).mul(1.35)))).mul(step(0.55, which)).mul(0.6);
+    col = mix(col, clay.mul(age).mul(putlog.oneMinus()).mul(mix(lum.div(0.19), lum.div(0.3), kind.x)).mul(big.r.mul(0.6).add(0.7)), brick.mul(0.9)); m.colorNode = vec4(clamp(col, 0.012, 0.8), 1);
+    const N2 = normalize(N1.add(frame(t, tn.mul(mix(0.42, 0.25, brick)), N0).mul(near)).add(vec3(0, sin(by.y.mul(6.2832)).mul(0.16).mul(brick).mul(far).mul(near), 0))).toVar();
     const nx = N2.x.mul(T.z), nw = vec3(nx.mul(T.x).add(N2.z.mul(T.y)), N2.y, N2.z.mul(T.x).sub(nx.mul(T.y))); m.normalNode = normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz);
     // light was baked on the smooth stone; every lamp has one place, so its relief can be added back
     const fk = kind.w, L0 = select(fk.lessThan(0.5), vec3(...LAMPS[0]), select(fk.lessThan(1.5), vec3(...LAMPS[1]), select(fk.lessThan(2.5), vec3(...LAMPS[2]), vec3(...LAMPS[3]))));
     const relief = (at: N) => { const d = normalize(at.sub(P)), g = dot(N0, d), h = dot(N2, d); return mix(1, clamp(h.div(max(g, 0.14)), 0.12, 2.1), smoothstep(0, 0.22, g).mul(0.9)); };
     const la = texture(lightA, q).depth(lay), lb = texture(lightB, q).depth(lay), a2 = la.mul(la).toVar(), b2 = lb.mul(lb).toVar();
-    const lamps = a2.x.mul(S[0]).mul(out.x).mul(relief(L0)).add(a2.y.mul(S[1]).mul(out.y).mul(relief(L0.sub(vec3(W, 0, 0))))).add(a2.z.mul(S[2]).mul(out.z).mul(relief(L0.add(vec3(W, 0, 0))))).add(a2.w.mul(S[3]).mul(out.w)).add(b2.w.mul(S[7]).mul(under));
-    const day = normalize(vec3(0.25, 0.3, 1)), open = mix(1, clamp(dot(N2, day).div(max(dot(N0, day), 0.2)), 0.25, 1.9), smoothstep(0, 0.3, dot(N0, day)).mul(0.8)), city = b2.xyz.mul(vec3(S[4], S[5], S[6])).mul(open);
+    // a lamp on the floor of a corridor: more fall-off than five bounces of a baker leave. The same curve for every lamp, or two pieces that overlap would disagree on the same stone
+    const shy = (v: N) => v.mul(mix(clamp(pow(v.div(1.3), 0.45), 0.3, 1.25), 1, step(2.5, fk))), lamps = shy(a2.x.mul(S[0]).toVar()).mul(out.x).mul(relief(L0)).add(shy(a2.y.mul(S[1]).toVar()).mul(out.y).mul(relief(L0.sub(vec3(W, 0, 0))))).add(shy(a2.z.mul(S[2]).toVar()).mul(out.z).mul(relief(L0.add(vec3(W, 0, 0))))).add(a2.w.mul(S[3]).mul(out.w)).add(b2.w.mul(S[7]).mul(under));
+    const day = normalize(vec3(0.25, 0.3, 1)), open = mix(1, clamp(dot(N2, day).div(max(dot(N0, day), 0.2)), 0.25, 1.9), smoothstep(0, 0.3, dot(N0, day)).mul(0.8)), city = b2.xyz.mul(vec3(S[4], S[5], S[6])).mul(vec3(0.62, 0.72, 0.92)).mul(open);
     // the projector stands across the street, a little lower than the band it writes on
-    let beam: N = vec3(0); const from = normalize(vec3(0, -0.42, 1)), falls = clamp(dot(N2, from), 0, 1).mul(smoothstep(-0.5, -0.1, P.z)).mul(kind.y.oneMinus());
-    for (const { tex, at } of slots) { const w = (at as N), u = vec2(w.x.sub(wall.x).div(w.y).add(0.5), wall.y.sub(8.35).div(4.35)), inside = step(0.001, u.x).mul(step(u.x, 0.999)).mul(step(0.001, u.y)).mul(step(u.y, 0.999)); const smp = tex.sample(vec2(u.x, u.y)); beam = beam.add(smp.rgb.mul(smp.a).mul(inside).mul(w.z)); }
-    const spill = mix(vec3(warm), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(city.mul(base)).mul(Math.PI).add(beam.mul(falls).mul(Math.PI)); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
+    let beam: N = vec3(0); const reach = float(BEAM.out).sub(P.z), slope = wall.y.sub(BEAM.eye).div(reach), falls = clamp(dot(N2, normalize(vec3(0, -0.5, 1))), 0, 1).mul(smoothstep(-0.6, -0.2, P.z)).mul(kind.y.oneMinus());
+    for (const { tex, at } of slots) { const w = at as N, u = vec2(w.x.sub(wall.x).mul(BEAM.out).div(reach).div(w.y).add(0.5), slope.sub(BEAM.low).div(BEAM.high - BEAM.low)), inside = smoothstep(0, 0.01, u.x).mul(smoothstep(1, 0.99, u.x)).mul(step(0.001, u.y)).mul(step(u.y, 0.999)), smp = tex.sample(vec2(u.x, u.y)); beam = beam.add(smp.rgb.mul(smp.a).mul(inside).mul(w.z)); }
+    // dark crust would eat the letters: the light of the projector is strong enough to show the stone under it
+    m.emissiveNode = beam.mul(falls).mul(mix(col, vec3(0.3, 0.27, 0.22), 0.55));
+    const spill = mix(vec3(warm).mul(mix(vec3(1, 0.74, 0.5), vec3(1), smoothstep(0.05, 1.6, lamps))), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(city.mul(base)).mul(Math.PI); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
     return m;
   };
 
@@ -145,7 +153,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     return vec2(pos.mul(E.length / (Math.PI * 2)).add(sin(an.mul(2)).mul(E.wave[0])).add(sin(an.mul(4)).mul(E.wave[1])).add(sin(an.mul(6)).mul(E.wave[2])).div(W), d);
   });
   const G = info.ground, thrown = Fn(([w]: N[]) => {
-    const p = toWall(w).toVar(), i0 = round(p.x), v = clamp(p.y.sub(G.near).div(G.depth), 0.002, 0.998), sum = float(0).toVar();
+    const p = toWall(w).toVar(), i0 = round(p.x), low = step(PLAN.to + 0.5, p.x).add(step(p.x, 0.5)); p.y.addAssign(low.mul(PLAN.inset)); const v = clamp(p.y.sub(G.near).div(G.depth), 0.002, 0.998), sum = float(0).toVar();
     for (let k = -3; k <= 3; k++) { const i = i0.add(k), u = p.x.sub(i).div(G.bays).add(0.5), s = texture(fan, vec2(clamp(u, 0, 1), v)).level(0).r; sum.addAssign(s.mul(s).mul(lookup(i, float(0))).mul(step(0, u)).mul(step(u, 1))); }
     return sum.mul(G.scale).mul(smoothstep(0.99, 0.8, v));
   });
@@ -154,16 +162,30 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   // ---- travertine at its feet: six metres of worn slabs
   const apron = (() => {
     const out: number[] = [-9, -5, -2.4, 0, 1, 2.2, 3.6, 5, 6, 6.02], q = n * 4, pos = new Float32Array((q + 1) * out.length * 3), nor = new Float32Array(pos.length), idx: number[] = [];
-    for (let i = 0; i <= q; i++) { const e = E.at((i / q) * E.length); out.forEach((d, j) => { const k = (i * out.length + j) * 3; pos.set([e.x + e.nx * d, j === out.length - 1 ? -0.1 : 0.05, e.z + e.nz * d], k); nor.set([0, 1, 0], k); if (i < q && j < out.length - 1) { const a = i * out.length + j, b = a + out.length; idx.push(a, a + 1, b, b, a + 1, b + 1); } }); }
+    for (let i = 0; i <= q; i++) { const e = E.at((i / q) * E.length); out.forEach((d, j) => { const k = (i * out.length + j) * 3; pos.set([e.x + e.nx * d, j === out.length - 1 ? -0.1 : 0.05, e.z + e.nz * d], k); nor.set([0, 1, 0], k); if (i < q && j < out.length - 1) { const a = i * out.length + j, b = a + out.length; idx.push(a, b, a + 1, b, b + 1, a + 1); } }); }
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 3)); g.setIndex(idx);
-    const m: N = new StreetMaterial(); m.name = "apron"; m.metalness = 0; m.side = DoubleSide; const w = positionWorld as N, p = toWall(w.xz).toVar(), sx = p.x.mul(W), rowY = p.y.div(1.18), row = floor(rowY), bx = sx.div(1.9).add(fract(row.mul(0.37))), fr = vec2(fract(bx).mul(1.9), fract(rowY).mul(1.18)), joint = min(min(fr.x, float(1.9).sub(fr.x)), min(fr.y, float(1.18).sub(fr.y))), seed = hash(floor(bx).add(row.mul(91)).add(900));
+    const m: N = new StreetMaterial(); m.name = "apron"; m.metalness = 0; const w = positionWorld as N, p = toWall(w.xz).toVar(), sx = p.x.mul(W), rowY = p.y.div(1.18), row = floor(rowY), bx = sx.div(1.9).add(fract(row.mul(0.37))), fr = vec2(fract(bx).mul(1.9), fract(rowY).mul(1.18)), joint = min(min(fr.x, float(1.9).sub(fr.x)), min(fr.y, float(1.18).sub(fr.y))), seed = hash(floor(bx).add(row.mul(91)).add(900));
     const c = texture(travC, vec2(sx, p.y).div(1.6).add(seed.mul(3))), nn = texture(travN, vec2(sx, p.y).div(1.6).add(seed.mul(3))).ra.mul(2).sub(1), a = texture(macro, w.xz.mul(0.07)), b = texture(macro, w.xz.mul(0.45)), edge = smoothstep(0.035, 0.006, joint.add(b.r.sub(0.5).mul(0.03))), dirt = smoothstep(0.35, 0.8, a.r.mul(0.7).add(b.b.mul(0.35)));
     m.colorNode = vec4(c.rgb.mul(vec3(0.52, 0.56, 0.66)).mul(seed.mul(0.34).add(0.78)).mul(dirt.mul(-0.5).add(1)).mul(edge.mul(-0.7).add(1)), 1);
-    const damp = smoothstep(0.2, 0.7, (ctx.kit.wet as N).mul(1.3).sub(a.g.mul(0.5))); m.colorNode = vec4(m.colorNode.rgb.mul(mix(1, 0.55, damp)), 1); m.roughnessNode = mix(clamp(c.a.mul(-0.2).add(0.72).add(edge.mul(0.2)), 0.3, 1), float(0.16).add(b.r.mul(0.16)).add(edge.mul(0.3)), damp);
-    const nw = normalize(vec3(nn.x.mul(0.5).add(b.r.sub(0.5).mul(0.05)), 1, nn.y.mul(0.5).add(b.g.sub(0.5).mul(0.05)))); m.normalNode = normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz); m.lightMapNode = groundLight.add(vec3(0.115, 0.072, 0.046).mul(base).mul(smoothstep(-1, 4, p.y).mul(0.7).add(0.3)).mul(Math.PI)); m.openNode = smoothstep(-1.5, 5, p.y).mul(0.8).add(0.1);
+    const damp = smoothstep(0.05, 0.85, (ctx.kit.wet as N).mul(1.3).sub(a.g.mul(0.5))); m.colorNode = vec4(m.colorNode.rgb.mul(mix(1, 0.55, damp)), 1); m.roughnessNode = mix(clamp(c.a.mul(-0.2).add(0.72).add(edge.mul(0.2)), 0.3, 1), float(0.16).add(b.r.mul(0.16)).add(edge.mul(0.3)), damp);
+    const nw = normalize(vec3(nn.x.mul(0.5).add(b.r.sub(0.5).mul(0.05)), 1, nn.y.mul(0.5).add(b.g.sub(0.5).mul(0.05)))); m.normalNode = normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz); m.lightMapNode = groundLight.add(vec3(0.074, 0.056, 0.047).mul(base).mul(smoothstep(-1, 4, p.y).mul(0.7).add(0.3)).mul(Math.PI)); m.openNode = smoothstep(-1.5, 5, p.y).mul(0.8).add(0.1);
     const o = new Mesh(g, m); o.name = "apron"; o.receiveShadow = true; return o;
   })();
   root.add(apron);
+
+  // ---- iron gates in the arches of the ground storey: dark bars against the light, as they are
+  const gates = (() => {
+    const pos: number[] = [], rim: number[] = [], nor: number[] = [], idx: number[] = [], bar = (x0: number, x1: number, y0: number, y1: number, r: number) => { const up = x1 - x0 < y1 - y0; for (let s = 0; s < 4; s++) { const a = (s * Math.PI) / 2, b = a + Math.PI / 2, o = pos.length / 3, m = a + Math.PI / 4; for (const [t, e] of [[a, 0], [b, 0], [a, 1], [b, 1]]) { const c = Math.cos(t) * r, d = Math.sin(t) * r; pos.push(...(up ? [(x0 + x1) / 2, e ? y1 : y0, 0] : [e ? x1 : x0, (y0 + y1) / 2, 0])); rim.push(...(up ? [c, 0, d] : [0, c, d])); nor.push(...(up ? [Math.cos(m), 0, Math.sin(m)] : [0, Math.cos(m), Math.sin(m)])); } idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } };
+    for (let i = -14; i <= 14; i++) bar(i * 0.145, i * 0.145, 0.32, i % 7 ? 3.35 : 3.6, i % 7 ? 0.013 : 0.03); for (const y of [0.45, 1.5, 3.2]) bar(-2.08, 2.08, y, y, 0.022);
+    const on = puts.filter((p) => !p.inner && p.f === 0 && /^s1[abc]$/.test(p.piece)), g = new InstancedBufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("rim", new BufferAttribute(new Float32Array(rim), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); g.instanceCount = on.length;
+    const at = new Float32Array(on.length * 4), id = new Float32Array(on.length); on.forEach((p, i) => { const b = bays[wrap(p.bay)]; at.set([b.x - b.nx * 1.95, b.z - b.nz * 1.95, b.nx, b.nz], i * 4); id[i] = wrap(p.bay); }); g.setAttribute("stand", new InstancedBufferAttribute(at, 4)); g.setAttribute("bay", new InstancedBufferAttribute(id, 1));
+    const m: N = new MeshStandardNodeMaterial(); m.name = "iron"; m.side = DoubleSide; m.metalness = 0; m.roughness = 0.6; const s = attribute("stand", "vec4") as N, q = positionGeometry as N, k = normalGeometry as N, turn = (v: N) => vec3(v.x.mul(s.w).add(v.z.mul(s.z)), v.y, v.z.mul(s.w).sub(v.x.mul(s.z)));
+    // never thinner than a pixel: a bar that comes and goes is worse than a fat one
+    const foot = turn(q).add(vec3(s.x, 0, s.y)), stout = clamp(length(foot.sub(cameraPosition)).mul(0.045), 1, 2.2); m.positionNode = foot.add(turn(attribute("rim", "vec3") as N).mul(stout)); const nw = varying(turn(k)), back = varying(clamp(k.z.negate(), 0, 1)); m.normalNode = normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz); m.colorNode = vec3(0.045, 0.042, 0.04);
+    m.lightMapNode = vec3(warm).mul(varying(lookup(attribute("bay", "float") as N, float(0)))).mul(lamp).mul(back.mul(1.6).add(0.05)).add(vec3(0.05, 0.05, 0.06).mul(base)).mul(Math.PI);
+    const o = new Mesh(g, m); o.name = "gates"; o.frustumCulled = false; return o;
+  })();
+  root.add(gates);
 
   const stoneMat = material(), M4 = new Matrix4(), bytes = new Uint8Array(packed);
   for (const [name, q] of Object.entries(info.pieces)) {
@@ -188,7 +210,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     projector: { set(slot, tex, bay, width, value) { slots[slot].tex.value = tex ?? black; (slots[slot].at.value as Vector4).set(wrap(bay) * W, width * W, value, 0); }, value(slot, value) { (slots[slot].at.value as Vector4).z = value; } },
     update() {
       for (let i = 0; i < levels.length; i++) if (levels[i] !== was[i]) { was.set(levels); lit.needsUpdate = true; break; }
-      const cam = ctx.camera as any; cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); eye.setFromMatrixPosition(cam.matrixWorld);
+      const cam = ctx.camera as any; cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth); eye.setFromMatrixPosition(cam.matrixWorld); gates.visible = Math.hypot(eye.x / (PLAN.a + 55), eye.z / (PLAN.b + 55)) < 1;
       for (const p of pieces.values()) for (const d of p.draws) (d.mesh.geometry as InstancedBufferGeometry).instanceCount = 0; stats.tris = stats.draws = stats.bays = 0;
       for (let i = 0; i < C; i++) {
         const s = spheres[i], p = puts[i]; if (!frustum.intersectsSphere(s)) continue; const b = bays[wrap(p.bay)], dx = eye.x - b.x, dz = eye.z - b.z, facing = dx * b.nx + dz * b.nz, dist = Math.max(0, eye.distanceTo(s.center) - s.radius);
@@ -199,7 +221,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
       }
       for (const p of pieces.values()) for (const d of p.draws) { const g = d.mesh.geometry as InstancedBufferGeometry; d.mesh.visible = g.instanceCount > 0; if (g.instanceCount) { d.ids.needsUpdate = true; stats.draws++; } }
     },
-    dispose() { root.removeFromParent(); for (const p of pieces.values()) p.draws.forEach((d) => d.mesh.geometry.dispose()); apron.geometry.dispose(); (apron.material as any).dispose(); stoneMat.dispose(); [stoneC, stoneN, stains, lightA, lightB, fan, places, lit, black].forEach((t) => t.dispose()); },
+    dispose() { root.removeFromParent(); for (const p of pieces.values()) p.draws.forEach((d) => d.mesh.geometry.dispose()); apron.geometry.dispose(); gates.geometry.dispose(); (gates.material as any).dispose(); (apron.material as any).dispose(); stoneMat.dispose(); [stoneC, stoneN, stains, lightA, lightB, fan, places, lit, black].forEach((t) => t.dispose()); },
   };
   api.update(0); return api;
 }
