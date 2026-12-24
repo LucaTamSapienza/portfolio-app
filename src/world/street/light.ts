@@ -1,0 +1,53 @@
+// How a street is lit: the light that Cycles left on it, the sky it reflects, the sun of the engine on top.
+import { DataTexture, HalfFloatType, LightingNode, LinearFilter, MeshSSSNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, type Texture } from "three/webgpu";
+import * as TSL from "three/tsl";
+import { BLACK, knob, slot } from "../../core/family.ts";
+import { LUMA } from "./surface.ts";
+
+const { If, attribute, asin, atan, cameraViewMatrix, clamp, dot, float, int, ivec2, mix, normalView, positionViewDirection, property, round, roughness, texture, textureLoad, varying, vec2, vec3 } = TSL as any;
+type N = any;
+
+/** What a finished place gives to its materials. */
+export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean }
+
+const NIGHT = new DataTexture(new Uint16Array([0, 0, 0, 0x3c00]), 1, 1, RGBAFormat, HalfFloatType); NIGHT.magFilter = NIGHT.minFilter = LinearFilter; NIGHT.needsUpdate = true;
+const NOBODY = BLACK.clone(); NOBODY.magFilter = NOBODY.minFilter = NearestFilter; NOBODY.generateMipmaps = false; NOBODY.needsUpdate = true;
+const light = (l: any) => l.light as Light | undefined;
+const lightmap = slot((l) => light(l)?.lightmap, NIGHT), pieces = slot((l) => light(l)?.pieces, NOBODY), dome = slot((l) => light(l)?.dome, NIGHT), skyE = knob(1, (l) => light(l)?.sky);
+/** Where the light of this vertex is: a point of the lightmap, or [number of the piece, -1], or [-1, -1] for the open sky. */
+export const spot = varying(attribute("spot", "vec2")) as N;
+export const number = int(round(spot.x)) as N;
+/** One of the eight texels of the piece this pixel belongs to. */
+export const texel = (k: N) => textureLoad(pieces, ivec2(number.mod(256).mul(8).add(k), number.div(256))).rgb as N;
+export const isPiece = spot.y.lessThan(-0.5).and(spot.x.greaterThan(-0.5)) as N;
+
+/** 0 to 1: how much sky this point sees, and the light that was baked here. Whoever writes the colour writes these too. */
+export const open = property("float", "StreetOpen") as N, soft = property("vec3", "StreetSoft") as N;
+/** Reads the baked light for a surface that looks along `n` (in the space of the eye). */
+export const settle = (n: N) => {
+  const e = vec3(skyE).toVar();
+  If(spot.y.greaterThan(-0.5), () => { e.assign(texture(lightmap, spot).level(0).rgb); }).ElseIf(spot.x.greaterThan(-0.5), () => {
+    const w = n.transformDirection(cameraViewMatrix).toVar(), q = w.mul(w), side = (v: N, k: number) => texel(v.greaterThan(0).select(int(k), int(k + 1))); e.assign(side(w.x, 0).mul(q.x).add(side(w.y, 2).mul(q.y)).add(side(w.z, 4).mul(q.z)));
+  });
+  // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still
+  const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))));
+};
+
+const across = (d: N) => vec2(atan(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(-0.9999, 0.9999)).div(Math.PI)));
+/** Reflections of the sky, dimmed where the baked light says the sky is hidden. */
+class SkyReflection extends LightingNode {
+  constructor(readonly seen: N) { super(); }
+  setup(b: any): any {
+    const r = roughness as N, ray = r.pow(4).mix(positionViewDirection.negate().reflect(normalView), normalView).normalize().transformDirection(cameraViewMatrix), up = vec3(ray.x, ray.y.max(0.004), ray.z).normalize();
+    // rough things see a blurred sky: every step down the ladder of smaller pictures doubles the blur
+    b.context.radiance.addAssign(texture(dome, across(up)).level(r.mul(r.mul(-0.7).add(1.7)).mul(7)).rgb.mul(this.seen)); return undefined;
+  }
+}
+export class StreetMaterial extends MeshStandardNodeMaterial {
+  openNode: N = open;
+  setupEnvironment(): any { return new SkyReflection(this.openNode); }
+}
+export class LeafMaterial extends MeshSSSNodeMaterial {
+  openNode: N = open;
+  setupEnvironment(): any { return new SkyReflection(this.openNode); }
+}

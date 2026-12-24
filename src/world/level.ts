@@ -1,5 +1,5 @@
 // A finished place: the merged street, the pieces that repeat, their light, and what the grey boxes no longer need to draw.
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, UnsignedInt5999Type, Vector4, type Texture } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, RepeatWrapping, UnsignedInt5999Type, Vector4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -60,6 +60,22 @@ function e5(r: number, g: number, b: number) {
   return ((e << 27) | (Math.round(b / d) << 18) | (Math.round(g / d) << 9) | Math.round(r / d)) >>> 0;
 }
 
+/** Every wall, floor and pot carries the same things in the same order, or the graphics card would want a shader for each arrangement.
+ *  `spot` says where the light of a vertex is: see street/light.ts. */
+function assemble(pos: Float32Array, nor: Int8Array, uvs: Float32Array, spot: Float32Array, col: Uint8Array, msk: Uint8Array, idx: Uint32Array) {
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 4, true)); g.setAttribute("uv", new BufferAttribute(uvs, 2)); g.setAttribute("spot", new BufferAttribute(spot, 2)); g.setAttribute("color", new BufferAttribute(col, 4, true)); g.setAttribute("_mask", new BufferAttribute(msk, 4, true)); g.setIndex(new BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
+}
+/** A piece of the merged street, unpacked where it stands. */
+function settle(m: Mesh) {
+  const a = m.geometry.attributes, n = a.position.count, e = m.matrixWorld.elements, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), spot = new Float32Array(n * 2).fill(-1), col = new Uint8Array(n * 4), msk = new Uint8Array(n * 4), idx = Uint32Array.from(m.geometry.index!.array);
+  for (let i = 0; i < n; i++) {
+    const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); pos[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+    nor[i * 4] = a.normal.getX(i) * 127; nor[i * 4 + 1] = a.normal.getY(i) * 127; nor[i * 4 + 2] = a.normal.getZ(i) * 127; uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
+    for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
+  }
+  m.geometry.dispose(); return assemble(pos, nor, uvs, spot, col, msk, idx);
+}
+
 export async function loadLevel(name: string, ctx: LevelContext): Promise<Level> {
   const dir = `${ctx.base ?? "/assets/"}levels/${name}/`, get = (f: string, type: "json" | "arraybuffer") => new FileLoader().setResponseType(type as "json").loadAsync(dir + f) as Promise<any>;
   const info = (await get("level.json", "json")) as LevelInfo, gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -67,7 +83,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     gltf.loadAsync(dir + "still.glb"), gltf.loadAsync(dir + "parts.glb"), get("instances.bin", "arraybuffer") as Promise<ArrayBuffer>, get("probes.bin", "arraybuffer") as Promise<ArrayBuffer>,
     ctx.ktx2.loadAsync(dir + "light.ktx2"), info.road ? ctx.ktx2.loadAsync(dir + "road.ktx2") : null, info.road ? ctx.ktx2.loadAsync(dir + "marks.ktx2") : null, ctx.ktx2.loadAsync(`${ctx.base ?? "/assets/"}tex/${info.sky.file}`),
   ]);
-  lightmap.minFilter = lightmap.magFilter = LinearFilter; lightmap.generateMipmaps = false; lightmap.anisotropy = 1; sky.mapping = EquirectangularReflectionMapping; for (const t of [road, marks]) if (t) t.anisotropy = 8;
+  lightmap.minFilter = lightmap.magFilter = LinearFilter; lightmap.generateMipmaps = false; lightmap.anisotropy = 1; sky.mapping = EquirectangularReflectionMapping; sky.wrapS = RepeatWrapping; for (const t of [road, marks]) if (t) t.anisotropy = 8;
   const root = new Group(); root.name = `level:${name}`; const probes = new Probes(info.probes, new Uint32Array(grid));
 
   // colours of light and paint of every piece, eight texels each
@@ -80,12 +96,13 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = e5(r, g, b);
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 
-  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, night: !!info.night }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
+  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));
-  const made = new Map<string, any>(), use = (n: string, piece: boolean, lit = true) => { const k = `${n}/${piece}/${lit}`; let m = made.get(k); if (!m) made.set(k, (m = ctx.kit.build(n, { ...light, lightmap: lit ? lightmap : null }, { piece, road: sheet }))); return m; };
-  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m), o = new Mesh(m.geometry, use(n, false, !!m.geometry.attributes.uv1)); o.name = m.name; m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.receiveShadow = true; o.castShadow = !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(o.name); o.layers.enable(STATIC); root.add(o); }
+  const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet))); return m; };
+  const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
+  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(m.name)); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
@@ -104,7 +121,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const small: Mesh[] = [];
   for (const [key, list] of cells) {
     let nv = 0, ni = 0; for (const { src, ids } of list) { nv += src.geometry.attributes.position.count * ids.length; ni += src.geometry.index!.count * ids.length; }
-    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uvs = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), msk = new Uint8Array(nv * 4), iid = new Float32Array(nv), idx = new Uint32Array(ni); let v = 0, k = 0;
+    const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uvs = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), msk = new Uint8Array(nv * 4), at = new Float32Array(nv * 2), idx = new Uint32Array(ni); let v = 0, k = 0;
     for (const { src, ids } of list) {
       const a = src.geometry.attributes, n = a.position.count, I = src.geometry.index!.array, m = src.matrixWorld.elements, P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2), C = new Uint8Array(n * 4), K = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {      // parts are stored without rotation: only the scale and offset of the quantizer
@@ -115,13 +132,12 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         const o = id * W, x = floats[o], y = floats[o + 1], z = floats[o + 2], c = Math.cos(floats[o + 3]), s = Math.sin(floats[o + 3]), sx = floats[o + 4], sy = floats[o + 5], sz = floats[o + 6];
         for (let i = 0; i < n; i++) {
           const px = P[i * 3] * sx, pz = P[i * 3 + 2] * sz, w = v + i; pos[w * 3] = x + px * c + pz * s; pos[w * 3 + 1] = y + P[i * 3 + 1] * sy; pos[w * 3 + 2] = z - px * s + pz * c;
-          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; iid[w] = id;
+          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; at[w * 2 + 1] = -1;
         }
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
     }
-    const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 4, true)); g.setAttribute("uv", new BufferAttribute(uvs, 2)); g.setAttribute("color", new BufferAttribute(col, 4, true)); g.setAttribute("_mask", new BufferAttribute(msk, 4, true)); g.setAttribute("iid", new BufferAttribute(iid, 1)); g.setIndex(new BufferAttribute(idx, 1));
-    const mat = list[0].mat, o = new Mesh(g, use(mat, true)); o.name = `pieces:${key}`; o.castShadow = !key.startsWith("far"); o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); g.computeBoundingSphere(); if (!key.startsWith("far")) small.push(o);
+    const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o);
   }
   P.forEach((m) => m.geometry.dispose());
   return { root, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld) {

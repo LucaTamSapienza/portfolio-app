@@ -1,0 +1,84 @@
+// Everything that lies: asphalt, pavements, cobbles, earth, slabs, still water. One shader, and the rain falls on all of it.
+import { Vector2, Vector3 } from "three/webgpu";
+import * as TSL from "three/tsl";
+import { DoubleSide } from "three/webgpu";
+import { BLACK, GREY, knob, slot } from "../../core/family.ts";
+import { rings, type Mirror } from "../mirror.ts";
+import { StreetMaterial, open, settle, soft } from "./light.ts";
+import { mineral } from "./mineral.ts";
+import { bump, lay, type Macro } from "./surface.ts";
+import { tileOf } from "./wall.ts";
+
+const { Break, Fn, If, Loop, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, max, mix, mod, normalViewGeometry, normalWorldGeometry, normalize, positionView, positionWorld, property, round, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+type N = any;
+/** Which part of the shader a floor uses. */
+export const ASPHALT = 0, SIDEWALK = 1, SOIL = 2, PAVING = 3, COBBLES = 4, BASIN = 5;
+
+export interface GroundKit { macro: Macro; wet: N; rain: N; contact: N | null; mirror: Mirror | null }
+
+export function groundGraph(kit: GroundKit): () => StreetMaterial {
+  const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild);
+  const sheet = slot((l) => l.road?.map, GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
+  const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, age = varying(tint.a) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
+  const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N;
+
+  const colour = Fn(() => {
+    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0));
+    If(kind.lessThan(ASPHALT + 0.5), () => {
+      const d = lay(base, g, macro), far = macro(g.mul(0.021)), tone = float(0.5).toVar(), crack = float(0).toVar(), white = float(0).toVar();
+      If(paved.greaterThan(0.5), () => {
+        const row = round(mask.x.mul(255)), strip = round(mask.y.mul(255)), width = mask.z.mul(20).max(1), known = step(0.01, mask.z), c = mod(row, cells.x), r = floor(row.div(cells.x)), H = cells.y.mul(224);
+        const q = vec2(c.add(clamp(p.y.div(24).sub(strip), 0.0006, 0.9994)).div(cells.x), r.mul(224).add(4).add(clamp(p.x.div(width).add(0.5), 0.004, 0.996).mul(216)).div(H)), s = texture(marks, q).ra; tone.assign(mix(0.5, texture(sheet, q).r, known)); crack.assign(s.x.mul(known)); white.assign(s.y.mul(known));
+      });
+      const k = smoothstep(0.88, 0.96, crack.add(d.h.sub(0.5).mul(-0.07))).toVar(), t = tone.sub(0.5), chalk = smoothstep(0.42, 0.62, white.add(d.h.sub(0.5).mul(0.55)).add(macro(g.mul(0.9)).r.sub(0.5).mul(0.5))).mul(smoothstep(0.15, 0.4, white)).mul(0.86).toVar();
+      // sun and dust bleach the old asphalt towards a warm grey, new patches stay blue-black
+      const bare = d.col.mul(0.98).mul(t.mul(2.6).add(1).clamp(0.3, 1.32)).mul(mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.35).add(1)); col.assign(mix(bare, vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1)));
+      rough.assign(clamp(d.rough.sub(t.mul(0.35)).add(k.mul(0.1)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, 0.5)); low.assign(clamp(far.r.mul(0.75).add(tone.oneMinus().mul(0.45)).add(k.mul(0.15)), 0, 1));
+    }).ElseIf(kind.lessThan(SIDEWALK + 0.5), () => {
+      const d = lay(base, g, macro), a = macro(g.mul(0.05)), b = macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
+      col.assign(d.col.mul(gain).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8))));
+      // the mirror lies on the road, eleven centimetres lower: against the walls it would show a slip of light
+      rough.assign(clamp(d.rough.add(0.1), 0.4, 1)); normal.assign(bump(d.n, g, 0.9)); low.assign(a.r); still.assign(smoothstep(0.95, 0.7, mask.y));
+    }).ElseIf(kind.lessThan(SOIL + 0.5), () => {
+      // gravel and trodden earth; where it is wild, dry grass over it, greener here and there
+      const a = macro(g.mul(0.037)), b = macro(g.mul(0.21)), d = lay(base, g, macro), e = lay(other, g.mul(mix(float(1.7), float(1), wild)), macro), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)));
+      const dry = smoothstep(0.38, 0.62, macro(g.mul(0.013)).g.mul(0.75).add(b.g.mul(0.25))).mul(wild); col.assign(mix(d.col.mul(mix(float(0.9), float(0.6), wild)), e.col.mul(mix(vec3(0.85), vec3(0.5, 0.58, 0.34), wild)), k).mul(b.b.mul(0.25).add(0.8)).mul(mix(vec3(1), vec3(1.42, 1.06, 0.72), dry)).mul(macro(g.mul(0.09)).b.mul(0.5).add(0.72)));
+      rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r);
+    }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
+      const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9));
+    }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
+      // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
+      const k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
+      // where the plane of the street runs, seen from the pixel: metres of uv per metre of world
+      const dx = dFdx(p).toVar(), dy = dFdy(p).toVar(), wx = dFdx(w.xz), wy = dFdy(w.xz), det = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), inv = float(1).div(det.abs().max(1e-9).mul(det.sign())), v = w.sub(cameraPosition).normalize(), across = v.xz.div(max(v.y.negate(), 0.12));
+      const run = dx.mul(across.x.mul(wy.y).sub(across.y.mul(wy.x))).add(dy.mul(across.y.mul(wx.x).sub(across.x.mul(wx.y)))).mul(inv).mul(0.017).mul(near).toVar(), gx = dx.mul(k).toVar(), gy = dy.mul(k).toVar();
+      const q = p.toVar(), depth = float(0).toVar(), h = float(1).toVar(), was = float(1).toVar(), steps = 10;
+      Loop(steps, () => { h.assign(texture(base.c, q.mul(k)).grad(gx, gy).a); If(depth.greaterThanEqual(h.oneMinus()), () => { Break(); }); was.assign(h); depth.addAssign(1 / steps); q.addAssign(run.mul(1 / steps)); });
+      const over = depth.sub(h.oneMinus()), under = was.oneMinus().sub(depth.sub(1 / steps)), hit = q.sub(run.mul(clamp(over.div(over.add(under).max(1e-4)), 0, 1).div(steps))).toVar();
+      const t = texture(base.c, hit.mul(k)).grad(gx, gy).toVar(), nn = texture(base.n, hit.mul(k)).grad(gx, gy).ra.mul(2).sub(1), a = macro(w.xz.mul(0.033)).toVar(), b = macro(w.xz.mul(0.19)).toVar(), stone = smoothstep(0.28, 0.6, t.a).toVar();
+      // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
+      const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
+      const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
+      col.assign(mix(mix(t.rgb.mul(1.24).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss));
+      // seen from far the joints melt into the colour, and so does their bump
+      rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn, hit, smoothstep(14, 60, dist).mul(-0.45).add(1))); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
+    }).Else(() => {
+      // a shallow basin with nobody in it: still, a little green, ruffled where the air touches it
+      const a = macro(g.mul(0.21).add(vec2(time.mul(0.011), time.mul(0.007)))), b = macro(g.mul(0.57).sub(vec2(time.mul(0.017), time.mul(-0.012))));
+      col.assign(vec3(0.02, 0.032, 0.028)); rough.assign(0.04); normal.assign(bump(a.rg.add(b.gr).sub(1).mul(0.09), g, 1)); flat.assign(0); low.assign(-9);
+    });
+    // rain on a porous floor: darker, then shiny, then a film of water. `low` is 1 in the hollows
+    const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.16).sub(kit.wet.mul(0.74)))).mul(flat).toVar();
+    col.mulAssign(mix(1, 0.42, damp).mul(mix(1, 0.6, pool))); rough.assign(mix(mix(rough, rough.mul(0.35).add(0.08), damp), 0.035, pool)); normal.assign(normalize(mix(normal, normalViewGeometry, pool.mul(0.97)))); settle(normal);
+    if (!mirror) open.assign(max(open, pool.mul(0.6))); // still water at a low angle looks down the street, where the sky is open
+    else {
+      // a mirror where the water stands, a long smear where it only wets
+      const v = normalize(cameraPosition.sub(w)), f = float(0.03).add(float(0.97).mul(clamp(v.y, 0, 1).oneMinus().pow(5))), film = pool.add(damp.mul(0.3)).clamp(0, 1).mul(flat).toVar();
+      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool), mix(0.62, 0.05, pool)).mul(f).mul(film).mul(still)); });
+    }
+    return vec4(col, 1);
+  });
+  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: null, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact };
+  return () => { const m = new StreetMaterial(); Object.assign(m, nodes, { shadowSide: DoubleSide, vertexColors: false, metalness: 0 }); m.userData.wet = !!mirror; return m; };
+}
+const CELLS = new Vector2();
