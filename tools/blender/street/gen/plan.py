@@ -28,7 +28,7 @@ class Road:
 
 class Plan:
     def __init__(s, name):
-        s.d = json.loads((ROOT / f"src/world/layouts/{name}.json").read_text()); s.name = name; s.roads = {r["id"]: Road(r) for r in s.d["roads"]}
+        s.d = json.loads((ROOT / f"src/world/layouts/{name}.json").read_text()); s.name = name; s.roads = {r["id"]: Road(r) for r in s.d["roads"]}; s.lines = {r["id"]: r.get("lines") for r in s.d["roads"]}
         h = s.d["height"]; s.h = np.array(h["data"], float).reshape(h["nz"], h["nx"]); s.h0 = h; s.sky = s.d["sky"]
         s.areas = {}
         for a in s.d["areas"]: s.areas.setdefault(a["surface"], []).append(Polygon(a["outer"], a["holes"]).buffer(0))

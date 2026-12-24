@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import borgata, walls, parts as K, green
+from . import borgata, far, walls, parts as K, green
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -43,8 +43,8 @@ class Scene:
             if not s.near(np.mean(b["poly"], 0), 12): continue
             if b["style"] in ("borgata", "school"): borgata.house(s, b)
         for i, w in enumerate(s.plan.d["walls"]):
-            if w["style"] == "garden": walls.garden(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); return s
+            if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
+        s.cables(); s.G.wild(); s.litter(); far.build(s); return s
     def cables(s):
         rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
         def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)
@@ -62,7 +62,7 @@ def main():
     reg = json.loads((ROOT / "src/world/materials.json").read_text()); arrays, meshes = {}, []
     def store(key, kind, chunk, mat, D, lm):
         P, N, F, uv, tint, mask, L, ch = D; g = {"P": P.astype("f4"), "N": N.astype("f4"), "F": F.astype("u4"), "uv": uv.astype("f4"), "tint": (np.clip(tint, 0, 1) * 255 + .5).astype("u1"), "mask": (np.clip(mask, 0, 1) * 255 + .5).astype("u1")}
-        if lm: g["lm"] = S.bag.atlas.uv(ch, L).astype("f4")
+        if lm: g["lm"] = S.bag.atlas.uv(ch, L).astype("f4"); g["lb"] = S.bag.atlas.uv(ch, L, True).astype("f4")
         for k, v in g.items(): arrays[f"{key}/{k}"] = v
         meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F)})
     for i, ((c, m), D) in enumerate(S.bag.merged()): store(f"m{i}", "still", c, m, D, bool((D[7] >= 0).all()))
@@ -73,9 +73,9 @@ def main():
     np.savez(out / "scene.npz", **arrays); rows = S.g.rows
     if rows:
         from PIL import Image
-        ims = painting(S.plan, rows, res=(1024, 216)); cols = 4 if len(rows) > 12 else 2; R = -(-len(ims) // cols); sheet = np.zeros((R * 224, cols * 1024, 4), "u1")
-        for k, (T, C) in enumerate(ims): r, c = divmod(k, cols); q = np.pad(np.dstack([T, T, T, C]), ((4, 4), (0, 0), (0, 0)), mode="edge"); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = (q * 255 + .5).astype("u1")
-        Image.fromarray(sheet).save(out / "road.png")
+        ims = painting(S.plan, rows, res=(1024, 216)); cols = 4 if len(rows) > 12 else 2; R = -(-len(ims) // cols); sheet = np.zeros((R * 224, cols * 1024, 3), "u1"); sheet[..., 0] = 128
+        for k, (T, C, M) in enumerate(ims): r, c = divmod(k, cols); q = np.pad(np.dstack([T, C, M]), ((4, 4), (0, 0), (0, 0)), mode="edge"); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = (q * 255 + .5).astype("u1")
+        Image.fromarray(sheet[..., 0]).resize((cols * 512, R * 112), Image.BOX).convert("RGB").save(out / "road.png"); Image.fromarray(sheet[..., [1, 1, 1, 2]]).save(out / "marks.png")
     tri = sum(m["tris"] for m in meshes if m["kind"] == "still"); per = {}; [per.__setitem__(m["chunk"], per.get(m["chunk"], 0) + m["tris"]) for m in meshes if m["kind"] == "part"]; it = sum(per[n] * len(v["yaw"]) for n, v in inst.items())
     meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "clip": clip, "sky": S.plan.sky}
     (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:8])

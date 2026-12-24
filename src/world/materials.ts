@@ -7,8 +7,8 @@ import register from "./materials.json";
 
 // node types do not survive generic helpers like these: the shader compiler is the one that checks them
 const {
-  attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, floor, fract, int, inverseSqrt, ivec2, max, mix, mod, normalView, normalWorld, normalize, positionView, positionWorld,
-  round, sin, smoothstep, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4,
+  Break, If, Loop, abs, attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, floor, fract, int, inverseSqrt, ivec2, max, min, mix, mod, normalView, normalWorld, normalize, positionView, positionWorld,
+  round, sin, smoothstep, step, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 
 type N = any;
@@ -37,7 +37,7 @@ class LeafMaterial extends MeshSSSNodeMaterial {
 }
 
 export interface Light { lightmap: Texture | null; pieces: Texture | null; sky: number }
-export interface RoadSheet { map: Texture; cols: number; rows: number }
+export interface RoadSheet { /** Tone of the asphalt. */ map: Texture; /** Distance to the nearest crack, and white paint. */ marks: Texture; cols: number; rows: number }
 
 export class StreetKit {
   /** 0 dry, 0.5 wet in patches, 1 puddles. */
@@ -102,15 +102,32 @@ export class StreetKit {
     const paint = varying(tint.rgb.pow(2.2)), age = varying(tint.a); m.vertexColors = false;
     this.lit(m, light, !!o.piece);
     if (name === "asphalt") {
-      const g = w.xz, d = this.surface("asphalt", g), far = this.macro(g.mul(0.021)); let tone: N = float(0.5), crack: N = float(0);
+      const g = w.xz, d = this.surface("asphalt", g), far = this.macro(g.mul(0.021)); let tone: N = float(0.5), crack: N = float(0), white: N = float(0);
       if (o.road) {
         const row = round(mask.x.mul(255)), strip = round(mask.y.mul(255)), width = mask.z.mul(20), c = mod(row, o.road.cols), r = floor(row.div(o.road.cols)), H = o.road.rows * 224;
-        const q = vec2(c.add(clamp(p.y.div(24).sub(strip), 0.0006, 0.9994)).div(o.road.cols), r.mul(224).add(4).add(clamp(p.x.div(width).add(0.5), 0.004, 0.996).mul(216)).div(H)), s = texture(o.road.map, q).toVar(); tone = s.r; crack = s.a;
+        const q = vec2(c.add(clamp(p.y.div(24).sub(strip), 0.0006, 0.9994)).div(o.road.cols), r.mul(224).add(4).add(clamp(p.x.div(width).add(0.5), 0.004, 0.996).mul(216)).div(H)), s = texture(o.road.marks, q).ra.toVar(); tone = texture(o.road.map, q).r; crack = s.x; white = s.y;
       }
-      const k = smoothstep(0.3, 0.72, crack.add(d.h.sub(0.5).mul(-0.5)).add(far.b.sub(0.5).mul(0.12))).toVar(), t = tone.sub(0.5);
+      const k = smoothstep(0.88, 0.96, crack.add(d.h.sub(0.5).mul(-0.07))).toVar(), t = tone.sub(0.5), chalk = smoothstep(0.42, 0.62, white.add(d.h.sub(0.5).mul(0.55)).add(this.macro(g.mul(0.9)).r.sub(0.5).mul(0.5))).mul(smoothstep(0.15, 0.4, white)).mul(0.86).toVar();
       // sun and dust bleach the old asphalt towards a warm grey, new patches stay blue-black
-      const col = d.col.mul(1.22).mul(t.mul(3.1).add(1).max(0.25)).mul(mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.35).add(1)).mul(k.mul(-0.72).add(1));
+      const bare = d.col.mul(1.22).mul(t.mul(3.1).add(1).max(0.25)).mul(mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.35).add(1)), col = mix(bare, vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1));
       this.soak(m, col, clamp(d.rough.sub(t.mul(0.35)).add(k.mul(0.1)), 0.35, 1), this.bump(d.n.mul(k.oneMinus()), vec2(g.x, g.y.negate()).mul(vec2(1, -1)), 0.8), clamp(far.r.mul(0.75).add(tone.oneMinus().mul(0.45)).add(k.mul(0.15)), 0, 1), flatUp);
+    } else if (name === "sampietrini") {
+      // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
+      const S = SETS.sampietrini, c = this.ready.get("sampietrini_c")!, n = this.ready.get("sampietrini_n")!, k = vec2(1 / S.size, -1 / S.size), dist = positionView.length(), near = smoothstep(16, 7, dist);
+      // where the plane of the street runs, seen from the pixel: metres of uv per metre of world
+      const dx = dFdx(p).toVar(), dy = dFdy(p).toVar(), wx = dFdx(w.xz), wy = dFdy(w.xz), det = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), inv = float(1).div(det.abs().max(1e-9).mul(det.sign())), v = w.sub(cameraPosition).normalize(), ground = v.xz.div(max(v.y.negate(), 0.12));
+      const run = dx.mul(ground.x.mul(wy.y).sub(ground.y.mul(wy.x))).add(dy.mul(ground.y.mul(wx.x).sub(ground.x.mul(wx.y)))).mul(inv).mul(0.017).mul(near).toVar(), gx = dx.mul(k).toVar(), gy = dy.mul(k).toVar();
+      const q = p.toVar(), depth = float(0).toVar(), h = float(1).toVar(), was = float(1).toVar(), steps = 10;
+      Loop(steps, () => { h.assign(texture(c, q.mul(k)).grad(gx, gy).a); If(depth.greaterThanEqual(h.oneMinus()), () => { Break(); }); was.assign(h); depth.addAssign(1 / steps); q.addAssign(run.mul(1 / steps)); });
+      const over = depth.sub(h.oneMinus()), under = was.oneMinus().sub(depth.sub(1 / steps)), hit = q.sub(run.mul(clamp(over.div(over.add(under).max(1e-4)), 0, 1).div(steps))).toVar();
+      const t = texture(c, hit.mul(k)).grad(gx, gy).toVar(), nn = texture(n, hit.mul(k)).grad(gx, gy).ra.mul(2).sub(1), a = this.macro(w.xz.mul(0.033)).toVar(), b = this.macro(w.xz.mul(0.19)).toVar(), stone = smoothstep(0.28, 0.6, t.a).toVar();
+      // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
+      const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
+      const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
+      const col = mix(mix(t.rgb.mul(1.15).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss);
+      // seen from far the joints melt into the colour, and so does their bump
+      const rough = clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1), flat = smoothstep(14, 60, dist).mul(-0.45).add(1);
+      this.soak(m, col, rough, this.bump(nn, hit, flat), clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)), 0, 1), flatUp);
     } else if (name === "sidewalk") {
       const g = w.xz, d = this.surface("asphalt_new", g), a = this.macro(g.mul(0.05)), b = this.macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
       const col = d.col.mul(MATERIALS.sidewalk.gain!).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8)));
@@ -125,7 +142,16 @@ export class StreetKit {
     } else if (name === "decal") {
       // iron covers, leaves, scraps and tags: iron is the only one that shines
       const t = texture(this.ready.get("decals_c")!, p), cell = round(mask.x.mul(255)), iron = cell.lessThan(4).select(float(1), float(0)), n = texture(this.ready.get("decals_n")!, p).ra.mul(2).sub(1), top = dot(t.rgb, vec3(0.333)).mul(6).clamp(0, 1);
-      m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.colorNode = vec4(t.rgb, t.a); m.roughnessNode = mix(float(0.9), mix(0.75, 0.38, top), iron); m.metalnessNode = iron.mul(top).mul(0.35); m.normalNode = this.bump(n, vec2(p.x, p.y.negate()), 1);
+      m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.colorNode = vec4(t.rgb, t.a); m.roughnessNode = mix(float(0.9), mix(0.8, 0.52, top), iron); m.metalnessNode = iron.mul(top).mul(0.35); m.normalNode = this.bump(n, vec2(p.x, p.y.negate()), 1);
+    } else if (name === "far") {
+      // the city in the haze: rows of windows are enough
+      const q = vec2(p.x.div(3), p.y.div(3.15)), c = floor(q), f = fract(q), id = fract(sin(dot(c, vec2(12.9, 78.2)).add(age.mul(57))).mul(43758.5)), far = max(abs(dFdx(q)).add(abs(dFdy(q))).x, 1e-3), s = far.mul(0.5).add(0.01);
+      const hole = smoothstep(s.negate(), s, float(0.17).sub(abs(f.x.sub(0.5)))).mul(smoothstep(s.negate(), s, float(0.24).sub(abs(f.y.sub(0.5))))).mul(mask.x.oneMinus()), pane = mix(vec3(0.05, 0.055, 0.06), vec3(0.16, 0.2, 0.15), step(0.45, id));
+      m.colorNode = vec4(mix(paint.mul(this.macro(p.mul(0.013)).r.mul(0.5).add(0.72)), pane, hole.mul(0.85)), 1); m.roughnessNode = float(0.95);
+    } else if (name === "net") {
+      // chain link: wires where two families of diagonals pass; far away it is only a veil
+      const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(abs(dFdx(q)).add(abs(dFdy(q))), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.25)));
+      m.side = DoubleSide; m.transparent = true; m.depthWrite = false; m.colorNode = vec4(mix(paint, vec3(0.22, 0.2, 0.17), this.macro(p.mul(0.2)).b.mul(0.6)), max(l.x, l.y).mul(0.95)); m.roughnessNode = float(0.55); m.metalnessNode = float(0.2);
     } else if (name === "leaf") {
       const t = texture(this.ready.get("leaves")!, p) as N, id = varying(attribute("iid", "float")) as N, v = fract(sin(id.mul(78.233)).mul(43758.5453)); m.side = DoubleSide; m.alphaTest = 0.42; m.alphaHash = false;
       const c = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)).mul(mask.y.mul(0.45).add(0.6)); m.colorNode = vec4(c, t.a); m.roughnessNode = float(0.72); m.specularIntensity = 0.35; m.thicknessColorNode = c.mul(vec3(1.2, 1.5, 0.45)); m.thicknessDistortionNode = float(0.3); m.thicknessAmbientNode = float(0.0); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(0.22);

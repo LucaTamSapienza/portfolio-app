@@ -3,7 +3,8 @@
   "sets": {
     "plaster": {"src": "ph:painted_plaster_wall", "res": 1024, "neutral": true, "size": 2.0, "mean": [0.42, 0.42, 0.42], "rough": [0.984, -0.151, -0.003]},
     "plaster_old": {"src": "ph:grey_plaster_03", "res": 1024, "neutral": true, "size": 1.0, "mean": [0.42, 0.42, 0.42], "rough": [0.855, -0.636, -0.001]},
-    "asphalt": {"src": "ph:asphalt_02", "res": 2048, "size": 3.0, "mean": [0.1165, 0.1146, 0.1021], "rough": [0.894, -1.052, -0.006]},
+    "asphalt": {"src": "ph:asphalt_floor", "res": 1024, "size": 2.35, "target": [0.118, 0.115, 0.108], "mean": [0.118, 0.115, 0.108], "rough": [0.971, -0.15, -0.006]},
+    "sampietrini": {"src": "own:sampietrini", "res": 2048, "size": 2.88, "mean": [0.0993, 0.0969, 0.0983], "rough": [0.998, -0.378, -0.403]},
     "asphalt_new": {"src": "ph:clean_asphalt", "res": 1024, "size": 2.1, "mean": [0.0597, 0.0617, 0.0623], "rough": [0.59, 1.202, -0.008]},
     "concrete": {"src": "ph:concrete_wall_008", "res": 1024, "neutral": true, "size": 2.71, "mean": [0.42, 0.42, 0.42], "rough": [0.792, -0.13, -0.001]},
     "travertine": {"src": "acg:Travertine009", "res": 1024, "size": 1.6, "mean": [0.7411, 0.601, 0.4146], "rough": [0.068, -0.052, 0.017]},
@@ -15,6 +16,7 @@
   },
   "materials": {
     "asphalt": {"set": "asphalt"},
+    "sampietrini": {"set": "sampietrini"},
     "sidewalk": {"set": "asphalt_new", "gain": 2.2},
     "dirt": {"set": "dirt"},
     "land": {"set": "grass"},
@@ -28,7 +30,10 @@
     "ridge": {"tinted": true},
     "prop": {"tinted": true},
     "glass": {},
-    "leaf": {}
+    "leaf": {},
+    "net": {"tinted": true},
+    "decal": {},
+    "far": {"tinted": true}
   },
   "palette": {
     "yellow": "#d6ae6a",

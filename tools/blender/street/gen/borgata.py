@@ -10,9 +10,9 @@ STONE = "#c9c0ae"
 
 def shade(c, rng, k=.05): c = np.array(hexrgb(c)); return tuple(np.clip(c * (1 + rng.normal(0, k)) + rng.normal(0, .012, 3), .03, .95))
 
-def openings(w, rng, pitch, ww):
+def openings(w, rng, pitch, ww, hand=.09):
     """Middles of the windows along a wall: a rhythm, then a hand that did not measure."""
-    n = max(1, int((w - 1.2) / pitch)); m = (w - n * pitch) / 2; return [m + (i + .5) * pitch + rng.normal(0, .09) for i in range(n)]
+    n = max(1, int((w - 1.2) / pitch)); m = (w - n * pitch) / 2; return [m + (i + .5) * pitch + rng.normal(0, hand) for i in range(n)]
 
 def house(S, b):
     rng = np.random.default_rng(1000 + b["seed"] * 7 + sum(map(ord, b["id"]))); bag, plan, parts = S.bag, S.plan, S.parts; ch = S.chunk(b["poly"])
@@ -20,6 +20,8 @@ def house(S, b):
     tint = shade(PLASTER.get(b.get("color"), "#d9c79f"), rng); age = float(np.clip(rng.beta(2, 2.4), .08, .95)); shutter = SHUTTER[rng.integers(len(SHUTTER))]; iron = IRON[rng.integers(len(IRON))]
     tiled = b.get("roof") == "tiles" or (n < 3 and rng.random() < .45); top = fl + n * H + (.12 if tiled else 0); par = 0 if tiled else rng.choice([.35, .75, .95]); uvo = rng.uniform(0, 40, 2)
     ww, wh = [(0.95, 1.35), (1.05, 1.4), (1.2, 1.35)][rng.integers(3)]; roll = rng.random() < .35; pitch = rng.uniform(2.5, 3.1); dado = rng.uniform(.45, .85); dcol = [(.62, .60, .56), (.55, .53, .50), (.66, .60, .52)][rng.integers(3)]; band = rng.random() < .45
+    school = b["style"] == "school"
+    if school: tiled, par, roll, band, ww, wh, pitch, H, dado = False, .9, True, True, 1.6, 1.95, rng.uniform(2.75, 2.95), 3.7, 1.15; top = fl + n * H; iron = "#55605a"
     k = len(poly); walls = []
     for i in range(k):
         a, c = poly[i], poly[(i + 1) % k]
@@ -31,25 +33,26 @@ def house(S, b):
         yaw = float(np.arctan2(N[0], N[2])); O = v3(a[0], 0, a[1]); at = lambda u, y, o=0: O + U * u + UP * y + N * o; holes = []; g0, g1 = plan.y(*a), plan.y(*(a + U[[0, 2]] * w)); g = min(g0, g1)
         near = front or not back; doorcol = SHUTTER[rng.integers(len(SHUTTER))]
         def put(u, y, wd, hg, name, build, depth=.2, color="#ffffff"): holes.append((u - wd / 2, u + wd / 2, y, y + hg, depth)); parts.place(name, build, at(u, y), yaw, 1, color, rng.random())
-        def win(u, f, wd=ww, hg=wh, sy=.98):
+        def win(u, f, wd=ww, hg=wh, sy=1.1 if school else .98):
             y = fl + f * H + sy
             if roll: v = rng.choice([0., .25, .4, .6, 1.], p=[.2, .25, .2, .15, .2]); put(u, y, wd, hg, f"win_{wd}_{hg}_r{v}", K.window(wd, hg, f"roll:{v}"), color=shutter)
             elif f == 0 and rng.random() < .55: put(u, y, wd, hg, f"win_{wd}_{hg}_bars", K.window(wd, hg, "bars"), color=iron)
             else: v = [("0", "0"), ("2.95", "2.95"), ("2.7", "3.0"), ("0", "2.9"), ("0.35", "0.2"), ("1.9", "2.6")][rng.choice(6, p=[.26, .30, .16, .08, .12, .08])]; put(u, y, wd, hg, f"win_{wd}_{hg}_s{v[0]}_{v[1]}", K.window(wd, hg, f"shut:{v[0]},{v[1]}"), color=shutter)
             parts.place(f"sill_{wd}", K.sill(wd), at(u, y), yaw, 1, STONE, rng.random())
-        us = openings(w, rng, pitch, ww); di = len(us) // 2 if front else -1; balc = None
+        us = openings(w, rng, pitch, ww, .015 if school else .09); di = len(us) // 2 if front else -1; balc = None
         if front and b.get("garage"):
             us = []; gy = max(float(plan.y(*(a + U[[0, 2]] * (w * .3 + q)))) for q in (-1.25, 1.25)) + .03; put(w * .3, gy, 2.5, 2.4, "garage", K.garage(2.5, 2.4), .2, "#6d7a72"); S.anchors["garage"] = [*map(float, at(w * .3, gy)), yaw]; put(w * .58, fl, 1.0, 2.25, "door_w1", K.door(1.0, 2.25, "wood"), .2, "#5a4030"); win(w * .8, 0); parts.place("lamp", K.lamp, at(w * .58 + .75, fl + 2.1), yaw)
         stairs = front and b.get("stairs") and n > 1
         for f in range(n):
             for j, u in enumerate(us):
                 if u - ww / 2 < .35 or u + ww / 2 > w - .35: continue
+                if school and front and f == 0 and j == di: put(u, fl, 2.0, 2.75, "door_school", K.door(2.0, 2.75, "glass"), .3, "#4f5b50"); bag.box(ch, "sill", at(u, fl + 2.95, .5), U, UP, N, (3.2, .16, 1.1), bevel=.012, tint=(*hexrgb(STONE), .6), dens=6); continue
                 if front and f == 0 and j == di: put(u, fl, 1.05, 2.3, f"door_{'g' if rng.random() < .4 else 'w'}", K.door(1.05, 2.3, "wood" if rng.random() < .6 else "glass"), .22, doorcol); parts.place("lamp", K.lamp, at(u + .85, fl + 2.15), yaw); continue
                 if stairs and f == 0 and j > di: continue
-                if front and f > 0 and n > 1 and j == di and not stairs: put(u, fl + f * H + .02, 1.05, 2.3, f"french_{'r' if roll else 's'}", K.window(1.05, 2.3, "roll:0.35" if roll else "shut:2.9,2.95"), .2, shutter); balc = (u, f); balcony(S, ch, at, U, N, yaw, u, fl + f * H, rng.uniform(2.2, 3.4), rng, iron, tint); continue
+                if front and f > 0 and n > 1 and j == di and not stairs and not school: put(u, fl + f * H + .02, 1.05, 2.3, f"french_{'r' if roll else 's'}", K.window(1.05, 2.3, "roll:0.35" if roll else "shut:2.9,2.95"), .2, shutter); balc = (u, f); balcony(S, ch, at, U, N, yaw, u, fl + f * H, rng.uniform(2.2, 3.4), rng, iron, tint); continue
                 if stairs and f == 1 and j == len(us) - 1: put(u, fl + H + .02, .95, 2.2, "door_up", K.door(.95, 2.2, "glass"), .2, iron); staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan); continue
-                if not near and rng.random() < .35: continue
-                if not front and rng.random() < .3: put(u, fl + f * H + 1.5, .6, .75, "win_small", K.window(.6, .75, "bars" if f == 0 else "plain"), .2, iron); continue
+                if not near and rng.random() < .35 and not school: continue
+                if not front and not school and rng.random() < .3: put(u, fl + f * H + 1.5, .6, .75, "win_small", K.window(.6, .75, "bars" if f == 0 else "plain"), .2, iron); continue
                 win(u, f)
         # the wall itself, cut by its holes, painted where water runs
         T = top + par; lines_u = {0, w}; lines_v = {y0, min(g0, g1), max(g0, g1) + .9, T - .5, T}
@@ -88,7 +91,7 @@ def house(S, b):
             free = [(us[j] + us[j + 1]) / 2 for j in range(len(us) - 1)] or [w * .5]
             for u in free:
                 if any(h[0] - .5 < u < h[1] + .5 and h[2] < fl + .5 for h in holes): continue
-                if rng.random() < .22: parts.place("aircon", K.aircon, at(u, fl + (n - 1) * H + rng.uniform(1.5, 2.1) - .2), yaw)
+                if rng.random() < (.05 if school else .22): parts.place("aircon", K.aircon, at(u, fl + (n - 1) * H + rng.uniform(1.5, 2.1) - .2), yaw)
             if front: parts.place("meter", K.meter, at(rng.uniform(.6, 1.1), fl + .35), yaw, 1, "#ffffff", rng.random()); (rng.random() < .5) and parts.place("meter", K.meter, at(rng.uniform(1.2, 1.7), fl + .35), yaw, .8)
     roof(S, ch, poly, walls, top, par, tiled, tint, age, rng)
 

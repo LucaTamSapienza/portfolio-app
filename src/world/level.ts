@@ -39,11 +39,11 @@ export interface Level { root: Group; covers: Set<string>; probes: Probes; info:
 export async function loadLevel(name: string, ctx: LevelContext): Promise<Level> {
   const dir = `${ctx.base ?? "/assets/"}levels/${name}/`, get = (f: string, type: "json" | "arraybuffer") => new FileLoader().setResponseType(type as "json").loadAsync(dir + f) as Promise<any>;
   const info = (await get("level.json", "json")) as LevelInfo, gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [still, parts, placed, grid, lightmap, road, sky] = await Promise.all([
+  const [still, parts, placed, grid, lightmap, road, marks, sky] = await Promise.all([
     gltf.loadAsync(dir + "still.glb"), gltf.loadAsync(dir + "parts.glb"), get("instances.bin", "arraybuffer") as Promise<ArrayBuffer>, get("probes.bin", "arraybuffer") as Promise<ArrayBuffer>,
-    ctx.ktx2.loadAsync(dir + "light.ktx2"), info.road ? ctx.ktx2.loadAsync(dir + "road.ktx2") : null, ctx.ktx2.loadAsync(`${ctx.base ?? "/assets/"}tex/${info.sky.file}`),
+    ctx.ktx2.loadAsync(dir + "light.ktx2"), info.road ? ctx.ktx2.loadAsync(dir + "road.ktx2") : null, info.road ? ctx.ktx2.loadAsync(dir + "marks.ktx2") : null, ctx.ktx2.loadAsync(`${ctx.base ?? "/assets/"}tex/${info.sky.file}`),
   ]);
-  lightmap.minFilter = lightmap.magFilter = LinearFilter; lightmap.generateMipmaps = false; lightmap.anisotropy = 1; sky.mapping = EquirectangularReflectionMapping; if (road) road.anisotropy = 8;
+  lightmap.minFilter = lightmap.magFilter = LinearFilter; lightmap.generateMipmaps = false; lightmap.anisotropy = 1; sky.mapping = EquirectangularReflectionMapping; for (const t of [road, marks]) if (t) t.anisotropy = 8;
   const root = new Group(); root.name = `level:${name}`; const probes = new Probes(info.probes, new Uint32Array(grid));
 
   // colours of light and paint of every piece, eight texels each
@@ -55,12 +55,12 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   }
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 
-  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1 }, sheet: RoadSheet | null = road && info.road ? { map: road, cols: info.road.cols, rows: info.road.rows } : null;
+  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1 }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));
   const made = new Map<string, any>(), use = (n: string, piece: boolean, lit = true) => { const k = `${n}/${piece}/${lit}`; let m = made.get(k); if (!m) made.set(k, (m = ctx.kit.build(n, { ...light, lightmap: lit ? lightmap : null }, { piece, road: sheet }))); return m; };
-  for (const m of S) { const n = matOf(m), o = new Mesh(m.geometry, use(n, false, !!m.geometry.attributes.uv1)); o.name = m.name; m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.receiveShadow = true; o.castShadow = n !== "asphalt" && n !== "sidewalk"; o.layers.enable(STATIC); root.add(o); }
+  for (const m of S) { const n = matOf(m), o = new Mesh(m.geometry, use(n, false, !!m.geometry.attributes.uv1)); o.name = m.name; m.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.receiveShadow = true; o.castShadow = !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !o.name.startsWith("far|"); o.layers.enable(STATIC); root.add(o); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   const M = new Matrix4(), q = new Quaternion(), pos = new Vector3(), sc = new Vector3(), Y = new Vector3(0, 1, 0);
   for (const g of info.instances.groups) {
@@ -69,8 +69,8 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const n = matOf(src), geo = src.geometry.clone() as BufferGeometry; geo.setAttribute("iid", new InstancedBufferAttribute(ids, 1)); const o = new InstancedMesh(geo, use(n, true), g.count); o.name = `${g.name}|${n}`;
       for (let i = 0; i < g.count; i++) { const k = (g.from + i) * W; M.compose(pos.set(floats[k], floats[k + 1], floats[k + 2]), q.setFromAxisAngle(Y, floats[k + 3]), sc.set(floats[k + 4], floats[k + 5], floats[k + 6])).multiply(src.matrixWorld); o.setMatrixAt(i, M); }
-      o.castShadow = n !== "glass"; o.receiveShadow = true; o.layers.enable(STATIC); o.computeBoundingSphere(); root.add(o);
+      o.castShadow = n !== "glass" && !g.name.startsWith("far"); o.receiveShadow = true; o.layers.enable(STATIC); o.computeBoundingSphere(); root.add(o);
     }
   }
-  return { root, covers: new Set(info.covers), probes, info, sky, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  return { root, covers: new Set(info.covers), probes, info, sky, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

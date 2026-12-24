@@ -26,9 +26,11 @@ class Atlas:
             else: x[i], y[i] = 0, top; free.append([top, W[i], H[i]]); top += H[i]
         s.rot, s.x, s.y, s.k, s.pad, s.size = rot, x, y, d, pad, (width, int(np.ceil(top / 4) * 4))
         return s.size
-    def uv(s, ch, L):
-        """Texel coordinates (origin top left) of chart-local metres."""
-        k = s.k[ch][:, None]; p = L * k + s.pad[ch][:, None] + 0.5; r = s.rot[ch][:, None]; p = np.where(r, p[:, ::-1], p)
+    def uv(s, ch, L, bake=False):
+        """Lightmap coordinates (origin top left) of chart-local metres. The game reads from the middle of the first texel to
+        the middle of the last; the bake stretches the same face over the whole of them, so a face thinner than a texel is
+        still measured, and no neighbour's light leaks in."""
+        size = np.stack([np.array(s.w)[ch], np.array(s.h)[ch]], 1); n = np.ceil(size * s.k[ch][:, None]) + 1; t = np.clip(L / size, 0, 1); p = s.pad[ch][:, None] + (.01 + t * (n - .02) if bake else .5 + t * (n - 1)); r = s.rot[ch][:, None]; p = np.where(r, p[:, ::-1], p)
         return (p + np.stack([s.x[ch], s.y[ch]], 1)) / np.array(s.size)
 
 class Bag:

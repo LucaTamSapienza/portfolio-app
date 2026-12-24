@@ -104,6 +104,11 @@ def rail(w, h, step=.115, top=.03):
         for x in np.arange(step / 2, w, step): p.box((x, h / 2, 0), (.013, h, .013), rough=.55, faces="lrfb")
         p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, faces="lrfbu")
     return b
+def netpost(h):
+    def b(p):
+        p.tube([(0, -.1, 0), (0, h + .05, 0)], .024, 7, rough=.55, grime=.6); p.lathe([(.026, h + .05), (.02, h + .065), (0, h + .07)], 7, rough=.5)
+        for y in (.06, h * .5, h - .03): p.tube([(0, y, .02), (1.2, y, .012), (2.4, y, .02)], .0022, 3, rough=.4)
+    return b
 def pipe(l):
     def b(p):
         p.tube([(0, 0, .07), (0, l, .07)], .045, 8, rough=.5)
