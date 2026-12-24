@@ -1,0 +1,44 @@
+{
+  "about": "One register for Blender and the game. sets: tiling textures. materials: what a surface is made of. palette: paint colours of Rome, sRGB.",
+  "sets": {
+    "plaster": {"src": "ph:painted_plaster_wall", "res": 1024, "neutral": true, "size": 2.0, "mean": [0.42, 0.42, 0.42], "rough": [0.984, -0.151, -0.003]},
+    "plaster_old": {"src": "ph:grey_plaster_03", "res": 1024, "neutral": true, "size": 1.0, "mean": [0.42, 0.42, 0.42], "rough": [0.855, -0.636, -0.001]},
+    "asphalt": {"src": "ph:asphalt_02", "res": 2048, "size": 3.0, "mean": [0.1165, 0.1146, 0.1021], "rough": [0.894, -1.052, -0.006]},
+    "asphalt_new": {"src": "ph:clean_asphalt", "res": 1024, "size": 2.1, "mean": [0.0597, 0.0617, 0.0623], "rough": [0.59, 1.202, -0.008]},
+    "concrete": {"src": "ph:concrete_wall_008", "res": 1024, "neutral": true, "size": 2.71, "mean": [0.42, 0.42, 0.42], "rough": [0.792, -0.13, -0.001]},
+    "travertine": {"src": "acg:Travertine009", "res": 1024, "size": 1.6, "mean": [0.7411, 0.601, 0.4146], "rough": [0.068, -0.052, 0.017]},
+    "coppi": {"src": "ph:clay_roof_tiles_02", "res": 1024, "size": 2.5, "mean": [0.312, 0.0864, 0.0267], "rough": [0.967, -0.234, -0.033]},
+    "dirt": {"src": "ph:gravel_ground_01", "res": 1024, "size": 3.0, "mean": [0.2978, 0.2363, 0.1511], "rough": [0.967, -0.403, -0.001]},
+    "gravel": {"src": "ph:gravel_floor_02", "res": 1024, "size": 2.0, "mean": [0.4252, 0.4039, 0.3485], "rough": [0.552, -0.191, -0.004]},
+    "grass": {"src": "ph:grass_path_2", "res": 1024, "size": 1.0, "mean": [0.2861, 0.2343, 0.1382], "rough": [0.92, 0.273, -0.038]},
+    "paint": {"src": "ph:green_metal_rust", "res": 1024, "neutral": true, "size": 1.0, "mean": [0.42, 0.42, 0.42], "rough": [0.528, -0.061, 0.002]}
+  },
+  "materials": {
+    "asphalt": {"set": "asphalt"},
+    "sidewalk": {"set": "asphalt_new", "gain": 2.2},
+    "dirt": {"set": "dirt"},
+    "land": {"set": "grass"},
+    "grass": {"set": "grass"},
+    "plaster": {"set": "plaster", "tinted": true},
+    "cement": {"set": "concrete", "tinted": true},
+    "block": {"set": "concrete", "tinted": true},
+    "sill": {"set": "concrete", "tinted": true},
+    "kerb": {"set": "travertine", "tinted": true, "gain": 0.62},
+    "coppi": {"set": "coppi"},
+    "ridge": {"tinted": true},
+    "prop": {"tinted": true},
+    "glass": {},
+    "leaf": {}
+  },
+  "palette": {
+    "yellow": "#d6ae6a",
+    "ochre": "#c48a4c",
+    "pink": "#cb967a",
+    "white": "#d3ccbd",
+    "cream": "#d9c79f",
+    "red": "#a5503a",
+    "brick": "#a2664c",
+    "grey": "#b0a99b",
+    "salmon": "#cf987c"
+  }
+}

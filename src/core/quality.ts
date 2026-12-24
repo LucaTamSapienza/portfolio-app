@@ -5,13 +5,13 @@ export interface Tier {
   /** Rendered pixels per CSS pixel before temporal upscaling, and the output cap. */
   scale: number; maxDpr: number;
   temporal: boolean; ao: boolean; bloom: boolean; dof: boolean; shafts: boolean;
-  shadow: number; dynShadow: number; probe: number; reflect: number; fur: number; lod: 0 | 1; crowd: number; aniso: number;
+  shadow: number; dynShadow: number; cube: number; cubeRest: number; reflect: number; fur: number; lod: 0 | 1; crowd: number; aniso: number;
 }
 export const TIERS: Record<TierName, Tier> = {
-  low: { name: "low", scale: 0.85, maxDpr: 1, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, probe: 0, reflect: 0.2, fur: 6, lod: 1, crowd: 0.25, aniso: 2 },
-  medium: { name: "medium", scale: 1, maxDpr: 1.5, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, probe: 48, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
-  high: { name: "high", scale: 0.9, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, probe: 96, reflect: 0.5, fur: 18, lod: 0, crowd: 1, aniso: 8 },
-  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, probe: 128, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
+  low: { name: "low", scale: 0.85, maxDpr: 1, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, cube: 32, cubeRest: 10, reflect: 0.2, fur: 6, lod: 1, crowd: 0.25, aniso: 2 },
+  medium: { name: "medium", scale: 1, maxDpr: 1.5, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, cube: 64, cubeRest: 2, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
+  high: { name: "high", scale: 0.9, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.5, fur: 18, lod: 0, crowd: 1, aniso: 8 },
+  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
 };
 
 export function guessTier(webgpu: boolean): TierName {

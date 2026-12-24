@@ -50,16 +50,18 @@ export class Journey {
   onEnter: ((p: Place, first: boolean) => void) | null = null; onLeave: ((p: Place) => void) | null = null; onAge: ((age: number) => void) | null = null;
   /** Asked before a tunnel closes behind the rider: how a place is dressed. */
   dress: (p: Place) => Promise<void> | void = () => {};
+  /** Asked once a place is dressed: shaders compiled before anybody sees it. */
+  ready: (p: Place) => Promise<void> | void = () => {};
   constructor(readonly stage: Stage, readonly air: Air, readonly kit: TunnelKit) {}
   get world(): World { return this.passage ?? this.place; }
 
-  private async build(name: PlaceName, plan?: Promise<Layout>) { const p = new Place(await (plan ?? loadPlan(name)), this.kit); await this.dress(p); this.signs(p); asStatic(p.root); return p; }
+  private async build(name: PlaceName, plan?: Promise<Layout>) { const p = new Place(await (plan ?? loadPlan(name)), this.kit); await this.dress(p); this.signs(p); asStatic(p.root); await this.ready(p); return p; }
   private signs(p: Place) {
     const i = DAY.findIndex((d) => d.name === p.name), age = DAY[i].age;
     if (p.mouths.exit) p.sign("exit", age, 40, true);
     if (p.mouths.entry) p.sign("entry", age, 20, false);
   }
-  private show(p: Place) { this.place = p; this.stage.scene.add(p.root); this.air.enter(p.name, p.plan); this.onEnter?.(p, true); }
+  private show(p: Place) { this.place = p; this.stage.scene.add(p.root); this.air.enter(p.name, p.plan, p.level); this.onEnter?.(p, true); }
 
   /** Straight there: at the start, and when somebody asks for the Colosseum. */
   async cut(name: PlaceName, marker = "spawn", scooter: Scooter) {

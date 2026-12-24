@@ -1,0 +1,31 @@
+// Where something stands the ground sees less sky. Under the scooter the patch is baked, under shoes and paws it is a
+// formula. Only the soft light is dimmed: the sun has its own shadows.
+import { DataTexture, LinearFilter, RedFormat, Vector2, type Texture } from "three/webgpu";
+import * as TSL from "three/tsl";
+
+const { clamp, dot, exp, float, length, max, mix, positionWorld, smoothstep, texture, uniform, vec2 } = TSL as any;
+type N = any;
+/** Metres covered by the baked patch: across and along. */
+const WIDE = 2.4, LONG = 3.6;
+
+class Spot {
+  readonly at = uniform(new Vector2(1e6, 0)); readonly dir = uniform(new Vector2(0, 1)); readonly y = uniform(0); readonly k = uniform(0);
+  set(x: number, y: number, z: number, yaw: number, k = 1) { this.at.value.set(x, z); this.dir.value.set(Math.sin(yaw), Math.cos(yaw)); this.y.value = y; this.k.value = k; }
+  off() { this.k.value = 0; }
+  /** Left and ahead of whoever stands there, in metres. */
+  local(): N { const d = positionWorld.xz.sub(this.at), f = this.dir; return vec2(d.x.mul(f.y).sub(d.y.mul(f.x)), dot(d, f)); }
+  near(): N { return smoothstep(0.45, 0.12, positionWorld.y.sub(this.y).abs()).mul(this.k); }
+}
+export class Contact {
+  readonly wheels = new Spot(); readonly feet = new Spot(); readonly paws = new Spot();
+  /** 1 in the open, less where something stands. */
+  readonly node: N; private map: N;
+  constructor() {
+    const blank = new DataTexture(new Uint8Array([255]), 1, 1, RedFormat); blank.needsUpdate = true; this.map = texture(blank);
+    const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r;
+    const blob = (p: N, half: number, r: number, k: number) => { const d = length(vec2(p.x, max(p.y.abs().sub(half), 0))).div(r); return exp(d.mul(d).negate()).mul(k); };
+    const f = this.feet.local(), man = blob(vec2(f.x.abs().sub(0.1), f.y.sub(0.04)), 0.07, 0.085, 0.62).add(blob(f, 0.03, 0.42, 0.34)), c = this.paws.local(), cat = blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2));
+    this.node = mix(1, under, this.wheels.near()).mul(float(1).sub(man.mul(this.feet.near()))).mul(float(1).sub(cat.mul(this.paws.near())));
+  }
+  set picture(t: Texture) { t.minFilter = t.magFilter = LinearFilter; t.generateMipmaps = false; this.map.value = t; }
+}
