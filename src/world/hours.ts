@@ -63,6 +63,8 @@ export class Air {
     const h = this.hour; this.stage.look.exposure.value = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(h.exposure), this.open));
     this.fill.intensity = h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = h.power * (1 - this.cloud) ** 2 * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; if (!this.u.inside.value) this.shadow.follow(p);
   }
+  /** How much light there is around, 0 to 1: pupils care. */
+  get brightness() { return this.open * (this.hour.power > 0 ? Math.min(1, 0.25 + this.hour.power * 0.09) * (1 - this.cloud * 0.45) : 0.08) + (1 - this.open) * 0.22; }
   /** Instantly, after a cut. */
   settle(open: number) { this.open = open; }
 }

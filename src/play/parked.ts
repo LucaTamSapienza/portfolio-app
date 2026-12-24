@@ -2,19 +2,18 @@
 import { TWEET, SYMPHONY } from "../actors/scooter.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
-import { Rider } from "../actors/rider.ts";
 import { asStatic } from "../world/sun.ts";
 import { block, words } from "./kit.ts";
 
 export const tweet: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.tweet, y = place.ground.height(m.x, m.z), decoy = new Rider(); const bike = decoy.body.root; decoy.swapScooter(0x141416); const shape = decoy.body.root; void bike;
-  shape.removeFromParent(); shape.position.set(m.x, y, m.z); shape.rotation.set(0, m.yaw + 0.25, 0.14); place.root.add(shape); asStatic(shape); let riding = false;
+  const m = place.plan.markers.tweet, y = place.ground.height(m.x, m.z), shape = g.rider.garage.tweet().root;
+  shape.position.set(m.x, y, m.z); shape.rotation.set(0, m.yaw + 0.25, 0.14); place.root.add(shape); asStatic(shape); let riding = false;
   const act = async () => {
     await g.fade(true, 0.26); const b = g.rider.bike;
-    if (!riding) { riding = true; g.rider.swapScooter(0x141416, TWEET); shape.visible = false; b.place(m.x + 1.1 * Math.cos(m.yaw), m.z - 1.1 * Math.sin(m.yaw), m.yaw, place.ground); b.engineOn = true; g.rig.snap(g.rider.subject()); }
+    if (!riding) { riding = true; g.rider.ride(TWEET); shape.visible = false; b.place(m.x + 1.1 * Math.cos(m.yaw), m.z - 1.1 * Math.sin(m.yaw), m.yaw, place.ground); b.engineOn = true; g.rig.snap(g.rider.subject()); }
     await g.fade(false, 0.42); g.hud.say("My first scooter, a Peugeot Tweet 50. Yes, that's as fast as it goes.");
   };
-  return { spots: [{ id: "tweet", x: m.x, z: m.z, r: 4.2, s: place.route.project(m.x, m.z).s, label: "Take the old one", act, quiet: true }], dispose() { if (riding) g.rider.swapScooter(0x4a5057, SYMPHONY); } };
+  return { spots: [{ id: "tweet", x: m.x, z: m.z, r: 4.2, s: place.route.project(m.x, m.z).s, label: "Take the old one", act, quiet: true }], dispose() { if (riding) g.rider.ride(SYMPHONY); } };
 };
 
 export const panda: PlayMaker = (g: Game, place: Place): Play => {

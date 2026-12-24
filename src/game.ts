@@ -1,7 +1,10 @@
 // The ride: one loop that joins hands, wheels, places and the little scenes.
 import { Vector3 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
+import { enrol, enrolLater } from "./actors/cast.ts";
+import { ActorLight, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
+import { Assets } from "./core/assets.ts";
 import { Autopilot, type Controls } from "./actors/scooter.ts";
 import { Clock } from "./core/clock.ts";
 import { Input } from "./core/input.ts";
@@ -13,6 +16,7 @@ import { greybox } from "./world/greybox.ts";
 import { Air } from "./world/hours.ts";
 import { Journey } from "./world/journey.ts";
 import type { Place, PlaceName } from "./world/place.ts";
+import { Surround } from "./world/surround.ts";
 import { TunnelKit } from "./world/tunnel.ts";
 import { Hud } from "./ui/hud.ts";
 
@@ -23,6 +27,9 @@ export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
   readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound();
+  assets!: Assets; surround!: Surround; light!: ActorLight;
+  /** Baked light of the place, once it has some. */
+  soft: SoftLight | null = null;
   rainfall!: Rain;
   /** 0 dry, 1 pouring. The places decide. */
   rain = 0;
@@ -32,7 +39,7 @@ export class Game {
   /** A little scene is on: hands off the bars. */
   scene: string | null = null;
   plays: Partial<Record<PlaceName, PlayMaker[]>> = {};
-  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
+  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private eye = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
   /** Frames are asked for one by one: films. */
   manual = false;
   readonly times: number[] = [];
@@ -42,13 +49,13 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider } = this;
-    await stage.init(rig.camera); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
+    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.light = new ActorLight(this.surround); await enrol(this); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     const j = this.journey; j.dress = (p) => { p.root.add(greybox(p.plan, p.ground, new Set(["home"]))); };
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
     j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
-    this.wire(); this.pose(1 / 60); await this.warm(); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); this.hud.veil(false, 0.9);
+    this.wire(); this.pose(1 / 60); this.mirror(true); await this.warm(); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); this.hud.veil(false, 0.9);
     if (!this.input.touch) this.hud.keys(true);
   }
   /** Shaders are compiled before anybody sees the first frame. */
@@ -75,9 +82,11 @@ export class Game {
   frame(now: number) {
     if (this.paused || !this.started || this.manual) return; const ms = this.last ? now - this.last : 16.7; this.last = now; const dt = clamp(ms / 1000, 0.001, 0.05);
     this.times.push(ms); if (this.times.length > 1200) this.times.shift();
-    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.stage.render();
+    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.mirror(); this.stage.render();
   }
-  tick(dt: number) { this.input.update(); this.step(dt); this.stage.render(); }
+  tick(dt: number) { this.input.update(); this.step(dt); this.mirror(); this.stage.render(); }
+  /** The surroundings, as the paint sees them. */
+  private mirror(all = false) { const s = this.rider.subject(); this.eye.set(s.x, s.y + 0.75, s.z); this.surround[all ? "all" : "update"](this.stage.renderer, this.stage.scene, this.eye); }
   /** Game time without drawing: a whole ride in a few seconds, for tests. */
   async simulate(seconds: number, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) { this.input.update(); this.step(dt); for (let k = 0; k < 6; k++) await null; } }
   /** Down to black and back, in game time. */
@@ -122,7 +131,7 @@ export class Game {
   }
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
-    this.rider.pose(dt, this.rig.camera.position); this.focus.set(s.x, s.y + 0.6, s.z); this.air.update(dt, this.journey.open, this.focus); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    this.rider.pose(dt, this.rig.camera.position); this.focus.set(s.x, s.y + 0.6, s.z); this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.open); this.rider.body.night?.(this.journey.passage || this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 : 1); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
   }
   /** For the test driver and the curious: where we are, in numbers. */
   get state() { const b = this.rider.bike, j = this.journey; return { place: j.passage ? "tunnel" : j.place?.name, s: this.ride.s, length: j.world.route.length, x: b.x, y: b.y, z: b.z, cam: this.rig.camera.position.toArray().map((v) => +v.toFixed(2)), speed: b.speed, lean: b.lean, mode: this.rider.mode, scene: this.scene, auto: this.auto, near: this.near?.id ?? null, tier: this.stage.tier.name, factor: this.stage.governor.factor, webgpu: this.stage.webgpu, res: this.stage.resolution, calls: this.stage.renderer.info.render.drawCalls, tris: this.stage.renderer.info.render.triangles, time: this.ride.time }; }

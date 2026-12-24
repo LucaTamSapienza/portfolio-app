@@ -1,6 +1,15 @@
 // Moments worth a picture. `js` runs in the page with g (the game), sim(seconds) and key(name).
 const go = (s) => `g.stand(${s}); g.auto = true; g.rider.bike.engineOn = true;`;
+/** The scooter from any side: distance, angle from behind (radians, towards the rider's left), height of the eye and of the target. */
+const around = (d, a, h, at = 0.75, fov = 30) => `{ const b = g.rider.bike, V = g.rig.camera.position, y = b.yaw + Math.PI + ${a}; g.rig.play({ pos: V.clone().set(b.x + Math.sin(y) * ${d}, b.y + ${h}, b.z + Math.cos(y) * ${d}), look: V.clone().set(b.x, b.y + ${at}, b.z), fov: ${fov} }, 0.01); await sim(0.1); }`;
 export const SCENES = [
+  { name: "bike-rear", place: "borgata", fresh: true, js: `g.stand(66); await sim(0.4); ${around(3.4, 0, 1.5, 0.8, 42)}` },
+  { name: "bike-three", place: "borgata", js: around(3.4, 0.6, 1.35) },
+  { name: "bike-side", place: "borgata", js: around(3.8, 1.57, 0.9, 0.65) },
+  { name: "bike-front", place: "borgata", js: around(3.4, 2.5, 1.3) },
+  { name: "lulu-pack", place: "borgata", fresh: true, js: `g.stand(66); await sim(1.5); { const c = g.rider.cast.lulu, V = g.rig.camera.position; c.updateWorldMatrix(true, true); const p = V.clone().setFromMatrixPosition(c.matrixWorld), b = g.rider.bike, y = b.yaw + Math.PI + 0.25; g.rig.play({ pos: V.clone().set(p.x + Math.sin(y) * 0.95, p.y + 0.22, p.z + Math.cos(y) * 0.95), look: p.setY(p.y + 0.06), fov: 32 }, 0.01); await sim(0.6); }` },
+  { name: "lulu-ground", place: "borgata", js: `g.rig.play(null, 0.01); g.stand(66); await sim(0.3); key("foot"); await sim(0.2); { const r = g.rider, V = g.rig.camera.position, w = g.journey.place; Object.assign(r.cat, { x: -0.2, z: 48, yaw: 2.4, pace: 0, sit: 1 }); r.cat.y = w.ground.height(-0.2, 48); r.lead = () => {}; g.rig.play({ pos: V.clone().set(0.55, r.cat.y + 0.42, 46.9), look: V.clone().set(-0.2, r.cat.y + 0.2, 48), fov: 34 }, 0.01); await sim(1.6); }` },
+  { name: "lulu-walk", place: "borgata", js: `{ const r = g.rider, V = g.rig.camera.position; r.cat.sit = 0; r.cat.pace = 0.7; r.cat.yaw = 1.2; await sim(0.9); g.rig.play({ pos: V.clone().set(0.9, r.cat.y + 0.35, 46.6), look: V.clone().set(-0.2, r.cat.y + 0.16, 48), fov: 30 }, 0.01); await sim(0.1); }` },
   { name: "dawn", place: "borgata", js: `await sim(1.2);` },
   { name: "piano", place: "borgata", js: `for (const p of g.playing) for (const s of p.spots) s.done = true; ${go(196)} await sim(3.1);` },
   { name: "piano-foot", place: "borgata", js: `const m = g.journey.place.plan.markers.piano, b = g.rider.bike; b.place(m.x + 2.4, m.z - 3, m.yaw, g.journey.place.ground); await sim(0.4); key("foot"); await sim(0.2); g.rider.x = m.x + 1; g.rider.z = m.z - 0.4; await sim(1.4);` },

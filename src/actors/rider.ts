@@ -1,31 +1,22 @@
 // Luca, Lulù and the scooter as one thing to look at, ridden or on foot.
 // The bodies are simple shapes until the real ones exist; everything that moves them lives here and stays.
-import { BoxGeometry, CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, Object3D, SphereGeometry, TorusGeometry, Vector3 } from "three/webgpu";
+import { BoxGeometry, CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, Object3D, SphereGeometry, Vector3 } from "three/webgpu";
 import { approach, clamp, damp, dampAngle, lerp, noise1, smooth, wrap } from "../core/math.ts";
 import type { World } from "../world/journey.ts";
 import { asMoving } from "../world/sun.ts";
 import type { Subject } from "./camera.ts";
+import { greyScooter, type ScooterBody } from "./bodies.ts";
 import { SYMPHONY, Scooter } from "./scooter.ts";
 
 const mat = (c: number, r = 0.8) => new MeshStandardNodeMaterial({ color: c, roughness: r });
 const add = (p: Object3D, g: any, m: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 
-/** The scooter's moving parts, whatever model they come from. */
-export interface ScooterBody { root: Object3D; steer: Object3D; front: Object3D; rear: Object3D; fork?: Object3D; light?: any }
-function greyScooter(color: number): ScooterBody {
-  const root = new Group(), body = mat(color, 0.4), dark = mat(0x1c1c1e), grey = mat(0x8a8a8a, 0.5), steer = new Group(), front = new Group(), rear = new Group();
-  add(root, new BoxGeometry(0.3, 0.32, 0.9), body, 0, 0.6, -0.45); add(root, new BoxGeometry(0.27, 0.1, 0.72), dark, 0, 0.79, -0.33); add(root, new BoxGeometry(0.3, 0.07, 0.44), dark, 0, 0.27, 0.12); add(root, new BoxGeometry(0.4, 0.62, 0.08), body, 0, 0.62, 0.4, -0.3);
-  add(root, new BoxGeometry(0.2, 0.09, 0.05), mat(0x992018, 0.4), 0, 0.68, -0.92);
-  steer.position.set(0, 0.9, 0.32); steer.rotation.x = 0; root.add(steer); add(steer, new BoxGeometry(0.24, 0.2, 0.2), body, 0, 0.1, -0.02); add(steer, new CylinderGeometry(0.018, 0.018, 0.66, 8), dark, 0, 0.16, -0.12, 0, 0, Math.PI / 2); add(steer, new CylinderGeometry(0.03, 0.03, 0.7, 8), grey, 0, -0.28, 0.17, -0.45);
-  for (const s of [-1, 1]) add(steer, new BoxGeometry(0.1, 0.06, 0.02), dark, 0.27 * s, 0.34, -0.06);
-  const tyre = (r: number) => new TorusGeometry(r - 0.05, 0.05, 10, 26);
-  front.position.set(0, 0.283 - 0.9, 0.667 - 0.32); steer.add(front); add(front, tyre(0.283), dark, 0, 0, 0, 0, Math.PI / 2); add(front, new BoxGeometry(0.03, 0.42, 0.05), grey); add(front, new BoxGeometry(0.03, 0.05, 0.42), grey);
-  rear.position.set(0, 0.3, -0.667); root.add(rear); add(rear, tyre(0.3), dark, 0, 0, 0, 0, Math.PI / 2); add(rear, new BoxGeometry(0.03, 0.44, 0.05), grey); add(rear, new BoxGeometry(0.03, 0.05, 0.44), grey);
-  return { root, steer, front, rear };
-}
-
 /** Bodies that can be swapped for the real ones without touching the rest. */
-export interface Cast { luca: Object3D; ride: Object3D; walk: Object3D; helmet: Object3D; backpack: Object3D; lulu: Object3D; luluHead: Object3D; pose?: (r: Rider, dt: number) => void }
+export interface Cast { luca: Object3D; ride: Object3D; walk: Object3D; helmet: Object3D; backpack: Object3D; lulu: Object3D;
+  /** Turns Lulù's head: radians to her left, up, and tilted. */
+  look(yaw: number, pitch: number, roll: number): void;
+  /** Height of Lulù's origin when she stands on the ground. */
+  lift: number; pose?: (r: Rider, dt: number) => void }
 function greyCast(): Cast {
   const luca = new Group(), ride = new Group(), walk = new Group(), blue = mat(0x27324a), jean = mat(0x9fb0c4), skin = mat(0xc79a7c), white = mat(0xdddddd), dark = mat(0x232326, 0.5), cap = (r: number, l: number) => new CapsuleGeometry(r, l, 4, 10);
   luca.add(ride, walk);
@@ -37,7 +28,7 @@ function greyCast(): Cast {
   const backpack = new Group(); add(backpack, new BoxGeometry(0.3, 0.44, 0.17), mat(0x17171a), 0, -0.2, 0); add(backpack, new BoxGeometry(0.24, 0.16, 0.05), mat(0x1f1f22), 0, -0.28, 0.1);
   const lulu = new Group(), fur = mat(0x6e6355), luluHead = new Group(); add(lulu, new SphereGeometry(0.075, 12, 10), fur, 0, 0.01, 0); lulu.add(luluHead); luluHead.position.set(0, 0.1, 0.02); add(luluHead, new SphereGeometry(0.062, 14, 12), fur); for (const s of [-1, 1]) { const e = add(luluHead, new CylinderGeometry(0.001, 0.028, 0.06, 4), fur, 0.036 * s, 0.062, 0); e.rotation.z = -0.25 * s; add(luluHead, new SphereGeometry(0.0125, 8, 6), new MeshStandardNodeMaterial({ color: 0x9fbf6a, emissive: 0x2a3510, roughness: 0.2 }), 0.026 * s, 0.012, 0.054); }
   add(luluHead, new SphereGeometry(0.026, 10, 8), mat(0xb9ab98), 0, -0.02, 0.05);
-  return { luca, ride, walk, helmet, backpack, lulu, luluHead };
+  return { luca, ride, walk, helmet, backpack, lulu, lift: 0.16, look(y, p, r) { luluHead.rotation.set(-p, y, r, "YXZ"); } };
 }
 
 export type Mode = "ride" | "walk" | "still";
@@ -55,7 +46,9 @@ export class Rider {
   }
   /** Everybody in the saddle. */
   seat() { const c = this.cast; c.ride.visible = true; c.walk.visible = false; this.lean.add(c.luca); c.luca.position.set(0, 0.79, -0.25); c.luca.rotation.set(0, 0, 0); c.ride.add(c.backpack); c.backpack.position.set(0, 0.52, -0.15); c.backpack.rotation.set(-0.12, Math.PI, 0); c.backpack.add(c.lulu); c.lulu.position.set(0, 0.03, 0); c.lulu.rotation.set(0, 0, 0); this.cat.out = false; asMoving(this.root); }
-  swapScooter(color: number, spec = SYMPHONY) { this.lean.remove(this.body.root); this.body = greyScooter(color); this.lean.add(this.body.root); this.bike.spec = spec; asMoving(this.root); }
+  /** Where scooters come from: boxes until the real ones are loaded. */
+  garage: Record<string, () => ScooterBody> = { symphony: () => greyScooter(0x4a5057), tweet: () => greyScooter(0x141416) };
+  ride(spec = SYMPHONY) { this.lean.remove(this.body.root); this.body = this.garage[spec.name](); this.lean.add(this.body.root); this.bike.spec = spec; asMoving(this.root); }
 
   dismount(world: World, side = 1) {
     if (this.mode !== "ride") return; const b = this.bike, s = Math.sin(b.yaw), c = Math.cos(b.yaw); this.mode = "walk"; b.vx = b.vz = b.speed = 0; b.engineOn = false;
@@ -92,7 +85,7 @@ export class Rider {
   pose(dt: number, eye: Vector3) {
     this.t += dt; const b = this.bike, B = this.body, c = this.cast, v = Math.abs(b.speed);
     this.root.position.set(b.x, b.y - 0.02 * Math.abs(b.lean), b.z); this.root.rotation.set(0, b.yaw, 0); this.lean.rotation.order = "YXZ"; this.lean.rotation.set(b.pitch, 0, -b.lean); this.lean.position.y = -(b.fork + b.shock) * 0.5;
-    const idle = b.engineOn ? Math.sin(this.t * 88) * 0.0012 * smooth(4, 0, v) : 0; B.root.position.y = idle; B.steer.rotation.order = "YXZ"; B.steer.rotation.set(0, b.steerAngle, 0); B.front.rotation.set(b.wheelF, 0, 0); B.rear.rotation.set(b.wheelR, 0, 0);
+    const idle = b.engineOn ? Math.sin(this.t * 88) * 0.0012 * smooth(4, 0, v) : 0; B.root.position.y = idle; B.pose(b, dt);
     this.lean.rotation.z += b.stand * (this.mode === "ride" ? 0 : 0.16);
     if (this.mode === "ride") {
       // the body stays a touch more upright than the scooter and breathes
@@ -100,15 +93,15 @@ export class Rider {
     } else {
       c.luca.position.set(this.x, this.y, this.z); c.luca.rotation.set(0, this.yaw, 0); const a = Math.sin(this.step * 4.1) * smooth(0, 1.2, this.pace) * lerp(0.42, 0.7, smooth(1.6, 3.7, this.pace));
       for (const s of [-1, 1]) { const l = c.walk.getObjectByName(`leg${s}`), r = c.walk.getObjectByName(`arm${s}`); if (l) l.rotation.x = a * s; if (r) r.rotation.x = -a * s * 0.7; }
-      c.lulu.position.set(this.cat.x, this.cat.y + 0.16 + Math.abs(Math.sin(this.cat.step * 7)) * 0.02 * smooth(0, 1, this.cat.pace), this.cat.z); c.lulu.rotation.set(0, this.cat.yaw, 0);
+      c.lulu.position.set(this.cat.x, this.cat.y + c.lift, this.cat.z); c.lulu.rotation.set(0, this.cat.yaw, 0);
     }
     c.pose?.(this, dt); this.watch(dt, eye);
   }
   /** Lulù is the compass: she looks where the next thing is, and every so often at you. */
   private watch(dt: number, eye: Vector3) {
-    const h = this.cast.luluHead, p = h.parent!; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? eye : this.gaze;
+    const p = this.cast.lulu; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? eye : this.gaze;
     if (this.gaze) { this.glance -= dt; if (this.glance < -5.5) this.glance = 1.7; } else this.glance = 0;
-    this.v.copy(at); p.worldToLocal(this.v); this.v.sub(h.position); const y = Math.atan2(this.v.x, this.v.z), q = Math.atan2(this.v.y, Math.hypot(this.v.x, this.v.z));
-    this.head.yaw = damp(this.head.yaw, clamp(y, -1.35, 1.35), 5, dt); this.head.pitch = damp(this.head.pitch, clamp(q, -0.5, 0.6), 5, dt); h.rotation.order = "YXZ"; h.rotation.set(-this.head.pitch, this.head.yaw, Math.sin(this.t * 0.9) * 0.05);
+    this.v.copy(at); p.worldToLocal(this.v); this.v.y -= this.mode === "ride" ? 0.1 : 0.24; const y = Math.atan2(this.v.x, this.v.z), q = Math.atan2(this.v.y, Math.hypot(this.v.x, this.v.z));
+    this.head.yaw = damp(this.head.yaw, clamp(y, -1.35, 1.35), 5, dt); this.head.pitch = damp(this.head.pitch, clamp(q, -0.5, 0.6), 5, dt); this.cast.look(this.head.yaw, this.head.pitch, Math.sin(this.t * 0.9) * 0.05);
   }
 }
