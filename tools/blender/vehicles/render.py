@@ -8,12 +8,16 @@ a = sys.argv[sys.argv.index("--") + 1:]; opt = lambda k, d=None: a[a.index(k) + 
 bpy.ops.preferences.addon_enable(module="cycles")
 if opt("--glb"):
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.preferences.addon_enable(module="cycles"); bpy.ops.import_scene.gltf(filepath=os.path.abspath(opt("--glb")))
-    for k in ("steer", "wheel_front", "wheel_rear"):               # --steer 25 turns the bars, to prove that the pivots work
+    for k in ("steer", "wheel_front", "wheel_rear", "stand_side"):               # --steer 25 turns the bars, to prove that the pivots work
         if opt("--" + k):
             import math
             o = bpy.data.objects[k]; q = o.rotation_quaternion.copy(); o.rotation_mode = "QUATERNION"
             from mathutils import Quaternion
             o.rotation_quaternion = q @ Quaternion((0, 0, 1) if k == "steer" else (1, 0, 0), math.radians(float(opt("--" + k))))
+    if opt("--lean"):                                                    # leaning on its side stand: root rotation.z in the game, positive here is to its left
+        import math
+        from mathutils import Matrix
+        o = bpy.data.objects["root"]; o.matrix_world = Matrix.Rotation(math.radians(float(opt("--lean"))), 4, (0, 1, 0)) @ o.matrix_world
 if "--back" in a:                                                      # back faces in magenta: the game would show a hole there
     for m in bpy.data.materials:
         m.use_nodes = True; nt = m.node_tree; clear = m.name.startswith("glass_") and m.name != "glass_dark"; nt.nodes.clear(); N = nt.nodes.new
