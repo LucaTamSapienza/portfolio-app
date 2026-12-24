@@ -17,6 +17,7 @@ const dome = (sky: Texture) => { const d = positionWorldDirection, m = new MeshB
 async function main() {
   const cam = new PerspectiveCamera(num("fov", 50), innerWidth / innerHeight, 0.08, 1800), stage = new Stage(document.querySelector("canvas")!); await stage.init(cam);
   const place = Q.get("place") ?? "borgata", plan = (await (await fetch(`/src/world/layouts/${place}.json`)).json()) as Layout, ground = new Ground(plan), ktx2 = new KTX2Loader().setTranscoderPath("/node_modules/three/examples/jsm/libs/basis/").detectSupport(stage.renderer), kit = new StreetKit(ktx2);
+  if (Q.has("mirror")) { const r = (TSL as any).reflector({ resolutionScale: 0.5 }), [mx, mz] = (Q.get("cam") ?? "0,0").split(",").map(Number); r.target.rotateX(-Math.PI / 2); r.target.position.y = ground.height(mx, mz); r.target.updateMatrixWorld(); stage.scene.add(r.target); kit.reflection = r; }
   const level: Level = await loadLevel(place, { ktx2, kit }); kit.wet.value = num("wet", 0); W.level = level; W.stage = stage; W.kit = kit;
   const scene = stage.scene; scene.add(level.root, dome(level.sky)); scene.environment = level.sky; scene.environmentIntensity = 1;
   if (Q.has("grey")) { const g = greybox(plan, ground, new Set(["ground", "buildings", "walls"])); asStatic(g); scene.add(g); }

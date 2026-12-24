@@ -43,7 +43,13 @@ export class StreetKit {
   /** 0 dry, 0.5 wet in patches, 1 puddles. */
   readonly wet = uniform(0);
   /** Colour of a mirror image of the street, given by the engine for flat places. */
-  reflection: N | null = null;
+  get reflection(): N | null { return this.mirror; }
+  set reflection(node: N | null) {
+    this.mirror = node; const base = node?._reflectorBaseNode; if (!base) return;
+    // everything that shows the mirror has to stay out of it: a picture cannot be read while it is being painted
+    const draw = base.updateBefore.bind(base); base.updateBefore = (frame: any) => { this.floors.forEach((m) => (m.visible = false)); const r = draw(frame); this.floors.forEach((m) => (m.visible = true)); return r; };
+  }
+  private mirror: N | null = null; private floors = new Set<any>();
   private maps = new Map<string, Promise<Texture>>(); private ready = new Map<string, Texture>();
   constructor(private loader: KTX2Loader, private base = "/assets/tex/", private aniso = 8) {}
   load(file: string, colour = false): Promise<Texture> {
@@ -77,10 +83,12 @@ export class StreetKit {
     return normalize(T.mul(k).mul(xy.x.mul(amount)).add(B.mul(k).mul(xy.y.mul(amount))).add(Ng)) as N;
   }
   /** Rain on a porous surface: darker, then shiny, then a film of water. `low` is 1 in the hollows. */
-  private soak(m: N, col: N, rough: N, nrm: N, low: N, flat: N) {
-    const w = this.wet as N, damp = smoothstep(0, 0.35, w.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.12).sub(w.mul(0.62)))).mul(flat).toVar();
+  private soak(m: N, col: N, rough: N, nrm: N, low: N, flat: N, still: N = float(1)) {
+    const w = this.wet as N, damp = smoothstep(0, 0.35, w.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.16).sub(w.mul(0.74)))).mul(flat).toVar();
     m.colorNode = vec4(col.mul(mix(1, 0.42, damp)).mul(mix(1, 0.6, pool)), 1); m.roughnessNode = mix(mix(rough, rough.mul(0.35).add(0.08), damp), 0.035, pool); m.normalNode = normalize(mix(nrm, normalView as N, pool.mul(0.97)));
-    if (this.reflection) { const v = normalize((cameraPosition).sub(positionWorld)), f = float(0.02).add(float(0.98).mul(clamp(v.y, 0, 1).oneMinus().pow(5))); m.emissiveNode = (this.reflection).rgb.mul(f).mul(pool.add(damp.mul(0.25))); }
+    // still water at a low angle looks down the street, where the sky is open
+    const mirror = flat.isConstNode ? null : this.mirror; m.openNode = max(m.openNode, pool.mul(mirror ? 0 : 0.6)).mul(mirror ? pool.mul(-0.95).add(1) : 1);
+    if (mirror) { this.floors.add(m); const v = normalize((cameraPosition).sub(positionWorld)), f = float(0.02).add(float(0.98).mul(clamp(v.y, 0, 1).oneMinus().pow(5))); m.emissiveNode = mirror.rgb.mul(f).mul(pool.add(damp.mul(0.1))).mul(still); }
   }
   private lit(m: StreetMaterial | LeafMaterial, light: Light, piece: boolean) {
     let e: N;
@@ -127,11 +135,12 @@ export class StreetKit {
       const col = mix(mix(t.rgb.mul(1.15).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss);
       // seen from far the joints melt into the colour, and so does their bump
       const rough = clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1), flat = smoothstep(14, 60, dist).mul(-0.45).add(1);
-      this.soak(m, col, rough, this.bump(nn, hit, flat), clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)), 0, 1), flatUp);
+      this.soak(m, col, rough, this.bump(nn, hit, flat), clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1), flatUp);
     } else if (name === "sidewalk") {
       const g = w.xz, d = this.surface("asphalt_new", g), a = this.macro(g.mul(0.05)), b = this.macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
       const col = d.col.mul(MATERIALS.sidewalk.gain!).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8)));
-      this.soak(m, col, clamp(d.rough.add(0.1), 0.4, 1), this.bump(d.n, g, 0.9), a.r, flatUp);
+      // the mirror lies on the road, eleven centimetres lower: against the walls it would show a slip of light
+      this.soak(m, col, clamp(d.rough.add(0.1), 0.4, 1), this.bump(d.n, g, 0.9), a.r, flatUp, smoothstep(0.95, 0.7, mask.y));
     } else if (name === "dirt" || name === "land" || name === "grass") {
       const g = w.xz, a = this.macro(g.mul(0.037)), b = this.macro(g.mul(0.21)), d = this.surface("dirt", g), e = this.surface(name === "dirt" ? "dirt" : "grass", g.mul(name === "dirt" ? 1.7 : 1)), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)));
       const col = mix(d.col.mul(name === "dirt" ? 0.9 : 0.6), e.col.mul(name === "dirt" ? vec3(0.85) : vec3(0.5, 0.58, 0.34)), k).mul(b.b.mul(0.25).add(0.8)); this.soak(m, col, d.rough, this.bump(mix(d.n, e.n, k), g, 1.1), a.r, flatUp);
@@ -151,7 +160,7 @@ export class StreetKit {
     } else if (name === "decal") {
       // iron covers, leaves, scraps and tags: iron is the only one that shines
       const t = texture(this.ready.get("decals_c")!, p), cell = round(mask.x.mul(255)), iron = cell.lessThan(4).select(float(1), float(0)), n = texture(this.ready.get("decals_n")!, p).ra.mul(2).sub(1), top = dot(t.rgb, vec3(0.333)).mul(6).clamp(0, 1);
-      m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.colorNode = vec4(t.rgb, t.a); m.roughnessNode = mix(float(0.9), mix(0.8, 0.52, top), iron); m.metalnessNode = iron.mul(top).mul(0.35); m.normalNode = this.bump(n, vec2(p.x, p.y.negate()), 1);
+      m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.colorNode = vec4(t.rgb, t.a); m.roughnessNode = mix(float(0.9), mix(0.88, 0.7, top), iron); m.metalnessNode = iron.mul(top).mul(0.12); m.normalNode = this.bump(n, vec2(p.x, p.y.negate()), 1);
     } else if (name === "far") {
       // the city in the haze. Openings, shutters, sills, storey lines and stains, each fading into its average before it can flicker
       const q = vec2(p.x.div(3), p.y.div(3.15)), c = floor(q), f = fract(q).toVar(), rnd = (k: number) => fract(sin(dot(c, vec2(12.9, 78.2)).add(age.mul(57)).add(k)).mul(43758.5)), aa = max(abs(dFdx(q)).add(abs(dFdy(q))).toVar(), vec2(0.004)), open = mask.x.oneMinus();
