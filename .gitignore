@@ -10,7 +10,4 @@ dist/
 *.log
 *.blend1
 __pycache__/
-<<<<<<< HEAD
 *.pyc
-=======
->>>>>>> origin/feature/scooters

@@ -22,6 +22,8 @@ export class Place extends PlaceMap {
   readonly root = new Group(); readonly runs: Record<string, TunnelRun> = {};
   /** The finished look, once it exists. */
   level: Level | null = null;
+  /** Whatever changes detail with the distance from the ride. */
+  readonly watch: ((x: number, z: number) => void)[] = [];
   constructor(plan: Layout, kit: TunnelKit) {
     super(plan); this.root.name = plan.name;
     for (const m of Object.values(this.mouths)) { const r = (this.runs[m.id] = kit.run(m.bore, lampOf(this.name, m.id), true)); this.root.add(r.root); }

@@ -4,12 +4,13 @@ import { Fn, mix, mrt, output, pass, renderOutput, screenUV, uniform, vec3, vec4
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { taau } from "three/addons/tsl/display/TAAUNode.js";
 import { sharpen } from "three/addons/tsl/display/SharpenNode.js";
+import { Meter } from "./meter.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
 export class Stage {
   readonly scene = new Scene();
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
-  readonly governor = new Governor();
+  readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
   readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), fadeColor: uniform(vec3(0)) as any };
   private pipeline!: RenderPipeline; private scenePass: any; private factor = 1; private size = new Vector2();
@@ -36,7 +37,7 @@ export class Stage {
       p.setMRT(mrt({ output, velocity }));
       c = taau(p.getTextureNode("output"), p.getTextureNode("depth"), p.getTextureNode("velocity"), camera);
     } else c = p.getTextureNode("output");
-    const beauty = c;
+    const beauty = c; this.meter.source = p.getTextureNode("output");
     if (t.bloom) c = c.add(bloom(beauty, 1, 0.72, 1.05).mul(L.bloom));
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc);
@@ -71,6 +72,6 @@ export class Stage {
     if (Math.abs(this.governor.factor - this.factor) > 0.01) { this.factor = this.governor.factor; this.resize(); }
     if (s === "down") { const i = order.indexOf(this.tier.name); if (i > 0) this.setTier(order[i - 1]); }
   }
-  render() { this.renderer.info.reset(); this.pipeline.render(); }
+  render() { this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }

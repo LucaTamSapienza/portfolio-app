@@ -18,11 +18,11 @@ export class CameraRig {
   private b = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0 };
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
   private lift = new Spring(0, 1.7, 0.75); private t = 0;
-  private shot: Shot | null = null; private mix = 0; private mixRate = 1;
+  private shot: Shot | null = null; private mix = 1; private mixRate = 1;
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {

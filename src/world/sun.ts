@@ -3,9 +3,9 @@
 import { DirectionalLight, Object3D, ShadowBaseNode, Vector3 } from "three/webgpu";
 import { Fn, float, mix, positionWorld, shadow, smoothstep, uniform, vec4 } from "three/tsl";
 
-/** Things that never move cast into the first two maps, things that move into the third. */
+/** Things that never move cast into the first two maps, things that move into the third. `userData.unseen` keeps something out of both. */
 export const STATIC = 1, MOVING = 2;
-export const asStatic = (o: Object3D) => o.traverse((c) => { c.layers.enable(STATIC); });
+export const asStatic = (o: Object3D) => o.traverse((c) => { if (!c.userData.unseen) c.layers.enable(STATIC); });
 export const asMoving = (o: Object3D) => o.traverse((c) => { c.layers.enable(MOVING); });
 
 class Caster extends Object3D { target = new Object3D(); castShadow = true; shadow: any = null; span = 10; reach = 60; color: any = null; type = "SunCaster"; }

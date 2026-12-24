@@ -42,7 +42,7 @@ try {
     for (const spec of rest.length ? rest : ["borgata:40"]) {
       const [p, s = "", yaw = "", far = ""] = spec.split(":"); if (p !== here) { const ms = await open(p); here = p; report({ place: p, readyMs: ms, MB: +(bytes / 1e6).toFixed(2) }); }
       await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]); await page.waitForTimeout(+(opt.wait ?? 700));
-      const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
+      const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, light: st.light, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }
   } else if (cmd === "look") {
     // look <place> <name> "<js>"   runs some code in the page, lets game time pass, takes a picture

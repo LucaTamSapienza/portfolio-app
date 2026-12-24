@@ -26,14 +26,13 @@ export class Probes {
     this.lo.value.set(info.x0, info.z0); this.size.value.set(info.nx, info.nz);
   }
   /** Irradiance at a world position for a world normal: use it as `lightMapNode`. */
-  node(p: N = positionWorld, n: N = normalWorld): N {
-    const { step: s, heights: h } = this.info, q = p.xz.sub(this.lo).div(s).add(0.5).div(this.size), k = clamp(p.y.sub(this.floor(p)).sub(h[0]).div(h[1] - h[0]), 0, 1), w = n.mul(n);
+  node(p: N = positionWorld, n: N = normalWorld, floor: N = this.ground): N {
+    const { step: s, heights: h } = this.info, q = p.xz.sub(this.lo).div(s).add(0.5).div(this.size), k = clamp(p.y.sub(floor).sub(h[0]).div(h[1] - h[0]), 0, 1), w = n.mul(n);
     const at = (f: N) => mix(texture(this.map, q).depth(f), texture(this.map, q).depth(f.add(6)), k).rgb, side = (v: N, f: number) => at(step(v, 0).add(f).toInt());
     return side(n.x, 0).mul(w.x).add(side(n.y, 2).mul(w.y)).add(side(n.z, 4).mul(w.z));
   }
   /** Height of the ground under a point; the engine sets it for the rider, flat places leave it alone. */
   readonly ground = uniform(0);
-  private floor(_p: N) { return this.ground; }
 }
 export interface Level { root: Group; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; dispose(): void }
 /** Shared exponent colour, as the graphics card packs it. */
