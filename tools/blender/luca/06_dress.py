@@ -91,6 +91,45 @@ def lift_off(o, tree, gap, reach=.035, rounds=4):
 # The simulated cloth is a little jumpy at the last frame: calm it by a hair, keep every fold.
 set_coords(jeans, average(jeans, coords(jeans), 1, .35))
 set_coords(polo, average(polo, coords(polo), 1, .35))
+def ring_fit(x, ids, waves, k):
+    """Pull a closed ring of vertices onto its own smooth outline: only the first few waves survive."""
+    p = x[ids]
+    F = np.fft.rfft(p, axis=0)
+    F[waves + 1:] = 0
+    q = np.fft.irfft(F, len(ids), axis=0)
+    # equal steps along the outline, or the ribs would bunch
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([q, q[:1]]), axis=0), axis=1))]
+    t = np.linspace(0, d[-1], len(ids), endpoint=False)
+    q = np.stack([np.interp(t, d, np.r_[q[:, i], q[0, i]]) for i in range(3)], -1)
+    x[ids] = p * (1 - k) + q * k
+
+
+# A ribbed cuff is elastic: it sits round the wrist, while the sleeve behind it is free to crumple.
+x = coords(polo)
+firm = []
+for s in 'lr':
+    rr = info['polo']['sleeves'][s]
+    m = info['polo']['cuff']
+    for i in range(m + 3):
+        r = rr[-1 - i]
+        ring_fit(x, r, 3 if i < m else 6, 1.0 if i < m else (.7, .45, .2)[i - m])
+        if i <= m:
+            firm += r
+    c = np.array([x[r].mean(0) for r in rr[-m - 1:]])
+    line = np.linspace(0, 1, m + 1)[:, None] * (c[-1] - c[0]) + c[0]
+    for i, r in enumerate(rr[-m - 1:]):
+        x[r] += line[i] - c[i]
+    x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
+for i, r in enumerate(info['polo']['rings'][:4]):                     # and so does the hem
+    ring_fit(x, r, 14, .8 - .2 * i)
+    if i < 2:
+        firm += r
+set_coords(polo, x)
+xj = coords(jeans)
+for s in 'lr':
+    for i, r in enumerate(info['jeans']['legs'][s][::-1][:4]):
+        ring_fit(xj, r, 9, .8 - .2 * i)
+set_coords(jeans, xj)
 print('UNTANGLED', lift_off(polo, tree_of(jeans), .0035))
 
 # ---- collar: a stand that hugs the neck, a leaf that falls over the shoulders
@@ -340,17 +379,24 @@ for o in (jeans, polo):
     hi = o.copy(); hi.data = o.data.copy(); hi.name = o.name + '_high'
     bpy.context.scene.collection.objects.link(hi)
     s = hi.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 2
-def thin(o, target):
+def thin(o, target, keep=None):
     activate(o)
     tri = sum(p.loop_total - 2 for p in o.data.polygons)
     m = o.modifiers.new('d', 'DECIMATE')
     m.ratio = target / tri
     m.use_symmetry = False
+    if keep:                                            # edges people look at stay whole
+        g = o.vertex_groups.new(name='thin')
+        g.add([i for i in range(len(o.data.vertices)) if i not in keep], 1.0, 'REPLACE')
+        m.vertex_group = 'thin'
     bpy.ops.object.modifier_apply(modifier='d')
     print('THIN', o.name, tri, '->', sum(p.loop_total - 2 for p in o.data.polygons))
 for o in (jeans, polo):
     lod = o.copy(); lod.data = o.data.copy(); lod.name = o.name + '_lod1'
     bpy.context.scene.collection.objects.link(lod)
-thin(jeans, 14000); thin(polo, 11000)
+hems = {i for s in 'lr' for r in info['jeans']['legs'][s][-2:] for i in r}
+thin(jeans, 10500, hems); thin(polo, 11500, set(firm))
+for o in (jeans, polo):
+    o.vertex_groups.remove(o.vertex_groups['thin'])
 thin(obj('jeans_lod1'), 3600); thin(obj('polo_lod1'), 3000)
 save_blend('06_' + which)

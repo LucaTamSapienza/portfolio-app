@@ -39,7 +39,7 @@ meshes = {o.name: o for o in bpy.data.objects if o.type == 'MESH'}
 if what == 'lod1':
     for w in ('ride', 'walk'):
         hard = split(meshes[w], ('strap_pad', 'strap', 'plastic', 'button'))
-        thin(hard, 1500)
+        thin(hard, 1000)
         activate(meshes[w + '_lod1']); hard.select_set(True)
         bpy.ops.object.join()
         bpy.data.objects.remove(meshes[w])
@@ -50,7 +50,7 @@ elif what == 'luca':
     for w in ('ride_lod1', 'walk_lod1'):
         bpy.data.objects.remove(meshes[w])
 elif what == 'pack_lod1':
-    for n, t in dict(backpack=1500, backpack_parts=1300, backpack_lining=200).items():
+    for n, t in dict(backpack=1300, backpack_parts=1000, backpack_lining=200).items():
         thin(meshes[n], t)
 rig = bpy.data.objects.get('rig')
 if rig:

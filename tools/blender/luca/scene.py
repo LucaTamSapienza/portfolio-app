@@ -62,7 +62,7 @@ def mannequin():
         parts.append(o)
     for s, sg in (('l', 1), ('r', -1)):
         parts.append(tube('grip_' + s, GRIP[s] - Vector((sg * 0.06, 0, 0)), GRIP[s] + Vector((sg * 0.06, 0, 0)), 0.0165, dark))
-        parts.append(tube('lever_' + s, GRIP[s] + Vector((-sg * 0.06, -0.055, -0.012)), GRIP[s] + Vector((sg * 0.09, -0.065, -0.02)), 0.006, material('m_metal', (0.5, 0.5, 0.5), 0.3, 1)))
+        parts.append(tube('lever_' + s, GRIP[s] + Vector((-sg * 0.06, -0.066, -0.010)), GRIP[s] + Vector((sg * 0.09, -0.066, -0.022)), 0.006, material('m_metal', (0.5, 0.5, 0.5), 0.3, 1)))
         parts.append(tube('bar_' + s, (sg * 0.05, -0.26, 1.02), GRIP[s] - Vector((sg * 0.05, 0, 0)), 0.03, dark))
         parts.append(tube('mirror_' + s, (sg * 0.17, -0.24, 1.05), (sg * 0.27, -0.27, 1.24), 0.005, dark))
         parts.append(box('glass_' + s, (sg * 0.30 - 0.06, -0.29, 1.21), (sg * 0.30 + 0.06, -0.26, 1.31), dark, 0.03))

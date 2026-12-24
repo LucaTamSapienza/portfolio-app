@@ -184,7 +184,7 @@ def cloth(blend, maps, out, outfits):
     info = json.load(open(os.path.join(blend, 'patterns.json')))
     N = 2048
     H = np.zeros((N, N), np.float32)
-    alb = np.zeros((N, N, 3), np.float32) + np.array([.024, .027, .046])
+    alb = np.zeros((N, N, 3), np.float32) + np.array([.0212, .0395, .1274])
     rough = np.full((N, N), .9, np.float32)
     ji, pi = info['jeans'], info['polo']
     cell = ji['cell']
@@ -237,9 +237,9 @@ def cloth(blend, maps, out, outfits):
                 cuff_y = -(len(pi['sleeves']['l']) - 1 - pi['cuff']) * cell
                 paint_polo(c, part, W, 0, (pi['rows'] - 1 + pi['up']) * cell, cuff_y)
             fuzz = fbm(sh, 220, int(q) + 21, 2)
-            col = np.array([.0235, .0265, .0450]) * (1 + .10 * n1 + .07 * fuzz + .22 * np.clip(c.wear, 0, 1))[..., None]
+            col = np.array([.0222, .0405, .1290]) * (1 + .10 * n1 + .07 * fuzz + .22 * np.clip(c.wear, 0, 1))[..., None]
             lint = (fbm(sh, 330, int(q) + 31, 1) > 3.3)[..., None]
-            col = np.where(lint, col * 2.2, col)
+            col = np.where(lint, col * 1.5, col)
             col = np.maximum(col, .020)
             r = .93 - .05 * np.clip(c.wear, 0, 1)
         c.h += n2 * (.00010 if name == 'jeans' else .00006)
@@ -253,12 +253,13 @@ def cloth(blend, maps, out, outfits):
     os.makedirs(out, exist_ok=True)
     Image.fromarray(np.uint8(srgb(np.clip(alb, .02, .85))[::-1] * 255 + .5)).save(f'{out}/cloth_albedo.png')
     for o in outfits:
-        nb = unpack(load(f'{maps}/{o}_normal.npy'))
+        raw = load(f'{maps}/{o}_normal.npy')
+        nb = heal(unpack(raw), raw)
         n = np.stack([nb[..., 0] / np.maximum(nb[..., 2], .15) - gx, nb[..., 1] / np.maximum(nb[..., 2], .15) - gy, np.ones((N, N))], -1)
         n /= np.linalg.norm(n, axis=2, keepdims=True)
         Image.fromarray(np.uint8((n * .5 + .5)[::-1] * 255 + .5)).save(f'{out}/{o}_normal.png')
         ao = load(f'{maps}/{o}_ao.npy')[..., 0]
-        ao = np.clip(blur(ao, 1) * cav, 0, 1)
+        ao = np.clip((.35 + .65 * blur(ao, 2)) * cav, .35, 1)            # cloth is thin and moves: never a black hole
         orm = np.stack([ao, np.clip(rough, 0, 1), np.zeros((N, N))], -1)
         Image.fromarray(np.uint8(orm[::-1] * 255 + .5)).save(f'{out}/{o}_orm.png')
         print('CLOTH', o, 'ao', ao.mean().round(3))
@@ -282,6 +283,29 @@ def write(out, name, alb=None, nrm=None, orm=None):
 def unpack(n):
     n = n[..., :3] * 2 - 1
     return n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
+
+
+def heal(n, raw):
+    """Where the bake found nothing, or shimmers from one texel to the next, take the direction of the healthy cloth around."""
+    flat = (n[..., 2] < .42) | (np.linalg.norm(raw[..., :3] * 2 - 1, axis=2) < .55)
+    mean = np.stack([blur(n[..., i], 4) for i in range(3)], -1)
+    shake = blur(((n - mean) ** 2).sum(-1), 4)
+    ok = (~flat & (shake < .055)).astype(np.float32)
+    out, left = n * ok[..., None], ok.copy()
+    done = np.where(ok[..., None] > 0, n, 0)
+    for r in (3, 6, 12, 24, 48):
+        w = blur(ok, r)
+        fill = np.stack([blur(out[..., i], r) for i in range(3)], -1) / np.maximum(w, 1e-4)[..., None]
+        take = (left < .5) & (w > .12)
+        done[take] = fill[take]
+        left[take] = 1
+    done[left < .5] = [0, 0, 1]
+    # no visible border between what was kept and what was filled
+    soft = blur(ok, 2)[..., None]
+    calm = np.stack([blur(done[..., i], 2) for i in range(3)], -1)
+    done = done * soft + calm * (1 - soft)
+    print('HEALED', round(float(1 - ok.mean()), 3))
+    return done / np.maximum(np.linalg.norm(done, axis=2, keepdims=True), 1e-6)
 
 
 def with_height(n, H, px, limit=1.1):
@@ -365,14 +389,14 @@ def shoes(maps, out):
     u, v = np.meshgrid((np.arange(N) + .5) / N, (np.arange(N) + .5) / N)
     rub = np.clip(ridges(n, 2), -1.5, 1.5)
     big, fine = fbm((N, N), 7, 1), fbm((N, N), 90, 2)
-    alb = np.zeros((N, N, 3)) + np.array([.68, .67, .64])
+    alb = np.zeros((N, N, 3)) + np.array([.615, .598, .555])
     rough = np.full((N, N), .50)
     H = np.zeros((N, N), np.float32)
     up = v > .459
     t = np.clip((v - .462) / .536, 0, 1)
     crease = np.clip(-rub, 0, 1)
     alb = np.where(up[..., None], mix(alb, [.42, .38, .32], crease * .55), alb)
-    grime = np.clip(np.exp(-t / .10) * .55 + np.clip(big - .4, 0, 1) * .16, 0, 1) * up
+    grime = np.clip(np.exp(-t / .10) * .55 + np.clip(big + .3, 0, 1) * .16 + np.clip(fbm((N, N), 30, 8), 0, 1) * .14 + np.clip(.85 - ao, 0, 1) * .8, 0, 1) * up
     alb = mix(alb, [.33, .295, .245], grime * .75)
     toe = np.exp(-(np.minimum(u, 1 - u) / .06) ** 2) * up
     for k in range(3):                                                        # perforations on the toe box

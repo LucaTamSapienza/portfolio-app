@@ -11,7 +11,7 @@ gpu()
 S.cycles.samples = int(opt('samples', 4 if what == 'normal' else 48))
 S.cycles.use_denoising = False
 S.world = S.world or bpy.data.worlds.new('w')
-S.world.light_settings.distance = float(opt('reach', .25))
+S.world.light_settings.distance = float(opt('reach', .20))
 b = S.render.bake
 b.margin, b.margin_type = 12, 'EXTEND'
 t = time.time()
@@ -78,6 +78,11 @@ img = bpy.data.images.new('bake', px, px, alpha=False, float_buffer=True, is_dat
 img.generated_color = (.5, .5, 1, 1) if what == 'normal' else (1, 1, 1, 1)
 for low, high, uv in JOBS[which]:
     o = obj(low)
+    if which in ('ride', 'walk') and what == 'ao':
+        # Every garment alone: layers that touch would black each other out, and they move apart in the game.
+        for x in S.objects:
+            if x.type == 'MESH':
+                x.hide_render = x is not o
     o.hide_render = False
     o.data.uv_layers.active = o.data.uv_layers[uv]
     for m in o.data.materials:

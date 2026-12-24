@@ -15,15 +15,18 @@ export async function loadFabrics(base = "/assets/tex/fabric/", anisotropy = 8):
   }))) as Fabrics;
 }
 
+/** What one unit of the first UV set measures: the packer squeezes four metres into it. */
+const METRES = 4;
+
 /** cloth: which tile. size: metres one tile covers. bump, thread: strength of its relief and of its light and dark. at: UV set laid in metres. */
 interface Weave { cloth: FabricName; size: number; bump: number; thread: number; at: number; sheen?: [number, number, number]; sheenRoughness?: number }
 export const WEAVES: Record<string, Weave> = {
-  knit: { cloth: "knit", size: 0.032, bump: 0.8, thread: 0.45, at: 0, sheen: [0.03, 0.034, 0.05], sheenRoughness: 0.45 },
-  denim: { cloth: "denim", size: 0.02, bump: 0.75, thread: 0.35, at: 0, sheen: [0.02, 0.022, 0.025], sheenRoughness: 0.55 },
+  knit: { cloth: "knit", size: 0.032, bump: 0.8, thread: 0.45, at: 0, sheen: [0.008, 0.012, 0.03], sheenRoughness: 0.45 },
+  denim: { cloth: "denim", size: 0.02, bump: 0.75, thread: 0.35, at: 0, sheen: [0.012, 0.014, 0.016], sheenRoughness: 0.55 },
   backpack_fabric: { cloth: "ballistic", size: 0.024, bump: 0.8, thread: 0.5, at: 0 },
   strap: { cloth: "webbing", size: 0.02, bump: 0.8, thread: 0.4, at: 0 },
   strap_pad: { cloth: "ballistic", size: 0.024, bump: 0.7, thread: 0.4, at: 0 },
-  sneaker: { cloth: "leather", size: 0.115, bump: 0.35, thread: 0.12, at: 0 },
+  sneaker: { cloth: "leather", size: 0.23, bump: 0.35, thread: 0.12, at: 0 },
 };
 
 /** Directions of growing u and v on the surface, for whichever UV set the map was painted in. three only knows the first one. */
@@ -37,7 +40,7 @@ const frame = (at: N) => {
 export function tailor(m: MeshPhysicalNodeMaterial, name: string, f: Fabrics) {
   const kind = name.replace(/_(walk|ride)$/, ""), w = WEAVES[kind], any = m as any;
   if (w) {
-    const lay = uv(w.at).div(w.size), tile = texture(f[w.cloth], lay), map = m.normalMap;
+    const lay = uv(w.at).mul(METRES / w.size), tile = texture(f[w.cloth], lay), map = m.normalMap;
     // Read here and not through the shared material nodes, which only follow the first UV set.
     const painted = (t: Texture | null) => (t ? texture(t, uv(t.channel)) : null), base = painted(m.map), tint = vec3(m.color.r, m.color.g, m.color.b), rough = painted(m.roughnessMap), ao = painted(m.aoMap);
     any.colorNode = (base ? base.rgb.mul(tint) : tint).mul(tile.b.mul(2 * w.thread).add(1 - w.thread));

@@ -193,7 +193,7 @@ vis.location = (0, hm.PIVOT_Y, hm.PIVOT_Z)
 vis.rotation_euler.x = math.radians(hm.VISOR_UP)
 
 names = deform_bones(rig)
-LEAN = dict(harness=5200, collar=1100, buttons=120, jeans=8600, polo=10000)
+LEAN = dict(harness=5200, collar=1100, buttons=120)      # jeans and polo were thinned while dressing, hems spared
 for w in outfits:
     # The pose this outfit was simulated in, to undo it.
     D = append('06_' + w, ['rig', 'jeans', 'polo', 'collar', 'buttons', 'harness', 'jeans_lod1', 'polo_lod1'])
