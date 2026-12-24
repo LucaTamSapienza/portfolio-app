@@ -7,7 +7,8 @@ export class Colliders {
   private cell = 6;
   private map = new Map<number, number[]>();
   private seg: number[][] = [];
-  constructor(plan: Layout) {
+  constructor(plan?: Layout) {
+    if (!plan) return;
     for (const s of plan.colliders.segments) this.add(s);
     for (const [x, z, hx, hz, yaw] of plan.colliders.boxes) this.box(x, z, hx, hz, yaw);
     for (const [x, z, r] of plan.colliders.circles) this.add([x, z, x, z, r]);

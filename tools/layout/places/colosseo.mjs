@@ -37,8 +37,8 @@ p.line("cypress", "salita_o", "L", 60, 120, 9, 6, {});
 
 p.zone("arches", { projects: [148, 132, 116, 100, 84, 68, 52, 36] });
 p.marker("muretto", 0, 161.2, Math.PI, { look: [0, 40] });
-p.portal("entry", "arrivo", 20, -1, { to: "minerva", at: "exit" });
-p.portal("exit", "uscita", 86, 1, { to: "borgata", at: "spawn" });
-p.markerOn("spawn", "arrivo", 24, -1.6);
-p.route(["arrivo", 4, 62], ["terrazza", 44, 88], ["salita_o", 6, 170], ["anello", 14, 236], ["salita_e", 14, 168], ["terrazza", 4, 44]);
+p.portal("entry", "arrivo", 30, -1, { to: "minerva", at: "exit" });
+p.portal("exit", "uscita", 58, 1, { to: "borgata", at: "spawn" });
+p.markerOn("spawn", "arrivo", 36, -1.6);
+p.route(["arrivo", 30, 62], ["terrazza", 44, 88], ["salita_o", 6, 170], ["anello", 14, 236], ["salita_e", 14, 168], ["terrazza", 4, 44]);
 export default p;

@@ -20,10 +20,10 @@ p.line("pine", "viale", "L", 50, 100, 14, 1.8, { r: 0.45 }).line("pine", "viale"
 [[20, 82], [20, 138], [-20, 82], [-20, 138], [13, 88], [-13, 88], [13, 128], [-13, 128]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
 p.prop("minerva", 0, 127, Math.PI, { r: 3.2 });
 p.marker("ask", 0, 86, 0);
-p.portal("entry", "viale", 12, -1, { to: "martes", at: "exit" });
-p.portal("exit", "uscita", 88, 1, { to: "colosseo", at: "entry" });
-p.markerOn("spawn", "viale", 14, -1.6);
-p.route(["viale", 4, 109]);
+p.portal("entry", "viale", 34, -1, { to: "martes", at: "exit" });
+p.portal("exit", "uscita", 76, 1, { to: "colosseo", at: "entry" });
+p.markerOn("spawn", "viale", 40, -1.6);
+p.route(["viale", 34, 109]);
 // round the basin and out to the left
 p.out.route.push(...[[-2, 80], [3, 83], [9, 87], [13, 93], [15.5, 100], [20, 106.5], [27, 108.6], [45, 108.8], [70, 108.8], [100, 108.8], [132, 108.8]]);
 export default p;

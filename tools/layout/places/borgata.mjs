@@ -53,6 +53,6 @@ p.prop("nasone", 6.9, 178, -2, { r: 0.25 });
 
 p.markerOn("spawn", "main", 32, -1.0);
 p.marker("home", 9.4, 93.2, Math.PI / 2, { look: [14.2, 92.6] });
-p.portal("exit", "main", 380, 1, { to: "sanlorenzo", at: "entry" });
+p.portal("exit", "main", 384, 1, { to: "sanlorenzo", at: "entry" });
 p.route(["main", 10, 412]);
 export default p;

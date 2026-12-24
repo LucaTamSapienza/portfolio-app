@@ -27,7 +27,8 @@ const CODES: Surface[] = ["grass", "asphalt", "sampietrini", "sidewalk", "traver
 export class Ground {
   private cell = 0.5;
   private nx: number; private nz: number; private grid: Uint8Array;
-  constructor(readonly plan: Layout) {
+  /** `floors` are flat pieces that win over the terrain: tunnels, rooms. */
+  constructor(readonly plan: Layout, readonly floors: { x: number; z: number; r: number; y: number; test: (x: number, z: number) => boolean; surface?: Surface }[] = []) {
     const [x0, z0, x1, z1] = plan.bounds;
     this.nx = Math.ceil((x1 - x0) / this.cell); this.nz = Math.ceil((z1 - z0) / this.cell);
     this.grid = new Uint8Array(this.nx * this.nz);
@@ -51,11 +52,14 @@ export class Ground {
       }
     }
   }
+  private floor(x: number, z: number) { for (const f of this.floors) if (Math.abs(x - f.x) < f.r && Math.abs(z - f.z) < f.r && f.test(x, z)) return f; return null; }
   surface(x: number, z: number): Surface {
+    const fl = this.floor(x, z); if (fl) return fl.surface ?? "asphalt";
     const [x0, z0] = this.plan.bounds, i = Math.floor((x - x0) / this.cell), j = Math.floor((z - z0) / this.cell);
     return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? "grass" : CODES[this.grid[j * this.nx + i]];
   }
-  height(x: number, z: number): number {
+  height(x: number, z: number): number { return this.floor(x, z)?.y ?? this.terrain(x, z); }
+  terrain(x: number, z: number): number {
     const h = this.plan.height;
     const u = clamp((x - h.x0) / h.step, 0, h.nx - 1.001), v = clamp((z - h.z0) / h.step, 0, h.nz - 1.001);
     const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * h.nx + i, d = h.data;
