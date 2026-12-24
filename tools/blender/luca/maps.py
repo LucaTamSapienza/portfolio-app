@@ -402,22 +402,31 @@ def shoes(maps, out):
 
 
 def helmet(out):
-    """Matt black shell, polar layout: thin scratches from the top case, dust on top, a duller patch where hands grab it."""
+    """Ivory shell gone a little yellow, polar layout (crown in the middle, rim outside): hairline scratches that hold dirt,
+    a few chips near the rim, road film thicker towards the bottom, duller where hands and the top case rub."""
     N = 1024
     r = np.random.default_rng(12)
     u, v = np.meshgrid((np.arange(N) + .5) / N, (np.arange(N) + .5) / N)
-    big, fine = fbm((N, N), 6, 1), fbm((N, N), 140, 2)
+    big, mid, fine = fbm((N, N), 6, 1), fbm((N, N), 26, 3), fbm((N, N), 140, 2)
     rad = np.hypot(u - .5, v - .5) * 2
     scr = np.zeros((N, N), np.float32)
-    for _ in range(170):
-        x, y, a, L = r.uniform(.05, .95), r.uniform(.05, .95), r.uniform(0, 6.28), r.exponential(.028) + .004
+    for _ in range(210):
+        x, y, a, L = r.uniform(.05, .95), r.uniform(.05, .95), r.uniform(0, 6.28), r.exponential(.026) + .004
         t = np.linspace(0, 1, int(L * N * 2) + 2)
         i, j = np.int32((x + np.cos(a) * L * t) * N) % N, np.int32((y + np.sin(a) * L * t + .15 * L * t * t) * N) % N
-        scr[j, i] = np.maximum(scr[j, i], r.uniform(.15, .8) * np.sin(np.pi * t) ** .5)
-    dust = np.clip(.30 * np.exp(-(rad / .55) ** 2) + .10 * big + .16 * step(rad, .8, 1.), 0, 1)
-    col = np.zeros((N, N, 3)) + np.array([.0215, .0215, .0225])
-    col = mix(mix(col, [.090, .083, .073], dust * .30), [.15, .15, .15], scr * .55)
-    rough = np.clip(.44 + dust * .22 + .035 * big + .025 * fine - scr * .10, 0, 1)
+        scr[j, i] = np.maximum(scr[j, i], r.uniform(.10, .75) * np.sin(np.pi * t) ** .5)
+    chip = np.zeros((N, N))
+    for _ in range(16):
+        a, d, w = r.uniform(0, 6.28), r.uniform(.80, .97), r.uniform(.0018, .0050)
+        x, y = .5 + np.cos(a) * d / 2, .5 + np.sin(a) * d / 2
+        chip = np.maximum(chip, step(-np.hypot((u - x) * r.uniform(.6, 1.4), v - y) - .0035 * (fine - .5), -w, -w * .7))
+    film = np.clip(.10 + .20 * big * mid * 2 + .42 * step(rad, .70, 1.02) * (.5 + .8 * mid), 0, 1)
+    col = np.zeros((N, N, 3)) + np.array([.700, .632, .498])
+    col = mix(col, [.640, .545, .385], .35 * big)                       # the sun yellows it unevenly
+    col = mix(col, [.250, .215, .165], film * .42)
+    col = mix(col, [.210, .185, .150], scr * .45)
+    col = mix(col, [.075, .072, .070], chip)
+    rough = np.clip(.27 + film * .32 + .05 * big + .02 * fine + scr * .12 + chip * .3, 0, 1)
     write(out, 'helmet', col, None, np.stack([np.ones((N, N)), rough, np.zeros((N, N))], -1))
 
 

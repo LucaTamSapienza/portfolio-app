@@ -193,7 +193,7 @@ vis.location = (0, hm.PIVOT_Y, hm.PIVOT_Z)
 vis.rotation_euler.x = math.radians(hm.VISOR_UP)
 
 names = deform_bones(rig)
-LEAN = dict(harness=5200, collar=1100, buttons=120, jeans=8600, polo=7600)
+LEAN = dict(harness=5200, collar=1100, buttons=120, jeans=8600, polo=10000)
 for w in outfits:
     # The pose this outfit was simulated in, to undo it.
     D = append('06_' + w, ['rig', 'jeans', 'polo', 'collar', 'buttons', 'harness', 'jeans_lod1', 'polo_lod1'])
@@ -203,7 +203,7 @@ for w in outfits:
     M = dict(plain)
     for n in ('denim', 'knit'):
         M[n] = material(n, alb='cloth_albedo', nrm=w + '_normal', orm=w + '_orm')
-        M[n].name = n if w == outfits[0] else n + '_' + w
+        M[n].name = '%s_%s' % (n, w)
     groups = {w: ['jeans', 'polo', 'collar', 'buttons', 'harness'], w + '_lod1': ['jeans_lod1', 'polo_lod1']}
     for o in D.values():
         if o.type != 'MESH':
@@ -243,4 +243,9 @@ for w in outfits:
         print('OUTFIT', target, sum(p.loop_total - 2 for p in o.data.polygons), [m.name for m in o.data.materials], [u.name for u in o.data.uv_layers])
     bpy.data.objects.remove(r2)
     bpy.data.orphans_purge(do_recursive=True)
+for n in ('denim', 'knit'):                        # the plain name goes to the outfit seen most, the one in the saddle
+    for m in bpy.data.materials:
+        if m.name == n:
+            m.name = n + '_old'
+    bpy.data.materials[f'{n}_{outfits[0]}'].name = n
 save_blend('08_luca')

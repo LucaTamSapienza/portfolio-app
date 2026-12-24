@@ -268,6 +268,8 @@ def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.128, full_z=-0
         a = (ankle - knee) / np.linalg.norm(ankle - knee)
         ids = sorted({i for r in info['legs'][s][10:] for i in r})
         g.lengthen(ids, knee, a, (knee[2] - full_z) / (knee[2] - hem_z))
+    # The rings run the other way round here: turn every face outwards, or the polo is pulled in instead of kept out.
+    g.f, g.uv = [q[::-1] for q in g.f], [q[::-1] for q in g.uv]
     o = g.build('jeans', ['front_l', 'back_l', 'front_r', 'back_r'])
     return o, info
 

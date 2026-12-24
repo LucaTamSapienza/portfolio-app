@@ -1,4 +1,4 @@
-"""Open face helmet, matt black, a few years of city on it. Clear visor on its own pivot. Built on the rest-pose head."""
+"""Open face helmet, warm ivory, a few years of city on it. Clear visor on its own pivot. Built on the rest-pose head."""
 from common import *
 import hardware as hw
 from shoes import grid_faces, step
@@ -84,14 +84,6 @@ def build(detail=2):
             rr = np.vstack([c(r, -.003), c(r, t - .0010), c(r - .0010, t), c(r * .3, t)])
             m = 20 * detail
             shell_parts.add(rr, grid_faces(m, 4) + [tuple(range(3 * m, 4 * m))], 'helmet_rubber')
-        # exhaust vents
-        h = tree.ray_cast(Vector((sg * .036, .3, 1.800)), Vector((0, -1, -.25)).normalized())
-        n = np.array(h[1]) * (1 if h[1].y > 0 else -1)
-        p = np.array(h[0])
-        s = np.array([1., 0, 0]) - n * n[0]; s /= np.linalg.norm(s)
-        up = np.cross(n, s)
-        shell_parts.add(*hw.block(p + n * .0010, (s, up, n), (.024, .010, .0060), .45), 'helmet_rubber')
-        shell_parts.add(*hw.block(p + n * .0036 - up * .0006, (s, up, n), (.018, .0045, .0020), .4), 'liner')
     h = tree.ray_cast(Vector((0, .3, 1.655)), Vector((0, -1, 0)))
     p, n = np.array(h[0]), np.array([0, 1., 0.0])
     strap = np.array([p + n * k + np.array([0, 0, z]) for k, z in ((.0005, .024), (.0022, .021), (.0046, .012), (.0050, .0), (.0046, -.012), (.0022, -.021), (.0005, -.024))])

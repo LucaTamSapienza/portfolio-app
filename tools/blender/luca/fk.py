@@ -116,7 +116,8 @@ class Pose:
         g, pos = self.solve()
         mats = {n: Matrix.Translation(pos[n]) @ (g[n] @ self.sk.rest[n]).to_4x4() for n in self.sk.order}
         if getattr(self, 'pack', None) is not None and 'backpack' in mats:
-            mats['backpack'] = self.pack
+            # The bone stands upright, so its own axes at rest are the ones of the game: Y up, Z forward.
+            mats['backpack'] = self.pack @ Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
         for n in self.sk.order:
             pb = rig.pose.bones[n]
             pb.rotation_mode = 'QUATERNION'

@@ -223,7 +223,7 @@ for f in range(1, END + 1):
     S.frame_set(f)
     if only == 'jeans':
         kept_frames.append(coords(obj('jeans'), evaluated=True).astype(np.float32))
-    if f % 20 == 0:
+    if f % int(opt('every', 20)) == 0:
         dg = bpy.context.evaluated_depsgraph_get()
         r = []
         for n in (only,):
@@ -231,7 +231,9 @@ for f in range(1, END + 1):
                 c = coords(obj(n), evaluated=True)
                 r.append((n, np.round(c.min(0), 2).tolist(), np.round(c.max(0), 2).tolist()))
         hem = c[info['polo']['rings'][0]] if only == 'polo' else c[info['jeans']['top'][0]]
-        print('FRAME', f, round(time.time() - t), 's', 'hem back', hem[hem[:, 1].argmax()].round(3).tolist(), r, flush=True)
+        print('FRAME', f, round(time.time() - t), 's', 'hem back', hem[hem[:, 1].argmax()].round(3).tolist(), 'under it', coords(under)[np.abs(coords(under)[:, 0]) < .05][:, 1].max().round(3) if only == 'polo' else '', r, flush=True)
+if opt('dry'):
+    sys.exit()
 if kept_frames:
     np.save(os.path.join(TMP, f'frames_{which}_jeans.npy'), np.array(kept_frames))
 np.save(os.path.join(BLEND, f'sim_{which}_{only}.npy'), coords(obj(only), evaluated=True))
