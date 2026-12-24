@@ -14,6 +14,13 @@ if opt("--glb"):
             o = bpy.data.objects[k]; q = o.rotation_quaternion.copy(); o.rotation_mode = "QUATERNION"
             from mathutils import Quaternion
             o.rotation_quaternion = q @ Quaternion((0, 0, 1) if k == "steer" else (1, 0, 0), math.radians(float(opt("--" + k))))
+if "--back" in a:                                                      # back faces in magenta: the game would show a hole there
+    for m in bpy.data.materials:
+        m.use_nodes = True; nt = m.node_tree; clear = m.name.startswith("glass_") and m.name != "glass_dark"; nt.nodes.clear(); N = nt.nodes.new
+        o, g = N("ShaderNodeOutputMaterial"), N("ShaderNodeNewGeometry"); mx, d, e = N("ShaderNodeMixShader"), N("ShaderNodeBsdfTransparent" if clear else "ShaderNodeBsdfDiffuse"), N("ShaderNodeBsdfTransparent" if clear else "ShaderNodeEmission")
+        if not clear:
+            e.inputs[0].default_value = (1, 0, .6, 1); e.inputs[1].default_value = 2
+        nt.links.new(g.outputs["Backfacing"], mx.inputs[0]); nt.links.new(d.outputs[0], mx.inputs[1]); nt.links.new(e.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0])
 look.stage(hdr=opt("--hdr", "urban.hdr"), sun=float(opt("--sun", 2.5)))
 look.shoot(a[0], opt("--views", "side_l,back34_l").split(","), px=int(opt("--px", 700)), samples=int(opt("--samples", 24)), aspect=float(opt("--aspect", 1)), engine=opt("--engine", "cycles"))
 print("LOOK", a[0])

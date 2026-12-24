@@ -338,14 +338,18 @@ def loft(stations, out, closed=False, sym=(False, False), ts=None, vsym=False):
     return Surf(f, out, wrap=closed)
 
 
-def lines(S, axis, a, lo=0.0, hi=1.0, hmax=.05, probes=9, fine=240, nmax=34):
-    """Parameter values along one axis, close together where the surface bends."""
+def lines(S, axis, a, lo=0.0, hi=1.0, hmax=.05, probes=9, fine=240, nmax=34, grade=None):
+    """Parameter values along one axis, close together where the surface bends. grade: how fast the spacing may grow
+    away from a bend; without it wide triangles start right at the end of a corner and the highlight zigzags over them."""
     x = np.linspace(lo, hi, fine); o = np.linspace(0.04, .96, probes)
     U, V = np.meshgrid(x, o, indexing="ij")
     P, N, *_ = S.frame(U, V) if axis == 0 else S.frame(V, U)
     turn = np.arccos(np.clip((N[1:] * N[:-1]).sum(-1), -1, 1)).max(1)
     leng = np.linalg.norm(np.diff(P, axis=0), axis=-1).max(1)
-    w = np.concatenate([[0], np.cumsum(np.maximum(turn / a, leng / (hmax / max(Q[0], .1) ** .5)))])
+    dens = np.maximum(turn / a, leng / (hmax / max(Q[0], .1) ** .5))
+    if grade:
+        at = np.cumsum(leng); h = leng / np.maximum(dens, 1e-12); dens = leng / (h[None] + grade * np.abs(at[:, None] - at[None])).min(1); nmax *= 2
+    w = np.concatenate([[0], np.cumsum(dens)])
     n = min(int(math.ceil(w[-1])), max(3, int(nmax * max(Q[0], .1) ** .5)))
     return np.interp(np.linspace(0, w[-1], max(1, n) + 1), w, x)
 
@@ -461,7 +465,7 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
     hs = [prep(h, False, gap if hole_gap is None else hole_gap) for h in holes]
     # interior points on lines that crowd where the surface bends
     lo, hi = outer.min(0), outer.max(0)
-    u = lines(S, 0, tol(a), lo[0], hi[0], hmax); v = lines(S, 1, tol(a), lo[1], hi[1], hmax)
+    gr = .5 if crease and LEVEL[0] == 0 else None; u = lines(S, 0, tol(a), lo[0], hi[0], hmax, grade=gr); v = lines(S, 1, tol(a), lo[1], hi[1], hmax, grade=gr)
     L_ = (u, v); tight = [[j for j in range(1, len(w) - 1) if crease and (w[j + 1] - w[j - 1]) * sc[x] < .045] for x, w in enumerate(L_)]
     if tight[0] or tight[1]:                               # pressed lines run right up to the edge: give the outline a point there
         def cross_points(lp, seam):

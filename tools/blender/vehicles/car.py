@@ -346,7 +346,7 @@ def build_car(c):
         for y_, slope, amp, w in lines_:
             h = h + amp * np.tanh((y - y_ - slope * z) / w)
         return on * h
-    B = B.displaced(press) if L == 0 and lines_ else B; S = B.S; fz = B.side; one = lambda p: B.side([p])[0]; F1 = lambda p: B.front([p])[0]; R1 = lambda p: B.back([p])[0]
+    plain = B; B = B.displaced(press) if L == 0 and lines_ else B; S = B.S; fz = B.side; one = lambda p: B.side([p])[0]; F1 = lambda p: B.front([p])[0]; R1 = lambda p: B.back([p])[0]
     k = dict(gap=.005, r=.0025, depth=.020, a=7, hmax=.18, ds=.07, crease=True); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
     (zF, zR), Ra = c["axles"], c["arch"]
     def arc(zc, r, a0, a1, n=30): t = np.linspace(a0, a1, n); return np.stack([zc + r * np.cos(t), R + r * np.sin(t)], 1)
@@ -394,17 +394,18 @@ def build_car(c):
     H = loft(st, out=(0, 1, 0), sym=(True, False)); g_ = np.linspace(0, 1, 30); res["paint"] += both(panel(H, A([(0, v) for v in g_] + [(u, 1) for u in g_[1:]] + [(1, v) for v in g_[::-1][1:]] + [(u, 0) for u in g_[::-1][1:-1]]), "paint", center=True, gap=.004, r=.0025, depth=.014, a=6, hmax=.18, ds=.07))
 
     # glasshouse
-    G = Shell(np.linspace(yB - .002, top, 6), gf, gr, WG, sz, c["taper_g"], con(c.get("grf", .06)), con(c.get("grr", .06)), con(c.get("gbf", .11)), con(c.get("gbr", .05)), .945, .93); g = G.S; side = G.side; yt = top - .001; kg = dict(gap=.005, r=.0025, depth=.028, a=7, hmax=.18, ds=.06)
+    G = Shell(np.linspace(yB - .002, top, 6), gf, gr, WG, sz, c["taper_g"], con(c.get("grf", .06)), con(c.get("grr", .06)), con(c.get("gbf", .11)), con(c.get("gbr", .05)), .945, .93); g = G.S; side = G.side; yt = top - .001; kg = dict(gap=.005, r=.0025, depth=.028, a=7, hmax=.18, ds=.06, crease=True)
     B0 = lambda z: side([(z, yB - .001)])[0]; T0 = lambda z: side([(z, yt)])[0]; pil = side(curve(c["pillar"], 30)); wb, wt, xb, xtp = c["ws"]; wx = lambda y, d=0: float(np.interp(y, [wb, wt], [xb, xtp])) + d
     inner = G.front([(wx(y), y) for y in np.linspace(yB - .001, wt, 18)]); paint_g = lambda lp, **q: res["paint"].extend(both(panel(g, lp, "paint", **dict(kg, **q)))); zt = c["pillar"][-1][0]
     paint_g(chain(inner, run(inner[-1], (0, G.front([(0, wt)])[0][1]), 16), run((0, G.front([(0, wt)])[0][1]), (0, 1), 3), run((0, 1), T0(zt), 30), run(T0(zt), pil[-1], 3), pil[::-1], run(pil[0], inner[0], 6)), center=True)
     wins = [path2(*w, r=c.get("win_r", .035)) for w in c["windows"]]; hx = lambda y: float(lerp(c["gate_g"], y)); hb, ht = G.back([(hx(yB), yB - .001)])[0], G.back([(hx(yt), yt)])[0]; hy = np.linspace(yB - .001, yt, 18)
+    cut = float(np.median(G.back([(hx(y), y) for y in hy])[:, 0])); edge_ = lambda y: A([(cut, G.back([(hx(y), y)])[0][1])])[0]; hb, ht = edge_(yB - .001), edge_(yt); he = A([edge_(y) for y in hy])      # down one column of the shell: slanting across the tight corner crumples it
     paint_g(chain(run(B0(zb), pil[0], 24), pil, run(pil[-1], T0(zt), 3), run(T0(zt), T0(zb), 16), run(T0(zb), B0(zb), 10)), holes=[side(offset(wins[0], .009))], hole_gap=0)
-    rest = chain(run(B0(zb), T0(zb), 10), run(T0(zb), ht, 40), G.back([(hx(y), y) for y in hy[::-1]]), run(hb, B0(zb), 40)); paint_g(rest, holes=[side(offset(w, .009)) for w in wins[1:]], hole_gap=0)
+    rest = chain(run(B0(zb), T0(zb), 10), run(T0(zb), ht, 40), he[::-1], run(hb, B0(zb), 40)); paint_g(rest, holes=[side(offset(w, .009)) for w in wins[1:]], hole_gap=0)
     rb, rt, xrb, xrt = c["rw"]
     def pane(fn, y_0, y_1, x_0, x_1, d, end, r=.045):
         o = poly_r([(-x_0 - d, y_0 - d, r), (x_0 + d, y_0 - d, r), (x_1 + d, y_1 + d, r), (-x_1 - d, y_1 + d, r)]); h = half(o); h = h if h[0, 1] < h[-1, 1] else h[::-1]; q = fn(h); q[0, 0] = q[-1, 0] = end; return q
-    v1 = lambda y: (1, G.back([(0, y)])[0][1]); hatch_ = chain(run(v1(yB - .001), hb, 24), G.back([(hx(y), y) for y in hy]), run(ht, (1, 1), 24))
+    v1 = lambda y: (1, G.back([(0, y)])[0][1]); hatch_ = chain(run(v1(yB - .001), hb, 24), he, run(ht, (1, 1), 24))
     if rb:
         q = pane(G.back, rb, rt, xrb, xrt, .009, 1); hatch_ = chain(hatch_, run((1, 1), q[-1], 4), q[::-1], run(q[0], v1(yB - .001), 4))
     else:
@@ -441,7 +442,7 @@ def build_car(c):
             res["plate"] += xf(extrude(poly_r([(s_ * (w - .002), -h + .002, .004), (s_ * (w - .002), h - .002, .004), (s_ * (w - .036), h - .002), (s_ * (w - .036), -h + .002)]), .003, .0032, "plate_blue", r=0, axis="z", caps=(False, True)), Rn, o)
     x, y = c.get("reflector", (.50, .40)); q = B.back(poly_r([(x - .06, y - .014, .006), (x + .06, y - .014, .006), (x + .06, y + .014, .006), (x - .06, y + .014, .006)])); res["lamps"] += both(panel(T, q, "reflector_red", gap=0, r=.001, depth=.004, a=20))
     for lp, mt in c.get("trim", ()):                              # rubbing strips and the like, seen from the side
-        res["black"] += both(panel(S.displaced(lambda P, u, v: np.full(P.shape[:-1], .009)), fz(poly_r(lp)), mt, gap=0, r=.004, depth=.012, a=10, hmax=.25, ds=.07))
+        res["black"] += both(panel(plain.S.displaced(lambda P, u, v: np.full(P.shape[:-1], .014)), plain.side(poly_r(lp)), mt, gap=0, r=.004, depth=.020, a=8, hmax=.12, ds=.07))
     if c.get("split"):                                            # vans open at the back like a wardrobe
         ys_ = np.linspace(yrb + .01, yB - .004, 8); res["black"] += tube(S(*B.back([(1e-6, y) for y in ys_]).T) * [0, 1, 1], .004, "black_hole", n=4) + tube(g(*G.back([(1e-6, y) for y in np.linspace(yB, yt, 8)]).T) * [0, 1, 1], .004, "black_hole", n=4)
 
@@ -480,7 +481,7 @@ VAN = dict(belt=1.050, top=1.750, sill=.330, low=.225, R=.305, W=.175, rim=.190,
            taper=[(2.05, .88), (1.7, .945), (1.3, .99), (.8, 1.0), (-1.4, 1.0), (-2.1, .975)], taper_g=[(1.2, .975), (.7, 1.0), (-1.5, 1.0), (-2.1, .975)], rf=.20, rr=.07, bf=.16, br=.03, nf=.84, nr=.955, grr=.07, gbr=.025,
            lines=((.905, .0, -.0040, .010), (.560, 0, .0035, .010)), press=(-1.95, 1.45), hood=[(1.10, 1.020), (1.30, .995), (1.48, .960), (1.60, .925)], hood_z=1.26, crown=[(0, 1.065), (.25, 1.050), (.5, 1.020), (.75, .965), (1, .840)], fall=3.4,
            doors=(.920, -.120), lamp=((.480, .846), (1.60, .925), (1.74, .660), (.560, .640)), tail=((.735, 1.030), (-1.985, 1.035), (-1.995, .640), (.755, .640)), gate=[(.47, .735), (1.05, .720)], gate_g=[(1.05, .720), (1.75, .640)], bumper_mat="plastic_black", sill_mat="plastic_black",
-           mouths=((.40, .690, .800, .03, 2), (.56, .300, .410, .05, 1)), pillar=[(.920, 1.050), (.790, 1.180), (.640, 1.330), (.480, 1.480), (.320, 1.620), (.22, 1.690)], ws=(1.080, 1.690, .715, .640), rw=(None, None, 0, 0), mid=-.75, dome=.055,
+           mouths=((.40, .690, .800, .03, 2), (.56, .300, .410, .05, 1)), pillar=[(.920, 1.050), (.790, 1.180), (.640, 1.330), (.480, 1.480), (.320, 1.620), (.22, 1.690), (.137, 1.749)], ws=(1.080, 1.690, .715, .640), rw=(None, None, 0, 0), mid=-.75, dome=.055,
            windows=[([(-.045, 1.080), (.830, 1.080)], [(.830, 1.080), (.800, 1.120), (.660, 1.265)], [(.660, 1.265), (.500, 1.425), (.360, 1.555)], [(.360, 1.555), (-.045, 1.585)], [(-.045, 1.585), (-.045, 1.080)])],
            handles=((.0, .930), (-.24, .930)), plate_f=.500, plate_r=.560, seat=.34, bench=None, trim=(([(-1.00, .560, .01), (.90, .560, .01), (.90, .640, .01), (-1.00, .640, .01)], "plastic_black"),), split=True, reflector=(.62, .380), spokes=6)
 
@@ -598,7 +599,7 @@ def cabin(res, dash_z, seat_z, rear_z, floor, width, belt, roof=1.387):
     if rear_z is not None:
         o += box((1.14, .015, .50), "trim_dark", r=.004, t=(0, belt - .055, rear_z - .40))
     else:                                                         # a van: wall behind the seats
-        o += box((w * 2 - .06, roof - floor - .06, .02), "trim_light", r=.004, t=(0, (roof + floor) / 2, seat_z - .60))
+        o += box((w * 2 - .12, roof - floor - .06, .02), "trim_light", r=.004, t=(0, (roof + floor) / 2, seat_z - .60))
     o += box((w * 2 - .02, .02, 2.2), "trim_dark", r=.002, t=(0, floor, seat_z - .33)) + box((.12, .10, .9), "trim_dark", r=.02, t=(0, floor + .05, .1))
     o += tube([(0, floor + .1, dash_z - .30), (0, floor + .30, dash_z - .36)], .008, "metal_dark", n=6, smooth=False) + lathe([(0, 0), (.020, .004, .004), (.020, .035, .010), (0, .042)], "rubber", axis="y", c=(0, floor + .29, dash_z - .36), n=10)
     # rear-view mirror
@@ -629,6 +630,7 @@ def assemble(name, lod=0):
     parts = SPECS[name](); W = META["car"]["wheels"]; by = {}
     for g, ch in parts.items():
         by.setdefault(g if g.startswith("sign") or g == "wheel" and lod == 0 else "body", []).extend(ch if g != "wheel" or lod == 0 else [c.xf(None if p[0] >= 0 else np.diag([-1.0, 1, -1]), p) for p in W.values() for c in ch])
+    w_ = {"wheel": by.pop("wheel")} if "wheel" in by else {}; materials.orient(by); w_ and materials.orient(w_, outer=True); by.update(w_)
     if lod:
         by = {n: materials.slim(ch, lod) for n, ch in by.items() if not (n.startswith("sign") and lod == 2)}
     wheel = by.pop("wheel", None); by = materials.cull(by, need=(0, .08, .15)[lod]); by.update({"wheel": wheel} if wheel else {})

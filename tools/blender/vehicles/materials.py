@@ -84,7 +84,7 @@ def apply(gloss_paint=None):
             b.inputs["Alpha"].default_value = ex["alpha"]; m.surface_render_method = "BLENDED"
         if key == "sign_card":
             t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = card(); m.node_tree.links.new(t.outputs[0], b.inputs["Base Color"])
-        m.use_backface_culling = not ex.get("alpha")
+        m.use_backface_culling = key.startswith(("light_", "sign"))      # everything else has thin shells seen from inside: cabins, lamp bowls, fenders
         m.diffuse_color = (*c, 1)
 
 
@@ -105,17 +105,46 @@ def slim(chunks, lod):
     return res
 
 
-def cull(by, dirs=70, need=0.0):
-    """Drop every triangle no camera above the road can see, so far levels spend their budget on the outline."""
+def sky(dirs, low, bottom=-.10):
+    """Directions towards the cameras, spread evenly; low > 1 gathers them near eye level, where they really are."""
     import math
-    from mathutils import Vector
+    i = np.arange(dirs); h = bottom + (.98 - bottom) * ((i + .5) / dirs) ** low; r = np.sqrt(np.clip(1 - h * h, 0, 1)); a = i * math.pi * (3 - 5 ** .5); return np.stack([r * np.cos(a), h, r * np.sin(a)], 1)
+
+
+def solid(chunks):
     from mathutils.bvhtree import BVHTree
+    V, F, b = [], [], 0
+    for c in chunks:
+        if len(c.F) and (not c.mat.startswith("glass_") or c.mat == "glass_dark"):
+            V.append(c.P); F.append(c.F + b); b += len(c.P)
+    return BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(F).tolist(), all_triangles=True)
+
+
+def orient(by, outer=False, dirs=36, probe=14):
+    """Turn round the parts whose back is what one sees. Cycles draws and lights both sides, a game takes the normal at its word.
+    outer: only look from +X, for a wheel on its own."""
+    from mathutils import Vector
+    chunks = [c for ch in by.values() for c in ch]; tree = solid(chunks); D = sky(dirs * 2 if outer else dirs, 1.8); D = D[D[:, 0] > .15] if outer else D; DV = [Vector(q) for q in D.tolist()]; turned = 0
+    for c in chunks:
+        if not len(c.F) or c.mat.startswith("glass_") and c.mat != "glass_dark":
+            continue
+        T = c.P[c.F]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(n, axis=1); n = n / np.maximum(ar, 1e-14)[:, None]
+        w = np.cumsum(ar); pick = np.unique(np.searchsorted(w, (np.arange(probe) + .5) / probe * w[-1]).clip(0, len(T) - 1)); seen = [0, 0]
+        for t in pick:
+            q = T[t].mean(0); f = D @ n[t]
+            for j in np.where(np.abs(f) > .08)[0].tolist():
+                k = f[j] < 0; seen[k] += tree.ray_cast(Vector((q + n[t] * (-5e-4 if k else 5e-4)).tolist()), DV[j], 9)[0] is None
+        if seen[1] > 1.5 * seen[0] + 1:
+            c.N = -c.N; c.F = c.F[:, ::-1]; turned += 1
+    print("TRIS orient", turned, "of", len(chunks)); return by
+
+
+def cull(by, dirs=70, need=0.0, low=1.0):
+    """Drop every triangle no camera above the road can see, so far levels spend their budget on the outline.
+    low > 1 gathers the cameras near eye level, where they really are: what hides under an overhang counts again."""
+    from mathutils import Vector
     clear = lambda m: m.startswith("glass_") and m != "glass_dark"
-    solid = [c for ch in by.values() for c in ch if not clear(c.mat)]; V, F, b = [], [], 0
-    for c in solid:
-        V.append(c.P); F.append(c.F + b); b += len(c.P)
-    tree = BVHTree.FromPolygons(np.concatenate(V).tolist(), np.concatenate(F).tolist(), all_triangles=True)
-    i = np.arange(dirs); h = -.10 + 1.08 * (i + .5) / dirs; r = np.sqrt(np.clip(1 - h * h, 0, 1)); a = i * math.pi * (3 - 5 ** .5); D = np.stack([r * np.cos(a), h, r * np.sin(a)], 1); DV = [Vector(q) for q in D.tolist()]
+    tree = solid([c for ch in by.values() for c in ch]); D = sky(dirs, low); DV = [Vector(q) for q in D.tolist()]
     before = after = 0
     for ch in by.values():
         for c in ch:
@@ -125,10 +154,10 @@ def cull(by, dirs=70, need=0.0):
             for t in range(len(T)):
                 spots = [mid[t]] + [mid[t] * .3 + T[t, k] * .7 for k in range(3)] if np.linalg.norm(T[t] - mid[t], axis=1).max() > .03 else [mid[t]]
                 for q in spots:
-                    o = Vector((q + n[t] * 4e-4).tolist())
-                    js = np.where(face[t] > .03)[0].tolist(); left = max(1, int(need * len(js)))
+                    o = [Vector((q + n[t] * e).tolist()) for e in (4e-4, -4e-4)]          # thin shells count from both sides
+                    js = np.where(np.abs(face[t]) > .03)[0].tolist(); left = max(1, int(need * len(js) / 2))
                     for j in js:
-                        left -= tree.ray_cast(o, DV[j], 6)[0] is None
+                        left -= tree.ray_cast(o[int(face[t, j] < 0)], DV[j], 6)[0] is None
                         if left <= 0:
                             break
                     if js and left <= 0:
