@@ -1,0 +1,51 @@
+"""Garden walls, one owner at a time: plaster with a coping, or a low wall with an iron fence and green behind it."""
+import numpy as np
+from .mesh import UP, v3, unit, hexrgb
+from . import parts as K
+from .borgata import PLASTER, IRON, shade
+
+def garden(S, w, seed):
+    rng = np.random.default_rng(300 + seed); plan, bag, parts = S.plan, S.bag, S.parts; pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]
+    at = lambda d: np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])]); road = min(plan.roads.values(), key=lambda r: abs(r.project(at(L / 2)[None])[1][0])); H = w["h"]
+    # doors of the houses decide where the gates are
+    want = [];
+    for b in plan.d["buildings"]:
+        m = (np.array(b["poly"][0]) + np.array(b["poly"][1])) / 2; k = np.linspace(0, L, max(3, int(L / .5))); d = np.linalg.norm(np.stack([np.interp(k, s, pts[:, 0]), np.interp(k, s, pts[:, 1])], 1) - m, axis=1); j = d.argmin()
+        if d[j] < 7 and 2.5 < k[j] < L - 2.5: want.append((k[j], b))
+    want.sort(key=lambda q: q[0]); cuts = [0] + [(a[0] + b[0]) / 2 for a, b in zip(want, want[1:])] + [L]; lots = []
+    for a, b, o in zip(cuts, cuts[1:], want or [None]): 
+        while b - a > 22: c = rng.uniform(9, 15); lots.append((a, a + c, None if o and a + c < o[0] + 3 else None)) if not o or a + c < o[0] - 3 else lots.append((a, b, o)); a = lots[-1][1]
+        if b - a > .3: lots.append((a, b, o))
+    for a, b, o in lots:
+        q = at((a + b) / 2)
+        if S.only is not None and not S.near(q, 14): continue
+        kind = rng.choice(["plaster", "fence", "block"], p=[.5, .36, .14]); base = PLASTER[o[1].get("color", "cream")] if o and rng.random() < .6 else rng.choice(["#c9bda6", "#bfae92", "#c2b8a8", "#c7a98a", "#b9b2a4"]); tint = shade(base, rng); age = float(np.clip(rng.beta(2.6, 1.8), .2, 1)); iron = IRON[rng.integers(len(IRON))]; h = H + rng.uniform(-.25, .12) if kind != "fence" else rng.uniform(.5, .85); holes = []
+        if o and o[0] > a + 2.2 and o[0] < b - 1.2: holes = [(o[0] - .5, o[0] + .5, "ped")] + ([(o[0] + 1.6, o[0] + 4.4, "car")] if b - o[0] > 5.5 else [])
+        x = a; bays = []
+        for g0, g1, t in holes + [(b, b, None)]:
+            n = max(1, round((g0 - x) / 3.4)); bays += [(x + (g0 - x) * i / n, x + (g0 - x) * (i + 1) / n, "wall") for i in range(n)] if g0 - x > .25 else []; bays += [(g0, g1, t)] if t else []; x = g1
+        for x0, x1, t in bays:
+            A, B = at(x0), at(x1); U = v3(B[0] - A[0], 0, B[1] - A[1]); l = np.linalg.norm(U); U /= l; m = (A + B) / 2; T = road.project(m[None])[1][0]; c = road.at(road.project(m[None])[0][0])[0]; N = np.cross(U, UP); N = N if (c - m) @ N[[0, 2]] > 0 else -N
+            if N @ np.cross(U, UP) > 0: A, B, U = B, A, -U          # U to the right as seen from the road
+            ga, gb = float(plan.y(*A)), float(plan.y(*B)); g = max(ga, gb); O = v3(A[0], 0, A[1]); yaw = float(np.arctan2(N[0], N[2])); ch = S.chunk([m]); th = .22 if kind != "block" else .2; top = g + h; uvo = rng.uniform(0, 30, 2)
+            if t:
+                gh = 1.95 if t == "ped" else 1.85; parts.place(f"gate_{t}{int(kind == 'fence')}", K.gate(round(l, 1), gh, ["sheet", "full"][rng.integers(2)] if kind != "fence" else "sheet"), O + U * l / 2 + UP * (g + .04), yaw, (l / round(l, 1), 1, 1), iron, rng.random())
+                for x in (0, l): pier(S, ch, O + U * (x + (.17 if x else -.17)), U, N, min(ga, gb), g + max(h, 1.95) + .12, tint, age, rng)
+                bag.quad(ch, "cement", O + UP * (g + .02) + N * .3, U, -N, l, .6, tint=(.6, .57, .53, .7), dens=8)
+                if t == "ped": parts.place("buzzer", K.buzzer, O + U * (l + .18) + UP * (g + 1.35) + N * .18, yaw); parts.place("letterbox", K.letterbox, O - U * .55 + UP * (g + 1.0) + N * .12, yaw, 1, rng.choice(["#6d2f2a", "#3f5a45", "#8a8b86"]))
+                continue
+            y0 = min(ga, gb) - .35; sag = [rng.normal(0, .012) for _ in range(2)]; mat = "plaster" if kind != "block" else "block"
+            def mask(u, v): gy = ga + (gb - ga) * u / l; return (.75 * float(np.clip(1 - (top - v) / 1.2, 0, 1)) * (kind != "fence"), float(np.clip(1 - (v - gy) / .7, 0, 1)), float(np.clip(1 - (top - v) / .35, 0, 1)), 0)
+            vs = sorted({y0, max(ga, gb) + .02, top - .35, top} | ({max(ga, gb) + .7} if h > 1.1 else set())); us = np.linspace(0, l, 3)
+            bag.panel(ch, mat, O + N * th / 2, U, UP, us, vs, None, (*tint, age), mask, 10, uv0=uvo); bag.panel(ch, mat, O + U * l - N * th / 2, -U, UP, [0, l], [y0, top], None, (*tint, age), None, 3, uv0=uvo + 5)
+            for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - .5) + N * th / 2 * sg, -N * sg, UP, th, .5, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
+            bag.box(ch, "sill", O + U * l / 2 + UP * (top + .025 + sag[0]), U, unit(UP + N * .05), N, (l + .02, .055, th + rng.uniform(.06, .12)), bevel=.012, tint=(*hexrgb(rng.choice(["#b3ab9b", "#a9a296", "#beb29a"])), .8), mask=(0, 0, 0, 1), dens=8)
+            if kind == "fence":
+                k = max(1, round(l / 1.7))
+                for i in range(k): r = round(l / k, 1); parts.place(f"fence_{r}", K.rail(r, 1.05), O + U * (i * l / k) + UP * (top + .05), yaw, (l / k / r, 1, 1), iron, rng.random())
+                S.hedge(O - N * .45, U, l, top + .2, rng.uniform(1.0, 1.7), g, rng)
+            elif rng.random() < .5: S.over(O, U, N, l, top, rng)
+        S.lots.append((a, b, kind))
+
+def pier(S, ch, p, U, N, g, top, tint, age, rng):
+    h = top - g + .3; S.bag.box(ch, "plaster", p + UP * (top - h / 2), U, UP, N, (.34, h, .34), bevel=.02, tint=(*tint, age), mask=(.3, .1, .1, 0), dens=9, faces="lrfb", uv0=rng.uniform(0, 30, 2)); S.bag.box(ch, "sill", p + UP * (top + .035), U, UP, N, (.44, .07, .44), bevel=.015, tint=(*hexrgb("#b9b09e"), .8), dens=8)
