@@ -1,0 +1,199 @@
+import { Color, DoubleSide, Vector3, type SkinnedMesh, type Texture } from "three";
+import { LightingModel, MeshStandardNodeMaterial, type Node } from "three/webgpu";
+import {
+  BRDF_GGX, Fn, attribute, cameraViewMatrix, clamp, diffuseColor, dot, exp, float, floor, fract, fwidth, instanceIndex, log2, max, mix,
+  modelWorldMatrix, modelWorldMatrixInverse, normalLocal, normalView, normalWorld, normalize, positionLocal, positionPrevious,
+  positionViewDirection, positionWorld, pow, saturate, sin, smoothstep, sqrt, tangentLocal, texture, time, uniform, uv, varying, vec3, vec4,
+} from "three/tsl";
+import { strandTexture } from "./strands.ts";
+
+/*
+ * Fur in shells. The skinned body is drawn once as skin and undercoat, then N more times, each copy a little further out;
+ * on every copy only the texels where a hair still exists survive. What the mesh carries:
+ *   TANGENT    where the hair points, combed from nose to tail
+ *   COLOR_0.r  length of the hair over 26 mm
+ *   COLOR_0.g  1 where there is skin instead of hair (nose, lips, pads)
+ */
+export const LONGEST = 0.026;
+
+export interface FurUniforms {
+  /** 1 is her real coat */
+  length: Node & { value: number };
+  /** thinner hairs above 1 */
+  thinning: Node & { value: number };
+  /** how much the hair stands: 0 lies flat, 1 straight out */
+  lift: Node & { value: number };
+  /** air pushing the hair, world space. About 1 is a scooter at 40 km/h. The game adds minus the acceleration */
+  push: Node & { value: Vector3 };
+  /** trembling of the hair in that air */
+  flutter: Node & { value: number };
+  /** light that crosses the tips when the sun is behind her */
+  backlight: Node & { value: number };
+  /** strength of the two highlights along the hair */
+  shine: Node & { value: number };
+  /** colour of the undercoat over the colour of the tip */
+  root: Node & { value: Color };
+}
+
+export function furUniforms(): FurUniforms {
+  return {
+    length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
+    backlight: uniform(1), shine: uniform(0.45), root: uniform(new Color(0.3, 0.26, 0.24)),
+  } as unknown as FurUniforms;
+}
+
+/** Hair is not a surface: it shines along rings, scatters sideways and glows when the light is behind it. After Marschner and Karis. */
+class FurLighting extends LightingModel {
+  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any) { super(); }
+
+  direct({ lightDirection: L, lightColor, reflectedLight }: any) {
+    const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
+    const sL = dot(T, L).clamp(-1, 1), sV = dot(T, V).clamp(-1, 1);
+    const across = V.sub(T.mul(sV)).normalize();
+    const cosPhi = dot(L.sub(T.mul(sL)).normalize(), across);
+    const nl = dot(N, L);
+
+    // the coat as a whole turns away from the light like a body does, only more softly
+    const wrap = saturate(nl.add(0.28).div(1.28));
+    const around = dot(across, L).mul(0.5).add(0.5);
+    const diffuse = mix(wrap, wrap.sqrt().mul(around), 0.4).mul(1 / Math.PI);
+
+    const lobe = (shift: number, width: number) => {
+      const x = sL.add(sV).sub(shift).div(width);
+      return exp(x.mul(x).mul(-0.5)).div(width * Math.sqrt(2 * Math.PI));
+    };
+    const cosHalf = sqrt(saturate(cosPhi.mul(0.5).add(0.5)));
+    const fresnel = float(0.046).add(pow(float(1).sub(saturate(dot(V, L).mul(0.5).add(0.5).sqrt())), 5).mul(0.954));
+    const R = lobe(-0.07, 0.2).mul(cosHalf.mul(0.25)).mul(fresnel).mul(saturate(nl.mul(3).add(0.4)));
+    const TRT = pow(C, vec3(0.6)).mul(lobe(0.12, 0.34)).mul(exp(cosPhi.mul(5).sub(5.6))).mul(wrap);
+
+    // backlight: strong only looking into the light, and only through the last millimetres of coat
+    const thin = pow(float(1).sub(saturate(dot(N, V))), 2).mul(mix(0.25, 1, this.high));
+    const through = smoothstep(-0.75, 0.15, nl);
+    const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(3.2);
+
+    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine)).mul(this.occ).add(TT);
+    const lit = saturate(nl).mul(lightColor);
+    const wet = BRDF_GGX({ lightDirection: L, f0: vec3(0.04), f90: float(1), roughness: float(0.38) } as any);
+    reflectedLight.directDiffuse.addAssign(mix(fur.mul(lightColor), C.div(Math.PI).mul(lit), this.bare));
+    reflectedLight.directSpecular.addAssign((wet as any).mul(lit).mul(this.bare));
+  }
+
+  indirect(builder: any) {
+    const { irradiance, radiance, ambientOcclusion, reflectedLight } = builder.context;
+    const C = diffuseColor.rgb;
+    const nv = saturate(dot(normalView, positionViewDirection));
+    const occ = this.occ.mul(ambientOcclusion);
+    reflectedLight.indirectDiffuse.addAssign(irradiance.mul(C).div(Math.PI).mul(mix(occ, float(1), this.bare)));
+    // on the silhouette the reflected direction is the one that goes straight through, so the sky behind her lights the edge
+    const edge = pow(float(1).sub(nv), 3).mul(this.high).mul(this.u.backlight).mul(0.55);
+    const glow = pow(C, vec3(0.5)).mul(edge).add(this.occ.mul(0.012).mul(this.u.shine));
+    reflectedLight.indirectSpecular.addAssign(radiance.mul(mix(glow, vec3(0.05), this.bare)));
+  }
+}
+
+export interface FurOptions {
+  /** number of shells: 16 to 32 on a laptop, 6 to 8 on a phone */
+  shells: number;
+  uniforms: FurUniforms;
+  /** tip colour, painted from her photographs */
+  map: Texture;
+  strands: Texture;
+  /** how many strand tiles fit across the texture of the body */
+  tiles?: number;
+  /** soft edges when the renderer has MSAA */
+  coverage?: boolean;
+}
+
+/** `layer` is "skin" for the opaque body, "hair" for the shells. */
+export function furMaterial(layer: "skin" | "hair", o: FurOptions): MeshStandardNodeMaterial {
+  const u = o.uniforms as any, tiles = o.tiles ?? 22, shells = layer === "hair";
+  const m = new MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
+  m.name = shells ? "fur_shells" : "fur";
+  const coat = attribute("color", "vec4") as any;
+  const length = coat.r.mul(LONGEST).mul(u.length);
+  // the outermost copy first: what it covers is never shaded again
+  const h = shells ? varying(float(1).sub(float(instanceIndex as any).div(o.shells)), "v_furHigh") as any : float(0);
+
+  const hairDir = varying(vec3(0), "v_furHair") as any;
+  m.positionNode = Fn((_: any, builder: any) => {
+    const n = normalize(normalLocal).toVar(), t0 = tangentLocal as any;
+    const comb = normalize(t0.sub(n.mul(dot(t0, n))).add(vec3(1e-5))).toVar();
+    // short hair hugs the skin, long hair can stand and move
+    const free = smoothstep(0.1, 0.55, coat.r);
+    const wind = modelWorldMatrixInverse.mul(vec4(u.push, 0)).xyz.toVar() as any;
+    const gust = sin((time as any).mul(23).add(dot(positionLocal, vec3(61, 47, 83)))).mul(0.6).add(sin((time as any).mul(37).sub(dot(positionLocal, vec3(97, 71, 29)))).mul(0.4));
+    wind.mulAssign(gust.mul(u.flutter).add(1).mul(free.mul(0.75).add(0.25)));
+    // wind that comes from behind the hair lifts it, wind along the hair only presses it down
+    const bend = h.mul(h);
+    const lift = u.lift.mul(mix(0.75, 1.05, free));
+    const tip = normalize(n.mul(lift).add(comb.mul(float(1).sub(lift.mul(0.6))).mul(bend.mul(0.55).add(0.6))).add(wind.mul(bend).mul(0.8))).toVar() as any;
+    tip.addAssign(n.mul(max(float(0.12).sub(dot(tip, n)), 0))); // never into the skin
+    const thick = length.mul(lift);
+    // the mesh was measured on the outline of the coat in the photographs, so the skin sits a little inside it
+    const off = tip.mul(length.mul(h)).sub(n.mul(thick.mul(0.5))).toVar();
+    hairDir.assign(cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(tip, 0))).xyz);
+    if (builder.needsPreviousData()) positionPrevious.addAssign(off);
+    return positionLocal.add(off);
+  })() as any;
+
+  const st = uv().mul(tiles) as any;
+  // hairs thinner than a pixel only flicker: each step away swaps them for tufts twice as wide
+  const wide = max(fwidth(st.x), fwidth(st.y)).mul(512 / 4);
+  const step = clamp(log2(max(wide, 1e-4)).add(1.1), 0, 5).toVar() as any;
+  const k = floor(step), f = smoothstep(0.25, 0.75, fract(step));
+  const at = (e: any) => (texture(o.strands, st.div(pow(2, e)).add(e.mul(0.37))) as any).level(float(0.6));
+  const s = mix(at(k), at(k.add(1)), f).toVar() as any;
+  const tuft = (texture(o.strands, st.mul(0.11).add(0.5)) as any).b;
+  const bare = smoothstep(0.35, 0.65, varying(coat.g));
+
+  if (shells) {
+    const grown = s.r.mul(mix(0.78, 1.22, tuft));
+    const left = grown.sub(pow(h, u.thinning.reciprocal()).mul(0.92)).toVar() as any;
+    if (o.coverage) {
+      m.alphaToCoverage = true;
+      m.opacityNode = saturate(left.div(max(fwidth(left), 0.02)).add(0.5)).mul(float(1).sub(bare).step(0.5)) as any;
+      m.alphaTestNode = float(0.02) as any;
+    } else m.maskNode = left.greaterThan(0).and(bare.lessThan(0.5)).and((varying(coat.r) as any).greaterThan(0.012)) as any;
+  }
+
+  const tone = s.g;
+  const tipColour = (texture(o.map, uv()) as any).rgb;
+  const hairy = float(1).sub(bare);
+  const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
+  // a tabby hair is dark at the root and straw near the end, and one in three is black all the way: salt and pepper, not beige
+  const band = mix(u.root, vec3(1.3), smoothstep(0.15, 0.85, h));
+  const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.3, 0.55, bright));
+  // shells blur the drawing a little, the stripes get their black back here
+  const ink = clamp(pow(bright.div(0.17), 0.85), 0.12, 1.2);
+  m.colorNode = vec4(tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy)), 1) as any;
+
+  // each hair leans its own way: this is what breaks the highlight into threads
+  const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(0.45);
+  const strand = normalize(normalize(hairDir).add(jitter));
+  // deep in the coat little light arrives; the tips keep all of it
+  const occ = mix(0.3, 1.08, pow(h, 0.8));
+  m.setupLightingModel = () => new FurLighting(strand, h, bare, shells ? occ : mix(float(0.42), float(1), bare), o.uniforms) as any;
+  // an outline lit from behind is in the shade of its own body unless it is looked up a little outside
+  m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.012)) as any;
+  return m;
+}
+
+/** Turns the body of the GLB into skin plus shells. Returns both; the shells share skeleton and geometry. */
+export function growFur(body: SkinnedMesh, o: Omit<FurOptions, "strands" | "uniforms" | "map"> & Partial<Pick<FurOptions, "strands" | "uniforms" | "map">>) {
+  const full: FurOptions = {
+    strands: strandTexture(), uniforms: furUniforms(), map: (body.material as any).map, ...o,
+  };
+  body.material = furMaterial("skin", full);
+  const shells = body.clone() as SkinnedMesh & { count: number };
+  shells.name = `${body.name}_shells`;
+  shells.bind(body.skeleton, body.bindMatrix);
+  shells.material = furMaterial("hair", full);
+  (shells.material as any).side = DoubleSide;
+  shells.count = full.shells;
+  shells.castShadow = false;
+  shells.receiveShadow = true;
+  body.castShadow = body.receiveShadow = true;
+  body.parent!.add(shells);
+  return { skin: body, shells, uniforms: full.uniforms };
+}
