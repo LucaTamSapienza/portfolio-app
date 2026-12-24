@@ -2,7 +2,7 @@
 import { Group, type Mesh, PointLight, Vector3, type Object3D } from "three/webgpu";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
-import { at, block, ease, plain, under, view, words } from "./kit.ts";
+import { at, block, ease, lamps, plain, under, view, words } from "./kit.ts";
 
 interface Part { id: string; node: Object3D; home: Vector3; turn: number; slot: Vector3; slotTurn: number; in: boolean }
 
@@ -12,7 +12,7 @@ function set(place: Place) {
   void yaw; const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]), g = at(cx, place.ground.height(cx - 1, cz), cz, inward);
   const wall = 0xcfc3ae; g.add(block(5, 4.2, 9, wall, -4.35, 2.1, 4.6), block(5, 4.2, 9, wall, 4.35, 2.1, 4.6), block(3.7, 1.5, 9, wall, 0, 3.45, 4.6), block(3.7, 0.1, 6, 0x6d675e, 0, -0.03, 3), block(3.7, 2.7, 0.2, 0xb7ab97, 0, 1.35, 4.4));
   g.add(block(1.9, 0.05, 0.8, 0x8a6b4a, 0, 0.8, 3.8)); for (const x of [-0.85, 0.85]) for (const z of [3.5, 4.1]) g.add(block(0.06, 0.8, 0.06, 0x54402c, x, 0.4, z));
-  const lamp = new PointLight(0xffc27a, 9, 9, 1.8); lamp.position.set(0, 2.3, 3.2); g.add(lamp); const bulb = block(0.09, 0.12, 0.09, 0xffe0b0, 0, 2.42, 3.2); (bulb.material as any).emissive.setHex(0xffb870); (bulb.material as any).emissiveIntensity = 8; g.add(bulb);
+  const lamp = new PointLight(0xffc27a, 9, 9, 1.8); lamp.position.set(0, 2.3, 3.2); lamp.name = "bulb"; g.add(lamp); const bulb = block(0.09, 0.12, 0.09, 0xffe0b0, 0, 2.42, 3.2); (bulb.material as any).emissive.setHex(0xffb870); (bulb.material as any).emissiveIntensity = 8; g.add(bulb);
   return g;
 }
 export const home: PlayMaker = (g: Game, place: Place): Play => {
@@ -30,7 +30,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   };
   const next = () => { const p = parts.find((q) => !q.in); if (p) void place1(p); };
   const off = [g.input.on("tap", () => { if (!live) return; const o = under(g, nodes); if (o) void place1(parts.find((q) => q.id === o.userData.pick)!); else if (g.input.touch) next(); }), g.input.on("act", () => live && next())];
-  const glow = new PointLight(0x7db4ff, 0, 3, 2); glow.position.set(-0.3, top + 0.35, 3.75); room.add(glow);
+  const glow = new PointLight(0x7db4ff, 0, 3, 2); glow.position.set(-0.3, top + 0.35, 3.75); room.add(glow); lamps(g, [glow, room.getObjectByName("bulb") as PointLight], room);
   const world = (x: number, y: number, z: number): [number, number, number] => room.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number];
   const act = async () => {
     g.rider.dismount(g.journey.world); g.rig.play(view(world(0.05, 1.62, 2.55), world(0, 0.93, 3.9), 40), 2.2); g.hud.say("At 12 I built a gaming PC. On my own."); await g.clock.wait(1.8); live = true; g.hud.hint(g.input.touch ? "" : "E", g.input.touch ? "Tap the parts" : "Put it together");

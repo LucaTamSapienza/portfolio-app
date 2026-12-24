@@ -4,7 +4,7 @@ import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { clamp, damp, rng } from "../core/math.ts";
 import { asStatic } from "../world/sun.ts";
-import { at, block, plain, view } from "./kit.ts";
+import { at, block, lamps, plain, view } from "./kit.ts";
 
 const STOREY = 3.1, LIT = 2, RIM = 0.135, BALL = 0.062;
 /** Every window of a front, each with its own light. */
@@ -25,7 +25,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   // the room behind the lit window; +z goes in from the glass
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], yaw = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]), y0 = b.y + LIT * STOREY + 0.3, room = at(mid[0] + Math.sin(yaw) * 0.4, y0, mid[1] + Math.cos(yaw) * 0.4, yaw); place.root.add(room);
   room.add(block(9, 0.1, 6.4, 0x9a958c, 0, -0.05, 3.2), block(9, 0.1, 6.4, 0xd9d7d0, 0, 2.75, 3.2), block(0.1, 2.8, 6.4, 0xcfcbc2, -4.5, 1.4, 3.2), block(0.1, 2.8, 6.4, 0xcfcbc2, 4.5, 1.4, 3.2), block(9, 2.8, 0.1, 0x9b7650, 0, 1.4, 6.4), block(1.8, 0.05, 0.8, 0xeeece6, -3, 0.74, 3.4), block(1.8, 0.05, 0.8, 0xeeece6, 3.1, 0.74, 4.2)); room.visible = false;
-  const lamp = new PointLight(0xfff0dc, 0, 12, 1.6); lamp.position.set(0, 2.5, 3.2); room.add(lamp);
+  const lamp = new PointLight(0xfff0dc, 0, 12, 1.6); lamp.position.set(0, 2.5, 3.2); room.add(lamp); queueMicrotask(() => lamps(g, [lamp], room));
   const H = new Vector3(0, 2.12, 6.4 - 0.05 - 0.2), board = block(0.5, 0.36, 0.02, 0xf3f1ec, 0, 2.27, 6.34), rim = new Mesh(new TorusGeometry(RIM, 0.008, 8, 28), plain(0xc4451f)); rim.position.copy(H); rim.rotation.x = Math.PI / 2; room.add(board, rim);
   const ball = new Mesh(new SphereGeometry(BALL, 24, 16), plain(0xc22f24, 0.6)); ball.castShadow = true; room.add(ball); const start = new Vector3(0.22, 1.62, 2.3), pos = start.clone(), vel = new Vector3();
   let live = false, flying = false, power = 0, tries = 0, scored = false, wasAbove = false, rest = 0, end: (() => void) | null = null, visited = false;

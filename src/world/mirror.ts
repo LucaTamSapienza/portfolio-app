@@ -1,20 +1,21 @@
 // The street upside down: what puddles, wet cobbles and the basin show. The place is drawn a second time from below the
 // ground, only while there is something wet to look at.
-import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, RenderTarget, Vector2, Vector3, Vector4, WebGPUCoordinateSystem, type Scene, type WebGPURenderer } from "three/webgpu";
+import { LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGPUCoordinateSystem, type RenderTarget } from "three/webgpu";
 import * as TSL from "three/tsl";
+import type { Stage } from "../core/stage.ts";
 import { MIRRORED } from "./sun.ts";
 
 const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, positionWorld, screenCoordinate, screenSize, screenUV, sin, texture, time, uniform, vec2, vec3 } = TSL as any;
 type N = any;
 
 export class Mirror {
-  readonly target = new RenderTarget(4, 4, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+  readonly target: RenderTarget;
   /** 1 while the picture is fresh. */
   readonly on = uniform(0);
   /** Height of the water. */
   y = 0;
   private cam = new PerspectiveCamera(); private map: N; private size = new Vector2(); private plane = new Plane(); private clip = new Vector4(); private q = new Vector4(); private at = new Vector3(); private up = new Vector3(0, 1, 0); private to = new Vector3(); private rot = new Matrix4();
-  constructor(readonly scale: number) { this.cam.layers.set(MIRRORED); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.texture); }
+  constructor(readonly stage: Stage, readonly scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(MIRRORED); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.textures[0]); }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {
@@ -25,8 +26,8 @@ export class Mirror {
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */
-  render(r: WebGPURenderer, scene: Scene, camera: PerspectiveCamera) {
-    const c = this.cam, h = this.y; r.getDrawingBufferSize(this.size); const w = Math.max(2, Math.round(this.size.x * this.scale)), t = Math.max(2, Math.round(this.size.y * this.scale)); if (this.target.width !== w || this.target.height !== t) this.target.setSize(w, t);
+  render(camera: PerspectiveCamera) {
+    const r = this.stage.renderer, c = this.cam, h = this.y; r.getDrawingBufferSize(this.size); const w = Math.max(2, Math.round(this.size.x * this.scale)), t = Math.max(2, Math.round(this.size.y * this.scale)); if (this.target.width !== w || this.target.height !== t) this.target.setSize(w, t);
     if (camera.position.y < h + 0.05) { this.on.value = 0; return; }
     const flip = (v: Vector3) => v.setY(2 * h - v.y); this.rot.extractRotation(camera.matrixWorld);
     this.at.setFromMatrixPosition(camera.matrixWorld); this.to.set(0, 0, -1).applyMatrix4(this.rot).add(this.at); flip(this.to); flip(this.at);
@@ -34,7 +35,7 @@ export class Mirror {
     // everything under the water stays out of the picture (Lengyel, Oblique View Frustum)
     const P = c.projectionMatrix.elements, L = this.clip; this.plane.setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), new Vector3(0, h - 0.02, 0)).applyMatrix4(c.matrixWorldInverse); L.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant);
     this.q.set((Math.sign(L.x) + P[8]) / P[0], (Math.sign(L.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); L.multiplyScalar(1 / L.dot(this.q)); P[2] = L.x; P[6] = L.y; P[10] = r.coordinateSystem === WebGPUCoordinateSystem ? L.z : L.z + 1; P[14] = L.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    const mrt = r.getMRT(), was = r.getRenderTarget(); r.setMRT(null); r.setRenderTarget(this.target); r.render(scene, c); r.setRenderTarget(was); r.setMRT(mrt); this.on.value = 1;
+    this.stage.draw(c, this.target); this.on.value = 1;
   }
   dispose() { this.target.dispose(); }
 }

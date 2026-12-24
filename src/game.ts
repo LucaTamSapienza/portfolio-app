@@ -53,22 +53,22 @@ export class Game {
   constructor(canvas: HTMLCanvasElement) { this.stage = new Stage(canvas); this.input = new Input(canvas); }
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
-    const { stage, rig, rider } = this;
-    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, this.air.fill, ...this.air.lamps]);
-    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]);
+    const { stage, rig, rider, hud } = this; if (place !== "borgata") hud.still(place);
+    await stage.init(rig.camera); hud.progress(0.12); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, this.air.fill, ...this.air.lamps]);
+    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]); hud.progress(0.34);
     this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
     j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null;
       const h = this.air.hour; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); return { x: m.x, z: m.z, light: this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6) }; });
     };
-    await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
+    await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); hud.progress(0.5);
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
-    this.wire(); this.pose(1 / 60); this.reflect(true); await this.warm(); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); this.hud.veil(false, 0.9);
+    this.wire(); this.pose(1 / 60); (window as any).step?.('before compile'); await this.warm(); (window as any).step?.('compiled'); this.reflect(true); (window as any).step?.('cube'); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else hud.still(null); }; requestAnimationFrame(seen);
     if (!this.input.touch) this.hud.keys(true);
   }
   /** Shaders are compiled before anybody sees the first frame. */
-  async warm() { try { await this.stage.renderer.compileAsync(this.stage.scene, this.rig.camera); } catch { /* the first frame will do it */ } }
+  async warm() { try { await this.stage.compile(this.stage.scene, (k) => this.hud.progress(0.5 + k * 0.5), true); } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } }
 
   private act = () => { const s = this.near; if (s && !this.scene) void this.perform(s); };
   /** A scene that borrowed the hint gives it back. */
@@ -84,20 +84,20 @@ export class Game {
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   async jump(name: PlaceName, marker = "spawn") {
-    if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); await this.fade(true, 0.35); this.rider.mount(); this.auto = false;
-    await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.scene = null; await this.fade(false, 0.7);
+    if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); this.hud.progress(0.05); this.hud.still(name, "On my way"); await this.clock.wait(0.35); this.rider.mount(); this.auto = false;
+    await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.reflect(true); this.scene = null; await this.clock.wait(0.15); this.hud.still(null);
   }
 
   frame(now: number) {
     if (this.paused || !this.started || this.manual) return; const ms = this.last ? now - this.last : 16.7; this.last = now; const dt = clamp(ms / 1000, 0.001, 0.05);
     this.times.push(ms); if (this.times.length > 1200) this.times.shift();
-    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.reflect(); this.stage.render();
+    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.reflect(); this.stage.render(); if (this.times.length < 4) (window as any).step?.('frame ' + this.times.length);
   }
   tick(dt: number) { this.input.update(); this.step(dt); this.reflect(); this.stage.render(); }
   /** The surroundings, as paint and puddles see them. */
   private reflect(all = false) {
-    const s = this.rider.subject(), r = this.stage.renderer, c = this.rig.camera, m = this.mirror; this.eye.set(s.x, s.y + 0.75, s.z); this.surround[all ? "all" : "update"](r, this.stage.scene, this.eye);
-    if (!m) return; if ((this.kit.wet.value as number) < 0.02 || this.journey.open < 0.3) { m.on.value = 0; return; } m.y = this.journey.world.ground.height(s.x, s.z); c.updateMatrixWorld(); m.render(r, this.stage.scene, c);
+    const s = this.rider.subject(), c = this.rig.camera, m = this.mirror; this.eye.set(s.x, s.y + 0.75, s.z); this.surround[all ? "all" : "update"](this.eye);
+    if (!m) return; if ((this.kit.wet.value as number) < 0.02 || this.journey.open < 0.3) { m.on.value = 0; return; } m.y = this.journey.world.ground.height(s.x, s.z); c.updateMatrixWorld(); m.render(c);
   }
   /** Game time without drawing: a whole ride in a few seconds, for tests. */
   async simulate(seconds: number, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) { this.input.update(); this.step(dt); for (let k = 0; k < 6; k++) await null; } }

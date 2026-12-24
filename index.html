@@ -11,7 +11,8 @@
 </head>
 <body>
   <canvas id="game" aria-label="A game: Luca rides a scooter through Rome with his cat in the backpack" tabindex="0"></canvas>
-  <div id="veil" class="on"></div>
+  <div id="still" class="on" aria-hidden="true"><picture><source media="(max-aspect-ratio: 3/4)" srcset="/assets/stills/borgata-tall.webp"><img src="/assets/stills/borgata.webp" alt="" fetchpriority="high"></picture></div>
+  <div id="veil"></div>
   <header id="who">
     <h1>Luca Tam</h1>
     <p>AI Engineer, Rome</p>
@@ -27,6 +28,7 @@
     <a id="to-text" href="#text">Just the text</a>
     <button id="to-sound" type="button" aria-pressed="true">Sound</button>
   </div>
+  <div id="wait" class="on" role="status"><span>Warming up the scooter</span><i><b></b><em></em></i></div>
   <p id="say" role="status" aria-live="polite"></p>
   <button id="hint" type="button"></button>
   <div id="keys" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>ride</span><i></i><kbd>click</kbd><span>it rides itself</span></div>

@@ -1,5 +1,5 @@
 // The renderer and what happens to a frame after it is drawn.
-import { AgXToneMapping, NoToneMapping, PCFShadowMap, RenderPipeline, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Object3D, type PerspectiveCamera } from "three/webgpu";
+import { AgXToneMapping, HalfFloatType, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import { Fn, mix, mrt, output, pass, renderOutput, screenUV, uniform, vec3, vec4, velocity, float, luminance, hash, time, screenCoordinate, smoothstep } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { taau } from "three/addons/tsl/display/TAAUNode.js";
@@ -51,12 +51,25 @@ export class Stage {
     })();
     this.pipeline = new RenderPipeline(this.renderer, t.temporal ? sharpen(graded as any, 0.35 as any) : graded); this.pipeline.outputColorTransform = false;
   }
-  /** Compiles what is about to appear, exactly as the scene pass will draw it, while the ride goes on. */
-  async compile(o: Object3D) {
-    const r = this.renderer, p = this.scenePass, t = r.getRenderTarget(), m = r.getMRT(), hidden: Object3D[] = []; if (!p._setupRenderTarget) return;
-    p._setupRenderTarget(r); r.getDrawingBufferSize(this.size); p.setSize(this.size.x, this.size.y); r.setRenderTarget(p.renderTarget); r.setMRT(p._mrt);
+  /** A smaller picture of the scene, drawn with the very same shaders as the big one: same attachments, nothing new to compile. */
+  sheet(w: number, h: number, o: object = {}) {
+    const t = this.tier.temporal, r = new RenderTarget(w, h, { type: HalfFloatType, count: t ? 2 : 1, samples: t ? 0 : 4, ...o }); r.textures[0].name = "output";
+    if (t) { const v = r.textures[1]; v.name = "velocity"; v.generateMipmaps = false; v.minFilter = v.magFilter = NearestFilter; } return r;
+  }
+  /** Draws the scene on a sheet, or on one face of a cube. */
+  draw(camera: Camera, target: RenderTarget, face = 0) { const r = this.renderer, m = r.getMRT(), t = r.getRenderTarget(); r.setMRT(target.textures.length > 1 ? this.scenePass._mrt : null); r.setRenderTarget(target, face); r.render(this.scene, camera); r.setRenderTarget(t); r.setMRT(m); }
+  /** Compiles what is about to appear, exactly as it will be drawn, without holding anybody up. Culling and layers are set aside: what is behind
+   *  the corner and what only shows up in reflections and shadows is ready too. `hurry`: nobody is riding yet, so do not wait for a frame between
+   *  one bit of work and the next (three does, and at start-up that doubles the wait). */
+  async compile(o: Object3D, progress?: (k: number) => void, hurry = false) {
+    const raf = globalThis.requestAnimationFrame; if (hurry) globalThis.requestAnimationFrame = (f) => { const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
+    try { await this.gather(o, progress); } finally { globalThis.requestAnimationFrame = raf; }
+  }
+  private async gather(o: Object3D, progress?: (k: number) => void) {
+    const r = this.renderer, p = this.scenePass, t = r.getRenderTarget(), m = r.getMRT(), hidden: Object3D[] = [], c = this.camera.clone() as PerspectiveCamera;
+    c.layers.enableAll(); c.updateMatrixWorld(); p._setupRenderTarget(r); r.getDrawingBufferSize(this.size); p.setSize(this.size.x, this.size.y); r.setRenderTarget(p.renderTarget); r.setMRT(p._mrt);
     o.traverse((c) => { if (c.frustumCulled) { c.frustumCulled = false; hidden.push(c); } }); let job: Promise<void>;
-    try { job = r.compileAsync(o, this.camera, this.scene) as Promise<void>; } finally { hidden.forEach((c) => (c.frustumCulled = true)); r.setRenderTarget(t); r.setMRT(m); }
+    try { job = r.compileAsync(o, c, this.scene, ((e: ProgressEvent) => progress?.(e.loaded / Math.max(1, e.total))) as any) as Promise<void>; } finally { hidden.forEach((c) => (c.frustumCulled = true)); r.setRenderTarget(t); r.setMRT(m); }
     await job;
   }
   resize() {

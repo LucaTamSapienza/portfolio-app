@@ -5,6 +5,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14110d; col
 #game:active { cursor: grabbing; }
 #veil { position: fixed; inset: 0; background: #0b0907; opacity: 0; pointer-events: none; transition: opacity .42s ease; }
 #veil.on { opacity: 1; }
+/* the first thing anybody sees: a real frame of the ride. Only transform and opacity move, so it stays alive while the engine is busy */
+#still { position: fixed; inset: 0; overflow: hidden; background: #6e6052; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .8s ease, visibility 0s .8s; }
+#still.on { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#still img { width: 100%; height: 100%; object-fit: cover; display: block; animation: settle 8s cubic-bezier(.16, .6, .3, 1) both; }
+@keyframes settle { from { transform: scale(1.045); } }
+#wait { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); display: grid; justify-items: center; gap: 10px; font-weight: 500; text-shadow: 0 1px 10px rgb(0 0 0 / .7); opacity: 0; transition: opacity .4s; pointer-events: none; }
+#wait.on { opacity: 1; }
+#wait i { position: relative; width: 168px; height: 2px; border-radius: 2px; background: rgb(255 247 234 / .28); overflow: hidden; }
+#wait b, #wait em { position: absolute; inset: 0; border-radius: 2px; background: var(--ink); transform-origin: left; }
+#wait b { transform: scaleX(var(--k, .04)); transition: transform .5s ease; }
+#wait em { width: 34px; opacity: .75; filter: blur(1px); animation: run 1.5s ease-in-out infinite; }
+@keyframes run { from { transform: translateX(-40px); } to { transform: translateX(176px); } }
+@media (prefers-reduced-motion: reduce) { #still img { animation: none; } }
 #who, #ways { position: fixed; top: calc(var(--gap) + env(safe-area-inset-top)); text-shadow: 0 1px 12px rgb(0 0 0 / .45); z-index: 3; }
 #who { left: var(--gap); }
 #who h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }

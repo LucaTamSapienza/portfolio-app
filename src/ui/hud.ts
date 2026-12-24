@@ -18,5 +18,12 @@ export class Hud {
   /** The last frame: the contacts, large. */
   end(on: boolean) { document.body.classList.toggle("ending", on); }
   keys(on: boolean) { $("#keys").classList.toggle("on", on); }
+  /** How far the engine is, 0 to 1. */
+  progress(k: number) { $("#wait b").style.setProperty("--k", k.toFixed(3)); }
+  /** A real frame of a place while the place itself gets ready, or null when it is there. Nobody ever looks at a black page. */
+  still(place: string | null, words = "") {
+    const s = $("#still"), w = $("#wait"); s.classList.toggle("on", !!place); w.classList.toggle("on", !!place); if (!place) return; if (words) w.firstElementChild!.textContent = words;
+    const img = s.querySelector("img")!, to = `/assets/stills/${place}.webp`; if (img.getAttribute("src") !== to) { s.querySelector("source")!.srcset = to.replace(".webp", "-tall.webp"); img.src = to; }
+  }
   veil(on: boolean, s = 0.42) { this.dark.style.transitionDuration = `${s}s`; this.dark.classList.toggle("on", on); }
 }

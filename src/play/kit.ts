@@ -1,5 +1,6 @@
 // Small things every scene needs: words painted in the world, picking with the pointer, staged views.
-import { BoxGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, Raycaster, SRGBColorSpace, Vector2, Vector3 } from "three/webgpu";
+import { BoxGeometry, CanvasTexture, Color, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, Raycaster, SRGBColorSpace, Vector2, Vector3, type Light } from "three/webgpu";
+import { lights } from "three/tsl";
 import type { Game } from "../game.ts";
 
 export const plain = (c: number, rough = 0.8) => new MeshStandardNodeMaterial({ color: c, roughness: rough });
@@ -23,3 +24,8 @@ export const view = (from: [number, number, number], to: [number, number, number
 /** A group whose +z looks along `yaw`. */
 export const at = (x: number, y: number, z: number, yaw = 0) => { const g = new Group(); g.position.set(x, y, z); g.rotation.y = yaw; g.updateMatrixWorld(); return g; };
 export const ease = (k: number) => k * k * (3 - 2 * k);
+/** Lamps that only these things feel. A lamp added to the scene is paid by every wall in town, even with the light off. */
+export function lamps(g: Game, own: Light[], ...on: Object3D[]) {
+  own.forEach((l) => { l.visible = false; }); const node = lights([g.air.sun, g.air.fill, ...own] as any);
+  for (const o of on) o.traverse((c) => { for (const m of [(c as Mesh).material].flat() as any[]) if (m?.isMeshStandardNodeMaterial) m.lightsNode = node; }); return node;
+}
