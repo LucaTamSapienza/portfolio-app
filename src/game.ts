@@ -1,0 +1,120 @@
+// The ride: one loop that joins hands, wheels, places and the little scenes.
+import { Vector3 } from "three/webgpu";
+import { CameraRig } from "./actors/camera.ts";
+import { Rider } from "./actors/rider.ts";
+import { Autopilot, type Controls } from "./actors/scooter.ts";
+import { Clock } from "./core/clock.ts";
+import { Input } from "./core/input.ts";
+import { clamp, smooth, wrap } from "./core/math.ts";
+import { Stage } from "./core/stage.ts";
+import { greybox } from "./world/greybox.ts";
+import { Air } from "./world/hours.ts";
+import { Journey } from "./world/journey.ts";
+import type { Place, PlaceName } from "./world/place.ts";
+import { TunnelKit } from "./world/tunnel.ts";
+import { Hud } from "./ui/hud.ts";
+
+/** Somewhere you can stop and do something. `s` is its distance along the route. */
+export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean }
+export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): void; compass?: () => { x: number; y: number; z: number } | null }
+export type PlayMaker = (g: Game, p: Place) => Play;
+
+export class Game {
+  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot();
+  air!: Air; journey!: Journey;
+  /** Riding by itself: a tap starts and stops it. */
+  auto = false;
+  /** A little scene is on: hands off the bars. */
+  scene: string | null = null;
+  plays: Partial<Record<PlaceName, PlayMaker[]>> = {};
+  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
+  /** Frames are asked for one by one: films. */
+  manual = false;
+  readonly times: number[] = [];
+  readonly ticks = new Set<(dt: number) => void>();
+
+  constructor(canvas: HTMLCanvasElement) { this.stage = new Stage(canvas); this.input = new Input(canvas); }
+
+  async start(place: PlaceName = "borgata", marker = "spawn") {
+    const { stage, rig, rider } = this;
+    await stage.init(rig.camera); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root);
+    const j = this.journey; j.dress = (p) => { p.root.add(greybox(p.plan, p.ground)); };
+    j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
+    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); };
+    await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
+    addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
+    this.wire(); this.pose(1 / 60); await this.warm(); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); await this.hud.fade(false, 900);
+    if (!this.input.touch) this.hud.keys(true);
+  }
+  /** Shaders are compiled before anybody sees the first frame. */
+  async warm() { try { await this.stage.renderer.compileAsync(this.stage.scene, this.rig.camera); } catch { /* the first frame will do it */ } }
+
+  private wire() {
+    const i = this.input, h = this.hud;
+    const act = () => { const s = this.near; if (s && !this.scene) void this.perform(s); };
+    i.on("act", act); h.onAct = act;
+    i.on("tap", () => { if (this.scene) return; if (this.near && i.touch) { act(); return; } if (this.rider.mode === "walk") { this.rider.mount(); this.auto = true; return; } this.auto = !this.auto; this.rider.bike.engineOn = true; });
+    i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 3) { r.mount(); this.rig.snap(r.subject()); } });
+    i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
+  }
+  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
+  /** Back on the road, facing the right way. */
+  rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
+  async jump(name: PlaceName, marker = "spawn") {
+    if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); await this.hud.fade(true, 350); this.rider.mount(); this.auto = false;
+    await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.scene = null; await this.hud.fade(false, 700);
+  }
+
+  frame(now: number) {
+    if (this.paused || !this.started || this.manual) return; const ms = this.last ? now - this.last : 16.7; this.last = now; const dt = clamp(ms / 1000, 0.001, 0.05);
+    this.times.push(ms); if (this.times.length > 1200) this.times.shift();
+    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.stage.render();
+  }
+  tick(dt: number) { this.input.update(); this.step(dt); this.stage.render(); }
+  /** Puts the ride at a distance along the route, looking `yaw` radians aside: pictures. */
+  stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; }
+  /** Everything but the drawing, so tests can run faster than the screen. */
+  step(dt: number) {
+    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
+    this.clock.update(dt); for (const f of this.ticks) f(dt); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
+  }
+
+  private drive(dt: number) {
+    const { input: i, rider: r, journey: j } = this, b = r.bike, w = j.world, keys = i.throttle !== 0 || i.steer !== 0 || i.brake;
+    if (keys && !this.scene) { if (this.auto) this.auto = false; if (!b.engineOn && r.mode === "ride" && i.throttle) { b.engineOn = true; this.hud.keys(false); } }
+    let c: Controls = { throttle: 0, steer: 0, brake: false };
+    if (r.mode === "ride") {
+      if (this.scene) c = { throttle: b.speed > 0.3 ? -0.55 : 0, steer: 0, brake: false };
+      else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; this.pilot.stopAt = this.stop(); c = this.pilot.drive(b, w.route, dt); this.hud.keys(false); if (this.pilot.stopAt - this.ride.s < 0.8 && Math.abs(b.speed) < 0.2) this.auto = false; }
+      else c = i;
+      b.step(dt, c, w.ground, w.walls, w.route, this.ride.s);
+    } else { b.step(dt, c, w.ground, w.walls); if (r.mode === "walk" && !this.scene) this.onFoot(dt); }
+    const p = w.route.project(b.x, b.z, this.ride.s > 0 ? this.ride.s : undefined, 45); this.ride.s = p.d < 30 ? p.s : w.route.project(b.x, b.z).s; this.ride.time += dt;
+    const turn = j.update(b); if (turn) { this.rig.carry(turn.yaw, b.y); this.ride.s = j.world.route.project(b.x, b.z).s; }
+    if (j.dawn && !this.scene) void this.jump("borgata");
+    this.stuck = r.mode === "ride" && !this.scene && c.throttle > 0.3 && Math.abs(b.speed) < 0.4 ? this.stuck + dt : 0; if (this.stuck > 2.2) this.rescue();
+  }
+  private onFoot(dt: number) {
+    const i = this.input, y = this.rig.heading, s = Math.sin(y), c = Math.cos(y), f = i.throttle, l = i.steer; this.rider.walk(dt, s * f + c * l, c * f - s * l, i.brake, this.journey.world);
+    const g = this.gaze; this.rider.lead(dt, g.x, g.z, this.journey.world);
+  }
+  /** Next thing worth stopping for when the scooter rides by itself. */
+  private stop() { let m = Infinity; for (const p of this.playing) for (const s of p.spots) if (!s.done && !s.quiet && s.s > this.ride.s - 0.5 && s.s < m) m = s.s; return m; }
+  private look() {
+    const r = this.rider, x = r.mode === "ride" ? r.bike.x : r.x, z = r.mode === "ride" ? r.bike.z : r.z, v = r.mode === "ride" ? Math.abs(r.bike.speed) : 0; let best: Spot | null = null, bd = Infinity;
+    if (!this.scene) for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r && d < bd && v < 3.2 && !(s.done && s.quiet)) { best = s; bd = d; } }
+    if (best !== this.near) { this.near = best; if (best) this.hud.hint(this.input.touch ? "" : "E", best.label); else if (!this.scene) this.hud.hint(null); }
+    // the compass: the next thing to do, or the road ahead
+    const own = this.playing.map((p) => p.compass?.()).find(Boolean); if (own) this.gaze.set(own.x, own.y, own.z);
+    else { let t: Spot | null = null; for (const p of this.playing) for (const s of p.spots) if (!s.done && !s.quiet && s.s > this.ride.s - 12 && (!t || s.s < t.s)) t = s; const q = this.journey.world.route.at(this.ride.s + 26); if (t && t.s - this.ride.s < 60) this.gaze.set(t.x, r.bike.y + 1.2, t.z); else this.gaze.set(q.x, r.bike.y + 1, q.z); }
+    r.gaze = this.journey.open < 0.5 ? null : this.gaze;
+  }
+  private pose(dt: number) {
+    const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
+    this.rider.pose(dt, this.rig.camera.position); this.focus.set(s.x, s.y + 0.6, s.z); this.air.update(dt, this.journey.open, this.focus); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+  }
+  /** For the test driver and the curious: where we are, in numbers. */
+  get state() { const b = this.rider.bike, j = this.journey; return { place: j.passage ? "tunnel" : j.place?.name, s: this.ride.s, length: j.world.route.length, x: b.x, y: b.y, z: b.z, cam: this.rig.camera.position.toArray().map((v) => +v.toFixed(2)), speed: b.speed, lean: b.lean, mode: this.rider.mode, scene: this.scene, auto: this.auto, near: this.near?.id ?? null, tier: this.stage.tier.name, factor: this.stage.governor.factor, webgpu: this.stage.webgpu, res: this.stage.resolution, calls: this.stage.renderer.info.render.drawCalls, tris: this.stage.renderer.info.render.triangles, time: this.ride.time }; }
+  static ahead(a: { x: number; z: number; yaw: number }, d: number) { return { x: a.x + Math.sin(a.yaw) * d, z: a.z + Math.cos(a.yaw) * d }; }
+}
+export const near = (a: number, b: number, w: number) => smooth(w, 0, Math.abs(wrap(a - b)));

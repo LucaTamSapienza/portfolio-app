@@ -25,5 +25,5 @@ p.portal("exit", "uscita", 76, 1, { to: "colosseo", at: "entry" });
 p.markerOn("spawn", "viale", 40, -1.6);
 p.route(["viale", 34, 109]);
 // round the basin and out to the left
-p.out.route.push(...[[-2, 80], [3, 83], [9, 87], [13, 93], [15.5, 100], [20, 106.5], [27, 108.6], [45, 108.8], [70, 108.8], [100, 108.8], [132, 108.8]]);
+p.out.route.push(...[[-2, 80], [3, 83], [9, 87], [13, 93], [15.5, 100], [20, 106.5], [27, 108.6], [45, 108.8], [70, 108.8], [92, 108.8]]);
 export default p;

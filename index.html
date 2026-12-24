@@ -1,13 +1,35 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Luca Tam</title>
-    <meta name="description" content="Luca Tam, AI engineer in Rome. One day in Rome, on a scooter, with a cat in the backpack." />
-  </head>
-  <body>
-    <canvas id="game" aria-hidden="true"></canvas>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Luca Tam, AI Engineer in Rome</title>
+  <meta name="description" content="Luca Tam is an AI Engineer in Rome. This is his site: a scooter, a cat in the backpack, and one day across the city.">
+  <meta name="theme-color" content="#1b1712">
+  <link rel="stylesheet" href="/src/ui/style.css">
+</head>
+<body>
+  <canvas id="game" aria-label="A game: Luca rides a scooter through Rome with his cat in the backpack" tabindex="0"></canvas>
+  <div id="veil" class="on"></div>
+  <header id="who">
+    <h1>Luca Tam</h1>
+    <p>AI Engineer, Rome</p>
+    <nav aria-label="Contacts">
+      <a href="mailto:luca.tam04@gmail.com">Email</a>
+      <a href="https://github.com/LucaTamSapienza" rel="me noopener" target="_blank">GitHub</a>
+      <a href="https://www.linkedin.com/in/luca-tam" rel="me noopener" target="_blank">LinkedIn</a>
+      <a href="https://x.com/LucaTam4" rel="me noopener" target="_blank">X</a>
+    </nav>
+  </header>
+  <div id="ways">
+    <button id="to-colosseum" type="button">My work, at the Colosseum <kbd>C</kbd></button>
+    <a id="to-text" href="#text">Just the text</a>
+    <button id="to-sound" type="button" aria-pressed="true">Sound</button>
+  </div>
+  <p id="say" role="status" aria-live="polite"></p>
+  <button id="hint" type="button"></button>
+  <div id="keys" aria-hidden="true"></div>
+  <main id="text" hidden></main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
 </html>

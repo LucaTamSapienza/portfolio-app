@@ -1,7 +1,7 @@
 // The whole place in grey boxes, straight from its plan. Everything is playable before a single material exists,
 // and any piece still missing falls back to this.
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ExtrudeGeometry, Path, Shape,
   MeshStandardNodeMaterial, NearestFilter, Object3D, RGBAFormat, ShapeUtils, SphereGeometry, Vector2,
 } from "three/webgpu";
 import { Fn, abs, fract, fwidth, max, mix, normalWorld, positionWorld, smoothstep, vec3 } from "three/tsl";
@@ -23,11 +23,13 @@ export function grey(color: number, grid = 0.12) {
 const TINT: Record<Surface, number> = { grass: 0x6c7560, asphalt: 0x4d4f53, sampietrini: 0x5b5751, sidewalk: 0x8b877e, travertine: 0xa79f8f, dirt: 0x857860, water: 0x3a5566 };
 
 export function terrain(plan: Layout, ground: Ground, step = 2) {
+  // the ground gives way to the floor of the tunnels
+  const h = (x: number, z: number) => { const y = ground.terrain(x, z); return ground.floors.some((f) => f.test(x, z)) ? y - 0.6 : y; };
   const [x0, z0, x1, z1] = plan.bounds, nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step);
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx: number[] = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const k = j * (nx + 1) + i, x = x0 + i * step, z = z0 + j * step;
-    pos.set([x, ground.height(x, z), z], k * 3); uv.set([i / nx, j / nz], k * 2);
+    pos.set([x, h(x, z), z], k * 3); uv.set([i / nx, j / nz], k * 2);
     if (i < nx && j < nz) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
   }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -87,6 +89,13 @@ export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Se
     o.position.set(p.x, p.y, p.z); o.rotation.y = p.yaw; o.updateMatrix(); let l = kinds.get(k); if (!l) kinds.set(k, (l = [])); l.push(o.matrix.clone());
   }
   for (const [k, ms] of kinds) { const m = new InstancedMesh(mergeGeometries(PROP[k][0]), grey(PROP[k][1], 0.05), ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; m.name = k; root.add(m); }
+
+  // the mouths: a wall with an arch in it
+  if (!skip.has("portals")) for (const p of Object.values(plan.portals)) {
+    const g = new Group(), stone = grey(0xa89f90), W = 11, H = 8.4; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.name = "portal";
+    const face = new Shape([[-W, -1], [W, -1], [W, H], [-W, H]].map(([x, y]) => new Vector2(x, y))), arch = new Path(); arch.moveTo(-4.4, -1); arch.lineTo(-4.4, 2.6); for (let i = 1; i < 16; i++) { const a = Math.PI - (Math.PI * i) / 16; arch.lineTo(Math.cos(a) * 4.4, 2.6 + Math.sin(a) * 2.9); } arch.lineTo(4.4, 2.6); arch.lineTo(4.4, -1); face.holes.push(arch);
+    const m = new Mesh(new ExtrudeGeometry(face, { depth: 1, bevelEnabled: false }), stone); m.castShadow = m.receiveShadow = true; g.add(m); root.add(g);
+  }
 
   if (plan.colosseum && !skip.has("colosseum")) {
     const c = plan.colosseum, bays = c.arches, g = mergeGeometries([0, 1, 2].flatMap((f) => [box(2.4, 11.5, 3, -2.2, f * 11.5, 0), box(4.6, 3.2, 3, 0.9, f * 11.5 + 8.3, 0)]).concat([box(6.9, 12, 2.4, 0, 34.5, 0)]));

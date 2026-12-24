@@ -31,6 +31,8 @@ export class CameraRig {
     this.shot = shot; this.mix = 0; this.mixRate = 1 / Math.max(0.01, seconds);
   }
   get staged() { return this.shot !== null; }
+  /** Where the eye points on the plan: walking follows it. */
+  get heading() { return this.yaw + this.yawOff + this.b.yaw; }
 
   update(dt: number, s: Subject, input: Input, ground: Ground | null, walls: Colliders | null, aspect: number) {
     this.t += dt;

@@ -1,0 +1,29 @@
+:root { --ink: #fff7ea; --dim: rgb(255 247 234 / .72); --gap: max(18px, env(safe-area-inset-left)); --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14110d; color: var(--ink); font: 400 15px/1.35 var(--sans); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; touch-action: none; cursor: grab; }
+#game:active { cursor: grabbing; }
+#veil { position: fixed; inset: 0; background: #0b0907; opacity: 0; pointer-events: none; transition: opacity .42s ease; }
+#veil.on { opacity: 1; }
+#who, #ways { position: fixed; top: calc(var(--gap) + env(safe-area-inset-top)); text-shadow: 0 1px 12px rgb(0 0 0 / .45); z-index: 3; }
+#who { left: var(--gap); }
+#who h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
+#who p { margin: 2px 0 8px; color: var(--dim); }
+#who nav { display: flex; gap: 14px; }
+a, button { color: inherit; font: inherit; }
+#who a, #ways a { text-decoration: none; border-bottom: 1px solid rgb(255 247 234 / .35); }
+#who a:hover, #ways a:hover { border-color: currentColor; }
+#ways { right: max(18px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#ways button { background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
+#ways #to-colosseum { font-weight: 600; }
+#to-sound[aria-pressed="false"] { color: var(--dim); text-decoration: line-through; }
+kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left: .3em; border: 1px solid rgb(255 247 234 / .5); border-radius: 5px; font: 600 .8em/1.3 var(--sans); text-align: center; }
+#say { position: fixed; left: 50%; bottom: calc(9vh + env(safe-area-inset-bottom)); transform: translate(-50%, 6px); width: min(44em, calc(100vw - 48px)); margin: 0; text-align: center; font-size: clamp(18px, 1.9vw, 26px); font-weight: 500; line-height: 1.3; text-wrap: balance; text-shadow: 0 1px 3px rgb(0 0 0 / .7), 0 2px 22px rgb(0 0 0 / .55); opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+#say.on { opacity: 1; transform: translate(-50%, 0); }
+#hint { position: fixed; left: 50%; bottom: calc(3.6vh + env(safe-area-inset-bottom)); transform: translateX(-50%); background: none; border: 0; padding: 8px 14px; opacity: 0; pointer-events: none; transition: opacity .3s; text-shadow: 0 1px 10px rgb(0 0 0 / .7); font-weight: 500; cursor: pointer; }
+#hint.on { opacity: 1; pointer-events: auto; }
+#hint kbd { margin: 0 .5em 0 0; }
+#keys { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); opacity: 0; transition: opacity .5s; pointer-events: none; }
+#keys.on { opacity: 1; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
+@media (max-width: 640px) { #who nav { gap: 12px; } #ways kbd { display: none; } #ways #to-colosseum { max-width: 9.5em; text-align: right; } }
