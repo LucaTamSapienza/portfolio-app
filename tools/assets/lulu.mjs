@@ -27,6 +27,14 @@ for (const mesh of root.listMeshes())
     }
     for (const s of prim.listSemantics()) if (s.startsWith("_")) prim.setAttribute(s, null);
   }
+// a clip keeps only what it moves: the small ones are added on top of others and must not hold the rest of the body still
+const SMALL = { blink: /^lid_/, ear_l: /^ear_0\d_l$/, ear_r: /^ear_0\d_r$/, meow: /^(jaw|head|neck_02|ear_01_|lid_)/ };
+for (const a of root.listAnimations())
+  for (const c of a.listChannels()) {
+    const bone = c.getTargetNode()?.getName() ?? "", path = c.getTargetPath(), only = SMALL[a.getName()];
+    const moves = path === "translation" && (bone === "hips" || bone.startsWith("toes"));
+    if ((path !== "rotation" && !moves) || (only && (moves || !only.test(bone)))) { c.getSampler()?.dispose(); c.dispose(); }
+  }
 for (const t of root.listTextures()) {
   const px = await sharp(Buffer.from(t.getImage())).resize({ width: +size, withoutEnlargement: true }).webp({ quality: 88, smartSubsample: true }).toBuffer();
   t.setImage(new Uint8Array(px)).setMimeType("image/webp");
@@ -34,7 +42,7 @@ for (const t of root.listTextures()) {
 doc.createExtension(EXTTextureWebP).setRequired(true);
 // positions stay in floats: quantizing them hides a scale in the bind matrices, and the game reads sizes from this mesh
 await doc.transform(
-  resample({ tolerance: 1e-4 }), dedup(), prune({ keepAttributes: true, keepLeaves: true }), reorder({ encoder: MeshoptEncoder, target: "size" }),
+  resample({ tolerance: 1e-5 }), dedup(), prune({ keepAttributes: true, keepLeaves: true }), reorder({ encoder: MeshoptEncoder, target: "size" }),
   quantize({ pattern: /^(NORMAL|TANGENT|TEXCOORD_0|COLOR_0|JOINTS_0|WEIGHTS_0)$/, quantizeNormal: 10, quantizeTexcoord: 13, quantizeColor: 8, quantizeWeight: 8 }),
 );
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });

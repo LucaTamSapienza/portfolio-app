@@ -178,6 +178,18 @@ for j in range(seg):
         a, b = j * 6 + k, (j + 1) * 6 + k
         f.append((a, a + 1, b + 1, b))
 collar = add("collar", v, f, "neck_02", uv)
+# the strap moves with the skin under it, or it cuts the nape when she sits
+W_ = d["weights"]; names_ = [str(x) for x in d["bones"]]
+near_ring = [int(np.argmin(np.linalg.norm(d["v"] - v[j * 6], axis=1))) for j in range(seg)]
+wr = np.array([W_[i] for i in near_ring])
+Fw = np.fft.rfft(wr, axis=0); Fw[4:] = 0; wr = np.clip(np.fft.irfft(Fw, seg, axis=0), 0, None)
+wr[:, np.argsort(-wr.sum(0))[4:]] = 0
+wr /= wr.sum(1)[:, None]
+collar.vertex_groups.clear()
+for b_ in np.where(wr.max(0) > 0.01)[0]:
+    g = collar.vertex_groups.new(name=names_[b_])
+    for j in range(seg + 1):
+        g.add([j * 6 + k for k in range(6)], float(wr[j % seg, b_]), "REPLACE")
 
 front = O + ey * (ring[seg // 4] + lift + thick)
 bc = front + ey * 0.0015 + np.array([0, -0.0030, -0.0125])                 # centre of the bell

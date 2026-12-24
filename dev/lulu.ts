@@ -1,7 +1,7 @@
 // The bench for Lulù. Everything is in the address, so a script can take the same picture twice:
 // ?clip=sit&t=0.4&cam=x,y,z&at=x,y,z&fov=20&sun=az,el&light=day|dawn|night|flat&shells=24&gl=1&pupil=.3&push=x,y,z&play=1
 import {
-  AgXToneMapping, AnimationMixer, Color, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry,
+  AgXToneMapping, AnimationMixer, Color, CylinderGeometry, TorusGeometry, DirectionalLight, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry,
   Vector3, type AnimationClip, type SkinnedMesh,
 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, WebGPURenderer } from "three/webgpu";
@@ -75,6 +75,12 @@ const clear = corneaMaterial();
 for (const s of ["l", "r"]) { get(`eyeball_${s}`).material = eye.material; get(`cornea_${s}`).material = clear; }
 cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh && !/cornea|shells/.test(o.name)) o.castShadow = true; });
 
+if (q.has("rim")) { // the opening of the backpack, 0.26 by 0.18
+  const bag = new Mesh(new CylinderGeometry(1, 0.8, 0.4, 48, 1, true), new MeshStandardNodeMaterial({ color: 0x2b2f36, roughness: 0.9, side: 2 })); bag.scale.set(0.13, 1, 0.09); bag.position.y = -0.2;
+  const rim = new Mesh(new TorusGeometry(1, 0.06, 12, 64), new MeshStandardNodeMaterial({ color: 0x1c1f24, roughness: 0.8 })); rim.rotation.x = Math.PI / 2; rim.scale.set(0.13, 0.09, 0.09);
+  for (const m of [bag, rim]) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+  floor.position.y = -0.4;
+}
 const mixer = new AnimationMixer(cat);
 const play = (name: string, t: number, w = 1) => {
   const clip = gltf.animations.find((c: AnimationClip) => c.name === name); if (!clip) { console.error("no clip " + name); return; }
