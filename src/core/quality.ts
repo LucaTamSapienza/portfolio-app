@@ -1,0 +1,45 @@
+// Four levels of quality, chosen alone and corrected while you ride.
+export type TierName = "low" | "medium" | "high" | "ultra";
+export interface Tier {
+  name: TierName;
+  /** Rendered pixels per CSS pixel before temporal upscaling, and the output cap. */
+  scale: number; maxDpr: number;
+  temporal: boolean; ao: boolean; bloom: boolean; dof: boolean; shafts: boolean;
+  shadow: number; dynShadow: number; probe: number; reflect: number; fur: number; lod: 0 | 1; crowd: number; aniso: number;
+}
+export const TIERS: Record<TierName, Tier> = {
+  low: { name: "low", scale: 0.85, maxDpr: 1, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, probe: 0, reflect: 0.2, fur: 6, lod: 1, crowd: 0.25, aniso: 2 },
+  medium: { name: "medium", scale: 1, maxDpr: 1.5, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, probe: 48, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
+  high: { name: "high", scale: 0.9, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, probe: 96, reflect: 0.5, fur: 18, lod: 0, crowd: 1, aniso: 8 },
+  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, probe: 128, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
+};
+
+export function guessTier(webgpu: boolean): TierName {
+  const q = new URLSearchParams(location.search).get("q") as TierName | null;
+  if (q && q in TIERS) return q;
+  const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900;
+  const cores = navigator.hardwareConcurrency || 4, mem = (navigator as any).deviceMemory ?? 8;
+  if (phone) return webgpu && cores >= 6 && mem >= 4 ? "medium" : "low";
+  if (!webgpu) return cores >= 8 ? "medium" : "low";
+  return cores >= 8 ? "high" : "medium";
+}
+
+/** Watches the frame time and says when to step down (or carefully back up). */
+export class Governor {
+  private slow = 0; private fine = 0; private avg = 16; private hold = 3;
+  /** Extra resolution factor, moved in small steps before the tier is touched. */
+  factor = 1;
+  sample(ms: number, dt: number, target = 16.7): "down" | null {
+    if (ms > 200) return null;
+    this.avg += (ms - this.avg) * 0.05;
+    if ((this.hold -= dt) > 0) return null;
+    if (this.avg > target * 1.22) { this.slow += dt; this.fine = 0; } else if (this.avg < target * 1.06) { this.fine += dt; this.slow = 0; } else this.slow = this.fine = 0;
+    if (this.slow > 1.2) {
+      this.slow = 0; this.hold = 1.2;
+      if (this.factor > 0.66) { this.factor = Math.max(0.65, this.factor - 0.12); return null; }
+      this.factor = 1; this.hold = 4; return "down";
+    }
+    if (this.fine > 8 && this.factor < 1) { this.fine = 0; this.hold = 2; this.factor = Math.min(1, this.factor + 0.06); }
+    return null;
+  }
+}
