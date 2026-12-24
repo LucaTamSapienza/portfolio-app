@@ -1,5 +1,5 @@
 // The renderer and what happens to a frame after it is drawn.
-import { AgXToneMapping, NoToneMapping, PCFShadowMap, RenderPipeline, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type PerspectiveCamera } from "three/webgpu";
+import { AgXToneMapping, NoToneMapping, PCFShadowMap, RenderPipeline, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import { Fn, mix, mrt, output, pass, renderOutput, screenUV, uniform, vec3, vec4, velocity, float, luminance, hash, time, screenCoordinate, smoothstep } from "three/tsl";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { taau } from "three/addons/tsl/display/TAAUNode.js";
@@ -49,6 +49,14 @@ export class Stage {
       return vec4(col.add(g.mul(L.grain).mul(float(1).sub(l.mul(0.7)))).max(0), 1);
     })();
     this.pipeline = new RenderPipeline(this.renderer, t.temporal ? sharpen(graded as any, 0.35 as any) : graded); this.pipeline.outputColorTransform = false;
+  }
+  /** Compiles what is about to appear, exactly as the scene pass will draw it, while the ride goes on. */
+  async compile(o: Object3D) {
+    const r = this.renderer, p = this.scenePass, t = r.getRenderTarget(), m = r.getMRT(), hidden: Object3D[] = []; if (!p._setupRenderTarget) return;
+    p._setupRenderTarget(r); r.getDrawingBufferSize(this.size); p.setSize(this.size.x, this.size.y); r.setRenderTarget(p.renderTarget); r.setMRT(p._mrt);
+    o.traverse((c) => { if (c.frustumCulled) { c.frustumCulled = false; hidden.push(c); } }); let job: Promise<void>;
+    try { job = r.compileAsync(o, this.camera, this.scene) as Promise<void>; } finally { hidden.forEach((c) => (c.frustumCulled = true)); r.setRenderTarget(t); r.setMRT(m); }
+    await job;
   }
   resize() {
     const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, this.tier.maxDpr), t = this.tier;

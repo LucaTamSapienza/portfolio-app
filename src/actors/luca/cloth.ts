@@ -37,9 +37,9 @@ const frame = (at: N) => {
 };
 
 /** Finishes one material. The names come from the model: walk versions of a cloth only differ in their baked folds. */
-export function tailor(m: MeshPhysicalNodeMaterial, name: string, f: Fabrics) {
+export function tailor(m: MeshPhysicalNodeMaterial, name: string, f: Fabrics | null) {
   const kind = name.replace(/_(walk|ride)$/, ""), w = WEAVES[kind], any = m as any;
-  if (w) {
+  if (w && f) {
     const lay = uv(w.at).mul(METRES / w.size), tile = texture(f[w.cloth], lay), map = m.normalMap;
     // Read here and not through the shared material nodes, which only follow the first UV set.
     const painted = (t: Texture | null) => (t ? texture(t, uv(t.channel)) : null), base = painted(m.map), tint = vec3(m.color.r, m.color.g, m.color.b), rough = painted(m.roughnessMap), ao = painted(m.aoMap);
@@ -53,9 +53,10 @@ export function tailor(m: MeshPhysicalNodeMaterial, name: string, f: Fabrics) {
     })();
     if (w.sheen) { any.sheenNode = vec3(...w.sheen); any.sheenRoughness = w.sheenRoughness; }
   }
-  if (kind === "helmet_shell") { m.clearcoat = 0.55; m.clearcoatRoughness = 0.16; }
-  if (kind === "visor") { m.transparent = true; m.depthWrite = false; m.side = DoubleSide; m.opacity = 0.13; m.roughness = 0.05; }
+  if (kind === "helmet_shell") { m.clearcoat = 0.55; m.clearcoatRoughness = 0.18; }
+  if (kind === "visor") { m.transparent = true; m.depthWrite = false; m.side = DoubleSide; m.opacity = 0.2; m.roughness = 0.04; }
   if (kind === "hair") { m.side = DoubleSide; m.transparent = false; m.alphaTest = 0.35; m.alphaToCoverage = true; }
+  if (kind === "eye") m.roughness = 0.12;
   if (kind === "skin") { m.sheen = 0; m.specularIntensity = 0.7; }
   return m;
 }

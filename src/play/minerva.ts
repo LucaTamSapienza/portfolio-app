@@ -25,7 +25,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   };
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); }; let leave: (() => void) | null = null;
   const act = async () => {
-    const r = g.rider; r.dismount(g.journey.world, -1); g.rig.play(view([eye.x, eye.y, eye.z], [s.x, 2.7, s.z], 40), 2.4); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources."); await g.clock.wait(2.2);
+    const r = g.rider; r.dismount(g.journey.world); g.rig.play(view([eye.x, eye.y, eye.z], [s.x, 2.7, s.z], 40), 2.4); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources."); await g.clock.wait(2.2);
     chips.innerHTML = ""; for (const q of ASK) { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.onclick = () => ask(q); chips.append(b); } answer.textContent = ""; box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     await new Promise<void>((d) => { leave = d; const x = box.querySelector<HTMLButtonElement>(".leave")!; x.onclick = () => d(); const stop = g.input.on("back", () => { stop(); d(); }); field.onkeydown = (e) => { if (e.key === "Escape") d(); }; });
     box.hidden = true; form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); shelve(); want = 14; r.mount(); g.rig.snap(r.subject());

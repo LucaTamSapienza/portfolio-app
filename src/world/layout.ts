@@ -22,6 +22,9 @@ export interface Layout {
 }
 
 const CODES: Surface[] = ["grass", "asphalt", "sampietrini", "sidewalk", "travertine", "dirt", "water"];
+/** Height of a pavement above the road: the same number builds the meshes in tools/blender/street/gen/ground.py. */
+export const KERB = 0.11;
+const WALK = CODES.indexOf("sidewalk");
 
 /** Height and surface of the ground anywhere in a place. */
 export class Ground {
@@ -58,7 +61,13 @@ export class Ground {
     const [x0, z0] = this.plan.bounds, i = Math.floor((x - x0) / this.cell), j = Math.floor((z - z0) / this.cell);
     return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? "grass" : CODES[this.grid[j * this.nx + i]];
   }
-  height(x: number, z: number): number { return this.floor(x, z)?.y ?? this.terrain(x, z); }
+  height(x: number, z: number): number { return this.floor(x, z)?.y ?? this.terrain(x, z) + this.kerb(x, z); }
+  /** Pavements stand above the road. The step is spread over one cell, so wheels climb it instead of jumping. */
+  private kerb(x: number, z: number): number {
+    const [x0, z0] = this.plan.bounds, u = (x - x0) / this.cell - 0.5, v = (z - z0) / this.cell - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
+    const at = (a: number, b: number) => (a >= 0 && b >= 0 && a < this.nx && b < this.nz && this.grid[b * this.nx + a] === WALK ? KERB : 0);
+    return lerp(lerp(at(i, j), at(i + 1, j), f), lerp(at(i, j + 1), at(i + 1, j + 1), f), g);
+  }
   terrain(x: number, z: number): number {
     const h = this.plan.height;
     const u = clamp((x - h.x0) / h.step, 0, h.nx - 1.001), v = clamp((z - h.z0) / h.step, 0, h.nz - 1.001);

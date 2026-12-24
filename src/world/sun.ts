@@ -32,6 +32,8 @@ export class SunShadow extends ShadowBaseNode {
     const f = this.casters[0]; f.span = span; f.reach = reach; this.put(f, centre); this.casters[1].reach = Math.min(reach, 220); this.casters[2].reach = 26; this.at.set(1e9, 0, 0); f.shadow.needsUpdate = true;
   }
   refresh() { this.at.set(1e9, 0, 0); this.casters[0].shadow.needsUpdate = true; }
+  /** Metres covered by the map of what moves: tight while riding, wider when somebody walks around. */
+  set moving(m: number) { this.casters[2].span = m; }
   /** Every frame, with the point the eye cares about. */
   follow(p: Vector3) {
     const n = this.casters[1];
@@ -41,7 +43,7 @@ export class SunShadow extends ShadowBaseNode {
   private put(c: Caster, p: Vector3) {
     const cam = c.shadow.camera, h = c.span / 2, texel = c.span / c.shadow.mapSize.width;
     if (cam.right !== h || cam.far !== c.reach * 2) { cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.near = 0.1; cam.far = c.reach * 2; cam.updateProjectionMatrix(); }
-    c.shadow.bias = -0.00006 * (c.span / 40) * (120 / c.reach); c.shadow.normalBias = texel * 1.4;
+    c.shadow.bias = -0.00006 * (c.span / 40) * (120 / c.reach); c.shadow.normalBias = texel * (c === this.casters[2] ? 0.5 : 1.4);
     // snap to whole texels so edges never swim
     this.r.set(0, 1, 0).cross(this.dir).normalize(); this.u.copy(this.dir).cross(this.r).normalize();
     const a = Math.round(p.dot(this.r) / texel) * texel, b = Math.round(p.dot(this.u) / texel) * texel, d = p.dot(this.dir);

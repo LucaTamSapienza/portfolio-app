@@ -1,13 +1,12 @@
 // The bench for Luca. Everything is in the address, so a script can take the same picture twice:
-// ?clip=ride&t=0.4&cam=x,y,z&at=x,y,z&fov=35&light=dawn|day|dusk|night&sun=az,el&lod=1&gl=1&lean=.2&steer=.1&foot=1&pace=1.2&bare=1&noscooter=1&nocat=1&play=1
-import { AgXToneMapping, Color, DirectionalLight, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, WebGPURenderer, type Material, type Object3D } from "three/webgpu";
+// ?clip=ride&t=0.4&cam=x,y,z&at=x,y,z&fov=35&light=dawn|day|dusk|night&sun=az,el&lod=1&gl=1&outfit=walk&bare=1&plain=1&noscooter=1&nocat=1&play=1
+import { AgXToneMapping, AnimationMixer, Color, DirectionalLight, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, Vector3, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PMREMGenerator, WebGPURenderer, type Material, type Object3D } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { Luca, type Clip, type Dresser } from "../src/actors/luca/body.ts";
-import { loadFabrics } from "../src/actors/luca/cloth.ts";
+import { loadFabrics, tailor } from "../src/actors/luca/cloth.ts";
 
 const { color, dot, mix, positionWorld, smoothstep, vec3 } = TSL as any;
 const q = new URLSearchParams(location.search), num = (k: string, d: number) => (q.has(k) ? Number(q.get(k)) : d), vec = (k: string, d: number[]) => new Vector3(...((q.get(k)?.split(",").map(Number) ?? d) as [number, number, number]));
@@ -33,18 +32,21 @@ const ktx = new KTX2Loader().setTranscoderPath("/node_modules/three/examples/jsm
 const load = (p: string) => gltf.loadAsync(`/assets/${p}.glb`), low = q.has("lod") ? "_lod1" : "";
 const [man, bag, bike, cat, fabrics] = await Promise.all([load("actors/luca" + low), load("actors/backpack" + low), q.has("noscooter") ? null : load("vehicles/scooter").catch(() => null), q.has("nocat") ? null : load("actors/lulu").catch(() => null), loadFabrics("/assets/tex/fabric/")]);
 const made = new Map<Material, Material>();
-const light: Dresser = { dress(o: Object3D, tweak) { o.traverse((c) => { const m = c as Mesh; if (!m.isMesh) return; let n = made.get(m.material as Material); if (!n) { const p = new MeshPhysicalNodeMaterial() as any, s = m.material as any; for (const k in s) if (!["uuid", "id", "type"].includes(k)) p[k] = s[k]; tweak?.(p, s.name); made.set(s, (n = p)); made.set(p, p); } m.material = n as any; }); } };
-const luca = new Luca(man, bag, light, fabrics); scene.add(luca.root);
-if (cat) { luca.nest.add(cat.scene); cat.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); }
-const clip = (q.get("clip") ?? "ride") as Clip, seated = ["ride", "mount", "dismount"].includes(clip);
+const dress = (o: Object3D) => o.traverse((c) => {
+  const m = c as Mesh; if (!m.isMesh) return; let n = made.get(m.material as Material);
+  if (!n) { const p = new MeshPhysicalNodeMaterial() as any, s = m.material as any; for (const k in s) if (!["uuid", "id", "type"].includes(k)) p[k] = s[k]; tailor(p, s.name, q.has("plain") ? null : fabrics); made.set(s, (n = p)); made.set(p, p); }
+  m.material = n as any; m.frustumCulled = false; m.castShadow = m.receiveShadow = !(n as any).transparent;
+});
+const body = man.scene, part = (n: string) => body.getObjectByName(n)!; dress(body); dress(bag.scene); part("socket_backpack").add(bag.scene); scene.add(body);
+if (cat) { bag.scene.getObjectByName("socket_lulu")!.add(cat.scene); cat.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); }
+const clip = q.get("clip") ?? "ride", seated = ["ride", "mount", "dismount"].includes(clip), bare = q.has("bare"), outfit = q.get("outfit") ?? (clip === "ride" ? "ride" : "walk");
+for (const [n, on] of [["ride", outfit === "ride"], ["walk", outfit !== "ride"], ["helmet", !bare], ["hair", bare], ["hair_nape", !bare]] as const) part(n).visible = on;
 if (bike && seated) { scene.add(bike.scene); bike.scene.traverse((o: any) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } }); }
-if (clip !== "ride") luca.wear("walk"); if (q.has("bare")) luca.helmet(false);
+const mixer = new AnimationMixer(body); mixer.clipAction(man.animations.find((a) => a.name === clip)!).play();
 const cam = new PerspectiveCamera(num("fov", 35), innerWidth / innerHeight, 0.05, 200); cam.position.copy(vec("cam", [0, 1.6, -3.6])); const at = vec("at", [0, 0.95, 0]); cam.lookAt(at);
-const ride = () => ({ lean: num("lean", 0), steer: num("steer", 0), accel: num("accel", 0), yawRate: num("yaw", 0), speed: 8, rattle: 0, foot: num("foot", 0) });
-luca.stay(clip, true); const pace = num("pace", 0);
-const step = (dt: number) => luca.update(dt, pace, clip === "ride" ? ride() : undefined);
-Object.assign(window as any, { luca, step, info: renderer.info });
+const step = (dt: number) => mixer.update(dt);
+Object.assign(window as any, { step, info: renderer.info });
 let orbit: OrbitControls | null = null;
 if (q.has("play")) { orbit = new OrbitControls(cam, renderer.domElement); orbit.target.copy(at); let last = performance.now(); renderer.setAnimationLoop((t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; step(dt); orbit!.update(); renderer.render(scene, cam); }); }
-else { for (let i = 0, n = Math.round(num("t", 0.5) * 30); i <= n; i++) step(1 / 30); for (let i = 0; i < 4; i++) { renderer.render(scene, cam); await new Promise((r) => requestAnimationFrame(r)); } }
+else { step(num("t", 0.5)); for (let i = 0; i < 4; i++) { renderer.render(scene, cam); await new Promise((r) => requestAnimationFrame(r)); } }
 (window as any).ready = true; document.title = "ready";
