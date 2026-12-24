@@ -72,7 +72,7 @@ export class Air {
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3) {
-    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt);
+    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt); this.place.look(p.x, p.z); }
     const h = this.hour; this.stage.look.exposure.value = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open));
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = this.power * (1 - this.cloud) ** 2 * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; if (!this.u.inside.value) this.shadow.follow(p);
   }
