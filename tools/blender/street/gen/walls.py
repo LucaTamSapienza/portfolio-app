@@ -26,7 +26,7 @@ def garden(S, w, seed):
             n = max(1, round((g0 - x) / 3.4)); bays += [(x + (g0 - x) * i / n, x + (g0 - x) * (i + 1) / n, "wall") for i in range(n)] if g0 - x > .25 else []; bays += [(g0, g1, t)] if t else []; x = g1
         for x0, x1, t in bays:
             A, B = at(x0), at(x1); U = v3(B[0] - A[0], 0, B[1] - A[1]); l = np.linalg.norm(U); U /= l; m = (A + B) / 2; T = road.project(m[None])[1][0]; c = road.at(road.project(m[None])[0][0])[0]; N = np.cross(U, UP); N = N if (c - m) @ N[[0, 2]] > 0 else -N
-            if N @ np.cross(U, UP) > 0: A, B, U = B, A, -U          # U to the right as seen from the road
+            if N @ np.cross(U, UP) < 0: A, B, U = B, A, -U          # U to the right as seen from the road
             ga, gb = float(plan.y(*A)), float(plan.y(*B)); g = max(ga, gb); O = v3(A[0], 0, A[1]); yaw = float(np.arctan2(N[0], N[2])); ch = S.chunk([m]); th = .22 if kind != "block" else .2; top = g + h; uvo = rng.uniform(0, 30, 2)
             if t != "wall":
                 gh = 1.95 if t == "ped" else 1.85; parts.place(f"gate_{t}{int(kind == 'fence')}", K.gate(round(l, 1), gh, ["sheet", "full"][rng.integers(2)] if kind != "fence" else "sheet"), O + U * l / 2 + UP * (g + .04), yaw, (l / round(l, 1), 1, 1), iron, rng.random())
@@ -45,6 +45,7 @@ def garden(S, w, seed):
                 for i in range(k): r = round(l / k, 1); parts.place(f"fence_{r}", K.rail(r, 1.05), O + U * (i * l / k) + UP * (top + .05), yaw, (l / k / r, 1, 1), iron, rng.random())
                 S.hedge(O - N * .45, U, l, top + .2, rng.uniform(1.0, 1.7), g, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
+            if kind != 'fence' and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); S.decal(6 + int(rng.integers(2)), O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)
         S.lots.append((a, b, kind))
 
 def pier(S, ch, p, U, N, g, top, tint, age, rng):

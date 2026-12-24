@@ -8,7 +8,7 @@
     "concrete": {"src": "ph:concrete_wall_008", "res": 1024, "neutral": true, "size": 2.71, "mean": [0.42, 0.42, 0.42], "rough": [0.792, -0.13, -0.001]},
     "travertine": {"src": "acg:Travertine009", "res": 1024, "size": 1.6, "mean": [0.7411, 0.601, 0.4146], "rough": [0.068, -0.052, 0.017]},
     "coppi": {"src": "ph:clay_roof_tiles_02", "res": 1024, "size": 2.5, "mean": [0.312, 0.0864, 0.0267], "rough": [0.967, -0.234, -0.033]},
-    "dirt": {"src": "ph:dry_ground_01", "res": 1024, "size": 4.0, "mean": [0.2414, 0.2019, 0.1485], "rough": [0.956, -0.611, -0.002]},
+    "dirt": {"src": "ph:gravel_ground_01", "res": 1024, "size": 3.0, "mean": [0.2978, 0.2363, 0.1511], "rough": [0.967, -0.403, -0.001]},
     "gravel": {"src": "ph:gravel_floor_02", "res": 1024, "size": 2.0, "mean": [0.4252, 0.4039, 0.3485], "rough": [0.552, -0.191, -0.004]},
     "grass": {"src": "ph:grass_path_2", "res": 1024, "size": 1.0, "mean": [0.2861, 0.2343, 0.1382], "rough": [0.92, 0.273, -0.038]},
     "paint": {"src": "ph:green_metal_rust", "res": 1024, "neutral": true, "size": 1.0, "mean": [0.42, 0.42, 0.42], "rough": [0.528, -0.061, 0.002]}

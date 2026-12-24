@@ -39,7 +39,7 @@ def house(S, b):
             parts.place(f"sill_{wd}", K.sill(wd), at(u, y), yaw, 1, STONE, rng.random())
         us = openings(w, rng, pitch, ww); di = len(us) // 2 if front else -1; balc = None
         if front and b.get("garage"):
-            us = []; put(w * .3, fl - .1, 2.5, 2.35, "garage", K.garage(2.5, 2.35), .2, "#6d7a72"); S.anchors["garage"] = [*map(float, at(w * .3, fl - .1)), yaw]; put(w * .58, fl, 1.0, 2.25, "door_w1", K.door(1.0, 2.25, "wood"), .2, "#5a4030"); win(w * .8, 0); parts.place("lamp", K.lamp, at(w * .58 + .75, fl + 2.1), yaw)
+            us = []; gy = max(float(plan.y(*(a + U[[0, 2]] * (w * .3 + q)))) for q in (-1.25, 1.25)) + .03; put(w * .3, gy, 2.5, 2.4, "garage", K.garage(2.5, 2.4), .2, "#6d7a72"); S.anchors["garage"] = [*map(float, at(w * .3, gy)), yaw]; put(w * .58, fl, 1.0, 2.25, "door_w1", K.door(1.0, 2.25, "wood"), .2, "#5a4030"); win(w * .8, 0); parts.place("lamp", K.lamp, at(w * .58 + .75, fl + 2.1), yaw)
         stairs = front and b.get("stairs") and n > 1
         for f in range(n):
             for j, u in enumerate(us):
@@ -71,7 +71,14 @@ def house(S, b):
         for x0, x1 in xs + [(w, w)]:
             if x0 - x > .05: bag.sweep(ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
             x = x1
+        for h in holes:      # under doors the skirting carries on
+            if h[2] < fl + dado and h[2] - y0 > .1: bag.quad(ch, "cement", at(h[0] - .03, y0, .012), U, UP, h[1] - h[0] + .06, h[2] - y0, tint=(*dcol, age), dens=6)
         if band and n > 1: bag.sweep(ch, "sill", [at(-.05, fl + H - .06), at(w + .05, fl + H - .06)], [(0, 0), (.05, .02), (.06, .1), (0, .12)], side=N, tint=(*tint, .6), dens=4)
+        # steps where the door is higher than the street
+        for h in holes:
+            if h[2] > fl + .05 or h[1] - h[0] > 2: continue
+            u = (h[0] + h[1]) / 2; gl = min(float(plan.y(*((a + U[[0, 2]] * q + N[[0, 2]] * .5)))) for q in (h[0], h[1])); n_ = int(np.ceil((h[2] - gl) / .17))
+            for q in range(max(0, n_)): top_ = h[2] - q * .165 - .01; dep = .34 + q * .29; bag.box(ch, "sill", at(u, (top_ + gl - .1) / 2, dep / 2), U, UP, N, (h[1] - h[0] + .3 + q * .04, top_ - gl + .1, dep), bevel=.014, tint=(*hexrgb("#b7ae9d"), .8), mask=(0, .25, 0, 0), dens=6, faces="ulrf")
         # what people hang on a house
         if near:
             for u in (0.18, w - .18):

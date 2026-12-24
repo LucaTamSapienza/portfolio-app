@@ -3,6 +3,7 @@
 import argparse, json, sys, time
 from pathlib import Path
 import numpy as np
+from shapely import contains_xy
 from shapely.geometry import box as sbox, Point
 from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
@@ -16,6 +17,24 @@ class Scene:
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): c = np.mean(np.asarray(pts, float), 0); return f"b{int(c[0] // size)}_{int(c[1] // size)}"
     def green(s, *a): s.G.tuft(*a)
+    def decal(s, cell, c, U, V, w, h, dens=5):
+        """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
+        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; uv = [((cell % 4 + x) / 4, (cell // 4 + 1 - y) / 2) for x, y in ((.004, .004), (.996, .004), (.996, .996), (.004, .996))]
+        s.bag.add(s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
+    def lay(s, cell, x, z, yaw, w, h, lift=.006):
+        """The same on the ground, following its slope."""
+        y = lambda a, b: float(s.plan.y(a, b)); e = .3; n = unit(v3(-(y(x + e, z) - y(x - e, z)) / (2 * e), 1, -(y(x, z + e) - y(x, z - e)) / (2 * e))); f = v3(np.sin(yaw), 0, np.cos(yaw)); U = unit(np.cross(f, n)); s.decal(cell, v3(x, y(x, z) + lift, z), U, unit(np.cross(n, U)), w, h)
+    def litter(s):
+        rng = np.random.default_rng(31)
+        for r in s.plan.roads.values():
+            if r.surface not in ("asphalt", "sampietrini"): continue
+            hw = r.width / 2
+            def ok(q): return s.near(q) and contains_xy(s.g.paved, *q)
+            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), .74, .74)
+            for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.lay(3, *q, rng.uniform(0, 3), .24, .24)
+            for d in np.arange(rng.uniform(5, 15), r.length, 31):
+                for sg in (1, -1): q = r.at(d, sg * (hw - .27))[0]; t = r.at(d + .5, sg * (hw - .27))[0] - q; ok(q) and s.lay(2, *q, float(np.arctan2(t[0], t[1])), .48, .48)
+            for _ in range(int(r.length * .55)): d, sg = rng.uniform(0, r.length), rng.choice([-1, 1]); q = r.at(d, sg * (hw - rng.uniform(.12, .5)))[0]; t = r.at(d + .5, sg * (hw - .3))[0] - r.at(d, sg * (hw - .3))[0]; w = rng.uniform(.5, 1.1); ok(q) and s.lay(int(rng.choice([4, 5], p=[.6, .4])), *q, float(np.arctan2(t[0], t[1])) + np.pi / 2, w, w * .8, .005 + rng.random() * .004)
     def hedge(s, *a): s.G.hedge(*a)
     def over(s, *a): s.G.over(*a)
     def build(s):
@@ -25,7 +44,7 @@ class Scene:
             if b["style"] in ("borgata", "school"): borgata.house(s, b)
         for i, w in enumerate(s.plan.d["walls"]):
             if w["style"] == "garden": walls.garden(s, w, i)
-        s.cables(); s.G.wild(); return s
+        s.cables(); s.G.wild(); s.litter(); return s
     def cables(s):
         rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
         def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)
