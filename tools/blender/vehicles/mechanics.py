@@ -58,11 +58,11 @@ def controls(res, box_y=1.06):
         gy, gz = 1.06, .200
         prof = [(.0145, .238), (.0225, .240, .002), (.0225, .2445, .002), (.0170, .247, .003)]
         x = .2500
-        n = 18 if LEVEL[0] == 0 else 0
+        n = 10 if LEVEL[0] == 0 else 0
         for i in range(n):                                     # rings of the rubber
-            prof += [(.0168, x), (.0178, x + .0012), (.0178, x + .0030), (.0168, x + .0042)]; x += .0044
+            prof += [(.0166, x), (.0179, x + .0014), (.0179, x + .0054), (.0166, x + .0068)]; x += .0079
         prof += [(.0172, .332), (.0205, .334, .002), (.0205, .338, .002), (.0165, .340)]
-        res[k] += [c if s > 0 else c.mirror() for c in lathe(prof, "rubber", c=(0, gy, gz), n=18 if LEVEL[0] == 0 else 8, a=30)]
+        res[k] += [c if s > 0 else c.mirror() for c in lathe(prof, "rubber", c=(0, gy, gz), n=14 if LEVEL[0] == 0 else 8, a=30)]
         end = lathe([(.0160, .340), (.0160, .346, .002), (.0125, .372, .002), (.007, .372), (.007, .369), (0, .369)], "plastic_gloss", c=(0, gy, gz), n=18)
         res[k] += [c if s > 0 else c.mirror() for c in end]
         # lever: perch, pivot, two-finger blade with a ball end
@@ -219,9 +219,9 @@ def shocks(res):
         q += lathe([(.012, L - .135), (.0205, L - .130, .003), (.0205, L - .040, .004), (.0125, L - .025, .004), (.0125, L)], "metal_dark", axis="z", n=18)
         q += lathe([(.028, .022), (.030, .024, .002), (.030, .030, .002), (.018, .034)], "metal_dark", axis="z", n=20) + lathe([(.012, 0), (.018, .010, .003), (.018, .024)], "metal_dark", axis="z", n=14)
         q += lathe([(.021, L - .098), (.030, L - .094, .002), (.030, L - .086, .002), (.021, L - .082)], "metal_dark", axis="z", n=20)
-        n = 9.5; z0, z1 = .034, L - .098; t = np.linspace(0, n * 2 * math.pi, {0: 128, 1: 50, 2: 20}[LEVEL[0]])
+        n = 9.5; z0, z1 = .034, L - .098; t = np.linspace(0, n * 2 * math.pi, {0: 110, 1: 50, 2: 20}[LEVEL[0]])
         if LEVEL[0] < 2:
-            z = z0 + (z1 - z0) * (t / t[-1]); P = np.stack([.0255 * np.cos(t), .0255 * np.sin(t), z], 1); T, X, Y = frames(P, up=(0, 0, 1)); m = 6 if LEVEL[0] == 0 else 4; th = np.linspace(0, 2 * math.pi, m + 1)
+            z = z0 + (z1 - z0) * (t / t[-1]); P = np.stack([.0255 * np.cos(t), .0255 * np.sin(t), z], 1); T, X, Y = frames(P, up=(0, 0, 1)); m = 5 if LEVEL[0] == 0 else 4; th = np.linspace(0, 2 * math.pi, m + 1)
             N = np.cos(th)[None, :, None] * X[:, None] + np.sin(th)[None, :, None] * Y[:, None]; q += [quads(P[:, None] + N * .0044, N, "metal_dark")]
         else:
             q += lathe([(.028, z0), (.028, z1)], "metal_dark", axis="z", n=7)

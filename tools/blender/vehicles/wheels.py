@@ -69,7 +69,7 @@ def rim(R, W, mat, hub_w=.05, spokes=5, spread=15.5, style="y", rear=False):
     w = W * .36
     prof = [(R + .001, -w), (R + .004, -w - .004, .002), (R - .004, -w - .006, .003), (R - .010, -w + .004, .004), (R - .017, -w + .014, .006), (R - .020, 0, .02),
             (R - .017, w - .014, .006), (R - .010, w - .004, .004), (R - .004, w + .006, .003), (R + .004, w + .004, .002), (R + .001, w)]
-    inner = lathe(prof[::-1], mat, n={0: 60, 1: 32, 2: 16}[LEVEL[0]])
+    inner = lathe(prof[::-1], mat, n={0: 50, 1: 30, 2: 16}[LEVEL[0]])
     if LEVEL[0] == 2:
         inner = lathe([(R, w), (R - .016, w * .6), (R - .016, -w * .6), (R, -w)], mat, n=18)
     res = inner
@@ -78,17 +78,18 @@ def rim(R, W, mat, hub_w=.05, spokes=5, spread=15.5, style="y", rear=False):
         for sg in (-1, 1):
             a0, a1 = sg * (8 if style == "y" else 9), sg * spread
             st = []
+            fat = 1.0 if style == "y" else 1.55
             for t, wd, dp in ((0, .021, .040), (.12, .0165, .036), (.45, .0125, .026), (.8, .0125, .022), (.95, .0165, .024), (1, .023, .028)):
                 r = r0 + (r1 - r0) * t; a = math.radians(a0 + (a1 - a0) * t ** .8)
                 er, et = np.array([0, math.cos(a), math.sin(a)]), np.array([0, -math.sin(a), math.cos(a)])
                 c = er * r; b = .0045; e = np.array([1.0, 0, 0])
-                st.append([tuple(c + et * s * wd / 2 + e * d * dp / 2) + (b,) for s, d in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+                st.append([tuple(c + et * s * fat * wd / 2 + e * d * dp / 2) + (b,) for s, d in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
             S = loft(st, lambda p, c=np.mean([q[:3] for q in st[2] + st[3]], 0): p - c, closed=True)
-            nu, nv = {0: (16, 7), 1: (8, 4), 2: (4, 2)}[LEVEL[0]]
+            nu, nv = {0: (12, 5), 1: (8, 3), 2: (4, 1)}[LEVEL[0]]
             res += xf([grid(S, mat, np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1))], rot("x", i * 360 / spokes + 90))
     h = hub_w / 2
     res += lathe([(0, -h - .004), (.026, -h - .004), (.030, -h, .003), (.046, -h + .008, .008), (.050, -.012, .006), (.050, .012, .006), (.046, h - .008, .008),
-                  (.030, h, .003), (.026, h + .004), (0, h + .004)], mat, n=28 if LEVEL[0] == 0 else 14 if LEVEL[0] == 1 else 8)
+                  (.030, h, .003), (.026, h + .004), (0, h + .004)], mat, n=24 if LEVEL[0] == 0 else 14 if LEVEL[0] == 1 else 8)
     if LEVEL[0] == 0:                                           # valve
         a = math.radians(24); er = np.array([0, math.cos(a), math.sin(a)]); c = er * (R - .017)
         res += tube([c, c - er * .012, c - er * .02 + np.array([.004, 0, 0]), c - er * .034 + np.array([.012, 0, 0])], .0035, "rubber", n=8)
@@ -97,7 +98,7 @@ def rim(R, W, mat, hub_w=.05, spokes=5, spread=15.5, style="y", rear=False):
 
 
 def disc(R, x, mat="metal_disc", waves=10, slots=10, inner=.062):
-    a = np.linspace(0, 2 * math.pi, 240, endpoint=False)
+    a = np.linspace(0, 2 * math.pi, 100, endpoint=False)
     w = R - .0045 * (.5 + .5 * np.sign(np.sin(a * waves)) * np.abs(np.sin(a * waves)) ** .5)
     o = np.stack([w * np.cos(a), w * np.sin(a)], 1)
     if LEVEL[0]:
@@ -107,9 +108,9 @@ def disc(R, x, mat="metal_disc", waves=10, slots=10, inner=.062):
         for k, (r0, r1, dt) in enumerate(((R * .70, R * .92, 0), (R * .74, R * .88, 18))):
             t = math.radians(i * 360 / slots + dt); tw = math.radians(13)
             p0, p1 = np.array([r0 * math.cos(t), r0 * math.sin(t)]), np.array([r1 * math.cos(t + tw), r1 * math.sin(t + tw)])
-            d = unit(p1 - p0); nn = np.array([-d[1], d[0]]); q = .0031; b = np.linspace(-math.pi / 2, math.pi / 2, 5)
+            d = unit(p1 - p0); nn = np.array([-d[1], d[0]]); q = .0031; b = np.linspace(-math.pi / 2, math.pi / 2, 4)
             hs.append(np.vstack([[p1 + q * (d * math.cos(z) + nn * math.sin(z)) for z in b], [p0 - q * (d * math.cos(z) + nn * math.sin(z)) for z in b]]))
-    return extrude(o, x - .0018, x + .0018, mat, holes=hs, r=.0004, r0=.0004, ds=.05)
+    return extrude(o, x - .0018, x + .0018, mat, holes=hs, r=0, ds=.05)
 
 
 def caliper(mat="metal_dark", w=.075, h=.046, d=.050):

@@ -11,6 +11,7 @@ import numpy as np
 
 Q = [1.0]        # tessellation quality, 1 = LOD0
 LEVEL = [0]      # LOD being built: parts drop small things when it grows
+META = {}        # places parts want the assembler to know, e.g. the axis of the speedometer needle
 
 
 def tol(deg):    # allowed turn between two segments
@@ -192,6 +193,12 @@ def ellipse(cx, cy, rx, ry=None, n=64, rot_deg=0):
     return np.stack([cx + x * c - y * s, cy + x * s + y * c], 1)
 
 
+def off_seam(P, on):
+    """The part of a closed outline that is not on the mirror plane, in order, whatever point the outline starts from."""
+    n = len(P); k = next(i for i in range(n) if on[i] and not on[(i + 1) % n]); i = (np.arange(n) + k + 1) % n
+    return P[i][~on[i]]
+
+
 # ---------------------------------------------------------------- surfaces
 class Surf:
     """f(u, v) -> points, u and v in 0..1. `out` is a direction (or function of P) the normal must agree with."""
@@ -262,10 +269,14 @@ def bspline_basis(x, n):
     return k, np.stack([(1 - t) ** 3, 3 * t ** 3 - 6 * t ** 2 + 4, -3 * t ** 3 + 3 * t ** 2 + 3 * t + 1, t ** 3], -1) / 6
 
 
-def loft(stations, out, closed=False, sym=(False, False), smooth_v=True, ts=None):
+def loft(stations, out, closed=False, sym=(False, False), ts=None, vsym=False):
     """Surface through cross-sections. Each section is a list of control points (x, y, z[, r]): the curve is a cubic
     B-spline of them, and a point with r gets two companions at that distance, which tightens it into a crease.
-    sym: the first / last control point sits on the mirror plane x = 0 and the surface crosses it smoothly."""
+    sym: the first / last control point sits on the mirror plane x = 0 and the surface crosses it smoothly.
+    vsym: the same for the first section, when sections run outwards from the plane."""
+    if vsym:
+        flip = lambda S: [(-p[0],) + tuple(p[1:]) for p in S]
+        stations = [flip(stations[2]), flip(stations[1])] + list(stations)
     nets = []
     for S in stations:
         S = [tuple(p) + (0,) * (4 - len(p)) for p in S]
@@ -292,6 +303,8 @@ def loft(stations, out, closed=False, sym=(False, False), smooth_v=True, ts=None
         ts = np.mean([chord(C[:, i]) if np.linalg.norm(np.diff(C[:, i], axis=0), axis=1).min() > 1e-6
                       else np.linspace(0, 1, len(C)) for i in range(1, nk - 1)], 0)
     ts = np.asarray(ts, float)
+    if vsym:
+        ts = (ts - ts[2]) / (1 - ts[2])
     # u runs with average arc length, so panels and textures have even density
     g = np.linspace(0, 1, 400); k, W = bspline_basis(g, nk)
     X = sum(C[:, k + j] * W[None, :, j, None] for j in range(4))
@@ -416,7 +429,15 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
         if (inside(test * sc, lp * sc).mean() > .5) == inward:
             o = -o
         k = np.where(seam, 0, (g / 2 + (r if rim else 0)) * mit)
-        lp2 = lp - np.stack(solve2(Su, Sv, o * k[:, None]), 1)
+        move = o * k[:, None]
+        if seam.any():                                     # where the outline meets the mirror plane it slides along the plane
+            g_ = g / 2 + (r if rim else 0); sd = unit(np.cross(N, (1.0, 0, 0))); flip = -1 if (np.sum(o * unit(o0 + o1), 1).mean() < 0) else 1
+            for i in np.where(seam)[0]:
+                before, after = seam[i - 1], seam[(i + 1) % len(lp)]
+                if before != after:
+                    ob = (o0[i] if after else o1[i]) * flip; c = sd[i] @ ob
+                    move[i] = sd[i] * (g_ / (c if abs(c) > .3 else math.copysign(.3, c)))
+        lp2 = lp - np.stack(solve2(Su, Sv, move), 1)
         lp2 = np.clip(lp2, 0, 1) if not S.wrap else lp2
         return lp2, seam
     outer, so = prep(loop, True, gap)
@@ -484,6 +505,16 @@ def edge(S, lp, seam, inward, r, depth, mat, sc, steps=None):
 
 
 # ---------------------------------------------------------------- solids
+def join(chunks, along):
+    """Strips that share an edge become one texture island, laid side by side."""
+    if len(chunks) < 2:
+        return chunks
+    P, N, F, U, b, off = [], [], [], [], 0, 0.0
+    for c in chunks:
+        q = c.UV - c.UV.min(0); q[:, along] += off; off = q[:, along].max(); P.append(c.P); N.append(c.N); F.append(c.F + b); U.append(q); b += len(c.P)
+    return [Chunk(np.concatenate(P), np.concatenate(N), np.concatenate(F), np.concatenate(U), chunks[0].mat)]
+
+
 def lathe(prof, mat, axis="x", c=(0, 0, 0), n=None, a=9, arc=(0, 360), closed=False, seg_mat=None):
     """Profile of (radius, along[, fillet]) turned around an axis. Corners without a fillet stay hard."""
     pts = [tuple(p) + (0,) * (3 - len(p)) for p in prof]
@@ -501,7 +532,7 @@ def lathe(prof, mat, axis="x", c=(0, 0, 0), n=None, a=9, arc=(0, 360), closed=Fa
         s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(R, axis=0), axis=1))])
         uv = np.stack(np.meshgrid(th * max(R[:, 0].mean(), 1e-3), s, indexing="ij"), -1)
         res.append(quads(P, N, mat, uv))
-    return res
+    return join(res, 1)
 
 
 def hard_runs(pts, closed, a=9):
@@ -599,6 +630,7 @@ def extrude(loop, x0, x1, mat, holes=(), r=.0015, axis="x", R=None, t=(0, 0, 0),
             P = np.stack([to(lp[ii] + o[ii] * mit[ii, None] * dr, h) for dr, h, *_ in prof], 1)
             N = np.stack([np.hstack([nn * a, np.full((len(ii), 1), b)]) for *_, a, b in prof], 1)
             res.append(quads(P, N, mat))
+    res = join(res, 0)
     for side, on in ((1, caps[1]), (0, caps[0])):
         if not on:
             continue

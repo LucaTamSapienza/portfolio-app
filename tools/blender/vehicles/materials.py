@@ -3,7 +3,7 @@ import bpy
 
 #            base colour                 metal rough  extra
 TABLE = {
-    "paint":          ((.130, .137, .147), .60, .34, dict(coat=1.0)),
+    "paint":          ((.128, .131, .137), .60, .34, dict(coat=1.0)),
     "paint_tweet":    ((.020, .020, .021), .0, .28, dict(coat=1.0)),
     "plastic_black":  ((.030, .030, .031), 0, .55, {}),
     "plastic_gloss":  ((.022, .022, .023), 0, .16, {}),
@@ -20,8 +20,8 @@ TABLE = {
     "rim":            ((.022, .022, .023), 0, .25, {}),
     "rim_silver":     ((.50, .51, .52), .7, .34, {}),
     "mirror":         ((.85, .86, .86), 1, .02, {}),
-    "glass_clear":    ((.85, .87, .88), 0, .04, dict(alpha=.16)),
-    "glass_red":      ((.50, .010, .012), 0, .06, dict(alpha=.72)),
+    "glass_clear":    ((.40, .42, .43), 0, .04, dict(alpha=.10)),
+    "glass_red":      ((.42, .006, .008), 0, .06, dict(alpha=.42)),
     "glass_orange":   ((.70, .20, .012), 0, .10, dict(alpha=.85)),
     "glass_dash":     ((.02, .02, .02), 0, .03, dict(alpha=.12)),
     "reflector":      ((.80, .80, .80), 1, .10, {}),

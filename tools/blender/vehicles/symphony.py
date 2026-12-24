@@ -71,10 +71,10 @@ def front(res):
     # inner arch: dark splash guard behind the wheel
     st = []
     for y, z in ((.70, .50), (.64, .47), (.55, .425), (.44, .385), (.32, .350), (.22, .325)):
-        st.append([(0, y, z - .02), (.05, y, z - .018), (.10, y, z), (.122, y, z + .022), (.130, y, z + .045)])
+        st.append([(0, y, z - .02), (.05, y, z - .018), (.095, y, z), (.114, y, z + .016), (.120, y, z + .030)])
     G = loft(st, out=(0, 0, 1), sym=(True, False))
     res["black"] += both([grid(G, "plastic_black", a=14, hmax=.12)])
-    roof = loft([[(0, .682, z), (.05, .682, z), (.10, .676, z), (.126, .65, z - .01)] for z in (.555, .52, .47)], out=(0, -1, 0), sym=(True, False))
+    roof = loft([[(0, .682, z), (.05, .682, z), (.085, .674, z), (.110, .652, z - .01)] for z in (.535, .50, .47)], out=(0, -1, 0), sym=(True, False))
     res["black"] += both([grid(roof, "plastic_black", a=14, hmax=.12)])
     return S
 
@@ -122,7 +122,7 @@ def faceted(R, eye, mat):
 
 
 # ------------------------------------------------------------------ inner shield, floor, tunnel
-def shield(res):
+def shield(res, rows=None):
     """What the rider's knees face: rolls over the edge of the cowl, sinks beside the column, stands out at the centre."""
     st = []
     #         y     xe    ze     x1    z1    x2   z2    x3   z3    x4   z4    zc
@@ -137,7 +137,7 @@ def shield(res):
             (.500, .173, .345, .173, .322, .150, .310, .116, .306, .084, .268, .252),
             (.420, .169, .334, .169, .312, .150, .298, .118, .292, .086, .250, .234),
             (.350, .166, .330, .166, .306, .152, .286, .124, .272, .092, .238, .222),
-            (.312, .164, .326, .164, .290, .154, .250, .130, .222, .098, .200, .190)):
+            (.312, .164, .326, .164, .290, .154, .250, .130, .222, .098, .200, .190)) if rows is None else rows:
         st.append([(xe, y, ze), (x1, y, z1, .010), (x2, y, z2, .016), (x3, y, z3, .014), (x4, y, z4, .012), (0, y, zc)])
     S = loft(st, out=(0, 0, -1), sym=(False, True))
     # glove box door: a panel inside the panel
@@ -180,8 +180,8 @@ def floor(res):
     # rubber ribs of the mat
     if LEVEL[0] == 0:
         for sg in (-1, 1):
-            for i in range(9):
-                z = .245 - i * .027
+            for i in range(7):
+                z = .240 - i * .034
                 res["black"] += extrude(poly_r([(-.040, -.0035, .003), (.040, -.0035, .003), (.040, .0035, .003), (-.040, .0035, .003)]), .2995, .3024, "rubber", r=.001, axis="y", R=rot("y", 14 * sg), t=(sg * .078, 0, z))
     # keel: frame tubes and stand bracket showing under the belly
     res["black"] += both(tube([(.09, .185, .30), (.10, .172, .15), (.10, .176, -.02), (.10, .21, -.14), (.105, .26, -.21)], .013, "metal_dark"))
@@ -250,7 +250,7 @@ def tail(res, S):
     for x, zt, yt, zm, ym, zb, yb in ((0, -.892, .816, -.880, .776, -.846, .732), (.045, -.890, .816, -.878, .776, -.844, .732), (.082, -.878, .815, -.865, .775, -.832, .733), (.108, -.852, .807, -.840, .770, -.808, .734),
                                       (.128, -.805, .787, -.795, .760, -.770, .732), (.145, -.738, .752, -.733, .740, -.722, .724), (.156, -.672, .708, -.671, .706, -.670, .703)):
         st.append([(x, yt, zt), (x + .002, ym, zm), (x, yb, zb)])
-    L = loft(st, out=(0, 0, -1), ts=np.linspace(0, 1, 7))
+    L = loft(st, out=(0, 0, -1), vsym=True)
     vs = .300                                                     # red ends here, clear indicator beyond
     n = 26
     red = np.vstack([[(0, v) for v in np.linspace(0, vs, 14)], [(u, vs + .085 * (1 - abs(2 * u - 1) ** 1.6)) for u in np.linspace(0, 1, 10)[1:]], [(1, v) for v in np.linspace(vs, 0, 14)[1:]], [(u, 0) for u in np.linspace(1, 0, 10)[1:-1]]])
@@ -259,7 +259,7 @@ def tail(res, S):
     bulk += panel(L, red, "glass_red", center=True, gap=.0006, r=.0008, depth=.004, a=6, hmax=.02)
     bulk += panel(L, clear, "glass_clear", gap=.0006, r=.0008, depth=.004, a=6, hmax=.02)
     # inside: stepped red reflector with tail and stop chambers, chrome bowl for the indicator
-    d = lambda k: loft([[tuple(A(p) + A([0, 0, k])) for p in s] for s in st], out=(0, 0, -1), ts=np.linspace(0, 1, 7))
+    d = lambda k: loft([[tuple(A(p) + A([0, 0, k])) for p in s] for s in st], out=(0, 0, -1), vsym=True)
     D = d(.030); g = 9 if LEVEL[0] == 0 else 3; m = 12 if LEVEL[0] == 0 else 4
     U, V = np.meshgrid(np.linspace(.03, .97, g), np.linspace(0, vs + .05, m), indexing="ij"); X = D(U, V)
     X[..., 2] += .012 * (np.indices(U.shape).sum(0) % 2)
@@ -288,7 +288,7 @@ def tail(res, S):
     st = [[(0, y + .004, z), (w * .5, y + .003, z), (w, y - .004, z)] for z, y, w in ((-.56, .796, .124), (-.66, .820, .112), (-.76, .838, .095), (-.84, .843, .074), (-.884, .838, .058))]
     T = loft(st, out=(0, 1, 0), sym=(True, False)); res["paint"] += both([grid(T, "paint", a=6, hmax=.04)])
     st = [[(x, .840 - k, z0 + .030), (x, .8405 - k, z0), (x, .836 - k, z0 - .006, .002), (x, .8285 - k, z0 - .004, .002), (x, .8185 - k, z0 + .006)] for x, z0, k in ((0, -.892, 0), (.045, -.890, .001), (.084, -.877, .002), (.110, -.850, .010), (.128, -.805, .028), (.138, -.768, .045))]
-    Bk = loft(st, out=(0, 1, -1)); res["black"] += both([grid(Bk, "plastic_gloss", a=9, hmax=.03)])
+    Bk = loft(st, out=(0, 1, -1), vsym=True); res["black"] += both([grid(Bk, "plastic_gloss", a=9, hmax=.03)])
     return L
 
 
@@ -334,11 +334,8 @@ def seat(res, thread="thread"):
     return Sd
 
 
-def grab_rail(res, mat="plastic_black"):
-    """One casting: two arms rising along the seat into a flat plate behind it."""
-    st = []
-    for z, x, y, w, t in ((-.505, .146, .781, .008, .008), (-.530, .152, .790, .020, .018), (-.590, .162, .816, .030, .030), (-.670, .167, .852, .034, .034), (-.750, .160, .880, .042, .030), (-.820, .144, .900, .052, .024), (-.872, .108, .914, .056, .019), (-.893, .056, .920, .058, .017), (-.897, 0, .921, .058, .017)):
-        st.append((z, x, y, w, t))
+def casting(res, st, mat):
+    """A bar of changing section along (z, x, y, width, thickness), one side mirrored, closed on the centre line."""
     P = A([(x, y, z) for z, x, y, *_ in st]); T = unit(np.gradient(P, axis=0)); T[-1] = (-1, 0, 0)
     sec = []
     for p, tt, (_, _, _, w, t) in zip(P, T, st):
@@ -350,6 +347,11 @@ def grab_rail(res, mat="plastic_black"):
     S.sign = 1.0; p0, n0, *_ = S.frame(A([.5]), A([.5])); ctr = S(np.linspace(0, 1, 12, endpoint=False), np.full(12, .5)).mean(0); S.sign = 1.0 if (p0[0] - ctr) @ n0[0] > 0 else -1.0
     c = grid(S, mat, a=10, hmax=.05); res["black"] += both([c])
     e = S(np.linspace(0, 1, 13), np.zeros(13)); res["black"] += both([Chunk(np.vstack([e.mean(0), e]), np.tile(unit(P[0] - P[1]), (14, 1)), [(0, 1 + i, 2 + i) for i in range(12)], np.vstack([e.mean(0), e])[:, :2], mat)])
+
+
+def grab_rail(res, mat="plastic_black"):
+    """One casting: two arms rising along the seat into a flat plate behind it."""
+    casting(res, ((-.505, .146, .781, .008, .008), (-.530, .152, .790, .020, .018), (-.590, .162, .816, .030, .030), (-.670, .167, .852, .034, .034), (-.750, .160, .880, .042, .030), (-.820, .144, .900, .052, .024), (-.872, .108, .914, .056, .019), (-.893, .056, .920, .058, .017), (-.897, 0, .921, .058, .017)), mat)
     # posts
     for z, x, y0, y1 in ((-.598, .150, .788, .806), (-.755, .060, .834, .884)):
         res["black"] += both(lathe([(.014, 0), (.011, (y1 - y0) * .5, .004), (.013, y1 - y0)], "plastic_black", axis="y", c=(x, y0, z), n=14))
@@ -399,35 +401,40 @@ def sill(res):
     I = S.displaced(lambda P, u, v: np.full(P.shape[:-1], .004)); res["black"] += both(panel(I, ins, "metal_brushed", gap=0, depth=.008, a=6))
     p, n, *_ = S.frame(*S.inv(A([(.195, .2195)]), "zy").T); res["black"] += both(bolt(p[0], n[0], "metal_dark", r=.0045, kind="allen"))
     # black skin behind it, up to the flank
-    st = [[(x, yt, z), (x + .004, (yt + yl) / 2, z), (x, yl, z)] for z, x, yt, yl in ((-.02, .160, .44, .24), (-.08, .166, .470, .24), (-.15, .170, .515, .26), (-.22, .171, .532, .36), (-.29, .172, .537, .49))]
+    st = [[(x, yt, z), (x + .004, (yt + yl) / 2, z), (x, yl, z)] for z, x, yt, yl in ((-.012, .146, .42, .24), (-.045, .160, .448, .24), (-.08, .167, .470, .24), (-.15, .170, .515, .26), (-.22, .171, .532, .36), (-.29, .172, .537, .49))]
     K = loft(st, out=(1, 0, 0)); res["black"] += both([grid(K, "plastic_black", a=10, hmax=.08)])
 
 
 def front_fender(res):
     """Painted mudguard, turns with the fork."""
     st = []
-    for z, y, w, yl, wl in ((.8395, .5735, .004, .5715, .005), (.836, .579, .016, .5725, .018), (.822, .590, .027, .577, .031), (.795, .608, .037, .586, .043), (.745, .634, .048, .594, .060), (.680, .652, .056, .600, .070), (.610, .662, .060, .598, .075), (.555, .662, .061, .565, .076), (.515, .652, .060, .552, .074), (.480, .630, .056, .552, .070)):
+    for z, y, w, yl, wl in ((.836, .5785, .020, .5715, .023), (.822, .590, .028, .577, .032), (.795, .608, .037, .586, .043), (.745, .634, .048, .594, .060), (.680, .652, .056, .600, .070), (.610, .662, .060, .598, .075), (.555, .662, .061, .565, .076), (.515, .652, .060, .552, .074), (.480, .630, .056, .552, .070)):
         st.append([(0, y, z), (w * .55, y - .003, z), (w, y - .016, z, .014), (wl, (y + yl) / 2 - .004, z), (wl, yl, z)])
     S = loft(st, out=(0, 1, 0), sym=(True, False))
-    lp = A([(0, v) for v in np.linspace(0, 1, 40)] + [(u, 1) for u in np.linspace(0, 1, 10)[1:]] + [(1, v) for v in np.linspace(1, 0, 40)[1:]] + [(u, 0) for u in np.linspace(1, 0, 6)[1:-1]])
+    lp = round_corners(A([[S.Lu, S.Lv]]) * A([(0, v) for v in np.linspace(0, 1, 40)] + [(u, 1) for u in np.linspace(0, 1, 10)[1:]] + [(1, v) for v in np.linspace(1, 0, 40)[1:]] + [(u, 0) for u in np.linspace(1, 0, 6)[1:-1]]), [(A([S.Lu, 0]), .012), (A([S.Lu, S.Lv]), .012)]) / [S.Lu, S.Lv]
     res["st_paint"] += both(panel(S, lp, "paint", center=True, gap=0, r=.0018, depth=.006, a=5, hmax=.04))
-    In = S.displaced(lambda P, u, v: np.full(P.shape[:-1], -.005)); res["st_black"] += both([grid(In, "plastic_black", a=12, hmax=.06, flip=True)])
+    In = S.displaced(lambda P, u, v: np.full(P.shape[:-1], -.010)); res["st_black"] += both([grid(In, "plastic_black", v=np.linspace(.07, .96, 10), a=12, hmax=.06, flip=True)])
 
 
-def headset(res):
+LAMP = [(0, 1.120), (.047, 1.116, .006), (.081, 1.080, .010), (.070, 1.040, .012), (.040, 1.000, .008), (0, .998)]
+BOWLS = ((1.098, .038, .017, .350, "light_head"), (1.045, .034, .017, .368, "light_high"))
+
+FACE = ((0, 1.150, .312, 1.118, .372, 1.040, .420, .984, .396), (.030, 1.149, .311, 1.117, .371, 1.040, .418, .984, .394), (.062, 1.142, .305, 1.108, .362, 1.036, .404, .985, .384), (.098, 1.118, .296, 1.088, .338, 1.034, .366, .992, .352),
+                                              (.150, 1.092, .276, 1.072, .302, 1.040, .314, 1.008, .306), (.236, 1.094, .256, 1.078, .275, 1.054, .280, 1.026, .275))
+
+
+def headset(res, lamp=LAMP, bowls=BOWLS, blades=True, face=None):
     """Handlebar cover: painted mask in front with the head lamp, black tray and column behind."""
     dy = .016
     st = []
     # vertical slices from the centre out to the switch boxes: front half, top edge -> lamp -> bottom edge
-    for x, yt, zt, y1, z1, y2, z2, yb, zb in ((0, 1.150, .312, 1.118, .372, 1.040, .420, .984, .396), (.030, 1.149, .311, 1.117, .371, 1.040, .418, .984, .394), (.062, 1.142, .305, 1.108, .362, 1.036, .404, .985, .384), (.098, 1.118, .296, 1.088, .338, 1.034, .366, .992, .352),
-                                              (.150, 1.092, .276, 1.072, .302, 1.040, .314, 1.008, .306), (.236, 1.094, .256, 1.078, .275, 1.054, .280, 1.026, .275)):
+    for x, yt, zt, y1, z1, y2, z2, yb, zb in face or FACE:
         st.append([(x, yt + dy, zt), (x, y1 + dy, z1, .012), (x, y2 + dy, z2, .012), (x, yb + dy, zb)])
-    F = loft(st, out=(0, 0, 1))
-    # the sections start on the plane x = 0: only positions matter there, the slope is flat by construction
-    lens = poly_r([(0, 1.120), (.047, 1.116, .006), (.081, 1.080, .010), (.070, 1.040, .012), (.040, 1.000, .008), (0, .998)])
+    F = loft(st, out=(0, 0, 1), vsym=True)
+    lens = poly_r(lamp)
     lens[np.abs(lens[:, 0]) < 1e-4, 0] = 0
     luv = F.inv(lens + [0, dy], "xy"); luv[np.abs(lens[:, 0]) < 1e-9, 1] = 0
-    arc = luv[lens[:, 0] > 1e-9]; arc = arc if arc[0, 0] < arc[-1, 0] else arc[::-1]
+    arc = off_seam(luv, lens[:, 0] <= 1e-9); arc = arc if arc[0, 0] < arc[-1, 0] else arc[::-1]
     out = np.vstack([[(0, 0)], [(u, 0) for u in np.linspace(0, arc[0, 0], 5)[1:-1]], [(arc[0, 0], 0)], arc, [(arc[-1, 0], 0)], [(u, 0) for u in np.linspace(arc[-1, 0], 1, 5)[1:]], [(1, v) for v in np.linspace(0, 1, 40)[1:]], [(u, 1) for u in np.linspace(1, 0, 12)[1:]], [(0, v) for v in np.linspace(1, 0, 40)[1:-1]]])
     res["st_paint"] += both(panel(F, out, "paint", center=True, gap=.001, r=.0016, depth=.014, a=5, hmax=.03))
     lo = np.vstack([arc, [(arc[-1, 0], 0)], [(u, 0) for u in np.linspace(arc[-1, 0], arc[0, 0], 10)[1:]]])
@@ -438,20 +445,24 @@ def headset(res):
     back = Fg(*np.meshgrid(np.linspace(arc[0, 0], arc[-1, 0], 8), np.linspace(0, hv, 6), indexing="ij")) - A([0, 0, .060])
     res["st_black"] += both([quads(back, np.tile([0, 0, 1.0], back.shape[:2] + (1,)), "plastic_gloss")])
     pr = Fg(arc[:, 0], arc[:, 1]); res["st_black"] += both([quads(np.stack([pr, pr - [0, 0, .06]], 1), np.stack([unit(A([0, 1.075, 0]) - pr * [1, 1, 0]) * 1.0] * 2, 1), "plastic_gloss")])
-    for y, w, hh, mat in ((1.098, .038, .017, "light_head"), (1.045, .034, .017, "light_high")):
-        el = ellipse(0, 0, w, hh, 28); z = .350 if y > 1.08 else .368
+    for y, w, hh, z, mat in bowls:
+        el = ellipse(0, 0, w, hh, 28)
         rows = np.stack([np.column_stack([el * (1 - .62 * t ** 1.8), np.full(28, -.030 * math.sin(t * math.pi / 2))]) for t in np.linspace(0, 1, 5)], 1); rows = np.concatenate([rows, rows[:1]])
         N = -rows * [1 / w ** 2, 1 / hh ** 2, 0] * 1e-3 + A([0, 0, .035]); res["st_black"] += [Chunk(c.P + A([0, y, z]), c.N, c.F, c.UV, c.mat) for c in [quads(rows, N, "reflector")]]
         res["lamp_head" if mat == "light_head" else "lamp_high"] += xf(lathe([(.012, -.028), (.012, -.018, .004), (0, -.012)], mat, axis="z", n=16), None, (0, y, z)) + ([] if LEVEL[0] else xf(extrude(ellipse(0, 0, w * .42, hh * .42, 16), -.030, -.027, mat, r=.001, axis="z"), None, (0, y, z)))
         res["st_black"] += xf(extrude(ellipse(0, 0, w + .004, hh + .004, 28), -.004, .002, "chrome", holes=[ellipse(0, 0, w, hh, 28)], r=.001, axis="z"), None, (0, y, z))
-    res["st_black"] += both(tube([(.046, 1.120, .352), (.062, 1.098, .346), (.056, 1.062, .356), (.040, 1.040, .372)], .0042, "light_position", n=8))
+    if blades:
+        res["st_black"] += both(tube([(.046, 1.120, .352), (.062, 1.098, .346), (.056, 1.062, .356), (.040, 1.040, .372)], .0042, "light_position", n=8))
     # rear tray: from the edge of the mask back and down into the column
     st = []
     for x, yt, zt, y1, z1, y2, z2, y3, z3, yb, zb in ((0, 1.150, .312, 1.130, .218, 1.082, .196, 1.020, .194, .985, .204), (.040, 1.148, .310, 1.128, .218, 1.080, .197, 1.020, .196, .984, .208), (.070, 1.138, .304, 1.118, .222, 1.074, .204, 1.018, .206, .984, .222), (.098, 1.114, .294, 1.098, .230, 1.066, .216, 1.016, .222, .988, .240),
                                                       (.125, 1.090, .282, 1.080, .234, 1.060, .222, 1.018, .226, .996, .244), (.160, 1.083, .272, 1.074, .222, 1.056, .212, 1.024, .216, 1.006, .236), (.200, 1.090, .262, 1.080, .214, 1.060, .206, 1.032, .210, 1.016, .230), (.236, 1.094, .256, 1.084, .212, 1.064, .205, 1.036, .209, 1.022, .228)):
+        fc = A(face or FACE); d_ = np.interp(x, fc[:, 0], fc[:, 1]) - np.interp(x, A(FACE)[:, 0], A(FACE)[:, 1]); yt, y1, y2, zt = yt + d_, y1 + d_ * .9, y2 + d_ * .4, np.interp(x, fc[:, 0], fc[:, 2])
         st.append([(x, yt + dy, zt), (x, y1 + dy, z1, .010), (x, y2 + dy, z2), (x, y3 + dy, z3, .010), (x, yb + dy, zb), (x, yb + dy + .002, zb + .04)])
-    T = loft(st, out=(0, .3, -1)); dash = T.inv(path2([(0, .3005), (.040, .299), (.070, .290)], [(.070, .290), (.074, .262), (.052, .236)], [(.052, .236), (.02, .228), (0, .2275)], [(0, .2275), (0, .3005)], r=.012), "xz", hint=(0, .45, 0, .8))
-    q = T(dash[:, 0], dash[:, 1])[:, 0] < 1.5e-3; dash[q, 1] = 0; da = dash[~q]; da = da if da[0, 0] < da[-1, 0] else da[::-1]
+    T = loft(st, out=(0, .3, -1), vsym=True); T0 = (T.Lu, T.Lv); dash = T.inv(path2([(0, .3005), (.040, .299), (.070, .290)], [(.070, .290), (.074, .262), (.052, .236)], [(.052, .236), (.02, .228), (0, .2275)], [(0, .2275), (0, .3005)], r=.012), "xz", hint=(0, .45, 0, .8))
+    seam = T.inv(curve([(.060, 1.150), (.082, 1.120), (.080, 1.085), (.062, 1.045), (.052, 1.002)], 40), "xy", hint=(.05, 1, 0, .8)) * [T.Lu, T.Lv]
+    T = T.displaced(lambda P, u, v: -.0022 * np.exp(-(dist_loop(np.stack([u.ravel() * T0[0], v.ravel() * T0[1]], 1), seam, closed=False).reshape(u.shape) / .0022) ** 2), ) if LEVEL[0] == 0 else T
+    q = T(dash[:, 0], dash[:, 1])[:, 0] < 1.5e-3; dash[q, 1] = 0; da = off_seam(dash, q); da = da if da[0, 0] < da[-1, 0] else da[::-1]; da = np.vstack([[(da[0, 0], 0)], da, [(da[-1, 0], 0)]])
     out = np.vstack([[(0, 0)], [(u, 0) for u in np.linspace(0, da[0, 0], 4)[1:]], da, [(u, 0) for u in np.linspace(da[-1, 0], 1, 14)], [(1, v) for v in np.linspace(0, 1, 40)[1:]], [(u, 1) for u in np.linspace(1, 0, 12)[1:]], [(0, v) for v in np.linspace(1, 0, 40)[1:-1]]])
     res["st_black"] += both(panel(T, out, "plastic_black", center=True, gap=.001, depth=.012, a=7, hmax=.035))
     G = T.displaced(lambda P, u, v: np.full(P.shape[:-1], .002)); dl = np.vstack([da, [(u, 0) for u in np.linspace(da[-1, 0], da[0, 0], 10)]])
@@ -461,13 +472,16 @@ def headset(res):
     p, n, *_ = T.frame(A([np.mean([da[0, 0], da[-1, 0]])]), A([0.0])); p, n = p[0], unit(n[0] * [0, 1, 1])
     k = aim(n, up=(0, .4, 1)); o = p - n * .009
     res["st_black"] += lathe([(.034, 0), (.034, .003, .001), (.030, .003), (.030, .0012)], "metal_brushed", axis=n, c=o, n=40); res["dash"] += xf(extrude(ellipse(0, 0, .030, n=40), 0, .0012, "emissive_dash", r=0, axis="z", caps=(False, True)), k, o)
+    META["needle"] = (tuple(o), tuple(n))
     if LEVEL[0] == 0:
         for i in range(27):
             a = math.radians(-40 + i * 260 / 26); L_ = .0045 if i % 2 else .0075; w = .0005 if i % 2 else .0009
-            c = A([math.cos(a), math.sin(a), 0]); res["dash"] += xf(box((.0004, w * 2, L_), "dash_marks", r=.0001, R=aim(c, up=(0, 0, 1)) @ rot("z", 90)), k, o + k @ (c * (.0275 - L_ / 2) + A([0, 0, .0015])))
+            c = A([math.cos(a), math.sin(a), 0]); res["dash"] += xf([Chunk([c * L_ / 2 * a_ + np.cross(c, (0, 0, 1)) * w * b_ for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 0, 1)] * 4, [(0, 1, 2), (0, 2, 3)], [(0, 0), (L_, 0), (L_, w), (0, w)], "dash_marks")], k, o + k @ (c * (.0275 - L_ / 2) + A([0, 0, .0015])))
         a = math.radians(205); c = A([math.cos(a), math.sin(a), 0]); res["needle"] += xf(box((.0006, .0016, .024), "needle", r=.0002, R=aim(c, up=(0, 0, 1)) @ rot("z", 90)), k, o + k @ (c * .010 + A([0, 0, .0028]))) + lathe([(.0045, .0012), (.0045, .0045, .001), (0, .005)], "plastic_black", axis=n, c=o, n=14)
         for s, m in ((-1, "tell_turn"), (1, "tell_turn"), (0, "tell_beam")):
             res["dash"] += lathe([(.0028, 0), (.0028, .0015, .0005), (0, .0018)], m, axis=n, c=o + k @ A([s * .046, .012 if s else .040, .001]), n=10)
+    for x, y in ((.108, 1.106), (.205, 1.030)):
+        p, n, *_ = T.frame(*T.inv(A([(x, y)]), "xy", hint=(.1, 1, 0, 1)).T); res["st_black"] += both(bolt(p[0], n[0], "metal_dark", r=.0036, kind="allen", washer=False))
     # column cover going down into the shield
     st = [[(0, y, zb), (w * .6, y, zb + .002), (w, y, zb + .030, .02), (w * .95, y, zf - .03, .02), (0, y, zf)] for y, w, zb, zf in ((1.02, .078, .206, .37), (.98, .066, .208, .350), (.94, .056, .216, .335), (.90, .050, .232, .330))]
     C = loft(st, out=(0, 0, -1), sym=(True, True)); res["st_black"] += both([grid(C, "plastic_black", a=9, hmax=.05)])
