@@ -52,8 +52,8 @@ export interface Level { root: Group; covers: Set<string>; probes: Probes; info:
 export function stars(d: N): N {
   const q = d.mul(60), cell = floor(q), rnd = (k: number) => fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)).add(k)).mul(43758.5453)), at = normalize(cell.add(vec3(rnd(1), rnd(2), rnd(3)).mul(0.6).add(0.2)));
   // never thinner than a pixel, or they blink as the head turns: a wider star is a fainter one
-  const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.62), 0.0006), size = rnd(4).pow(7).mul(0.5).add(0.05), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
-  return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(0.988, rnd(6))).mul(smoothstep(0.1, 0.4, d.y));
+  const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.85), 0.0011), size = rnd(4).pow(5).mul(0.9).add(0.09), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
+  return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(0.988, rnd(6))).mul(smoothstep(0.05, 0.3, d.y));
 }
 /** Shared exponent colour, as the graphics card packs it. */
 function e5(r: number, g: number, b: number) {
