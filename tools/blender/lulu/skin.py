@@ -113,6 +113,17 @@ for sgn, q in ((1, "l"), (-1, "r")):
     over(f"toes_f_{q}", on * (V[:, 1] < -0.1) * (V[:, 1] > -0.215) * smooth(ramp(-V[:, 1] - 0.55 * (V[:, 2] - 0.014), 0.156, 0.176)) * (V[:, 2] < 0.05))
     over(f"toes_h_{q}", on * (V[:, 1] > 0.03) * smooth(ramp(-V[:, 1] - 0.55 * (V[:, 2] - 0.014), -0.096, -0.076)) * (V[:, 2] < 0.045))
 
+# ---- the breast between the arms belongs to the chest, or a raised paw pulls it out like a beak
+k_ = (1 - smooth(ramp(np.abs(V[:, 0]), 0.008, 0.030))) * smooth(ramp(V[:, 2], 0.105, 0.135)) * (V[:, 1] < 0)
+for i, b in enumerate(list(bones)):
+    if str(b).startswith(("upperarm", "forearm", "scapula", "jnt_shoulder", "jnt_elbow")):
+        T[:, bones.index("chest")] += T[:, i] * k_
+        T[:, i] *= 1 - k_
+
+# neck and breast fold over a long way, like loose skin does
+m_ = (smooth(ramp(-V[:, 1], 0.10, 0.15)) * smooth(ramp(V[:, 2], 0.135, 0.175)))[:, None]
+T = T * (1 - m_) + relax(T, 22) * m_
+
 # ---- tail
 t = s["bones"].tolist()
 tb = [next(i for i, x in enumerate(t) if str(x).startswith(f"tail_0{k}")) for k in range(1, 10)]
@@ -131,8 +142,10 @@ for k in range(9):
 
 # ---- head: rigid from behind the ears on, soft on the neck
 f = (-(V[:, 1] + 0.183) + 0.25 * (V[:, 2] - 0.285)) / np.hypot(1, 0.25)
-hw = smooth(ramp(f, -0.022, 0.012)) * (V[:, 2] > 0.2)
-over("head", hw)
+hw = smooth(ramp(f, -0.034, 0.014)) * smooth(ramp(V[:, 2], 0.212, 0.250))          # the throat is neck, not head
+
+
+over("head", relax(hw, 8))
 
 
 def nearest(p):
@@ -151,7 +164,7 @@ def both(p):
 # ---- jaw, while the mouth is still open: who is nearer along the skin, the chin or the skull
 chin = geo(both(sh.head([[0.0, -0.80, 0.105], [0.02, -0.825, 0.125], [0.0, -0.80, 0.150], [0.03, -0.76, 0.13]])))
 skull = geo(both(sh.head([[0.0, -0.90, 0.165], [0.05, -0.87, 0.155], [0.085, -0.83, 0.18], [0.12, -0.74, 0.22], [0.09, -0.62, 0.10], [0.0, -0.63, 0.09], [0.0, -0.80, 0.20]])))
-jaw = smooth(ramp(skull / (skull + chin), 0.36, 0.64)) * (V[:, 1] < -0.17)
+jaw = smooth(ramp(skull / (skull + chin), 0.36, 0.64)) * (V[:, 1] < -0.17) * (V[:, 2] > 0.215)
 jaw = relax(jaw, 4)
 over("jaw", jaw)
 

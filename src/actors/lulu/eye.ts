@@ -1,6 +1,6 @@
 import { AdditiveBlending, type Texture } from "three";
-import { MeshLambertNodeMaterial, MeshPhysicalNodeMaterial } from "three/webgpu";
-import { Fn, cameraPosition, dot, float, length, mix, modelWorldMatrix, normalize, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
+import { Fn, cameraPosition, dot, float, length, mix, modelWorldMatrix, normalize, positionWorld, pow, smoothstep, specularColor, specularColorBlended, specularF90, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 
 /** The iris reaches this fraction of the polar map (see tools/blender/lulu/iris.py). */
 const IRIS = 0.531;
@@ -9,7 +9,8 @@ const IRIS = 0.531;
 export function eyeMaterial(map: Texture) {
   const pupil = uniform(0.35), glow = uniform(0);
   // matt on purpose: every reflection belongs to the cornea, or the pupil turns grey
-  const m = new MeshLambertNodeMaterial();
+  const m = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
+  m.setupSpecular = () => { specularColor.assign(vec3(0)); specularColorBlended.assign(vec3(0)); specularF90.assign(0); };
   m.name = "eye";
   const p = uv().sub(0.5).mul(2).div(IRIS).toVar() as any; // 1 at the edge of the iris
   // a cat's pupil closes sideways and keeps most of its height
@@ -18,12 +19,13 @@ export function eyeMaterial(map: Texture) {
   const q = p.abs().div(half);
   const shape = mix(q.x.add(q.y.mul(q.y)), length(q), smoothstep(0.35, 0.8, pupil));
   const hole = smoothstep(0.92, 1.06, shape);
+  // the cornea is a lens: it gathers light on the iris, so an eye is always brighter than the fur around it
   const map3 = (texture(map, uv()) as any).rgb;
   // the upper lid and its fur keep the top of the iris in the shade
-  const rim = smoothstep(1.0, 0.82, length(p)).mul(0.6).add(0.4).mul(smoothstep(0.95, 0.1, p.y).mul(0.72).add(0.28));
+  const rim = smoothstep(1.0, 0.82, length(p)).mul(0.6).add(0.4).mul(smoothstep(0.95, 0.1, p.y).mul(0.55).add(0.45));
   m.colorNode = Fn(() => {
     const inIris = smoothstep(1.02, 0.98, length(p));
-    return vec4((mix as any)(map3, map3.mul(hole.mul(0.98).add(0.02)).mul(rim), inIris), 1);
+    return vec4((mix as any)(map3, (pow as any)(map3, vec3(1.3)).mul(2).min(0.8).mul(hole.mul(0.985).add(0.015)).mul(rim), inIris), 1);
   })() as any;
   // the mirror behind a cat's retina answers a light that comes from the camera
   const facing = dot(normalize(cameraPosition.sub(positionWorld)), normalize(modelWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz)).max(0).pow(6);

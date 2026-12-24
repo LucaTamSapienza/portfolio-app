@@ -68,7 +68,7 @@ class FurLighting extends LightingModel {
     const TRT = pow(C, vec3(0.6)).mul(lobe(0.12, 0.34)).mul(exp(cosPhi.mul(5).sub(5.6))).mul(wrap);
 
     // backlight: strong only looking into the light, and only through the last millimetres of coat
-    const thin = pow(float(1).sub(saturate(dot(N, V))), 2).mul(mix(0.25, 1, this.high));
+    const thin = pow(float(1).sub(saturate(dot(N, V))), 3.2).mul(mix(0.2, 1, this.high));
     const through = smoothstep(-0.75, 0.15, nl);
     const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(3.2);
 
@@ -140,7 +140,7 @@ export function furMaterial(layer: "skin" | "hair", o: FurOptions): MeshStandard
   const st = uv().mul(tiles) as any;
   // hairs thinner than a pixel only flicker: each step away swaps them for tufts twice as wide
   const wide = max(fwidth(st.x), fwidth(st.y)).mul(512 / 4);
-  const step = clamp(log2(max(wide, 1e-4)).add(1.1), 0, 5).toVar() as any;
+  const step = clamp(log2(max(wide, 1e-4)).add(0.8), 0, 5).toVar() as any;
   const k = floor(step), f = smoothstep(0.25, 0.75, fract(step));
   const at = (e: any) => (texture(o.strands, st.div(pow(2, e)).add(e.mul(0.37))) as any).level(float(0.6));
   const s = mix(at(k), at(k.add(1)), f).toVar() as any;
@@ -163,9 +163,9 @@ export function furMaterial(layer: "skin" | "hair", o: FurOptions): MeshStandard
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
   // a tabby hair is dark at the root and straw near the end, and one in three is black all the way: salt and pepper, not beige
   const band = mix(u.root, vec3(1.3), smoothstep(0.15, 0.85, h));
-  const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.3, 0.55, bright));
+  const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
   // shells blur the drawing a little, the stripes get their black back here
-  const ink = clamp(pow(bright.div(0.17), 0.85), 0.12, 1.2);
+  const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
   m.colorNode = vec4(tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy)), 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
