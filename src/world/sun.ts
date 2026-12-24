@@ -1,0 +1,60 @@
+// One sun, three shadow maps: the whole place drawn once, a sharper piece around the rider redrawn every few metres,
+// and a small one every frame for whatever moves. Buildings cost nothing per frame and the scooter still gets a crisp shadow.
+import { DirectionalLight, Object3D, ShadowBaseNode, Vector3 } from "three/webgpu";
+import { Fn, float, mix, positionWorld, shadow, smoothstep, uniform, vec4 } from "three/tsl";
+
+/** Things that never move cast into the first two maps, things that move into the third. */
+export const STATIC = 1, MOVING = 2;
+export const asStatic = (o: Object3D) => o.traverse((c) => { c.layers.enable(STATIC); });
+export const asMoving = (o: Object3D) => o.traverse((c) => { c.layers.enable(MOVING); });
+
+class Caster extends Object3D { target = new Object3D(); castShadow = true; shadow: any = null; span = 10; reach = 60; color: any = null; type = "SunCaster"; }
+
+export class SunShadow extends ShadowBaseNode {
+  readonly casters: Caster[] = [];
+  private maps: any[] = [];
+  private focus = uniform(new Vector3()); private nearR = uniform(30); private strength = uniform(1);
+  private dir = new Vector3(0, -1, 0); private at = new Vector3(1e9, 0, 0); private r = new Vector3(); private u = new Vector3(); private c = new Vector3();
+  constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number }) {
+    super(sun);
+    for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
+      const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span = span; s.shadowNode = undefined;
+      s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = layer === MOVING; s.needsUpdate = true; c.name = `sun-${span}`;
+      this.casters.push(c); this.maps.push(shadow(c as any, s));
+    }
+    this.nearR.value = o.nearSpan / 2;
+  }
+  attach(parent: Object3D) { for (const c of this.casters) parent.add(c, c.target); }
+  set intensity(v: number) { this.strength.value = v; }
+  /** Call when the place or the hour changes. */
+  aim(toward: Vector3, centre: Vector3, span: number, reach: number) {
+    this.dir.copy(toward).normalize().negate();
+    const f = this.casters[0]; f.span = span; f.reach = reach; this.put(f, centre); this.casters[1].reach = Math.min(reach, 220); this.casters[2].reach = 26; this.at.set(1e9, 0, 0); f.shadow.needsUpdate = true;
+  }
+  refresh() { this.at.set(1e9, 0, 0); this.casters[0].shadow.needsUpdate = true; }
+  /** Every frame, with the point the eye cares about. */
+  follow(p: Vector3) {
+    const n = this.casters[1];
+    if (this.at.distanceTo(p) > n.span * 0.16) { this.at.copy(p); this.put(n, p); n.shadow.needsUpdate = true; this.focus.value.copy(p); }
+    this.put(this.casters[2], p);
+  }
+  private put(c: Caster, p: Vector3) {
+    const cam = c.shadow.camera, h = c.span / 2, texel = c.span / c.shadow.mapSize.width;
+    if (cam.right !== h || cam.far !== c.reach * 2) { cam.left = cam.bottom = -h; cam.right = cam.top = h; cam.near = 0.1; cam.far = c.reach * 2; cam.updateProjectionMatrix(); }
+    c.shadow.bias = -0.00006 * (c.span / 40) * (120 / c.reach); c.shadow.normalBias = texel * 1.4;
+    // snap to whole texels so edges never swim
+    this.r.set(0, 1, 0).cross(this.dir).normalize(); this.u.copy(this.dir).cross(this.r).normalize();
+    const a = Math.round(p.dot(this.r) / texel) * texel, b = Math.round(p.dot(this.u) / texel) * texel, d = p.dot(this.dir);
+    this.c.copy(this.r).multiplyScalar(a).addScaledVector(this.u, b).addScaledVector(this.dir, d);
+    c.target.position.copy(this.c); c.position.copy(this.c).addScaledVector(this.dir, -c.reach); c.updateMatrixWorld(true); c.target.updateMatrixWorld(true);
+  }
+  setup(): any {
+    return Fn((b: any) => {
+      this.setupShadowPosition(b);
+      const [far, near, moving] = this.maps, d = positionWorld.sub(this.focus).length();
+      const world = mix(float(near), float(far), smoothstep(this.nearR.mul(0.62), this.nearR.mul(0.8), d));
+      return vec4(mix(float(1), world.min(float(moving)), this.strength));
+    })();
+  }
+  dispose() { for (const c of this.casters) { c.removeFromParent(); c.target.removeFromParent(); } this.maps.forEach((m) => m.dispose?.()); super.dispose(); }
+}
