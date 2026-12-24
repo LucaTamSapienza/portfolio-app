@@ -4,16 +4,17 @@ import type { Game } from "../game.ts";
 import { asMoving } from "../world/sun.ts";
 import { realScooter } from "./bodies.ts";
 import { Luca } from "./luca/body.ts";
+import { loadFabrics, tailor } from "./luca/cloth.ts";
 import { Lulu } from "./lulu/body.ts";
 
 /** What has to be there before the first frame. */
 export async function enrol(g: Game) {
   new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
   const r = g.rider, far = g.stage.tier.lod === 1, best = async (n: string) => (far ? await g.assets.model(`${n}_lod1.glb`) : null) ?? (await g.assets.model(`${n}.glb`));
-  const [symphony, cat, man, pack] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack")]);
+  const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   if (symphony) { r.garage.symphony = () => realScooter(symphony, g.light); r.ride(); }
   if (man && pack) {
-    const l = new Luca(man, g.light), lid = resting(l.helmet); g.light.dress(pack.scene); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const l = new Luca(man, g.light, cloth), lid = resting(l.helmet); g.light.dress(pack.scene, (m, n) => tailor(m, n, cloth)); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     r.cast = {
       ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => l.dress(on), step: (k) => l.play(k, { speed: 1.3 }),
       pose(rider, dt) {

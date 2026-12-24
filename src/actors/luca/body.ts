@@ -6,6 +6,7 @@ import type { ScooterBody } from "../bodies.ts";
 import { Grip, orient, reach, turn } from "../ik.ts";
 import type { ActorLight } from "../lit.ts";
 import type { Scooter } from "../scooter.ts";
+import { tailor, type Fabrics } from "./cloth.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.32, jog: 2.95 } as const;
@@ -18,9 +19,9 @@ export class Luca {
   private t = 0; private down = 0; private once: { name: string; left: number } | null = null; private q = new Quaternion(); private w = new Quaternion(); private v = new Vector3(); private f = new Quaternion();
   /** Seconds a clip takes. */
   readonly seconds: Record<string, number> = {};
-  constructor(gltf: GLTF, light: ActorLight) {
+  constructor(gltf: GLTF, light: ActorLight, cloth: Fabrics | null = null) {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
-    light.dress(this.root, (m, n) => { if (n === "helmet_shell") { m.clearcoat = 0.55; m.clearcoatRoughness = 0.18; } if (n === "visor") { m.transparent = true; m.opacity = 0.32; m.roughness = 0.04; m.depthWrite = false; } if (n === "eye") m.roughness = 0.12; });
+    light.dress(this.root, (m, n) => tailor(m, n, cloth));
     this.root.traverse((o) => { o.frustumCulled = false; });
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);

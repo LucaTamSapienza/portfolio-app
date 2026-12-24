@@ -1,0 +1,402 @@
+"""Finish one outfit in its own pose: untangle polo and jeans, sew collar and buttons, lay the straps, thin the
+meshes, pack the shared atlas. --pose ride|walk"""
+import sys, os, json
+sys.path.insert(0, os.path.dirname(__file__))
+from common import *
+import fk, patterns, pack, straps, scene, bmesh
+import hardware as hw
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+which = opt('pose', 'ride')
+open_blend('02_patterns')
+rig, body = obj('rig'), obj('body')
+sk = fk.Skeleton(rig)
+pose = fk.ride_pose(sk) if which == 'ride' else fk.stand_pose(sk)
+
+# ---- one more bone: the backpack hangs from the upper back and can sway on its own
+PM = pack.matrix(which)
+if 'backpack' not in rig.data.bones:
+    fk.stand_pose(sk).apply()
+    pb = rig.pose.bones['spine_03']
+    back = pb.bone.matrix_local @ pb.matrix.inverted() @ pack.matrix('walk')
+    activate(rig)
+    bpy.ops.object.mode_set(mode='EDIT')
+    e = rig.data.edit_bones.new('backpack')
+    e.head = back.translation
+    e.tail = back.translation + Vector((0, 0, .12))
+    e.roll = 0
+    e.parent = rig.data.edit_bones['spine_03']
+    e.use_deform = True
+    bpy.ops.object.mode_set(mode='OBJECT')
+    sk = fk.Skeleton(rig)
+    pose.sk = sk
+pose.hold_pack(PM)
+pose.apply()
+names = deform_bones(rig)
+mats = bone_matrices(rig, names)
+info = json.load(open(os.path.join(BLEND, 'patterns.json')))
+jeans, polo = obj('jeans'), obj('polo')
+for o in (jeans, polo):
+    o.shape_key_clear()
+    set_coords(o, np.load(os.path.join(BLEND, f'sim_{which}_{o.name}.npy')))
+
+
+def edges(o):
+    e = np.empty(len(o.data.edges) * 2, int)
+    o.data.edges.foreach_get('vertices', e)
+    return e.reshape(-1, 2)
+
+
+def average(o, x, rounds, k=.5, free=None):
+    e = edges(o)
+    deg = np.bincount(e.ravel(), minlength=len(x)).astype(float)
+    for _ in range(rounds):
+        m = np.zeros_like(x)
+        np.add.at(m, e[:, 0], x[e[:, 1]])
+        np.add.at(m, e[:, 1], x[e[:, 0]])
+        m /= np.maximum(deg, 1)[:, None]
+        d = (m - x) * k
+        if free is not None:
+            d *= free[:, None]
+        x = x + d
+    return x
+
+
+def tree_of(o):
+    return BVHTree.FromPolygons([tuple(p) for p in coords(o)], [tuple(p.vertices) for p in o.data.polygons])
+
+
+def lift_off(o, tree, gap, reach=.035, rounds=4):
+    """Push o out of whatever it wraps, spreading the push so that no dent shows."""
+    n = 0
+    for _ in range(rounds):
+        x = coords(o)
+        mv = np.zeros_like(x)
+        for i, p in enumerate(x):
+            co, no, _, d = tree.find_nearest(Vector(p), reach)
+            if co is None:
+                continue
+            k = (Vector(p) - co).dot(no)
+            if k < gap:
+                mv[i] = np.array(no) * (gap - k)
+                n += 1
+        mag = np.linalg.norm(mv, axis=1)
+        sm = average(o, mv, 3)
+        x += np.where(mag[:, None] > np.linalg.norm(sm, axis=1)[:, None], mv, sm)
+        set_coords(o, x)
+    return n
+
+
+# The simulated cloth is a little jumpy at the last frame: calm it by a hair, keep every fold.
+set_coords(jeans, average(jeans, coords(jeans), 1, .35))
+set_coords(polo, average(polo, coords(polo), 1, .35))
+def ring_fit(x, ids, waves, k):
+    """Pull a closed ring of vertices onto its own smooth outline: only the first few waves survive."""
+    p = x[ids]
+    F = np.fft.rfft(p, axis=0)
+    F[waves + 1:] = 0
+    q = np.fft.irfft(F, len(ids), axis=0)
+    # equal steps along the outline, or the ribs would bunch
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([q, q[:1]]), axis=0), axis=1))]
+    t = np.linspace(0, d[-1], len(ids), endpoint=False)
+    q = np.stack([np.interp(t, d, np.r_[q[:, i], q[0, i]]) for i in range(3)], -1)
+    x[ids] = p * (1 - k) + q * k
+
+
+# A ribbed cuff is elastic: it sits round the wrist, while the sleeve behind it is free to crumple.
+x = coords(polo)
+firm = []
+for s in 'lr':
+    rr = info['polo']['sleeves'][s]
+    m = info['polo']['cuff']
+    for i in range(m + 3):
+        r = rr[-1 - i]
+        ring_fit(x, r, 3 if i < m else 6, 1.0 if i < m else (.7, .45, .2)[i - m])
+        if i <= m:
+            firm += r
+    c = np.array([x[r].mean(0) for r in rr[-m - 1:]])
+    line = np.linspace(0, 1, m + 1)[:, None] * (c[-1] - c[0]) + c[0]
+    for i, r in enumerate(rr[-m - 1:]):
+        x[r] += line[i] - c[i]
+    x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
+for i, r in enumerate(info['polo']['rings'][:4]):                     # and so does the hem
+    ring_fit(x, r, 14, .8 - .2 * i)
+    if i < 2:
+        firm += r
+set_coords(polo, x)
+xj = coords(jeans)
+for s in 'lr':
+    for i, r in enumerate(info['jeans']['legs'][s][::-1][:4]):
+        ring_fit(xj, r, 9, .8 - .2 * i)
+set_coords(jeans, xj)
+print('UNTANGLED', lift_off(polo, tree_of(jeans), .0035))
+
+# ---- collar: a stand that hugs the neck, a leaf that falls over the shoulders
+P = coords(polo)
+ptree = tree_of(polo)
+loop = info['polo']['neck']
+L0 = P[loop]
+k = int(np.argmin(L0[:, 1] + np.abs(L0[:, 0]) * .5)) if which == 'walk' else int(np.argmin(np.abs(L0[:, 0]) + (L0[:, 1] > L0[:, 1].mean()) * 9))
+L0 = np.roll(L0, -k, 0)
+L0 = np.vstack([L0, L0[:1]])
+if L0[5][0] < L0[0][0]:
+    L0 = L0[::-1]
+nb = rig.pose.bones['neck_01']
+axis = np.array((nb.matrix.to_3x3() @ nb.bone.matrix_local.to_3x3().inverted()) @ Vector((0, -.30, 1)).normalized())
+n = 76
+L1 = hw.smooth_path(L0, n, 6)
+c = L1[:-1].mean(0)
+t = np.linspace(0, 1, n)
+front = np.minimum(t, 1 - t) * 2                     # 0 at the opening, 1 at the back of the neck
+open_ = np.clip(1 - front / .16, 0, 1)
+sgn = np.where(t < .5, 1, -1)
+out = L1 - c
+out -= np.outer(out @ axis, axis)
+out /= np.linalg.norm(out, axis=1, keepdims=True)
+rows = []
+stand = .030 + .004 * front
+top = L1 + axis * stand[:, None] - out * .004 + np.outer(sgn * open_ * .012, [1, 0, 0]) + np.outer(open_ * .012, -axis)
+leaf = np.interp(front, [0, .10, .22, .5, 1], [.074, .078, .066, .058, .056])
+for q in (0, .35, .7, 1):
+    rows.append(L1 * (1 - q) + top * q - out * .002 * math.sin(q * math.pi))
+for q in np.linspace(0, 1, 9):
+    r = math.sin(min(q * 2.2, 1) * math.pi / 2)
+    p = top + out * (.0065 * r + .020 * q)[..., None] + axis * (.0035 * math.sin(min(q * 5, 1) * math.pi)) - axis * (leaf * q)[:, None]
+    p += np.outer(sgn * open_ * .018 * q, [1, 0, 0])
+    rows.append(p)
+C = np.array(rows)
+for _ in range(6):
+    for i in range(5, len(C)):
+        for j in range(n):
+            co, no, _, d = ptree.find_nearest(Vector(C[i, j]), .05)
+            if co is not None:
+                h = (Vector(C[i, j]) - co).dot(no)
+                if h < .0042:
+                    C[i, j] += np.array(no) * (.0042 - h)
+                elif i > 8 and h > .0075:
+                    C[i, j] -= np.array(no) * (h - .0075) * .5
+    C[5:, 1:-1] = C[5:, 1:-1] * .7 + (C[5:, :-2] + C[5:, 2:]) * .15
+cv, cf, cuv = [], [], []
+nrow = len(C)
+for i in range(nrow):
+    cv += list(C[i])
+d_out = np.zeros_like(C)
+back_side = C.copy()
+sheet = np.gradient(C, axis=1)
+fall = np.gradient(C, axis=0)
+nn = np.cross(sheet, fall)
+nn /= np.maximum(np.linalg.norm(nn, axis=2, keepdims=True), 1e-9)
+cv += list((C + nn * .0022).reshape(-1, 3))
+off = nrow * n
+cell = .0095
+for i in range(nrow - 1):
+    for j in range(n - 1):
+        a = i * n + j
+        u = ((j * .0062, i * .0085), (j * .0062 + .0062, i * .0085), (j * .0062 + .0062, i * .0085 + .0085), (j * .0062, i * .0085 + .0085))
+        cf.append((a, a + 1, a + n + 1, a + n)); cuv.append(u)
+        cf.append((a + off + n, a + off + n + 1, a + off + 1, a + off)); cuv.append(((u[3][0], u[3][1] + .12), (u[2][0], u[2][1] + .12), (u[1][0], u[1][1] + .12), (u[0][0], u[0][1] + .12)))
+rim = [(nrow - 1) * n + j for j in range(n)]
+for path in (rim, [i * n for i in range(nrow)][::-1], [i * n + n - 1 for i in range(nrow)]):
+    for a, b in zip(path[:-1], path[1:]):
+        cf.append((a, b, b + off, a + off)); cuv.append(((0, .25), (.006, .25), (.006, .252), (0, .252)))
+collar = new_mesh('collar', cv, cf)
+u = collar.data.uv_layers.new(name='metric')
+u.data.foreach_set('uv', np.array([q for f in cuv for q in f], np.float32).ravel())
+activate(collar)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+shade_smooth(collar)
+
+# ---- buttons on the placket
+B = hw.Parts()
+fi = info['polo']['front_ids']
+mid = info['polo']['placket_col']
+nrm = np.empty(len(P) * 3); polo.data.vertices.foreach_get('normal', nrm); nrm = nrm.reshape(-1, 3)
+for r in (-5, -9):
+    q = fi[r][mid]
+    no = nrm[q] / np.linalg.norm(nrm[q])
+    a = np.linspace(0, 2 * np.pi, 14, endpoint=False)
+    s1 = np.cross(no, [0, 0, 1.]); s1 /= np.linalg.norm(s1)
+    s2 = np.cross(no, s1)
+    ring = lambda rr, h: P[q] + no * h + (np.cos(a)[:, None] * s1 + np.sin(a)[:, None] * s2) * rr
+    v = np.vstack([ring(.0052, 0), ring(.0052, .0022), ring(.0044, .0028), ring(.0035, .0020)])
+    B.add(v, patterns_faces(14, 4) if False else __import__('shoes').grid_faces(14, 4) + [tuple(range(42, 56))], 'button')
+buttons = B.build('buttons')
+
+# ---- the straps, now for real: padding, binding, webbing, buckle, loose end
+w = weights_array(body, names)
+w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+posed = skin(coords(body), w, mats)
+wrap = BVHTree.FromPolygons([tuple(p) for p in np.vstack([coords(polo)])], [tuple(p.vertices) for p in polo.data.polygons])
+paths = np.load(os.path.join(BLEND, f'straps_{which}.npy'), allow_pickle=True).item()
+A = hw.Parts()
+along = []                                           # distance along the strap for every vertex, for the weights
+for s, sg in (('l', 1), ('r', -1)):
+    path = paths[s]
+    end = path['l'][-1]
+    pe = min(.41, end * .55)
+    def lay(a, b, m, width, thick, gap, mat, crown=0.0, cols=9):
+        pts, N, tt = straps.cut(path, a, b, m)
+        for _ in range(4):
+            pts = np.array([straps.push(wrap, q, gap)[0] for q in pts])
+            pts[1:-1] = (pts[:-2] + pts[2:] + 2 * pts[1:-1]) / 4
+        v, f, M = straps.ribbon(wrap, pts, N, width, thick, gap, cols, crown=crown)
+        f = [q[::-1] for q in f] if False else f
+        uv = []
+        W = float(np.max(width))
+        for i in range(m - 1):
+            for j in range(M):
+                x0, x1 = j * W / cols, (j + 1) * W / cols
+                uv.append(((x0, tt[i]), (x1, tt[i]), (x1, tt[i + 1]), (x0, tt[i + 1])))
+        uv += [[(0, 0)] * M] * 2
+        A.add(v, f, uv, mat)
+        along.extend([(s, tt[i], end) for i in range(m) for _ in range(M)])
+        return pts, N, tt
+    m = 44
+    wd = np.interp(np.linspace(0, 1, m), [0, .06, .2, .85, .96, 1], [.050, .060, .066, .062, .050, .034])
+    th = np.interp(np.linspace(0, 1, m), [0, .05, .92, 1], [.007, .0125, .0125, .005])
+    pts, N, tt = lay(.0, pe, m, wd, th, .0030, 'strap_pad')
+    # binding tape on both edges
+    d = np.gradient(pts, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    side = np.cross(d, N); side /= np.linalg.norm(side, axis=1, keepdims=True)
+    for e in (-1, 1):
+        q = np.array([straps.push(wrap, x, .0062)[0] for x in pts + side * (wd / 2)[:, None] * e])
+        v, f, uv = hw.tube(hw.smooth_path(q, m, 1), .0027, up=(sg, .1, 0), k=6)
+        A.add(v, f, uv, 'strap'); along.extend([(s, tt[i], end) for i in range(m) for _ in range(6)])
+    # a webbing line runs down the pad and through the buckle
+    q = pts + N * (th * 1.0 + .0012)[:, None]
+    v, f, uv = hw.webbing(q[3:], N[3:], .020, .0015); A.add(v, f, uv, 'strap'); along.extend([(s, tt[i], end) for i in range(3, m) for _ in range(6)])
+    p2, N2, t2 = lay(pe - .012, end, 40, .023, .0018, .0022, 'strap', cols=5)
+    before = sum(len(x) for x in A.v)
+    hw.buckle(A, pts[-1] + N[-1] * .0065, d[-1], N[-1], .024)
+    tail = np.linspace(0, 1, 14)[:, None]
+    q = pts[-1] + N[-1] * .010 + d[-1] * .006 + np.array([sg * .010, -.004, -.095]) * tail + N[-1] * .010 * np.sin(tail * 2.6)
+    v, f, uv = hw.webbing(q, N[-1], .021, .0015); A.add(v, f, uv, 'strap')
+    along.extend([(s, tt[-1], end)] * (sum(len(x) for x in A.v) - before))
+harness = A.build('harness')
+activate(harness)
+bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode='OBJECT')
+assert len(along) == len(harness.data.vertices)
+
+# ---- weights, taken from the body as it stands in this pose
+kd = KDTree(len(posed))
+hidden = np.array([names[i].startswith(('index', 'middle', 'ring', 'pinky', 'thumb')) for i in w.argmax(1)])
+for i, p in enumerate(posed):
+    if not hidden[i]:
+        kd.insert(p, i)
+kd.balance()
+def borrow(o, rounds, allow=None, near=8):
+    x = coords(o)
+    g = np.zeros((len(x), len(names)))
+    for i, p in enumerate(x):
+        for co, j, d in kd.find_n(p, near):
+            g[i] += w[j] / (d * d + 2e-5)
+    if allow is not None:
+        g *= allow(x)
+    g /= np.maximum(g.sum(1, keepdims=True), 1e-9)
+    return average(o, g, rounds)
+rest_side = {}
+def leg_side(x):
+    """A trouser leg never listens to the other leg."""
+    m = np.ones((len(x), len(names)))
+    for s in 'lr':
+        ids = sorted({i for r in info['jeans']['legs'][s][8:] for i in r})
+        other = [names.index(n + ('_r' if s == 'l' else '_l')) for n in ('thigh', 'calf', 'foot', 'ball')]
+        m[np.ix_(ids, other)] = 0
+    return m
+def trunk(x):
+    m = np.ones((len(x), len(names)))
+    for n in ('hand_l', 'hand_r', 'head', 'calf_l', 'calf_r'):
+        m[:, names.index(n)] = 0
+    ids = sorted({i for r in info['polo']['rings'][:-4] for i in r})
+    for n in ('upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r'):
+        m[ids, names.index(n)] = 0
+    for s in 'lr':
+        ids = sorted({i for r in info['polo']['sleeves'][s][6:] for i in r})
+        for n in ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'thigh_l', 'thigh_r'):
+            m[ids, names.index(n)] = 0
+    m[:, names.index('neck_01')] *= .3
+    return m
+W = {}
+W['jeans'] = borrow(jeans, 10, leg_side)
+W['polo'] = borrow(polo, 8, trunk)
+W['collar'] = borrow(collar, 12, None)
+W['collar'][:, names.index('head')] = 0
+W['buttons'] = borrow(buttons, 2, None)
+hg = borrow(harness, 6, None)
+for n in names:
+    if n.startswith(('upperarm', 'lowerarm', 'hand', 'thigh', 'calf')):
+        hg[:, names.index(n)] *= .15
+hg /= np.maximum(hg.sum(1, keepdims=True), 1e-9)
+bk = names.index('backpack')
+for i, (s, t_, e_) in enumerate(along):
+    k = max(np.interp(t_, [.02, .09], [1, 0]), np.interp(t_, [e_ - .20, e_ - .03], [0, 1]))
+    hg[i] *= 1 - k
+    hg[i, bk] += k
+W['harness'] = hg
+for o in (jeans, polo, collar, buttons, harness):
+    write_weights(o, names, W[o.name])
+
+# ---- shared atlas: jeans, polo and collar panels, same layout for both outfits
+panels = {}
+for o in (jeans, polo, collar):
+    o.data.uv_layers.new(name='atlas')              # creating a layer moves the others in memory: look them up after
+    m, a = o.data.uv_layers['metric'], o.data.uv_layers['atlas']
+    v = np.empty(len(m.data) * 2, np.float32); m.data.foreach_get('uv', v)
+    v = v.reshape(-1, 2)
+    if o is not collar:
+        pn = np.empty(len(o.data.polygons), int); o.data.attributes['panel'].data.foreach_get('value', pn)
+        lp = np.repeat(pn, [p.loop_total for p in o.data.polygons])
+        layout = {}
+        for q in range(lp.max() + 1):
+            x = v[lp == q]
+            layout[q] = (x.min(0), x.max(0), lp == q)
+    else:
+        layout = {0: (v.min(0), v.max(0), np.ones(len(v), bool))}
+    place = json.load(open(os.path.join(os.path.dirname(__file__), 'atlas.json')))
+    S_ = place['scale']
+    for q, (lo, hi, mk) in layout.items():
+        X, Y, turn = place[o.name][q]
+        z = v[mk] - lo
+        panels[f'{o.name}_{q}'] = dict(lo=lo.tolist(), hi=hi.tolist(), at=[X, Y], turn=turn, scale=S_)
+        if turn:
+            z = np.c_[hi[1] - lo[1] - z[:, 1], z[:, 0]]
+        v[mk] = (z + [X, Y]) * S_
+        print('PANEL', which, o.name, q, 'size', (hi - lo).round(3).tolist(), 'at', X, Y)
+    a.data.foreach_set('uv', v.ravel())
+    if v.max() > 1 or v.min() < 0:
+        print('Error: atlas overflow', o.name, v.min(0), v.max(0))
+json.dump(panels, open(os.path.join(BLEND, 'atlas_panels.json'), 'w'))
+for n in ('knit', 'denim', 'strap', 'strap_pad', 'button', 'plastic'):
+    if n not in bpy.data.materials:
+        bpy.data.materials.new(n)
+for o, n in ((jeans, 'denim'), (polo, 'knit'), (collar, 'knit')):
+    o.data.materials.clear()
+    o.data.materials.append(bpy.data.materials[n])
+
+# ---- high and low
+for o in (jeans, polo):
+    hi = o.copy(); hi.data = o.data.copy(); hi.name = o.name + '_high'
+    bpy.context.scene.collection.objects.link(hi)
+    s = hi.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 2
+def thin(o, target, keep=None):
+    activate(o)
+    tri = sum(p.loop_total - 2 for p in o.data.polygons)
+    m = o.modifiers.new('d', 'DECIMATE')
+    m.ratio = target / tri
+    m.use_symmetry = False
+    if keep:                                            # edges people look at stay whole
+        g = o.vertex_groups.new(name='thin')
+        g.add([i for i in range(len(o.data.vertices)) if i not in keep], 1.0, 'REPLACE')
+        m.vertex_group = 'thin'
+    bpy.ops.object.modifier_apply(modifier='d')
+    print('THIN', o.name, tri, '->', sum(p.loop_total - 2 for p in o.data.polygons))
+for o in (jeans, polo):
+    lod = o.copy(); lod.data = o.data.copy(); lod.name = o.name + '_lod1'
+    bpy.context.scene.collection.objects.link(lod)
+hems = {i for s in 'lr' for r in info['jeans']['legs'][s][-2:] for i in r}
+thin(jeans, 10500, hems); thin(polo, 11500, set(firm))
+for o in (jeans, polo):
+    o.vertex_groups.remove(o.vertex_groups['thin'])
+thin(obj('jeans_lod1'), 3600); thin(obj('polo_lod1'), 3000)
+save_blend('06_' + which)
