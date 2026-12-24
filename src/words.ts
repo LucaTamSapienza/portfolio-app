@@ -13,7 +13,7 @@ export const WORK: Work[] = [
   { id: "glance", name: "glance", line: "Memory for agents, and a Markdown reader for people. Written in C.", url: "https://github.com/LucaTamSapienza/glance" },
   { id: "wrapped", name: "my-agents-wrapped", line: "Your year with coding agents, from the logs already on your computer.", url: "https://github.com/LucaTamSapienza/my-agents-wrapped" },
   { id: "adapter", name: "torch_adapter", line: "Google Summer of Code 2024. PyTorch code on OpenVINO, by changing one import.", url: "https://github.com/LucaTamSapienza/torch_adapter" },
-  { id: "openvino", name: "OpenVINO", line: "Where I learned to have my code reviewed. 11 merged pull requests.", url: "https://github.com/openvinotoolkit/openvino/pulls?q=is%3Apr+author%3ALucaTamSapienza+is%3Amerged" },
+  { id: "openvino", name: "OpenVINO", line: "An open source toolkit that makes AI models run faster. 11 of my pull requests are in it.", url: "https://github.com/openvinotoolkit/openvino/pulls?q=is%3Apr+author%3ALucaTamSapienza+is%3Amerged" },
   { id: "faqbuddy", name: "FAQBuddy", line: "My thesis. Ask it about courses and professors, it looks up the answer.", url: "https://github.com/prollyyes/faqbuddy" },
   { id: "prisma", name: "PRISMA", line: "Every exam question, tested from three sides before the exam. Built in one day.", url: "https://github.com/LucaTamSapienza/ai-on-campus" },
 ];

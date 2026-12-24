@@ -3,14 +3,14 @@ import { Vector3 } from "three/webgpu";
 import { clamp, smooth, wrap } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
 import type { Scooter } from "../actors/scooter.ts";
-import { Bore, HALF, HANDOVER, MODULE, type Bend } from "./bore.ts";
+import { Bore, HANDOVER, MODULE, type Bend } from "./bore.ts";
 import { Colliders } from "./collide.ts";
 import type { Air } from "./hours.ts";
 import { Ground, Route, type Layout } from "./layout.ts";
 import type { Mouth } from "./map.ts";
 import { DAY, Place, loadPlan, type PlaceName } from "./place.ts";
 import { asStatic } from "./sun.ts";
-import { LAMP_HEIGHT, TunnelKit, ageSign, lampAt, type TunnelRun } from "./tunnel.ts";
+import { LAMP_HEIGHT, SIGN_HEIGHT, SIGN_SIDE, TunnelKit, ageSign, lampAt, type TunnelRun } from "./tunnel.ts";
 
 /** What the wheels, the walls and the autopilot need, wherever the ride is. */
 export interface World { ground: Ground; walls: Colliders; route: Route }
@@ -26,7 +26,7 @@ class Passage implements World {
     this.route = new Route(this.bore.line(0, this.bore.length, -1.15));
     ages.forEach((_, k) => this.signsAt.push(HANDOVER + 22 + k * 30));
     while (this.bore.length < (this.signsAt.at(-1) ?? HANDOVER) + 40) this.grow();
-    this.signsAt.forEach((d, k) => { const p = this.bore.at(d, -(HALF - 0.32)), g = ageSign(ages[k]); g.position.set(p.x, 2.5, p.z); g.rotation.y = p.yaw + Math.PI + 0.5; this.run.root.add(g); });
+    this.signsAt.forEach((d, k) => { const p = this.bore.at(d, -SIGN_SIDE), g = ageSign(ages[k]); g.position.set(p.x, SIGN_HEIGHT, p.z); g.rotation.y = p.yaw + Math.PI + 0.1; this.run.root.add(g); });
   }
   private grow(b?: Bend) {
     const n = this.bore.bends.length, turn = b ?? ((Math.floor((n - 7) / 5) % 2 === 0 ? -1 : 1) as Bend);

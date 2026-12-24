@@ -71,6 +71,8 @@ export class TunnelRun {
 export const lampAt = (k: number) => 3 + 6 * k;
 export const LAMP_HEIGHT = CROWN - 0.2;
 
+/** The signs stand out from the wall like the ones that lead to an exit: far enough to clear it, high enough to ride under. */
+export const SIGN_SIDE = HALF - 1.02, SIGN_HEIGHT = 2.75;
 const signs = new Map<number, MeshBasicNodeMaterial>();
 /** The number on the wall: a lit box like the emergency signs, with an age instead of a phone. */
 export function ageSign(n: number) {

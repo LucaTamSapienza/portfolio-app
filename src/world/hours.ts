@@ -61,7 +61,7 @@ export class Air {
   update(dt: number, open: number, p: Vector3) {
     this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt);
     const h = this.hour; this.stage.look.exposure.value = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(h.exposure), this.open));
-    this.fill.intensity = h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = h.power * (1 - this.cloud) ** 2; this.u.cloud.value = this.cloud; this.shadow.follow(p);
+    this.fill.intensity = h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = h.power * (1 - this.cloud) ** 2 * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; if (!this.u.inside.value) this.shadow.follow(p);
   }
   /** Instantly, after a cut. */
   settle(open: number) { this.open = open; }

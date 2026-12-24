@@ -1,9 +1,8 @@
 // One place in memory: its map, everything drawn on it, and its two tunnels.
 import { Group } from "three/webgpu";
-import { HALF } from "./bore.ts";
 import type { Layout } from "./layout.ts";
 import { PlaceMap } from "./map.ts";
-import { ageSign, type TunnelKit, type TunnelRun } from "./tunnel.ts";
+import { SIGN_HEIGHT, SIGN_SIDE, ageSign, type TunnelKit, type TunnelRun } from "./tunnel.ts";
 
 export type PlaceName = "borgata" | "sanlorenzo" | "martes" | "minerva" | "colosseo";
 /** The age Luca has when you ride out of a place, in the order of the day. */
@@ -23,8 +22,8 @@ export class Place extends PlaceMap {
   get name() { return this.plan.name as PlaceName; }
   /** Signs on the wall of a mouth, readable by whoever rides in that direction. */
   sign(id: string, age: number, s: number, inward: boolean) {
-    const m = this.mouths[id], lat = (HALF - 0.32) * (inward ? -1 : 1), p = m.bore.at(s, lat), g = ageSign(age);
-    g.position.set(p.x, m.portal.y + 2.5, p.z); g.rotation.y = p.yaw + (inward ? Math.PI + 0.5 : -0.5); this.root.add(g);
+    const m = this.mouths[id], p = m.bore.at(s, SIGN_SIDE * (inward ? -1 : 1)), g = ageSign(age);
+    g.position.set(p.x, m.portal.y + SIGN_HEIGHT, p.z); g.rotation.y = p.yaw + (inward ? Math.PI + 0.1 : -0.1); this.root.add(g);
   }
   dispose() {
     this.root.removeFromParent(); this.runs.forEach((r) => r.dispose());
