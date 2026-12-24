@@ -11,6 +11,6 @@ dist/
 *.blend1
 __pycache__/
 <<<<<<< HEAD
-=======
 *.pyc
->>>>>>> origin/feature/cast
+=======
+>>>>>>> origin/feature/scooters
