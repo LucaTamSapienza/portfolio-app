@@ -7,7 +7,7 @@ import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
 import { STATIC } from "./sun.ts";
 
-const { normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step } = TSL as any;
+const { normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step, fract, sin, dot, vec3, normalize, length, fwidth, max, smoothstep } = TSL as any;
 type N = any;
 export interface WallStrip { o: number[]; u: number[]; n: number[]; width: number; height: number; ground: number; slope: number; map: number[][] }
 export interface LevelInfo {
@@ -48,6 +48,13 @@ export class Probes {
 export interface Level { root: Group; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
   /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. */ wallLight(name: string, p?: N): N;
   /** The eye opens in a dark street and closes in the open: exposure for somebody at x, z looking along `yaw`. Follow it over a second or so. */ exposure(x: number, z: number, yaw?: number): number; dispose(): void }
+/** The few stars that a city leaves in its sky, to be added to the dome of a place where `info.skyE` is under 0.1. `d` is the direction looked at. */
+export function stars(d: N): N {
+  const q = d.mul(60), cell = floor(q), rnd = (k: number) => fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)).add(k)).mul(43758.5453)), at = normalize(cell.add(vec3(rnd(1), rnd(2), rnd(3)).mul(0.6).add(0.2)));
+  // never thinner than a pixel, or they blink as the head turns: a wider star is a fainter one
+  const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.62), 0.0006), size = rnd(4).pow(7).mul(0.5).add(0.05), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
+  return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(0.988, rnd(6))).mul(smoothstep(0.1, 0.4, d.y));
+}
 /** Shared exponent colour, as the graphics card packs it. */
 function e5(r: number, g: number, b: number) {
   const m = Math.max(r, g, b); if (m < 1e-6) return 0; let e = Math.max(-16, Math.floor(Math.log2(m))) + 16, d = 2 ** (e - 24); if (Math.floor(m / d + 0.5) === 512) { d *= 2; e++; }
@@ -124,6 +131,6 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     return texture(lightmap, a.xy.add(a.zw.mul(u)).add(b.xy.mul(v))).rgb;
   }, exposure(x, z, yaw) {
     let t = 0, n = 0; for (const d of yaw === undefined ? [0] : [0, 7, 15, 25]) { t += Math.log(Math.max(1e-3, probes.level(x + Math.sin(yaw ?? 0) * d, z + Math.cos(yaw ?? 0) * d))); n++; }
-    const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.35, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
+    const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, look(x, z, reach = ctx.light ? 85 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

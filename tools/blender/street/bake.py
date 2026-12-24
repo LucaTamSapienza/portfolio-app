@@ -55,7 +55,7 @@ if "colosseum" in plan:      # the monument is not mine, its shadow and its ligh
         t = (np.arange(n)[:, None] + np.array([.24, .76])) / n * 2 * np.pi; P, F = [], []
         for y0, y1 in ((1.2, 7.0), (12.5, 18.4), (24.2, 29.8)):
             k = sum(map(len, P)); e = np.stack([np.cos(t) * (q["a"] + .1), np.zeros_like(t), np.sin(t) * (q["b"] + .1)], -1); a, b = e.copy(), e.copy(); a[..., 1], b[..., 1] = y0, y1; P.append(np.concatenate([a, b], 1).reshape(-1, 3)); j = np.arange(n)[:, None] * 4 + k; F += [j + np.array([0, 1, 3]), j + np.array([0, 3, 2])]
-        gold = bpy.data.materials.new("gold"); gold.use_nodes = True; N_ = gold.node_tree; N_.nodes.clear(); em, o_ = N_.nodes.new("ShaderNodeEmission"), N_.nodes.new("ShaderNodeOutputMaterial"); em.inputs[0].default_value = (1, .57, .22, 1); em.inputs[1].default_value = 1.5; N_.links.new(em.outputs[0], o_.inputs[0]); P = np.concatenate(P); mesh("arches", P, np.concatenate(F), np.full_like(P, .4)).data.materials.append(gold)
+        gold = bpy.data.materials.new("gold"); gold.use_nodes = True; N_ = gold.node_tree; N_.nodes.clear(); em, o_ = N_.nodes.new("ShaderNodeEmission"), N_.nodes.new("ShaderNodeOutputMaterial"); em.inputs[0].default_value = (1, .57, .22, 1); em.inputs[1].default_value = 1.05; N_.links.new(em.outputs[0], o_.inputs[0]); P = np.concatenate(P); mesh("arches", P, np.concatenate(F), np.full_like(P, .4)).data.materials.append(gold)
 obj, size = world, tuple(meta["atlas"])
 if PASS.startswith("probes"):
     C = np.load(DIR / "probes.npy"); n = len(C); W = 768; per = W // 12; rows = -(-n // per); size = (W, max(4, rows * 2)); r = .01
@@ -73,7 +73,7 @@ if kind == "sun":
     E = np.array(skyinfo["sunE"]); L = bpy.data.lights.new("sun", "SUN"); L.energy = float(E.max()); L.color = E / E.max(); L.angle = .012; o = bpy.data.objects.new("sun", L); s = meta["sky"]; el = np.radians(s["sunElevation"]); h = np.array(s["sunToward"]) / np.linalg.norm(s["sunToward"]); o.rotation_euler = Vector((h[0] * np.cos(el), -h[1] * np.cos(el), np.sin(el))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o)
 if kind == "lamps":
     # head of each lamp: height, reach over the road, irradiance wanted on the ground under it, colour
-    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 1.7, (1, .72, .44)), "lamp_roman": (5.0, 0, 3.0, (1, .53, .19)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
+    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 1.7, (1, .72, .44)), "lamp_roman": (5.0, 0, 3.8, (1, .49, .15)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
     for t, x, y, z, yaw in meta["lamps"]:
         h, reach, e, col = HEAD.get(t, HEAD["lamp"]); at = (x + np.sin(yaw) * reach, -(z + np.cos(yaw) * reach), y + h)
         for typ, k in (("SPOT", 1.0), ("POINT", .35)) if t == "lantern" else (("SPOT", 1.0), ("POINT", .12)):

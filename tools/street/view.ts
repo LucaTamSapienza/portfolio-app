@@ -6,21 +6,21 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { Stage } from "../../src/core/stage.ts";
 import { Ground, type Layout } from "../../src/world/layout.ts";
 import { greybox } from "../../src/world/greybox.ts";
-import { loadLevel, type Level } from "../../src/world/level.ts";
+import { loadLevel, stars, type Level } from "../../src/world/level.ts";
 import { StreetKit, StreetMaterial } from "../../src/world/materials.ts";
 import { SunShadow, asStatic } from "../../src/world/sun.ts";
 void ACESFilmicToneMapping;
 const { texture, vec2, vec3, asin, atan, positionWorldDirection, fog, exp, positionView, float, positionWorld, cameraPosition, mix, max, dot, clamp } = TSL as any;
 const Q = new URLSearchParams(location.search), num = (k: string, d: number) => +(Q.get(k) ?? d), W = window as any;
 
-const dome = (sky: Texture) => { const d = positionWorldDirection, m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false }); m.colorNode = texture(sky, vec2(atan(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(max(d.y, 0.004)).div(Math.PI)))).level(0).rgb; const o = new Mesh(new SphereGeometry(1500, 48, 24), m); o.renderOrder = -10; o.frustumCulled = false; return o; };
+const dome = (sky: Texture, night: boolean) => { const d = positionWorldDirection, m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false }); m.colorNode = texture(sky, vec2(atan(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(max(d.y, 0.004)).div(Math.PI)))).level(0).rgb; if (night) m.colorNode = (m.colorNode as any).add(stars(d)); const o = new Mesh(new SphereGeometry(1500, 48, 24), m); o.renderOrder = -10; o.frustumCulled = false; return o; };
 async function main() {
   const cam = new PerspectiveCamera(num("fov", 50), innerWidth / innerHeight, 0.08, 1800), stage = new Stage(document.querySelector("canvas")!); await stage.init(cam);
   const place = Q.get("place") ?? "borgata", plan = (await (await fetch(`/src/world/layouts/${place}.json`)).json()) as Layout, ground = new Ground(plan), ktx2 = new KTX2Loader().setTranscoderPath("/node_modules/three/examples/jsm/libs/basis/").detectSupport(stage.renderer), kit = new StreetKit(ktx2);
   if (Q.has("mirror")) { const r = (TSL as any).reflector({ resolutionScale: 0.5 }), [mx, mz] = (Q.get("cam") ?? "0,0").split(",").map(Number); r.target.rotateX(-Math.PI / 2); r.target.position.y = ground.height(mx, mz); r.target.updateMatrixWorld(); stage.scene.add(r.target); kit.reflection = r; }
   const level: Level = await loadLevel(place, { ktx2, kit, light: Q.has("light") }); kit.wet.value = num("wet", 0); W.level = level; W.stage = stage; W.kit = kit;
   { const [mx, mz] = (Q.get("cam") ?? "0.5,56").split(",").map(Number); level.look(mx, mz); }
-  const scene = stage.scene; scene.add(level.root, dome(level.sky)); scene.environment = level.sky; scene.environmentIntensity = 1;
+  const scene = stage.scene; scene.add(level.root, dome(level.sky, level.info.skyE < 0.1)); scene.environment = level.sky; scene.environmentIntensity = 1;
   if (Q.has("mural")) {      // a painted sheet on the named wall, lit by the wall's own baked light
     const S = level.info.walls!.mural, w = S.length * S[0].width, q = S[0], m = new StreetMaterial(); m.metalness = 0; m.openNode = float(0.4); m.colorNode = vec3(0.12, 0.3, 0.5); (m as any).lightMapNode = level.wallLight("mural");
     const o = new Mesh(new PlaneGeometry(w * 0.5, 3), m), at = w * 0.5; o.position.set(q.o[0] + q.u[0] * at + q.n[0] * 0.02, q.ground + 2.6, q.o[2] + q.u[2] * at + q.n[2] * 0.02); o.rotation.y = Math.atan2(q.n[0], q.n[2]); o.receiveShadow = true; scene.add(o);

@@ -74,7 +74,7 @@ class Scene:
                     if n.startswith(("wr_", "shop_open")) and rng.random() < (.5 if n[0] == "s" else .09): s.lit.append([n, i, *(np.array([1.0, .97, .86]) * rng.uniform(.5, 1.3)).round(3).tolist()])
                     continue
                 public = n.startswith(("glass_por", "door_por", "door_uni", "shop_open"))
-                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.45 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
+                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
     def cables(s):
         rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
         def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)

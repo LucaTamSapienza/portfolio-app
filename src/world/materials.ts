@@ -134,7 +134,7 @@ export class StreetKit {
       // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
       const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
       const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
-      const col = mix(mix(t.rgb.mul(1.02).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss);
+      const col = mix(mix(t.rgb.mul(1.24).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss);
       // seen from far the joints melt into the colour, and so does their bump
       const rough = clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1), flat = smoothstep(14, 60, dist).mul(-0.45).add(1);
       this.soak(m, col, rough, this.bump(nn, hit, flat), clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1), flatUp);
@@ -175,7 +175,7 @@ export class StreetKit {
       let k: N = mix(wall, wall.mul(1.12), line); k = mix(k, k.mul(0.8), under.mul(0.6)); k = mix(k, leaf.mul(mix(0.75, 1.15, fract(f.y.mul(26)))), wings.mul(0.9)); k = mix(k, mix(sky, vec3(0.34, 0.32, 0.28), rail.mul(0.8)), hole); k = mix(k, wall.mul(1.25), ledge); k = mix(k, mix(leaf.mul(1.3), vec3(0.42, 0.38, 0.3), step(0.45, fract(age.mul(9.1)))), blind.mul(0.9));
       k = k.mul(hole.mul(top).mul(-0.7).add(1)).mul(eave.mul(-0.45).add(1));
       m.colorNode = vec4(light.night ? k.mul(deep ? 0.2 : 0.5) : k, 1); m.roughnessNode = float(0.95).sub(hole.mul(0.6));
-      if (light.night) m.emissiveNode = mix(vec3(1, deep ? 0.4 : 0.46, deep ? 0.1 : 0.15), vec3(1, deep ? 0.62 : 0.7, deep ? 0.3 : 0.4), rnd(5)).mul(hole.sub(blind).clamp(0, 1)).mul(step(deep ? 0.86 : 0.66, rnd(7))).mul(rnd(9).mul(deep ? 0.16 : 0.45).add(deep ? 0.035 : 0.12));
+      if (light.night) m.emissiveNode = mix(vec3(1, deep ? 0.32 : 0.46, deep ? 0.06 : 0.15), vec3(1, deep ? 0.55 : 0.7, deep ? 0.2 : 0.4), rnd(5)).mul(hole.sub(blind).clamp(0, 1)).mul(step(deep ? 0.86 : 0.66, rnd(7))).mul(rnd(9).mul(deep ? 0.09 : 0.45).add(deep ? 0.02 : 0.12));
     } else if (name === "net") {
       // chain link: wires where two families of diagonals pass; far away it is only a veil
       const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(abs(dFdx(q)).add(abs(dFdy(q))), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.25)));
