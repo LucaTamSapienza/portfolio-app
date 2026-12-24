@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5181 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-transform-types --no-warnings tools/tests/ride.mjs",
+    "test": "node --experimental-transform-types --no-warnings tools/tests/ride.mjs && node --experimental-transform-types --no-warnings tools/tests/ask.mjs",
     "eyes": "node tools/eyes/run.mjs",
     "assets": "node tools/assets/build.mjs"
   },

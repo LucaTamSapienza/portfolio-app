@@ -14,6 +14,8 @@ export class Hud {
   }
   /** What the next touch or key does, if anything. */
   hint(key: string | null, text = "") { const on = key !== null, id = `${key}|${text}`; if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  /** The last frame: the contacts, large. */
+  end(on: boolean) { document.body.classList.toggle("ending", on); }
   keys(on: boolean) { $("#keys").classList.toggle("on", on); }
   async fade(on: boolean, ms = 420) { this.veil.style.transitionDuration = `${ms}ms`; this.veil.classList.toggle("on", on); await new Promise((r) => setTimeout(r, ms)); }
 }

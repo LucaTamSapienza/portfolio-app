@@ -26,7 +26,9 @@ export class Air {
   /** Follow whoever rides through a tunnel. */
   readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 15, 1.7));
   readonly toSun = new Vector3(0, 1, 0);
-  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0) };
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0) };
+  /** 0 clear, 1 a lid of cloud over everything. */
+  cloud = 0;
   hour: Hour = HOURS.borgata; private open = 1; private rig = new Group();
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
@@ -36,7 +38,8 @@ export class Air {
     const sky = (d: any) => {
       const up = d.y.max(0), toward = d.dot(u.dir).max(0), base = mix(u.horizon, u.zenith, pow(up, float(0.52)));
       const veil = u.glow.mul(pow(toward, float(7)).mul(0.32).add(pow(toward, float(90)).mul(0.9))).mul(exp(up.mul(-3.2)));
-      return mix(base.add(veil), u.ground, smoothstep(float(0), float(-0.12), d.y));
+      const lid = mix(vec3(0.42, 0.45, 0.5), vec3(0.26, 0.29, 0.34), pow(up, float(0.6)));
+      return mix(mix(base.add(veil), lid, u.cloud), u.ground, smoothstep(float(0), float(-0.12), d.y));
     };
     this.sky = sky;
     (stage.scene as any).backgroundNode = sky(normalize(dir)).mul(u.inside.oneMinus());
@@ -52,13 +55,13 @@ export class Air {
     u.zenith.value.setRGB(h.zenith[0], h.zenith[1], h.zenith[2]); u.horizon.value.setRGB(h.horizon[0], h.horizon[1], h.horizon[2]); u.glow.value.setRGB(h.glow[0], h.glow[1], h.glow[2]); u.ground.value.setRGB(h.ground[0], h.ground[1], h.ground[2]); u.air.value = h.air * 2.2;
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
-    this.stage.look.bloom.value = h.bloom;
+    this.stage.look.bloom.value = h.bloom; this.cloud = 0;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3) {
     this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt);
     const h = this.hour; this.stage.look.exposure.value = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(h.exposure), this.open));
-    this.fill.intensity = h.ambient * lerp(0.05, 1, open); this.shadow.follow(p);
+    this.fill.intensity = h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = h.power * (1 - this.cloud) ** 2; this.u.cloud.value = this.cloud; this.shadow.follow(p);
   }
   /** Instantly, after a cut. */
   settle(open: number) { this.open = open; }

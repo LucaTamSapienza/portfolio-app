@@ -29,6 +29,11 @@
   <p id="say" role="status" aria-live="polite"></p>
   <button id="hint" type="button"></button>
   <div id="keys" aria-hidden="true"></div>
+  <section id="ask" aria-label="Ask Minerva" hidden>
+    <div class="answer" aria-live="polite"></div>
+    <div class="chips"></div>
+    <form><input type="text" name="q" autocomplete="off" maxlength="120" placeholder="Ask her about me" aria-label="Your question"><button type="submit">Ask</button><button type="button" class="leave">Leave</button></form>
+  </section>
   <main id="text" hidden></main>
   <script type="module" src="/src/main.ts"></script>
 </body>

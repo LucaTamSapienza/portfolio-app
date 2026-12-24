@@ -6,7 +6,9 @@ import { Autopilot, type Controls } from "./actors/scooter.ts";
 import { Clock } from "./core/clock.ts";
 import { Input } from "./core/input.ts";
 import { clamp, smooth, wrap } from "./core/math.ts";
+import { Sound } from "./core/sound.ts";
 import { Stage } from "./core/stage.ts";
+import { Rain } from "./fx/rain.ts";
 import { greybox } from "./world/greybox.ts";
 import { Air } from "./world/hours.ts";
 import { Journey } from "./world/journey.ts";
@@ -20,7 +22,10 @@ export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): vo
 export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
-  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot();
+  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound();
+  rainfall!: Rain;
+  /** 0 dry, 1 pouring. The places decide. */
+  rain = 0;
   air!: Air; journey!: Journey;
   /** Riding by itself: a tap starts and stops it. */
   auto = false;
@@ -37,10 +42,10 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider } = this;
-    await stage.init(rig.camera); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root);
+    await stage.init(rig.camera); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     const j = this.journey; j.dress = (p) => { p.root.add(greybox(p.plan, p.ground)); };
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
-    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); };
+    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
     this.wire(); this.pose(1 / 60); await this.warm(); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); await this.hud.fade(false, 900);
@@ -49,13 +54,15 @@ export class Game {
   /** Shaders are compiled before anybody sees the first frame. */
   async warm() { try { await this.stage.renderer.compileAsync(this.stage.scene, this.rig.camera); } catch { /* the first frame will do it */ } }
 
+  private act = () => { const s = this.near; if (s && !this.scene) void this.perform(s); };
+  /** A scene that borrowed the hint gives it back. */
+  rewire() { this.hud.onAct = this.act; }
   private wire() {
     const i = this.input, h = this.hud;
-    const act = () => { const s = this.near; if (s && !this.scene) void this.perform(s); };
-    i.on("act", act); h.onAct = act;
+    const act = this.act; i.on("act", act); h.onAct = act;
     i.on("tap", () => { if (this.scene) return; if (this.near && i.touch) { act(); return; } if (this.rider.mode === "walk") { this.rider.mount(); this.auto = true; return; } this.auto = !this.auto; this.rider.bike.engineOn = true; });
     i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 3) { r.mount(); this.rig.snap(r.subject()); } });
-    i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
+    i.on("awake", () => void this.sound.start()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
   }
   async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
   /** Back on the road, facing the right way. */
@@ -76,7 +83,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); for (const f of this.ticks) f(dt); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
+    this.clock.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {
