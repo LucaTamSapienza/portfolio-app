@@ -12,9 +12,10 @@ import { clamp, smooth, wrap } from "./core/math.ts";
 import { Sound } from "./core/sound.ts";
 import { Stage } from "./core/stage.ts";
 import { Rain } from "./fx/rain.ts";
-import { greybox } from "./world/greybox.ts";
+import { dress } from "./world/dress.ts";
 import { Air } from "./world/hours.ts";
 import { Journey } from "./world/journey.ts";
+import { StreetKit } from "./world/materials.ts";
 import type { Place, PlaceName } from "./world/place.ts";
 import { Surround } from "./world/surround.ts";
 import { TunnelKit } from "./world/tunnel.ts";
@@ -27,7 +28,7 @@ export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
   readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound();
-  assets!: Assets; surround!: Surround; light!: ActorLight;
+  assets!: Assets; surround!: Surround; light!: ActorLight; kit!: StreetKit;
   /** Baked light of the place, once it has some. */
   soft: SoftLight | null = null;
   rainfall!: Rain;
@@ -49,10 +50,10 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider } = this;
-    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.light = new ActorLight(this.surround); await enrol(this); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
-    const j = this.journey; j.dress = (p) => { p.root.add(greybox(p.plan, p.ground, new Set(["home"]))); };
+    await stage.init(rig.camera); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage.tier.cube, stage.tier.cubeRest); this.light = new ActorLight(this.surround); this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); await enrol(this); this.air = new Air(stage); this.air.join(stage.scene); this.journey = new Journey(stage, this.air, new TunnelKit()); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
+    const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
-    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; };
+    j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null; };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject());
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
     this.wire(); this.pose(1 / 60); this.mirror(true); await this.warm(); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); this.hud.veil(false, 0.9);
@@ -96,7 +97,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
+    this.clock.update(dt); this.hud.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = b.wet; this.sound.ride(b, this.journey.open, this.rain); if (Math.abs(b.rattle) > 0.3 && Math.random() < dt * b.rattle * 3) this.sound.bell(0.25); for (const p of this.playing) p.update?.(dt); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {
