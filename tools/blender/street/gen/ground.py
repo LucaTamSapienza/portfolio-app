@@ -103,6 +103,11 @@ class Ground:
         walk = s.p.areas.get("sidewalk")
         if walk is None: return
         solid = unary_union([Polygon(b["poly"]).buffer(.05) for b in s.p.d["buildings"]] + [s.p.holes]); rng = np.random.default_rng(8)
+        def kerbed(m):
+            for r in s.p.roads.values():
+                (a,), (t,) = r.project(m)
+                if (r.walkL if t > 0 else r.walkR) and abs(abs(t) - r.width / 2) < .2 and .3 < a < r.length - .3: return True
+            return False
         for q in polys(s.inside(walk)):
             for ring in [q.exterior, *q.interiors]:
                 C = np.array(ring.segmentize(2.5).coords)
@@ -110,7 +115,7 @@ class Ground:
                     d = b - a; l = np.linalg.norm(d)
                     if l < .02: continue
                     d /= l; n = np.array([d[1], -d[0]]); m = (a + b) / 2; n = -n if contains_xy(q, *(m + n * .04)) else n; o = m + n * .06
-                    if contains_xy(s.paved, *o) or contains_xy(walk, *o) or contains_xy(solid, *o): continue
+                    if contains_xy(walk, *o) or contains_xy(solid, *o) or contains_xy(s.paved, *o) and kerbed(m): continue
                     k = float(s.fall(m)[0]) * KERB
                     if k < .01: continue
                     A, B = (v3(p[0], s.p.y(*p) + k + .002, p[1]) for p in (a, b)); U = B - A; N = v3(n[0], 0, n[1])

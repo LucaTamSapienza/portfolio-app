@@ -1,5 +1,5 @@
 // A finished place: the merged street, the pieces that repeat, their light, and what the grey boxes no longer need to draw.
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, UnsignedInt5999Type, type Texture } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, UnsignedInt5999Type, Vector4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -7,12 +7,14 @@ import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
 import { STATIC } from "./sun.ts";
 
-const { normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, step } = TSL as any;
+const { normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step } = TSL as any;
 type N = any;
+export interface WallStrip { o: number[]; u: number[]; n: number[]; width: number; height: number; ground: number; slope: number; map: number[][] }
 export interface LevelInfo {
   place: string; covers: string[]; files: string[]; bytes: Record<string, number>; instances: { stride: number; groups: { name: string; from: number; count: number }[] };
   probes: { x0: number; z0: number; nx: number; nz: number; step: number; heights: [number, number] }; road: { cols: number; rows: number } | null;
   sky: { file: string }; sun: { toward: [number, number, number]; color: [number, number, number]; intensity: number } | null; /** Light on open ground from the sky alone: what "seeing all of it" means. */ skyE: number; exposure: number; /** Lamps and windows are on. */ night: boolean;
+  /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
 export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean }
@@ -31,11 +33,21 @@ export class Probes {
     const at = (f: N) => mix(texture(this.map, q).depth(f), texture(this.map, q).depth(f.add(6)), k).rgb, side = (v: N, f: number) => at(step(v, 0).add(f).toInt());
     return side(n.x, 0).mul(w.x).add(side(n.y, 2).mul(w.y)).add(side(n.z, 4).mul(w.z));
   }
+  private usual = 0;
+  /** How bright the air is at a point, all directions together. 1 is the middle of this place. */
+  level(x: number, z: number): number {
+    const { nx, nz, x0, z0, step: s } = this.info, d = this.map.image.data as unknown as Uint32Array, w = [0.2126, 0.7152, 0.0722];
+    const cell = (i: number) => { let t = 0; for (let k = 0; k < 12; k++) { const v = d[k * nx * nz + i], e = 2 ** ((v >>> 27) - 24); t += ((v & 511) * w[0] + ((v >>> 9) & 511) * w[1] + ((v >>> 18) & 511) * w[2]) * e; } return t / 12; };
+    if (!this.usual) { const all: number[] = []; for (let i = 0; i < nx * nz; i += 7) { const v = cell(i); if (v > 0) all.push(v); } this.usual = all.sort((a, b) => a - b)[all.length >> 1] || 1; }
+    const at = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.round(v / s))); return cell(at(z - z0, nz) * nx + at(x - x0, nx)) / this.usual;
+  }
   /** Height of the ground under a point; the engine sets it for the rider, flat places leave it alone. */
   readonly ground = uniform(0);
   private floor(_p: N) { return this.ground; }
 }
-export interface Level { root: Group; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; dispose(): void }
+export interface Level { root: Group; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
+  /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. */ wallLight(name: string, p?: N): N;
+  /** The eye opens in a dark street and closes in the open: exposure for somebody at x, z looking along `yaw`. Follow it over a second or so. */ exposure(x: number, z: number, yaw?: number): number; dispose(): void }
 /** Shared exponent colour, as the graphics card packs it. */
 function e5(r: number, g: number, b: number) {
   const m = Math.max(r, g, b); if (m < 1e-6) return 0; let e = Math.max(-16, Math.floor(Math.log2(m))) + 16, d = 2 ** (e - 24); if (Math.floor(m / d + 0.5) === 512) { d *= 2; e++; }
@@ -73,15 +85,17 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
   const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = 48;
   for (const g of info.instances.groups) {
-    if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate)/.test(g.name)) continue;
+    if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/.test(g.name)) continue;
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {
+        if (ctx.light && far && i % 3) continue;
         const key = `${far ? "far" : `${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }
   }
+  const small: Mesh[] = [];
   for (const [key, list] of cells) {
     let nv = 0, ni = 0; for (const { src, ids } of list) { nv += src.geometry.attributes.position.count * ids.length; ni += src.geometry.index!.count * ids.length; }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uvs = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), msk = new Uint8Array(nv * 4), iid = new Float32Array(nv), idx = new Uint32Array(ni); let v = 0, k = 0;
@@ -101,8 +115,15 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       }
     }
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 4, true)); g.setAttribute("uv", new BufferAttribute(uvs, 2)); g.setAttribute("color", new BufferAttribute(col, 4, true)); g.setAttribute("_mask", new BufferAttribute(msk, 4, true)); g.setAttribute("iid", new BufferAttribute(iid, 1)); g.setIndex(new BufferAttribute(idx, 1));
-    const mat = list[0].mat, o = new Mesh(g, use(mat, true)); o.name = `pieces:${key}`; o.castShadow = !key.startsWith("far"); o.receiveShadow = true; o.layers.enable(STATIC); root.add(o);
+    const mat = list[0].mat, o = new Mesh(g, use(mat, true)); o.name = `pieces:${key}`; o.castShadow = !key.startsWith("far"); o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); g.computeBoundingSphere(); if (!key.startsWith("far")) small.push(o);
   }
   P.forEach((m) => m.geometry.dispose());
-  return { root, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  return { root, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld) {
+    const S = info.walls![name], first = S[0], A = uniformArray(S.map(({ map: [a, b], width }) => new Vector4(a[0], a[1], (b[0] - a[0]) / width, (b[1] - a[1]) / width))), B = uniformArray(S.map(({ map: [a, , c], height, ground, slope }) => new Vector4((c[0] - a[0]) / (height + 0.5), (c[1] - a[1]) / (height + 0.5), ground, slope)));
+    const s = p.x.sub(first.o[0]).mul(first.u[0]).add(p.z.sub(first.o[2]).mul(first.u[2])), i = clamp(floor(s.div(first.width)), 0, S.length - 1).toInt(), a = A.element(i), b = B.element(i), u = clamp(s.sub(i.toFloat().mul(first.width)), 0, first.width), v = p.y.sub(b.z).sub(b.w.mul(u)).add(0.5);
+    return texture(lightmap, a.xy.add(a.zw.mul(u)).add(b.xy.mul(v))).rgb;
+  }, exposure(x, z, yaw) {
+    let t = 0, n = 0; for (const d of yaw === undefined ? [0] : [0, 7, 15, 25]) { t += Math.log(Math.max(1e-3, probes.level(x + Math.sin(yaw ?? 0) * d, z + Math.cos(yaw ?? 0) * d))); n++; }
+    const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.35, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
+  }, look(x, z, reach = ctx.light ? 85 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

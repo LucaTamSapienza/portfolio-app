@@ -99,7 +99,9 @@ export class StreetKit {
       e = side(n.x, 0).mul(q.x).add(side(n.y, 2).mul(q.y)).add(side(n.z, 4).mul(q.z));
     } else if (light.lightmap) e = texture(light.lightmap, uv(1)).rgb;
     else e = vec3(light.sky);
-    (m).lightMapNode = e; m.openNode = clamp(dot(e, vec3(0.2126, 0.7152, 0.0722)).div(light.sky), 0, 1);
+    // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still
+    const open = clamp(dot(e, vec3(0.2126, 0.7152, 0.0722)).div(light.sky), 0, 1).toVar();
+    m.lightMapNode = e.mul(mix(0.5, 1, clamp(open.div(0.3), 0, 1).pow(0.45))); m.openNode = open;
   }
   /** Number of the placed piece this pixel belongs to. */
   private piece(): N { return int(round(varying(attribute("iid", "float")))); }
@@ -117,7 +119,7 @@ export class StreetKit {
       }
       const k = smoothstep(0.88, 0.96, crack.add(d.h.sub(0.5).mul(-0.07))).toVar(), t = tone.sub(0.5), chalk = smoothstep(0.42, 0.62, white.add(d.h.sub(0.5).mul(0.55)).add(this.macro(g.mul(0.9)).r.sub(0.5).mul(0.5))).mul(smoothstep(0.15, 0.4, white)).mul(0.86).toVar();
       // sun and dust bleach the old asphalt towards a warm grey, new patches stay blue-black
-      const bare = d.col.mul(1.22).mul(t.mul(3.1).add(1).max(0.25)).mul(mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.35).add(1)), col = mix(bare, vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1));
+      const bare = d.col.mul(0.98).mul(t.mul(2.6).add(1).clamp(0.3, 1.32)).mul(mix(vec3(0.93, 0.97, 1.05), vec3(1.07, 1.0, 0.9), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.35).add(1)), col = mix(bare, vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1));
       this.soak(m, col, clamp(d.rough.sub(t.mul(0.35)).add(k.mul(0.1)), 0.35, 1), this.bump(d.n.mul(k.oneMinus()), vec2(g.x, g.y.negate()).mul(vec2(1, -1)), 0.8), clamp(far.r.mul(0.75).add(tone.oneMinus().mul(0.45)).add(k.mul(0.15)), 0, 1), flatUp);
     } else if (name === "sampietrini") {
       // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
@@ -132,7 +134,7 @@ export class StreetKit {
       // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
       const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
       const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
-      const col = mix(mix(t.rgb.mul(1.15).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss);
+      const col = mix(mix(t.rgb.mul(1.02).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss);
       // seen from far the joints melt into the colour, and so does their bump
       const rough = clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1), flat = smoothstep(14, 60, dist).mul(-0.45).add(1);
       this.soak(m, col, rough, this.bump(nn, hit, flat), clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1), flatUp);
@@ -143,15 +145,15 @@ export class StreetKit {
       this.soak(m, col, clamp(d.rough.add(0.1), 0.4, 1), this.bump(d.n, g, 0.9), a.r, flatUp, smoothstep(0.95, 0.7, mask.y));
     } else if (name === "dirt" || name === "land" || name === "grass") {
       const g = w.xz, a = this.macro(g.mul(0.037)), b = this.macro(g.mul(0.21)), d = this.surface("dirt", g), e = this.surface(name === "dirt" ? "dirt" : "grass", g.mul(name === "dirt" ? 1.7 : 1)), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)));
-      const col = mix(d.col.mul(name === "dirt" ? 0.9 : 0.6), e.col.mul(name === "dirt" ? vec3(0.85) : vec3(0.5, 0.58, 0.34)), k).mul(b.b.mul(0.25).add(0.8)); this.soak(m, col, d.rough, this.bump(mix(d.n, e.n, k), g, 1.1), a.r, flatUp);
+      const dry = name === "dirt" ? float(0) : smoothstep(0.38, 0.62, this.macro(g.mul(0.013)).g.mul(0.75).add(b.g.mul(0.25))), col = mix(d.col.mul(name === "dirt" ? 0.9 : 0.6), e.col.mul(name === "dirt" ? vec3(0.85) : vec3(0.5, 0.58, 0.34)), k).mul(b.b.mul(0.25).add(0.8)).mul(mix(vec3(1), vec3(1.42, 1.06, 0.72), dry)).mul(this.macro(g.mul(0.09)).b.mul(0.5).add(0.72)); this.soak(m, col, d.rough, this.bump(mix(d.n, e.n, k), g, 1.1), a.r, flatUp);
     } else if (name === "water") {
       // a shallow basin with nobody in it: still, a little green, ruffled where the air touches it
       const t = uniform(0).onFrameUpdate((f: any) => f.time), g = w.xz, a = this.macro(g.mul(0.21).add(vec2(t.mul(0.011), t.mul(0.007)))), b = this.macro(g.mul(0.57).sub(vec2(t.mul(0.017), t.mul(-0.012)))), xy = a.rg.add(b.gr).sub(1).mul(0.09);
       m.colorNode = vec4(vec3(0.02, 0.032, 0.028), 1); m.roughnessNode = float(0.04); m.normalNode = this.bump(xy, vec2(g.x, g.y), 1);
     } else if (name === "glass") {
       // a dark room behind a pane that is never quite flat, a curtain in some of them
-      const id = o.piece ? varying(attribute("iid", "float")) : float(3), seed = fract(sin(id.mul(12.9898)).mul(43758.5453)), a = this.macro(p.mul(0.23).add(seed)), fold = sin(p.x.mul(58).add(seed.mul(20)).add(a.r.mul(6))).mul(0.5).add(0.5), curtain = smoothstep(0.42, 0.44, seed).mul(smoothstep(0.02, 0.05, p.x.sub(seed.sub(0.6).mul(0.7)).abs())), room = vec3(0.022, 0.02, 0.018);
-      m.colorNode = vec4(mix(room, vec3(0.42, 0.39, 0.33).mul(fold.mul(0.35).add(0.6)).mul(0.5), curtain).mul(a.b.mul(0.15).add(0.9)), 1); m.roughnessNode = float(0.05).add(a.g.mul(0.1)); m.normalNode = this.bump(a.rg.sub(0.5).mul(0.03), p); m.envMapIntensity = 1; m.openNode = max(m.openNode, 0.35);
+      const id = o.piece ? varying(attribute("iid", "float")) : float(3), seed = fract(sin(id.mul(12.9898)).mul(43758.5453)), a = this.macro(p.mul(0.23).add(seed)), fold = sin(p.x.mul(58).add(seed.mul(20)).add(a.r.mul(6))).mul(0.5).add(0.5), curtain = smoothstep(0.42, 0.44, seed).mul(smoothstep(0.02, 0.05, p.x.sub(seed.sub(0.6).mul(0.7)).abs())), room = mix(vec3(0.022, 0.02, 0.018), vec3(0.06, 0.055, 0.048), a.g), down = fract(seed.mul(7.3)).mul(1.3).add(0.5), slat = fract(p.y.div(0.055)), veil = step(seed, 0.24).mul(smoothstep(-0.01, 0.01, p.y.sub(down)));
+      m.colorNode = vec4(mix(room, vec3(0.42, 0.39, 0.33).mul(fold.mul(0.35).add(0.6)).mul(0.5), curtain).add(vec3(0.33, 0.32, 0.29).mul(slat.mul(0.45).add(0.55)).mul(veil)).mul(a.b.mul(0.15).add(0.9)), 1); m.roughnessNode = float(0.05).add(a.g.mul(0.1)); m.normalNode = this.bump(a.rg.sub(0.5).mul(0.03), p); m.envMapIntensity = 1; m.openNode = max(m.openNode, 0.35);
       if (o.piece && light.pieces) {
         // somebody is home: a lamp hangs near the ceiling, the curtain takes its colour
         const n = this.piece(), lamp = textureLoad(light.pieces, ivec2(n.mod(256).mul(8).add(7), n.div(256))).rgb, at = p.sub(vec2(seed.mul(0.7).add(0.2), 1.5)), pool = float(1).div(dot(at, at).mul(1.6).add(1)), far = this.macro(p.mul(vec2(0.31, 0.17)).add(seed.mul(3)));
@@ -166,10 +168,14 @@ export class StreetKit {
       const q = vec2(p.x.div(3), p.y.div(3.15)), c = floor(q), f = fract(q).toVar(), rnd = (k: number) => fract(sin(dot(c, vec2(12.9, 78.2)).add(age.mul(57)).add(k)).mul(43758.5)), aa = max(abs(dFdx(q)).add(abs(dFdy(q))).toVar(), vec2(0.004)), open = mask.x.oneMinus();
       const slot = (x: N, half: N, w: N) => smoothstep(w.mul(-0.7), w.mul(0.7), float(half).sub(abs(x))), box = (cx: N, cy: N, hx: N, hy: N) => slot(f.x.sub(cx), hx, aa.x).mul(slot(f.y.sub(cy), hy, aa.y));
       const kind = rnd(1).toVar(), tall = step(0.72, fract(sin(c.x.mul(7.7).add(age.mul(31))).mul(917.3))), h = mix(float(0.23), float(0.36), tall), cy = mix(float(0.56), float(0.42), tall), hole = box(0.5, cy, 0.165, h).mul(open).toVar(), drop = rnd(2).mul(h.mul(2)), blind = hole.mul(slot(f.y.sub(cy.add(h).sub(drop.mul(0.5))), drop.mul(0.5), aa.y)), wings = box(0.27, cy, 0.075, h).add(box(0.73, cy, 0.075, h)).mul(step(0.55, fract(age.mul(9.1)))).mul(step(0.3, kind)).mul(open).clamp(0, 1);
+      // in the dead of night the houses are only shapes with somebody awake here and there
+      const deep = light.night && light.sky < 0.1;
       const line = slot(f.y.sub(0.03), 0.028, aa.y).mul(open), under = slot(f.y.sub(0.5), 0.5, aa.y).mul(smoothstep(0.1, 0, abs(f.x.sub(0.5)).sub(0.14).max(0))).mul(slot(f.y.sub(cy.sub(h).sub(0.14)), 0.13, aa.y)).mul(open), wall = paint.mul(this.macro(p.mul(vec2(0.011, 0.017))).r.mul(0.4).add(0.8)).mul(this.macro(p.mul(vec2(0.11, 0.013))).g.mul(0.28).add(0.86)), leaf = mix(vec3(0.045, 0.075, 0.05), vec3(0.13, 0.1, 0.07), step(0.5, fract(age.mul(5.3)))), pane = mix(vec3(0.035, 0.04, 0.045), vec3(0.09, 0.1, 0.11), kind);
-      let k: N = mix(wall, wall.mul(1.12), line); k = mix(k, k.mul(0.8), under.mul(0.6)); k = mix(k, leaf, wings.mul(0.9)); k = mix(k, pane, hole); k = mix(k, mix(leaf.mul(1.3), vec3(0.42, 0.38, 0.3), step(0.45, fract(age.mul(9.1)))), blind.mul(0.9));
-      m.colorNode = vec4(light.night ? k.mul(0.5) : k, 1); m.roughnessNode = float(0.95).sub(hole.mul(0.6));
-      if (light.night) m.emissiveNode = mix(vec3(1, 0.46, 0.15), vec3(1, 0.7, 0.4), rnd(5)).mul(hole.sub(blind).clamp(0, 1)).mul(step(0.66, rnd(7))).mul(rnd(9).mul(0.45).add(0.12));
+      const top = slot(f.y.sub(cy.add(h).sub(0.045)), 0.045, aa.y), rail = max(slot(f.x.sub(0.5), 0.012, aa.x), slot(abs(f.x.sub(0.5)).sub(0.15), 0.014, aa.x)), sky = mix(pane, vec3(0.2, 0.23, 0.27), smoothstep(-0.3, 0.3, f.y.sub(cy).add(rnd(4).sub(0.5).mul(0.7))).mul(0.55)), ledge = box(0.5, cy.sub(h).sub(0.02), 0.2, 0.02).mul(open), eave = smoothstep(1.6, 0.0, mod(varying(mask.y).mul(32).sub(p.y), 32)).mul(open);
+      let k: N = mix(wall, wall.mul(1.12), line); k = mix(k, k.mul(0.8), under.mul(0.6)); k = mix(k, leaf.mul(mix(0.75, 1.15, fract(f.y.mul(26)))), wings.mul(0.9)); k = mix(k, mix(sky, vec3(0.34, 0.32, 0.28), rail.mul(0.8)), hole); k = mix(k, wall.mul(1.25), ledge); k = mix(k, mix(leaf.mul(1.3), vec3(0.42, 0.38, 0.3), step(0.45, fract(age.mul(9.1)))), blind.mul(0.9));
+      k = k.mul(hole.mul(top).mul(-0.7).add(1)).mul(eave.mul(-0.45).add(1));
+      m.colorNode = vec4(light.night ? k.mul(deep ? 0.2 : 0.5) : k, 1); m.roughnessNode = float(0.95).sub(hole.mul(0.6));
+      if (light.night) m.emissiveNode = mix(vec3(1, deep ? 0.4 : 0.46, deep ? 0.1 : 0.15), vec3(1, deep ? 0.62 : 0.7, deep ? 0.3 : 0.4), rnd(5)).mul(hole.sub(blind).clamp(0, 1)).mul(step(deep ? 0.86 : 0.66, rnd(7))).mul(rnd(9).mul(deep ? 0.16 : 0.45).add(deep ? 0.035 : 0.12));
     } else if (name === "net") {
       // chain link: wires where two families of diagonals pass; far away it is only a veil
       const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(abs(dFdx(q)).add(abs(dFdy(q))), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.25)));
@@ -179,7 +185,7 @@ export class StreetKit {
       const c = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)).mul(mask.y.mul(0.45).add(0.6)); m.colorNode = vec4(c, t.a); m.roughnessNode = float(0.72); m.specularIntensity = 0.35; m.thicknessColorNode = c.mul(vec3(1.2, 1.5, 0.45)); m.thicknessDistortionNode = float(0.3); m.thicknessAmbientNode = float(0.0); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(0.22);
     } else if (name === "prop" || name === "stone") {
       const cut = name === "stone", d = this.surface(cut ? "concrete" : "paint", p.add(w.xy.mul(0.37)).add(w.z.mul(0.21)), false), a = this.macro(w.xz.add(w.y.mul(vec2(0.7, 0.4))).mul(0.35)), own = this.pieceColour(o.piece ? light : null) as N;
-      const fade = this.macro(w.xz.add(w.y.mul(vec2(0.7, 0.4))).mul(0.12)), base = paint.mul(mix(vec3(1), own, mask.z)).mul(fade.r.sub(0.5).mul(0.35).add(1)), dirt = smoothstep(0.35, 1.05, a.r.mul(0.6).add(mask.w.mul(0.5)).add(a.g.mul(0.2))), fine = this.macro(p.mul(1.1).add(w.y.mul(0.13))), chip = smoothstep(0.74, 0.79, fine.b.mul(0.5).add(a.r.mul(0.42))).mul(smoothstep(0.2, 0.45, mask.w)).mul(mask.z).mul(smoothstep(0.9, 0.8, mask.x)), bare = cut ? vec3(0.3, 0.27, 0.22) : vec3(0.17, 0.085, 0.045);
+      const fade = this.macro(w.xz.add(w.y.mul(vec2(0.7, 0.4))).mul(0.12)), base = paint.mul(mix(vec3(1), own, mask.z)).mul(fade.r.sub(0.5).mul(0.35).add(1)), dirt = smoothstep(0.35, 1.05, a.r.mul(0.6).add(mask.w.mul(0.5)).add(a.g.mul(0.2))), fine = this.macro(p.mul(1.1).add(w.y.mul(0.13))), chip = smoothstep(0.78, 0.84, fine.b.mul(0.5).add(a.r.mul(0.42))).mul(smoothstep(0.2, 0.45, mask.w)).mul(mask.z).mul(smoothstep(0.9, 0.8, mask.x)), bare = cut ? vec3(0.3, 0.27, 0.22) : vec3(0.11, 0.06, 0.036);
       m.colorNode = vec4(mix(mix(base.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), base.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip), 1); m.roughnessNode = clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1); m.metalnessNode = mask.y.mul(dirt.mul(0.6).oneMinus()); m.normalNode = this.bump(d.n, p, cut ? 0.7 : 0.35);
     } else if (name === "coppi") {
       const d = this.surface("coppi", p, false), a = this.macro(p.mul(0.06)), b = this.macro(p.mul(0.4)), lichen = smoothstep(0.55, 0.8, a.r.mul(0.6).add(b.b.mul(0.45)));

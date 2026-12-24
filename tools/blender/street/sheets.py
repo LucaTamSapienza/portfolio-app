@@ -48,7 +48,7 @@ def leaves():
     a = np.asarray(sheet).astype(float); w = a[..., 3:] / 255; blur, k = a[..., :3] * w, w
     for s in (2, 6, 18, 40): b, q = (gaussian_filter(v, (s, s, 0)) for v in (a[..., :3] * w, w)); blur = np.where(k > .02, blur, b); k = np.where(k > .02, k, q)
     a[..., :3] = np.where(w > .5, a[..., :3], blur / np.maximum(k, 1e-3)); Image.fromarray(np.clip(a, 0, 255).astype("u1")).save(TMP / "leaves.png")
-    basis("-file", TMP / "leaves.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 3, "-mipmap", "-ktx2", "-output_file", OUT / "leaves.ktx2")
+    basis("-file", TMP / "leaves.png", "-etc1s", "-q", 235, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / "leaves.ktx2")
 
 def macro(n=1024):
     """R wide blotches, G water running down, B stains with an edge, A fine cracks. All tile."""
@@ -58,7 +58,7 @@ def macro(n=1024):
     u = lambda x, k=.18: np.clip(.5 + x * k, 0, 1); R = u(noise(1.5, 1, 200)); G = np.clip(.45 + noise(1.0, 3, 400, 1, 14) * .2 + noise(1.3, 1, 30) * .1, 0, 1); b = noise(1.7, 2, 260); B = np.clip((b + .25) * 1.4 + .5, 0, 1)
     pts = rng.random((420, 2)) * n; from_ = np.concatenate([pts + [i * n, j * n] for i in (-1, 0, 1) for j in (-1, 0, 1)]); from scipy.spatial import cKDTree
     y, x = np.mgrid[:n, :n]; q = np.stack([y + noise(1.6, 2, 120) * 9, x + noise(1.6, 2, 120) * 9], -1).reshape(-1, 2); d, _ = cKDTree(from_).query(q, k=2); A = np.clip(1 - (d[:, 1] - d[:, 0]).reshape(n, n) / 2.2, 0, 1) * np.clip(noise(1.6, 1, 14) * .8, 0, 1)
-    Image.fromarray((np.dstack([R, G, B, A]) * 255 + .5).astype("u1")).save(TMP / "macro.png"); basis("-file", TMP / "macro.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 2, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "macro.ktx2")
+    Image.fromarray((np.dstack([R, G, B, A]) * 255 + .5).astype("u1")).save(TMP / "macro.png"); basis("-file", TMP / "macro.png", "-resample", 512, 512, "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 2, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "macro.ktx2")
 
 def decals():
     """Things lying on the street or written on it, all drawn here. 4 x 4 cells: round cover, square cover, grate, small cover,
@@ -152,12 +152,12 @@ SKIES = {"borgata": ("quarry_01_puresky", 1.0), "sanlorenzo": ("kloofendal_38d_p
 def sky(place, w=2048):
     """Turns the picture so its sun stands where the plan says, takes the disc out and measures it."""
     # a partly clouded picture clips its sun: a clear Roman afternoon has four times the light of its sky
-    name, gain = SKIES[place]; strong = {"sanlorenzo": np.array([2.35, 2.15, 1.8]), "martes": np.array([.82, 1.15, 4.6])}.get(place, 1.0); f = SKY / f"{name}.hdr"
+    name, gain = SKIES[place]; strong = {"sanlorenzo": np.array([1.95, 1.76, 1.45]), "martes": np.array([.82, 1.15, 4.6])}.get(place, 1.0); f = SKY / f"{name}.hdr"
     if not f.exists(): f.write_bytes(urllib.request.urlopen(urllib.request.Request(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/{name}_2k.hdr", headers={"User-Agent": "asset-fetch/1.0"}), timeout=90).read())
     a = read_hdr(f) * np.array({"minerva": [.74, .86, 1.28]}.get(place, [1, 1, 1]), np.float32); h, w = a.shape[:2]; L = a @ np.array([.2126, .7152, .0722], np.float32); up = L.copy(); up[h // 2:] = 0; y, x = np.unravel_index(gaussian_filter(up, 2).argmax(), L.shape); el = 90 - (y + .5) / h * 180
-    if place == "colosseo":      # over Rome the night is never black: deep blue above, sodium glow along the roofs, and few stars
-        lat = np.radians(90 - (np.arange(h) + .5) / h * 180)[:, None, None]; g = np.exp(-np.maximum(lat, 0) / .16); stars = np.clip(a / np.maximum(gaussian_filter(a, (6, 6, 0)), 1e-6) - 1.6, 0, 6) * (lat > .25); turn_ = 1 + .35 * np.cos((np.arange(w) / w * 2 * np.pi))[None, :, None]
-        a = (np.array([.0105, .0160, .0330]) * (1 - .55 * g) + np.array([.110, .068, .040]) * g * turn_ + stars * .012 * np.array([.9, .95, 1.1])).astype(np.float32); a *= 1 + .10 * (gaussian_filter(np.random.default_rng(3).normal(size=(h, w, 1)), (22, 60, 0), mode="wrap") * 90).clip(-1.5, 1.5) * (.3 + g)
+    if place == "colosseo":      # a summer night over the Forum: deep blue above, colder and paler towards the west, the glow of the city only along the roofs, few stars
+        lat = np.radians(90 - (np.arange(h) + .5) / h * 180)[:, None, None]; up_ = np.maximum(lat, 0); g = np.exp(-up_ / .32); city = np.exp(-(up_ / .045) ** 1.3); stars = np.clip(a / np.maximum(gaussian_filter(a, (6, 6, 0)), 1e-6) - 3.2, 0, 5) * (lat > .2); turn_ = 1 + .35 * np.cos((np.arange(w) / w * 2 * np.pi))[None, :, None]
+        a = (np.array([.004, .008, .022]) * (1 - g) + np.array([.0185, .0235, .0365]) * g * (.75 + .25 * turn_) + np.array([.050, .024, .008]) * city * (1.6 - .6 * turn_) + stars * .035 * np.array([.9, .95, 1.1])).astype(np.float32); a *= 1 + .06 * (gaussian_filter(np.random.default_rng(3).normal(size=(h, w, 1)), (22, 60, 0), mode="wrap") * 90).clip(-1.5, 1.5) * (.3 + g)
     dw = (np.cos(np.radians(90 - (np.arange(h) + .5) / h * 180)) * (2 * np.pi / w) * (np.pi / h))[:, None, None]; yy, xx = np.mgrid[:h, :w]; dx = (xx - x + w / 2) % w - w / 2; ang = np.hypot(yy - y, dx * np.cos(np.radians(el))) / h * 180; plan = json.loads((ROOT / f"src/world/layouts/{place}.json").read_text())["sky"]; E = np.zeros(3)
     if plan["sunElevation"] > 0:
         ring = (ang > 3.2) & (ang < 4.2); base = np.median(a[ring], 0); hot = (ang < 3.2) & (L > base @ np.array([.2126, .7152, .0722]) * 1.02); E = ((a - base) * hot[..., None] * dw).sum((0, 1)); E = E * strong; a = np.where(hot[..., None], base, a)

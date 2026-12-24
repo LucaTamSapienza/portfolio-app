@@ -25,8 +25,10 @@ def wall(S, w, seed):
                 hs = [-.5] + vs
                 for h in hs:
                     for u in us: P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * max(0, 1 - (H - h) / 1.6), np.clip(1 - h / .8, 0, 1), np.clip(1 - (H - h) / .5, 0, 1), 0)); L2.append((u, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
+                c = bag.atlas.chart(step, H + .5, 8 if near else 3)
+                if near and w.get("id"): S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 n = len(us); F = [t for j in range(len(hs) - 1) for x in range(n - 1) for t in ((j * n + x, j * n + x + 1, (j + 1) * n + x + 1), (j * n + x, (j + 1) * n + x + 1, (j + 1) * n + x))]; F = F if n_ > 0 else [f[::-1] for f in F]
-                bag.add(ch, mat, P, N3 * n_, F, q, (*tint, age), M, L2, bag.atlas.chart(step, H + .5, 8 if near else 3))
+                bag.add(ch, mat, P, N3 * n_, F, q, (*tint, age), M, L2, c)
             face(th / 2, U3, 1, True); face(-th / 2, U3, -1, w["style"] in ("travertine", "tuff", "parapet", "basin"))
             along = unit(v3(p1[0], g1, p1[1]) - v3(p0[0], g0, p0[1])); mid = v3(*((lambda q: (q[0], (g0 + g1) / 2, q[1]))((p0 + p1) / 2))); ov = .06 if H > 1.4 else .04; hc = .16 if H > 2 else .12; stones = max(1, round(step / 1.4))
             for j in range(stones): t = (j + .5) / stones - .5; bag.box(ch, "sill" if mat != "slab" else "slab", mid + along * t * step + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones - .006, hc, th + 2 * ov), bevel=.02, tint=(*(np.array(hexrgb(cope)) * rng.uniform(.86, 1.04)), .8), mask=(.2, 0, .2, rng.random()), dens=7, faces="uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))

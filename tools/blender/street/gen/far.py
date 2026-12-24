@@ -11,7 +11,7 @@ AROUND = {
     "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, colors=["#c98f5c", "#cfae72", "#c07f5c", "#c9b99a", "#b56f50", "#d0a878"]),
     "martes": dict(near=16, step=27, floors=(4, 7), built=.62, pines=.8, colors=["#cdbda2", "#c4a27e", "#b5a998", "#d3cabb", "#a87e62"]),
     "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cbbfa8", "#b98d6e", "#c9b79a", "#a7775a"]),
-    "colosseo": dict(near=30, step=26, floors=(3, 6), built=.5, pines=1.0, colors=["#c99a68", "#cfb07c", "#bf8a62", "#c9b998"]),
+    "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99a68", "#cfb07c", "#bf8a62", "#c9b998"]),
 }
 
 def ground(S, A):
@@ -36,17 +36,18 @@ def city(S, A, base):
             if rng.random() > A["built"] * (1 if out < 120 else .8): 
                 if rng.random() < A["pines"] and not keep.contains(Point(cx, cz)): S.parts.place(f"farpine{rng.integers(2)}", pine(int(rng.integers(2))), (cx, ground_y(S, cx, cz, base), cz), rng.uniform(0, 6), (rng.uniform(.8, 1.25), rng.uniform(.75, 1.3), rng.uniform(.8, 1.25)), "#ffffff", rng.random())
                 continue
-            w, d = st * rng.uniform(.55, .86), st * rng.uniform(.42, .72); a = turn + rng.choice([0, np.pi / 2]); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); c = v3(cx, 0, cz); foot = Polygon([(c + U * i * w / 2 + W * j * d / 2)[[0, 2]] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            w, d = (max(6, round(v * st / 3) * 3) for v in (rng.uniform(.55, .86), rng.uniform(.42, .72)));      # whole windows only
+            a = turn + rng.choice([0, np.pi / 2]); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); c = v3(cx, 0, cz); foot = Polygon([(c + U * i * w / 2 + W * j * d / 2)[[0, 2]] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
             if keep.intersects(foot) or (S.only is not None and S.only.distance(foot) > 200): continue
-            h = rng.integers(A["floors"][0], A["floors"][1] + 1) * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * 3.0
-            S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), rng.random()), mask=(0, 0, 0, 0), faces="lrfb", lm=False, uv0=uv); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
-            near_ = rng.random() < .75
+            h = rng.integers(A["floors"][0], A["floors"][1] + 1) * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
+            S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), rng.random()), mask=(0, ((uv[1] + h) % 32) / 32, 0, 0), faces="lrfb", lm=False, uv0=uv); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
+            near_ = rng.random() < .75; bal = rng.uniform(.7, .98) * np.array([1, .98, .95])
             for sg, ax, l, dd in ((1, W, w, d), (-1, W, w, d), (1, U, d, w), (-1, U, d, w)):       # columns of balconies and the storey lines
                 V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2
                 S.bag.box("far", "far", fr + UP * (y + h + .15) + ax * sg * .15, V_, UP, np.cross(V_, UP), (l + .5, .5, .5) , tint=(*np.clip(col * .92, 0, 1), 0), mask=(1, 0, 0, 0), faces="fd", lm=False)
-                for u in np.arange(-l / 2 + 2.7, l / 2 - 2, rng.choice([6.0, 9.0])):
+                for u in np.arange(-l / 2 + 1.5 + 3 * rng.integers(0, 2), l / 2 - 1.4, rng.choice([3.0, 6.0, 6.0, 9.0])):
                     if near_ and l > 9 and out < 55:
-                        for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("far", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .95) + ax * sg * .55, V_, UP, np.cross(V_, UP), (3.0, 1.05, 1.1), tint=(*np.clip(col * (1.06 if f_ % 2 else 1.0), 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
+                        for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("far", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .95) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
             for _ in range(2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 else None
             if rng.random() < .85: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             n += 1
@@ -58,10 +59,10 @@ def pine(seed):
     """A stone pine as a shape in the haze: bare trunk, flat crown in three clumps."""
     def b(p):
         rng = np.random.default_rng(seed); H = 13.0; G = (.17, .22, .12, .5)
-        T = dict(tint=(.33, .25, .2, .5), own=0, rough=.9); p.tube([(0, 0, 0), (.25, H * .35, 0), (0, H * .62, .2)], .26, 5, **T); n = 6
+        T = dict(tint=(.33, .25, .2, .5), own=0, rough=.9); p.tube([(0, 0, 0), (.25, H * .35, 0), (0, H * .62, .2)], .26, 5, **T); n = 5
         for k in range(n):
-            a = k * 6.283 / (n - 1) + rng.uniform(-.4, .4); q = 0 if k == n - 1 else rng.uniform(1.7, 3.0); r = rng.uniform(1.5, 2.3) if q else 2.4; c = (np.cos(a) * q, H * .80 + (.75 if not q else rng.uniform(-.3, .35)), np.sin(a) * q); p.tube([(0, H * .6, .2), (c[0] * .75, c[1] - .2, c[2] * .75)], .10, 4, **T)
-            g = rng.uniform(.75, 1.15); p.lathe([(.05, -.35), (r * .8, -.55), (r, -.05), (r * .86, .65), (r * .5, 1.15), (0.02, 1.35)], 7, c=c, tint=(G[0] * g, G[1] * g, G[2] * g, .5), own=0, rough=.95, grime=0)
+            a = k * 6.283 / (n - 1) + rng.uniform(-.4, .4); q = 0 if k == n - 1 else rng.uniform(1.7, 3.0); r = rng.uniform(1.5, 2.3) if q else 2.4; c = (np.cos(a) * q, H * .80 + (.75 if not q else rng.uniform(-.3, .35)), np.sin(a) * q); p.tube([(0, H * .6, .2), (c[0] * .75, c[1] - .2, c[2] * .75)], .10, 3, **T)
+            g = rng.uniform(.75, 1.15); p.lathe([(.05, -.35), (r * .8, -.55), (r, -.05), (r * .86, .65), (r * .5, 1.15), (0.02, 1.35)], 6, c=c, tint=(G[0] * g, G[1] * g, G[2] * g, .5), own=0, rough=.95, grime=0)
     return b
 def build(S):
     A = AROUND[S.plan.name]; base = ground(S, A); return city(S, A, base)

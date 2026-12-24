@@ -1,5 +1,5 @@
 # Fetches the CC0 surfaces named in src/world/materials.json and turns each into two small files:
-#   <set>_c.ktx2  albedo + height in alpha (ETC1S)       <set>_n.ktx2  normal x,y as RRRG (UASTC)
+#   <set>_c.ktx2  albedo + height in alpha (ETC1S)       <set>_n.ktx2  normal x,y as RRRG (UASTC), at `nres` when a smaller one is enough
 # Roughness is not shipped: it is fitted here as a line over albedo brightness and height, and written back
 # to the register together with the mean colour that the light bake needs.
 #   uv run --with numpy --with pillow python tools/blender/street/textures.py [set ...]
@@ -58,7 +58,7 @@ def pack(name, s):
     Image.fromarray(u8(np.dstack([n[..., 0]] * 3 + [n[..., 1]]))).save(TMP / f"{name}_n.png")
     run = lambda *a: subprocess.run(["nice", "basisu", *map(str, a)], check=True, stdout=subprocess.DEVNULL)
     run("-file", TMP / f"{name}_c.png", "-etc1s", "-q", 200, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / f"{name}_c.ktx2")
-    run("-file", TMP / f"{name}_n.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 2.0, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / f"{name}_n.ktx2")
+    nr = s.get("nres", res); run("-file", TMP / f"{name}_n.png", *(["-resample", nr, nr] if nr != res else []), "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 2.0, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / f"{name}_n.ktx2")
     kb = [(OUT / f"{name}_{x}.ktx2").stat().st_size // 1024 for x in "cn"]
     print(f"{name}: {info['name']} by {info['author']}, {s.get('size') or info.get('size')} m, mean {mean.round(3)}, rough {k.round(2)}, {kb} KB", flush=True)
     return name, {"size": round(s.get("size") or info.get("size") or 2, 3), "mean": [round(float(x), 4) for x in stored], "rough": [round(float(x), 3) for x in k]}
