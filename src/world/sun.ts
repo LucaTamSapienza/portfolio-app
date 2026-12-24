@@ -3,10 +3,13 @@
 import { DirectionalLight, Object3D, ShadowBaseNode, Vector3 } from "three/webgpu";
 import { Fn, float, mix, positionWorld, shadow, smoothstep, uniform, vec4 } from "three/tsl";
 
-/** Things that never move cast into the first two maps, things that move into the third. `userData.unseen` keeps something out of both. */
-export const STATIC = 1, MOVING = 2;
-export const asStatic = (o: Object3D) => o.traverse((c) => { if (!c.userData.unseen) c.layers.enable(STATIC); });
-export const asMoving = (o: Object3D) => o.traverse((c) => { c.layers.enable(MOVING); });
+/** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
+ *  `userData.unseen` keeps something out of all of them. */
+export const STATIC = 1, MOVING = 2, MIRRORED = 3;
+const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
+const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; c.layers.enable(layer); if (!wet(c)) c.layers.enable(MIRRORED); });
+export const asStatic = (o: Object3D) => join(o, STATIC);
+export const asMoving = (o: Object3D) => join(o, MOVING);
 
 class Caster extends Object3D { target = new Object3D(); castShadow = true; shadow: any = null; span = 10; reach = 60; color: any = null; type = "SunCaster"; }
 
@@ -19,7 +22,7 @@ export class SunShadow extends ShadowBaseNode {
     super(sun);
     for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span = span; s.shadowNode = undefined;
-      s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = layer === MOVING; s.needsUpdate = true; c.name = `sun-${span}`;
+      s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
       this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
     this.nearR.value = o.nearSpan / 2;
@@ -38,7 +41,7 @@ export class SunShadow extends ShadowBaseNode {
   follow(p: Vector3) {
     const n = this.casters[1];
     if (this.at.distanceTo(p) > n.span * 0.16) { this.at.copy(p); this.put(n, p); n.shadow.needsUpdate = true; this.focus.value.copy(p); }
-    this.put(this.casters[2], p);
+    this.put(this.casters[2], p); this.casters[2].shadow.needsUpdate = true;
   }
   private put(c: Caster, p: Vector3) {
     const cam = c.shadow.camera, h = c.span / 2, texel = c.span / c.shadow.mapSize.width;

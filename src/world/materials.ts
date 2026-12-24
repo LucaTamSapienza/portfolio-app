@@ -4,10 +4,11 @@ import { DoubleSide, EnvironmentNode, MeshSSSNodeMaterial, MeshStandardNodeMater
 import * as TSL from "three/tsl";
 import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import register from "./materials.json";
+import { rings, type Mirror } from "./mirror.ts";
 
 // node types do not survive generic helpers like these: the shader compiler is the one that checks them
 const {
-  Break, If, Loop, abs, attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, floor, fract, int, inverseSqrt, ivec2, max, min, mix, mod, normalView, normalWorld, normalize, positionView, positionWorld,
+  Break, Fn, If, Loop, abs, attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, floor, fract, int, inverseSqrt, ivec2, max, min, mix, mod, normalView, normalWorld, normalize, positionView, positionWorld,
   round, sin, smoothstep, step, texture, textureLoad, uniform, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 
@@ -42,8 +43,10 @@ export interface RoadSheet { /** Tone of the asphalt. */ map: Texture; /** Dista
 export class StreetKit {
   /** 0 dry, 0.5 wet in patches, 1 puddles. */
   readonly wet = uniform(0);
-  /** Colour of a mirror image of the street, given by the engine for flat places. */
-  reflection: N | null = null;
+  /** Rain that is falling now, 0 to 1. */
+  readonly rain = uniform(0);
+  /** The street upside down, given by the engine where the ground is flat and the machine can afford it. */
+  mirror: Mirror | null = null;
   /** How much sky is left on the ground under whoever stands on it. */
   contact: N | null = null;
   private maps = new Map<string, Promise<Texture>>(); private ready = new Map<string, Texture>();
@@ -83,10 +86,14 @@ export class StreetKit {
     return normalize(T.mul(k).mul(xy.x.mul(amount)).add(B.mul(k).mul(xy.y.mul(amount))).add(Ng)) as N;
   }
   /** Rain on a porous surface: darker, then shiny, then a film of water. `low` is 1 in the hollows. */
-  private soak(m: N, col: N, rough: N, nrm: N, low: N, flat: N) {
+  private soak(m: N, col: N, rough: N, nrm: N, low: N, flat: N | 0) {
     const w = this.wet as N, damp = smoothstep(0, 0.35, w.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.12).sub(w.mul(0.62)))).mul(flat).toVar();
     m.colorNode = vec4(col.mul(mix(1, 0.42, damp)).mul(mix(1, 0.6, pool)), 1); m.roughnessNode = mix(mix(rough, rough.mul(0.35).add(0.08), damp), 0.035, pool); m.normalNode = normalize(mix(nrm, normalView as N, pool.mul(0.97)));
-    if (this.reflection) { const v = normalize((cameraPosition).sub(positionWorld)), f = float(0.02).add(float(0.98).mul(clamp(v.y, 0, 1).oneMinus().pow(5))); m.emissiveNode = (this.reflection).rgb.mul(f).mul(pool.add(damp.mul(0.25))); }
+    if (!flat.isNode || !this.mirror) return;
+    // a mirror where the water stands, a long smear where it only wets
+    m.userData.wet = true; const v = normalize(cameraPosition.sub(positionWorld)), f = float(0.03).add(float(0.97).mul(clamp(v.y, 0, 1).oneMinus().pow(5))), film = pool.add(damp.mul(0.3)).clamp(0, 1).mul(flat).toVar();
+    m.openNode = m.openNode.mul(film.mul(this.mirror.on).oneMinus());
+    m.emissiveNode = Fn(() => { const c = vec3(0).toVar(); If(film.greaterThan(0.004), () => { c.assign(this.mirror!.see(rings(this.rain).mul(pool), mix(0.62, 0.05, pool)).mul(f).mul(film)); }); return c; })();
   }
   private lit(m: StreetMaterial | LeafMaterial, light: Light, piece: boolean) {
     let e: N;
@@ -181,7 +188,7 @@ export class StreetKit {
       m.colorNode = vec4(mix(mix(base.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), base.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip), 1); m.roughnessNode = clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1); m.metalnessNode = mask.y.mul(dirt.mul(0.6).oneMinus()); m.normalNode = this.bump(d.n, p, cut ? 0.7 : 0.35);
     } else if (name === "coppi") {
       const d = this.surface("coppi", p, false), a = this.macro(p.mul(0.06)), b = this.macro(p.mul(0.4)), lichen = smoothstep(0.55, 0.8, a.r.mul(0.6).add(b.b.mul(0.45)));
-      this.soak(m, mix(d.col.mul(vec3(1.05, 1.35, 1.7)).mul(a.r.mul(0.7).add(0.62)), vec3(0.2, 0.185, 0.13), lichen.mul(0.55)), d.rough, this.bump(d.n, p, 1.4), float(0.2), float(0));
+      this.soak(m, mix(d.col.mul(vec3(1.05, 1.35, 1.7)).mul(a.r.mul(0.7).add(0.62)), vec3(0.2, 0.185, 0.13), lichen.mul(0.55)), d.rough, this.bump(d.n, p, 1.4), float(0.2), 0);
     } else {
       // plaster and everything that is cast or cut: paint over an older coat over the bare render, stained by water
       const set = MATERIALS[name]?.set ?? "concrete", wall = name === "plaster", d = this.surface(set, p), a = this.macro(p.mul(vec2(0.055, 0.075))).toVar(), b = this.macro(p.mul(0.37)).toVar(), run = this.macro(p.mul(vec2(0.52, 0.05))).g, neutral = SETS[set].neutral, det = neutral ? d.col.div(0.42) : d.col.div(vec3(...(SETS[set].mean as [number, number, number])));
@@ -207,7 +214,7 @@ export class StreetKit {
       if (name === "plaster") col = col.mul(mask.w.mul(-0.55).add(1));
       // the hand of the plasterer: slow waves that only low sun can see
       const wave = wall ? this.macro(p.mul(0.11)).rg.sub(0.5).mul(0.16) : vec2(0);
-      this.soak(m, clamp(col, 0.02, 0.85), clamp(rough, 0.3, 1), this.bump(nrm.add(wave), p, wall ? 1.1 : 0.9), name === "paving" ? a.r.mul(0.9) : float(0.35).add(mask.y.mul(0.4)), name === "paving" ? flatUp : float(0)); void h;
+      this.soak(m, clamp(col, 0.02, 0.85), clamp(rough, 0.3, 1), this.bump(nrm.add(wave), p, wall ? 1.1 : 0.9), name === "paving" ? a.r.mul(0.9) : float(0.35).add(mask.y.mul(0.4)), name === "paving" ? flatUp : 0); void h;
     }
     // walls are single sheets: the shadow must see both their sides, or the sun slips in through the roofs
     if (name !== "decal" && name !== "net") m.shadowSide = DoubleSide;

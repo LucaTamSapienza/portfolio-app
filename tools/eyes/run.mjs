@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 
 const argv = process.argv.slice(2), opt = Object.fromEntries(argv.filter((a) => a.startsWith("--")).map((a) => { const [k, ...v] = a.slice(2).split("="); return [k, v.join("=") || true]; }));
 const [cmd = "shots", ...rest] = argv.filter((a) => !a.startsWith("--"));
-const phone = !!opt.phone, [W, H] = (opt.size ?? (phone ? "390x844" : "1512x945")).split("x").map(Number), dpr = +(opt.dpr ?? (phone ? 3 : 2)), out = opt.out ?? ".lavoro/foto/occhi", name = opt.name ?? "";
+const phone = !!opt.phone, [W, H] = (opt.size ?? (phone ? "390x844" : "1512x945")).split("x").map(Number), dpr = +(opt.dpr ?? (phone ? 3 : 2)), out = opt.out ?? ".lavoro/foto/occhi", name = opt.name === true ? "" : opt.name ?? "";
 mkdirSync(out, { recursive: true });
 
 let server = null, url = opt.url;

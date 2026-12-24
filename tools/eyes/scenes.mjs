@@ -2,7 +2,11 @@
 const go = (s) => `g.stand(${s}); g.auto = true; g.rider.bike.engineOn = true;`;
 /** The scooter from any side: distance, angle from behind (radians, towards the rider's right), height of the eye and of the target. */
 const around = (d, a, h, at = 0.75, fov = 30) => `{ const b = g.rider.bike, V = g.rig.camera.position, y = b.yaw + Math.PI + ${a}; g.rig.play({ pos: V.clone().set(b.x + Math.sin(y) * ${d}, b.y + ${h}, b.z + Math.cos(y) * ${d}), look: V.clone().set(b.x, b.y + ${at}, b.z), fov: ${fov} }, 0.01); await sim(0.1); }`;
+/** A thing of the plan from close by: its type, how many to skip, distance, angle from its front, height of the eye. */
+const thing = (type, skip, d, a, h, at = 0.7, fov = 32) => `{ const q = g.journey.place.plan.props.filter((p) => p.type.startsWith("${type}"))[${skip}], V = g.rig.camera.position, y = q.yaw + ${a}, r = g.journey.place.route.project(q.x, q.z).s - g.journey.place.open[0]; g.stand(r - 7); g.rig.play({ pos: V.clone().set(q.x + Math.sin(y) * ${d}, q.y + ${h}, q.z + Math.cos(y) * ${d}), look: V.clone().set(q.x, q.y + ${at}, q.z), fov: ${fov} }, 0.01); await sim(0.3); }`;
 export const SCENES = [
+  { name: "car-hatch", place: "sanlorenzo", fresh: true, js: thing("car_hatch", 1, 4.6, 0.65, 1.35) }, { name: "car-panda", place: "sanlorenzo", js: thing("car_panda", 1, 4.4, -0.7, 1.3) }, { name: "car-back", place: "sanlorenzo", js: thing("car_hatch", 2, 4.6, 2.6, 1.2) },
+  { name: "car-van", place: "sanlorenzo", js: thing("van", 0, 6, 0.7, 1.5, 0.95) }, { name: "car-ape", place: "sanlorenzo", js: thing("ape", 0, 4, -0.75, 1.2) }, { name: "car-scooters", place: "sanlorenzo", js: thing("scooters", 0, 3.6, -1.5, 1.2, 0.55) },
   { name: "bike-rear", place: "borgata", fresh: true, js: `g.stand(66); await sim(0.4); ${around(3.4, 0, 1.5, 0.8, 42)}` },
   { name: "bike-three", place: "borgata", js: around(3.4, 0.6, 1.35) },
   { name: "bike-side", place: "borgata", js: around(3.4, -1.45, 0.8, 0.6, 40) },
