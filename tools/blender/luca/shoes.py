@@ -110,6 +110,23 @@ def grid_faces(M, K, start=0, flip=False):
     return f
 
 
+def rect_uv(M, K, box, wrap=True, extra=0):
+    """UVs for grid_faces laid out in a rectangle of the shoe texture (x0, y0, x1, y1)."""
+    x0, y0, x1, y1 = box
+    out = []
+    w = M if wrap else M - 1
+    for i in range(K - 1):
+        for j in range(w):
+            a, b = x0 + (x1 - x0) * j / w, x0 + (x1 - x0) * (j + 1) / w
+            c, d = y0 + (y1 - y0) * i / (K - 1), y0 + (y1 - y0) * (i + 1) / (K - 1)
+            out.append(((a, c), (b, c), (b, d), (a, d)))
+    return out
+
+
+BOX = dict(upper=(.002, .462, .998, .998), lining=(.002, .402, .998, .456), sole=(.002, .222, .998, .396), bottom=(.004, .004, .500, .214),
+           tongue=(.520, .004, .680, .214), laces=(.700, .004, .840, .214), sock=(.860, .004, .996, .214))
+
+
 def lace_tubes(P, rows=6):
     """Flat laces across the throat, from eyelet to eyelet."""
     M = P.shape[1]
@@ -175,24 +192,31 @@ def make(name, side, origin, M=112, K=26, detail=True, splay=0.0):
     """One shoe standing on the ground under the foot. Returns the object; panels tell the parts apart."""
     parts = []
     P = upper(M, K, detail)
-    parts.append(('upper', P.reshape(-1, 3), grid_faces(M, K)))
+    parts.append(('upper', P.reshape(-1, 3), grid_faces(M, K), rect_uv(M, K, BOX['upper'])))
     # The leather turns inside at the opening.
     lip = np.stack([P[-1], P[-1] * [.90, .97, 1] + [0, 0, .0010], P[-1] * [.84, .94, 1] - [0, 0, .012], P[-1] * [.80, .92, 1] - [0, 0, .035]])
-    parts.append(('lining', lip.reshape(-1, 3), grid_faces(M, 4)))
+    parts.append(('lining', lip.reshape(-1, 3), grid_faces(M, 4), rect_uv(M, 4, BOX['lining'])))
     S = sole(M)
     f = grid_faces(M, len(S))
     f.append(tuple(range(M))[::-1])
-    parts.append(('sole', S.reshape(-1, 3), f))
-    parts.append(('tongue', *tongue()))
+    b = BOX['bottom']
+    flat = lambda p: (b[0] + (p[1] + .24) / .31 * (b[2] - b[0]), b[1] + (p[0] + .06) / .125 * (b[3] - b[1]))
+    parts.append(('sole', S.reshape(-1, 3), f, rect_uv(M, len(S), BOX['sole']) + [[flat(S[0][j]) for j in range(M)][::-1]]))
+    tv, tf = tongue()
+    parts.append(('tongue', tv, tf, rect_uv(11, 18, BOX['tongue'], wrap=False)))
+    n_lace = 20 if detail else 11
     for c in lace_tubes(P):
-        parts.append(('laces', *ribbon(c, .0075, .0022)))
-    parts.append(('sock', *sock()))
-    V, F, T, n = [], [], [], 0
+        lv, lf = ribbon(c, .0075, .0022, n_lace)
+        parts.append(('laces', lv, lf, rect_uv(8, n_lace, BOX['laces'])))
+    sv, sf = sock(40 if detail else 18)
+    parts.append(('sock', sv, sf, rect_uv(40 if detail else 18, 5, BOX['sock'])))
+    V, F, T, UV, n = [], [], [], [], 0
     names = ['upper', 'lining', 'sole', 'tongue', 'laces', 'sock']
-    for tag, v, fc in parts:
+    for tag, v, fc, uv in parts:
         V.append(v)
         F += [tuple(i + n for i in q) for q in fc]
         T += [names.index(tag)] * len(fc)
+        UV += uv if side == 'l' else [q[::-1] for q in uv]
         n += len(v)
     V = np.vstack(V)
     if side == 'r':
@@ -201,6 +225,8 @@ def make(name, side, origin, M=112, K=26, detail=True, splay=0.0):
     a = splay if side == 'l' else -splay
     R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
     o = new_mesh(name, V @ R.T + np.asarray(origin), F)
+    u = o.data.uv_layers.new(name='UVMap')
+    u.data.foreach_set('uv', np.array([c for q in UV for c in q], np.float32).ravel())
     at = o.data.attributes.new('panel', 'INT', 'FACE')
     at.data.foreach_set('value', T)
     o['panels'] = ','.join(names)

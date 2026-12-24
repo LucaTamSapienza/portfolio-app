@@ -1,5 +1,6 @@
 """Let the clothes fall. The body moves from the fitting pose to the real one, the cloth follows and settles.
-   --pose ride|walk  --end frames  --only jeans|polo"""
+   --pose ride|walk  --end frames  --only jeans|polo
+   Run the jeans first: every frame is kept, and the polo then falls over them. CPU only, no queue needed."""
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
@@ -45,18 +46,38 @@ def collider(o, outer=0.004, friction=8.0, damp=0.6):
     c.use_culling = True
 
 
-cs = body.modifiers.new('volume', 'CORRECTIVE_SMOOTH')
+only = opt('only', 'jeans')
+END = END
+S.frame_set(1)
+# Only the part of the body the garment can touch: fewer triangles, faster nights.
+import bmesh
+names = deform_bones(rig)
+dom, _ = patterns.dominant(body, names)
+full = body
+near = ['pelvis', 'spine_01', 'spine_02', 'thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'foot_l', 'foot_r'] if only == 'jeans' else \
+       ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r', 'neck_01', 'thigh_l', 'thigh_r']
+hit = body.copy()
+hit.data = body.data.copy()
+hit.name = 'body_hit'
+S.collection.objects.link(hit)
+bm = bmesh.new()
+bm.from_mesh(hit.data)
+bm.verts.ensure_lookup_table()
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if dom[v.index] not in near], context='VERTS')
+bm.to_mesh(hit.data)
+bm.free()
+cs = hit.modifiers.new('volume', 'CORRECTIVE_SMOOTH')
 cs.factor, cs.iterations, cs.use_only_smooth = 0.5, 12, True
-collider(body)
+collider(hit)
 for s in 'lr':
     collider(obj('shoe_' + s), 0.003)
-if which == 'ride':
+if which == 'ride' and only == 'jeans':
     parts = scene.mannequin()
     for p in parts:
         if p.name.startswith(('moto_seat', 'moto_floor')):
             collider(p, 0.003, 12)
 # The backpack goes on last: its back panel and the straps come down on the polo and press it.
-if not opt('nopack') and opt('only') != 'jeans':
+if not opt('nopack') and only == 'polo':
     names = deform_bones(rig)
     S.frame_set(END)
     w = weights_array(body, names)
@@ -101,29 +122,45 @@ if not opt('nopack') and opt('only') != 'jeans':
     sol.thickness, sol.offset = .02, 1 if o.data.polygons[0].normal.y > 0 else -1
     collider(o, .002, 14)
 
-only = opt('only')
 CLOTH = {
     # light heavy cotton: holds its folds, does not stretch
     'jeans': dict(mass=0.45, tension=40, compression=40, shear=18, bend=3.2, damp=8, air=1.2),
     # fine merino knit: soft, a bit elastic, hugs the shoulders
     'polo': dict(mass=0.22, tension=14, compression=10, shear=3.5, bend=0.35, damp=6, air=1.0),
 }
+if only == 'jeans':
+    bpy.data.objects.remove(obj('polo'))
+else:
+    under = obj('jeans')
+    under.shape_key_clear()
+    frames = np.load(os.path.join(TMP, f'frames_{which}_jeans.npy'), mmap_mode='r')
+    # Keep the seat and the thighs: the polo never reaches the hem.
+    keep_z = frames[0][:, 2] > 0.70
+    bm = bmesh.new()
+    bm.from_mesh(under.data)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not keep_z[v.index]], context='VERTS')
+    bm.to_mesh(under.data)
+    bm.free()
+    for s in 'lr':
+        bpy.data.objects.remove(obj('shoe_' + s))
+    set_coords(under, frames[0][keep_z])
+    collider(under, 0.003, 6)
 for name, k in CLOTH.items():
-    if only and only != name:
-        bpy.data.objects.remove(obj(name))
+    if only != name:
         continue
     o = obj(name)
     n = len(o.data.vertices)
     m = o.modifiers.new('cloth', 'CLOTH')
     st, co = m.settings, m.collision_settings
-    st.quality = 10
+    st.quality = int(opt('quality', 7))
     st.mass = k['mass']
     st.air_damping = k['air']
     st.tension_stiffness, st.compression_stiffness, st.shear_stiffness, st.bending_stiffness = k['tension'], k['compression'], k['shear'], k['bend']
     st.tension_damping = st.compression_damping = k['damp']
     st.shear_damping = k['damp']
     st.bending_damping = 0.6
-    co.collision_quality = 4
+    co.collision_quality = 3
     co.distance_min = 0.004
     co.use_self_collision = True
     co.self_distance_min = 0.0035
@@ -162,44 +199,33 @@ for name, k in CLOTH.items():
     write_weights(o, names, gw)
     # The garment was cut on the fitting pose: bring it back to rest so that the rig puts it right there.
     kept = weights_array(o, names)
-    set_coords(o, skin(coords(o), kept, mats, inverse=True))
+    back = skin(coords(o), kept, mats, inverse=True)
+    set_coords(o, back)
+    set_coords(o, back, 'start')
+    st.rest_shape_key = o.data.shape_keys.key_blocks['cut']
     a = o.modifiers.new('rig', 'ARMATURE')
     a.object = rig
     activate(o)
     bpy.ops.object.modifier_move_to_index(modifier='rig', index=0)
     o.modifiers['cloth'].point_cache.frame_start, o.modifiers['cloth'].point_cache.frame_end = 1, END
-    if name == 'jeans':
-        collider(o, 0.003, 6)
 
 t = time.time()
+kept_frames = []
 for f in range(1, END + 1):
+    if only == 'polo':
+        set_coords(under, frames[min(f, len(frames)) - 1][keep_z])
     S.frame_set(f)
+    if only == 'jeans':
+        kept_frames.append(coords(obj('jeans'), evaluated=True).astype(np.float32))
     if f % 20 == 0:
         dg = bpy.context.evaluated_depsgraph_get()
         r = []
-        for n in CLOTH:
-            if n in bpy.data.objects:
+        for n in (only,):
+            if True:
                 c = coords(obj(n), evaluated=True)
                 r.append((n, np.round(c.min(0), 2).tolist(), np.round(c.max(0), 2).tolist()))
         print('FRAME', f, round(time.time() - t), 's', r, flush=True)
-# Freeze the result as plain meshes in the final pose.
-for name in CLOTH:
-    if name not in bpy.data.objects:
-        continue
-    o = obj(name)
-    c = coords(o, evaluated=True)
-    np.save(os.path.join(BLEND, f'sim_{which}_{name}.npy'), c)
-    for m in list(o.modifiers):
-        o.modifiers.remove(m)
-    set_coords(o, c)
-for x in ('straps_proxy_l', 'straps_proxy_r', 'backpack_proxy'):
-    if x in bpy.data.objects:
-        obj(x).hide_render = not opt('look')
-save_blend('03_sim_' + which)
-if opt('look'):
-    body.data.materials.clear()
-    for n, c in (('jeans', (.34, .44, .56)), ('polo', (.012, .016, .035)), ('body', (.55, .38, .3)), ('shoe_l', (.7, .7, .68)), ('shoe_r', (.7, .7, .68))):
-        if n in bpy.data.objects:
-            obj(n).data.materials.append(scene.material('t_' + n, c, .75))
-    scene.light(opt('light', 'day'))
-    scene.render(opt('cams', 'game,q3,side,q3l').split(','), os.path.join(PICS, 'sim_' + which), px=(560, 760), engine='BLENDER_EEVEE_NEXT')
+if kept_frames:
+    np.save(os.path.join(TMP, f'frames_{which}_jeans.npy'), np.array(kept_frames))
+np.save(os.path.join(BLEND, f'sim_{which}_{only}.npy'), coords(obj(only), evaluated=True))
+print('DONE', only, which, round(time.time() - t), 's')

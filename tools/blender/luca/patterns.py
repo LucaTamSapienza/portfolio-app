@@ -100,6 +100,14 @@ class Grid:
                 if d < clear and dist < 0.05:
                     v[i] += np.array(no) * (clear - d)
         self.v = [x for x in v]
+        self.r = [x.copy() for x in v]
+
+    def lengthen(self, ids, origin, axis, k):
+        """The cloth is longer than the room it starts in: stretch the cut, not the starting shape."""
+        for i in ids:
+            d = (self.v[i] - origin) @ axis
+            if d > 0:
+                self.r[i] = self.v[i] + axis * d * (k - 1)
 
     def build(self, name, panels):
         o = new_mesh(name, self.v, self.f)
@@ -108,6 +116,9 @@ class Grid:
         at = o.data.attributes.new('panel', 'INT', 'FACE')
         at.data.foreach_set('value', [panels.index(t) for t in self.tag])
         o['panels'] = ','.join(panels)
+        o.shape_key_add(name='start')
+        o.shape_key_add(name='cut')
+        set_coords(o, np.array(self.r), 'cut')
         shade_smooth(o)
         return o
 
@@ -119,7 +130,7 @@ def dominant(body, names):
 
 # ---------------------------------------------------------------- jeans
 
-def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.022):
+def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.128, full_z=-0.004):
     """Wide straight jeans, light and heavy, cut on the measures of the reference: hem about 25 cm flat."""
     g = Grid()
     info = {}
@@ -207,7 +218,7 @@ def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.022):
             d = (L - c) @ a
             sl = L[np.abs(d) < 0.03]
             # Under the ankle keep a plain circle so that the hem does not copy the foot.
-            girth = np.interp(k, [0, .08, .2, .5, .75, 1], [.73, .71, .685, .615, .59, .57])
+            girth = np.interp(k, [0, .08, .2, .5, .75, 1], [.77, .755, .725, .645, .61, .585])
             ang = np.linspace(0, 2 * np.pi, 180, endpoint=False)
             circle = c + (np.cos(ang)[:, None] * u + np.sin(ang)[:, None] * v) * girth / (2 * np.pi)
             if k < 0.86 and len(sl) > 8:
@@ -252,6 +263,11 @@ def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.022):
     info.update(half=half, inner=inner, rows=rows, cell=cell, top=top_rings)
     tree = BVHTree.FromPolygons([tuple(p) for p in body_pts], body_faces)
     g.relax(tree, top_rings[0] + [i for r in info['legs'].values() for i in r[-1]], 0.006)
+    for s in 'lr':
+        knee, ankle = joints['calf_' + s], joints['foot_' + s]
+        a = (ankle - knee) / np.linalg.norm(ankle - knee)
+        ids = sorted({i for r in info['legs'][s][10:] for i in r})
+        g.lengthen(ids, knee, a, (knee[2] - full_z) / (knee[2] - hem_z))
     o = g.build('jeans', ['front_l', 'back_l', 'front_r', 'back_r'])
     return o, info
 
@@ -400,7 +416,7 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None):
         C0 = np.array([g.v[i] for i in loop])
         sh, el, wr = joints['upperarm_' + s], joints['lowerarm_' + s], joints['hand_' + s]
         start = C0.mean(0)
-        axis_end = wr + (wr - el) / np.linalg.norm(wr - el) * 0.03
+        axis_end = wr + (wr - el) / np.linalg.norm(wr - el) * 0.004
         path = resample_open(np.array([start, sh * .35 + el * .65, el, axis_end]), 200)
         total = np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
         nrow = int(round(total / cell))
@@ -424,8 +440,12 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None):
             sl = arm[np.abs((arm - c) @ a) < 0.02]
             k = i / nrow
             in_cuff = i > nrow - cuff
-            girth = np.interp(k, [0, .15, .5, .86, 1], [.46, .425, .36, .30, .275]) if not in_cuff else 0.186
-            p = hull_ring(sl - ((sl - c) @ a)[:, None] * a, c, u, v, 0.004 if in_cuff else 0.009)
+            girth = np.interp(k, [0, .15, .5, .86, 1], [.44, .405, .345, .295, .27]) if not in_cuff else 0.190
+            if in_cuff:
+                ang = np.linspace(0, 2 * np.pi, 180, endpoint=False)
+                p = c + (np.cos(ang)[:, None] * u + np.sin(ang)[:, None] * v) * girth / (2 * np.pi)
+            else:
+                p = hull_ring(sl - ((sl - c) @ a)[:, None] * a, c, u, v, 0.009)
             p = fit_circumference(p, girth)
             p = resample_closed(p, u, M, p.mean(0))
             if (p[1] - p[0]) @ v < 0:
@@ -456,5 +476,12 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None):
     info['front_ids'], info['back_ids'] = ids['front'], ids['back']
     keep = rings[0] + info['neck'] + [i for r in info['sleeves'].values() for q in r[-info['cuff']:] for i in q]
     g.relax(tree, keep, 0.009)
+    for s in 'lr':
+        el, wr = joints['lowerarm_' + s], joints['hand_' + s]
+        a = (wr - el) / np.linalg.norm(wr - el)
+        cu = sorted({i for r in info['sleeves'][s][-info['cuff']:] for i in r})
+        g.lengthen(sorted({i for r in info['sleeves'][s][10:-info['cuff']] for i in r}), el, a, 1.17)
+        for i in cu:                                       # the cuff itself keeps its length, it only moves down
+            g.r[i] = g.v[i] + a * (((g.v[info['sleeves'][s][-info['cuff']][0]] - el) @ a) * .17)
     o = g.build('polo', ['front', 'back', 'sleeve_l', 'sleeve_r'])
     return o, info

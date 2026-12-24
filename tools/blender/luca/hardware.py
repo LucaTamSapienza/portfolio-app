@@ -10,7 +10,9 @@ class Parts:
     def __init__(self):
         self.v, self.f, self.uv, self.m, self.names = [], [], [], [], []
 
-    def add(self, v, f, mat, uv=None):
+    def add(self, v, f, uv, mat=None):
+        if isinstance(uv, str):            # pieces without UVs of their own
+            uv, mat = None, uv
         n = sum(len(x) for x in self.v)
         v = np.asarray(v, float)
         self.v.append(v)
@@ -28,7 +30,7 @@ class Parts:
         for n in self.names:
             o.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
         o.data.polygons.foreach_set('material_index', self.m)
-        shade_smooth(o)
+        o.data.set_sharp_from_angle(angle=math.radians(48))
         return o
 
 

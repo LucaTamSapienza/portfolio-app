@@ -107,10 +107,16 @@ class Pose:
     def leg(self, s, target, pole):
         return self.two_bone('thigh_' + s, 'calf_' + s, 'foot_' + s, target, pole, Vector((-1, 0, 0)))
 
+    def hold_pack(self, matrix):
+        """Put the backpack bone exactly where the matrix says, whatever the back is doing."""
+        self.pack = matrix.copy()
+
     def apply(self, key_frame=None):
         rig = self.sk.rig
         g, pos = self.solve()
         mats = {n: Matrix.Translation(pos[n]) @ (g[n] @ self.sk.rest[n]).to_4x4() for n in self.sk.order}
+        if getattr(self, 'pack', None) is not None and 'backpack' in mats:
+            mats['backpack'] = self.pack
         for n in self.sk.order:
             pb = rig.pose.bones[n]
             pb.rotation_mode = 'QUATERNION'
@@ -124,10 +130,10 @@ class Pose:
             if key_frame is not None and q.dot(pb.rotation_quaternion) < 0:
                 q.negate()
             pb.rotation_quaternion = q
-            pb.location = basis.to_translation() if n in ('root', 'pelvis') else (0, 0, 0)
+            pb.location = basis.to_translation() if n in ('root', 'pelvis', 'backpack') else (0, 0, 0)
             if key_frame is not None:
                 pb.keyframe_insert('rotation_quaternion', frame=key_frame)
-                if n in ('root', 'pelvis'):
+                if n in ('root', 'pelvis', 'backpack'):
                     pb.keyframe_insert('location', frame=key_frame)
         bpy.context.view_layer.update()
 
@@ -235,7 +241,7 @@ def stand_pose(sk, breath=0.0):
     for s, sg in (('l', 1), ('r', -1)):
         p.local['clavicle_' + s] = rot(Y, sg * 5)
         a = p.joint('upperarm_' + s)
-        p.arm(s, a + Vector((sg * 0.085, -0.085, -0.505)), Vector((sg * 0.35, 1, 0)))
+        p.arm(s, a + Vector((sg * 0.045, -0.075, -0.512)), Vector((sg * 0.25, 1, 0)))
         lo = p.absolute['lowerarm_' + s]
         set_hand(p, s, Vector((-sg * 0.02, -0.22, -1)), Vector((-sg, 0.25, 0)))
         curl(p, s, (14, 18, 10))

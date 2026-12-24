@@ -87,16 +87,16 @@ pp = hw.smooth_path([q[0] for q in line], 60, 3)
 nn = hw.smooth_path([q[1] for q in line], 60, 12)
 wave = np.abs(np.sin(np.linspace(0, 1, 60) * math.pi * 3)) ** .6 * .0035
 A.add(*hw.webbing(pp + nn * wave[:, None], nn, .022, .0016), 'strap')
-xs = np.linspace(-.116, .116, 60)
+xs = np.linspace(-.108, .108, 60)
 line = [on_front(x, ztop + .011, .0007) for x in xs]
 line = [q for q in line if q[0] is not None]
-A.add(*hw.webbing(hw.smooth_path([q[0] for q in line], 80, 3), hw.smooth_path([q[1] for q in line], 80, 10), .009, .0009), 'reflective')
+A.add(*hw.webbing(hw.smooth_path([q[0] for q in line], 80, 3), hw.smooth_path([q[1] for q in line], 80, 10), .007, .0008), 'reflective')
 
 # ---- compression straps on both sides, tail hanging from the buckle
 for sg in (1, -1):
-    for z, tail in ((-.120, .070), (-.345, 0)):
+    for z, tail, far in ((-.120, .070, .66), (-.345, 0, .42)):
         pts, ns = [], []
-        for a in np.linspace(-.30, .5 * math.pi * .93, 44):
+        for a in np.linspace(-.30, .5 * math.pi * far, 44):
             d = Vector((sg * math.cos(a), math.sin(a), 0))
             org = Vector((0, .085, z - .010 * math.sin(max(a, 0))))
             h = tree.ray_cast(org + d * .4, -d)
@@ -108,7 +108,7 @@ for sg in (1, -1):
             pass
         A.add(*hw.webbing(p, n, .020, .0016), 'strap')
         if tail:
-            i = 36
+            i = 34
             hw.buckle(A, p[i] + n[i] * .0032, p[i + 2] - p[i - 2], n[i])
             t = np.linspace(0, 1, 16)[:, None]
             al = (p[i + 2] - p[i - 2]) / np.linalg.norm(p[i + 2] - p[i - 2])

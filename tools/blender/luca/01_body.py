@@ -11,7 +11,7 @@ from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 from bl_ext.blender_org.mpfb.services.locationservice import LocationService
 
 macro = TargetService.get_default_macro_info_dict()
-macro.update(gender=1.0, age=0.5, muscle=0.68, weight=0.46, proportions=0.72, height=0.56)
+macro.update(gender=1.0, age=0.5, muscle=0.60, weight=0.45, proportions=0.72, height=0.56)
 macro['race'] = dict(asian=0.12, caucasian=0.88, african=0.0)
 human = HumanService.create_human(macro_detail_dict=macro, scale=0.1)
 TG = LocationService.get_mpfb_data('targets')
