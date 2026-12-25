@@ -62,8 +62,8 @@ def city(S, A, base):
             if A.get("open"):      # the few that whoever rides past looks at are built, not painted
                 line = np.concatenate([r.at(np.arange(0, r.length, 3.0)) for r in S.plan.roads.values()]); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
                 if gap[i] < SEEN: block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue
-            if out < 75:      # a house stands on something: a darker foot, painted when the rest was, and splashed since
-                S.bag.box("farb", "far", v3(cx, y + .5 + .55, cz), U, UP, np.cross(U, UP), (w + .10, 1.9, d + .10), tint=(*np.clip(col * [.60, .60, .62], 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
+            if out < 75:      # a house stands on something: a darker foot, painted when the rest was, and splashed since. It ends a finger under the lowest sills: any higher it cut the windows in half
+                S.bag.box("farb", "far", v3(cx, y + .05, cz), U, UP, np.cross(U, UP), (w + .10, 1.9, d + .10), tint=(*np.clip(col * [.60, .60, .62], 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             seed = rng.random(); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
             near_ = rng.random() < .75; bal = rng.uniform(.7, .98) * np.array([1, .98, .95])
             for sg, ax, l, dd in ((1, W, w, d), (-1, W, w, d), (1, U, d, w), (-1, U, d, w)):       # columns of balconies and the storey lines

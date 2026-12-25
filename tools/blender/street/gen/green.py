@@ -95,7 +95,7 @@ def ivyskin(seed):
     """A few real leaves over a hand of curtain: they stand off the wall by two fingers, one over the other like tiles."""
     def b(p):
         rng = np.random.default_rng(1500 + seed); P, N, F, uv, M = [], [], [], [], []
-        for i in range(15): x, y = rng.uniform(-.17, .17), rng.uniform(-.34, .04); k = rng.uniform(.55, 1.25); blade(P, N, F, uv, M, v3(x, y, .085 + .035 * rng.random()), v3(rng.normal(0, .35), rng.uniform(.1, .8), 1), v3(rng.normal(0, .5), -1, .15), .062 * k, .062 * k, "ivy", rng, 0., True)
+        for i in range(17): x, y = rng.uniform(-.21, .21), rng.uniform(-.40, .05); k = rng.uniform(.55, 1.25); blade(P, N, F, uv, M, v3(x, y, .085 + .035 * rng.random()), v3(rng.normal(0, .35), rng.uniform(.1, .8), 1), v3(rng.normal(0, .5), -1, .15), .062 * k, .062 * k, "ivy", rng, 0., True)
         p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
     return b
 def tuft(cell, seed, n=5, w=.35, h=.3):
