@@ -64,7 +64,7 @@ export class Stage {
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), /** Share of a frame the shutter stays open. */ shutter: uniform(0.5), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), /** Share of a frame the shutter stays open. */ shutter: uniform(0.5), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), paper: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
   /** Towards the sun, and how thick the air it shines through is. */
   readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
   private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private veil: N = null; private streaks: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
@@ -127,7 +127,7 @@ export class Stage {
         col = col.add(beams);
       }
       col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);
-      col = renderOutput(vec4(film(col.mul(L.white), L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
+      col = renderOutput(vec4(film(col.mul(L.white), L.contrast, L.colour, L.paper), 1), NoToneMapping, SRGBColorSpace).rgb;
       // and a last touch that every place shares
       const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006).add(smoothstep(0.86, 1, col).mul(0.087)); // paper stays paper, only what burns is white
       const g = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1920)).add(time.fract().mul(4096))).sub(0.5);

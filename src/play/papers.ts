@@ -75,7 +75,7 @@ class Sheets {
 }
 
 /** What the light meter aims at under the storm, and its film: soft, because a sky that is all cloud has no hard shadows, and in the dark parts of a picture there is always something to see. */
-const DARK = 0.4, FILM = [1.05, 1.05] as const;
+const DARK = 0.35, FILM = [1.32, 1.02, 1.34] as const;
 const n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
 /** Where the first two bolts fall, in radians from the way the scooter points: beside the cat's ear, and over the arch at the end. */
 const FIRST = -0.17, SECOND = -0.03;
@@ -136,14 +136,14 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
     spots: [], dispose() { gone = true; g.rig.bias.up = 0; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
-      t += dt; const b = g.rider.bike, s = b.z < 50 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(80, 142, s), here = smooth(146, 206, s), K = g.air.cloud;
+      t += dt; const b = g.rider.bike, s = b.z < 50 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(62, 166, s), here = smooth(146, 206, s), K = g.air.cloud;
       // whoever holds the bars gets a small lift of the chin: what is about to open its eyes is six storeys tall
       // the cloud is over the roofs in front long before it is over the sun, and the eye knows what is coming
-      g.air.front = damp(g.air.front ?? 0, clamp((s - 46) / 70, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
+      g.air.front = damp(g.air.front ?? 0, clamp((s - 34) / 96, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
       g.rig.bias.up = g.auto ? 0 : 0.1 * smooth(100, 122, s) * smooth(176, 158, s); g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.55, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
       gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
       // a photographer would not open the lens to turn this into day
-      const noon = g.air.hour, [hard, full] = noon.film ?? [1, 1]; g.air.mood = K > 0.01 ? { key: noon.key + (DARK - noon.key) * K, film: [hard + (FILM[0] - hard) * K, full + (FILM[1] - full) * K] } : null;
+      const noon = g.air.hour, [hard, full, pale = 1] = noon.film ?? [1, 1]; g.air.mood = K > 0.01 ? { key: noon.key + (DARK - noon.key) * K, film: [hard + (FILM[0] - hard) * K, full + (FILM[1] - full) * K, pale + (FILM[2] - pale) * K] } : null;
       // the first bolt falls while there is still some sky over the cat: that is what wakes her. The second one waits for the end of the other
       // street, where the sky is wide. Two strokes each, the second one longer
       next -= dt; const due = struck === 0 ? K > 0.55 : struck === 1 ? b.x > 30 && Math.sin(b.yaw) > 0.9 : next < 0;

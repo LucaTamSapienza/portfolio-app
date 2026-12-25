@@ -117,7 +117,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
   };
   return {
-    spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up to Martes AI", act, on: () => ({ x: door[0], y: door[1] + 2.2, z: door[2] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return lifts ? 0.47 : 0.2; } }],
+    spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Visit Martes AI, where I work", act, on: () => ({ x: door[0], y: door[1] + 2.2, z: door[2] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return lifts ? 0.47 : 0.2; } }],
     /** She does not lose sight of the ball. In the street she looks where he looks: up, at the window with the light on. */
     compass: () => (on ? (room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null) : beside(26) ? tmp.copy(sill) : null),
     dispose() { gone = true; glimpse?.dispose(); g.hud.leave(null); indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
