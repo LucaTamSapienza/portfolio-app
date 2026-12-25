@@ -161,7 +161,9 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const shy = (v: N) => v.mul(mix(clamp(pow(v.div(1.3), 0.45), 0.3, 1.25), 1, step(2.5, fk))), attic = step(2.5, fk).toVar(),
       // what washes the attic is a row of narrow lamps, not a ribbon: each opens like a fan and they only meet far up
       ray = (dx: number) => { const x = P.x.add(dx).div(P.y.max(0).mul(0.3).add(0.75)); return mix(1, x.mul(x).negate().exp().mul(1.25).add(0.05), attic); },
-      lamps = shy(a2.x.mul(S[0]).toVar()).mul(out.x).mul(relief(L0)).mul(ray(0)).add(shy(a2.y.mul(S[1]).toVar()).mul(out.y).mul(relief(L0.sub(vec3(W, 0, 0)))).mul(ray(W))).add(shy(a2.z.mul(S[2]).toVar()).mul(out.z).mul(relief(L0.add(vec3(W, 0, 0)))).mul(ray(-W))).add(a2.w.mul(S[3]).mul(out.w)).add(b2.w.mul(S[7]).mul(under));
+      lamps = shy(a2.x.mul(S[0]).toVar()).mul(out.x).mul(relief(L0)).mul(ray(0)).add(shy(a2.y.mul(S[1]).toVar()).mul(out.y).mul(relief(L0.sub(vec3(W, 0, 0)))).mul(ray(W))).add(shy(a2.z.mul(S[2]).toVar()).mul(out.z).mul(relief(L0.add(vec3(W, 0, 0)))).mul(ray(-W))).add(a2.w.mul(S[3]).mul(out.w)).add(b2.w.mul(S[7]).mul(under))
+        // where a lit corridor turns its back to every lamp the stone still gets what the other stones give back: a black cut in a wall full of light looks like a hole in the drawing
+        .add(smoothstep(-0.9, -2.6, P.z).mul(max(out.x, max(out.y, out.z))).mul(attic.oneMinus()).mul(0.075));
     const day = normalize(vec3(0.25, 0.3, 1)), open = mix(1, clamp(dot(N2, day).div(max(dot(N0, day), 0.2)), 0.25, 1.9), smoothstep(0, 0.3, dot(N0, day)).mul(0.8)), city = b2.xyz.mul(vec3(S[4], S[5], S[6])).mul(vec3(0.62, 0.72, 0.92)).mul(open);
     // a cornice that stands out a metre would tear the letters for whoever comes from the side. So every point of the
     // stone shows what lies behind it on the flat wall, seen from the eye: the writing is whole from any place of the street

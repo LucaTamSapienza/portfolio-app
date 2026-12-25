@@ -20,6 +20,10 @@ p.road("uscita", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[
 const arc = (a, b, off) => { const n = Math.max(1, Math.round((b - a) / 3)); return Array.from({ length: n + 1 }, (_, i) => E(a + ((b - a) * i) / n, off)); }, band = (from, to, near, far) => [...arc(from, to, near), ...arc(from, to, far).reverse()].map(([x, z]) => [x, z]), BEDS = [[54, 81], [87, 114], [120, 144]], LAWN = [24, 33.5];
 p.square("plaza", "sampietrini", band(8, 173, 5.6, LAWN[0])).square("rim", "sampietrini", band(8, 173, LAWN[1], 36.5));
 [8, ...BEDS.flat(), 173].forEach((d, i, l) => i % 2 === 0 && p.square(`gap${i}`, "sampietrini", band(d, l[i + 1], LAWN[0] - 0.1, LAWN[1] + 0.1)));
+/** In the meadow, what is left of the school where gladiators trained: half of a small ring of brick, with the cells round it, dug out and left there. */
+const RUIN = { x: 4, z: 142.5, inner: 10.5, outer: 15.5, from: 196, to: 344, floor: -0.5 }, round = (r, a, b) => Array.from({ length: 25 }, (_, i) => { const t = ((a + ((b - a) * i) / 24) * Math.PI) / 180; return [RUIN.x + r * Math.cos(t), RUIN.z + r * Math.sin(t)]; });
+// people have walked there before any gardener decided where: along the bench, down to the ruins and in circles inside them, across the corner. Trodden grass, not a road: [half a width, points]
+p.zone("ruin", RUIN); p.zone("trod", { lines: [[0.8, arc(48, 131, 41.4)], [0.75, [[4.4, 117], [3.6, 121], [4.6, 125], [4, 130], [3.4, 136]]], [2.4, round(6.2, 205, 335)], [0.55, [[-32.5, 114], [-28, 119], [-24, 124.5], [-20.5, 128], [-14, 128.5], [-6, 125], [3.8, 122.5]]], [0.6, [[56, 104], [50, 112], [41, 119], [30, 126], [24, 134]]]] });
 BEDS.forEach(([a, b], i) => p.square(`bed${i}`, "grass", band(a, b, LAWN[0], LAWN[1])));
 p.zone("beds", { spans: BEDS, near: LAWN[0], far: LAWN[1] });
 p.height(ring(0, 350, 4, 0)); p.height(ring(0, 350, -14, 0));
@@ -48,9 +52,15 @@ const Y = [...east.map((_, i) => crest("salita_e", END + ((L1 - 13 - END) * i) /
 const holds = [p.offsetLine("salita_o", "L", 14, L0 - 26, 0.1), p.offsetLine("salita_e", "L", 26, L1 - 16, 0.1)], inside = (x, z) => { const poly = [...rim, [-104, 40], [0, 0], [104, 40]]; let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i][1] > z !== poly[j][1] > z && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c; };
 /** Below the parapet a bank of grass comes down to a wall at its foot, 1.6 metres high. */
 const TOE = 1.5, foot = (y) => 2.2 + Math.max(0, y - TOE) * 1.45, ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+/** The meadow at the foot of the bank: soft lumps, a rise towards the hill, and the ring that the archaeologists dug. Along the bench and the wall it is level. */
+const ground = (x, z, toe) => {
+  const r = Math.hypot(x - RUIN.x, z - RUIN.z), k = ease(mix(0, 1, (off(x, z) - 43) / 5)) * ease(mix(0, 1, (toe - 3) / 3));
+  const lump = (0.5 + 0.5 * Math.sin(x * 0.19 + 1.3 * Math.sin(z * 0.11))) * (0.5 + 0.5 * Math.sin(z * 0.23 + 1.1 * Math.sin(x * 0.13))) * 0.75;
+  return r < RUIN.outer + 5 ? mix(RUIN.floor, lump * k, ease(mix(0, 1, (r - RUIN.inner + 0.8) / 2.5))) : lump * k;
+};
 p.mould((x, z, y) => {
   if (off(x, z) < 38) return y; // the square stays flat
-  if (inside(x, z)) { const [d, h] = away(rim, x, z), f = foot(h), low = Math.min(TOE, h * 0.6); return d < 1.9 ? Math.min(h, y) : d < f ? mix(h, low, ease(Math.min(1, (d - 1.9) / Math.max(0.1, f - 1.9))) * 0.5 + ((d - 1.9) / Math.max(0.1, f - 1.9)) * 0.5) : d < f + 1.4 ? low : 0; }
+  if (inside(x, z)) { const [d, h] = away(rim, x, z), f = foot(h), low = Math.min(TOE, h * 0.6); return d < 1.9 ? Math.min(h, y) : d < f ? mix(h, low, ease(Math.min(1, (d - 1.9) / Math.max(0.1, f - 1.9))) * 0.5 + ((d - 1.9) / Math.max(0.1, f - 1.9)) * 0.5) : d < f + 1.4 ? low : ground(x, z, d - f); }
   // behind the high wall the hill goes on up, with its pines
   const d = Math.min(...holds.map((l) => away(l, x, z)[0])), side = Math.min(...["salita_o", "salita_e"].map((id) => { const c = p.curves[id].pts; return Math.min(...c.map((q) => Math.hypot(q[0] - x, q[1] - z))); }));
   return side > 7.2 && d < 40 && z > 40 && z < 172 && !(Math.abs(x) < 60 && z > 158) ? y + mix(0, 1, (Math.abs(x) - 60) / 20) * mix(2.6, 0, (d - 6) / 34) : y;
@@ -58,7 +68,7 @@ p.mould((x, z, y) => {
 { const toe = [], n = rim.length; for (let i = 0; i < n; i++) { const a = rim[Math.max(0, i - 1)], b = rim[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (Y[i] > 1.9) { const f = foot(Y[i]) + 2.6; toe.push([rim[i][0] + nx * f, rim[i][1] + nz * f]); } } p.toe = toe; for (let k = 0; k < 3; k++) for (let i = 1; i < toe.length - 1; i++) toe[i] = [0, 1].map((c) => (toe[i - 1][c] + toe[i][c] * 2 + toe[i + 1][c]) / 4); p.wall({ id: "toe", pts: toe, h: 1.75, thick: 0.5, style: "tuff" }); }
 
 // a low bench of stone closes the square on the side of the meadow, from one parapet to the other, and the meadow climbs from there
-{ const near = (q) => { let b = [1e9, 0]; for (let d = 10; d < 170; d += 0.5) { const e = E(d, 36.9), l = Math.hypot(e[0] - q[0], e[1] - q[1]); if (l < b[0]) b = [l, d]; } return b[1]; }, a = near(east[0]), b = near(west.at(-1)); p.square("meadow", "grass", [...rim, ...arc(a, b, 36.3).reverse()]); p.wall({ pts: [east[0], ...arc(a + 2, b - 2, 36.9), west.at(-1)], h: 0.42, thick: 0.46, style: "travertine" }); }
+{ const near = (q) => { let b = [1e9, 0]; for (let d = 10; d < 170; d += 0.5) { const e = E(d, 36.9), l = Math.hypot(e[0] - q[0], e[1] - q[1]); if (l < b[0]) b = [l, d]; } return b[1]; }, a = near(east[0]), b = near(west.at(-1)); /* where a ramp opens into the square the cobbles go right up to the end of the wall: no wedge of earth in the bend */ p.square("mouth_e", "sampietrini", [east[0], E(a + 2, 36.9), E(a + 1, 26), E(20, 17), [116, 42], [123, 66]]).square("mouth_w", "sampietrini", [west.at(-1), [-119, 66], [-113, 40], E(160, 17), E(b - 1, 26), E(b - 2, 36.9)]); p.square("meadow", "grass", [...rim, ...arc(a, b, 36.3).reverse()]); p.wall({ pts: [east[0], ...arc(a + 2, b - 2, 36.9), west.at(-1)], h: 0.42, thick: 0.46, style: "travertine" }); }
 
 // beyond the two ramps the square is closed by crowd barriers, laid in a bend that turns whoever comes down too fast
 const bend = (hold, mid, end) => Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t; return [0, 1].map((k) => hold[k] * a + mid[k] * b + end[k] * c); });
@@ -80,8 +90,9 @@ p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 }
 // this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
 p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });
 p.line("pine", "salita_o", "L", 24, 130, 15, 8, { jitter: 3 }).line("pine", "salita_e", "L", 40, L1 - 34, 15, 8, { jitter: 3 });
-// a few cypresses on the bank pass between you and the arches: without something close by, nobody feels a camera move
-p.line("cypress", "salita_o", "R", 58, 74, 7, 4.6, {}).line("cypress", "salita_e", "R", 92, 100, 7, 4.8, {});
+// a few cypresses stand on the side of the hill, where the ramps end: between the road and the monument they were black walls that cut it in two
+for (const [x, z] of [[-133, 78], [-133.5, 84.5], [-132, 91.5]]) p.prop("cypress", x, z);
+for (const [x, z] of [[134.5, 78], [135, 85]]) p.prop("cypress", x, z);
 
 const bays = Array.from({ length: 8 }, (_, k) => 30.5 - k * 2.41);
 p.zone("arches", { projects: bays.map((b) => Math.round(angle(b) * 100) / 100) });

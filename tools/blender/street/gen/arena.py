@@ -18,6 +18,52 @@ def along(line, step):
     q = np.asarray(line, float); d = np.linalg.norm(np.diff(q, axis=0), axis=1); s = np.r_[0, np.cumsum(d)]; at = lambda t: np.array([np.interp(t, s, q[:, k]) for k in (0, 1)]); n = max(1, int(s[-1] // step))
     for i in range(n): m = (i + .5) * s[-1] / n; t = at(min(s[-1], m + .4)) - at(max(0, m - .4)); yield at(m), t / np.linalg.norm(t)
 
+def ruin(S, y):
+    """What is left of the school of the gladiators: two rings of brick and the walls between their cells, cut by time at the height of a knee or
+    of a chest. The archaeologists dug it out, put a course of new bricks on top so that rain does not eat it, and two lights that graze it."""
+    Z = S.plan.d["zones"]["ruin"]; rng = np.random.default_rng(210); C = np.array([Z["x"], Z["z"]]); at = lambda r, a: C + r * np.array([np.cos(a), np.sin(a)])
+    def piece(a, b, th, high):      # courses are level: what changes along a wall is how many of them are still there
+        L = np.linalg.norm(b - a); n = max(1, round(L / .55)); U = v3((b - a)[0] / L, 0, (b - a)[1] / L); W = np.cross(U, UP); cut = np.r_[0, np.sort(rng.uniform(.12, .88, n - 1) * .35 + np.arange(1, n) / n * .65 if n > 1 else []), 1] * L; foot = min(y(a), y(b), y((a + b) / 2)) - .25
+        for u0, u1 in zip(cut, cut[1:]):
+            q = a + (b - a) / L * (u0 + u1) / 2; k = foot + .25 + .07 * round(max(.14, high(q) + rng.normal(0, .035)) / .07); w = th + rng.normal(0, .008); c = rng.uniform(.9, 1.04)
+            # facing of brick, a core of rubble that shows on top, and the new course that protects it
+            S.bag.box(S.chunk([q]), "brick", v3(q[0], (foot + k) / 2, q[1]), U, UP, W, (u1 - u0 + .004, k - foot, w), tint=(c * .74, c * .74, c * .72, .95), mask=(.6, .85, .5, 0), dens=7, faces="lrfb", uv0=(u0 + q[0], 0))
+            t = rng.uniform(.30, .42); S.bag.box(S.chunk([q]), "sill", v3(q[0], k + .012, q[1]), U, UP, W, (u1 - u0 + .004, .05, w + .012), tint=(t * 1.06, t * .96, t * .84, .95), mask=(.5, .5, .3, rng.random()), dens=6, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
+    lump = lambda q, base: base + .30 * np.sin(q[0] * .42 + 1.6 * np.sin(q[1] * .31)) + .16 * np.sin(q[1] * .9 + q[0] * .35) - .45 * max(0, np.sin(q[0] * .8 + q[1] * .55)) ** 6
+    a0, a1 = np.radians(Z["from"]), np.radians(Z["to"]); gate = np.pi * 1.5
+    for r, base, th in ((Z["inner"], .92, .6), (Z["outer"], .72, .75)):
+        A = np.linspace(a0, a1, 27)
+        for i, (p, q) in enumerate(zip(A, A[1:])):
+            if abs((p + q) / 2 - gate) < .10 or (r == Z["outer"] and i in (4, 5, 19)): continue      # the way in, and where the wall was carried off to build something else
+            piece(at(r, p), at(r, q), th, lambda q: lump(q, base))
+    for i, a in enumerate(np.linspace(a0 + .06, a1 - .06, 12)):
+        if abs(a - gate) > .1: piece(at(Z["inner"] + .3, a), at(Z["outer"] - .35 - (1.6 if i % 4 == 2 else 0), a), .5, lambda q: lump(q, .55))
+    # stones nobody could match to anything: drums, a piece of cornice, blocks with the hole of the clamp
+    for _ in range(17):
+        a, r = rng.uniform(a0 - .25, a1 + .25), rng.choice([rng.uniform(3, 8.6), rng.uniform(17, 23)]); q = at(r, a); w = rng.uniform(.45, 1.15); yaw = rng.uniform(0, 3); U = unit(v3(np.cos(yaw), rng.normal(0, .06), np.sin(yaw))); V = unit(UP - U * (UP @ U)); g = rng.uniform(.42, .60); h = rng.uniform(.3, .55)
+        if y(q) > .9 or not contains_xy(S.g.covered, *q): continue
+        S.bag.box(S.chunk([q]), "sill", v3(q[0], y(q) + h * .36, q[1]), U, V, np.cross(U, V), (w, h, rng.uniform(.4, .7)), bevel=.035, tint=(g, g * .95, g * .85, .95), mask=(.4, .5, .3, rng.random()), dens=8, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
+    for a, r, e in ((gate - .62, 4.6, 1.15), (gate + .55, 4.2, 1.25), (gate + .06, 24.0, .5)):      # sunk in the ground, turned to the wall
+        q = at(r, a); yaw = float(np.arctan2(*(at(r + (1 if r < 9 else -1), a) - q))); S.lamps.append(["flood", float(q[0]), y(q) + .12, float(q[1]), yaw, e, 6.0, 74, 130])
+
+def paling(p):
+    """Two posts of chestnut with the bark on, and two rails nailed to them by somebody in a hurry."""
+    T = dict(tint=(.30, .225, .155), own=0, rough=.9, grime=.6); p.tube([(-1.0, -.2, 0), (-.985, 1.0, .01)], .048, 5, **T)
+    for h, d in ((.48, .02), (.88, -.025)): p.tube([(-1.03, h, .045), (.1, h + d, .05), (1.03, h - d * .4, .045)], .034, 4, **T)
+
+def feet(S, rng):
+    """At the foot of a wall grass comes up where a joint opened: a clump, two paces of nothing, another one."""
+    for w in S.plan.d["walls"]:
+        if w["style"] != "travertine": continue
+        for q, t in along(w["pts"], .8):
+            if not S.near(q) or rng.random() > .34: continue
+            n = np.array([-t[1], t[0]]); big = rng.random() < .3
+            for sg in ((1, -1) if rng.random() < .3 else (rng.choice([1, -1]),)):
+                for _ in range(int(rng.integers(3, 9)) + 4 * big):
+                    c = q + t * rng.normal(0, .26 if big else .15) + n * sg * (w.get("thick", .45) / 2 + .02 + abs(rng.normal(0, .05))); k = rng.choice(["weed", "grass", "dry"], p=[.12, .3, .58]); v = int(rng.integers(2))
+                    S.parts.place(f"{k}{v}", tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), "#ffffff", rng.random())
+                if rng.random() < .5: S.lay(int(rng.choice([4, 5])), *(q + n * sg * (w.get("thick", .45) / 2 + .24)), float(np.arctan2(t[0], t[1])), rng.uniform(.35, .5), rng.uniform(.7, 1.3), .005 + rng.random() * .004)
+
 def build(S):
     P, rng = S.plan, np.random.default_rng(80); Z = P.d["zones"]; c = P.d["colosseum"]; y = lambda q: float(P.y(*q))
     def ring(deg, off): t = np.radians(deg); n = np.array([np.cos(t) / c["a"], np.sin(t) / c["b"]]); return np.array([c["a"] * np.cos(t), c["b"] * np.sin(t)]) + off * n / np.linalg.norm(n)
@@ -32,15 +78,21 @@ def build(S):
     for line in Z["barriers"]["lines"] + [[p.tolist() for p in arc(*r, 5.5)] for r in Z["barriers"].get("step", [])]:
         for q, t in along(line, 2.32):
             if S.near(q): S.parts.place("barrier", barrier, v3(q[0], y(q), q[1]), float(np.arctan2(t[0], t[1]) + np.pi / 2 + rng.normal(0, .025)), 1, "#ffffff", rng.random())
+    ruin(S, y); feet(S, np.random.default_rng(64))
+    # a fence keeps people on the path along the bench, with the gaps they have made in it
+    for q, t in along(arc(50, 129, 43.3), 2.0):
+        a = np.degrees(np.arctan2(q[1] / c["b"], q[0] / c["a"]))
+        if any(l.distance(Point(*q)) < h + .5 for l, h in S.g.trod[0]) or np.sin(a * .83) + np.sin(a * .37 + 1) > 1.45: continue
+        S.parts.place("netpost_paling", paling, v3(q[0], y(q), q[1]), float(np.arctan2(t[0], t[1]) + np.pi / 2 + rng.normal(0, .03)), 1, "#ffffff", rng.random())
     # the bank and the lawns are mown twice a year: tufts, thicker where the mower does not reach
     lawns = S.g.squares.get("grass", [])
     for g in lawns:
-        prepare(g); x0, z0, x1, z1 = g.bounds; edge = g.exterior
+        prepare(g); x0, z0, x1, z1 = g.bounds; edge = g.exterior; wide = g.area > 2000; R = Z["ruin"]
         for x, z in zip(rng.uniform(x0, x1, int((x1 - x0) * (z1 - z0) * .5)), rng.uniform(z0, z1, int((x1 - x0) * (z1 - z0) * .5))):
-            if not contains_xy(g, x, z): continue
+            if not contains_xy(g, x, z) or wide and any(l.distance(Point(x, z)) < h for l, h in S.g.trod[0]): continue
             e = 1e-1; steep = abs(y((x + e, z)) - y((x - e, z))) / (2 * e) + abs(y((x, z + e)) - y((x, z - e))) / (2 * e); d = edge.distance(Point(x, z)); lump = np.sin(x * .31 + 1.7 * np.sin(z * .13)) + np.sin(z * .27 + 1.3 * np.sin(x * .19))
-            if rng.random() > (.5 if steep > .2 else .5 if d < .5 else .042) * (.55 + .45 * lump): continue
-            k = "straw" if rng.random() < .12 + .12 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), "#ffffff", rng.random())
+            if rng.random() > min(1, (.5 if steep > .2 else .5 if d < .5 else .042 + (.30 * np.exp(-max(0, d - .5) / 1.4) if wide else 0) + (.22 if wide and abs(np.hypot(x - R["x"], z - R["z"]) - 13) < 4.5 else 0)) * (.55 + .45 * lump)): continue
+            k = "straw" if rng.random() < .12 + .12 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03 - .10 * steep, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), "#ffffff", rng.random())
     # capers root in the joints of tuff, halfway up, and hang from there
     roads = list(P.roads.values())
     for w in P.d["walls"]:
