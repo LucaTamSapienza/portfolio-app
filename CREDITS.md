@@ -25,6 +25,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | LeafSet010 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet010 |
 | LeafSet017 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet017 |
 | LeafSet029 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet029 |
+| LeafSet030 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/LeafSet030 |
 | Foliage001 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage001 |
 | Foliage002 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage002 |
 | Foliage003 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage003 |

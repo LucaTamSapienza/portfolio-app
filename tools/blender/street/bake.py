@@ -4,7 +4,7 @@
 # to be multiplied by pi. The sun's own light is left out of `sun`: only what it bounces is kept.
 # `inside` is not light: it is how much of what a point sees is the wrong side of things. In a wall, or under the road, it is
 # nearly all of it, and whatever was measured there is worth nothing. It also writes where each texel is and which way it looks.
-import bpy, json, sys, time
+import bpy, json, os, sys, time
 import numpy as np
 from pathlib import Path
 
@@ -32,7 +32,7 @@ def material(name, clear=0.0):
     l.new(s, out.inputs[0]); return m
 def foliage():
     """Leaves with their real outline: as half clear boards, three tufts of grass in a row made a black hole in the pavement."""
-    m = material("foliage", .5); n, l = m.node_tree.nodes, m.node_tree.links; x = next(q for q in n if q.bl_idname == "ShaderNodeMixShader"); p = n.new("ShaderNodeTexImage"); p.image = bpy.data.images.load(str(ROOT / ".lavoro/tmp/strade/tex/leaves.png")); p.image.alpha_mode = "CHANNEL_PACKED"
+    m = material("foliage", .5); n, l = m.node_tree.nodes, m.node_tree.links; x = next(q for q in n if q.bl_idname == "ShaderNodeMixShader"); p = n.new("ShaderNodeTexImage"); p.image = bpy.data.images.load(str(ROOT / os.environ.get("TEX_TMP", ".lavoro/tmp/strade/tex") / "leaves.png")); p.image.alpha_mode = "CHANNEL_PACKED"
     k = n.new("ShaderNodeMath"); k.operation = "SUBTRACT"; k.inputs[0].default_value = 1; l.new(p.outputs["Alpha"], k.inputs[1]); l.new(k.outputs[0], x.inputs[0]); return m
 def join(parts):
     k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]

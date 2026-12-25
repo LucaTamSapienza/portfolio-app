@@ -11,6 +11,10 @@ from .ground import Ground, painting, save_road, sheet_cols
 from .parts import Parts
 from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo
 
+# what lies on the ground: cell of the sheet, column and row of its quarter. And what the trees of each place let fall
+FALLEN = {"plane": (4, 0, 0), "robinia": (4, 1, 0), "pine": (4, 0, 1), "crumbs": (4, 1, 1), "dust": (5, 0, 0), "needles": (5, 1, 0), "silt": (5, 0, 1), "drift": (5, 1, 1)}
+LITTER = {"borgata": ("robinia", "pine", "crumbs", "needles", "drift", "robinia"), "sanlorenzo": ("plane", "crumbs", "robinia", "plane", "drift", "silt"), "martes": ("pine", "needles", "crumbs", "drift", "robinia"), "minerva": ("pine", "needles", "crumbs", "drift"), "colosseo": ("pine", "crumbs", "needles", "robinia", "drift")}
+
 class Scene:
     def __init__(s, name, clip=None):
         s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.wires, s.hooks, s.poles = [], [], []; s.pasted = set(); s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
@@ -23,11 +27,13 @@ class Scene:
         return float(s.plan.y(*q)) + (.11 if s.plan.areas["sidewalk"].buffer(.02).contains(Point(*q)) else 0) + .004
     def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
-        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / 4) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
+        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]) if len(part) == 3 else (cell % 4 + part[0], cell // 4 + part[1], cell % 4 + part[2], cell // 4 + part[3]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / 4) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
         s.bag.add(s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
     def lay(s, cell, x, z, yaw, w, h, lift=.006):
-        """The same on the ground, following its slope."""
-        y = lambda a, b: float(s.plan.y(a, b)); e = .3; n = unit(v3(-(y(x + e, z) - y(x - e, z)) / (2 * e), 1, -(y(x, z + e) - y(x, z - e)) / (2 * e))); f = v3(np.sin(yaw), 0, np.cos(yaw)); U = unit(np.cross(f, n)); s.decal(cell, v3(x, y(x, z) + lift, z), U, unit(np.cross(n, U)), w, h)
+        """The same on the ground, following its slope. What the wind and the trees leave has eight pictures, a quarter of a cell each: 4 and 5 take one that belongs to this place, a name takes that one. Earth and drifts only by name: rain leaves them along a kerb, never in the middle of a road."""
+        part = None
+        if cell in (4, 5) or cell in FALLEN: luck = int(abs(x * 7919 + z * 104729 + w * 31)); k = cell if cell in FALLEN else "dust" if cell == 5 else (lambda q: q[luck % len(q)])([q for q in LITTER[s.plan.name] if q not in ("silt", "drift")]); cell, a, b = FALLEN[k]; m = (luck // 7) % 2; part = ((a + m) / 2, b / 2, (a + 1 - m) / 2, (b + 1) / 2)
+        y = lambda a, b: float(s.plan.y(a, b)); e = .3; n = unit(v3(-(y(x + e, z) - y(x - e, z)) / (2 * e), 1, -(y(x, z + e) - y(x, z - e)) / (2 * e))); f = v3(np.sin(yaw), 0, np.cos(yaw)); U = unit(np.cross(f, n)); s.decal(cell, v3(x, y(x, z) + lift, z), U, unit(np.cross(n, U)), w, h, part=part)
     def sign(s, o, k, u, y, w, h, out): s.decal(14 + k // 4, o.at(u, y, out), o.U, UP, w, h, part=((k % 4) / 4, (k % 4 + 1) / 4, 1))
     def shop(s, o, u, y, w, h, state, rng, pharmacy=False):
         """The board over a shop, what covers its shutter, an awning now and then."""
@@ -55,7 +61,14 @@ class Scene:
             for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.lay(3, *q, rng.uniform(0, 3), .24, .24)
             for d in np.arange(rng.uniform(5, 15), r.length, 31):
                 for sg in (1, -1): q = r.at(d, sg * (hw - .27))[0]; t = r.at(d + .5, sg * (hw - .27))[0] - q; ok(q) and s.lay(2, *q, float(np.arctan2(t[0], t[1])), .48, .48)
-            for _ in range(int(r.length * .55)): d, sg = rng.uniform(0, r.length), rng.choice([-1, 1]); q = r.at(d, sg * (hw - rng.uniform(.12, .5)))[0]; t = r.at(d + .5, sg * (hw - .3))[0] - r.at(d, sg * (hw - .3))[0]; w = rng.uniform(.5, 1.1); ok(q) and s.lay(int(rng.choice([4, 5], p=[.6, .4])), *q, float(np.arctan2(t[0], t[1])) + np.pi / 2, w, w * .8, .005 + rng.random() * .004)
+            # the wind and the rain leave everything in the same places: long against the kerb, in a heap before a grate, behind a corner. And between them there is nothing
+            def drop(d, sg, off, w, h, k, turn=0.0): q = r.at(d, sg * (hw - off))[0]; t = r.at(d + .5, sg * (hw - .3))[0] - r.at(d, sg * (hw - .3))[0]; ok(q) and s.lay(k, *q, float(np.arctan2(t[0], t[1])) - sg * np.pi / 2 + turn, w, h, .005 + rng.random() * .004)
+            d = rng.uniform(1, 5)
+            while d < r.length:
+                sg = int(rng.choice([-1, 1])); kind = LITTER[s.plan.name][rng.integers(len(LITTER[s.plan.name]))]; run = rng.uniform(.8, 5.5); e = d
+                while e < d + run: w = rng.uniform(.6, 1.35); drop(e, sg, rng.uniform(.13, .20), w, w * rng.uniform(.30, .55), kind if rng.random() < .7 else "drift"); e += w * rng.uniform(.5, .95)
+                for _ in range(rng.poisson(run * .35)): w = rng.uniform(.45, .9); drop(rng.uniform(d, d + run), sg, .35 + rng.exponential(.45), w, w * rng.uniform(.7, 1), kind if rng.random() < .6 else 4 if rng.random() < .6 else 5, rng.uniform(0, 6))
+                d = e + rng.uniform(2.5, 9)
     def hedge(s, *a): s.G.hedge(*a)
     def over(s, *a): s.G.over(*a)
     def build(s):
@@ -74,7 +87,7 @@ class Scene:
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); audit.check(s); return s
+        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .19, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
