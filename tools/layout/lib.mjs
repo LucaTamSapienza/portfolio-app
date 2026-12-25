@@ -1,6 +1,12 @@
 // Turns the compact drawing of a place into the explicit JSON that both the game and Blender read.
 // Map convention: x and z in metres, heading 0 looks along +z, and +x is on the rider's LEFT.
 import { union, difference } from "polyclip-ts";
+import { readFileSync } from "node:fs";
+
+/** What tools/blender/furniture/places.py decided: `turn` moves things that are already here, `add` brings new ones. */
+const STREET = JSON.parse(readFileSync(new URL("./street.json", import.meta.url)));
+/** How much room the small things take. */
+const FOOT = { bin: { r: 0.24 }, sign_no: { r: 0.05 }, scooter_cover: { box: [0.36, 0.95] }, chair: { r: 0.28 }, crate: { r: 0.3 }, bag: { r: 0.28 }, dumpster: { box: [0.93, 0.6] } };
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const r3 = (n) => Math.round(n * 1000) / 1000;
@@ -209,6 +215,15 @@ export class Place {
     this.out.route = pts.map((p) => p.map(r2));
   }
 
+  furnish({ turn = [], add = [] } = {}) {
+    const { circles, boxes } = this.out.colliders, find = (l, p) => l.findIndex((c) => Math.hypot(c[0] - p.x, c[1] - p.z) < 0.02);
+    for (const [i, type, x, z, yaw] of turn) {
+      const p = this.out.props[i]; if (p?.type !== type) throw new Error(`${this.name}: prop ${i} is ${p?.type}, not ${type}`);
+      const c = find(circles, p), b = find(boxes, p); if (c >= 0) circles[c] = [x, z, circles[c][2]]; if (b >= 0) boxes[b] = [x, z, ...(FOOT[type]?.box ?? boxes[b].slice(2, 4)), yaw]; Object.assign(p, { x, z, yaw });
+    }
+    for (const [type, x, z, yaw] of add) this.prop(type, x, z, yaw, FOOT[type]);
+  }
+
   build() {
     const o = this.out, bySurface = {};
     for (const r of Object.values(this._roads)) (bySurface[r.surface] ??= []).push(r.poly);
@@ -226,7 +241,8 @@ export class Place {
     }
     if (this._walks.length) { let w = union(...this._walks); if (taken) w = difference(w, taken); if (cut) w = difference(w, cut); push("sidewalk", w); }
 
-    this.clearRoute();
+    // small things come after the way through: their places were chosen outside it
+    this.clearRoute(); this.furnish(STREET[this.name]);
 
     // ground height on a 2 m grid, from the road profiles
     const all = [...this._heights, ...o.buildings.flatMap((b) => b.poly.map((p) => [...p, null]))];

@@ -1,14 +1,14 @@
 // Everything that sleeps along the kerb: cars, vans, three-wheelers, scooters on their stands. One model for each kind,
 // painted many times, close ones in full detail. They reflect the street because they borrow the cube of whoever rides by.
-import { BufferAttribute, BufferGeometry, Color, DataTexture, Euler, Group, LinearFilter, Matrix4, Mesh, Quaternion, RGBAFormat, Vector3, type Material, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
+import { BufferGeometry, Color, Euler, Group, Matrix4, Mesh, Quaternion, Vector3, type Material, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { RESTING } from "../actors/bodies.ts";
 import { softAt, type SoftLight } from "../actors/lit.ts";
 import type { Assets } from "../core/assets.ts";
-import { smooth } from "../core/math.ts";
-import { arrange, clear, matter, type Soft } from "../core/matter.ts";
+import { arrange, matter, type Soft } from "../core/matter.ts";
 import type { Place } from "./place.ts";
+import type { Foot } from "./stains.ts";
 
 /** Colour over the neutral paint of the model, then how metallic and how rough compared with it. */
 type Paint = [number, number, number, number?, number?];
@@ -56,23 +56,9 @@ class Fleet {
   }
 }
 
-/** Under a car the ground sees no sky at all: a soft stain that says it weighs a ton. One sheet of patches with the same soft edge. */
-function stains(list: { m: Matrix4; w: number; l: number }[]) {
-  const OUT = 0.52, WIDE = 0.94, N = 64, px = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [a, b] = [i, j].map((k) => OUT - Math.min(k + 0.5, N - k - 0.5) * 2 / N * WIDE), d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0); px[(j * N + i) * 4 + 3] = 255 * 0.86 * smooth(OUT, OUT - WIDE, d) ** 1.6; }
-  const map = new DataTexture(px, N, N, RGBAFormat); map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true;
-  const pos: number[] = [], uvs: number[] = [], idx: number[] = [], v = new Vector3();
-  for (const q of list) {
-    const o = pos.length / 3, line = (h: number) => { const H = h + 0.5, c = Math.min(WIDE, H), u = (c / WIDE) * 0.5; return [[-H, 0], [c - H, u], [H - c, 1 - u], [H, 1]]; }, X = line(q.w), Z = line(q.l);
-    for (const [z, b] of Z) for (const [x, a] of X) { v.set(x, 0.012, z).applyMatrix4(q.m); pos.push(v.x, v.y, v.z); uvs.push(a, b); }
-    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const k = o + j * 4 + i; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); }
-  }
-  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = clear({ map, lit: 0, specular: 0 }, "stain"); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; const o = new Mesh(arrange(g), m); o.name = "stains"; o.receiveShadow = true; o.renderOrder = 1; o.userData.unseen = true; return o;
-}
-
-export interface Kerbside { root: Group; kinds: Set<string>; update(x: number, z: number): void }
+export interface Kerbside { root: Group; kinds: Set<string>; /** What hides the ground from the sky. */ under: Foot[]; update(x: number, z: number): void }
 export async function kerbside(place: Place, assets: Assets): Promise<Kerbside | null> {
-  const plan = place.plan, ground = place.ground, l = place.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, fleets: Fleet[] = [], root = new Group(), under: { m: Matrix4; w: number; l: number }[] = [], done = new Set<string>(); root.name = "kerbside";
+  const plan = place.plan, ground = place.ground, l = place.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, fleets: Fleet[] = [], root = new Group(), under: Foot[] = [], done = new Set<string>(); root.name = "kerbside";
   // two shapes of small car where there are many of them, one where there are few: fewer things to download
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
   for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) groups.set(k, [...(groups.get(k) ?? []), p]); }
@@ -94,6 +80,6 @@ export async function kerbside(place: Place, assets: Assets): Promise<Kerbside |
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") o.getObjectByName("steer")?.rotateY(0.42); }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const lo = flatten(rough, change), f = new Fleet(kind, fine ? flatten(fine, change) : lo, lo, list); fleets.push(f); root.add(f.root); };
     add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m);
   }));
-  if (!fleets.length) return null; root.add(stains(under)); done.add("car").add("panda");
-  let x0 = 1e9, z0 = 1e9; return { root, kinds: done, update(x, z) { if (Math.hypot(x - x0, z - z0) < 1) return; x0 = x; z0 = z; fleets.forEach((f) => f.update(x, z)); } };
+  if (!fleets.length) return null; done.add("car").add("panda");
+  let x0 = 1e9, z0 = 1e9; return { root, kinds: done, under, update(x, z) { if (Math.hypot(x - x0, z - z0) < 1) return; x0 = x; z0 = z; fleets.forEach((f) => f.update(x, z)); } };
 }
