@@ -3,7 +3,7 @@ They share one idea of wall: openings first, then the skin around them, then wha
 import numpy as np
 from shapely.geometry import Point, Polygon
 from .mesh import UP, v3, unit, hexrgb
-from . import parts as K
+from . import blind, parts as K
 from .borgata import SHUTTER, IRON, shade
 
 COLORS = {"ochre": "#c58d4e", "salmon": "#cb8f72", "cream": "#d3bf97", "red": "#a9573f", "grey": "#b3aa9b", "yellow": "#d3ab66", "travertine": "#c9bfa9", "brick": "#a2664c", "white": "#d3ccbd", "pink": "#cb967a"}
@@ -44,7 +44,7 @@ class Wall:
         if cap: M[:, 2] = np.clip(1 - (y1 - b) / .6, 0, 1); M[:, 0] = np.maximum(M[:, 0], M[:, 2] * .35)
         s.S.bag.add(s.ch, mat, P, Nn, F, np.stack([a + s.uvo[0], b + s.uvo[1]], 1), tint, M, np.stack([a - us[0], b - vs[0]], 1), s.S.bag.atlas.chart(us[-1] - us[0], vs[-1] - vs[0], dens))
         for h in H:
-            lo, hi = max(h[2], y0), min(h[3], y1); d = h[4]; r = dict(tint=tint, dens=8 if dens > 5 else 4, uv0=s.uvo); m = reveal or mat; q = s.S.bag.quad
+            lo, hi = max(h[2], y0), min(h[3], y1); d = h[4]; r = dict(tint=h[5] if len(h) > 5 else tint, dens=8 if dens > 5 else 4, uv0=s.uvo); m = reveal or mat; q = s.S.bag.quad
             q(s.ch, m, s.at(h[0], lo), -s.N, UP, d, hi - lo, **r); q(s.ch, m, s.at(h[1], lo, -d), s.N, UP, d, hi - lo, **r)
             if hi == h[3]: q(s.ch, m, s.at(h[0], hi, -d), s.U, s.N, h[1] - h[0], d, **r)
             if lo == h[2]: q(s.ch, "sill", s.at(h[0], lo), s.U, -s.N, h[1] - h[0], d, tint=(*hexrgb("#b9b09d"), .7), dens=6)
@@ -83,6 +83,7 @@ def umbertino(S, b):
     tint = hue(COLORS[b.get("color", "ochre")], rng); base = np.array(hexrgb(rng.choice(["#b9ae99", "#c2b190", "#ad9f8b", "#c9b591"]))) if rng.random() < .75 else np.array(tint) * .92; age = float(np.clip(rng.beta(2.6, 2), .2, .95)); stone = rng.choice(STONES); shut = ["#38523c", "#3f5a45", "#4b3a2c", "#54402f", "#2f4a3a", "#5b5142"][rng.integers(6)]; iron = IRON[rng.integers(len(IRON))]; hood = rng.permutation(["ped", "hood", "flat"]); quoin = rng.random() < .6; door = SHUTTER[rng.integers(1, 5)]; ww, pitch = rng.uniform(1.08, 1.2), rng.uniform(2.85, 3.3); ww = round(ww, 1) + .05
     for i, a, U, w, N, kind, by in W:
         o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if kind in ("front", "side") else 2.5); y0 = min(o.g0, o.g1) - .4
+        if i == b.get("blind"): blind.side(S, o, T, rng); continue
         if kind == "party":
             if T + .5 > by + .2: o.skin(by - .3, T + .5, foot=False, tint=shade("#a99f8f", rng))
             continue

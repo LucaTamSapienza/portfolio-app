@@ -44,12 +44,12 @@ def bristles(seed=3):
 class Wall:
     """Scenes are drawn in metres of ride. The wall is on the right of whoever rides, so what comes later is on the left of the
     picture: with `flip` on, everything is mirrored on its way to the wall. Writing turns it off."""
-    def __init__(self): self.jobs = []; self.n = 0; self.flip = True
+    def __init__(self, long=LONG, tall=TALL): self.jobs = []; self.n = 0; self.flip = True; self.long, self.tall = long, tall
     def _add(self, kind, **k):
         self.n += 1
         if self.flip:
-            if "shape" in k: k["shape"] = affinity.affine_transform(k["shape"], [-1, 0, 0, 1, LONG, 0])
-            if "pts" in k: k["pts"] = np.c_[LONG - k["pts"][:, 0], k["pts"][:, 1]]
+            if "shape" in k: k["shape"] = affinity.affine_transform(k["shape"], [-1, 0, 0, 1, self.long, 0])
+            if "pts" in k: k["pts"] = np.c_[self.long - k["pts"][:, 0], k["pts"][:, 1]]
             if k.get("sweep") is not None: k["sweep"] = np.pi - k["sweep"]
             if "toward" in k: k["toward"] = (-k["toward"][0], k["toward"][1]); k["turn"] = -k["turn"]
         self.jobs.append((kind, self.n, k))
@@ -78,7 +78,7 @@ class Wall:
     # ------------------------------------------------------------------------------------------------------------------
     def render(self, x0, x1, ppm, tall=None):
         """The wall from x0 to x1 metres. `ppm` pixels per metre along; `tall` pixels in height if the picture is stretched."""
-        W = int(round((x1 - x0) * ppm)); H = tall or int(round(TALL * ppm)); kx, ky = ppm, H / TALL; bank = Bank(ppm); hair = bristles(); f = ppm / 200
+        TALL, LONG = self.tall, self.long; W = int(round((x1 - x0) * ppm)); H = tall or int(round(TALL * ppm)); kx, ky = ppm, H / TALL; bank = Bank(ppm); hair = bristles(); f = ppm / 200
         art = np.empty((H, W, 3), np.float32); art[:] = lin("#a89f90"); under = art.copy(); cover = np.zeros((H, W), np.float32); t1 = np.ones((H, W), np.float32); t2 = np.ones((H, W), np.float32); px = lambda P: np.c_[(P[:, 0] - x0) * kx, (TALL - P[:, 1]) * ky]
         hair_img = skia.Image.fromarray(np.dstack([(hair * 255).astype(np.uint8)] * 3 + [np.full(hair.shape, 255, np.uint8)]).copy(), colorType=skia.kRGBA_8888_ColorType)
 
