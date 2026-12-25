@@ -47,7 +47,7 @@ export const SCENES = [
   { name: "office-line", place: "martes", fresh: true, js: `${there("office")} g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(3.2);` },
   { name: "office-window", place: "martes", js: `g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); await sim(2.9);` },
   { name: "office-aim", place: "martes", js: `await sim(5.2);` },
-  { name: "office-hold", place: "martes", js: `g.input.pointer.down = true; await sim(0.82);` },
+  { name: "office-hold", place: "martes", js: `g.input.pointer.down = true; await sim(1.02);` },
   { name: "office-fly", place: "martes", js: `g.input.pointer.down = false; await sim(0.4);` },
   { name: "office-net", place: "martes", js: `await sim(0.28);` },
   { name: "office-lamps", place: "martes", js: `await sim(3.9);` },

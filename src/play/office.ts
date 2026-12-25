@@ -8,14 +8,13 @@ import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
 import { shades } from "./crowd.ts";
 import { Glimpse } from "./glimpse.ts";
+import { BALL, fly, launch, RIGHT, slack, type Touch } from "./shot.ts";
 import { bathe, indoors, upright, view } from "./kit.ts";
 
 /** Floors are 3.2 m apart; the lit one is the second above the porch. */
-const LIT = 2, SILL = 0.92, RIM = 0.135, BALL = 0.07, BOARD = 6.33, CEILING = 2.79;
+const LIT = 2, SILL = 0.92;
 /** Seconds of the throw: hands at their lowest, and hands empty. */
 const WIND = 0.3, RELEASE = 0.57;
-/** How long the ball flies (longer, and it would go through the ceiling), and how strong a hand has to be. */
-const FLIGHT = 0.7, RIGHT = 0.66;
 
 /** The net: it swells while the ball goes through, then swings and settles. */
 class Net {
@@ -95,22 +94,11 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   // chalk dots along the way the ball would take
   const chalk = solid({ color: 0xffffff, lit: 0, shine: 1.5, specular: 0 }, "chalk"), GO = new Color(1, 0.3, 0.03), WAIT = new Color(1, 1, 1), arc = new Arc(chalk);
 
-  const H = new Vector3(0, 2.12, 6.15), pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), from = new Vector3(), eye = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, streak = 0, won = false, idle = 0, party = -1, waiting = 0, back = 1, joy = 0, own = false, end: (() => void) | null = null, on = false;
+  const pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), from = new Vector3(), eye = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, streak = 0, won = false, idle = 0, party = -1, waiting = 0, back = 1, joy = 0, own = false, end: (() => void) | null = null, on = false;
   /** What tells how far away a ball is: the dark spot under it. */
   const under = shades([[0, 0.004, 0, 0.12, 0.12]]);
-  /** Speed of a ball that leaves `from` with this much strength. Hands get steadier with every try. */
-  const launch = (from: Vector3, k: number, out: Vector3) => { const T = FLIGHT, tol = 0.07 + tries * 0.05, e = k - RIGHT, miss = Math.abs(e) < tol ? e * 0.05 : (e - Math.sign(e) * tol) * 0.62; return out.set((H.x - from.x) / T, (H.y - from.y + 4.905 * T * T) / T, (H.z - from.z) / T).multiplyScalar(1 + miss); };
-  const sim = (dt: number) => {
-    const n = Math.ceil(dt / 0.004), h = dt / n; for (let i = 0; i < n; i++) {
-      vel.y -= 9.81 * h; pos.addScaledVector(vel, h); const hit = (f: number, k: "ball" | "rim" | "thud" = "ball") => { if (Math.abs(f) > 0.5) g.sound.hit(k, clamp(Math.abs(f) / 5, 0.1, 1)); };
-      if (pos.z > BOARD - BALL && Math.abs(pos.x) < 0.25 && pos.y > 2.09 && pos.y < 2.47 && vel.z > 0) { hit(vel.z, "thud"); vel.z *= -0.6; pos.z = BOARD - BALL; } if (pos.z > 6.38 - BALL && vel.z > 0) { hit(vel.z); vel.z *= -0.6; pos.z = 6.38 - BALL; }
-      if (pos.y > CEILING - BALL && vel.y > 0) { hit(vel.y, "thud"); vel.y *= -0.5; pos.y = CEILING - BALL; }
-      if (pos.y < BALL && vel.y < 0) { hit(vel.y); vel.y *= -0.7; pos.y = BALL; vel.x *= 0.86; vel.z *= 0.86; }
-      const dx = pos.x - H.x, dz = pos.z - H.z, r = Math.hypot(dx, dz) || 1e-6, rx = H.x + (dx / r) * RIM, rz = H.z + (dz / r) * RIM, ox = pos.x - rx, oy = pos.y - H.y, oz = pos.z - rz, d = Math.hypot(ox, oy, oz);
-      if (d < BALL + 0.008) { const nx = ox / d, ny = oy / d, nz = oz / d, vn = vel.x * nx + vel.y * ny + vel.z * nz; if (vn < 0) { vel.x -= nx * vn * 1.55; vel.y -= ny * vn * 1.55; vel.z -= nz * vn * 1.55; hit(vn, "rim"); } pos.set(rx + nx * (BALL + 0.0085), H.y + ny * (BALL + 0.0085), rz + nz * (BALL + 0.0085)); }
-      const over = pos.y > H.y; if (above && !over && r < RIM - 0.02 && !scored) { scored = won = true; streak++; swish = joy = 1; g.sound.hit("net"); net?.hit(1.5); vel.multiplyScalar(0.42); if (!told2) { told2 = true; g.hud.say("Now it has an office. And a hoop."); } } above = over;
-    }
-  };
+  const hit = (f: number, k: Touch) => { if (Math.abs(f) > 0.5) g.sound.hit(k, clamp(Math.abs(f) / 5, 0.1, 1)); }, went = () => { if (scored) return; scored = won = true; streak++; swish = joy = 1; g.sound.hit("net"); net?.hit(1.5); vel.multiplyScalar(0.42); if (!told2) { told2 = true; g.hud.say("Now it has an office. And a hoop."); } };
+  const sim = (dt: number) => { const n = Math.ceil(dt / 0.004); for (let i = 0; i < n; i++) above = fly(pos, vel, dt / n, above, hit, went); };
   /** The wall gives it back: half a second through the air, and it is on his fingers again. */
   const again = (flight = true) => { waiting = 0; idle = 0; flying = false; letting = -1; power = 0; rest = 0; held = false; above = false; back = flight ? 0 : 1; from.copy(pos); g.rider.doing = "hoop_aim"; };
 
@@ -141,11 +129,11 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       if (!flying) {
         // hold: he bends his knees and the dots reach further; let go: he throws
         if (letting < 0) { if (press && party < 0 && back >= 1) { held = true; power = Math.min(1, power + dt * 0.62); cast.act?.("hoop_throw", { from: WIND * smooth(0, 0.75, power), speed: 0.0001 }); g.rider.doing = "hoop_throw"; } else if (held && power > 0.1) { letting = WIND * smooth(0, 0.75, power); cast.act?.("hoop_throw", { from: letting }); } else if (held) { held = false; power = 0; g.rider.doing = "hoop_aim"; } }
-        else if ((letting += dt) >= RELEASE) { flying = true; tries++; rest = 0; scored = false; launch(hand, power, vel); g.sound.hit("throw"); }
+        else if ((letting += dt) >= RELEASE) { flying = true; tries++; rest = 0; scored = false; launch(hand, power, tries - 1, vel); g.sound.hit("throw"); }
         waiting += dt; pos.copy(hand); if (back < 1) { back = Math.min(1, back + dt / 0.5); pos.lerpVectors(from, hand, back); pos.y += 1.5 * back * (1 - back); ball?.rotateX(-dt * 9); if (back >= 1) g.sound.hit("catch", 0.4); }
-        if (won && live && !held && letting < 0 && party < 0 && (idle += dt) > 2.4) { end?.(); idle = -99; } launch(hand, power, tmp); arc.draw(hand, tmp, R.root.worldToLocal(eye.copy(g.rig.camera.position)), held && letting < 0 ? smooth(0, 0.16, power) : 0);
+        if (won && live && !held && letting < 0 && party < 0 && (idle += dt) > 2.4) { end?.(); idle = -99; } launch(hand, power, tries, tmp); arc.draw(hand, tmp, R.root.worldToLocal(eye.copy(g.rig.camera.position)), held && letting < 0 ? smooth(0, 0.16, power) : 0);
         // right now: the whole line lights up, and a phone says so to the thumb
-        const go = held && letting < 0 && Math.abs(power - RIGHT) < 0.07 + tries * 0.05; if (go !== sure) { sure = go; (chalk as any).color.copy(go ? GO : WAIT); (chalk.userData.look as Look).shine = go ? 2.6 : 1.7; if (go) { g.buzz(10); g.sound.hit("click", 0.25); } }
+        const go = held && letting < 0 && Math.abs(power - RIGHT) < slack(tries); if (go !== sure) { sure = go; (chalk as any).color.copy(go ? GO : WAIT); (chalk.userData.look as Look).shine = go ? 2.6 : 1.7; if (go) { g.buzz(10); g.sound.hit("click", 0.25); } }
       } else {
         arc.mesh.visible = false; sim(dt); rest += dt; ball?.rotateX(dt * 7); swish = damp(swish, 0, 2, dt); if (scored && rest > 1.2) { if (streak >= 3) { party = 0; streak = 0; } tries = 2; if (live) again(); } else if (rest > 1.75 && !scored) { streak = 0; if (tries >= 6) { end?.(); rest = -99; } else if (live) again(); }
       }

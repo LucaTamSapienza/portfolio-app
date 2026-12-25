@@ -7,7 +7,7 @@ from .campus import bike
 from .letters import write
 
 X, Y, Z = K.X, K.Y, K.Z
-BRASS, DARK = (.70, .53, .26), (.05, .042, .035)
+BRASS, DARK = (.80, .61, .29), (.05, .042, .035)
 
 def bells(p):
     """Two columns of buttons under a grille, each with its strip of paper. The paper is blank: whose name it is, is nobody's business."""
@@ -47,7 +47,7 @@ def entry(S, o, r, u, fl, back, high, pillars):
     S.anchors["door"] = [round(float(q), 3) for q in r.at(u, fl, .02)]
     plan = S.plan.d["markers"]["office"].get("door"); far = np.hypot(*(np.array(plan, float) - np.array(S.anchors["door"])[[0, 2]])) if plan else 9
     if far > .5: raise SystemExit(f"porch: the plan says the door is at {plan}, it is at {S.anchors['door']}: the words over it would hang in the air")
-    r.box(u + 1.62, fl + 1.72, .010, .40, .25, .014, "prop", BRASS, .5, bevel=.004, mask=(.27, .9, 0, .25), dens=40, faces="ulrfd"); write(S.bag, ch, "MARTES AI", r.at(u + 1.62, fl + 1.725), r.U, r.N, .046, deep=.0035, off=.0165, tint=(*DARK, .5), mask=(.5, .3, 0, .1), dens=40)
+    r.box(u + 1.62, fl + 1.72, .010, .40, .25, .014, "prop", BRASS, .5, bevel=.004, mask=(.38, .35, 0, .15), dens=40, faces="ulrfd"); write(S.bag, ch, "MARTES AI", r.at(u + 1.62, fl + 1.725), r.U, r.N, .046, deep=.0035, off=.0165, tint=(*DARK, .5), mask=(.5, .3, 0, .1), dens=40)
     for sx in (-1, 1):
         for sy in (-1, 1): r.box(u + 1.62 + sx * .18, fl + 1.72 + sy * .105, .0185, .012, .012, .004, "prop", (.55, .42, .22), .5, bevel=.001, mask=(.3, .9, 0, .1), dens=10)
     put("porch_bells", bells, 1.62, 1.20, .002); put("porch_boxes", mailboxes, -3.05, 1.0, .002); r.box(u, fl + .012, .42, 1.25, .024, .72, "prop", (.15, .098, .055), .8, bevel=.004, mask=(.95, 0, 0, .5), dens=12); put("porch_ashtray", ashtray, 2.25, 0, .34)
@@ -87,9 +87,9 @@ def forecourt(S, o):
         while t < L:
             s = min(rng.uniform(.25, .95) if on else rng.uniform(.03, .16) * (1.9 if rng.random() < .25 else 1), L - t)
             if on and s > .04:
-                w0, w1 = rng.uniform(.030, .058, 2), rng.uniform(.030, .058, 2); P = [A + d * t - n * w0[0], A + d * (t + s) - n * w1[0], A + d * (t + s) + n * w1[1], A + d * t + n * w0[1]]; P = [v3(a, y(a, b) + .006, b) for a, b in P]; g = rng.uniform(.75, 1.1); N = unit(np.cross(P[1] - P[0], P[3] - P[0])); F = [(0, 1, 2), (0, 2, 3)]
+                w0, w1 = rng.uniform(.030, .058, 2), rng.uniform(.030, .058, 2); P = [A + d * t - n * w0[0], A + d * (t + s) - n * w1[0], A + d * (t + s) + n * w1[1], A + d * t + n * w0[1]]; P = [v3(a, y(a, b) + .022, b) for a, b in P]; g = rng.uniform(.75, 1.1); N = unit(np.cross(P[1] - P[0], P[3] - P[0])); F = [(0, 1, 2), (0, 2, 3)]
                 if N[1] < 0: N, F = -N, [(0, 2, 1), (0, 3, 2)]
-                S.bag.add(ch, "cement", P, N, F, [p[[0, 2]] for p in P], (.13 * g, .24 * g, .42 * g, .7), (.5, 0, 0, 0), [(0, 0), (s, 0), (s, .1), (0, .1)], S.bag.atlas.chart(s, .1, 4))
+                S.bag.add(ch, "cement", P, N, F, [p[[0, 2]] for p in P], (.20 * g, .34 * g, .58 * g, .7), (.5, 0, 0, 0), [(0, 0), (s, 0), (s, .1), (0, .1)], S.bag.atlas.chart(s, .1, 4))
             t += s; on = not on
     S.lay(1, *at(13.1, 3.4), .3, .74, .74); S.lay(3, *at(17.6, 1.5), .1, .42, .42)
     for i, (u, out) in enumerate(((.7, .35), (.6, DEEP - .6), (o.w - .7, .4), (o.w - .5, DEEP - .5), (10.6, .3), (20.9, .3), (17.6, .28))):      # along the step of the porch and in the four corners
