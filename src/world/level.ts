@@ -49,7 +49,7 @@ export class Probes {
   readonly ground = uniform(0);
 }
 /** Too small to be missed seventy metres away. */
-const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_)/;
+const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers)/;
 
 /** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
 export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
