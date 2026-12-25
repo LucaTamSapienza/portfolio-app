@@ -4,6 +4,8 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, lerp, noise1, smooth } from "../../core/math.ts";
 import { outfit } from "../../core/matter.ts";
 import type { ScooterBody } from "../bodies.ts";
+import { creases, welts } from "./denim.ts";
+import { forearms, ribs } from "./wrist.ts";
 import { Grip, orient, reach, turn } from "../ik.ts";
 import type { Scooter } from "../scooter.ts";
 import { cuffs, Fold, hairdresser, heels, lap as inLap, leather, legs, Rim, round, tailor, type Fabrics, wool } from "./cloth.ts";
@@ -29,7 +31,7 @@ export class Luca {
   readonly seconds: Record<string, number> = {};
   constructor(gltf: GLTF, private cloth: Fabrics | null = null, layers = 14) {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
-    hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); this.rim = new Rim(this.root);
+    hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); creases(this.root); welts(this.root); forearms(this.root); ribs(this.root, this.root); this.rim = new Rim(this.root);
     this.root.traverse((o) => { o.frustumCulled = false; });
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride"), true); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;
@@ -47,6 +49,7 @@ export class Luca {
   tailored(gltf: GLTF) {
     const lap = gltf.scene.getObjectByName("sit"); if (!lap || this.lap) return null; const worn = new Map<string, any>(); this.bone("walk").traverse((o) => { const m = (o as Mesh).material as any; if (m) worn.set(m.name.replace(/_walk$/, ""), m); });
     wool(lap); cuffs(lap); outfit(lap, (l, n, m) => { const w = worn.get(n.replace(/_sit$/, "")); if (w?.userData.look.map) { l.map = w.userData.look.map; m.color.copy(w.userData.dry ?? w.color); m.color.multiply(/knit/.test(n) ? NAVY : DENIM); } tailor(this.cloth)(l, n); /* from two metres one sees how it is knitted */ if (/knit/.test(n)) { l.relief = 1.5; l.thread = 0.75; } });
+    ribs(lap, this.root);
     // his own bones, taken from what he wears: Lulù sits in his backpack, and she has a thigh_l too
     const own = new Map<string, Bone>(); this.root.traverse((o) => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && !own.size && q.skeleton.bones.some((b) => b === this.bone("pelvis"))) for (const b of q.skeleton.bones) own.set(b.name, b); });
     let same: Skeleton | null = null; lap.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });

@@ -105,7 +105,7 @@ export class Rim {
   }
   /** `d`: metres from the eye. */
   see(d: number) {
-    const k = Math.round(clamp(0.62 * grain.value * d - 0.0015, 0, 0.0045) * 4000) / 4000; if (k === this.now) return; this.now = k;
+    const k = Math.round(clamp(0.95 * grain.value * d - 0.0012, 0.0004, 0.0062) * 4000) / 4000; if (k === this.now) return; this.now = k;
     for (const { m, at, out } of this.parts) { const p = m.geometry.attributes.position as BufferAttribute, a = p.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] = at[i] + out[i] * k; p.needsUpdate = true; }
   }
 }
@@ -167,6 +167,10 @@ export class Fold {
       if (!r.free[q]) return; const y = straight[i * 3 + 1] - knee.y, h = smooth(0.25, 0.18, y) * smooth(-0.2, -0.14, y); for (let k = 0; k < 3; k++) { const o = i * 3 + k; by[o] = r.at[q].getComponent(k) - at[o]; nby[o] = r.n[q].getComponent(k) - this.n[i * 4 + k] / 32767; }
       const j = [0, 1, 2, 3].map((k) => J.getComponent(i, k)), w = [0, 1, 2, 3].map((k) => W.getComponent(i, k)), seat = (b: number) => { let k = j.findIndex((v, l) => v === b && w[l] > 0); if (k < 0) { k = w.findIndex((v) => v === 0); if (k >= 0) { j[k] = b; J.setComponent(i, k, b); w[k] = 1e-9; } } return k; }, a = seat(c), b = seat(t); if (a < 0 || b < 0) return;
       const to = w.map((o, k) => o * (1 - h) + h * (k === a ? r.calf[q] : k === b ? 1 - r.calf[q] : 0)); hold.list.push(i); hold.bent.push(...w); hold.straight.push(...to);
+    });
+    // what was sewn on afterwards does what the cloth under it does
+    const sewn = m.geometry.userData.sewn as { first: number; like: number[] } | undefined, where = new Map(hold.list.map((i, l) => [i, l])); sewn?.like.forEach((o, k) => {
+      const i = sewn.first + k; for (let c = 0; c < 3; c++) { by[i * 3 + c] = by[o * 3 + c]; nby[i * 3 + c] = nby[o * 3 + c]; } const l = where.get(o), own = where.get(i); if (l === undefined || own === undefined) return; for (let c = 0; c < 4; c++) { J.setComponent(i, c, J.getComponent(o, c)); hold.bent[own * 4 + c] = hold.bent[l * 4 + c]; hold.straight[own * 4 + c] = hold.straight[l * 4 + c]; }
     });
   }
   /** 0 as it fell, 1 all the way to the other shape. */
