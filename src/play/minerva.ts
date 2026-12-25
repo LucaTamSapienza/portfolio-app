@@ -44,7 +44,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
-    q = q.trim(); if (!q) return; field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
+    q = q.trim(); if (!q) return; g.hud.hush(); field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
     if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
@@ -82,7 +82,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   };
   // places to sit: the rim of the basin, the water, her shoulder
   flock.perches.push(...([[-2.3, 0.47, 91.5, 2.7], [-1.25, WATER + 0.02, 94.6, -2.4, 1], [2.9, WATER + 0.02, 95.6, 2.2, 1], [-3.7, WATER + 0.02, 96.2, 0.6, 1], [-4.4, 0.47, 91.5, 3.4], [4.6, 0.47, 91.5, -2.9], [0.9, WATER + 0.02, 97.2, 1.2, 1]] as const).map(([x, y, z, yaw, wet]) => ({ at: new Vector3(x, y, z), yaw, wet: !!wet })));
-  const at = m.z - 4, SWOOP = 3.8, spear = new Vector3(); let met = false, swoop = 0;
+  const at = m.z - 4, SWOOP = 5.2, spear = new Vector3(); let met = false, swoop = 0;
   return {
     spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva", act }],
     /** Lulù follows the books as she would follow pigeons. */
@@ -94,8 +94,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       const away = wrap(Math.atan2(X - s.x, Z - s.z) - s.yaw); g.rig.bias.yaw = on || g.rider.mode !== "ride" ? 0 : clamp(away, -1.3, 1.3) * 0.72 * smooth(40, 20, d) * smooth(2.5, 1.5, Math.abs(away));
       // around the point of the spear, a little to the outside, so that the name on the building stays free. Once, when you
       // come into the square, they leave it to have a look at you
-      const R = flock.roost, e = Math.hypot(c.x - X, c.z - Z); if (!met && !on && g.rider.mode === "ride" && d < 50 && d > 40 && Math.abs(away) < 0.6) { met = true; swoop = SWOOP; g.sound.hit("paper", 0.7); } swoop = Math.max(0, swoop - dt); const over = Math.sin(Math.PI * smooth(0, 1, 1 - swoop / SWOOP)) ** 1.5 * (swoop > 0 ? 1 : 0), far = smooth(16, 60, e);
-      if (on) spear.set(X - 4.9, 9.7, Z + 8); /* the sky between the crest and the spear */ else spear.set(X - TIP.x - 3.8, WATER + TIP.y + 0.4, Z - TIP.z); R.at.copy(spear).lerp(spot.set(s.x + Math.sin(s.yaw) * 11, 5.4, s.z + Math.cos(s.yaw) * 11), over * 0.92); R.wide = damp(R.wide, on ? 2.9 : lerp(3.6, 4.6, far), 1, dt); R.tall = R.wide * 0.55; R.pace = lerp(6.6, 5.2, near) + over * 5.5; flock.grown = damp(flock.grown, on ? 1.4 : lerp(1.15, 1.9, far), 2, dt); flock.bird = far * (1 - over * 0.6); flock.tight = lerp(0.15, 0.4, near); flock.swirl = 0.5 * (1 - over * 0.8); flock.calm = on; flock.fence = on || swoop > 0 ? 99 : X - 5; flock.shun.set(X, WATER + 3.2, Z); flock.update(dt);
+      const R = flock.roost, e = Math.hypot(c.x - X, c.z - Z); if (!met && !on && g.rider.mode === "ride" && d < 64 && d > 48 && Math.abs(away) < 0.6) { met = true; swoop = SWOOP; g.sound.hit("paper", 0.7); } swoop = Math.max(0, swoop - dt); const over = Math.sin(Math.PI * smooth(0, 1, 1 - swoop / SWOOP)) ** 0.8 * (swoop > 0 ? 1 : 0), far = smooth(16, 60, e);
+      if (on) spear.set(X - 4.9, 9.7, Z + 8); /* the sky between the crest and the spear */ else spear.set(X - TIP.x - 3.8, WATER + TIP.y + 0.4, Z - TIP.z); R.at.copy(spear).lerp(spot.set(s.x + Math.sin(s.yaw) * 13 - 4.2, 3.4, s.z + Math.cos(s.yaw) * 13), over); R.wide = damp(R.wide, on ? 2.9 : lerp(3.6, 4.6, far), 1, dt); R.tall = R.wide * 0.55; R.pace = lerp(6.6, 5.2, near) + over * 8.5; flock.grown = damp(flock.grown, on ? 1.4 : lerp(1.15, 1.9, far), 2, dt); flock.bird = far * (1 - over * 0.6); flock.tight = lerp(0.15, 0.4, near); flock.swirl = 0.5 * (1 - over * 0.8); flock.calm = on; flock.fence = on ? 99 : swoop > 0 ? X - 1.6 : X - 5; flock.shun.set(X, WATER + 3.2, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
       if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (books.length) arrange();

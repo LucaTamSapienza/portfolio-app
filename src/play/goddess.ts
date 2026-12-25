@@ -96,6 +96,6 @@ const glowOf = (it: Goddess) => (x: number, _y: number, z: number, out: Color[])
   // as wide as the basin, so it comes from more than one side
   for (const s of [-1, 1]) {
     const X = it.x + s * 6 - x, Z = it.z - 3 - z, l = Math.hypot(X, Z) || 1, e = it.flood * 2.1 * smooth(46, 16, l);
-    for (const o of [0, 6]) { const side = (i: number, w: number) => { if (w <= 0) return; const c = out[o + i]; c.r += WARM.r * w; c.g += WARM.g * w; c.b += WARM.b * w; }; side(0, (X / l) * e); side(1, (-X / l) * e); side(4, (Z / l) * e); side(5, (-Z / l) * e); }
+    for (const o of [0, 6]) { const h = o ? 1 : 0.5, side = (i: number, w: number) => { if (w <= 0) return; const c = out[o + i]; c.r += WARM.r * w * h; c.g += WARM.g * w * h; c.b += WARM.b * w * h; }; side(0, (X / l) * e); side(1, (-X / l) * e); side(4, (Z / l) * e); side(5, (-Z / l) * e); }
   }
 };

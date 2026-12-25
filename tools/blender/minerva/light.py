@@ -16,7 +16,7 @@ def spot(x, y, z, to, power, wide, soft):
 if what == "flood":
     # The lamp at the edge of the square finds one cheek. The rest comes from under the water, at half of what it was: enough
     # for the shield to glow behind her, not enough to turn her into a lantern. One narrow beam climbs the spear.
-    spot(-13, -12.5, 3.7, (-.1, -.4, 2.9), 9800, 34, 0.10); spot(-2.6, -4.9, 0.05, (0, -0.9, 2.4), 120, 80, 0.12)
+    spot(-15.2, -5.6, 4.4, (-.1, -.4, 2.9), 9800, 34, 0.10); spot(-2.6, -4.9, 0.05, (0, -0.9, 2.4), 150, 80, 0.12)
     spot(-3.5, 1.5, 0.05, (-1.9, 3.9, 3.4), 900, 120, 0.12); spot(3.2, 1.7, 0.05, (1.8, 3.9, 3.4), 900, 120, 0.12); spot(6.4, -1.9, 0.05, (5.72, -.18, 9.5), 2600, 26, 0.06); spot(3.6, -3.0, 0.05, (4.9, .2, 1.3), 150, 70, 0.10)
 if what == "answer":
     d = bpy.data.lights.new("a", "AREA"); d.energy = 1300; d.shape = "DISK"; d.size = 2.8; o = bpy.data.objects.new("a", d); o.location = (0.9, -7.6, 3.6); o.rotation_euler = (Vector((0.4, 0, 2.6)) - o.location).to_track_quat("-Z", "Y").to_euler(); S.collection.objects.link(o)
