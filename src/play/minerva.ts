@@ -5,6 +5,7 @@ import { softAt } from "../actors/lit.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { softly, tintOf, type Soft } from "../core/matter.ts";
+import { gentle } from "../core/gentle.ts";
 import { clamp, damp, lerp, smooth, wrap } from "../core/math.ts";
 import { ASK, INVITE, type Fact } from "../words.ts";
 import { asMoving } from "../world/sun.ts";
@@ -15,6 +16,8 @@ import { TIP, WATER, goddessOf } from "./goddess.ts";
 import { find } from "./library.ts";
 import { view, words } from "./kit.ts";
 
+/** Once it has arrived the eye does not stop: for a quarter of a minute it goes on towards her, slower than anybody notices, by this much of the way. The books come along. */
+const NEARER = 0.036, creep = (t: number) => { const k = Math.min(1, t / 16); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
 /** What to ask first: the work, the cat, and the one she will not answer. The rest comes after the first answer. */
 const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
@@ -28,8 +31,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   // by the light of the lamps under her chin and of the page itself
   const lamp = softly(); [[0.42, 0.40, 0.42], [0.42, 0.40, 0.42], [0.46, 0.46, 0.54], [0.60, 0.40, 0.22], [0.50, 0.40, 0.30], [0.62, 0.54, 0.44]].forEach((c, i) => { tintOf(lamp, i, c[0], c[1], c[2]); tintOf(lamp, i + 6, c[0], c[1], c[2]); });
   const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
-  const eye = new Vector3(), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); let set: typeof WIDE | typeof TALL = WIDE;
-  const aim = () => { set = upright() ? TALL : WIDE; eye.fromArray(set.eye); const M = new Matrix4().lookAt(eye, new Vector3(...set.look), new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }; aim();
+  const eye = new Vector3(), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); let set: typeof WIDE | typeof TALL = WIDE, /** Seconds since the eye arrived, and the picture it is taking. */ here = 0, shot = view([0, 0, 0], [0, 0, 1], FOV);
+  const aim = () => { set = upright() ? TALL : WIDE; eye.fromArray(set.eye); eye.lerp(ahead.fromArray(set.look), NEARER * creep(here)); shot.pos.copy(eye); shot.look.fromArray(set.look); const M = new Matrix4().lookAt(eye, new Vector3(...set.look), new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }; aim();
   let books: Flight[] = [], given: Flight[] = [], front = 0, want = 0, flood = 1, on = false, leave: (() => void) | null = null, near = 0, rustle = 0, heading: { x: number; z: number; yaw: number; t: number; then?: () => void } | null = null, asked = 0, film = -1, cue = 0, typed: { q: string; t: number } | null = null; const spot = new Vector3(), tilt = new Quaternion(), AX = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 
   /** On a wide screen the book on the left and her on the right, on a tall one the book under her. One is open and can be read; the others wait above it with their covers shut, and a label says which is which. */
@@ -58,7 +61,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
-    const r = g.rider, c = g.clock; on = true; asked = cue = 0; film = -1; typed = null; const off = r.dismount(g.journey.world); aim(); g.rig.play(view([...set.eye], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
+    const r = g.rider, c = g.clock; on = true; asked = cue = 0; film = -1; typed = null; const off = r.dismount(g.journey.world); here = 0; shot = view([0, 0, 0], [0, 0, 1], FOV); aim(); g.rig.play(shot, 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.hidden = !FIRST.has(i); b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     await g.enough((d) => {
@@ -91,7 +94,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   };
   // places to sit on the rim of the basin, and where the water has carried the ones that fell in
   flock.perches.push(...([[4.62, 0.578, 91.52, 2.95], [7.98, 0.578, 99.4, -1.2], [-3.4, 0.578, 91.52, 3.3]] as const).map(([x, y, z, yaw]) => ({ at: new Vector3(x, y, z), yaw })));
-  flock.drown(([[3.35, 95.3, 2.5], [0.55, 94.9, -2.2], [-4.3, 94.7, 0.7], [1.75, 97.1, 1.2], [5.7, 97.4, -0.4]] as const).map(([x, z, yaw]) => ({ at: new Vector3(x, WATER - 0.014, z), yaw, wet: true })));
+  flock.drown(([[3.35, 95.3, 2.5], [0.55, 94.9, -2.2], [-4.3, 94.7, 0.7], [1.75, 97.1, 1.2], [5.7, 97.4, -0.4]] as const).map(([x, z, yaw]) => ({ at: new Vector3(x, WATER - 0.034, z), yaw, wet: true })));
 
   // the notice on the barrier: printed in a hurry, twice the size it needed. A phone does without it, and without the barrier's cars
   const bar = phone ? undefined : place.plan.props.find((p) => p.type === "transenna"); if (bar) {
@@ -100,14 +103,15 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   // Nobody asks, and he stands there. After a while one of them comes down to see who it is: it hangs in the air in front of him,
   // looks at him with its head on one side, turns a page, and goes back up. It never comes from the same side twice
-  const SPOTS = [[0.44, 0.02, 3.1], [-0.6, 0.2, 3.3], [0.66, 0.24, 3.5], [0.3, -0.16, 2.8]] as const, HERE = [[-0.5, 0.12, 2.3], [-0.24, 0.3, 2.6]] as const, LAP = [[0.42, 0.42, 3.2], [-0.4, 0.5, 3.4]] as const; let guest: { f: Flight; t: number; at: readonly [number, number, number]; lean: number; twice: boolean } | null = null, lull = 0.35, visits = 0, invite: ReturnType<typeof print> | null = null;
+  const SPOTS = [[0.5, -0.3, 3.4], [-0.62, 0.2, 3.4], [0.66, -0.12, 3.6], [-0.6, -0.16, 3.3], [-0.26, -0.22, 3.4], [0.64, 0.3, 3.6]] as const, /** What nobody may cover: her face, the hand on the spear, its wrist, and him. */ SHOWN = [[0, 3.1, -0.4], [-5.4, 2.5, -0.4], [-5.9, 1.1, -0.4]] as const, free = (l: readonly (readonly [number, number, number])[]) => { const cam = g.rig.camera, seen = [...SHOWN.map((q) => new Vector3(X + q[0], q[1], Z + q[2])), ...(on ? [] : [new Vector3(g.rider.subject().x, 0.9, g.rider.subject().z)])].map((q) => q.project(cam)).filter((q) => q.z < 1); const ok = l.filter(([x, y]) => seen.every((q) => Math.abs(q.x - x) > 0.3 || Math.abs(q.y - y) > 0.62)); return ok.length ? ok : l; }, spots = () => (upright() ? LAP : on ? HERE : SPOTS), HERE = [[-0.5, 0.12, 2.3], [-0.24, 0.3, 2.6]] as const, LAP = [[0.42, 0.42, 3.2], [-0.4, 0.5, 3.4]] as const; let guest: { f: Flight; t: number; at: readonly [number, number, number]; lean: number; twice: boolean } | null = null, lull = 0.35, visits = 0, invite: ReturnType<typeof print> | null = null;
   const dismiss = () => { if (!guest || guest.f.away) return; guest.f.alive = guest.f.roll = 0; guest.f.go(); }, visit = (dt: number, still: boolean) => {
     const cam = g.rig.camera; if (!guest) {
-      if (!still || (lull -= dt) > 0) return; lull = 4.5 + Math.random() * 1.5; const t = flock.take(spot.copy(cam.position)), b = new Book(INVITE, t.kind, lamp, 1, (invite ??= print(INVITE, 0.5))), list = upright() ? LAP : on ? HERE : SPOTS; place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2));
-      const f = new Flight(b, t.at, t.v, 0, 2 + Math.random() * 0.4); f.seat = t.i; f.leaf = 0; f.alive = 1; guest = { f, t: 0, at: list[visits++ % list.length], lean: Math.random() < 0.5 ? 1 : -1, twice: Math.random() < 0.4 }; g.sound.hit("paper", 0.35);
+      if (!still || (lull -= dt) > 0) return; lull = 4.5 + Math.random() * 1.5; const t = flock.take(spot.copy(cam.position)), b = new Book(INVITE, t.kind, lamp, 1, (invite ??= print(INVITE, 0.5))), list = free(spots()); place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2));
+      const f = new Flight(b, t.at, t.v, 0, 2 + Math.random() * 0.4); const at = list[visits++ % list.length]; f.seat = t.i; f.leaf = 0; f.alive = 1; f.via = Math.sign(at[0]); guest = { f, t: 0, at, lean: Math.random() < 0.5 ? 1 : -1, twice: Math.random() < 0.4 }; g.sound.hit("paper", 0.35);
     }
     const q = guest, f = q.f; if (!f.away) {
-      const M = cam.matrixWorld.elements, [nx, ny, d] = q.at, h = Math.tan((cam.fov * Math.PI) / 360) * d; f.goal.set(M[12] + M[0] * nx * h * cam.aspect + M[4] * ny * h - M[8] * d, M[13] + M[1] * nx * h * cam.aspect + M[5] * ny * h - M[9] * d, M[14] + M[2] * nx * h * cam.aspect + M[6] * ny * h - M[10] * d); f.look.setFromRotationMatrix(cam.matrixWorld).multiply(tilt.setFromAxisAngle(UP, nx * -0.55)).multiply(tilt.setFromAxisAngle(AX, -0.12)); f.big = 1.35;
+      const list = free(spots()); if (!list.includes(q.at)) q.at = list[0]; // the view has turned, and it was about to stand in front of her hand
+      const M = cam.matrixWorld.elements, [nx, ny, d] = q.at, h = Math.tan((cam.fov * Math.PI) / 360) * d; f.goal.set(M[12] + M[0] * nx * h * cam.aspect + M[4] * ny * h - M[8] * d, M[13] + M[1] * nx * h * cam.aspect + M[5] * ny * h - M[9] * d, M[14] + M[2] * nx * h * cam.aspect + M[6] * ny * h - M[10] * d); f.look.setFromRotationMatrix(cam.matrixWorld).multiply(tilt.setFromAxisAngle(UP, nx * -0.55)).multiply(tilt.setFromAxisAngle(AX, -0.12)); f.big = 1.2;
       if (!still) dismiss(); else if (f.home) {
         const was = q.t; q.t += dt; const t = q.t, over = q.twice ? 5.2 : 4; f.roll = q.lean * 0.3 * (smooth(0.1, 0.6, t) - 2 * smooth(1.1, 1.6, t) + smooth(2, 2.6, t)); const leaf = (a: number) => { if (was < a && t >= a) g.sound.hit("sheet", 0.3); return smooth(a, a + 1.1, t); };
         f.leaf = leaf(2.3) - (q.twice ? leaf(3.7) : 0); if (t > over) { dismiss(); g.sound.hit("sheet", 0.5); }
@@ -133,7 +137,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       visit(dt, !books.length && (on ? !!leave && asked > 0 && !typed && !field.value && g.input.quiet > 5 : g.rider.mode === "ride" && !g.scene && d < 34 && Math.abs(s.speed) < 0.4));
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
-      if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...set.eye], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (leave) wait(dt); if (books.length) arrange();
+      if (on && upright() !== (set === TALL)) { shot = view([0, 0, 0], [0, 0, 1], FOV); aim(); g.rig.play(shot, 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) { if (leave && here < 16) { here += dt; aim(); } settle(dt); } if (leave) wait(dt); if (books.length) arrange();
       for (let i = books.length - 1; i >= 0; i--) { const b = books[i], was = b.home; b.lead(dt); if (b.update(dt, g.clock.t, i, R.at)) { flock.give(b.seat, b.book.root.position, spot.set(0, 2, 4)); b.book.dispose(); books.splice(i, 1); if (front > i) front--; } else if (b.home && !was) g.sound.hit("paper", 0.6); }
     },
   };
