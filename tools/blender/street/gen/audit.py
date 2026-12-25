@@ -117,5 +117,7 @@ def check(S):
         if (over < .002).any(): raise SystemExit(str(Q[over < .002][:20].round(2).tolist()))
         gaps = seams(S); print(f"ground: {len(gaps)} cracks")
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
+    hands = S.walls_["hand"]; twins = [(a, b) for i, (p, a) in enumerate(hands) for q, b in hands[:i] if a == b and np.linalg.norm(p - q) < 40]; print(f"walls: {len(hands)} signatures by {len({k for _, k in hands})} hands, {len(S.walls_['bill'])} posters, {len(S.walls_['big'])} large pieces")
+    if twins: raise SystemExit(f"the same hand twice within forty metres, {len(twins)} times")
     bad = faults(S.fronts) + wires(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

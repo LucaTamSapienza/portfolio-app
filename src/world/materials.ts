@@ -47,8 +47,8 @@ export class StreetKit {
   /** Fetches what a list of materials needs. */
   async prepare(names: Iterable<string>) {
     const files = new Set<string>(["macro"]), sets = new Set<string>(["plaster_old", "concrete"]);
-    for (const n of names) { const s = MATERIALS[n]?.set; if (s) sets.add(s); if (n === "land") sets.add("dirt"); if (n === "leaf") files.add("leaves"); if (n === "decal" || n === "net") files.add("decals_c").add("decals_n"); if (n === "prop") sets.add("paint"); }
-    await Promise.all([...[...files].map((f) => this.load(f, f === "leaves" || f === "decals_c")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
+    for (const n of names) { const s = MATERIALS[n]?.set; if (s) sets.add(s); if (n === "land") sets.add("dirt"); if (n === "leaf") files.add("leaves"); if (n === "decal" || n === "net") files.add("signs_c").add("signs_n"); if (n === "prop") sets.add("paint"); }
+    await Promise.all([...[...files].map((f) => this.load(f, f === "leaves" || f === "signs_c")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
   }
   /** The same for surfaces that are not in the register of a level. */
   async stock(...sets: string[]) { await Promise.all([this.load("macro"), ...sets.flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]); }
@@ -64,7 +64,7 @@ export class StreetKit {
   private pair(set: string) { const s = SETS[set]; return { c: this.ready.get(set + "_c"), n: this.ready.get(set + "_n"), size: s.size, rough: new Vector3(...(s.rough as [number, number, number])) }; }
   private graph(name: "wall" | "ground" | "veil" | "leaf") {
     let g = this.graphs.get(name);
-    if (!g) this.graphs.set(name, (g = name === "wall" ? wallGraph({ macro: this.macro, wet: this.wet, contact: this.contact, under: this.tile("plaster_old"), sun: this.sun }) : name === "ground" ? groundGraph(this) : name === "veil" ? veilGraph(this.macro, this.ready.get("decals_c")!, this.ready.get("decals_n")!, this.wet) : leafGraph(this.ready.get("leaves")!)));
+    if (!g) this.graphs.set(name, (g = name === "wall" ? wallGraph({ macro: this.macro, wet: this.wet, contact: this.contact, under: this.tile("plaster_old"), sun: this.sun }) : name === "ground" ? groundGraph(this) : name === "veil" ? veilGraph(this.macro, this.ready.get("signs_c")!, this.ready.get("signs_n")!, this.wet) : leafGraph(this.ready.get("leaves")!)));
     return g;
   }
 
@@ -84,7 +84,7 @@ export class StreetKit {
     if (name === "prop" || name === "stone") return make("wall", { kind: PROP, a: this.pair(name === "stone" ? "concrete" : "paint"), cut: name === "stone" ? 1 : 0 });
     if (name === "coppi") return make("wall", { kind: ROOF, a: this.pair("coppi") });
     const set = info?.set ?? "concrete", mineral: Mineral = { gain: info?.own ? new Vector3(1, 1, 1) : around(set), show: name === "plaster" ? 0.75 : name === "brick" ? 0.56 : 1, plaster: name === "plaster" ? 1 : 0, dim: name === "sill" || name === "kerb" ? 0.38 : 0, /* what does not show of a brick is the mean of all of them: burnt ones and pale ones side by side look like pixels */ rest: name === "brick" ? new Vector3(...(SETS[set].mean as [number, number, number])).multiplyScalar(0.44) : new Vector3().setScalar(name === "plaster" ? 0.25 : 0), cut: name === "brick" ? 1 : 0 };
-    if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(1.9, 0.56) });
+    if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(2.3, 0.92) });
     return name === "paving" ? make("ground", { kind: PAVING, a: this.pair(set), gain: around(set) }) : make("wall", { kind: MINERAL, a: this.pair(set), mineral });
   }
 }
