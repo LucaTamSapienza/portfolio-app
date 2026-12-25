@@ -58,7 +58,7 @@ def garden(S, w, seed):
                 if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
                 elif rng.random() < .3: S.over(O, U, N, l, top + rh - .1, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
-            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); S.decal(6 + int(rng.integers(2)), O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)
+            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
         S.lots.append((a, b, kind))
 
 def pier(S, ch, p, U, N, g, top, tint, age, rng):
