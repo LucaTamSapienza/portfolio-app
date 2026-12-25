@@ -26,7 +26,7 @@ export const TEXTURES = [
 /** Models made of a part to leave with and a part for close up, which comes later under another name. */
 export const SPLIT = [
   { on: /^props\/trees\.glb$/, near: /_lod0$/, name: "props/trees_near.glb" },
-  { on: /^props\/street\.glb$/, near: (name, all) => all.includes(`${name}_lod1`), name: "props/street_near.glb" },
+  { on: /^props\/street\.glb$/, near: (name, all) => all.includes(`${name}_lod1`), name: "props/street_near.glb", /** All its shapes sit in one block of points. */ shared: true },
 ];
 /** Models that arrive straight from Blender. */
 export const RAW = /^vehicles\//;

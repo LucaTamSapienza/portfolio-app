@@ -40,7 +40,9 @@ export async function lean(b, loose = false) {
   for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) for (const q of [p, ...p.listTargets()]) for (const s of q.listSemantics()) if (s === "POSITION") round(q.getAttribute(s), 65536 / 4 / by); else if (/^TEXCOORD/.test(s)) round(q.getAttribute(s), 16384 / by);
   for (const a of doc.getRoot().listAnimations()) for (const c of a.listChannels()) round(c.getSampler().getOutput(), c.getTargetPath() === "rotation" ? 8192 / by : 16384 / by); pack(doc); return Buffer.from(await io.writeBinary(doc));
 }
-/** Only the things of the scene that pass, and only their own points: some files keep the points of everything in one block. */
+/** Only the things of the scene that pass. */
+export const pick = (g, keep) => { const json = structuredClone(g.json), all = json.scenes[0].nodes.map((i) => json.nodes[i].name); json.scenes[0].nodes = json.scenes[0].nodes.filter((i) => keep(json.nodes[i].name, all)); return { json, bin: g.bin }; };
+/** The same, packed again with only their own points: some files keep the points of everything in one block. */
 export async function only(b, keep) {
   const doc = await (await reader()).readBinary(new Uint8Array(b)), scene = doc.getRoot().listScenes()[0], all = scene.listChildren().map((n) => n.getName()), gone = []; doc.setLogger(quiet);
   for (const n of scene.listChildren()) if (!keep(n.getName(), all)) n.traverse((c) => gone.push(c));

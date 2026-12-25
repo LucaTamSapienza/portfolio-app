@@ -9,7 +9,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { constants, zstdCompress } from "node:zlib";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { close, lean, needed, only, open, squeeze, street, strip } from "./glb.mjs";
+import { close, lean, needed, only, open, pick, squeeze, street, strip } from "./glb.mjs";
 import { mini, shrink, softer } from "./ktx.mjs";
 import { AIR, BODIES, LONE, PICTURES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
 
@@ -51,11 +51,11 @@ async function picture(path, src) {
 async function model(path, src) {
   if (STREET.on.test(path)) return versions(path, { full: { b: await kept("street1", src, () => street(src)), pack: true }, light: { b: await kept(`street1${STREET.drop}`, src, () => street(src, STREET.drop)), pack: true } }, ["full", "full", "light", "light"]);
   const split = SPLIT.find((s) => s.on.test(path)), near = split && ((n, all) => (split.near instanceof RegExp ? split.near.test(n) : split.near(n, all))), folder = basename(path, ".glb");
-  const whole = RAW.test(path) ? await kept("squeeze3", src, () => squeeze(src)) : BODIES.test(path) ? await (/_lod1\.glb$/.test(path) ? kept("lean1loose", src, () => lean(src, true)) : kept("lean1", src, () => lean(src))) : split ? await kept(`far3${split.near}`, src, () => only(src, (n, all) => !near(n, all))) : src;
-  const g = open(whole), pictures = strip(g, folder), parts = [[path, g]];
+  const whole = RAW.test(path) ? await kept("squeeze3", src, () => squeeze(src)) : BODIES.test(path) ? await (/_lod1\.glb$/.test(path) ? kept("lean1loose", src, () => lean(src, true)) : kept("lean1", src, () => lean(src))) : split?.shared ? await kept(`far3${split.near}`, src, () => only(src, (n, all) => !near(n, all))) : src;
+  const g = open(whole), pictures = strip(g, folder), parts = [[path, split && !split.shared ? pick(g, (n, all) => !near(n, all)) : g]];
   // the part for close up wears the materials of the other one: it brings no pictures
   if (split) {
-    const c = open(await kept(`near3${split.near}`, src, () => only(src, near))), j = c.json; strip(c, folder); delete j.images; delete j.textures; delete j.samplers; for (const m of j.materials ?? []) { delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; for (const k of ["baseColorTexture", "metallicRoughnessTexture"]) if (m.pbrMetallicRoughness) delete m.pbrMetallicRoughness[k]; }
+    const c = split.shared ? open(await kept(`near3${split.near}`, src, () => only(src, near))) : pick(g, near), j = c.json; if (split.shared) strip(c, folder); delete j.images; delete j.textures; delete j.samplers; for (const m of j.materials ?? []) { delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; for (const k of ["baseColorTexture", "metallicRoughnessTexture"]) if (m.pbrMetallicRoughness) delete m.pbrMetallicRoughness[k]; }
     parts.push([split.name, c]);
   }
   for (const [name, p] of parts) await single(name, close(p, needed(p.json)), true); for (const t of pictures) await one(join(dirname(path), t.name), t.data);
