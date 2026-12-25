@@ -1,7 +1,7 @@
 /* The day in words: one long sky, from dawn at the top to night at the bottom. It opens with #text, so it needs no script. */
 #text { position: fixed; inset: 0; z-index: 10; display: none; overflow-y: auto; overscroll-behavior: contain; outline: 0; background: #0a0c1a; color: #23130c; font: 400 clamp(20px, 1.9vw, 25px)/1.38 var(--serif); hanging-punctuation: first; }
 #text:target, .no-3d #text { display: block; }
-body:has(#text:target) :is(#who, #ways, #say, #hint, #keys, #wait, #ask, #still), .no-3d :is(#who, #ways, #say, #hint, #keys, #wait, #ask, #still) { display: none; }
+body:has(#text:target) :is(#who, #ways, #shade, #say, #hint, #leave, #guide, #grip, #wait, #ask, #still), .no-3d :is(#who, #ways, #shade, #say, #hint, #leave, #guide, #grip, #wait, #ask, #still) { display: none; }
 #text > :is(header, section, footer) { padding: 0 max(24px, calc(50vw - 500px)); }
 #text p { margin: 0 0 .85em; max-width: 27em; text-wrap: pretty; }
 #text a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }

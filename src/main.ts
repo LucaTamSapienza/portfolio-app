@@ -21,5 +21,5 @@ const page = reading(game);
 document.querySelector("#to-colosseum")!.addEventListener("click", () => void game.jump("colosseo"));
 void page.closed.then(() => game.start((q.get("at") as PlaceName) ?? "borgata")).catch((e) => { console.error(e); page.instead(); });
 
-const sound = document.querySelector<HTMLButtonElement>("#to-sound")!;
-sound.addEventListener("click", () => { const off = sound.getAttribute("aria-pressed") === "true"; sound.setAttribute("aria-pressed", String(!off)); void game.sound.start(); game.sound.mute(off); });
+// what counts is what can be heard: before the first touch the browser keeps everything quiet
+document.querySelector("#to-sound")!.addEventListener("click", () => { const off = game.sound.live; game.sound.mute(off); if (!off) void game.sound.start(); });
