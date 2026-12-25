@@ -1,10 +1,7 @@
 // How a place gets its looks: the finished level when it is on disk, grey boxes for whatever is still missing.
 import type { Game } from "../game.ts";
-<<<<<<< HEAD
 import { raise } from "../play/goddess.ts";
-=======
 import { hang } from "../play/mural.ts";
->>>>>>> origin/feature/places
 import { furniture } from "./furniture.ts";
 import { greybox } from "./greybox.ts";
 import { kerbside } from "./kerbside.ts";
