@@ -101,6 +101,10 @@ else: bg.inputs[1].default_value = 0
 if kind == "sun":
     from mathutils import Vector
     E = np.array(skyinfo["sunE"]); L = bpy.data.lights.new("sun", "SUN"); L.energy = float(E.max()); L.color = E / E.max(); L.angle = .012; o = bpy.data.objects.new("sun", L); s = meta["sky"]; el = np.radians(s["sunElevation"]); h = np.array(s["sunToward"]) / np.linalg.norm(s["sunToward"]); o.rotation_euler = Vector((h[0] * np.cos(el), -h[1] * np.cos(el), np.sin(el))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o)
+if kind == "sun":      # under a porch it is evening an hour before it is outside: its lamps are already on, and they are the only lamps of a place in daylight
+    for n, i, *c in meta["lit"]:
+        if n != "lamp_porch": continue
+        x, y, z = map(float, Z[f"i/{n}/pos"][i]); col = np.array(c); L = bpy.data.lights.new("porch", "POINT"); L.energy = .8 * 4 * np.pi * 2.8 ** 2; L.color = col / col.max(); L.shadow_soft_size = .15; o = bpy.data.objects.new("porch", L); o.location = (x, -z, y - .22); scene.collection.objects.link(o)
 if kind == "lamps":
     # head of each lamp: height, reach over the road, irradiance wanted on the ground under it, colour
     HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 2.5, (1, .70, .40)), "lamp_roman": (5.0, 0, 3.8, (1, .49, .15)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}

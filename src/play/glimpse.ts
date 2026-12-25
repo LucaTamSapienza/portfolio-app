@@ -8,7 +8,7 @@ import { smooth } from "../core/math.ts";
 type P = [number, number, number];
 /** Half the opening, where the wall ends and the room begins, and the room: half width, depth, ceiling and floor from the middle of the window. */
 const W = 0.55, H = 0.725, WALL = 0.3, HALF = 1.66, DEEP = 4.3, TOP = 1.125, LOW = -1.6;
-const LAMPS: P[] = [[0.2, TOP, 1.36], [-0.98, TOP, 2.7]], PLATE = 0.27, CELL = 0.125, SHINE = 4.6, WARM: P = [1, 0.75, 0.46];
+const LAMPS: P[] = [[0.12, TOP, 1.2], [-0.98, TOP, 2.6]], PLATE = 0.27, CELL = 0.125, SHINE = 4.6, WARM: P = [1, 0.75, 0.46];
 
 /** +z goes into the building, as in the rooms of `world/set.ts`, and the origin is the middle of the opening. */
 export class Glimpse {

@@ -5,6 +5,6 @@
   },
   "office": {
     "lamps": { "bulb": [1, 0.92, 0.8], "screen": [0.62, 0.78, 1], "day": [1, 0.55, 0.25] },
-    "moments": { "enter": { "bulb": 1.1, "screen": 1, "day": 2.5, "exposure": 1.1 }, "during": { "bulb": 1.1, "screen": 1, "day": 2.5, "exposure": 1.1 }, "end": { "bulb": 1.9, "screen": 1.4, "day": 0.9, "exposure": 1 } }
+    "moments": { "enter": { "bulb": 0.7, "screen": 1, "day": 2.5, "exposure": 1.1 }, "during": { "bulb": 0.7, "screen": 1, "day": 2.5, "exposure": 1.1 }, "end": { "bulb": 1.9, "screen": 1.4, "day": 0.9, "exposure": 1 } }
   }
 }
