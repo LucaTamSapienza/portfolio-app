@@ -1,7 +1,7 @@
-// Sunset on a hill road: apartment blocks on the right, the city below on the left, starlings above.
+// Sunset on a hill road: apartment blocks on the right, the city below on the left with its dome, starlings above.
 import { Place } from "../lib.mjs";
 const p = new Place("martes");
-p.sky({ hdri: "the_sky_is_on_fire", sunToward: [0.5, 0.866], sunElevation: 3.2, time: "sunset" });
+p.sky({ hdri: "the_sky_is_on_fire", sunToward: [0.31, 0.951], sunElevation: 5.5, time: "sunset" });
 p.road("viale", { width: 7.4, walkL: 2.6, walkR: 2.2, surface: "asphalt", lines: "centre", pts: [[0, -34, 0], [0, 0, 0], [-1.5, 40, 1.1], [-5, 84, 2.6], [-6.5, 130, 3.9], [-4, 176, 4.4], [-1, 214, 4.3], [0, 250, 4.2], [0, 288, 4.2]] });
 p.road("dietro", { width: 5, walkR: 1.2, surface: "asphalt", pts: [[-3.2, 60, 1.7], [-22, 62, 2], [-42, 70, 2.6], [-46, 100, 3.4], [-45, 140, 4.1], [-34, 160, 4.4], [-5.2, 160, 4.25]] });
 p.square("forecourt", "asphalt", [[-11, 92], [-11.6, 126], [-17, 126], [-16.4, 92]]);
@@ -10,7 +10,7 @@ p.row("viale", "R", 44, [ { w: 22, set: 4.5, floors: 5, color: "cream", d: 13 },
 p.row("viale", "R", 206, [ { w: 24, set: 4, floors: 6, color: "ochre", d: 13 }, { w: 22, set: 4, gap: 7, floors: 5, color: "white", d: 13 } ], { style: "palazzina" });
 p.row("viale", "R", 6, [ { w: 26, set: 4.5, floors: 6, color: "brick", d: 14 } ], { style: "palazzina" });
 p.row("dietro", "R", 40, [ { w: 22, set: 3, floors: 5, color: "white" }, { w: 24, gap: 6, set: 3, floors: 6, color: "ochre" }, { w: 20, gap: 7, set: 3, floors: 5, color: "cream" } ], { style: "palazzina", d: 12 });
-p.wall({ road: "viale", side: "L", from: 20, to: 292, set: 0, h: 1.0, thick: 0.45, style: "parapet" });
+p.wall({ road: "viale", side: "L", from: 20, to: 292, set: 0, h: 0.86, thick: 0.45, style: "parapet" });
 p.wall({ road: "viale", side: "R", from: 6, to: 92, set: 0.3, h: 1.4, style: "garden", gates: 2 });
 p.wall({ pts: [[-10.6, 92], [-17, 91.4], [-30, 91]], h: 1.4, style: "garden" });
 p.wall({ pts: [[-11.4, 126.6], [-18, 126.6], [-31, 126]], h: 1.4, style: "garden" });
@@ -22,7 +22,9 @@ p.line("car", "viale", "R", 44, 90, 6.4, -1.05, { box: [0.85, 1.9], kinds: ["car
 p.line("car", "viale", "R", 166, 262, 6.6, -1.05, { box: [0.85, 1.9], kinds: ["car_panda_red", "car_hatch_white", "scooters", "car_hatch_grey"], skip: [1, 4, 5, 9] });
 p.marker("office", -14.4, 108, -Math.PI / 2, { door: [-17.9, 108.2] });
 p.portal("entry", "viale", 34, -1, { to: "sanlorenzo", at: "exit" });
-p.portal("exit", "viale", 290, 1, { to: "minerva", at: "entry" });
+p.portal("exit", "viale", 290, 1, { to: "minerva", at: "entry", turn: -1 });
 p.markerOn("spawn", "viale", 40, -1.7);
+// beyond the parapet the hill falls away: roofs, and the dome in the light of the evening
+p.landmark({ type: "panorama", road: "viale", side: "L", from: 7.4, to: 46, depth: 26, eye: [-2, 5.5, 60], dome: { angle: 10.5, distance: 940, turn: 0.55 } });
 p.route(["viale", 34, 300, -1.7]);
 export default p;

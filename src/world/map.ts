@@ -1,6 +1,6 @@
 // A place without its looks: where you can ride, what stops you, and the tunnels that lead away.
 // Nothing here needs a screen, so it can be tested in a second.
-import { APPROACH, Bore, HALF } from "./bore.ts";
+import { APPROACH, Bore, HALF, type Bend } from "./bore.ts";
 import { Colliders } from "./collide.ts";
 import { Ground, Route, type Layout, type P2, type Portal } from "./layout.ts";
 
@@ -14,7 +14,7 @@ export class PlaceMap {
     const floors: Ground["floors"] = [];
     this.ground = new Ground(plan, floors); this.walls = new Colliders(plan);
     for (const [id, portal] of Object.entries(plan.portals)) {
-      const bore = new Bore({ x: portal.x, z: portal.z, yaw: portal.yaw }, portal.y, APPROACH); bore.bends.forEach((_, i) => bore.fence(this.walls, i));
+      const bore = new Bore({ x: portal.x, z: portal.z, yaw: portal.yaw }, portal.y, APPROACH.map((b) => (b * (portal.turn ?? 1)) as Bend)); bore.bends.forEach((_, i) => bore.fence(this.walls, i));
       const c = bore.at(bore.length / 2); floors.push({ x: c.x, z: c.z, r: bore.length * 0.62, y: portal.y, test: (x, z) => { const p = bore.project(x, z); return !!p && Math.abs(p.lat) < HALF; } });
       this.mouths[id] = { id, portal, bore, line: new Route(bore.line(0, bore.length, id === "entry" ? 1.15 : -1.15)) };
     }

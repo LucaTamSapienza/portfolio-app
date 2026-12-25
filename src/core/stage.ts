@@ -1,17 +1,19 @@
 // The renderer and what happens to a frame after it is drawn. Few passes, because each one is a shader somebody has to
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
-import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { film } from "./film.ts";
 import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
-const { Fn, clamp, float, floor, fract, hash, ivec2, luminance, max, min, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
+const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
 type N = any;
 
 /** Pixels on the long side of the picture of what glows. Its smaller copies make the wider halos. */
 const GLOW = 512;
+/** Looks taken on the way to the sun. */
+const RAYS = 22;
 /** Halo sizes, as copies of that picture, and how much each one counts. */
 const HALOS = [[0, 0.42], [2, 0.51], [3, 0.6], [5, 0.69], [6, 0.78]] as const;
 
@@ -35,7 +37,9 @@ export class Stage {
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), contrast: uniform(1), colour: uniform(1), fadeColor: uniform(vec3(0)) as N };
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()) };
+  /** Towards the sun, and how thick the air it shines through is. */
+  readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
   private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
   /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
   onThrift: ((level: number) => void) | null = null;
@@ -63,7 +67,9 @@ export class Stage {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
-      col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)); col = mix(col, vec3(L.fadeColor), L.fade);
+      // light that comes through the arches and the pines: what glows, smeared away from the sun
+      if (t.bloom) { const beams = vec3(0).toVar(), R = L.rays as N; If(R.z.greaterThan(0.001), () => { const to = R.xy.sub(uv()).mul(0.94).toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar(); Loop(RAYS, ({ i }: N) => { const k = float(i).add(n).div(RAYS).toVar(); const c = this.glow.sample(uv().add(to.mul(k))).level(float(1.6)).rgb.toVar(); beams.addAssign(c.mul(smoothstep(R.w, R.w.mul(2.4), luminance(c))).mul(k.mul(0.8).add(0.2))); }); }); col = col.add(beams.mul(R.z).mul(L.exposure).div(RAYS)); }
+      col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);
       col = renderOutput(vec4(film(col, L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
       // and a last touch that every place shares
       const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006);
@@ -119,8 +125,15 @@ export class Stage {
     this.asking = true; const t = performance.now(); queueMicrotask(() => void q.onSubmittedWorkDone().then(() => { const c = performance.now() - t; g.cost = g.cost ? g.cost + (c - g.cost) * 0.25 : c; this.asking = false; }, () => {}));
   }
   private asking = false; private turn = 0;
+  /** Moves the clock of the shaders by hand. */
+  beat(dt: number) { const f = (this.renderer as any)._nodes.nodeFrame; f.frameId++; f.deltaTime = dt; f.time = this.shown = (this.shown ?? f.time) + dt; } private shown: number | null = null;
   sharpness(k: number) { this.factor = this.governor.factor = k; this.resize(); }
-  render() { this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
+  /** The sun on the picture. Out of the frame its light still comes in from the side, then no more. */
+  private pour() {
+    const r = this.look.rays.value as Vector4, c = this.camera, p = this.spot; r.z = 0; if (this.shafts <= 0) return; c.updateMatrixWorld(); const front = p.set(0, 0, -1).transformDirection(c.matrixWorld).dot(this.sunward); if (front < 0.2) return;
+    p.copy(this.sunward).multiplyScalar(1000).add(c.position).project(c); const out = Math.max(Math.abs(p.x), Math.abs(p.y)); r.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, this.shafts * Math.min(1, Math.max(0, (1.7 - out) / 0.7)), this.blaze);
+  }
+  render() { this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */

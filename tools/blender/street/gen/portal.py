@@ -15,14 +15,15 @@ LOOK = {"borgata": ("plaster", (.60, .565, .50), "#b5ad9b"), "sanlorenzo": ("bri
 class Bore:
     def __init__(s, id, p):
         s.id, s.y = id, p["y"]; s.p0 = np.array([p["x"], p["z"]], float); s.yaw0 = p["yaw"]; s.pose = [(s.p0, s.yaw0)]
-        for b in APPROACH: s.pose.append(s.inside(*s.pose[-1], b, MODULE))
+        s.bends = [b * p.get("turn", 1) for b in APPROACH]
+        for b in s.bends: s.pose.append(s.inside(*s.pose[-1], b, MODULE))
         s.length = MODULE * len(APPROACH); s.hole = s.strip(HALF + .12, -.02); s.zone = s.strip(20, -1.5)
     @staticmethod
     def inside(p, yaw, bend, d, lat=0.0):
         a = bend * d / RADIUS; u, w = (bend * RADIUS * (1 - np.cos(a)) + lat * np.cos(a), bend * RADIUS * np.sin(a) - lat * np.sin(a)) if bend else (lat, d); sn, cs = np.sin(yaw), np.cos(yaw); return np.array([p[0] + u * cs + w * sn, p[1] - u * sn + w * cs]), yaw + a
     def at(s, d, lat=0.0):
         """(point, heading) at `d` metres inside; negative is outside, straight ahead of the mouth."""
-        i = int(np.clip(d // MODULE, 0, len(APPROACH) - 1)); return s.inside(*s.pose[i], APPROACH[i] if d >= 0 else 0, d - i * MODULE, lat)
+        i = int(np.clip(d // MODULE, 0, len(APPROACH) - 1)); return s.inside(*s.pose[i], s.bends[i] if d >= 0 else 0, d - i * MODULE, lat)
     def strip(s, half, d0, d1=None): D = np.linspace(d0, d1 or s.length, 80); return Polygon([s.at(d, half)[0] for d in D] + [s.at(d, -half)[0] for d in D[::-1]]).buffer(0)
     def depth(s, X):
         """Metres before the mouth for points of the plan (positive outside)."""

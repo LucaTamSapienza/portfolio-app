@@ -105,7 +105,8 @@ export class Game {
     this.times.push(ms); if (this.times.length > 1200) this.times.shift();
     this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.reflect(); this.stage.render();
   }
-  tick(dt: number) { this.input.update(); this.step(dt); this.reflect(); this.stage.render(); }
+  /** One frame of a film: whatever moves inside the shaders keeps the time of the film, not the time of the wall. */
+  tick(dt: number) { this.stage.beat(dt); this.input.update(); this.step(dt); this.reflect(); this.stage.render(); }
   /** The surroundings, as paint and puddles see them. */
   private reflect(all = false) {
     const s = this.rider.subject(), c = this.rig.camera, m = this.mirror; this.eye.set(s.x, s.y + 0.75, s.z); this.surround[all ? "all" : "update"](this.eye);
