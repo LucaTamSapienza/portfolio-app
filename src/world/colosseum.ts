@@ -116,7 +116,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const levels = new Float32Array(n * 4), lit = new DataTexture(levels, n, 4, RedFormat, FloatType); lit.minFilter = lit.magFilter = NearestFilter; lit.needsUpdate = true;
 
   // ---- shader
-  const base = uniform(1), lamp = uniform(1), warm = uniform(new Color(1, 0.5, 0.035)), cool = uniform(new Color(0.94, 0.62, 0.27)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), black = pixel(0, 0, 0, 0);
+  const base = uniform(1), lamp = uniform(0.55), warm = uniform(new Color(1, 0.45, 0.02)), cool = uniform(new Color(0.95, 0.56, 0.17)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), black = pixel(0, 0, 0, 0);
   const slots = [0, 1].map(() => ({ tex: texture(pixel(0, 0, 0, 0)) as N, // two different nothings, or the shader would take them for one picture
      at: uniform(new Vector4(0, 1, 0, 0)) }));
   const lookup = (i: N, f: N) => textureLoad(lit, ivec2(int(mod(i.add(n * 2 + 0.5), n)), int(f.add(0.5)))).r, S = info.scale;
