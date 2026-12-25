@@ -13,7 +13,7 @@ const BL = process.env.BLENDER ?? "/Applications/Blender.app/Contents/MacOS/Blen
 /** Runs a step, says how long it took and shows only the lines worth reading. Blender leaves with 0 even after a Python error. */
 const run = (label, cmd, ...a) => new Promise((ok, no) => {
   const t = Date.now(), p = spawn(cmd, a, { stdio: ["ignore", "pipe", "pipe"] }); let o = ""; for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (o += d));
-  p.on("close", (c) => { const bad = c || /Traceback|^Error|^FAILED/m.test(o); console.log(`${label} ${((Date.now() - t) / 1000).toFixed(0)}s`, o.split("\n").filter((l) => /^(INFO (triangles|faces|WRONG)|ATLAS|.*MB)/.test(l)).map((l) => `\n   ${l.slice(0, 160)}`).join("")); if (bad) { console.error(o.slice(-3000)); no(new Error(label)); } else ok(); });
+  p.on("close", (c) => { const bad = c || /Traceback|^Error|^FAILED/m.test(o); console.log(`${label} ${((Date.now() - t) / 1000).toFixed(0)}s`, o.split("\n").filter((l) => /^(INFO (triangles|faces|door)|ATLAS|.*MB)/.test(l)).map((l) => `\n   ${l.slice(0, 160)}`).join("")); if (bad) { console.error(o.slice(-3000)); no(new Error(label)); } else ok(); });
 });
 const blend = (s) => join(blends, `${room}${s}.blend`), cpu = (label, file, script, ...a) => run(label, BL, "-b", ...(file ? [file] : ["--factory-startup"]), "-P", join(here, script), "--", ...a), gpu = (label, file, script, ...a) => run(label, ...queue, BL, "-b", file, "-P", join(here, script), "--", ...a);
 const wipe = (re) => existsSync(work) && readdirSync(work).filter((f) => re.test(f)).forEach((f) => rmSync(join(work, f)));
@@ -27,7 +27,7 @@ if (from === "build") {
 }
 if (from !== "pack") {
   wipe(/_(colour|orm|normal)_\d\.npy$|^light_.*\.npy$|^small_.*\.npz$/); const one = blend("_one"), n = draft ? "24" : "128", bake = (label, ...a) => gpu(label, one, "atlas.py", ...a);
-  await Promise.all([...["room", "hero"].map((g) => bake(`maps ${g}`, "bake", g, "colour,orm,normal", g === "room" ? "3" : "4", "0/1")), ...["bulb", "day", "screen"].flatMap((k) => [bake(`light ${k}`, "light", k, n, "0"), bake(`small ${k}`, "small", k, draft ? "16" : "64")])]);
+  await Promise.all([...["room", "hero"].map((g) => bake(`maps ${g}`, "bake", g, "colour,orm,normal", g === "room" ? "3" : "4", "0/1")), ...["bulb", "day", "screen"].map((k) => bake(`light ${k}`, "light", k, n, "0")), bake("light of the small things", "small", "bulb,day,screen", draft ? "16" : "64")]);
   await Promise.all([run("maps together", py, join(here, "join.py"), work, "room", "hero"), cpu("light together", one, "atlas.py", "clean")]);
 }
 await run("sheets", py, join(here, "sheets.py"), work); await run("pack", "node", join(here, "pack.mjs"), room);

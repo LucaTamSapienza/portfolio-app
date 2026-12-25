@@ -17,11 +17,11 @@ def lime(name, **k):
 def slab(name):
     def more(s, c, r):
         w = s.n("ShaderNodeNewGeometry").outputs["Position"]; big, mid = s.noise(.7, 6, .6, w), s.noise(2.6, 8, .65, w)
-        def stain(x, z, rad, seed): d = s.n("ShaderNodeVectorMath", operation="DISTANCE"); s.L.new(w, d.inputs[0]); d.inputs[1].default_value = (x, -z, 0); return s.ramp(s.math("ADD", s.math("DIVIDE", d.outputs["Value"], rad), s.math("MULTIPLY", s.math("SUBTRACT", s.noise(4 + seed, 6, .6, w), .5), 1.5)), 1.0, .55)
+        def stain(x, z, rad, seed): d = s.n("ShaderNodeVectorMath", operation="DISTANCE"); s.L.new(w, d.inputs[0]); d.inputs[1].default_value = (x, -z, 0); return s.ramp(s.math("ADD", s.math("DIVIDE", d.outputs["Value"], rad), s.math("MULTIPLY", s.math("SUBTRACT", s.noise(4 + seed, 6, .6, w), .5), 1.7)), 1.0, .62)
         oil = 0.0
-        for i, (x, z, q) in enumerate(((.25, 1.7, .34), (-.35, 2.3, .22), (.7, 2.9, .13), (-.9, 1.2, .16), (.1, 3.5, .10), (1.0, .9, .2), (.45, 1.95, .12))): v = stain(x, z, q, i); oil = v if i == 0 else s.math("MAXIMUM", oil, v)
-        c = s.mix(s.math("MULTIPLY", s.ramp(big, .4, .7), .35), c, lin("#5a5348")); c = s.mix(s.math("MULTIPLY", oil, .84), c, lin("#17140f")); return c, s.math("SUBTRACT", s.math("MAXIMUM", s.math("MULTIPLY", r, .95), .42), s.math("MULTIPLY", oil, .2), True)
-    return surface(name, "garage_floor", 2.6, gain=.92, world=True, extra=more, bump=.012, dirt=.8, dust=.32, reach=.16)
+        for i, (x, z, q) in enumerate(((.30, 1.75, .62), (-.45, 2.35, .40), (.75, 2.95, .20), (-1.0, 1.15, .30), (.05, 3.35, .15), (1.05, .8, .34), (-.10, 1.05, .16), (-.75, 3.0, .12))): v = stain(x, z, q, i); oil = v if i == 0 else s.math("MAXIMUM", oil, v)
+        c = s.mix(s.math("MULTIPLY", s.ramp(big, .4, .7), .35), c, lin("#5a5348")); halo = s.ramp(oil, .0, .35); c = s.mix(s.math("MULTIPLY", halo, .45), c, lin("#3a3226")); c = s.mix(s.math("MULTIPLY", oil, .88), c, lin("#100e0b")); return c, s.math("SUBTRACT", s.math("MAXIMUM", s.math("MULTIPLY", r, .95), .42), s.math("MULTIPLY", oil, .34), True)
+    return surface(name, "garage_floor", 2.6, gain=.92, world=True, extra=more, bump=.012, dirt=.8, dust=.14, reach=.16)
 
 def used(s, c, r):
     """The top of a bench keeps a diary: rings of tins, burns, drops of every colour the house has had."""
@@ -52,7 +52,7 @@ def door(m):
     for x in (-w / 2 + .02, w / 2 - .02, 0): s.box((x, 0, .016), (.04, h, .03), k, .002)
     for e in (-1, 1): s.box((e * w * .25, 0, .02), (.012, h * 1.0, .012), k, .001, rot=(0, 0, e * .44))
     s.lathe([(.0, -.05), (.010, -.05), (.010, -.024), (.024, -.022), (.026, -.012)], m["steel"], 14, (.0, -.12, 0), "z"); s.box((0, -.12, -.052), (.11, .018, .012), m["steel"], .005, seg=2); s.cyl((0, -.20, -.013), .011, .006, m["brass"], 14, "z")
-    s.box((0, -h / 2 + .012, -.004), (w, .03, .006), m["rubber"], .001); return s.make((0, OPEN_H - .04 - 1.2 * math.cos(OPENED), .1), (OPENED, 0, 0), sharp_=.6)
+    s.box((0, -h / 2 + .012, -.004), (w, .03, .006), m["rubber"], .001); return s.make((0, OPEN_H - .04 - 1.2 * math.cos(OPENED), .1), (OPENED, 0, 0), sharp_=.6, least=130)       # its outside is met in the street, where no camera of the room is
 OPENED = math.radians(86)
 
 def bench(m):
@@ -144,7 +144,7 @@ def levels(me, least=.05):
 
 def right_side(m):
     """The other wall (-x): a boy's bicycle, a ladder, the hose, whatever stands up by itself."""
-    q = math.pi / 2; bike = model("bike", None, 8500, path=STORE / "interni-bici/model.glb", age=(.45, .35), recolour=dict(Hue=.52, Saturation=1.6, Value=.62)); s = .0078
+    q = math.pi / 2; bike = model("bike", None, 7000, path=STORE / "interni-bici/model.glb", age=(.45, .35), recolour=dict(Hue=.52, Saturation=1.6, Value=.62)); s = .0078
     put(bike, (-1.72, 0, 2.30), (0, q + math.pi, .0), s, name="bike", atlas="room")
     put(model("wooden_ladder_02", None, 1300, age=(.5, .4)), (-1.86, 0, 3.86), (0, q, 0), (1, 1.12, .55), atlas="room"); put(model("garden_hose_wall_mounted_01", None, 2400, base="centre", age=(.35, .4)), (-1.965, 1.52, 3.05), (0, q, 0), atlas="room")
     put(model("plastic_broom", None, 1100, base="ground", age=(.4, .3)), (-1.83, .02, 1.28), (0, q, 0), atlas="room"); put(model("rusted_spade_01", None, 900, age=(.4, .4)), (-1.98, .0, 1.02), (0, q, .0), atlas="room"); put(model("small_lpg_tank", None, 1200, age=(.5, .4)), (-1.78, 0, .62), (0, .8, 0), .9, atlas="room"); put(model("rubber_boots", "rubber_boots_dirty_l|rubber_boots_dirt_r", 1500, age=(.4, .4)), (-1.42, 0, .55), (0, 1.0, 0), atlas="room"); put(model("dirty_football", None, 1200, base="ground", age=(.3, .2)), (-1.30, 0, 3.95), (0, 1, 0), atlas="room"); put(model("tire_pump", None, 1000, age=(.4, .4)), (-1.93, 0, 3.30), (0, 1.2, .0), atlas="room")
