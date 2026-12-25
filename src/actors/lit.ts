@@ -14,6 +14,8 @@ export class ActorLight {
   /** +x -x +y -y +z -z near the ground, then the same higher up. */
   /** Lamps that come and go in this place. */
   extra: ((x: number, y: number, z: number, out: Color[]) => void) | null = null;
+  /** What stands near and gives back light without being a lamp: a lit marble, a floodlit wall. Written by whoever knows where he is (cast.ts). */
+  mood: ((x: number, z: number, out: Color[]) => void) | null = null;
   private now = twelve(); private want = twelve();
   /** `sources`: the lights that reach whoever moves. Lamps overhead count here and nowhere else. */
   constructor(surround: Surround, sources: Light[]) { setLights(sources, surround.target.texture, surround.size, () => surround.blind); }
@@ -21,10 +23,20 @@ export class ActorLight {
   favour(o: Object3D, k = 1.7) { o.traverse((c) => { for (const m of [(c as Mesh).material].flat()) if (m) ((m.userData.look ??= {}) as Look).card = k; }); }
 
   update(dt: number, soft: SoftLight | null, x: number, z: number, y: number, open: number, lamp: Color, snap = false) {
-    const W = this.want, t = 1 - open; bulbs.open = open; bulbs.stamp++; here.y = y; if (soft) { [here.low, here.high] = soft.info.heights; sample(soft, x, z, W); } else for (const w of W) w.setRGB(0, 0, 0); if (open > 0.02) this.extra?.(x, y, z, W);
+    const W = this.want, t = 1 - open; bulbs.open = open; bulbs.stamp++; here.y = y; if (soft) { [here.low, here.high] = soft.info.heights; sample(soft, x, z, W); } else for (const w of W) w.setRGB(0, 0, 0); if (open > 0.02) { this.extra?.(x, y, z, W); this.mood?.(x, z, W); }
     // inside, lit tiles on both sides, soot above and asphalt below
     for (let i = 0; i < 12; i++) { const c = i % 6, k = (c === 2 ? 0.26 : c === 3 ? 0.17 : 0.4) * t, w = W[i], n = this.now[i]; w.setRGB(w.r * open + lamp.r * k, w.g * open + lamp.g * k, w.b * open + lamp.b * k); if (snap) n.copy(w); else n.setRGB(damp(n.r, w.r, 9, dt), damp(n.g, w.g, 9, dt), damp(n.b, w.b, 9, dt)); tintOf(here, i, n.r, n.g, n.b); }
   }
+}
+
+/** Something big and bright near by, so big that it has no shadow: `x z` where it stands, `reach` metres in which it goes from all to nothing.
+ *  `warm` is what it gives to the side that looks at it, `sky` what the air gives to shoulders: both in parts of the light that is there already,
+ *  so that at every hour he stays under what lights him and not over it. */
+export interface Glow { x: number; z: number; near: number; reach: number; warm: readonly [number, number, number]; sky: readonly [number, number, number] }
+export function shineOn(g: Glow, x: number, z: number, out: Color[]) {
+  const dx = g.x - x, dz = g.z - z, d = Math.hypot(dx, dz) || 1, k = Math.min(1, Math.max(0, (g.reach - d) / (g.reach - g.near))); if (k <= 0) return; let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12;
+  const give = (i: number, w: number, c: readonly [number, number, number]) => { if (w > 0) for (const h of [0, 6]) { const o = out[i + h]; o.r += l * w * c[0]; o.g += l * w * c[1]; o.b += l * w * c[2]; } };
+  give(dx > 0 ? 0 : 1, (Math.abs(dx) / d) * k, g.warm); give(dz > 0 ? 4 : 5, (Math.abs(dz) / d) * k, g.warm); give(2, k, g.sky);
 }
 
 const at = (d: Uint32Array, i: number, w: number, out: Color) => { const v = d[i], e = 2 ** ((v >>> 27) - 24) * w; out.r += (v & 511) * e; out.g += ((v >>> 9) & 511) * e; out.b += ((v >>> 18) & 511) * e; };

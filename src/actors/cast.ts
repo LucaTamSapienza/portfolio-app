@@ -7,17 +7,27 @@ import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
 import { ROWS, realScooter } from "./bodies.ts";
 import { Cloths } from "./cloths.ts";
+import { shineOn, type Glow } from "./lit.ts";
 import { Luca } from "./luca/body.ts";
 import { loadFabrics, tailor } from "./luca/cloth.ts";
 import { Lulu } from "./lulu/body.ts";
 
 /** Where the backpack stands on the wall, from him: to his left, its bottom on the stone. */
 const BESIDE = [0.6, 0.931, -0.09] as const;
+/** Where whoever stops has something bright in front of him that no lamp of the level knows about, from his right: the goddess under her
+ *  floodlights, the arches from the wall. Without it he is a shape cut out of the picture he looks at. */
+const GLOWS: Record<string, Glow> = {
+  minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [3.4, 2.1, 1.05], sky: [0.3, 0.38, 0.55] },
+  colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [3.6, 1.9, 0.72], sky: [0.22, 0.28, 0.42] },
+};
+/** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
+const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
 /** The cloth of what he wears, in tiles. */
 let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */
 export async function enrol(g: Game) {
   new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
+  g.light.mood = (x, z, out) => { const p = g.journey.place, a = GLOWS[p.name]; if (!a) return; const m = p.name === "colosseo" ? p.plan.markers.muretto : null; if (!m) return shineOn(a, x, z, out); if (Math.hypot(m.x - x, m.z - z) < 9) shineOn({ ...a, x: x - 5, z: z - 5 }, x, z, out); };
   const r = g.rider, far = g.stage.tier.lod === 1, best = async (n: string) => (far ? await g.assets.model(`${n}_lod1.glb`) : null) ?? (await g.assets.model(`${n}.glb`));
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony, far ? ROWS.symphony : null); r.ride(); }
@@ -42,7 +52,7 @@ export async function enrol(g: Game) {
     r.cast.pose = (rider, dt) => {
       // a stroke is two people's work: she comes up under the hand, and the fingers go into the coat instead of resting on it
       press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground ?? street; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
-      l.through(g.rig.camera.layers.isEnabled(0) ? 1 : 0.12); const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
+      const out = g.rig.camera.layers.isEnabled(0); l.through(out ? 1 : 0.12); l.known(g.air.sun.color, out ? SHADE[g.journey.place.name] ?? 1.2 : 1); const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }
   r.seat();
