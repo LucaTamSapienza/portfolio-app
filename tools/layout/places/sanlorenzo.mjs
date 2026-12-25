@@ -47,7 +47,6 @@ p.prop("nasone", 12, 57.4, 0, { r: 0.25 }).prop("dumpster", 18, 9.2, 1.57, { box
 p.prop("tree_plane", 11.4, 12.6, 0, { r: 0.3 }).prop("tree_plane", 24.6, 14.2, 1, { r: 0.3 }).prop("tree_plane", 12, 34, 2, { r: 0.3 }).prop("tree_plane", 21, 35, 3, { r: 0.3 });
 p.prop("traffic_light", 5.4, 177.2, 0, { r: 0.12 });
 
-p.zone("cloud", { from: [0, 150], to: [30, 183] });
 p.zone("rain", { road: "volsci", from: 12, to: 150 });
 p.marker("panda", 4.2, 43, 0);
 p.portal("entry", "arrivo", 34, -1, { to: "borgata", at: "exit" });

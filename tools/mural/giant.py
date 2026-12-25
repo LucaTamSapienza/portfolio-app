@@ -91,7 +91,7 @@ def painting():
     out = lambda x, y: (x - C[0] + .9, (y - C[1] + 1.8) * (1.0 if y > C[1] else .55)); ticking(w, hin.difference(unary_union([almond(0, .7), almond(1, .7)])), out, 820, DARK, (.66, .74), .55, .055, 6); ticking(w, hin.difference(unary_union([almond(0, .7), almond(1, .7)])), out, 640, PALE, (.68, .76), .5, .055, 7)
     # pale round the eyes, on the cheeks and on the chin
     P = lambda *p, c=PALE, when=(.68, .78), dry=.18: w.fill(poly(f(*p)).intersection(hin), c, when, dry=dry); q = lambda pts, r, when=(.74, .86): w.fill(limb(f(*pts), r).intersection(hin), INK, when, dry=.08)
-    for i in (0, 1): w.fill(almond(i, .62), PALE, (.68, .78), dry=.18)
+    for i in (0, 1): w.fill(almond(i, .42), PALE, (.68, .78), dry=.3)
     P((-3.35, -3.0), (-1.9, -2.2), (-.1, -2.6), (1.7, -2.2), (3.05, -3.0), (2.7, -4.2), (1.3, -5.15), (-.1, -5.6), (-1.5, -5.15), (-3.0, -4.2), c=BONE)
     # the crown and its lines: black between the ears, then fingers down the forehead that never match
     w.fill(tufts(poly(f((-3.3, 7.4), (-2.7, 5.2), (-1.7, 4.5), (-.2, 4.75), (1.3, 4.5), (2.3, 5.2), (2.9, 7.4))), box(3, 17.8, 14, 19.6), .7, .4, .6, 5).intersection(hin), INK, L, dry=.12)
@@ -108,8 +108,8 @@ def painting():
     outline(w, head, every, INKW * 1.15, (.78, .9))
     # ---- asleep: the lids are fur, one heavy line across each window and its corners on the wall
     for i in (0, 1):
-        s = 1 if i else -1; x, y = EYES[i]; a = almond(i); w.fill(a.buffer(.12), COAT, (.76, .84), dry=.05); ticking(w, a, lambda u, v: (s * .5, -1), 70, DARK, (.78, .85), .4, .05, 40 + i); w.fill(crescent(a.buffer(.1), 0, -.62).intersection(a.buffer(.1)), PALE, (.78, .86), dry=.12)
-        w.line(smooth([(x - s * 1.8, y + .2), (x - s * .8, y + 1.0), (x + s * .3, y + 1.14), (x + s * 1.3, y + .85), (x + s * 1.85, y + .5)]), .14, INK, (.8, .88), ends=(.2, .3))
+        s = 1 if i else -1; x, y = EYES[i]; a = almond(i); w.fill(a.buffer(.2), COAT, (.76, .84), dry=.05); ticking(w, a, lambda u, v: (s * .5, -1), 90, DARK, (.78, .85), .4, .05, 40 + i); w.fill(crescent(a, 0, .5).intersection(a), DARK, (.78, .86), dry=.35)
+        w.line(smooth([(x - s * 1.8, y + .2), (x - s * .8, y + 1.0), (x + s * .3, y + 1.14), (x + s * 1.3, y + .85), (x + s * 1.85, y + .5)]), .09, DARK, (.8, .88), ends=(.2, .3))
         w.fill(poly([(x - s * 1.85, y - .72, "c"), (x - s * 1.45, y - .55), (x - s * .5, y - .78), (x + s * .4, y - .68), (x + s * 1.2, y - .2), (x + s * 2.1, y + .62, "c"), (x + s * 1.4, y - .5), (x + s * .45, y - 1.08), (x - s * .5, y - 1.14), (x - s * 1.4, y - .92)]), INK, (.82, .9), dry=0)
         for k in range(3): p = np.array([x + s * (.75 + k * .42), y - .68 + k * .26]); w.line([p, p + [s * .25, -.32], p + [s * .55, -.45]], .12, INK, (.84, .9), ends=(1, .2))
     # ---- the collar and the little bell, on the arm: she always has it on
@@ -137,7 +137,7 @@ def eye(n=512):
     """What is behind the shutters. On the left a green curtain with a lamp behind it, on the right the panes: black paint on
     the glass gives the window the shape of an eye."""
     y, x = (np.mgrid[:n, :n] + .5) / n; X, Y = (x - .5) * 1.6 * WIDE, (.5 - y) * 1.6 * HIGH; r = np.random.default_rng(3); fold = sum(np.sin(X * k + p + np.sin(Y * 1.3 + p) * .12) * a for k, p, a in zip((9, 17, 31, 53), r.uniform(0, 6, 4), (.5, .3, .22, .12)))
-    glow = np.exp(-((X / 1.35) ** 2 + ((Y + .1) / .95) ** 2) * .75); base = lin("#a9c25a")[None, None] * (1 - glow[..., None]) + lin("#eef0a4")[None, None] * glow[..., None]; ray = 1 + .10 * np.sin(np.arctan2(Y, X) * 23 + 3 * np.sin(np.arctan2(Y, X) * 5)) * np.clip(np.hypot(X, Y) * 1.2, 0, 1); iris = base * (.30 + .85 * glow)[..., None] * (1 + fold * .17)[..., None] * ray[..., None]; iris[..., 0] *= .82 + .18 * glow
+    glow = np.exp(-((X / 1.35) ** 2 + ((Y + .1) / .95) ** 2) * .75); base = lin("#86b52e")[None, None] * (1 - glow[..., None]) + lin("#eaf07a")[None, None] * glow[..., None]; ray = 1 + .10 * np.sin(np.arctan2(Y, X) * 23 + 3 * np.sin(np.arctan2(Y, X) * 5)) * np.clip(np.hypot(X, Y) * 1.2, 0, 1); iris = base * (.30 + .85 * glow)[..., None] * (1 + fold * .17)[..., None] * ray[..., None]; iris[..., 0] *= .82 + .18 * glow
     import cv2
     from pen import rings
     glass = [];

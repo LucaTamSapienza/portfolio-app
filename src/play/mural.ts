@@ -8,6 +8,7 @@ import { clamp, damp } from "../core/math.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { StreetMaterial } from "../world/materials.ts";
+import { shade } from "../world/street/light.ts";
 import { bump } from "../world/street/surface.ts";
 import { giantWall } from "./giant.ts";
 
@@ -50,7 +51,7 @@ export async function hang(g: Game, place: Place) {
     const fresh = old.oneMinus().pow(1.4).toVar(); col.mulAssign(mix(float(1), float(0.62), fresh)); rough.assign(mix(wall.h.mul(-0.12).add(0.86), float(0.2), fresh)); normal.assign(bump(skin.mul(fresh.mul(0.3).add(0.12)).add(wall.n.mul(mix(0.34, 0.3, fresh))), p));
     return vec4(within(col, 0.02, 0.85), cover.mul(ground.max(last)));
   })();
-  const light = place.level!.wallLight(["mural", "giant"], positionWorld, wall_.w), nodes = { colorNode: colour, roughnessNode: rough, normalNode: normal, lightMapNode: light, openNode: float(0.45) }, one = (z.to - z.from) / 3;
+  const light = place.level!.wallLight(["mural", "giant"], positionWorld, wall_.w).mul(shade), nodes = { colorNode: colour, roughnessNode: rough, normalNode: normal, lightMapNode: light, openNode: float(0.45) }, one = (z.to - z.from) / 3;
   const coat = (look: Paint) => { const m = new StreetMaterial(); Object.assign(m, nodes, { metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.name = "mural"; m.userData.look = { light: place.level!.light, ...look }; return m; };
   for (let i = 0; i < 3; i++) {
     const o = new Mesh(new PlaneGeometry(one, TALL), coat({ art: paint.art[i], under: paint.under[i], order: paint.order[i] })); o.name = `mural_${i + 1}`; o.position.set(strip.o[0] + 0.008, FOOT + TALL / 2, z.from + one * (i + 0.5)); o.rotation.y = Math.PI / 2; o.receiveShadow = true; place.root.add(o);

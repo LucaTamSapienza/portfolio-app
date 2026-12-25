@@ -46,6 +46,9 @@ export class Probes {
   /** Height of the ground under a point; the engine sets it for the rider, flat places leave it alone. */
   readonly ground = uniform(0);
 }
+/** Too small to be missed seventy metres away. */
+const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_)/;
+
 export interface Level { root: Group; /** What its materials read their light from. */ light: Light; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Pieces whose name matches, standing in a rectangle of the plan: windows and shops that somebody will light. */ rooms(name: RegExp, x0: number, z0: number, x1: number, z1: number): number[]; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
   /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. With several names `which` says the wall, so that paint on all of them is one shader. */ wallLight(name: string | string[], p?: N, which?: N): N;
   /** The eye opens in a dark street and closes in the open: exposure for somebody at x, z looking along `yaw`. Follow it over a second or so. */ exposure(x: number, z: number, yaw?: number): number; dispose(): void }
@@ -115,7 +118,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
   const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = 48;
-  const farPines: FarPine[] = [];
+  const farPines: FarPine[] = [], minute = new Set<Mesh>();
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
     if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/.test(g.name)) continue;
@@ -123,7 +126,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {
         if (ctx.light && far && i % 3) continue;
-        const key = `${far ? "far" : `${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
+        const key = `${far ? "far" : TINY.test(g.name) ? `tiny${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}` : `${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }
@@ -147,7 +150,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
     }
-    const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o);
+    const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o);
   }
   P.forEach((m) => m.geometry.dispose());
   return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld, which = float(0)) {
@@ -160,5 +163,5 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (minute.has(m) ? Math.min(reach, 70) : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

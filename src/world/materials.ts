@@ -67,7 +67,7 @@ export class StreetKit {
   build(name: string, light: Light, road: RoadSheet | null = null): StreetMaterial | LeafMaterial {
     const make = (family: "wall" | "ground" | "veil" | "leaf", look: object) => { const m = this.graph(family)(); m.name = name; m.userData.look = { light, ...look }; return m; }, info = MATERIALS[name];
     if (name === "asphalt") return make("ground", { kind: ASPHALT, a: this.pair("asphalt"), road });
-    if (name === "sampietrini") return make("ground", { kind: COBBLES, a: this.pair("sampietrini") });
+    if (name === "sampietrini") return make("ground", { kind: COBBLES, a: this.pair("sampietrini"), /* basalt under the sun is a dark stone: the scan was taken in the shade */ gain: new Vector3(1, 1, 1).multiplyScalar(light.night ? 1 : 0.66) });
     if (name === "sidewalk") return make("ground", { kind: SIDEWALK, a: this.pair("asphalt_new"), gain: new Vector3(1, 1, 1).multiplyScalar(info.gain!) });
     if (name === "dirt" || name === "land" || name === "grass") return make("ground", { kind: SOIL, a: this.pair("dirt"), b: this.pair(name === "dirt" ? "dirt" : "grass"), wild: name === "dirt" ? 0 : 1 });
     if (name === "water") return make("ground", { kind: BASIN });

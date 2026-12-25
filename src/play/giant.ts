@@ -4,7 +4,7 @@
 // The painting comes from tools/mural/giant.py, the wall from tools/blender/street/gen/blind.py: same numbers in all three.
 import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector4, type Material, type Texture } from "three/webgpu";
 import { softAt } from "../actors/lit.ts";
-import { clamp, smooth } from "../core/math.ts";
+import { smooth } from "../core/math.ts";
 import { arrange, clear, solid, type Look, type Soft } from "../core/matter.ts";
 import type { Game } from "../game.ts";
 import type { Place } from "../world/place.ts";
@@ -33,7 +33,7 @@ function slat() {
   const t = new DataTexture(px, 4, n, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
-export interface Giant { /** 0 asleep, 1 wide awake: call it at every frame with how much of the storm is here. */ update(dt: number, storm: number): void }
+export interface Giant { /** 0 asleep, 1 wide awake: call it at every frame with what is over the street: anything above 0 wakes her. */ update(dt: number, storm: number): void }
 const cats = new WeakMap<Place, Giant>();
 export const giantOf = (p: Place) => cats.get(p);
 
@@ -58,9 +58,7 @@ export async function giantWall(g: Game, place: Place, coat: (look: Paint) => Ma
     EYES.forEach(([, v], i) => {
       // the left one first, a little; a rest; then both, the second a breath later, as anybody does who was sleeping well
       const s = t - i * 0.55, up = 0.24 * smooth(0, 0.7, s) + 0.76 * smooth(1.5, 3.1, s), on = smooth(0.15, 0.3, s) * (0.6 + 0.4 * smooth(0.42, 0.5, s)) * (s > 0.3 && s < 0.38 ? 0.25 : 1);
-      lids[i].position.y = v + up * (HIGH + 0.12); lids[i].visible = up < 0.995; irises[i].shine = 3.2 * on; slits[i].scale.x = 1.5 - 0.9 * smooth(1.2, 3.4, s) + 0.06 * Math.sin(t * 0.7); // the light makes the pupils close
+      lids[i].position.y = v + up * (HIGH + 0.12); lids[i].visible = up < 0.995; irises[i].shine = 1.1 * on; slits[i].scale.x = 2 - 1.1 * smooth(1.2, 3.4, s) + 0.06 * Math.sin(t * 0.7); // the light makes the pupils close
     });
   } });
 }
-/** How awake she should be for a rider at x, z: she wakes while he can still see her. */
-export const wakes = (x: number, z: number) => clamp((z - 118) / 10, 0, 1) * (x < 12 ? 1 : 0);

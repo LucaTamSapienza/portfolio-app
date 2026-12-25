@@ -23,7 +23,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
   const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
 
   const colour = Fn(() => {
-    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
+    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), facet = vec2(0).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
     If(kind.lessThan(ASPHALT + 0.5), () => {
       const d = lay(base, g, macro), far = macro(g.mul(0.021)), tone = float(0.5).toVar(), crack = float(0).toVar(), white = float(0).toVar();
       If(paved.greaterThan(0.5), () => {
@@ -59,9 +59,9 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
       const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
       const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
-      col.assign(mix(mix(t.rgb.mul(vec3(0.97, 1.0, 1.04)).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.09, 0.08, 0.064).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss));
+      col.assign(mix(mix(t.rgb.mul(vec3(0.97, 1.0, 1.04)).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.09, 0.08, 0.064).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss).mul(gain));
       // seen from far the joints melt into the colour, and so does their bump
-      rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn, hit, smoothstep(14, 60, dist).mul(-0.45).add(1))); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
+      rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn, hit, smoothstep(14, 60, dist).mul(-0.45).add(1))); gloss.assign(stone.mul(0.62).add(0.1)); facet.assign(nn.mul(stone).mul(0.085)); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
     }).Else(() => {
       // a shallow basin with nobody in it: still, a little green, ruffled where the air touches it
       const a = macro(g.mul(vec2(0.05, 0.085)).add(vec2(time.mul(0.006), time.mul(0.004)))), b = macro(g.mul(vec2(0.13, 0.21)).sub(vec2(time.mul(0.009), time.mul(-0.007))));
@@ -72,9 +72,9 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     col.mulAssign(mix(1, 0.42, damp).mul(mix(1, 0.6, pool))); rough.assign(mix(mix(rough, rough.mul(0.35).add(0.08), damp), 0.035, pool)); normal.assign(normalize(mix(normal, normalViewGeometry, pool.mul(0.97)))); settle(normal, sheet);
     if (!mirror) open.assign(max(open, pool.mul(0.6))); // still water at a low angle looks down the street, where the sky is open
     else {
-      // a mirror where the water stands, a long smear where it only wets
-      const v = normalize(cameraPosition.sub(w)), f = float(0.03).add(float(0.97).mul(clamp(v.y, 0, 1).oneMinus().pow(5))), film = max(pool.add(damp.mul(0.3)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond);
-      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool).add(lean), mix(0.62, 0.05, clean)).mul(f).mul(film).mul(still)); });
+      // a mirror where the water stands, a long smear where it only wets. Cobbles break it in pieces: each stone is a small lens of its own
+      const v = normalize(cameraPosition.sub(w)), f = float(0.03).add(float(0.97).mul(clamp(v.y, 0, 1).oneMinus().pow(5))), film = max(pool.add(damp.mul(gloss)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond);
+      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool).add(lean).add(facet.mul(clean.oneMinus())), mix(gloss.mul(-0.36).add(0.73), 0.05, clean)).mul(f).mul(film).mul(still)); });
     }
     return vec4(col, 1);
   });
