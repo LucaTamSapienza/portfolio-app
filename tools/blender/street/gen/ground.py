@@ -20,7 +20,18 @@ def up_facing(V, F):
 
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.worn = None; s.flush = s.meet() if plan.name == "minerva" else None; s.rows = []; old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only; s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else None; s.rows = []; old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+    def turns(s):
+        """Before a tunnel the pavement opens towards the jamb of the arch: stopped dead, it left a strip of earth that nobody would have."""
+        a = s.p.areas; more = []
+        if "sidewalk" not in a or s.p.name == "minerva": return
+        built = unary_union([Polygon(b["poly"]) for b in s.p.d["buildings"] if b.get("solid", True)] or [Point(1e6, 0)])
+        for B in s.p.bores:
+            f = np.array([np.sin(B.yaw0), np.cos(B.yaw0)]); n = np.array([f[1], -f[0]]); at = lambda d, l: B.p0 - f * d + n * l
+            for sg in (-1, 1):
+                out = [l for l in np.arange(2.0, 4.6, .05) if a["sidewalk"].contains(Point(*at(3.6, sg * l)))]
+                if out and out[-1] < 4.45: e = out[-1]; more.append(Polygon([at(3.6, sg * (e - .05)), at(2.6, sg * (e + .22)), at(1.5, sg * 4.75), at(.85, sg * 5.25), at(.6, sg * 5.25), at(.6, sg * 4.45), at(.04, sg * 4.45), at(.04, sg * (e - .05))]).buffer(0).difference(built))
+        if more: a["sidewalk"] = unary_union([a["sidewalk"], *more])
     def meet(s):
         """The square is as high as the road: pavements stop at its edge with a round corner and slope down to it."""
         a = s.p.areas; sq = a["travertine"].envelope; walk = a["sidewalk"].difference(sq); more = []; R = 1.2
@@ -57,9 +68,9 @@ class Ground:
         """What is inside the picture and outside the tunnels: there the ground is theirs."""
         g = g.difference(s.p.holes); return g if s.only is None else g.intersection(s.only)
     def fall(s, X):
-        """1 on open ground, 0 at the mouth of a tunnel: pavements come down to the road before going in. Where a side street cuts them they slope, for prams."""
+        """1 on open ground, 0 at the mouth of a tunnel: pavements come down to the road before going in, two stones long. Where a side street cuts them they slope, for prams."""
         X = np.atleast_2d(X); k = np.ones(len(X))
-        for b in s.p.bores: d = b.depth(X); near = np.linalg.norm(X - b.p0, axis=1) < 9; k = np.where(near, np.minimum(k, np.clip((d - .75) / 1.5, 0, 1)), k)
+        for b in s.p.bores: d = b.depth(X); near = np.linalg.norm(X - b.p0, axis=1) < 9; k = np.where(near, np.minimum(k, np.clip((d - .45) / 2.3, 0, 1)), k)      # two stones long
         if s.mouths is not None: k = np.minimum(k, np.clip((distance(s.mouths, points(X)) - .02) / 1.15, .12, 1))
         if s.drives is not None: k = np.minimum(k, np.clip((distance(s.drives, points(X)) - .02) / .95, .16, 1))
         if s.flush is not None: k = np.minimum(k, np.clip((distance(s.flush, points(X)) - .02) / 1.3, .03, 1))
@@ -126,7 +137,7 @@ class Ground:
                         A, B = (np.array([q[0], s.p.y(q[0], q[1]) + .8 * float(s.heave(q[0], q[1])) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
                         # front of the stone looks at the road
                         # stones of one quarry, laid by one hand: the colour drifts slowly along the street, and from a stone to the next it hardly moves
-                        lift, nudge = rng.uniform(-.006, .008), rng.uniform(-.006, .006); g = .66 + .035 * np.sin(d * .11 + sg * 2) + .02 * np.sin(d * .43) + rng.uniform(-.035, .035); g *= .84 if s.p.name == "colosseo" else 1; warm = (g, g * rng.uniform(.97, 1), g * rng.uniform(.93, .97), rng.uniform(.3, .8)); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
+                        lift, nudge = rng.uniform(-.006, .008), rng.uniform(-.006, .006); g = .60 + .035 * np.sin(d * .11 + sg * 2) + .02 * np.sin(d * .43) + rng.uniform(-.035, .035); g *= .84 if s.p.name == "colosseo" else 1; warm = (g, g * rng.uniform(.97, 1), g * rng.uniform(.93, .97), rng.uniform(.3, .8)); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
                         # on a hill the pavement leans: two millimetres were not enough to keep it under the stone
                         along, up = U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)); mid = (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + (.006 if s.trees else .002) - 0.13) + W * nudge; round_ = rng.uniform(.016, .03); gap = rng.uniform(.001, .004)
                         s.b.box(s.cell(r, d // ROW), stone, mid, along, up, W, (L - gap * 2, 0.26, width + 0.02), bevel=round_, tint=warm, mask=(0, .6, 0, worn), dens=8, faces="u" + ends, uv0=uv)

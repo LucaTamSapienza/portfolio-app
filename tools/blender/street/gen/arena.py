@@ -22,12 +22,12 @@ def build(S):
     P, rng = S.plan, np.random.default_rng(80); Z = P.d["zones"]; c = P.d["colosseum"]; y = lambda q: float(P.y(*q))
     def ring(deg, off): t = np.radians(deg); n = np.array([np.cos(t) / c["a"], np.sin(t) / c["b"]]); return np.array([c["a"] * np.cos(t), c["b"] * np.sin(t)]) + off * n / np.linalg.norm(n)
     arc = lambda a, b, off: [ring(t, off) for t in np.linspace(a, b, max(2, int(abs(b - a) * 1.4)))]
-    # kerbs of travertine round the three lawns, each stone a little out of line
+    # kerbs of travertine round the three lawns, a hand higher than the paving, blackened where the tyres and the rain reach them
     for a, b in Z["beds"]["spans"]:
         near, far = Z["beds"]["near"], Z["beds"]["far"]
         for line in (arc(a, b, near), arc(a, b, far), [ring(a, near), ring(a, far)], [ring(b, near), ring(b, far)]):
             for q, t in along(line, 1.5):
-                g = rng.uniform(.62, .8); U = v3(t[0], 0, t[1]); W = unit(np.cross(U, UP)); S.bag.box(S.chunk([q]), "kerb", v3(q[0], y(q) - .02 + rng.uniform(-.006, .006), q[1]) + W * rng.uniform(-.008, .008), U, UP, W, (1.49, .24, .17), bevel=.02, tint=(g, g * .965, g * .89, rng.random()), mask=(0, .5, 0, .4), dens=4, faces="ufb", uv0=tuple(rng.uniform(0, 9, 2)))
+                g = rng.uniform(.40, .47); U = v3(t[0], 0, t[1]); W = unit(np.cross(U, UP)); S.bag.box(S.chunk([q]), "kerb", v3(q[0], y(q) + .005 + rng.uniform(-.003, .003), q[1]), U, UP, W, (1.494, .27, .18), bevel=.02, tint=(g, g * .965, g * .89, rng.random()), mask=(.2, .8, .1, rng.random()), dens=4, faces="ufb", uv0=tuple(rng.uniform(0, 9, 2)))
     # barriers: two bends that close the square, two short runs on the step of the monument
     for line in Z["barriers"]["lines"] + [[p.tolist() for p in arc(*r, 5.5)] for r in Z["barriers"].get("step", [])]:
         for q, t in along(line, 2.32):

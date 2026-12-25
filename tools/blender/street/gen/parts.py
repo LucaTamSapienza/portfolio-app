@@ -203,21 +203,22 @@ def door(w, h, style, d=.2):
         p.box((0, .01, -.04), (w, .03, .3), tint=col("#b7b0a2"), rough=.7, own=0, bevel=.006)
     return b
 # ---- on the street ----
+GRIME = .2      # iron under paint: more than this and all of it turns the colour of rust, not the patches where water stands
 def gate(w, h, style):
     def b(p):
-        for sx in (-1, 1): p.box((sx * (w / 2 - .02), h / 2, 0), (.04, h, .04), rough=.55, faces="lrfbu")
-        if w > 1.6: p.box((0, h / 2, 0), (.07, h, .04), rough=.55, faces="lrfbu")
-        for y in (.1, h * .45, h - .06): p.box((0, y, 0), (w, .04, .025), rough=.55, faces="udfb")
+        for sx in (-1, 1): p.box((sx * (w / 2 - .02), h / 2, 0), (.04, h, .04), rough=.55, grime=GRIME, faces="lrfbu")
+        if w > 1.6: p.box((0, h / 2, 0), (.07, h, .04), rough=.55, grime=GRIME, faces="lrfbu")
+        for y in (.1, h * .45, h - .06): p.box((0, y, 0), (w, .04, .025), rough=.55, grime=GRIME, faces="udfb")
         if style == "sheet": p.box((0, h * .275, -.005), (w - .04, h * .35, .006), rough=.6, faces="fb"); 
         if style == "full": p.box((0, h * .5, -.005), (w - .04, h * .9, .006), rough=.6, faces="fb")
-        for x in np.arange(-w / 2 + .11, w / 2 - .05, .115): p.box((x, h * .53, 0), (.014, h * .98, .014), rough=.55, faces="lrfb"); p.b.add(p.n, "prop", [v3(x - .012, h * 1.02, 0), v3(x + .012, h * 1.02, 0), v3(x, h * 1.07, 0)], Z, [(0, 1, 2), (0, 2, 1)], (0, 0), (1, 1, 1, .5), (.55, 0, 1, .3))
+        for x in np.arange(-w / 2 + .11, w / 2 - .05, .115): p.box((x, h * .51 + .045, 0), (.014, h * 1.02 - .09, .014), rough=.55, grime=GRIME, faces="lrfb"); p.b.add(p.n, "prop", [v3(x - .012, h * 1.02, 0), v3(x + .012, h * 1.02, 0), v3(x, h * 1.07, 0)], Z, [(0, 1, 2), (0, 2, 1)], (0, 0), (1, 1, 1, .5), (.55, 0, 1, GRIME))
     return b
 def rail(w, h, step=.115, top=.03):
     """Straight iron railing from x = 0 to w."""
     def b(p):
-        for y in (.05, h - .02): p.box((w / 2, y, 0), (w, top, .022), rough=.55, faces="udfb")
-        for x in np.arange(step / 2, w, step): p.box((x, h / 2, 0), (.013, h, .013), rough=.55, faces="lrfb")
-        p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, faces="lrfbu")
+        for y in (.05, h - .02): p.box((w / 2, y, 0), (w, top, .022), rough=.55, grime=GRIME, faces="udfb")
+        for x in np.arange(step / 2, w, step): p.box((x, h / 2 + .02, 0), (.013, h - .04, .013), rough=.55, grime=GRIME, faces="lrfb")
+        p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, grime=GRIME, faces="lrfbu")
     return b
 def bag(p):
     rng = np.random.default_rng(3); n, m = 9, 6; P, N, F = [], [], []

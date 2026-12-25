@@ -6,7 +6,7 @@ from .audit import Front
 
 PLASTER = {"yellow": "#d6ae6a", "ochre": "#c48a4c", "pink": "#cb967a", "white": "#d3ccbd", "cream": "#dcc4a5", "red": "#a5503a", "brick": "#a2664c", "grey": "#b0a99b", "salmon": "#cf987c"}
 SHUTTER = ["#3f5a45", "#4b3a2c", "#5d4633", "#35523f", "#6b5a48", "#7d7f78", "#54634f"]
-IRON = ["#33372f", "#3c4a3e", "#4a3b30", "#2e2f30", "#6a6d66"]
+IRON = ["#2b2e28", "#2c362f", "#332b25", "#242526", "#3b3e3a"]      # any lighter, a low sun turns a whole railing orange
 STONE = "#c9c0ae"
 
 def shade(c, rng, k=.05): c = np.array(hexrgb(c)); return tuple(np.clip(c * (1 + rng.normal(0, k)) + rng.normal(0, .012, 3), .03, .95))

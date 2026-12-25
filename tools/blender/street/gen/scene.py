@@ -13,7 +13,7 @@ from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, wa
 
 class Scene:
     def __init__(s, name, clip=None):
-        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
+        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.pasted = set(); s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = s.plan.block; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
@@ -37,10 +37,14 @@ class Scene:
         if state == "open" and rng.random() < .6: s.parts.place("awning", K.awning, o.at(u, y + h - .02, .08), o.yaw, (.8, 1, .75), rng.choice(["#3f6b4e", "#8a3b32", "#4a5d6b", "#b9a67c"]), rng.random())
     def tags(s, o, fl, w, holes, rng, density):
         """San Lorenzo writes on itself; elsewhere a word every now and then. Never over an opening."""
+        wrote = []
         for _ in range(rng.poisson(w * .22 * density)):
             t = rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .04, .04, .1, .08]); q = rng.uniform(.6, 1.5) if t < 12 else rng.uniform(.5, .75); hh = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .2, w - q / 2 - .2), fl + rng.uniform(1.0, 1.75)
-            if y + hh / 2 > fl + 3.4 or any(h[0] - .38 < u + q / 2 and u - q / 2 < h[1] + .38 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes): continue
-            s.decal(int(t), o.at(u, y, .008), unit(o.U + UP * rng.normal(0, .03)), UP, q, hh)
+            if y + hh / 2 > fl + 3.4 or any(h[0] - .38 < u + q / 2 and u - q / 2 < h[1] + .38 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes) or any(abs(u - a) < (q + b) / 2 and abs(y - c) < (hh + d) / 2 for a, b, c, d in wrote): continue
+            if t > 11:      # nobody prints the same sheet twice for one street
+                if t in s.pasted: continue
+                s.pasted.add(t)
+            wrote.append((u, q, y, hh)); s.decal(int(t), o.at(u, y, .008), unit(o.U + UP * rng.normal(0, .03)), UP, q, hh)
     def litter(s):
         rng = np.random.default_rng(31)
         for r in s.plan.roads.values():

@@ -19,6 +19,7 @@ def wall(S, w, seed):
             t = np.linalg.norm(q); N3 = v3(q[0] / t, 0, q[1] / t) if not w.get("id") else v3(0, 0, 1.0); U3 = np.cross(UP, N3); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40)
             bag.box(ch, "sill", O + UP * ((H + .1) / 2 - .15), U3, UP, N3, (.66, H + .4, .66), bevel=.012, tint=(*tint, .95), mask=(.7, .5, .3, 0), dens=8, faces="lrfb", uv0=(rng.uniform(0, 9), 0))
             bag.box(ch, "sill", O + UP * (H + .22), U3, UP, N3, (.78, .16, .78), bevel=.012, tint=(*hexrgb(cope), .95), mask=(.4, .2, .55, 0), dens=8, faces="ulrfb", uv0=(rng.uniform(0, 9), 0))
+    if bends and w["style"] == "tuff" and H > 3.5: corner(S, pts, H, cope, rng)
     for a, b in zip(pts, pts[1:]):
         L = np.linalg.norm(b - a); since += L
         if L < .05 or not S.near((a + b) / 2, L / 2 + 6): continue
@@ -60,6 +61,18 @@ def wall(S, w, seed):
             if H > 3 and not mural: S.tags(o, (g0 + g1) / 2, step, [(x - .5, x + .5, 0, 99, 0) for x in np.arange(butt / 2, step, butt)] if butt else [], rng, 1.3)
             if H > 3 and rng.random() < .35: S.over(O, U3, N3, step * .6, g0 + H + .1, rng)
             if H > 3 and not mural and rng.random() < .5: S.parts.place("aircon", K.aircon, O, 0, 0) if False else None
+
+def corner(S, pts, H, cope, rng):
+    """Where a high wall meets a low one: a pier with long and short stones in turn, and the coping of the high one goes round it. The low one dies against it."""
+    others = [np.array(q, float) for v in S.plan.d["walls"] for q in (v["pts"][0], v["pts"][-1]) if v["h"] != H]
+    for q, before in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+        if not S.near(q, 2) or not any(np.allclose(q, o) for o in others): continue
+        d = (q - before) / np.linalg.norm(q - before); W, U = v3(d[0], 0, d[1]), None; U = np.cross(UP, W); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40); y, i = -.3, 0; col = np.array(hexrgb("#8f8470"))
+        while y < H - .02:
+            h = min(rng.uniform(.38, .46), H - y); h = H - y if H - y - h < .2 else h; long = i % 2; t = (*(col * rng.uniform(.82, 1.08)), .9); m = (.3 * (y > H - 1), max(0, 1 - y / .9), .2, rng.random())
+            deep = 1.04 if long else .62; S.bag.box(ch, "sill", O + W * (.32 - deep / 2) + UP * (y + h / 2), U, UP, W, (.58 + rng.uniform(0, .014), h - .008, deep), bevel=.012, tint=t, mask=m, dens=7, faces="lrfb", uv0=tuple(rng.uniform(0, 9, 2)))      # flush with the wall, a finger proud of it
+            y += h; i += 1
+        S.bag.box(ch, "sill", O + W * .02 + UP * (H + .07), U, UP, W, (.70, .175, .76), bevel=.01, tint=(*(np.array(hexrgb(cope)) * .95), .85), mask=(.4, .2, .5, .3), dens=7, faces="ulrfbd", uv0=tuple(rng.uniform(0, 9, 2)))
 
 def hoarding(S, w, seed):
     """Corrugated steel round a site that opened years ago, with posters."""
