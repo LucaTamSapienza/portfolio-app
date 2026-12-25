@@ -7,7 +7,7 @@ import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
 import { ROWS, realScooter } from "./bodies.ts";
 import { Cloths } from "./cloths.ts";
-import { flap } from "./flap.ts";
+import { flap, wings } from "./flap.ts";
 import { shineOn, type Glow } from "./lit.ts";
 import { Luca } from "./luca/body.ts";
 import { loadFabrics, tailor } from "./luca/cloth.ts";
@@ -35,7 +35,7 @@ export async function enrol(g: Game) {
   if (man && pack) {
     const l = new Luca(man, cloth, far ? 7 : 14), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off = false; const sight = new Vector3();
     // on a wall nobody keeps a backpack on: it stands next to him, open, the way she left it
-    const drop = () => { if (l.sitting === off) return; off = l.sitting; if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const drop = () => { if (l.sitting === off) return; off = l.sitting; if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     let ridden: unknown = null; r.cast = {
       ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), practise: async (f) => { const m = await g.assets.model(f); if (m) l.lessons(m.animations); }, drips: (a, b) => l.drips(a, b), sole: (i, a) => l.sole(i, a),
       async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },

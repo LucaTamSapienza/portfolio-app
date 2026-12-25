@@ -59,3 +59,24 @@ export function flap(bag: Object3D, nest: Object3D, rich: boolean) {
   { const k = Math.round(N * 0.955), { t, out, up } = frame(k), p = way[k]; tape.block(p.clone().addScaledVector(up, 0.002), t.clone().multiplyScalar(0.0065), out.clone().multiplyScalar(0.0048), up.clone().multiplyScalar(0.0022), 1); tape.block(p.clone().add(new Vector3(0.002, -0.017, 0.0035)), new Vector3(0.0028, 0, 0), new Vector3(0, 0.0125, 0), new Vector3(0, 0, 0.0009), 0.8); }
   lid.into(cloth, nest); tape.into(zip, nest);
 }
+
+/** Where the lower half of each shoulder strap comes home. The band he wears stops flat against the bag: here it goes through a buckle and under a wing of
+    webbing sewn into the seam, the way it does on any backpack. Same frame as the bag, mirrored for the other side. */
+export function wings(bag: Object3D, rich: boolean) {
+  bag.updateWorldMatrix(true, true); let web: Mesh | null = null, hard: Mesh | null = null, shell: Mesh | null = null; bag.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; const k = (m.material as Material).name; if (k === "strap") web ??= m; else if (k === "plastic") hard ??= m; else if (k === "backpack_fabric") shell ??= m; }); if (!web || !hard || !shell) return;
+  const tab = new Piece(), clip = new Piece(), ray = new Raycaster(), D = new Vector3(), n = rich ? 9 : 3;
+  for (const s of [1, -1]) {
+    const inwards = D.set(-s, 0, 0).transformDirection(bag.matrixWorld).clone(), skin = (y: number, z: number) => { ray.set(V.set(s * 0.4, y, z).applyMatrix4(bag.matrixWorld), inwards); const h = ray.intersectObject(shell!, false)[0]; return h ? 0.4 - h.distance : 0; };
+    // from the band, which it covers on both faces, to the seam, twice as tall there; it never goes under what it is sewn to
+    const rows = Array.from({ length: n + 1 }, (_, k) => { const t = k / n, z = 0.006 - 0.088 * t, mid = -0.362 - 0.012 * smooth(0, 0.35, t), tall = 0.0125 + 0.014 * smooth(0.15, 0.85, t); return [-1, 0, 1].map((e) => { const y = mid + e * tall; return new Vector3(s * (Math.max(0.1555 - 0.004 * t, skin(y, z) + 0.0024) + (e ? 0 : 0.0006)), y, z); }); });
+    const up = new Vector3(s, 0, 0), face = rows.map((r) => r.map((p) => tab.add(p, up, 0.95))), rim = rows.map((r) => [0, 2].map((e) => [0, -0.0028].map((d) => tab.add(r[e].clone().add(new Vector3(s * d, 0, 0)), new Vector3(0, e - 1, 0), d ? 0.45 : 0.8))));
+    const quad = (a: number, b: number, c: number, d: number, out: Vector3) => { const P = (i: number) => new Vector3().fromArray(tab.p, i * 3); if (P(b).sub(P(a)).cross(P(c).sub(P(a))).dot(out) >= 0) tab.idx.push(a, b, c, b, d, c); else tab.idx.push(a, c, b, b, c, d); };
+    for (let k = 0; k < n; k++) { for (const e of [0, 1]) quad(face[k][e], face[k][e + 1], face[k + 1][e], face[k + 1][e + 1], up); for (const e of [0, 1]) quad(rim[k][e][0], rim[k][e][1], rim[k + 1][e][0], rim[k + 1][e][1], new Vector3(0, e ? 1 : -1, 0)); }
+    // the end of the wing, folded and stitched, and the ladder of the buckle: two sides and three rungs
+    const brick = (q: Piece, x: number, y: number, z: number, d: number, h: number, w: number, c: number) => { const a = new Vector3(0, h, 0), b = new Vector3(0, 0, w); q.block(new Vector3(x, y, z), s > 0 ? a : b, s > 0 ? b : a, new Vector3(s * d, 0, 0), c); };
+    const x = s * 0.1565, bar = (y: number, z: number, h: number, w: number, o = 0) => brick(clip, x + s * o, y, z, 0.0024, h, w, 1);
+    brick(tab, s * 0.1555, -0.362, 0.006, 0.0022, 0.0125, 0.0035, 0.9);
+    if (rich) { for (const e of [-1, 1]) bar(-0.3595 + e * 0.0155, 0.019, 0.0026, 0.0135); for (const [z, o] of [[0.0075, 0], [0.019, 0.0014], [0.0305, 0]]) bar(-0.3595, z, 0.0155, 0.0021, o); } else bar(-0.3595, 0.019, 0.017, 0.0125);
+  }
+  tab.into(web, bag); clip.into(hard, bag);
+}
