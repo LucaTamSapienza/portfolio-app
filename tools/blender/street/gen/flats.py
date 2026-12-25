@@ -4,7 +4,7 @@ leaves the roller shutter where the neighbour does."""
 import numpy as np
 from shapely.geometry import Polygon
 from .mesh import UP, v3, unit, hexrgb
-from . import parts as K
+from . import parts as K, potted
 from .audit import reach
 from .borgata import shade
 from .letters import write
@@ -269,5 +269,5 @@ def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office, f=1):
                 if not u0 + .2 < x < u1 - .2: continue
                 p = o.at(x, y + .01, D - .3)
                 if rng.random() < .2: continue
-                S.parts.place("pot", K.pot, p, o.yaw, rng.uniform(.8, 1.3), "#ffffff", rng.random()); S.green(p + UP * .27, rng.uniform(.3, .55), rng)
+                potted.put(S, p, o.yaw + rng.uniform(0, 6), rng.uniform(.8, 1.3), rng)
     if office: porch.lived(S, o, y, f, us, seg, D, {"cooler": cooler}, awn)

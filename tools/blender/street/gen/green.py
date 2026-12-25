@@ -168,7 +168,6 @@ ROOTED = re.compile(r"(weed|grass|dry|tall|straw|bramble|hedge\dl?$)")
 DROPS = {"pine": "pine", "cypress": "pine", "tree_plane": "plane", "lemon": "crumbs", "oleander": "robinia"}
 class Green:
     def __init__(s, S): global dusk; dusk = DUSK.get(S.plan.name, 0.); s.S, s.rng, s.runs, s.nth, s.tips = S, np.random.default_rng(77), [], 0, []
-    def tuft(s, pos, size, rng): k = int(rng.integers(3)); s.S.parts.place(f"potgreen{k}", bush("shrub" if k else "flower", 40 + k, 12, (.2, .22, .2), .3), pos, rng.uniform(0, 6), size / .35 * rng.uniform(.8, 1.2), "#ffffff", rng.random())
     def close(s, q, most=5.5):
         """Whether whoever rides past ever comes near enough to tell one leaf from another."""
         return any(abs(r.project(q[None][:, [0, 2]])[1][0]) < r.width / 2 + most for r in s.S.plan.roads.values())
@@ -374,7 +373,7 @@ class Green:
         S, bad = s.S, []
         for n, v in S.parts.items.items():
             for q in v:
-                if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush|potgreen", n) else print("green:", say)
+                if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush", n) else print("green:", say)
                 p = q[0]; n_ = v3(np.sin(q[1]), 0, np.cos(q[1]))
                 if re.match(r"creeper", n) and s.hides(p, float(q[2][1]) * .85): bad.append(f"ivy over the writing: {n} at {p.round(2)}")
                 if re.match(r"creeper[mcs]", n): s.clings(solid, n[7], p, n_, q[2][1]) or bad.append(f"ivy on nothing: {n} at {p.round(2)}")

@@ -84,7 +84,7 @@ class Bag:
             ch = s.atlas.chart(2 * a, 2 * c, dens) if s.atlas and lm else -1
             s.add(chunk, mat, P, Nn, F, uvs, tint, mask, np.array(uvs) - uv0, ch)
 
-    def sweep(s, chunk, mat, path, profile, side=None, smooth=False, tint=(1, 1, 1), mask=(0, 0, 0, 0), dens=6, caps=False, lm=True, maxlen=24.0, uv0=(0, 0), closed=False):
+    def sweep(s, chunk, mat, path, profile, side=None, smooth=False, tint=(1, 1, 1), mask=(0, 0, 0, 0), dens=6, caps=False, lm=True, maxlen=24.0, uv0=(0, 0), closed=False, mitre=(False, False)):
         """Pushes a profile [(out, up), ...] along a polyline. `out` points to the right of travel seen from above
         (or along `side`), corners are mitred. Profile order: bottom to top on the outer face."""
         path = np.asarray(path, float); n = len(path); prof = np.asarray(profile, float); d = np.diff(path, axis=0); d = d / np.maximum(1e-9, np.linalg.norm(d, axis=1))[:, None]
@@ -94,6 +94,8 @@ class Bag:
             if closed and i in (0, n - 1): a, b = seg[-1], seg[0]
             else: a, b = seg[max(0, i - 1)], seg[min(n - 2, i)]
             m = a + b; l = np.linalg.norm(m); m = m / l if l > 1e-6 else a; miter.append(m / max(0.35, m @ a))
+        if mitre[0]: miter[0] = seg[0] - d[0]      # the end runs out at 45 degrees and meets what comes round the corner
+        if mitre[1]: miter[-1] = seg[-1] + d[-1]
         dist = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]); pl = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))]); k = len(prof)
         M = np.asarray(mask, float); M = np.broadcast_to(M, (k, 4)) if M.ndim == 1 else M
         i0 = 0
@@ -116,6 +118,7 @@ class Bag:
             s.add(chunk, mat, P, Nn, F, uvs, tint, Ms, Ls, ch); i0 = i1
         if caps:
             for i, t in ((0, -d[0]), (n - 1, d[-1])):
+                if mitre[0 if i == 0 else 1]: continue
                 o = seg[0] if i == 0 else seg[-1]; P = path[i] + prof[:, :1] * o + prof[:, 1:] * UP; c = P.mean(0); Q = np.vstack([P, c]); F = [(q, (q + 1) % k, k) for q in range(k)]
                 g = np.cross(Q[F[0][1]] - Q[F[0][0]], Q[k] - Q[F[0][0]])
                 if g @ t < 0: F = [f[::-1] for f in F]

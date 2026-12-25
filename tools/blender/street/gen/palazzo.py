@@ -3,7 +3,7 @@ They share one idea of wall: openings first, then the skin around them, then wha
 import numpy as np
 from shapely.geometry import Point, Polygon
 from .mesh import LENT, UP, v3, unit, hexrgb
-from . import blind, parts as K
+from . import blind, parts as K, potted
 from .audit import Front
 from .borgata import SHUTTER, IRON, shade
 
@@ -24,8 +24,8 @@ class Wall(Front):
         q = s.at(s.w + .15 if end else -.15, 0, -.15)[[0, 2]]; return not any(len(b["poly"]) > 2 and Polygon(b["poly"]).distance(Point(*q)) < .06 for b in s.S.plan.d["buildings"])
     def rise(s, name, u, y0, y1, half=.02): s.rises.append((name, u, y0, y1, half))
     def plinth(s, u0, u1, y): s.feet.append((u0, u1, y))
-    def band(s, y, prof, u0=0.0, u1=None, col="#c4bba8", mat="sill", age=.6, mask=(0, 0, 0, 0), dens=6, worn=False):
-        u1 = s.w if u1 is None else u1; first = len(s.S.bag.atlas.w); s.bands.append((u0, u1, y + min(q[1] for q in prof), y + max(q[1] for q in prof))); s.S.bag.sweep(("lite_" if worn else "") + s.ch, mat, [s.at(u0, y), s.at(u1, y)], prof, side=s.N, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, caps=True, uv0=s.uvo)
+    def band(s, y, prof, u0=0.0, u1=None, col="#c4bba8", mat="sill", age=.6, mask=(0, 0, 0, 0), dens=6, worn=False, mitre=(False, False)):
+        u1 = s.w if u1 is None else u1; first = len(s.S.bag.atlas.w); s.bands.append((u0, u1, y + min(q[1] for q in prof), y + max(q[1] for q in prof))); s.S.bag.sweep(("lite_" if worn else "") + s.ch, mat, [s.at(u0, y), s.at(u1, y)], prof, side=s.N, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, caps=True, uv0=s.uvo, mitre=mitre)
         if worn: s.worn(y, np.array(prof, float), u0, u1, np.array(hexrgb(col) if isinstance(col, str) else col), mat, age, mask, first)
     def worn(s, y, prof, u0, u1, col, mat, age, mask, chart):
         """The same cornice after a hundred and thirty years, for whoever passes under it: the nose has lost its edge and here and there a bite, rain has left its
@@ -102,7 +102,7 @@ def top(S, ch, poly, y, rng, kind="flat"):
     lit_ = S.plan.name == "colosseo"      # against a night sky an aerial is a broken thread
     for _ in range(rng.integers(2, 6)): q_, a_, k_ = q(.92), rng.uniform(0, 6), rng.uniform(1, 1.6); lit_ or S.parts.place("antenna", K.antenna, q_, a_, k_)
     for _ in range(rng.integers(1, 4)): S.parts.place("dish", K.dish, q(.92) + UP * .3, 2.4)
-    for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, *(lambda p: (p, rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e", .5, p + UP * 2.4))(q(.9)))      # its light is read over it: a chimney is wider than the arm that reads
+    for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, *(lambda p: (p, rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e", .5, UP * 2.4))(q(.9)))      # its light is read over it: a chimney is wider than the arm that reads
 
 def shutters(rng, f): 
     v = [("0", "0"), ("2.95", "2.95"), ("2.7", "3.0"), ("0", "2.9"), ("0.35", "0.2"), ("1.9", "2.6"), ("0.0", "0.35")][rng.choice(7, p=[.36, .22, .12, .07, .11, .06, .06])]; return v[0], v[1]
@@ -149,7 +149,7 @@ def umbertino(S, b):
                 if front and f == 1 and k == di and rng.random() < .75: o.hole(u, yf + .06, ww, 2.95); p, q = shutters(rng, f); o.part(f"wF_{ww}_{p}_{q}", K.window(ww, 2.95, f"shut:{p},{q}"), u, yf + .06, 0, shut); o.part(f"sF_{ww}_{kindw}", K.surround(ww, 2.95, kindw), u, yf + .06, 0, stone); balcony(o, u, yf, 2.6, rng, iron, stone); continue
                 p, q = shutters(rng, f); o.hole(u, yf + .95, ww, hg); o.part(f"w_{ww}_{hg}_{p}_{q}{lod}", K.window(ww, hg, f"shut{lod}:{p},{q}"), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
                 if rng.random() < .19: s = int(rng.integers(1, 5)); night or o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
-                elif rng.random() < .10: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
+                elif rng.random() < .10: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in (-.3, .05, .32)]
         o.skin(y1 - .12, T, "plaster")
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=True); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0), worn=True)
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
@@ -180,7 +180,7 @@ def balcony(o, u, y, w, rng, iron, stone, d=.95):
     for q in (-1, 1): o.part("bracket", K.bracket, u + q * (w / 2 - .35), y - .09, 0, stone)
     r = round(w, 1); o.part(f"rail_{r}", K.rail(r, 1.0, .12), u - w / 2, y + .04, d - .05, iron); r = round(d - .05, 1)
     for q in (-1, 1): S = o.S; S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u + q * (w / 2 - .02), y + .04, d - .05), o.yaw + np.pi / 2, ((d - .05) / r, 1, 1), iron, rng.random())
-    for _ in range(rng.integers(0, 4)): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); o.part("pot", K.pot, x, y + .05, d - .25, scale=rng.uniform(.8, 1.1)); o.S.green(o.at(x, y + .3, d - .25), .35, rng)
+    for _ in range(rng.integers(0, 4)): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); potted.put(o.S, o.at(x, y + .05, d - .28), o.yaw + 5 * x, rng.uniform(.8, 1.1), rng)
 
 def written(S, o, fl, pt, w, us, door):
     """Travertine does not flake, but in this neighbourhood nobody spares it: names on the plinth, on the pilasters, in the strip next to a window. Each one lies on a single plane, or it would float where the stone steps back. Computers only."""

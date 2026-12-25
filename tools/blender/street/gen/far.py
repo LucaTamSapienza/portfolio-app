@@ -3,7 +3,7 @@ import numpy as np
 from shapely.geometry import box as sbox, Polygon, Point
 from shapely.ops import unary_union
 from .mesh import UP, v3, unit, hexrgb
-from . import parts as K, landmarks
+from . import block, parts as K, landmarks
 
 # how the city around looks: distance where it starts, spacing, storeys, how many plots are built, trees per hundred metres
 AROUND = {
@@ -40,6 +40,10 @@ def ground(S, A):
     S.bag.add("far", "land", V, up, up_facing(V[:, [0, 2]], np.array(F)), V[:, [0, 2]], tint)
     return base
 
+SEEN = 78.0      # metres from the road
+def garden(S, cx, cz, U, W, w, d, base, rng):
+    """At its feet: a few trees nobody planted, never against a door."""
+    for _ in range(6): sg = rng.choice([-1, 1]); q = v3(cx, 0, cz) + (U * rng.uniform(-.7, .7) * w + W * sg * (d / 2 + rng.uniform(5, 10)) if rng.random() < .6 else W * rng.uniform(-.7, .7) * d + U * sg * (w / 2 + rng.uniform(5, 10))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.7), rng)
 def city(S, A, base):
     odd = np.random.default_rng(1961); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
     turn = rng.uniform(-.2, .2); cs, sn = np.cos(turn), np.sin(turn); reach = 230; n = 0
@@ -54,7 +58,10 @@ def city(S, A, base):
             w, d = (max(6, round(v * st / 3) * 3) for v in (rng.uniform(.55, .86), rng.uniform(.42, .72)));      # whole windows only
             a = turn + rng.choice([0, np.pi / 2]); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); c = v3(cx, 0, cz); foot = Polygon([(c + U * i * w / 2 + W * j * d / 2)[[0, 2]] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
             if keep.intersects(foot) or (S.only is not None and S.only.distance(foot) > 200): continue
-            h = rng.integers(A["floors"][0], A["floors"][1] + 1) * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
+            fl_ = int(rng.integers(A["floors"][0], A["floors"][1] + 1)); h = fl_ * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
+            if A.get("open"):      # the few that whoever rides past looks at are built, not painted
+                line = np.concatenate([r.at(np.arange(0, r.length, 3.0)) for r in S.plan.roads.values()]); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
+                if gap[i] < SEEN: block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue
             if out < 75:      # a house stands on something: a darker foot, painted when the rest was, and splashed since
                 S.bag.box("farb", "far", v3(cx, y + .5 + .55, cz), U, UP, np.cross(U, UP), (w + .10, 1.9, d + .10), tint=(*np.clip(col * [.60, .60, .62], 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             seed = rng.random(); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)

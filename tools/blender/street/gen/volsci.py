@@ -4,7 +4,7 @@ import numpy as np, shapely
 from shapely.geometry import Point, Polygon, box as sbox
 from shapely import affinity
 from .mesh import UP, v3, unit, hexrgb
-from . import blind, parts as K, skin, letters, campus
+from . import blind, parts as K, potted, skin, letters, campus
 from .audit import reach
 from .parts import X, Y, Z, col
 from .palazzo import Wall, COLORS, STONES, sides, hue, top, balcony
@@ -201,7 +201,7 @@ def palace(S, b):
                 name = f"w_{ww}_{hg}_{st}{lod}"; o.hole(u, yf + .95, ww, hg); o.part(name if not front or b.get("lean") != [f, k] else name + "_out", window(ww, hg, st, far) if not front or b.get("lean") != [f, k] else wide(ww, hg), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
                 if front and b.get("lean") == [f, k]: continue
                 if st in ("open", "ajar") and rng.random() < .30: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
-                elif st not in ("flap", "flap1") and rng.random() < .12: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
+                elif st not in ("flap", "flap1") and rng.random() < .12: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in (-.3, .05, .32)]
         skin.wall(o, y1 - .12, T, "plaster", eaves=True, foot=0)
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=close); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
@@ -312,7 +312,7 @@ def opened(S, o, u, fl, kind, b, rng):
             for sg in (-1, 1): put("cafechair", chair, du + sg * a, .92 + (.06 if k else -.02) * sg, -sg * np.pi / 2 + rng.normal(0, .05), c="#7a3b2c")
         if dry: folk(S, "teller", g(.95 - .64, .90), o.yaw + np.pi / 2); folk(S, "listener", g(.95 + .64, .96), o.yaw - np.pi / 2 + .25)
         put("easel", easel, 2.05, 1.35, -.2)
-        for du, out, sc in ((-1.36, .30, 1.7), (1.62, .28, 1.5)): put("pot", K.pot, du, out, rng.uniform(0, 6), sc); S.green(g(du, out) + UP * (.29 * sc + .22), .42 * sc / 1.6, rng)
+        for du, out, sc in ((-1.36, .30, 1.7), (1.62, .28, 1.5)): potted.put(S, g(du, out), rng.uniform(0, 6), sc, rng, "pot_laurel" if du < 0 else "pot_trailing")
     if kind == "bici":
         put("bike1", campus.bike(1), -1.75, .34, np.pi / 2 + .12, c="#2f5a6b"); put("bike0", campus.bike(0), 1.55, .38, np.pi / 2 - .1, c="#7c2c26"); put("tyre", K.tyre, 1.25, .75); put("tyre", K.tyre, 1.27, .74, dy=.09); put("crate", K.crate, .62, 1.30, .2)
         if dry: put("crate", K.crate, -.35, 1.0, .5); folk(S, "fixer", g(-.35, 1.0), o.yaw + .55)

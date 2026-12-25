@@ -21,7 +21,6 @@ class Scene:
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = s.plan.block; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
-    def green(s, *a): s.G.tuft(*a)
     def top(s, q):
         """Height of whatever is underfoot: the pavement where there is one, the ground elsewhere."""
         return float(s.plan.y(*q)) + (.11 if s.plan.areas["sidewalk"].buffer(.02).contains(Point(*q)) else 0) + .004
