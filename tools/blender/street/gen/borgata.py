@@ -67,7 +67,7 @@ def house(S, b):
             return (leak, float(np.clip(1 - (v - gy) / .9, 0, 1)), float(np.clip(1 - (T - v) / .5, 0, 1)), 0)
         skip = lambda u, v: any(h[0] < u < h[1] and h[2] < v < h[3] for h in holes); c = .022
         rich = front and w > 3
-        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat", "corner", "coat") if b.get("garage") else None)
+        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat", "square") if b.get("garage") else None)
         bag.panel("lite_" + ch if full else ch, "plaster", O, U, UP, [max(c, min(w - c, x)) for x in us_], vs_, skip, (*tint, age), mask, 9 if near else 5, uv0=uvo + i * 7.3, chart=full.chart + LENT if full else None)      # the same wall twice: one that has lived, one that a phone can afford
         n2 = walls[(i + 1) % k][4] if (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) @ (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) < .01 else walls[(i - 1) % k][4]
         C = O + U * (w - c); D = O + U * w - n2 * c * 0 - N * c; e = D - C; L = np.linalg.norm(e); vv = [y0, max(g0, g1) + .9, T]    # rounded corner

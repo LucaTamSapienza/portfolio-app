@@ -6,7 +6,7 @@ import { LeafMaterial, StreetMaterial, isPiece, settle, soft, spot, texel } from
 import { bump, pixels, type Macro } from "./surface.ts";
 import { paling } from "./thin.ts";
 
-const { Fn, If, attribute, cameraPosition, distance, dot, float, fract, int, log2, max, min, mix, normalViewGeometry, normalWorldGeometry, positionWorld, property, round, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, attribute, cameraPosition, distance, dot, float, floor, fract, int, log2, max, min, mix, normalViewGeometry, normalWorldGeometry, positionWorld, property, round, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 export const STICKER = 0, NET = 1;
 
@@ -43,10 +43,13 @@ export function leafGraph(leaves: Texture): () => LeafMaterial {
   // a small picture of a leaf is thinner than the leaf: every step down the ladder gives some of it back, or a hedge would turn to lace as one rides away
   const small = log2(max(pixels(p.mul(vec2(2048, 1024))).x, pixels(p.mul(vec2(2048, 1024))).y).max(1)).min(5), a = t.a.mul(small.mul(0.16).add(1));
   // the scans are redder than a leaf is, and a low sun makes embers of them. Hardly any shine: with one normal for a whole card, against the light all of it would flash at once
-  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), leaf = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(deep.mul(0.68).add(0.32)).mul(mix(vec3(1), vec3(0.25, 0.22, 0.34), mask.w)), tone = mix(leaf, vec3(dot(leaf, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.92, 0.98, 1.12)), mask.w.mul(0.5)); // chlorophyll first, and then what the summer has done to it. After sunset (w) the yellow goes first, and what is left is no brighter than the pavement next to it
+  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), leaf = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(deep.mul(0.68).add(0.32)).mul(mix(vec3(1), vec3(0.25, 0.22, 0.34), mask.w)), 
+    // one plant in three of those nobody waters has gone to straw, and every one of them stands in a shade of its own: at the foot no light comes in
+    cell = floor(p.x.mul(4)).add(floor(p.y.mul(2)).mul(4)) as N, wild = step(3, cell).mul(step(cell, 4)) as N, dry = wild.mul(step(0.66, fract(v.mul(7.13)))) as N, foot = mix(float(1), mask.y.mul(0.62).add(0.38), step(3, cell)) as N, grown = mix(leaf, vec3(1.62, 1.3, 0.8).mul(grey).mul(mask.y.mul(0.45).add(0.55)), dry).mul(foot),
+    tone = mix(grown, vec3(dot(grown, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.92, 0.98, 1.12)), mask.w.mul(0.5)); // chlorophyll first, and then what the summer has done to it. After sunset (w) the yellow goes first, and what is left is no brighter than the pavement next to it
   const nodes = {
     // light that falls on a crown goes in, turns round among the leaves and comes out where it is wanted: on the side in the shade there is more of it than a wall would have
-    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(1.45); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(vec3(1.3, 1.5, 0.45)).mul(deep.mul(deep)),
+    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(mix(float(1.45), float(0.95), wild)); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(mix(vec3(1.3, 1.5, 0.45), vec3(0.72, 0.78, 0.42), wild)).mul(deep.mul(deep)),
     thicknessDistortionNode: float(0.3), thicknessAmbientNode: float(0), thicknessAttenuationNode: float(1), thicknessPowerNode: float(3), thicknessScaleNode: float(0.3),
   };
   return () => { const m = new LeafMaterial(); Object.assign(m, nodes, { side: DoubleSide, shadowSide: DoubleSide, alphaTest: 0.42, specularIntensity: 0.025, vertexColors: false }); return m; };

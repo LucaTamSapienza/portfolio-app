@@ -232,6 +232,36 @@ def rail(w, h, step=.115, top=.03):
         for x in np.arange(step / 2, w, step): p.box((x, h / 2 + .02, 0), (.013, h - .04, .013), rough=.55, grime=GRIME, faces="lrfb")
         p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, grime=GRIME, faces="lrfbu")
     return b
+def flat(p, pts, z, tint, rough=.5):
+    """A cut plate that looks at +z: `pts` turn anticlockwise."""
+    c = np.mean(pts, 0); n = len(pts); p.b.add(p.n, "prop", [v3(*c, z)] + [v3(x, y, z) for x, y in pts], Z, [(0, i + 1, (i + 1) % n + 1) for i in range(n)], (0, 0), tint if len(tint) == 4 else (*tint, .5), (rough, 0, 0, .45))
+def plate(p, pts, z, tint):
+    """Its front, a back of bare steel and an edge as thick as a coin."""
+    flat(p, pts, z, tint); c = np.mean(pts, 0); n = len(pts); p.b.add(p.n, "prop", [v3(*c, z - .004)] + [v3(x, y, z - .004) for x, y in pts], -Z, [(0, (i + 1) % n + 1, i + 1) for i in range(n)], (0, 0), (.30, .31, .32, .5), (.55, .4, 0, .6))
+def ring_(r, n=24, c=(0, 0)): a = np.linspace(0, 2 * np.pi, n, endpoint=False); return [(c[0] + np.cos(t) * r, c[1] + np.sin(t) * r) for t in a]
+def triangle(r, y, soft=.16):
+    """A triangle with its corners cut round, point up."""
+    V = [np.array((np.cos(t), np.sin(t))) * r for t in (np.pi / 2, np.pi / 2 + 2.0944, np.pi / 2 + 4.1888)]; out = []
+    for i in range(3): a, b, c = V[i - 1], V[i], V[(i + 1) % 3]; p0, p1 = b + (a - b) * soft, b + (c - b) * soft; out += [tuple((1 - t) ** 2 * p0 + 2 * t * (1 - t) * b + t * t * p1 + (0, y)) for t in (0, .35, .65, 1)]
+    return out
+STEEL = dict(tint=(.34, .35, .35), own=0, rough=.5, metal=.5, grime=.6)
+def sign_school(p):
+    """Children ahead, and thirty an hour. The sun of ten summers has eaten the red."""
+    p.tube([(0, 0, 0), (0, 3.05, 0)], .03, 8, **STEEL); red, white, black = (.50, .06, .05), (.70, .69, .65), (.05, .05, .05); y = 2.72; plate(p, triangle(.46, y - .06), .040, red); flat(p, triangle(.335, y - .06), .0425, white)
+    for x, k, lean in ((-.055, 1.0, .02), (.07, .82, .03)):      # a big one and a small one, hand in hand, running
+        b = y - .20; g = lambda q: [(x + a * k, b + c * k) for a, c in q]; flat(p, ring_(.026 * k, 10, (x + lean, b + .235 * k)), .0445, black); flat(p, g([(-.035, .09), (.030, .08), (.045, .20), (-.010, .205)]), .0445, black); flat(p, g([(-.03, .095), (-.065, .005), (-.045, .0), (0, .09)]), .0445, black); flat(p, g([(.005, .09), (.045, .0), (.065, .008), (.030, .095)]), .0445, black)
+    flat(p, [(-.04, y - .06), (.05, y - .085), (.05, y - .065), (-.04, y - .04)], .0446, black)
+    c = (0, 1.98); plate(p, ring_(.30, 28, c), .040, red); flat(p, ring_(.225, 28, c), .0425, white)
+    stroke = lambda l, w=.034: [flat(p, [tuple(np.array(a) + m * s_ + c) for a, s_ in ((A, -1), (B, -1), (B, 1), (A, 1))], .0445, black) for A, B in zip(l, l[1:]) for m in [np.array([-(B[1] - A[1]), B[0] - A[0]]) / np.hypot(B[0] - A[0], B[1] - A[1]) * w / 2]]
+    stroke([(-.135, .085), (-.045, .085), (-.045, .0), (-.105, .0)]); stroke([(-.045, .017), (-.045, -.085), (-.135, -.085)]); stroke([(.035, -.102), (.035, .102)]); stroke([(.125, .102), (.125, -.102)]); stroke([(.035, .085), (.125, .085)]); stroke([(.035, -.085), (.125, -.085)])
+    for h in (1.88, 2.08, 2.55, 2.78): p.box((0, h, .012), (.10, .03, .05), **STEEL)
+def bus_stop(p):
+    """A pole, a panel with the lines nobody waits for in vain, a timetable under plastic. No company's name on it."""
+    p.tube([(0, 0, 0), (0, 2.95, 0)], .036, 8, **STEEL); box = lambda x, y, w, h, z, t: flat(p, [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x + w / 2, y + h / 2), (x - w / 2, y + h / 2)], z, t); plate(p, [(-.26, 2.08), (.26, 2.08), (.26, 2.90), (-.26, 2.90)], .045, (.60, .59, .55)); box(0, 2.80, .52, .20, .0475, (.42, .28, .05)); box(0, 2.805, .30, .035, .049, (.06, .06, .06)); box(0, 2.765, .20, .018, .049, (.06, .06, .06))
+    for i in range(3): y = 2.60 - i * .15; box(-.15, y, .13, .09, .049, (.10, .17, .30)); box(.09, y + .018, .26 - .05 * i, .016, .049, (.12, .12, .12)); box(.07, y - .018, .20 + .03 * i, .012, .049, (.25, .25, .24))
+    plate(p, [(-.15, 1.22), (.15, 1.22), (.15, 1.68), (-.15, 1.68)], .045, (.52, .51, .47)); [box(0, 1.63 - k * .032, .24 - .03 * (k % 3), .008, .0475, (.2, .2, .2)) for k in range(12)]
+    for h in (1.3, 1.6, 2.2, 2.75): p.box((0, h, .014), (.11, .03, .055), **STEEL)
+POSTS = {"sign_school": sign_school, "bus_stop": bus_stop}
 def bag(p):
     rng = np.random.default_rng(3); n, m = 9, 6; P, N, F = [], [], []
     for j in range(m):

@@ -266,8 +266,8 @@ class Green:
         """A cushion lies on something, a curtain has a wall a finger behind it or hangs from a ledge."""
         return bool(solid.cast(q + UP * .25, -UP, .45) if kind == "m" else solid.cast(q - UP * .10 * k + n * .2, -n, .27) or solid.cast(q - n * .05 + UP * .1, -UP, .25))
     def hides(s, q, k=1.0):
-        """Would it hang over something that is written on the wall? Whoever paints a word also cuts the ivy."""
-        z = s.S.plan.d["zones"].get("mural") or {}; return abs(q[0] - z.get("x", 1e9)) < 1.2 and q[1] - .5 * k < 5.0 and any(a - .22 * k < q[2] < b + .22 * k for a, b in z.get("words", ()))
+        """Would it hang over the mural? Whoever paints a hundred metres of wall also cuts the ivy, and not only where the words are."""
+        z = s.S.plan.d["zones"].get("mural") or {}; return abs(q[0] - z.get("x", 1e9)) < 1.2 and q[1] - .5 * k < 5.0 and (z.get("from", 1e9) - .3 * k < q[2] < z.get("to", -1e9) + .3 * k)
     def rough(s, q, rng, tall=1.0):
         """One plant of the kind nobody planted."""
         k = rng.choice(["tall", "straw", "bramble", "weed"], p=[.36, .575, .035, .03]); v = int(rng.integers(2)); yaw = rng.uniform(0, 6)

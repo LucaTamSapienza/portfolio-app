@@ -86,7 +86,7 @@ class Scene:
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); s.yard and s.yard.stands and s.yard.check(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
+        s.cables(); s.signs(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); s.yard and s.yard.stands and s.yard.check(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .19, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
@@ -107,6 +107,10 @@ class Scene:
                 t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; k = rng.random() if s.plan.name == "minerva" and not public else 1
                 if k < .46: c = np.array([1, .80, .52] if k < .34 else [.74, .88, 1.0])      # a study with its lamp, a corridor with its tubes
                 s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
+    def signs(s):
+        """The two signs before a school and the pole of the bus, where the plan wants them. They look at who comes: down the road."""
+        for q in s.plan.d["props"]:
+            if q["type"] in K.POSTS: name = q["type"]; s.parts.place(name, K.POSTS[name], v3(q["x"], q["y"] + .1, q["z"]), q["yaw"] + np.pi, 1, "#ffffff", .5)
     def cables(s):
         """Wires between poles, from a pole to the corner of a house, from one front to the one across. Every end is tied to something: `audit.wires` looks."""
         from shapely.geometry import Polygon, LineString

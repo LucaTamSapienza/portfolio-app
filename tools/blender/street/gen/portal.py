@@ -149,7 +149,7 @@ def bank(S, B, reach, prof, ch, rng):
     def hill(d, e):
         """A point of it, `d` metres in and `e` from one side to the other. It climbs behind the wall as a cutting does, goes down again at the sides and at the far end."""
         fade = 1 - np.clip((d - B.length + 4) / 28, 0, 1) ** 2 if d > B.length - 4 else 1; wide = 1 + min(1, max(0, d) / 25) * .35; lat = e * (reach[1] if e < 0 else reach[-1]) * wide; p, _ = B.at(min(d, B.length - .01), lat); f = B.at(B.length - .01)[1]; p = p + np.array([np.sin(f), np.cos(f)]) * max(0, d - B.length + .01); g = float(S.plan.y(*p)) if S.plan_inside(p) else B.y; h = float(prof(np.clip(abs(lat) / wide, 0, 17.99)))
-        up = np.clip((d - .4) / 13, 0, 1); up = R * up * up * (3 - 2 * up) * np.clip((1 - abs(e)) / .42, 0, 1) ** 1.2 * (1 - .55 * np.clip((d - 26) / 40, 0, 1)); top = B.y + h - .12 + up + (np.sin(p[0] * .31 + p[1] * .17) * .35 + np.sin(p[0] * .9 - p[1] * .7) * .12) * min(1, max(0, d) / 6); edge = min(1, (1 - abs(e)) / .12); return v3(p[0], g - .5 + (max(top, g + .1) - g + .5) * fade * edge if abs(e) > .88 or fade < 1 else top, p[1])
+        up = np.clip((d - .4) / 10, 0, 1); up = R * up * up * (3 - 2 * up) * np.clip((1 - abs(e)) / .42, 0, 1) ** 1.2 * (1 - .55 * np.clip((d - 26) / 40, 0, 1)); top = B.y + h - .12 + up + (np.sin(p[0] * .31 + p[1] * .17) * .35 + np.sin(p[0] * .9 - p[1] * .7) * .12) * min(1, max(0, d) / 6); edge = min(1, (1 - abs(e)) / .12); return v3(p[0], g - .5 + (max(top, g + .1) - g + .5) * fade * edge if abs(e) > .88 or fade < 1 else top, p[1])
     P, L = [], []
     for d in D:
         for e in E: P.append(hill(d, e)); L.append((d - D[0], (e + 1) * 17))
@@ -157,8 +157,12 @@ def bank(S, B, reach, prof, ch, rng):
     S.bag.add(ch, "land", P, Nn, F, P[:, [0, 2]], (1.0, .95, .80, .5), (0, 0, 0, 0), L, S.bag.atlas.chart(D[-1] - D[0], 34, 1.5))
     def lie(x, z):      # height of the sheet that is really there, not of the hill it stands for
         T = P[F]; a, b, c = T[:, 0], T[:, 1], T[:, 2]; D_ = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2]); D_ = np.where(np.abs(D_) < 1e-9, 1e-9, D_); u = ((b[:, 2] - c[:, 2]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (z - c[:, 2])) / D_; v = ((c[:, 2] - a[:, 2]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z - c[:, 2])) / D_; m = (u > -1e-6) & (v > -1e-6) & (u + v < 1 + 1e-6); return float((u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1])[m].max()) if m.any() else None
-    for _ in range(230):       # high grass and brambles, thick where the eye finds the edge of the hill against the sky
-        i = min(int(abs(rng.normal(0, .3)) * 12), len(D) - 2); j = rng.integers(1, k - 1); q = P[i * k + j] * (1 - (t := rng.random())) + P[(i + 1) * k + j] * t; S.G.rough(q, rng, 1.25)
+    # high grass and brambles: in families, a big one with its children around it and bare earth between one and the next. One here and one there, all as tall, they are dots on a cloth
+    for _ in range(26):
+        i = min(int(abs(rng.normal(0, .34)) * 12), len(D) - 2); j = rng.integers(1, k - 1); m = P[i * k + j] * (1 - (t := rng.random())) + P[(i + 1) * k + j] * t; r = rng.uniform(.5, 1.9)
+        for n in range(int(rng.integers(3, 15))):
+            q = m + v3(rng.normal(0, r), 0, rng.normal(0, r)) * (n > 0); y = lie(q[0], q[2])
+            if y is not None: S.G.rough(v3(q[0], y - .03, q[2]), rng, rng.uniform(.8, 1.5) * (1.25 if n == 0 else .75))
     f = np.array([np.sin(B.yaw0), np.cos(B.yaw0)]); yaw = float(np.arctan2(-f[0], -f[1])); side = np.array([f[1], -f[0]])
     def stand(d, l, name, build, sc=1, color="#ffffff", turn=0.0, sink=.06):
         q = B.p0 + f * d + side * l; y = lie(*q)

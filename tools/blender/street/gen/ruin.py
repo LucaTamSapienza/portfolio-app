@@ -84,6 +84,7 @@ def tidy(G, X, eye):
     them away and keeps the edges. Away from `eye`, where nobody passes close, the wall is smoothed: its triangles go where they are looked at."""
     from scipy.ndimage import median_filter, gaussian_filter
     G = median_filter(G, 3); k = ease(11, 20, np.abs(X - eye)) if eye is not None else 0 * X; return np.asarray(G + (gaussian_filter(G, 1.1) - G) * k[:, None, None] if eye is not None else G, "f4")
+LAP = .46         # how far the fine wall goes on under the coarse one: a big triangle of that one reaches further in than its middle does
 STRAY = .13      # metres a corner may stand off the wall it was cut from
 def rest(V, W, h):
     """Fewer triangles must not mean longer thorns: a corner that left the wall goes back to it."""
@@ -108,12 +109,13 @@ def skin(S, G, axes, h, fields, ground, frame, keep, chunk, split=None, clip=Non
     soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(.75, .05, ly - gl) * .6, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]
     if fields.get("eye") is not None: alb = alb * (1 + ease(18, 70, np.abs(lx - fields["eye"]))[:, None] * np.array([.38, .0, -.40]))      # the air between is blue: what is far must be browner than brown to arrive brown
     # two materials: bricks, and the rubble they were hiding
-    rough = np.maximum(naked, dirt)[F].mean(1) > .5; ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0; mid = lx[F].mean(1)
+    rough = np.maximum(naked, dirt)[F].mean(1) > .5; t_ = lx[F]; under = None if split is None else (t_.min(1) > split[0][0] - LAP) & (t_.max(1) < split[0][1] + LAP)      # only what lies whole under the fine skin leaves: choosing by its middle, a big triangle took its far corner away with it and one saw the sky through the masonry
+    ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0
     for mat, m in (("roman", ~rough), ("core", rough)):
         mean = np.array(reg["sets"][reg["materials"][mat]["set"]]["mean"])
         for axis in range(3):
             for name, part in ((chunk, None),) if split is None else ((chunk, False), (split[1] + chunk, True)):
-                f = m & (ax == axis); f = F[f if part is None else f & (((mid > split[0][0]) & (mid < split[0][1])) == part)]
+                f = m & (ax == axis); f = F[f if part is None else f & (under == part)]
                 if not len(f): continue
                 ids, inv = np.unique(f, return_inverse=True); q = inv.reshape(-1, 3); uv = {0: np.stack([lw[ids] + 7, ly[ids]], 1), 1: np.stack([lw[ids] + 3, lx[ids]], 1), 2: np.stack([lx[ids], ly[ids]], 1)}[axis]; t = np.clip(alb[ids] * E[ids] / mean, 0, 1) ** (1 / 2.2); S.bag.add(name, mat, P[ids], NN[ids], q, uv, np.concatenate([t, np.full((len(t), 1), .7)], 1), (.25, 0, .15, 0)); tris += len(q)
     _made.append(tris); return E, n, ly, gl
@@ -139,7 +141,7 @@ def close(S, G, axes, h, fields, ground, frame, chunk, span, bays, spring, rng):
     for q, hy in enumerate(np.arange(g + 1.9, Y[-1] - 1, 1.62)):
         for hx in np.arange(span[0] + .4 + .8 * (q % 2), span[1], 1.6): hx += r2.normal(0, .08); hw = r2.uniform(.055, .075); m = np.maximum(np.abs(x - hx) - hw, 0)[:, None] + np.maximum(np.abs(y - hy) - .06, 0)[None]; r2.random() < .86 and np.maximum(cut, np.where((m < .02)[:, :, None] & face[None, None], .24, 0), out=cut)
     g_ = g_ + np.where(soil, .02 * mid, cut) * fade - .012 * fade; g_[:, :, 0] = g_[:, :, -1] = 1; g_[:, -1] = 1; g_ = np.asarray(g_, "f4"); lump = blocks(r2, x, y, w, (.17, .11, .15)); g_ = g_ + np.where(soil, 0, core * .042 * lump * fade); low["core"] = core; hollow = gaussian_filter(g_, 2.6)
-    skin(S, g_, (x, y, w), f, low, np.interp(x, X, ground), frame, CLOSE, "rich_" + chunk, clip=(span[0] - .15, span[1] + .15), hollow=hollow - 0); print(f"  skin beside the road: {_made[-1]}"); return 0
+    skin(S, g_, (x, y, w), f, low, np.interp(x, X, ground), frame, CLOSE, "rich_" + chunk, clip=(span[0] - LAP, span[1] + LAP), hollow=hollow - 0); print(f"  skin beside the road: {_made[-1]}"); return 0
 COURSE, CLOSE = .055, .16      # metres from a course to the next, and how much of that grid is worth its triangles
 def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqueduct", eye=None, span=None):
     """`bays`: (left, right, height of the springing). `fate`: what happened to them, by number. `eye`: where along it somebody rides past."""
@@ -199,15 +201,15 @@ def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqu
 ROUGH = [1.0]      # how long a break is, over what it would be a hundred metres away
 def torn(rng, P, step=.42, deep=.34, share=.75):
     """An outline that weather has worked on: it breaks where the bricks end, up or down a few courses, in or out by a brick or three. Never in waves."""
-    out = []; step *= ROUGH[0]
+    out = []; step *= 1.5 * ROUGH[0]
     for a, b in zip(P[:-1], P[1:]):
         a, b = np.asarray(a, float), np.asarray(b, float); l = np.linalg.norm(b - a)
         if l < .3: out.append(a); continue
         d = (b - a) / l; n = np.array([-d[1], d[0]]); q = 0.0; o = 0.0; out.append(a)
         while q < l:
-            q += rng.uniform(.5, 1.6) * step
+            q += float(np.clip(rng.lognormal(0, .75), .3, 4.5)) * step      # long and short: breaks at an even step make a zip of it
             if q > l - .15: break
-            e = rng.uniform(-deep, deep) if rng.random() < share else 0.0; out += [a + d * q + n * o, a + d * q + n * e]; o = e
+            e = float(np.clip(o * .55 + rng.normal(0, deep * .62), -deep, deep)) if rng.random() < share else 0.0; out += [a + d * q + n * o, a + d * q + n * e]; o = e
     return out + [np.asarray(P[-1], float)]
 def far_leg(S, i, a, b, top, bays, spring, floor, fate, rng, chunk="aqueduct", face=1, z_=1.0):
     """The same ruin for whoever sees it over the fields. A field of distances on a coarse grid makes clay of it: here its front is drawn, with every break
@@ -299,7 +301,7 @@ def aqueduct(S, w, base):
     from .green import hanging, bush
     pts = np.array(w["pts"], float); own = w["cross"]["leg"] - 1; c = np.array(w["cross"]["at"], float); half = w["cross"]["span"] / 2; top = w["top"]; total = 0
     for i, (a, b) in enumerate(zip(pts, pts[1:])):
-        if i == own and "SKETCH" in os.environ: continue      # a minute less, for whoever is working on something else
+        if (i == own) == (os.environ.get("SKETCH") == "1") and os.environ.get("SKETCH"): continue      # 1: a minute less, for whoever is working on something else. road: only the leg over the road
         rng = np.random.default_rng(520 + i); L = float(np.linalg.norm(b - a)); U = (b - a) / L; near = i == own; floor = (lambda u: float(S.plan.y(*(a + U * u)))) if near else (lambda u: ground_y(S, *(a + U * u), base)); spring = top - CROWN - SPAN / 2; fate = dict(FATE[i % len(FATE)])
         if near:
             m = float((c - a) @ U); bays = [(m - half, m + half, top - 5.6 - half)]; x = m + half
