@@ -47,7 +47,7 @@ class Pack {
   }
   private note(path: string) { if (!this.asked.some((a) => a.path === path)) this.asked.push({ path, riding: this.riding }); }
   /** For a picture that the page fetches by itself, in an <img>. */
-  picture(path: string) { this.note(path); return this.url(path); }
+  picture(path: string) { this.note(path); const p = this.parcel(path, this.riding); return BASE + (p ? p[0] : path); }
   /** The contents of a file, ready to be read. */
   get(path: string, final = true): Promise<ArrayBuffer> {
     this.note(path);

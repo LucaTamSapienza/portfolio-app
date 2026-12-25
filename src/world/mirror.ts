@@ -3,7 +3,7 @@
 import { LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGPUCoordinateSystem, type RenderTarget } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Stage } from "../core/stage.ts";
-import { BIG, MIRRORED, MOVING } from "./sun.ts";
+import { DRY, MIRRORED, MOVING } from "./sun.ts";
 
 const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3 } = TSL as any;
 type N = any;
@@ -15,7 +15,7 @@ export class Mirror {
   /** Height of the water. */
   y = 0; private level = uniform(0);
   private cam = new PerspectiveCamera(); private map: N; private size = new Vector2(); private plane = new Plane(); private clip = new Vector4(); private q = new Vector4(); private at = new Vector3(); private up = new Vector3(0, 1, 0); private to = new Vector3(); private rot = new Matrix4();
-  constructor(readonly stage: Stage, public scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(stage.tier.lod === 1 ? BIG : MIRRORED); if (stage.tier.lod === 1) this.cam.layers.enable(MOVING); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.textures[0]); }
+  constructor(readonly stage: Stage, public scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(stage.tier.lod === 1 ? DRY : MIRRORED); if (stage.tier.lod === 1) this.cam.layers.enable(MOVING); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.textures[0]); }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {

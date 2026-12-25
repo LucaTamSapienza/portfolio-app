@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import sharp from "sharp";
 import { close, lean, needed, only, open, pick, squeeze, street, strip } from "./glb.mjs";
 import { mini, shrink, softer } from "./ktx.mjs";
-import { AIR, BODIES, LONE, PICTURES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
+import { AIR, BODIES, FUR, LONE, PICTURES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
 
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("="))), from = opt.from ?? ".lavoro/assets", to = opt.to ?? "public/assets", LIMIT = 25e6;
 const asked = JSON.parse(readFileSync(opt.asked ?? new URL("./asked.json", import.meta.url), "utf8")), sha = (b) => createHash("sha256").update(b).digest("hex");
@@ -45,8 +45,8 @@ async function table(path, src, t) {
   await versions(path, { full: { b: full, pack: true, row: t.row }, light: { b: columns(), pack: true, row: t.row } }, ["full", "full", "light", "light"]);
 }
 async function picture(path, src) {
-  if (!PICTURES.test(path)) return single(path, src, false); const { width } = await sharp(src).metadata(), at = async (k) => { const b = await kept(`webp${k}`, src, () => sharp(src).resize({ width: Math.max(128, width / k), withoutEnlargement: true }).webp({ quality: 84, smartSubsample: true }).toBuffer()); return { b: b.length < src.length ? b : src }; }, lone = LONE.test(path);
-  await versions(path, { full: { b: src }, half: await at(2), quarter: await at(4) }, [lone ? "full" : "half", "full", lone ? "half" : "quarter", "half"]);
+  if (!PICTURES.test(path)) return single(path, src, false); const { width } = await sharp(src).metadata(), at = async (k) => { const b = await kept(`webp${k}`, src, () => sharp(src).resize({ width: Math.max(128, width / k), withoutEnlargement: true }).webp({ quality: 84, smartSubsample: true }).toBuffer()); return { b: b.length < src.length ? b : src }; }, lone = LONE.test(path); // a tile of cloth is two centimetres wide: from the saddle it is ten pixels
+  await versions(path, { full: { b: src }, half: await at(2), quarter: await at(4) }, [lone || FUR.test(path) ? "quarter" : "half", "full", "quarter", "half"]);
 }
 async function model(path, src) {
   if (STREET.on.test(path)) return versions(path, { full: { b: await kept("street1", src, () => street(src)), pack: true }, light: { b: await kept(`street1${STREET.drop}`, src, () => street(src, STREET.drop)), pack: true } }, ["full", "full", "light", "light"]);

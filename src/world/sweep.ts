@@ -8,7 +8,7 @@ const SPECK = 0.0075;
 /** Metres from which a block may be wrong by so many centimetres: less than a pixel. */
 const FAR = [[0, 0.004], [5, 0.006], [9, 0.011], [16, 0.02], [30, 0.036], [70, 0.085]] as const;
 /** `lists`: its triangles as they are, and the shorter lists for far away once they are ready. */
-interface Block { o: Mesh; ball: Sphere; lists: Uint32Array[]; at: number; n: number; /** Cut out of something larger: its edges must stay where they are. */ cut: boolean }
+interface Block { o: Mesh; ball: Sphere; lists: Uint32Array[]; at: number; n: number; /** Cut out of something larger: seen from close, its edges must stay where they are. */ cut: boolean }
 /** Side of the squares, in metres. */
 const CELL = 14;
 interface Heap { blocks: Block[]; now: BufferAttribute; shape: BufferGeometry; mesh: Mesh; /** What is in the list now: from which list of the block, and how much of it. */ in: Map<Block, { k: number; n: number }>; age: number }
@@ -27,7 +27,7 @@ export class Sweep {
     for (let job = this.todo.shift(); job && !this.over; job = this.todo.shift()) {
       await new Promise((r) => setTimeout(r, 40)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 5), idx = b.lists[0].map((i) => i - b.at);
       for (let i = 0; i < n; i++) { const v = b.at + i; more[i * 5] = a.normal.getX(v); more[i * 5 + 1] = a.normal.getY(v); more[i * 5 + 2] = a.normal.getZ(v); more[i * 5 + 3] = a.spot ? a.spot.getX(v) : 0; more[i * 5 + 4] = a.spot && a.spot.getY(v) >= 0 ? a.spot.getY(v) : 0; }
-      const lists: Uint32Array[] = []; for (let k = 0; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); const was = lists[k - 1] ?? b.lists[0]; lists[k] = out.length < was.length * 0.85 ? out.map((i) => i + b.at) : was; }
+      const lists: Uint32Array[] = []; for (let k = 0; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut && !k ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); const was = lists[k - 1] ?? b.lists[0]; lists[k] = out.length < was.length * 0.85 ? out.map((i) => i + b.at) : was; }
       b.lists = lists;
     }
   }
