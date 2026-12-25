@@ -10,3 +10,7 @@ let adds = false;
 export const addUp = (yes: boolean) => { adds = yes; };
 /** One throw of the dice for the whole frame, from 0 to 1, where frames add up. Always 0 where each stands alone. */
 export const throwOf = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => (adds ? (f.frameId * 0.6180339887) % 1 : 0));
+/** The same for dice that are different in every pixel. Those never advance by equal steps: whatever slid across the picture at that very pace got the same number
+ *  frame after frame, and its grain stood still on it like the teeth of a comb. The squares of the frames keep time with nothing. */
+const chance = (by: number) => (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => (adds ? ((f.frameId % 8192) ** 2 * by) % 1 : 0));
+export const luck = chance(0.6180339887), fate = chance(0.7548776662);

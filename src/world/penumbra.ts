@@ -2,6 +2,7 @@
 // looks at what stands between the floor and the sun, then as much blur as that distance deserves.
 import { Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
+import { luck } from "../core/grain.ts";
 
 const { Fn, dFdx, dFdy, float, interleavedGradientNoise, ivec2, max, normalWorldGeometry, positionWorld, reference, renderGroup, screenCoordinate, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
 type N = any;
@@ -26,7 +27,7 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   // the floor itself gets nearer and farther from the sun as the looks move away: a low sun would find it in its own shadow
   const slope = vec2(n.dot(o.right), n.dot(o.up)).div(steep).clamp(-14, 14).div(o.deep).toVar(), at = (d: N) => shadowCoord.xy.add(vec2(d.x, d.y.negate()).div(o.span)), here = (d: N) => shadowCoord.z.add(d.dot(slope));
   // another turn of the dice in every frame: the eye adds them up
-  const turn = still ? float(0.7) : interleavedGradientNoise(screenCoordinate.xy.add((uniform(0) as N).onFrameUpdate((f: any) => (f.frameId % 32) * 5.588238))).mul(Math.PI * 2).toVar(), sum = float(0).toVar(), hits = float(0).toVar(), lit = float(1).toVar();
+  const turn = still ? float(0.7) : interleavedGradientNoise(screenCoordinate.xy).add(luck).fract().mul(Math.PI * 2).toVar(), sum = float(0).toVar(), hits = float(0).toVar(), lit = float(1).toVar();
   for (let i = 0; i < looks; i++) {
     const d = vogelDiskSample(i, looks, turn).mul(widest).toVar(), least = widest * 0.8 + 0.03;
     if (blind) { sum.addAssign(float(1).sub(texture(depthTexture, at(d)).compare(here(d).sub(float(RUNGS[i] + least).div(o.deep)))).mul(RUNGS[i] - (RUNGS[i - 1] ?? 0))); continue; }
@@ -36,8 +37,8 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   const r = max(sum.div(hits.max(1)).mul(o.disc).mul(0.5).min(widest), still ? texel.max(foot(o)) : texel.mul(o.least)).toVar(), back = r.mul(1.1).add(0.012).div(o.deep), all = float(0).toVar();
   for (let i = 0; i < taps; i++) { const d = vogelDiskSample(i, taps, turn.add(1.7)).mul(r).toVar(); all.addAssign(texture(depthTexture, at(d)).compare(here(d).sub(back))); }
   lit.assign(all.div(taps)); if (still || blind) return lit;
-  // four neighbours threw their dice apart: each takes the average of all four, and there is half the grain for nothing
-  const odd = screenCoordinate.xy.mod(2).floor().toVar(); lit.addAssign(dFdx(lit).mul(float(0.5).sub(odd.x))); lit.addAssign(dFdy(lit).mul(odd.y.sub(0.5))); 
+  // Averaging every two by two pixels would cut the grain in half for nothing, and it did: but those blocks never move, and whoever rides along with the
+  // camera was drawn on graph paper. These dice are thrown so that any three by three pixels agree, which is just what the memory of the picture looks at.
   // where a road turns its back to a low sun it goes dark before the points of the map can be counted on it
   return lit.clamp(0, 1).mul(smoothstep(0.012, 0.06, n.dot(o.sun)));
 }) as N;

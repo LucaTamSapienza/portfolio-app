@@ -3,6 +3,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshSSSNodeMaterial, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, type Material, type Matrix4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Assets } from "../core/assets.ts";
+import { fate, luck } from "../core/grain.ts";
 import { pack } from "../core/pack.ts";
 import type { Prop } from "./layout.ts";
 import type { FarPine, Probes } from "./level.ts";
@@ -110,7 +111,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     const sn = sin(place.w), cs = cos(place.w), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn))), n = spin(normalLocal).toVar(), q = spin(positionLocal).mul(info.x).add(place.xyz).toVar();
     normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(q.add(push(q, before))); return q.add(push(q, now));
   });
-  const frameNo = uniform(0); frameNo.onFrameUpdate((f: any) => (grain ? f.frameId % 64 : 0)); const noise = interleavedGradientNoise(screenCoordinate.xy.add(frameNo.mul(5.588238))) as N;
+  const noise = interleavedGradientNoise(screenCoordinate.xy).add(luck).fract() as N;
   const keep = () => { const n = noise, k = own.y; return k.greaterThanEqual(0).select(n.lessThan(k), n.greaterThanEqual(k.negate())); };
 
   /** Soft light: the probes near the ground, the open sky above the roofs. */
@@ -133,7 +134,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     // no two trees are the same green, no two tufts either; what is deep inside is older and darker
     const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade).mul(uniform(night ? new Vector3(0.94, 0.78, 0.84) : new Vector3(1, 1, 1))), // under sodium lamps green is the first colour to go
       // needles are thinner than a pixel: let through as much light as they really do, every tuft with its own grain
-      dust = interleavedGradientNoise(screenCoordinate.yx.add(frameNo.mul(3.137)).add(17)).add(tint.z.mul(7.31)).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0));
+      dust = interleavedGradientNoise(screenCoordinate.yx.add(17)).add(tint.z.mul(7.31)).add(fate).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0));
     // far away a tree is four pictures round a pole: only the one that faces the eye is there, two of them for a moment while they change. A picture on its own only hides when it is a line
     const eye = positionView.normalize(), tilt = eye.dot(cameraViewMatrix.transformDirection(vec3(0, 1, 0))), facing = face.dot(eye).abs(), edge = mix(float(1), mix(smoothstep(0.12, 0.4, facing), smoothstep(0.866, 0.913, facing.div(max(tilt.mul(tilt).oneMinus(), 0.05).sqrt())), step(0.5, tint.w)), whole);
     m.colorNode = vec4(mix(col, barkCol, wood), mix(a.mul(step(noise.add(0.618).fract(), edge)), 1, wood)); m.alphaTest = 0.5; m.side = DoubleSide; m.shadowSide = DoubleSide; m.roughnessNode = mix(float(0.62), Bn.z, wood); m.specularIntensityNode = mix(float(0.4), 1, wood);

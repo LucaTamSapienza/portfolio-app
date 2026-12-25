@@ -1,5 +1,5 @@
 // The ride: one loop that joins hands, wheels, places and the little scenes.
-import { Color, Vector3, type Vector4 } from "three/webgpu";
+import { Color, Quaternion, Vector3, type Vector4 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
 import { Director } from "./actors/director.ts";
 import { enrol, enrolLater } from "./actors/cast.ts";
@@ -166,7 +166,11 @@ export class Game {
   /** One frame of a film: whatever moves inside the shaders keeps the time of the film, not the time of the wall. */
   tick(dt: number) { this.stage.beat(dt); this.input.update(); this.step(dt); this.shutter(dt); this.reflect(); this.stage.render(); }
   /** Open for a hundred-and-twentieth of a second, however long a frame lasts. */
-  private shutter(dt: number) { this.stage.look.shutter.value = clamp(1 / 120 / dt, 0.15, 0.9); }
+  private shutter(dt: number) {
+    // between the last frame of a take and the first of the next the shutter is closed: a cut is not a very fast pan
+    const c = this.rig.camera, cut = c.position.distanceTo(this.stood) > Math.max(1.5, 45 * dt) || c.quaternion.angleTo(this.faced) > 0.3 + 6 * dt; this.stood.copy(c.position); this.faced.copy(c.quaternion); this.stage.look.shutter.value = cut ? 0 : clamp(1 / 120 / dt, 0.15, 0.9);
+  }
+  private stood = new Vector3(); private faced = new Quaternion();
   /** The surroundings, as paint and puddles see them. */
   private reflect(all = false) { this.air.shine(true); this.shown(all); this.air.shine(false); }
   private shown(all: boolean) {

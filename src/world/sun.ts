@@ -20,6 +20,8 @@ const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
 const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (/^trees/.test(c.name)) c.layers.enable(CROWNS); if (!wet(c) && !speck(c)) c.layers.enable(MIRRORED); if (layer === STATIC && !trinket(c)) { c.layers.enable(BIG); if (!wet(c)) c.layers.enable(DRY); } });
 export const asStatic = (o: Object3D) => join(o, STATIC);
 export const asMoving = (o: Object3D) => join(o, MOVING);
+/** So far away that nobody can tell it is there: it leaves every picture and keeps the shadow that was drawn for it. */
+export const away = (o: Object3D, far: boolean) => o.traverse((c) => { const d = c.userData; if (far) { d.near ??= c.layers.mask; c.layers.mask &= 1 << STATIC; } else if (d.near !== undefined) { c.layers.mask = d.near; delete d.near; } });
 
 /** 0 to 1: how much of the sun this point sees. Written while the light of the sun is worked out, for whoever comes after. */
 export const sunlit = property("float", "SunLit");

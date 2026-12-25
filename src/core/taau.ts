@@ -298,7 +298,7 @@ class TAAUNode extends Node {
 			const moment1 = vec4( 0 ).toVar();
 			const moment2 = vec4( 0 ).toVar();
 			const squeeze = ( c ) => c.div( c.r.max( c.g ).max( c.b ).add( 1 ) );
-			const plain = vec4( 0 ).toVar(), around = vec3( 0 ).toVar();
+			const plain = vec4( 0 ).toVar();
 			// Ours: the brightest of the nine and the one after it, with what the first was worth in the sums.
 			const top = float( - 1 ).toVar(), next = float( 0 ).toVar(), crumb = vec4( 0 ).toVar(), worth = vec2( 0 ).toVar();
 
@@ -349,7 +349,6 @@ class TAAUNode extends Node {
 				plain.addAssign( vec4( c.rgb, 1 ).mul( p ) );
 				const l = luminance( c.rgb ).toConst(), first = l.greaterThan( top ).toConst();
 				next.assign( first.select( top, l.max( next ) ).max( 0 ) ); crumb.assign( first.select( c, crumb ) ); worth.assign( first.select( vec2( w, p ), worth ) ); top.assign( first.select( l, top ) );
-				around.addAssign( squeeze( c.rgb ) );
 				moment2.addAssign( c.pow2() );
 
 			}
@@ -388,6 +387,7 @@ class TAAUNode extends Node {
 			const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).toConst(), w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst(), w12 = w1.add( w2 ).toConst();
 			const p0 = corner.sub( 1 ).div( historySize ).toConst(), p3 = corner.add( 2 ).div( historySize ).toConst(), p12 = corner.add( w2.div( w12 ) ).div( historySize ).toConst();
 			const remembered = vec3( 0 ).toVar(), before = vec3( 0 ).toVar(), all = float( 0 ).toVar(), least = vec3( 1 ).toVar(), most = vec3( 0 ).toVar();
+			const moving = uvNode.sub( historyUV ).mul( inputSizeF ).length().smoothstep( 0.05, 0.5 ).toConst();
 
 			for ( const [ x, y, wx, wy ] of [ [ 0, 0, w1.x, w1.y ], [ 1, 0, w2.x, w1.y ], [ 0, 1, w1.x, w2.y ], [ 1, 1, w2.x, w2.y ] ] ) {
 
@@ -430,7 +430,6 @@ class TAAUNode extends Node {
 			// Ours: a lamp that has moved on leaves a bright memory over dark trees, and trees have detail enough to be "locked", so the
 			// memory stayed for a second as a squiggle of light. While the picture moves, what is remembered may outshine what is seen
 			// around it only a little.
-			const moving = uvNode.sub( historyUV ).mul( inputSizeF ).length().smoothstep( 0.05, 0.5 );
 			const brightest = luminance( sampleMax.rgb ).mul( 2 ).add( 0.004 ).toConst(), darkest = luminance( sampleMin.rgb ).mul( 0.5 ).toConst(), old = luminance( historyColor.rgb ).toConst();
 			const strange = old.smoothstep( brightest, brightest.mul( 2 ) ).max( old.smoothstep( darkest.mul( 0.5 ), darkest.add( 1e-6 ) ).oneMinus() );
 			const lock = canLock.select( thinFeature, float( 0 ) ).mul( moving.mul( strange ).oneMinus() );
@@ -438,8 +437,10 @@ class TAAUNode extends Node {
 
 			// Ours: a road slides under the shadow of whoever rides on it. Its memory is right in place and wrong in light, and at the edge
 			// it was believed for a frame or two: steps, and crumbs of shadow left behind. If a whole patch of an unbroken surface was
-			// twice as bright or as dark a moment ago, only the present counts, drawn as smoothly as one frame can.
-			const turned = luminance( before ).div( 8 ).add( 1e-4 ).div( luminance( around ).div( N ).add( 1e-4 ) ).log2().abs().smoothstep( 0.4, 0.85 )
+			// brighter a moment ago than the brightest thing in it now, or darker than the darkest, only the present counts, drawn as smoothly
+			// as one frame can. The soft edge of a far shadow is all grain in a single frame, but the truth lies between its grains.
+			const then = luminance( before ).div( 8 ).add( 1e-4 ).toConst();
+			const turned = then.div( luminance( squeeze( sampleMax.rgb ) ).add( 1e-4 ) ).max( luminance( squeeze( sampleMin.rgb ) ).add( 1e-4 ).div( then ) ).log2().smoothstep( 0.05, 0.4 )
 				.mul( moving ).mul( isEdge.select( 0, 1 ) ).toConst();
 
 			// Scale coverage by the pixel area ratio and reject nonpositive sums.
@@ -506,6 +507,17 @@ class TAAUNode extends Node {
 export default TAAUNode;
 
 const _haltonOffsets = /*@__PURE__*/ haltonSequence( 2, 3, 32 );
+
+/** Ours: a thing that a frame ago was further away than anything can travel has not travelled, it was put there: the close model of a car that is used again for the
+ *  next car, a man who starts his walk over. To the shutter it was a smear across the street, one frame long. */
+const follow = velocity.update;
+velocity.update = function ( frame ) {
+
+	follow.call( this, frame );
+	const was = this.previousModelWorldMatrix.value.elements, is = frame.object.matrixWorld.elements;
+	if ( Math.hypot( was[ 12 ] - is[ 12 ], was[ 13 ] - is[ 13 ], was[ 14 ] - is[ 14 ] ) > 2 ) this.previousModelWorldMatrix.value.copy( frame.object.matrixWorld );
+
+};
 
 /** What a surface leaves for the next frame: how it moved on the screen, and how far from the eye it was before. */
 export const motion = vec4( velocity, velocity.previousCameraViewMatrix.mul( velocity.previousModelWorldMatrix ).mul( positionPrevious ).z, 1 );

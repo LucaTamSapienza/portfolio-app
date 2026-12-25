@@ -25,10 +25,11 @@ const WEAVES: Record<string, Weave> = {
   strap: { cloth: "webbing", size: 0.02, relief: 0.8, thread: 0.4 },
   strap_pad: { cloth: "ballistic", size: 0.024, relief: 0.7, thread: 0.4 },
   sneaker: { cloth: "leather", size: 0.23, relief: 0.35, thread: 0.12 },
+  tan: { cloth: "leather", size: 0.06, relief: 0.6, thread: 0.3 },
 };
 
 /** Finishes one material. The names come from the model: walk versions of a cloth only differ in their baked folds. */
-export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
+export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color: Color }) => {
   const kind = name.replace(/_(walk|ride|sit)$/, ""), w = WEAVES[kind];
   if (w && f) { l.weave = f[w.cloth]; l.weaves = METRES / w.size; l.relief = w.relief; l.thread = w.thread; if (w.fuzz) l.fuzz = new Color(w.fuzz).multiplyScalar(0.6); }
   // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
@@ -37,6 +38,7 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
   if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
   // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
   if (kind === "knit") l.specular = 0.32; if (kind === "denim") l.specular = 0.3; if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
+  if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
@@ -54,6 +56,11 @@ export function wool(o: Object3D) {
     const m = c as Mesh, was = m.material as Material; if (!m.isMesh || !/^denim/.test(was.name)) return; m.geometry.computeBoundingBox(); if (m.geometry.boundingBox!.max.y < 1.3) return;
     let own = made.get(was); if (!own) { own = was.clone(); own.name = was.name.replace("denim", "knit"); made.set(was, own); } m.material = own;
   });
+}
+
+/** The straps of the helmet share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
+export function leather(o: Object3D) {
+  o.getObjectByName("helmet")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && was.name === "strap") { m.material = was.clone(); (m.material as Material).name = "tan"; } });
 }
 
 /** Two wide legs side by side in the same light are a skirt: where one looks at the other, and at the hem of the shirt, it is dark. */

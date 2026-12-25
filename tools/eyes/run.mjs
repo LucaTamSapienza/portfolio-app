@@ -32,7 +32,7 @@ const open = async (p) => { const t0 = Date.now(); await page.goto(at(p), { wait
   // who rides gets to a point when the rest of the place has long arrived: a picture that jumps there has to wait for it, or it shows cars that nobody ever sees
   if (cmd !== "ride") await page.waitForFunction(() => window.roma.pack.quiet, null, { timeout: 25000, polling: 100 }).catch(() => problems.push("eyes: the place never finished arriving")); await page.waitForTimeout(150); return ms; };
 const state = () => page.evaluate(() => window.roma.state);
-const shot = async (n) => { const f = `${out}/${name}${n}${phone ? "-phone" : ""}.jpg`; await page.screenshot({ path: f, type: "jpeg", quality: 88, scale: phone || opt.dense ? "device" : "css" }); return f; };
+const shot = async (n) => { const f = `${out}/${name}${n}${phone ? "-phone" : ""}.jpg`; await page.screenshot({ path: f, type: "jpeg", quality: 95, scale: phone || opt.dense ? "device" : "css" }); return f; };
 const stats = (ms) => { const a = [...ms].sort((x, y) => x - y), q = (k) => +(a[Math.floor(a.length * k)] ?? 0).toFixed(1); return { frames: a.length, fps: +(1000 / (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length))).toFixed(1), p50: q(0.5), p95: q(0.95), p99: q(0.99) }; };
 const report = (o) => console.log(JSON.stringify(o));
 
@@ -59,7 +59,7 @@ try {
     const { SCENES } = await import("./scenes.mjs"); let here = null;
     for (const s of SCENES.filter((s) => !rest.length || rest.some((r) => s.name.startsWith(r)))) {
       if (here !== s.place || s.fresh) { await open(s.place); here = s.place; await page.evaluate(() => { window.roma.manual = true; }); }
-      const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma,sim=(t)=>g.simulate(t),key=(k)=>g.input.emit(k);${js}})()`), s.js); await page.evaluate(async () => { for (let i = 0; i < 14; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(250);
+      const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma,sim=(t)=>g.simulate(t),key=(k)=>g.input.emit(k);${js}})()`), s.js); await page.evaluate(async () => { for (let i = 0; i < 14; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(650); /* words fade out in real time */
       const st = await state(); report({ file: await shot(s.name), ...(r === undefined ? {} : { result: r }), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), scene: st.scene, near: st.near, light: st.light, calls: st.calls, tris: st.tris });
     }
   } else if (cmd === "stills") {
