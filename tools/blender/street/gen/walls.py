@@ -80,7 +80,7 @@ def garden(S, w, seed):
 
 # what the sun leaves of a poster is grey paper with a memory of colour (sRGB)
 PAPER = [(.74, .72, .66), (.70, .69, .66), (.76, .70, .55), (.66, .52, .46), (.56, .62, .66), (.78, .77, .73), (.62, .66, .60), (.50, .50, .50)]
-def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo):
+def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo, only=None):
     """What forty years leave on a wall nobody looks after: names over names from the pavement to the reach of an arm, posters torn off posters, a hole filled
     with another plaster, the pipe of a drain. Drawn on the light of the wall behind (`chart`), and only on a computer."""
     import shapely
@@ -98,8 +98,9 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo):
         for _ in range(n): q = rng.uniform(.55, 1.45); x = float(np.clip(u + rng.normal(0, .45), q / 2 + .05, l - q / 2 - .05)); q < l - .15 and S.decal(int(rng.choice([8, 9, 10, 11, 8])), at(x, ground(x) + float(np.clip(rng.normal(1.05, .36), q * .4 + .05, 1.9)), .007 + .001 * rng.random()), U if not flip else -U, UP, q, q * .8)
         S.desk = ""
     u, what = rng.uniform(.8, l - .8), rng.random()
+    if only: u, what = (only[0] + only[1]) / 2, 0      # between two windows there is room for posters and nothing else
     if what < .42:      # posters. Somebody tears them, somebody glues others on what is left
-        W, H = .70, 1.00; n = int(rng.integers(2, 5)); x = u - (n - 1) * W / 2
+        W, H = .70, 1.00; n = int(rng.integers(2, 5)) if not only else max(1, min(3, int((only[1] - only[0]) / W))); x = u - (n - 1) * W / 2
         sheet(shapely.unary_union([rotate(sbox(x + k * W - W * .56, ground(u) + .62, x + k * W + W * .56, ground(u) + .72 + H * rng.uniform(.9, 1.15)), rng.normal(0, 2)) for k in range(n)]), mat, tint * .92, .0025, age=.3)      # the glue has kept the dirt
         for layer in range(4):
             for k in range(n):
@@ -116,6 +117,7 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo):
     elif what < .68:      # somebody filled a hole and never came back to paint it: the marks of the trowel are straight, more or less
         cx, cy = u, ground(u) + rng.uniform(.7, 1.6); hw, hh = rng.uniform(.4, .95), rng.uniform(.3, .75); P = [np.array([cx, cy]) + [np.sign(np.cos(a)) * hw * abs(np.cos(a)) ** .45, np.sign(np.sin(a)) * hh * abs(np.sin(a)) ** .45] * rng.uniform(.88, 1.08, 2) for a in np.linspace(0, 2 * np.pi, 15)[:-1]]; g = Polygon(P).buffer(0); c = np.array(tint[:3]) * .45 + np.array((.66, .64, .60)) * .55; sheet(g, "cement", c * .93, .0035, age=.6); sheet(g.buffer(-.05), "cement", c * rng.uniform(1.0, 1.08), .0045, age=.6); crowd(u, int(rng.integers(1, 4)))
     else: crowd(u, int(rng.integers(3, 6)))
+    if only: return
     if rng.random() < .10:      # a drain of the garden behind, that comes over the wall and goes into the pavement
         x = float(np.clip(u + 1.1, .25, l - .25)); g = ground(x); T = dict(tint=hexrgb("#453f37"), mask=(.85, 0, 0, .8)); bag.tube(ch, "prop", [at(x, g - .1, .07), at(x, top - .30, .07), at(x, top - .20, .045), at(x, top - .17, -.05)], .042, 7, **T); [bag.tube(ch, "prop", [at(x, g + q, .07), at(x, g + q + .05, .07)], .052, 7, **T) for q in (.5, 1.5, top - g - .5)]
     if rng.random() < .55: S.desk = ""; sheet(lost(u - 1.0 if u > l / 2 else u + 1.0, ground(u) - .02, rng.uniform(.8, 1.8), rng.uniform(.25, .6), rng, 8), "cement", (np.array(tint[:3]) * .5 + np.array((.56, .53, .48)) * .5) * rng.uniform(.9, 1.05), .0035, age=.7)      # and at the foot it falls by itself

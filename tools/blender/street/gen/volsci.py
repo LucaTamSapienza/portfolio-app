@@ -203,7 +203,7 @@ def palace(S, b):
                 if st in ("open", "ajar") and rng.random() < .30: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
                 elif st not in ("flap", "flap1") and rng.random() < .12: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
         skin.wall(o, y1 - .12, T, "plaster", eaves=True, foot=0)
-        o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=True); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0), worn=True)
+        o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=close); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
         mo = max(3, round(w / .62)); [o.part("modillion", K.modillion, (k + .5) * w / mo, T - .16, 0, stone) for k in range(mo)]
@@ -283,6 +283,12 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
             if h_[2] < fl + .1 and h_[1] - h_[0] > 2.2 and not any(b_ in HERO for b_ in (b.get("bays") or ()) if front):
                 for _ in range(int(many.integers(1, 4))): q = many.uniform(.7, 1.6); S.decal(int(many.choice([8, 9, 10, 11])), o.at((h_[0] + h_[1]) / 2 + many.uniform(-.45, .45), fl + many.uniform(.6, 1.7), -.232), o.U, UP, q, q * .8)
     S.desk = ""
+    if seen or front:      # posters between one window and the next, above the plinth, where the hand of whoever glues them arrives
+        from .walls import story
+        x, room = .55, []
+        for a_, b_ in sorted((h_[0] - .32, h_[1] + .32) for h_ in o.holes if h_[2] < pl + 1.3 and h_[3] > pl + .1) + [(w - .55, w)]: a_ - x > .85 and room.append((x, a_)); x = max(x, b_)
+        for a_, b_ in room:
+            if many.random() < .62 and not any(q[0] < b_ and q[1] > a_ for q in o.pipes): story(S, ("rich_" if ch[:5] != "rich_" else "") + ch, o.O + o.U * 0, o.U, o.N, w, lambda u: pl - .52, B.y0, pl + 1.9, B.chart, np.array(base), "plaster", o.uvo, only=(a_, b_))
     calls = [u for u in np.arange(.7, w - .6, .45) if clear(u, .35, fl + .9, .9)]; rng.shuffle(calls)
     for u0 in calls[:2 if front else 1] if seen or front else ():
         for _ in range(int(rng.integers(3, 6))):
