@@ -8,7 +8,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { statSync } from "node:fs";
 
 /** Where it lies: a point inside the neck and the way the neck goes, nose first. Then metres: half its width, its thickness, the air under it. */
-const O = new Vector3(0, 0.236, 0.176), N = new Vector3(0, 0.6, 0.8).normalize(), HALF = 0.0044, THICK = 0.0021, AIR = 0.0004, SEG = 72;
+const O = new Vector3(0, 0.236, 0.176), N = new Vector3(0, 0.6, 0.8).normalize(), HALF = 0.0044, THICK = 0.0021, AIR = 0.0004; let SEG = 72;
 /** The fur is cut up to here behind the strap and in front of it, where it would fall over it, and is back to its length after `BACK` more. */
 const CUT = [-0.0075, 0.0125], BACK = 0.012, SHORT = 0.02;
 
@@ -35,7 +35,8 @@ ring = ring.map((r, j) => Math.max(r, ring[other(j)])); load = load.map((w, j) =
 const soft = (a, wide, mix) => a.map((_, j) => { let t = 0, sum = null; for (let k = -wide; k <= wide; k++) { const g = Math.exp(-2 * (k / wide) ** 2); t += g; sum = mix(sum, a[turn(j + k)], g); } return [sum, t]; });
 const round = soft(ring, 6, (s, x, g) => (s ?? 0) + x * g).map(([x, t], j) => Math.max(x / t, ring[j] - 0.0003)); ring = soft(round, 2, (s, x, g) => (s ?? 0) + x * g).map(([x, t]) => x / t);
 load = soft(load, 5, (s, x, g) => x.map((y, b) => y * g + (s?.[b] ?? 0))).map(([w, t]) => w.map((x) => x / t));
-const four = load.map((w) => { const top = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = top.reduce((a, b) => a + w[b], 0); return top.map((b) => [b, w[b] / sum]); });
+let four = load.map((w) => { const top = [...w.keys()].sort((a, b) => w[b] - w[a]).slice(0, 4), sum = top.reduce((a, b) => a + w[b], 0); return top.map((b) => [b, w[b] / sum]); });
+if (I.length < 30000) { const third = (_, j) => j % 3 === 0; ring = ring.filter(third); four = four.filter(third); SEG /= 3; } // the phone's cat has a third of her triangles
 
 // ---- the strap: a section with rounded shoulders, open where it touches her
 const PROFILE = [[-1, 0], [-1, 0.6], [-0.72, 1], [0.72, 1], [1, 0.6], [1, 0]], M = PROFILE.length, pos = [], uv = [], jo = [], we = [], idx = [];
