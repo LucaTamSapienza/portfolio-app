@@ -1,6 +1,6 @@
 // Minerva in the basin: a marble head five metres high, a bronze shield whose other half is its reflection, a fist that has
 // not let go of the spear. Lit by lamps that were baked one by one. She is ready before anybody arrives; what she does is in minerva.ts.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix3, Matrix4, Mesh, NoColorSpace, PlaneGeometry, Raycaster, RepeatWrapping, SRGBColorSpace, Vector3, type Texture } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix3, Matrix4, Mesh, NoColorSpace, PlaneGeometry, Raycaster, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Texture } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { softAt } from "../actors/lit.ts";
 import type { Game } from "../game.ts";
@@ -35,6 +35,8 @@ export class Goddess {
     // the shield again with twice the relief, for whoever stands under her chin. It comes when everything else is here, and a phone never asks for it
     if (g.stage.tier.lod !== 1) void (async () => {
       await g.rider.later; const look = stuff.bronze.userData.look as Look, late = async (n: string) => { const t = await A.ktx2.loadAsync(`${base}colossus_bronze_${n}.ktx2`); t.colorSpace = NoColorSpace; t.anisotropy = g.stage.tier.aniso; if (this.gone) { t.dispose(); return null; } this.maps.push(t); return t; }, fine = await late("fine"); if (fine) look.normal = fine;
+      // colour and shade once more: from three metres the squares of their compression were all that one saw of the relief
+      const plain = (n: string, space: string) => new TextureLoader().loadAsync(`${base}colossus_bronze_${n}_fine.webp`).then((t) => { t.flipY = false; t.colorSpace = space; t.anisotropy = g.stage.tier.aniso; this.maps.push(t); if (this.gone) t.dispose(); return t; }), [map, orm] = await Promise.all([plain("color", SRGBColorSpace), plain("orm", NoColorSpace)]); if (this.gone) return; Object.assign(look, { map, orm });
       // and the grain that no sheet has room for: hammer, scratches, pores, a tile of ninety centimetres
       const grain = fine && await late("grain"); if (grain) { grain.wrapS = grain.wrapT = RepeatWrapping; Object.assign(look, { weave: grain, weaves: 12.5, relief: 0.8, thread: 0.8 }); }
     })().catch(() => { /* the plain relief stays */ });
