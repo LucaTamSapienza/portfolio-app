@@ -8,7 +8,7 @@ export const CONTACTS = [
 export interface Work { id: string; name: string; line: string; url: string }
 /** In the order you meet them around the Colosseum. */
 export const WORK: Work[] = [
-  { id: "bench", name: "skill-scanner-bench", line: "I hid a few bad lines inside real agent skills, then checked who notices.", url: "https://github.com/LucaTamSapienza/skill-scanner-bench" },
+  { id: "bench", name: "skill-scanner-bench", line: "Who spots a trap set for an AI? I hid a few bad lines inside real agent skills, then checked.", url: "https://github.com/LucaTamSapienza/skill-scanner-bench" },
   { id: "injection", name: "injection-check", line: "Finds hidden instructions in files, before an AI reads them. Contracts, CVs, price quotes.", url: "https://github.com/LucaTamSapienza/injection-check" },
   { id: "glance", name: "glance", line: "Memory for agents, and a Markdown reader for people. Written in C.", url: "https://github.com/LucaTamSapienza/glance" },
   { id: "wrapped", name: "my-agents-wrapped", line: "Your year with coding agents, from the logs already on your computer.", url: "https://github.com/LucaTamSapienza/my-agents-wrapped" },

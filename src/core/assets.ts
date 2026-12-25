@@ -19,7 +19,7 @@ export class Assets {
   private sharpen(g: GLTF, dir: string) {
     const j = g.parser.json; g.parser.associations.forEach((at, t) => {
       const d = at && (t as Texture).isTexture ? j.textures?.[(at as { textures?: number }).textures ?? -1] : null, uri = d && j.images?.[d.extensions?.EXT_texture_webp?.source ?? d.source]?.uri; if (!uri || !/webp$/.test(uri) || !pack.stands(dir + uri)) return;
-      const tex = t as Texture; pack.later(async () => { const b = await createImageBitmap(new Blob([await pack.get(dir + uri)], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); tex.dispose(); tex.image = b; tex.needsUpdate = true; });
+      const tex = t as Texture; pack.later(async () => { const b = await createImageBitmap(new Blob([await pack.get(dir + uri)], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); tex.dispose(); tex.image = b; tex.needsUpdate = true; }, false, dir + uri);
     });
   }
   model(path: string): Promise<GLTF | null> {

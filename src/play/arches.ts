@@ -16,7 +16,7 @@ const n = PLAN.bays, SERIF = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'No
 const wrapBay = (i: number) => ((Math.round(i) % n) + n) % n, apart = (a: number, b: number) => { const d = (((a - b) % n) + n) % n; return d > n / 2 ? d - n : d; };
 
 /** Thrown under the name: one row, in letters as tall as an arm, or nobody reads it from a saddle. Cut from what the page says about that thing, never written anew. */
-const ROW: Record<string, string> = { bench: "bad lines inside real agent skills", injection: "Finds hidden instructions in files", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 of my pull requests are in it", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
+const ROW: Record<string, string> = { bench: "Who spots a trap set for an AI?", injection: "Finds hidden instructions in files", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 of my pull requests", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
 const under = (w: (typeof WORK)[number]) => { const r = ROW[w.id]; return r && w.line.includes(r) ? r[0].toUpperCase() + r.slice(1) : ""; };
 
 /** Cut as the Romans did: capitals, and a dot where we would leave a space. `width` is in bays. */
@@ -101,7 +101,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
     return x0 < desk.right + 40 && x1 > desk.left && y0 < desk.bottom + 24 && y1 > desk.top; };
   // one name at a time: the next one waits until this has gone by, and lights up as it goes out
   let read = -1; const names = (dt: number, x: number, z: number, here: number, way: number) => { let next = -1, best = 1e9; works.forEach((k, i) => { const a = apart(k.bay, here) * way; if (a > 1.2 && a < 5.2 && a < best && !k.under) { best = a; next = i; } }); if (next !== read && (read < 0 || works[read].on < 0.3 || next < 0)) read = next; if ((measured += dt) > 1) { measured = 0; desk = document.getElementById("who")?.getBoundingClientRect() ?? null; } works.forEach((k, i) => {
-    const ahead = apart(k.bay, here) * way, d = Math.hypot(k.q.x - x, k.q.z - z), lit = since[k.b.i] > 1.1, near = ahead > -1.4 && ahead < 5.2; if (!near) k.under = false; else if (k.on > 0 && hides(k)) k.under = true; const want = lit && inYard > 0.2 && near && !k.under && i === read && i === next; k.leaving = !want; k.on = clamp(k.on + (want ? dt / 0.55 : -dt / 0.55), 0, 1); spots[i].r = k.on > 0.5 ? 14 : 0; /* the button speaks of the name one is reading, or it is not there */
+    const ahead = apart(k.bay, here) * way, d = Math.hypot(k.q.x - x, k.q.z - z), lit = since[k.b.i] > 1.1, near = ahead > -1.4 && ahead < 5.2; if (!near) k.under = false; else if (k.on > 0 && hides(k)) k.under = true; const want = lit && inYard > 0.2 && near && !k.under && i === read && i === next; k.leaving = !want; k.on = clamp(k.on + (want ? dt / 0.55 : -dt / 0.55), 0, 1); spots[i].r = k.on > 0.5 ? 28 : 0; /* the button speaks of the name one is reading, for as long as it can be read, or it is not there */
     if (want && !k.shown) { k.shown = true; g.sound.note([57, 60, 64, 67, 69, 72, 76, 81][i], 0.42); } if (!k.seen && k.on > 0.6 && d < 24) { k.seen = true; if (works.every((q) => q.seen) && !told) { told = all = true; g.hud.say("That's the lot, for now."); } }
   });
     // two projectors for eight names: each serves whoever is nearest among its own. The last night belongs to the signature

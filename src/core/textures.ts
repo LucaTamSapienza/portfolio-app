@@ -7,14 +7,16 @@ import { pack } from "./pack.ts";
 const BASE = "/assets/";
 /** The road is two metres from the eye: it gets sharp before anything else. */
 const UNDERFOOT = /^tex\/(asphalt|sampietrini)_[cn]|\/marks\.ktx2$/;
+/** A room is looked at from one metre, and it is on its way while somebody rides towards it: it comes sharp at once. */
+const ROOM = /^sets\//;
 /** The decoder. The version is in the address (see vite.config.ts). */
 export const DECODER = "/app/basis-2.1.0/";
 export class Textures extends KTX2Loader {
   load(url: string, onLoad: (t: CompressedTexture) => void, onProgress?: (e: ProgressEvent) => void, onError?: (e: unknown) => void) {
     if (!url.startsWith(BASE)) { super.load(url, onLoad, onProgress, onError); return; }
-    const path = decodeURIComponent(url.slice(BASE.length)), soon = pack.stands(path), read = (final: boolean) => pack.get(path, final).then((b) => new Promise<CompressedTexture>((ok, no) => this.parse(b, ok, no)));
+    const path = decodeURIComponent(url.slice(BASE.length)), soon = pack.stands(path) && !(pack.riding && ROOM.test(path)), read = (final: boolean) => pack.get(path, final).then((b) => new Promise<CompressedTexture>((ok, no) => this.parse(b, ok, no)));
     read(!soon).then((t) => {
-      if (soon) { let gone = false, busy = false; t.addEventListener("dispose", () => { if (!busy) gone = true; }); pack.later(async () => { if (gone) return; const s = await read(true); if (gone) return; busy = true; t.dispose(); busy = false; t.source = s.source; t.mipmaps = s.mipmaps; t.format = s.format; t.minFilter = s.minFilter; t.needsUpdate = true; }, UNDERFOOT.test(path)); }
+      if (soon) { let gone = false, busy = false; t.addEventListener("dispose", () => { if (!busy) gone = true; }); pack.later(async () => { if (gone) return; const s = await read(true); if (gone) return; busy = true; t.dispose(); busy = false; t.source = s.source; t.mipmaps = s.mipmaps; t.format = s.format; t.minFilter = s.minFilter; t.needsUpdate = true; }, UNDERFOOT.test(path), path); }
       onLoad(t);
     }).catch((e) => (onError ?? console.error)(e));
   }

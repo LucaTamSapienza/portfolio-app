@@ -31,7 +31,7 @@ class Pack {
   /** Bytes that were announced and that have arrived: how full the bar is. */
   due = 0; here = 0; onArrival: ((share: number) => void) | null = null;
   private urgent = 0;
-  private early = new Map<string, Promise<ArrayBuffer>>(); private queue: (() => Promise<unknown> | unknown)[] = []; private open = false;
+  private early = new Map<string, Promise<ArrayBuffer>>(); private queue: { job: () => Promise<unknown> | unknown; path?: string }[] = []; private open = false;
 
   private parcel(path: string, final: boolean): Parcel | null { const i = files?.[path]; return i ? i.v[i.p[(this.small ? 2 : 0) + (final ? 1 : 0)]] : null; }
   /** Null while nobody knows: without a list one has to go and see. */
@@ -69,15 +69,21 @@ class Pack {
 
   /** Nothing left to bring. */
   get quiet() { return this.riding && !this.open && !this.queue.length; }
-  /** Work for when somebody is already riding: one thing at a time, with room to breathe in between. */
-  later(job: () => Promise<unknown> | unknown, first = false) { if (first) this.queue.splice(this.urgent++, 0, job); else this.queue.push(job); if (this.riding) void this.run(); }
+  /** Work for when somebody is already riding: one thing at a time, with room to breathe in between. `path`: the file it will open, so that it can leave before its turn comes. */
+  later(job: () => Promise<unknown> | unknown, first = false, path?: string) { if (first) this.queue.splice(this.urgent++, 0, { job, path }); else this.queue.push({ job, path }); if (this.riding) void this.run(); }
   /** The same, for whoever needs what the work brings. */
   soon<T>(job: () => Promise<T>) { return new Promise<T>((ok, no) => this.later(() => job().then(ok, no), true)); }
   /** The ride has begun. */
   start() { this.riding = true; this.early.clear(); void this.run(); }
   private async run() {
     if (this.open) return; this.open = true;
-    for (let j = this.queue.shift(); j; j = this.queue.shift()) { this.urgent = Math.max(0, this.urgent - 1); try { await j(); } catch (e) { console.warn("later:", e); } await new Promise((r) => setTimeout(r, 60)); }
+    for (let j = this.queue.shift(); j; j = this.queue.shift()) {
+      this.urgent = Math.max(0, this.urgent - 1);
+      // while this one is being unpacked the next three are on the road: far from the server, the wait for the first byte is longer than all the rest
+      for (const { path } of this.queue.slice(0, 3)) { const p = path && this.parcel(path, true); if (!p || this.early.has(p[0])) continue; const sent = this.bring(path!, true, false); sent.catch(() => {}); this.early.set(p[0], sent); }
+      try { await j.job(); } catch (e) { console.warn("later:", e); }
+      if (j.path) this.early.delete(this.parcel(j.path, true)?.[0] ?? ""); /* nobody wanted it any more */ await new Promise((r) => setTimeout(r, 60));
+    }
     this.open = false;
   }
 }
