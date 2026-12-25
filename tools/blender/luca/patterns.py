@@ -276,7 +276,10 @@ def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.128, full_z=-0
 
 # ---------------------------------------------------------------- polo
 
-def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None, spare=(1.16, 1.27, 1.05)):
+RIB = .052               # height of the band at the bottom
+
+
+def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None, spare=(1.27, 1.24, 1.24)):
     """Long sleeve knit polo, regular fit: straight stitched hem, ribbed cuffs, soft shoulders.
     spare: how much longer than the body the cloth is, over the upper arm, over the forearm, over the back. All folds come from it."""
     g = Grid()
@@ -298,7 +301,7 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None, spare=(1.16,
             s = np.vstack([s, under[(np.abs(under[:, 2] - z) < 0.022) & (np.abs(under[:, 0]) < 0.3)]])
         c = np.array([0, s[:, 1].min() / 2 + s[:, 1].max() / 2, z])
         ring = hull_ring(s * [1, 1, 0] + [0, 0, z], c, X, Y, 0.012)
-        ring = fit_circumference(ring, np.interp(k, [0, .10, .16, .5, 1], [1.05, 1.05, 1.06, 1.07, 1.10]))
+        ring = fit_circumference(ring, np.interp(k, [0, .10, .16, .5, 1], [1.06, 1.08, 1.12, 1.10, 1.10]))
         ring = resample_closed(ring, -X, N, c)
         if (ring[1] - ring[0])[1] > 0:
             ring = np.roll(ring[::-1], 1, 0)
@@ -498,6 +501,11 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None, spare=(1.16,
     top = rows - 1
     for i, r in enumerate(rings):
         for v in r:
-            g.r[v] = g.v[v] - Z * (g.v[rings[top][0]][2] - g.v[r[0]][2]) * (spare[2] - 1)
+            g.r[v] = g.v[v] - Z * (g.v[rings[top][0]][2] - max(g.v[r[0]][2], hem_z + RIB)) * (spare[2] - 1)
+        # a ribbed band at the bottom: elastic, it grips the hips and everything above it blouses over
+        k = np.interp(i * cell, [0, RIB, RIB + .012], [.86, .86, 1])
+        c = np.mean([g.r[v] for v in r], 0)
+        for v in r:
+            g.r[v] = c + (g.r[v] - c) * [k, k, 1]
     o = g.build('polo', ['front', 'back', 'sleeve_l', 'sleeve_r'])
     return o, info

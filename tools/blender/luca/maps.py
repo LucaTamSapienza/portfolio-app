@@ -156,11 +156,10 @@ def paint_jeans(c, half, y_hem, inner):
 def paint_polo(c, part, W, hem, H, cuff_y):
     x, y = c.x, c.y
     if part in ('front', 'back'):
-        # a hem folded once and stitched twice, puckered by the thread
-        up = y - hem
-        c.h += step(.024 - up, -.0006, .0006) * .0011
-        c.stitch(np.abs(up - .0205), x, .0); c.stitch(np.abs(up - .0165), x, .0)
-        c.h += np.sin(x * 2 * np.pi / .013 + 1.7 * np.sin(x * 41)) * np.exp(-((up - .013) / .010) ** 2) * .0005
+        rib = step(.052 - (y - hem), -.001, .001)
+        c.h += rib * np.cos(x * 2 * np.pi / .0046) * .00075 + rib * .0004
+        c.h -= np.exp(-((y - hem - .052) / .0020) ** 2) * .0012
+        c.dark += np.exp(-((y - hem - .053) / .004) ** 2) * .8
         for e in (0, W):
             c.h -= np.exp(-((x - e) / .0020) ** 2) * .0008
             c.h += np.exp(-((np.abs(x - e) - .005) / .003) ** 2) * .0004

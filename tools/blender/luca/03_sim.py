@@ -188,6 +188,8 @@ for name, k in CLOTH.items():
             pin.add(info['jeans']['top'][r], w, 'REPLACE')
     else:
         pin.add(info['polo']['neck'], 0.9, 'REPLACE')
+        for r, w in () if not opt('hem') else ((0, .5), (1, .4), (2, .2)):            # the hem is held by the pockets under it: the back piles up above it
+            pin.add(info['polo']['rings'][r], w * float(opt('hem', 0)), 'REPLACE')
         for s in 'lr':
             pin.add(info['polo']['sleeves'][s][-2], 0.6, 'REPLACE')
     st.vertex_group_mass = 'pin'

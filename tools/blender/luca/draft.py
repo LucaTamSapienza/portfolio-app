@@ -1,4 +1,6 @@
 """A quick look at a piece of cloth without waiting for a renderer: grey clay, one lamp from above, drawn in numpy."""
+import sys, os
+sys.path.insert(0, os.path.dirname(__file__))
 from common import *
 
 
@@ -46,14 +48,31 @@ def triangles(o):
     return c[f], v[f]
 
 
-def sheet(o, out, extra=(), views=None, px=(520, 560)):
+VIEWS = (((0, 3.4, 1.75), (0, .1, 1.09), 150, (-.8, .35, .7)), ((-1.9, 2.4, 1.6), (0, 0, 1.08), 128, (.9, .5, .6)), ((2.9, .6, 1.3), (0, -.02, 1.08), 128, (.3, .9, .6)))
+
+
+def sheet(o, out, extra=(), views=None, px=(640, 640)):
     T = [triangles(q) for q in [o, *extra]]
     t, n = np.concatenate([a for a, _ in T]), np.concatenate([b for _, b in T])
-    cols = [view(t, n, a, b, l, px, s) for a, b, l, s in views or (
-        ((0, 3.4, 1.62), (0, .1, 1.08), 66, (-.7, .5, .9)), ((-1.9, 2.4, 1.5), (0, 0, 1.08), 66, (.8, .6, .8)), ((2.9, .3, 1.2), (0, 0, 1.08), 62, (.3, .9, .7)))]
+    cols = [view(t, n, a, b, l, px, s) for a, b, l, s in views or VIEWS]
     a = np.concatenate(cols, 1) ** (1 / 1.8)
     img = bpy.data.images.new('draft', a.shape[1], a.shape[0])
     img.pixels.foreach_set(np.dstack([a[::-1]] * 3 + [np.ones_like(a)]).astype(np.float32).ravel())
     img.filepath_raw, img.file_format = out, 'PNG'
     img.save()
     print('PICTURE', out)
+
+
+if __name__ == '__main__':                                    # look again at a fall that is already on disk
+    w, k = opt('pose', 'ride'), opt('only', 'polo')
+    if opt('dressed'):                                        # after 06_dress: what the game will get
+        open_blend('06_' + w)
+        t = opt('dressed') if isinstance(opt('dressed'), str) else ''
+        sheet(obj('polo' + t), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj('jeans' + t), obj('collar'), obj('harness')])
+        sys.exit()
+    open_blend('02_patterns')
+    for n in ('jeans', 'polo'):
+        obj(n).shape_key_clear()
+        obj(n).modifiers.clear()
+        set_coords(obj(n), np.load(os.path.join(BLEND, f'sim_{w}_{n}.npy')))
+    sheet(obj(k), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj('jeans')] if k == 'polo' else [])

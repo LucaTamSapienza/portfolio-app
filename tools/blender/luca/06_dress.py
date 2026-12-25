@@ -138,8 +138,8 @@ for s in 'lr':
     for i, r in enumerate(rr[-m - 1:]):
         x[r] += line[i] - c[i]
     x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
-for i, r in enumerate(info['polo']['rings'][:3]):                     # the hem is folded and stitched: stiffer than the rest, not a hoop
-    ring_fit(x, r, 34, .6 - .2 * i)
+for i, r in enumerate(info['polo']['rings'][:6]):                     # and so does the band at the bottom
+    ring_fit(x, r, 22, .75 - .08 * i)
     if i < 2:
         firm += r
 set_coords(polo, x)

@@ -250,7 +250,7 @@ def ride_pose(sk, lean=0.0, breath=0.0, look=0.0, sway=0.0):
         fr, ar, nr = hand_axes(sk, s)
         knuckle = (sk.head['middle_01_' + s] - sk.head['hand_' + s]).length
         # On a flat floor scooter the arms hang: elbows low, just behind the shoulders and hardly wider than the grips.
-        grip, pole = GRIP[s], Vector((sg * (.34 if s == 'l' else .39), 0.36, -0.86))
+        grip, pole = GRIP[s], Vector((sg * (.24 if s == 'l' else .30), 0.36, -0.88))
         f = Vector((-sg * 0.12, -0.96, -0.10)).normalized()
         for _ in range(4):
             # The hand carries on from the forearm; only the knuckles drop a little over the grip.
