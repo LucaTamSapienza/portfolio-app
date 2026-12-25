@@ -130,7 +130,7 @@ def shape(x, y, z, P, T0, T1, T2, T3, T4, ys, J):
         if c < d:
             d = c; part = 5; k = np.floor((y + .7 * f) / 1.62); e = min(abs((y + .7 * f) / 1.62 - round((y + .7 * f) / 1.62)) * 1.62, abs(y - P[14]) + .02); b = h3(int(k), 3, 9, 41 + f)
         if P[11] == 3:                                      # the arch walled up, as it was when it was about to fall
-            u = max(max(op, z + .32 + .05 * vn(x * 2, y * 2, 1., 8)), -2.4 - z)
+            u = max(max(op, z + 1.2 + .06 * vn(x * 2, y * 2, 1., 8) - .5 * ss(1.3, .2, y - sill) * ss(.2, -.1, -op - .6 - vn(x, 2., 2., 8))), -2.4 - z)      # a metre and more inside, or the ring round it is only a drawing
             if u < d: d = u; part = 8; e = .4; b = .5
         if f == 0: st = max(z - 1.0 + .42 * (1 if y > .16 else 0), y - .32); st = max(max(st, -opn if False else -9.), -2.4 - z); d = min(d, max(st, -(op) if z < .1 else -9.)) if y < .6 else d
         return d, e, b, part
@@ -165,9 +165,23 @@ def shape(x, y, z, P, T0, T1, T2, T3, T4, ys, J):
             if c < d and c < k: return c, .4, .5, 5
         if k < d and f < 3: return k, abs((y / .9) - round(y / .9)) * .9, h3(int(np.floor(y / .9 + .5)), 1, 1, 4), 2
         return d, .4, .5, 8
-    if kind == 5:                                           # Stern's spur: one plain mass that leans on the wall and holds it
-        u = x + w / 2; face = 9.2 - 6.1 * y / 46.; d = max(max(max(z - .55 + .35 * y / 46., -9.6 - z), -.06 - u), max((u - face) * .991, y - 46.4 - .5 * vn(x * 1.4, 1., 1., 5)))
-        return d, .4, .5, 8
+    if kind == 5:
+        # Stern's spur: a mass of brick that leans on the wall and holds it. Four metres thick at the foot and hardly one at the top, on both
+        # its sloping faces: from anywhere round the ring its edge is a slanted line, never the cut of a knife
+        u = x + w / 2; face = 9.4 - 6.2 * y / 46.; proud = .5 + 2.3 * (1. - ss(0., 44., y)) ** 1.35; row = np.floor(y / .264)
+        # the bricks of the edge were laid in teeth, to be joined to a wall that nobody built: some are there, some fell in handfuls. Only the edge:
+        # carried over the whole flank the teeth are planks, and the mass becomes a fence
+        bite = .34 * h3(int(np.floor(y / 1.32)), 4, 2, 77) * h3(int(row), 1, 2, 78) + (.16 * (int(row) % 2)) * ss(proud - 1.3, proud - .4, z) + .30 * max(0., vn(3.1, y * .55, z * .45, 79)); chip = .07 * h3(int(row), int(np.floor(z / .28)), 3, 80)
+        edge = max((u - face + bite * (.25 + .75 * ss(proud - 2.6, proud - .6, z)) + chip) * .991, (z - proud + .5 * bite * ss(1.6, .1, face - u) + .035 * vn(u * .9, y * .9, 1., 81)) * .998); d = max(max(max(edge, -9.6 - z), -.06 - u), y - 46.2 - .7 * vn(x * 1.4, 1., 1., 5) + .35 * np.floor(u * 1.4)); part = 8; e = .4; b = .5
+        # at every storey he carried the cornice of the old wall on in travertine, as far as the money went: it stops in the air
+        for g in range(3):
+            top = (10.6, 22.45, 34.05)[g]; end = face - (.15, 1.5, .55)[g] + .55 * h3(int(np.floor(y / .3)), g, 5, 82); out = proud + (.16 if y < top - 1.25 else .30 if y < top - .62 else .72 if y < top - .2 else .84)
+            k = max(max(max(z - out, -1.2 - z), max(top - 1.95 - y, y - top)), max(u - end, -.06 - u))
+            if k < d: d = k; part = 3; at = u / 1.35 + .4 * g; e = min(abs(at - round(at)) * 1.35, min(abs(y - top + .62), abs(y - top + 1.25)) + .01); b = h3(int(np.floor(at)), g, 3, 83)
+        # and a plinth, where carriages would have broken the bricks
+        k = max(max(max(z - proud - .22, -9.7 - z), u - face - .25), max(y - 1.35, -.06 - u))
+        if k < d: d = k; part = 4; at = (u + max(0., -z)) / 1.5; e = min(abs(at - round(at)) * 1.5, abs(y - .7) + .01); b = h3(int(np.floor(at)), int(y > .7), 6, 84)
+        return d, e, b, part
     # the inner ring: plain piers that lost their skin
     d = max(max(z, -2.2 - z), -opn); q = max(z, -op); i = bi(T3, q, y)
     if y > sp and rad < half + .8: a = np.arctan2(y - sp, x) / np.pi * 17.; e = min(abs(a - round(a)) / 17. * np.pi * rad, half + .8 - rad); b = h3(int(np.floor(a)), 5, 1, seed); part = 1
@@ -246,7 +260,7 @@ def setup(p):
     elif k < 4:
         o = ORDER[f]; w, H, T = W, o["H"], tables(f); ys, J = cuts(f, seed, w, H); n = [26, 16, 9][f]; box = ((-w / 2 - .04, -.06, -2.5), (w / 2 + .04, H + .08, 1.12)) if k == 0 else ((-w / 2 - .04, -.12 if f == 0 else .3, -14.2 if f < 2 else -9.6), (w / 2 + .04, 9. if f < 2 else 3.2, -2.3))
     if k > 3:
-        o = dict(ORDER[min(f, 2)]); H = [10.6, 11.85, 11.6, 13.6][f] if k == 4 else 46.4; w = W; T = tables(min(f, 2)); ys, J = cuts(f, seed, w, 12); L = [2.6, 3.0, 2.9, 4.6][f]; p = dict(p, broken=L); box = ((-w / 2 - .04, -.06, -9.75 if f < 3 else -2.2), (-w / 2 + L + .3, H + .25, .25)) if k == 4 else ((-w / 2 - .04, -.06, -9.75), (-w / 2 + 9.5, 47.2, .75))
+        o = dict(ORDER[min(f, 2)]); H = [10.6, 11.85, 11.6, 13.6][f] if k == 4 else 46.4; w = W; T = tables(min(f, 2)); ys, J = cuts(f, seed, w, 12); L = [2.6, 3.0, 2.9, 4.6][f]; p = dict(p, broken=L); box = ((-w / 2 - .04, -.06, -9.75 if f < 3 else -2.2), (-w / 2 + L + .3, H + .25, .25)) if k == 4 else ((-w / 2 - .04, -.06, -9.8), (-w / 2 + 9.9, 47.2, 3.75))
     HO = holes(seed, 0 if k in (2, 4, 5) else int(n * wear), w, min(H, 11) if k != 1 else 12, ys, J)
     P = np.array([k, f, w, o["half"], o["spring"], o["sill"], o["set"], H, wear if k != 2 else .7, lost, seed, win, p.get("broken", 0), o["ped"], o["cap"], o["neck"]], np.float64)
     return P, T, ys, J, HO, box
