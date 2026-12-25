@@ -20,3 +20,5 @@ export const puffs = () => paint("puffs", 256, 256, 255, (u, v) => {
   const i = Math.floor(u * 4), j = Math.floor(v * 4), age = (j * 4 + i + 0.5) / PUFFS, x = (u * 4 - i) * 2 - 1, y = (v * 4 - j) * 2 - 1, d = Math.hypot(x, y), k = 2.2 + age * 1.6, n = noise2(x * k + 7.3 + age * 2.1, y * k + 3.1 - age * 1.3) * 0.62 + noise2(x * k * 2.3 + 1.7, y * k * 2.3 + 9.2 + age * 2) * 0.38;
   return smooth(1, 0.05, d + (n - 0.5) * 1.35) * smooth(0.98, 0.72, d) * (1 - age) ** 1.5 * smooth(0, 0.08, age) * (0.25 + 1.5 * n * n);
 });
+/** What is under a pair of shoes, or under somebody who sits: no light at all in the middle, nothing at the edge. */
+export const under = () => paint("under", 32, 32, 0, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return 0.85 * smooth(1, 0.15, d) ** 1.4; });

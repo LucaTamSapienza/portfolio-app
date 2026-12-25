@@ -5,38 +5,86 @@ p.sky({ hdri: "st_peters_square_night", sunToward: [0.4, 0.6], sunElevation: -20
 const A = 94, B = 78;
 const E = (deg, off = 0) => { const t = (deg * Math.PI) / 180; const c = Math.cos(t), s = Math.sin(t); const n = Math.hypot(c / A, s / B); return [A * c + (off * c) / A / n, B * s + (off * s) / B / n]; };
 const ring = (from, to, off, y, step = 10) => { const out = []; for (let d = from; from < to ? d <= to : d >= to; d += from < to ? step : -step) out.push([...E(d, off), y]); return out; };
+/** Angle of a bay: they stand at equal steps along the wall, not at equal angles. The same rule as src/world/colosseum.ts. */
+const angle = (() => { const n = 7200, s = [0]; for (let i = 1; i <= n; i++) { const [a, b] = [i - 1, i].map((k) => E((k / n) * 360)); s.push(s[i - 1] + Math.hypot(a[0] - b[0], a[1] - b[1])); } return (bay) => { const v = (bay / 80) * s[n]; let i = 0; while (s[i + 1] < v) i++; return ((i + (v - s[i]) / (s[i + 1] - s[i])) / n) * 360; }; })();
+/** What is left of the outer wall, first and last bay. The cut has to fall inside the picture you sit in front of, with the lower ring behind it. */
+const TALL = [12, 41];
 
 p.road("anello", { width: 9, surface: "sampietrini", walkL: 0, walkR: 0, pts: ring(168, 12, 15, 0) });
 p.road("salita_o", { width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[-44, 163, 8.2], [-72, 156, 7.6], [-101, 137, 5.6], [-119, 106, 3], [-120, 70, 0.9], [-113, 40, 0.1], [...E(162, 15), 0]] });
-p.road("salita_e", { width: 6.4, surface: "sampietrini", walkR: 1.6, pts: [[...E(18, 15), 0], [116, 42, 0.1], [124, 72, 0.9], [121, 108, 3], [103, 138, 5.6], [76, 156, 7.6], [46, 163, 8.2]] });
-p.road("terrazza", { width: 7.5, surface: "sampietrini", walkL: 0, walkR: 3.2, pts: [[46, 163, 8.2], [0, 166, 8.4], [-44, 163, 8.2]] });
+p.road("salita_e", { width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[...E(18, 15), 0], [116, 42, 0.1], [124, 72, 0.9], [121, 108, 3], [103, 138, 5.6], [76, 156, 7.6], [46, 163, 8.2]] });
+p.road("terrazza", { width: 7.5, surface: "sampietrini", walkL: 0, walkR: 0, pts: [[46, 163, 8.2], [0, 166, 8.4], [-44, 163, 8.2]] });
 p.road("arrivo", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[30, 240, 9], [30, 206, 9], [27, 186, 8.7], [18, 172, 8.45], [2, 166, 8.4]] });
 p.road("uscita", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[-2, 166, 8.4], [-20, 172, 8.45], [-29, 186, 8.7], [-32, 206, 9], [-32, 240, 9]] });
-p.square("plaza", "sampietrini", [...ring(172, 8, 9, 0, 6), ...ring(8, 172, 36, 0, 6)].map(([x, z]) => [x, z]), null);
+// a floor of cobbles right up to the step of the monument, and three beds of grass in it: from the terrace they are what tells how far away the arches are
+const arc = (a, b, off) => { const n = Math.max(1, Math.round((b - a) / 3)); return Array.from({ length: n + 1 }, (_, i) => E(a + ((b - a) * i) / n, off)); }, band = (from, to, near, far) => [...arc(from, to, near), ...arc(from, to, far).reverse()].map(([x, z]) => [x, z]), BEDS = [[54, 81], [87, 114], [120, 144]], LAWN = [24, 33.5];
+p.square("plaza", "sampietrini", band(8, 173, 5.6, LAWN[0])).square("rim", "sampietrini", band(8, 173, LAWN[1], 36.5));
+[8, ...BEDS.flat(), 173].forEach((d, i, l) => i % 2 === 0 && p.square(`gap${i}`, "sampietrini", band(d, l[i + 1], LAWN[0] - 0.1, LAWN[1] + 0.1)));
+BEDS.forEach(([a, b], i) => p.square(`bed${i}`, "grass", band(a, b, LAWN[0], LAWN[1])));
+p.zone("beds", { spans: BEDS, near: LAWN[0], far: LAWN[1] });
 p.height(ring(0, 350, 4, 0)); p.height(ring(0, 350, -14, 0));
 
-// the building itself is a mesh of its own: here it is only something you cannot ride through
-const oval = ring(0, 354, 1.2, 0, 6);
+// the building itself is a mesh of its own: here it is only something you cannot ride through. The step of its pavement keeps the wheels off
+const oval = ring(0, 354, 6.3, 0, 6);
 oval.forEach((a, i) => p.segment(a, oval[(i + 1) % oval.length]));
-p.out.colosseum = { a: A, b: B, arches: 80, height: 48.5, outerFrom: 18, outerTo: 162 };
+p.out.colosseum = { a: A, b: B, arches: 80, height: 48.5, outerFrom: Math.round(angle(TALL[0]) * 10) / 10, outerTo: Math.round(angle(TALL[1]) * 10) / 10 };
 
-// terrace edge, looking down at it
-p.wall({ id: "muretto", pts: [[52, 156.2], [26, 158.6], [0, 159.6], [-26, 158.6], [-52, 156.2]], h: 0.75, thick: 0.5, style: "travertine" });
-p.wall({ road: "salita_o", side: "L", from: 14, to: 122, set: 0.1, h: 0.9, style: "travertine" });
-p.wall({ road: "salita_e", side: "L", from: 42, to: 150, set: 0.4, h: 1.0, style: "travertine" });
-p.wall({ road: "salita_o", side: "R", from: 6, to: 150, set: 0.4, h: 3, style: "tuff" });
-p.wall({ road: "salita_e", side: "R", from: 44, to: 150, set: 0.1, h: 3, style: "tuff" });
+// towards the monument a low parapet all the way, so that going down is a tracking shot; towards the hill the high wall that holds it
+/** How far from the ring the parapets stop: corners are cut there. */
+const END = 45, L0 = p.curves.salita_o.length, L1 = p.curves.salita_e.length, west = p.offsetLine("salita_o", "R", 13, L0 - END, 0.5), east = p.offsetLine("salita_e", "R", END, L1 - 13, 0.5), brow = [[46, 156.7], [26, 158.6], [0, 159.6], [-26, 158.6], [-46, 156.7]];
+p.wall({ id: "muretto", pts: brow, h: 0.75, thick: 0.5, style: "travertine" });
+p.wall({ pts: [brow.at(-1), ...west], h: 0.8, thick: 0.42, style: "travertine" }).wall({ pts: [...east, brow[0]], h: 0.8, thick: 0.42, style: "travertine" });
+// cobbles go on under the parapets, or a line of nothing shows between the road and the wall
+const strip = (id, a, b, near, far) => { const n = Math.ceil((b - a) / 14); for (let i = 0; i < n; i++) { const u = a + ((b - a) * i) / n, v = a + ((b - a) * (i + 1)) / n + 0.2; p.square(`foot_${id}${i}`, "sampietrini", [...p.offsetLine(id, "R", u, v, near), ...p.offsetLine(id, "R", u, v, far).reverse()]); } };
+strip("salita_o", 9, L0 - END - 0.2, -0.3, 0.75); strip("salita_e", END, L1 - 9, -0.3, 0.75);
+[[brow[0], [46, 162], [58, 160.5], p.offsetLine("salita_e", "R", L1 - 14, L1 - 13, 0.4)[0]], [brow.at(-1), p.offsetLine("salita_o", "R", 13, 14, 0.4)[0], [-56, 160.5], [-44, 162]], ...brow.slice(1).map((b, i) => [brow[i], b, [b[0], 162], [brow[i][0], 162]])].forEach((q, i) => p.square(`brow${i}`, "sampietrini", q));
+p.wall({ pts: [[-39, 172], [-43.5, 169], [-49, 167.1], ...p.offsetLine("salita_o", "L", 12, L0 - 26, 0.1)], h: 3, style: "tuff" });
+p.wall({ pts: [...p.offsetLine("salita_e", "L", 26, L1 - 12, 0.1), [49, 167.1], [43.5, 169], [38, 172]], h: 3, style: "tuff" });
+const away = (line, x, z) => { let best = [1e9, 0]; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(a[0] + dx * f - x, a[1] + dz * f - z); if (d < best[0]) best = [d, line === rim ? Y[i - 1] + (Y[i] - Y[i - 1]) * f : 0]; } return best; };
+const rim = [...east, ...brow, ...west], crest = (id, s) => { const c = p.curves[id].pts; return c[Math.max(0, Math.min(c.length - 1, Math.round(s / p.curves[id].step)))][2]; };
+/** Metres from the wall of the monument. */
+const off = (x, z) => { const t = Math.atan2(z / B, x / A), e = E((t * 180) / Math.PI); return Math.hypot(x, z) - Math.hypot(...e); };
+const Y = [...east.map((_, i) => crest("salita_e", END + ((L1 - 13 - END) * i) / (east.length - 1))), 8.2, 8.3, 8.4, 8.3, 8.2, ...west.map((_, i) => crest("salita_o", 13 + ((L0 - 13 - END) * i) / (west.length - 1)))];
+const holds = [p.offsetLine("salita_o", "L", 14, L0 - 26, 0.1), p.offsetLine("salita_e", "L", 26, L1 - 16, 0.1)], inside = (x, z) => { const poly = [...rim, [-104, 40], [0, 0], [104, 40]]; let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i][1] > z !== poly[j][1] > z && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c; };
+/** Below the parapet a bank of grass comes down to a wall at its foot, 1.6 metres high. */
+const TOE = 1.5, foot = (y) => 2.2 + Math.max(0, y - TOE) * 1.45, ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
+p.mould((x, z, y) => {
+  if (off(x, z) < 38) return y; // the square stays flat
+  if (inside(x, z)) { const [d, h] = away(rim, x, z), f = foot(h), low = Math.min(TOE, h * 0.6); return d < 1.9 ? Math.min(h, y) : d < f ? mix(h, low, ease(Math.min(1, (d - 1.9) / Math.max(0.1, f - 1.9))) * 0.5 + ((d - 1.9) / Math.max(0.1, f - 1.9)) * 0.5) : d < f + 1.4 ? low : 0; }
+  // behind the high wall the hill goes on up, with its pines
+  const d = Math.min(...holds.map((l) => away(l, x, z)[0])), side = Math.min(...["salita_o", "salita_e"].map((id) => { const c = p.curves[id].pts; return Math.min(...c.map((q) => Math.hypot(q[0] - x, q[1] - z))); }));
+  return side > 7.2 && d < 40 && z > 40 && z < 172 && !(Math.abs(x) < 60 && z > 158) ? y + mix(0, 1, (Math.abs(x) - 60) / 20) * mix(2.6, 0, (d - 6) / 34) : y;
+});
+{ const toe = [], n = rim.length; for (let i = 0; i < n; i++) { const a = rim[Math.max(0, i - 1)], b = rim[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (Y[i] > 1.9) { const f = foot(Y[i]) + 2.6; toe.push([rim[i][0] + nx * f, rim[i][1] + nz * f]); } } p.toe = toe; for (let k = 0; k < 3; k++) for (let i = 1; i < toe.length - 1; i++) toe[i] = [0, 1].map((c) => (toe[i - 1][c] + toe[i][c] * 2 + toe[i + 1][c]) / 4); p.wall({ id: "toe", pts: toe, h: 1.75, thick: 0.5, style: "tuff" }); }
+
+// a low bench of stone closes the square on the side of the meadow, from one parapet to the other, and the meadow climbs from there
+{ const near = (q) => { let b = [1e9, 0]; for (let d = 10; d < 170; d += 0.5) { const e = E(d, 36.9), l = Math.hypot(e[0] - q[0], e[1] - q[1]); if (l < b[0]) b = [l, d]; } return b[1]; }, a = near(east[0]), b = near(west.at(-1)); p.square("meadow", "grass", [...rim, ...arc(a, b, 36.3).reverse()]); p.wall({ pts: [east[0], ...arc(a + 2, b - 2, 36.9), west.at(-1)], h: 0.42, thick: 0.46, style: "travertine" }); }
+
+// beyond the two ramps the square is closed by crowd barriers, laid in a bend that turns whoever comes down too fast
+const bend = (hold, mid, end) => Array.from({ length: 13 }, (_, i) => { const t = i / 12, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t; return [0, 1].map((k) => hold[k] * a + mid[k] * b + end[k] * c); });
+const fences = [bend(p.offsetLine("salita_e", "L", 26, 30, 0.1)[0], E(10, 21), E(23, 6.6)), bend(p.offsetLine("salita_o", "L", L0 - 26, L0 - 22, 0.1)[0], E(171, 21), E(157, 6.6))];
+fences.forEach((l) => l.forEach((q, i) => i && p.segment(l[i - 1], q))); p.zone("barriers", { lines: fences, step: [[74, 83], [110, 121]] });
+
+// the people of src/play/crowd.ts: nobody rides through them
+for (const [x, z, r] of [[7.47, 86.3, 0.7], [-46.4, 78.3, 0.9], [43.45, 79.15, 0.8], [-14.6, 160, 0.7]]) p.segment([x - r, z], [x + r, z]).segment([x, z - 0.4], [x, z + 0.4]);
+
 p.row("arrivo", "R", 34, [ { w: 14, set: 0.4, floors: 4, color: "ochre" } ], { style: "umbertino", d: 12 });
 p.building({ poly: [[21, 236], [21, 196], [13, 184.5], [-15, 184.5], [-23, 196], [-23, 236]], style: "umbertino", floors: 4, color: "salmon", fronts: [0, 1, 2, 3, 4], seed: 9 });
-p.wall({ pts: [[36, 240], [36, 200], [52, 170]], h: 4, style: "tuff" }).wall({ pts: [[-38, 240], [-38, 200], [-52, 169]], h: 4, style: "tuff" });
+p.wall({ pts: [[36, 240], [36, 200], [38, 172]], h: 4, style: "tuff" }).wall({ pts: [[-38, 240], [-38, 200], [-39, 172]], h: 4, style: "tuff" });
 
-p.line("lamp_roman", "anello", "R", 10, 240, 24, 4, { r: 0.18 });
-p.line("lamp_roman", "terrazza", "R", 6, 90, 21, 2.4, { r: 0.18 });
-p.line("pine", "salita_o", "R", 20, 120, 17, 5, {}).line("pine", "salita_e", "R", 62, 130, 17, 5, {});
-p.line("cypress", "salita_o", "L", 60, 120, 9, 6, {});
+/** Where you sit down: in front of the cut, halfway between two lamps. */
+const SEAT = 40;
+p.line("lamp_roman", "anello", "R", 10, 240, 24, 3.3, { r: 0.18 });
+p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 });
+// this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
+p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });
+p.line("pine", "salita_o", "L", 24, 130, 15, 8, { jitter: 3 }).line("pine", "salita_e", "L", 40, L1 - 34, 15, 8, { jitter: 3 });
+// a few cypresses on the bank pass between you and the arches: without something close by, nobody feels a camera move
+p.line("cypress", "salita_o", "R", 58, 74, 7, 4.6, {}).line("cypress", "salita_e", "R", 92, 100, 7, 4.8, {});
 
-p.zone("arches", { projects: [140, 124.5, 109, 93.5, 78, 62.5, 47, 31.5] });
-p.marker("muretto", 8.4, 161, Math.PI, { look: [0, 40] }); // halfway between two lamps
+const bays = Array.from({ length: 8 }, (_, k) => 30.5 - k * 2.41);
+p.zone("arches", { projects: bays.map((b) => Math.round(angle(b) * 100) / 100) });
+p.marker("muretto", SEAT, 160.4, Math.PI, { look: [0, 40] });
 p.portal("entry", "arrivo", 30, -1, { to: "minerva", at: "exit" });
 p.portal("exit", "uscita", 58, 1, { to: "borgata", at: "spawn" });
 p.markerOn("spawn", "arrivo", 36, -1.6);
