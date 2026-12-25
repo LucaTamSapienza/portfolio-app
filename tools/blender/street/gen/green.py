@@ -81,14 +81,14 @@ def fringe(seed, end=False, foot=True, top=True):
     def b(p):
         rng = np.random.default_rng(1300 + seed + 50 * end); P, N, F, uv, M = [], [], [], [], []; put = lambda c, n, d, k=1.: blade(P, N, F, uv, M, c, n, d, .024 * k * rng.uniform(.8, 1.3), .046 * k * rng.uniform(.75, 1.3), "hedge", rng); hi = .97 if top else 1.02
         if not end:
-            for i in range(110):      # in handfuls on their shoots, not one here and one there
+            for i in range(80):      # in handfuls on their shoots, not one here and one there
                 if i % 5 == 0: x, y, roof = rng.uniform(-.5, .5), rng.uniform(0, hi), top and rng.random() < .24; s_ = unit(v3(rng.normal(0, .8), rng.uniform(.2, 1.2), 1.1 if not roof else rng.normal(0, .6)) + (UP * 1.2 if roof else 0)); q = v3(x, .93, rng.uniform(-.22, .24)) if roof else v3(x, y, .235 - .05 * max(0, y - .6)); reach = rng.uniform(.05, .15)
-                t = (i % 5) / 4; e = i * 2.4; c = q + s_ * reach * t; o = unit(v3(np.cos(e), np.sin(e), .3)); put(c, unit(v3(0, .7, .7) + rng.normal(0, .45, 3)), unit(s_ * .7 + o), 1.15 - .35 * t)
+                t = (i % 5) / 4; e = i * 2.4; c = q + s_ * reach * t; o = unit(v3(np.cos(e), np.sin(e), .3)); put(c, unit(v3(0, .7, .7) + rng.normal(0, .45, 3)), unit(s_ * .7 + o), 1.32 - .4 * t)
         else:
             body(p, "hedge", np.array([[v3(.02 + x, y, z * w) for z, w in ((-1, .13), (-.4, .17), (.4, .17), (1, .13))] for x, y in ((0, -.06), (.05, .4), (.03, hi - .1))]), close=False)
-            for _ in range(19):
+            for _ in range(16):
                 y, z = rng.uniform(.02, hi), rng.uniform(-.2, .2); s_ = unit(v3(1, rng.normal(.25, .4), rng.normal(0, .55) + z * 1.5)); l = rng.uniform(.10, .23); q = v3(.02, y, z); k = q + s_ * l + UP * rng.normal(0, .02); p.tube([q, (q + k) / 2 + UP * .008, k], .0022, 3, tint=(.22, .18, .12), own=0, rough=.95, grime=.2)
-                for j in range(7): t = .14 + .86 * j / 6; e = j * 2.4 + y * 20; c = q + (k - q) * t; o = unit(np.cross(s_, v3(np.cos(e), np.sin(e), .4))); put(c, unit(v3(.5, .7, 0) + rng.normal(0, .5, 3)), unit(s_ * .6 + o), 1.25 - .4 * t)
+                for j in range(7): t = .14 + .86 * j / 6; e = j * 2.4 + y * 20; c = q + (k - q) * t; o = unit(np.cross(s_, v3(np.cos(e), np.sin(e), .4))); put(c, unit(v3(.5, .7, 0) + rng.normal(0, .5, 3)), unit(s_ * .6 + o), 2.0 - .8 * t)
         p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
     return b
 def ivyskin(seed):

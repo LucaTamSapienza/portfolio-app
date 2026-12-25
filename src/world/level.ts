@@ -50,9 +50,9 @@ export class Probes {
   readonly ground = uniform(0);
 }
 /** Too small to be missed seventy metres away. */
-const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?(x|end)$|creepers)/;
+const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers)/;
 /** Single leaves with an outline of their own, over the cards of a hedge: only for whoever stands next to it. */
-const SKIN = /^skin_/, NEXT = 13;
+const SKIN = /^(skin_|hedge\d.?end$)/, NEXT = 14;
 
 /** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
 export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
