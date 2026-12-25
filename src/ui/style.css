@@ -42,8 +42,10 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #keys i { width: 1.6em; }
 #keys.on { opacity: 1; }
 /* one low line under the books: where each answer comes from, something to ask, and the way out */
-#ask { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100vw - 28px)); display: grid; gap: 9px; z-index: 4; text-shadow: 0 1px 8px rgb(0 0 0 / .75); animation: rise .5s ease both; }
+#ask { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(700px, calc(100vw - 28px)); display: grid; gap: 9px; z-index: 4; text-shadow: 0 1px 8px rgb(0 0 0 / .75); animation: rise .5s ease both; }
+#ask::before { content: ""; position: absolute; z-index: -1; inset: -46px -30vw -40px; background: linear-gradient(to top, rgb(14 12 18 / .72), rgb(14 12 18 / .42) 55%, transparent); mask-image: linear-gradient(to right, transparent, #000 24%, #000 76%, transparent); pointer-events: none; }
 #ask[hidden] { display: none; }
+body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bottom)); }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } }
 #ask .answer:empty { display: none; }
 #ask .answer { text-align: center; }

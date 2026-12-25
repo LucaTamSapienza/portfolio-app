@@ -16,7 +16,7 @@ import { find } from "./library.ts";
 import { under, view } from "./kit.ts";
 
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
-const STAND = [-1.0, 90.25] as const, RIM = [0.02, 0.47, 91.42] as const, EYE = [0.62, 1.56, 87.1] as const, LOOK = [0.42, 2.02, 100] as const, FOV = 42;
+const STAND = [-0.46, 90.25] as const, RIM = [-0.3, 0.47, 91.42] as const, EYE = [0.62, 1.56, 87.1] as const, LOOK = [1.95, 2.6, 100] as const, FOV = 42;
 
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
@@ -28,13 +28,13 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const eye = new Vector3(...EYE), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); { const M = new Matrix4().lookAt(eye, new Vector3(...LOOK), new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }
   let books: Flight[] = [], front = 0, want = 0, flood = 1, on = false, leave: (() => void) | null = null, near = 0, rustle = 0, heading: { x: number; z: number; yaw: number; t: number; then?: () => void } | null = null; const spot = new Vector3(), tilt = new Quaternion(), AX = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 
-  /** Hands' height, in front of the eye: the first one large, the others waiting behind it. */
+  /** On a wide screen the book on the left and her on the right, on a tall one the book under her. The others wait above it, half as large. */
   const arrange = () => {
-    const a = innerWidth / innerHeight, tall = a < 0.9, fov = (FOV * lerp(1, 1.25, smooth(1.25, 0.55, a)) * Math.PI) / 180, n = books.filter((b) => !b.away).length, foot = ((box.hidden ? 0 : box.offsetHeight) + innerHeight * 0.035) / innerHeight; let q = 0;
+    const a = innerWidth / innerHeight, tall = a < 0.9, fov = (FOV * lerp(1, 1.25, smooth(1.25, 0.55, a)) * Math.PI) / 180, n = books.filter((b) => !b.away).length, foot = ((box.hidden ? 0 : box.offsetHeight) + innerHeight * 0.04) / innerHeight, wide = PAGE.w * 2; let q = 0;
     books.forEach((b, i) => {
-      if (b.away) return; const me = i === front, k = me ? 0 : ++q, d = me ? 0.92 : 1.28 + k * 0.1, H = 2 * d * Math.tan(fov / 2), W = H * a, hp = me ? (tall ? Math.min(0.42 * H, (0.84 * W * PAGE.h) / PAGE.w) : Math.min(0.46 * H, (0.62 * W * PAGE.h) / (PAGE.w * 2))) : (tall ? 0.17 : 0.235) * H, s = hp / PAGE.h; b.big = s;
-      const x = me ? (tall ? -(PAGE.w * s) / 2 : (n > 1 ? 0.015 : 0.05) * W) : tall ? (k - (n - 1) * 0.5 - 0.5 + 0.5) * 0.34 * W : 0.335 * W, y = me ? (foot - 0.5) * H + hp * 0.54 : tall ? (foot - 0.5) * H + 0.545 * H : (0.035 - (k - 1) * 0.27) * H;
-      b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.2 : -0.12)); if (!me && !tall) b.look.multiply(tilt.setFromAxisAngle(UP, -0.3));
+      if (b.away) return; const me = i === front, k = me ? 0 : q++, d = me ? 0.92 : 1.2 + k * 0.12, H = 2 * d * Math.tan(fov / 2), W = H * a, hp = me ? (tall ? Math.min(0.42 * H, (0.84 * W * PAGE.h) / PAGE.w) : Math.min(0.47 * H, (0.435 * W * PAGE.h) / wide)) : tall ? Math.min(0.13 * H, (0.36 * W * PAGE.h) / wide) : Math.min(0.17 * H, (0.17 * W * PAGE.h) / wide), s = hp / PAGE.h; b.big = s;
+      const x = me ? (tall ? -(PAGE.w * s) / 2 : -0.235 * W) : tall ? (n > 2 ? (k - 0.5) * 0.44 : 0) * W : (k ? -0.345 : -0.125) * W, y = me ? (tall ? (foot - 0.5) * H + hp * 0.54 : Math.max(-0.02 * H, (foot - 0.5) * H + hp * 0.54)) : tall ? (foot - 0.5) * H + 0.52 * H : (k ? 0.315 : 0.335) * H;
+      b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.16 : 0.14)); if (!tall) b.look.multiply(tilt.setFromAxisAngle(UP, me ? 0.13 : 0.1));
     });
   };
   const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; g.sound.hit("paper", 0.5); mark(); };
@@ -53,7 +53,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
-    const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); g.rig.play(view([...EYE], [...LOOK], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
+    const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); g.hud.keys(false); g.rig.play(view([...EYE], [...LOOK], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: STAND[0], z: STAND[1], yaw: 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     const stops: (() => void)[] = []; await new Promise<void>((d) => {
@@ -80,7 +80,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     update(dt) {
       const s = g.rider.subject(), d = Math.hypot(s.x - X, s.z - Z), c = g.rig.camera.position; near = damp(near, on ? 1 : smooth(62, 20, d) * 0.62, 0.8, dt);
       // high and far against the sky for whoever arrives, down around her head for whoever stops
-      const R = flock.roost; R.at.set(X + lerp(0, 0.6, near), lerp(21, 7.6, near), Z + lerp(3, 1.5, near)); R.wide = lerp(13, 6.4, near); R.tall = lerp(5, 2.1, near); R.pace = lerp(8.5, 5.4, near); flock.tight = lerp(0, 0.5, near); flock.shun.set(X, WATER + 2.1, Z); flock.update(dt);
+      const R = flock.roost; const e = Math.hypot(c.x - X, c.z - Z - 9), wide = clamp(e * 0.12, 5.6, 9); R.at.set(X - (on ? 2.4 : 0), clamp(1.8 + e * 0.185, 8.2, 18), Z + 9); R.wide = damp(R.wide, wide, 1, dt); R.tall = R.wide * 0.36; R.pace = lerp(8.5, 5.4, near); flock.grown = lerp(1, 1.55, smooth(30, 75, e)); flock.tight = lerp(0, 0.5, near); flock.shun.set(X, WATER + 2.1, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
       if (on) settle(dt); if (books.length) arrange();

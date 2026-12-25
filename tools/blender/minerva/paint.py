@@ -38,7 +38,12 @@ for step in range(520):
 # spread each track to the width of a trickle
 idx = tree.query(P[::1][rng.choice(len(P), 1)], workers=6)[1]; hot = np.where(run > 0)[0]; T2 = cKDTree(P[hot]); dist, k = T2.query(at, k=10, workers=6, distance_upper_bound=0.03); val = np.where(np.isfinite(dist), run[hot][np.minimum(k, len(hot) - 1)], 0); flow = (val * np.exp(-(np.where(np.isfinite(dist), dist, 9) / 0.011) ** 2)).sum(1); flow = 1 - np.exp(-flow / np.percentile(flow[flow > 0], 82)); print("trickles", round(flow.mean(), 3))
 
-sheet = lambda f: np.load(f"{W}/{f}.npy").astype("f4"); shade = sheet("shade")[..., 0]; shade = nd.zoom(shade, S / shade.shape[0], order=1)[full]; mk = sheet("marks")[full]; nm = sheet("normal"); y = at[:, 1]; up = n[:, 1]
+def sheet(f):
+    """A bake is empty, or half empty, along the border of every island: there it takes what its neighbours have, or the paint would find dirt on every seam."""
+    a = np.load(f"{W}/{f}.npy").astype("f4"); got = nd.zoom(full, a.shape[0] / S, order=0) & (nd.uniform_filter((np.load(f"{W}/normal.npy").astype("f4").sum(2) > 0.05).astype("f4"), 3)[:: S // a.shape[0], :: S // a.shape[0]] > 0.999); got = nd.binary_erosion(got, iterations=1)
+    i = nd.distance_transform_edt(~got, return_distances=False, return_indices=True); return a[i[0], i[1]]
+shade = sheet("shade")[..., 0]; shade = nd.zoom(shade, S / shade.shape[0], order=1)[full]; mk = sheet("marks")[full]; nose = np.exp(-(np.linalg.norm(at - [-0.10, 1.35, 1.72], axis=1) / 0.62) ** 4); mk[:, 0] *= 1 - nose; mk[:, 2] *= 1 - 0.95 * nose; shade = np.maximum(shade, 0.62 * nose);  # a dark line round the nose reads as a moustache
+nm = sheet("normal"); y = at[:, 1]; up = n[:, 1]
 hide = 1 - sm(0.25, 0.85, shade); big = noise(at, 0.9, 1); mid = noise(at, 3.5, 2); fine = noise(at, 22, 3); grit = noise(at, 90, 4, 2)
 warp = np.stack([noise(at, 1.3, 50 + k) for k in range(3)], 1); vein = 1 - np.abs(noise(at * [1, 1.7, 1] + warp * 0.5, 1.1, 5, 5)); vein = sm(0.93, 0.99, vein)
 C = np.array([0.60, 0.555, 0.475]) * (1 + 0.09 * big + 0.08 * mid + 0.05 * fine + 0.05 * grit)[:, None]
@@ -66,13 +71,13 @@ for c, r in (((-0.02, 0.36, 1.45), 0.34), ((-0.04, 0.83, 1.50), 0.22), ((-0.10, 
 touch *= sm(0.35, 0.8, shade) * sm(-0.2, 0.3, n[:, 2]); C = mix(C, [0.62, 0.535, 0.42], touch * 0.62)
 # the line of the water: algae, then lime left by every summer, then stone that drinks
 wob = 0.035 * noise(at, 4, 80, 3) + 0.018 * noise(at, 17, 81, 2); h = y + wob; drink = sm(0.62, 0.10, h + 0.14 * noise(at, 2, 82)); C = C * (1 - 0.42 * drink[:, None] * np.array([0.9, 0.95, 1.05])); lime = sm(0.075, 0.10, h) * sm(0.20, 0.135, h) + 0.45 * sm(0.24, 0.25, h) * sm(0.285, 0.262, h); C = mix(C, [0.58, 0.56, 0.49], lime * 0.72 * sm(-0.5, 0.2, fine + mid)); slime = sm(0.11, 0.045, h); C = mix(C, [0.040, 0.058, 0.020], slime * 0.9)
-C = np.clip(C, 0.022, 0.80); R = 0.80 + 0.10 * fine + 0.12 * crust - 0.30 * touch - 0.10 * wash - 0.38 * drink - 0.22 * slime; R = np.clip(R, 0.16, 0.97)
+C = np.maximum(C, nose[:, None] * [0.44, 0.39, 0.32]); C = np.clip(C, 0.022, 0.80); R = 0.80 + 0.10 * fine + 0.12 * crust - 0.30 * touch - 0.10 * wash - 0.38 * drink - 0.22 * slime; R = np.clip(R, 0.16, 0.97)
 
 def spread(x):
     """Colour runs past the edge of every island, so that smaller pictures do not bleed."""
     i = nd.distance_transform_edt(~full, return_distances=False, return_indices=True); return x[i[0], i[1]]
 def sheetof(v): a = np.zeros((S, S) + v.shape[1:], "f4"); a[full] = v; return spread(a)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055); save = lambda a, f, s=S: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype("u1")).resize((s, s), Image.LANCZOS).save(f"{W}/{f}.png")
-save(srgb(sheetof(C.astype("f4"))), "color"); orm = np.stack([sheetof(shade.astype("f4")), sheetof(R.astype("f4")), np.zeros((S, S), "f4")], 2); save(orm, "orm", 1024); nm = np.where(full[..., None], nm, [0.5, 0.5, 1]); save(spread(nm), "normal"); np.save(f"{W}/full.npy", full)
+save(srgb(sheetof(C.astype("f4"))), "color"); orm = np.stack([sheetof(shade.astype("f4")), sheetof(R.astype("f4")), np.zeros((S, S), "f4")], 2); save(orm, "orm", 1024); nm = np.where(full[..., None], nm, [0.5, 0.5, 1]); nm[full] += ([0.5, 0.5, 1] - nm[full]) * nose[:, None] * 0.75; save(spread(nm), "normal"); np.save(f"{W}/full.npy", full)
 # a look without waiting for anybody
 i = tree.query(P, workers=6)[1] * 0; t3 = cKDTree(at[::3]); c = C[::3][t3.query(P, workers=6)[1]]; np.savez(f"{W}/seen.npz", P=P, N=N, C=c); print("mean colour", C.mean(0).round(3))

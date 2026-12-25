@@ -5,10 +5,10 @@ from pathlib import Path
 from PIL import Image
 from scipy import ndimage as nd
 import fast_simplification as fs
-W, OUT = Path(sys.argv[1]), Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True); full = np.load(W / "full.npy"); S = len(full); near = nd.distance_transform_edt(~full, return_distances=False, return_indices=True)
+W, OUT = Path(sys.argv[1]), Path(sys.argv[2]); OUT.mkdir(parents=True, exist_ok=True); full = np.load(W / "full.npy"); S = len(full); sure = nd.binary_erosion(full, iterations=2); near = nd.distance_transform_edt(~sure, return_distances=False, return_indices=True)  # the last texels of an island are baked by halves
 info = {"lamps": {}}; ch = []
 for k in ("sky", "flood", "answer"):
-    a = np.load(W / f"light_{k}.npy").astype("f4").mean(2); bad = full & (a <= 0); m = nd.median_filter(a, 3); a = np.where(np.abs(a - m) > 0.35 * m + 0.01, m, a)      # single lost paths
+    a = np.load(W / f"light_{k}.npy").astype("f4").mean(2); m = nd.median_filter(a, 3); a = np.where(np.abs(a - m) > 0.35 * m + 0.01, m, a)      # single lost paths
     top = float(np.percentile(a[full], 99.6)); info["lamps"][k] = round(top, 4); info.setdefault("mean", {})[k] = round(float(a[full].mean() / top), 4); a = np.clip(a / top, 0, 1)[near[0], near[1]]; ch.append(np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055))
 Image.fromarray((np.stack(ch, 2) * 255 + 0.5).astype("u1")).save(W / "bake.png")
 jobs = {"color": ["-q", 200, "-srgb"], "bake": ["-q", 200, "-srgb"], "orm": ["-q", 128, "-linear"], "normal": ["-q", 190, "-linear", "-normal_map"]}
@@ -28,5 +28,5 @@ for name, (p, n, u, i) in {"head": (P, N, U, I), "head_far": far(5200)}.items():
 while len(blob) % 4: blob.append(0)
 t = json.dumps({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1]}], "nodes": nodes, "meshes": meshes, "materials": [{"name": "solid", "doubleSided": True}], "accessors": acc, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}).encode(); t += b" " * (-len(t) % 4)
 (W / "raw.glb").write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(blob)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))
-r = subprocess.run(["npx", "-y", "gltfpack@0.24", "-i", str(W / "raw.glb"), "-o", str(OUT / "head.glb"), "-si", "1", "-kn", "-km", "-cc", "-vpf", "-vtf", "-vn", "10", "-vp", "15"], capture_output=True, text=True); assert r.returncode == 0, r.stdout + r.stderr
+r = subprocess.run(["npx", "-y", "gltfpack@0.24", "-i", str(W / "raw.glb"), "-o", str(OUT / "head.glb"), "-si", "1", "-kn", "-km", "-kv", "-cc", "-vpf", "-vtf", "-vn", "10", "-vp", "15"], capture_output=True, text=True); assert r.returncode == 0, r.stdout + r.stderr
 assert not any(p.wait() for p in run); json.dump(info, open(OUT / "head.json", "w")); print(info); print({f.name: f.stat().st_size // 1024 for f in sorted(OUT.iterdir())}, "KB")

@@ -21,7 +21,7 @@ export class Flock {
   /** Something large in the way: they go round it. */
   readonly shun = new Vector3(0, -99, 0);
   /** 0 a loose cloud, 1 a tight one. A question squeezes it, an empty answer throws it open. */
-  tight = 0; private squeeze = 0; private burst = 0; private t = 0;
+  tight = 0; /** From far away a real book is a speck: they are drawn larger than they are. */ grown = 1; private squeeze = 0; private burst = 0; private t = 0;
   private p: Float32Array; private v: Float32Array; private up: Float32Array; private size: Float32Array; private beat: Float32Array; private phase: Float32Array; private rate: Float32Array; private near: Int16Array; private kind: Uint8Array; private gone: Float32Array;
   private turn = 0; private heart = new Vector3(); private flee = new Vector3(); private scare = 0; private nextScare = 6;
   constructor(readonly count: number, map: Texture, readonly soft: Soft) {
@@ -31,7 +31,7 @@ export class Flock {
       const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 9; this.p.set([Math.cos(a) * r, 20 + (rnd() - 0.5) * 6, 100 + Math.sin(a) * r], i * 3); this.v.set([-Math.sin(a) * 6, 0, Math.cos(a) * 6], i * 3); this.up[i * 3 + 1] = 1;
       this.size[i] = lerp(0.8, 1.5, rnd() ** 1.6); this.phase[i] = rnd() * 6.283; this.rate[i] = lerp(5.4, 3.1, (this.size[i] - 0.8) / 0.7); this.kind[i] = Math.floor(rnd() * COVERS); for (let k = 0; k < 7; k++) this.near[i * 7 + k] = Math.floor(rnd() * n); shape.book(i * BONES, coverAt(this.kind[i]), lerp(0.75, 1.25, rnd()));
     }
-    const bones = new Wings(n * BONES), o = (this.mesh = new SkinnedMesh(shape.done(), solid({ map, rough: 0.78, specular: 0.5 }, "books"))); bones.write = (m) => this.write(m); o.bindMode = "detached"; o.bind(bones, new Matrix4()); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.userData.soft = soft; o.name = "flock"; for (let i = 0; i < 90; i++) this.step(1 / 30);
+    const bones = new Wings(n * BONES), o = (this.mesh = new SkinnedMesh(shape.done(), solid({ map, rough: 0.78, specular: 0.5, card: 0.7 }, "books"))); bones.write = (m) => this.write(m); o.bindMode = "detached"; o.bind(bones, new Matrix4()); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.userData.soft = soft; o.name = "flock"; for (let i = 0; i < 90; i++) this.step(1 / 30);
   }
   /** Throws them open, as when a hawk goes through. */
   scatter() { this.burst = 1; }
@@ -66,7 +66,7 @@ export class Flock {
       const sp = Math.hypot(v[o], v[o + 1], v[o + 2]) || 1, drive = (pace * (0.9 + 0.2 * Math.sin(this.phase[i] * 3)) - sp) * 2.2; v[o] += (fx + (v[o] / sp) * drive) * dt; v[o + 1] += (fy + (v[o + 1] / sp) * drive - v[o + 1] * 0.5) * dt; v[o + 2] += (fz + (v[o + 2] / sp) * drive) * dt;
       p[o] += v[o] * dt; p[o + 1] += v[o + 1] * dt; p[o + 2] += v[o + 2] * dt;
       // wings lean into the turn: up is where the pull comes from
-      const s2 = 1 / (Math.hypot(v[o], v[o + 1], v[o + 2]) || 1), dx = v[o] * s2, dy = v[o + 1] * s2, dz = v[o + 2] * s2, al = fx * dx + fy * dy + fz * dz; let ux = (fx - al * dx) * 0.075, uy = 1 + (fy - al * dy) * 0.04, uz = (fz - al * dz) * 0.075; const ul = Math.hypot(ux, uy, uz) || 1, k = 1 - Math.exp(-6 * dt), U = this.up; U[o] += (ux / ul - U[o]) * k; U[o + 1] += (uy / ul - U[o + 1]) * k; U[o + 2] += (uz / ul - U[o + 2]) * k;
+      const s2 = 1 / (Math.hypot(v[o], v[o + 1], v[o + 2]) || 1), dx = v[o] * s2, dy = v[o + 1] * s2, dz = v[o + 2] * s2, al = fx * dx + fy * dy + fz * dz; let ux = (fx - al * dx) * 0.12, uy = 1 + (fy - al * dy) * 0.04, uz = (fz - al * dz) * 0.12; const ul = Math.hypot(ux, uy, uz) || 1, k = 1 - Math.exp(-6 * dt), U = this.up; U[o] += (ux / ul - U[o]) * k; U[o + 1] += (uy / ul - U[o + 1]) * k; U[o + 2] += (uz / ul - U[o + 2]) * k;
       // climbing and turning cost more beats than gliding down
       const work = clamp(0.35 + dy * 1.6 + f * 0.022 + 0.45 * Math.sin(t * 0.8 + this.phase[i] * 5), 0.06, 1); this.beat[i] += (work - this.beat[i]) * (1 - Math.exp(-5 * dt)); this.phase[i] += this.rate[i] * (0.55 + 0.6 * this.beat[i]) * 2 * Math.PI * 0.5 * dt * (0.6 + this.beat[i]);
     }
@@ -80,7 +80,7 @@ export class Flock {
   private write(M: Float32Array) {
     const { p, v, up } = this;
     for (let i = 0; i < this.count; i++) {
-      const q = i * 3, s = this.gone[i] ? 0 : this.size[i], ph = this.phase[i], b = this.beat[i], a = Math.sin(ph), root = 0.2 + a * 0.85 * b, fold = root + (Math.sin(ph - 0.95) - a) * 0.3 * b, sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
+      const q = i * 3, s = this.gone[i] ? 0 : this.size[i] * this.grown, ph = this.phase[i], b = this.beat[i], a = Math.sin(ph), root = 0.2 + a * 0.85 * b, fold = root + (Math.sin(ph - 0.95) - a) * 0.3 * b, sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
       const fx = v[q] * sl, fy = v[q + 1] * sl, fz = v[q + 2] * sl; let rx = up[q + 1] * fz - up[q + 2] * fy, ry = up[q + 2] * fx - up[q] * fz, rz = up[q] * fy - up[q + 1] * fx; const rl = 1 / (Math.hypot(rx, ry, rz) || 1); rx *= rl; ry *= rl; rz *= rl; const ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx, px = p[q], py = p[q + 1] - a * b * 0.05 * s, pz = p[q + 2];
       // a bone turns around the spine by `ang` and stands at (x, y) from it; paper and boards are drawn lying flat
       let o = i * BONES * 16; const put = (ang: number, x: number, y: number) => {

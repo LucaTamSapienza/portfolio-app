@@ -64,8 +64,8 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn, hit, smoothstep(14, 60, dist).mul(-0.45).add(1))); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
     }).Else(() => {
       // a shallow basin with nobody in it: still, a little green, ruffled where the air touches it
-      const a = macro(g.mul(0.21).add(vec2(time.mul(0.011), time.mul(0.007)))), b = macro(g.mul(0.57).sub(vec2(time.mul(0.017), time.mul(-0.012))));
-      col.assign(vec3(0.02, 0.032, 0.028)); rough.assign(0.04); lean.assign(a.rg.add(b.gr).sub(1)); normal.assign(bump(lean.mul(0.09), g, 1)); lean.mulAssign(0.075); pond.assign(1); flat.assign(0); low.assign(-9);
+      const a = macro(g.mul(vec2(0.05, 0.085)).add(vec2(time.mul(0.006), time.mul(0.004)))), b = macro(g.mul(vec2(0.13, 0.21)).sub(vec2(time.mul(0.009), time.mul(-0.007))));
+      col.assign(vec3(0.02, 0.032, 0.028)); rough.assign(0.04); lean.assign(a.rg.mul(1.4).add(b.gr.mul(0.6)).sub(1)); normal.assign(bump(lean.mul(0.09), g, 1)); lean.mulAssign(0.045); pond.assign(1); flat.assign(0); low.assign(-9);
     });
     // rain on a porous floor: darker, then shiny, then a film of water. `low` is 1 in the hollows
     const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.16).sub(kit.wet.mul(0.74)))).mul(flat).toVar();
