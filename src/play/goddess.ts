@@ -92,10 +92,10 @@ export async function raise(g: Game, place: Place) {
  *  the side of the basin the warm light of her lamps, which draws an edge on a dark back. */
 const glowOf = (it: Goddess) => (x: number, _y: number, z: number, out: Color[]) => {
   const wide = Math.max(0, 1 - Math.hypot(x - it.x, z - it.z) / 75), k = 1 + 1.2 * Math.min(1, wide * 2);
-  for (const o of [0, 6]) { const up = out[o + 2]; up.r *= k; up.g *= k; up.b *= k; }
+  for (const o of [0, 6]) { const up = out[o + 2], q = o ? k : 1 + (k - 1) * 0.35; up.r *= q; up.g *= q; up.b *= q; }
   // as wide as the basin, so it comes from more than one side
   for (const s of [-1, 1]) {
     const X = it.x + s * 6 - x, Z = it.z - 3 - z, l = Math.hypot(X, Z) || 1, e = it.flood * 2.1 * smooth(46, 16, l);
-    for (const o of [0, 6]) { const h = o ? 1 : 0.5, side = (i: number, w: number) => { if (w <= 0) return; const c = out[o + i]; c.r += WARM.r * w * h; c.g += WARM.g * w * h; c.b += WARM.b * w * h; }; side(0, (X / l) * e); side(1, (-X / l) * e); side(4, (Z / l) * e); side(5, (-Z / l) * e); }
+    for (const o of [0, 6]) { const h = o ? 1 : 0.32, side = (i: number, w: number) => { if (w <= 0) return; const c = out[o + i]; c.r += WARM.r * w * h; c.g += WARM.g * w * h; c.b += WARM.b * w * h; }; side(0, (X / l) * e); side(1, (-X / l) * e); side(4, (Z / l) * e); side(5, (-Z / l) * e); }
   }
 };
