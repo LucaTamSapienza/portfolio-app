@@ -149,7 +149,7 @@ def leaves():
     a[..., :3] = np.where(w > .5, a[..., :3], blur / np.maximum(k, 1e-3)); 
     for c, (x0, y0, x1, y1) in solid: q = np.s_[int((c // 4 + y0) * S):int((c // 4 + y1) * S), int((c % 4 + x0) * S):int((c % 4 + x1) * S)]; h = a[q][..., 3:] / 255; a[q] = np.dstack([a[q][..., :3] * (.45 + .55 * h), np.full(h.shape, 255)])      # the middle of a plant lets nothing through: the dark bodies of hedges wear it, see BODY in gen/green.py
     # the scans were lit by a studio and are darker than leaves are outside: ivy at four parts in a hundred is a black stain on a pale wall
-    for i, k in ((0, 1.30), (1, 1.95), (2, 1.10)): q = np.s_[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S, :3]; a[q] = a[q] * k ** (1 / 2.2)
+    for i, k in ((0, 1.15), (1, 1.80), (2, 1.10)): q = np.s_[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S, :3]; a[q] = a[q] * k ** (1 / 2.2)
     Image.fromarray(np.clip(a, 0, 255).astype("u1")).save(TMP / "leaves.png")
     basis("-file", TMP / "leaves.png", "-etc1s", "-q", 235, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / "leaves.ktx2")
 
@@ -217,12 +217,12 @@ def decals():
             return s
         def silt(s, k):
             """Fine earth that the last rain left where it stopped."""
-            n_ = noise(1.7, 60); y2, x2 = (np.mgrid[:Q, :Q] + .5) / Q; m = np.clip((np.clip(1.15 - (x2 * 2 - 1) ** 2 * 1.5 - (1 - y2) * 1.5, -1, 1) + n_ * .28) * 1.4, 0, 1) * np.clip(np.minimum(np.minimum(x2, 1 - x2), np.minimum(y2, (1 - y2) * 1.6 + .02 * n_)) / .08, 0, 1); a = np.dstack([np.ones((Q, Q, 3)) * (92, 80, 64) * (1 + .12 * noise(.7))[..., None], m * k * 255]); s.im = Image.alpha_composite(Image.fromarray(np.clip(a, 0, 255).astype("u1")), s.im); s.d = ImageDraw.Draw(s.im); return s
+            n_ = noise(1.7, 60); y2, x2 = (np.mgrid[:Q, :Q] + .5) / Q; m = np.clip((np.clip(1.15 - (x2 * 2 - 1) ** 2 * 1.5 - (1 - y2) * 1.5, -1, 1) + n_ * .28) * 1.4, 0, 1) * np.clip(np.minimum(np.minimum(x2, 1 - x2), np.minimum(y2, (1 - y2) * 1.6 + .02 * n_)) / .08, 0, 1); a = np.dstack([np.ones((Q, Q, 3)) * (80, 73, 63) * (1 + .12 * noise(.7))[..., None], m * k * 255]); s.im = Image.alpha_composite(Image.fromarray(np.clip(a, 0, 255).astype("u1")), s.im); s.d = ImageDraw.Draw(s.im); return s
     GREY, WOOD_ = [(128, 122, 110), (156, 150, 138), (104, 98, 90), (176, 166, 148)], [(96, 76, 54), (78, 62, 46), (118, 98, 70)]; few = dict(sx=.24, down=.42)
-    pics = {(4, 0, 0): Ground_().silt(.30).bits(60, 2, 7, WOOD_).leaf(plane_, .22 * Q, 13, sx=.21, down=.34).leaf(plane_, .15 * Q, 6, **few), (4, 1, 0): Ground_().silt(.35).leaflets(120).leaflets(34, **few).bits(40, 2, 5, WOOD_),
-            (4, 0, 1): Ground_().silt(.35).needles(210, .1).needles(60, .5, 1.2, **few).bits(30, 2, 6, WOOD_), (4, 1, 1): Ground_().silt(.28).bits(130, 3, 12, WOOD_ + dry).leaf(small, .08 * Q, 9).leaf(oak, .11 * Q, 6, **few).needles(30, 1., 1.5),
+    pics = {(4, 0, 0): Ground_().silt(.12).bits(60, 2, 7, WOOD_).leaf(plane_, .22 * Q, 13, sx=.21, down=.34).leaf(plane_, .15 * Q, 6, **few), (4, 1, 0): Ground_().silt(.12).leaflets(120).leaflets(34, **few).bits(40, 2, 5, WOOD_),
+            (4, 0, 1): Ground_().silt(.12).needles(210, .1).needles(60, .5, 1.2, **few).bits(30, 2, 6, WOOD_), (4, 1, 1): Ground_().silt(.12).bits(130, 3, 12, WOOD_ + dry).leaf(small, .08 * Q, 9).leaf(oak, .11 * Q, 6, **few).needles(30, 1., 1.5),
             (5, 0, 0): Ground_().bits(170, 2, 8, GREY, **few).bits(26, 2, 5, WOOD_), (5, 1, 0): Ground_().needles(70, 0., .35, sx=.26, down=.10).needles(90, .2, .9, sx=.24, down=.34).leaf(small, .07 * Q, 4, **few),
-            (5, 0, 1): Ground_().silt(.75).bits(80, 2, 5, GREY).leaflets(12, **few), (5, 1, 1): Ground_().silt(.5).needles(60, 0., .3, sx=.27, down=.08).leaflets(50, sx=.27, down=.09).leaf(small + plane_, .11 * Q, 9, sx=.27, down=.12).bits(60, 2, 6, WOOD_ + GREY, sx=.27, down=.1)}
+            (5, 0, 1): Ground_().silt(.6).bits(80, 2, 5, GREY).leaflets(12, **few), (5, 1, 1): Ground_().silt(.35).needles(60, 0., .3, sx=.27, down=.08).leaflets(50, sx=.27, down=.09).leaf(small + plane_, .11 * Q, 9, sx=.27, down=.12).bits(60, 2, 6, WOOD_ + GREY, sx=.27, down=.1)}
     for c in (4, 5):
         sheet_ = Image.new("RGBA", (2 * Q, 2 * Q)); [sheet_.paste(g.im, (a_ * Q, b_ * Q)) for (c_, a_, b_), g in pics.items() if c_ == c]; b = np.asarray(sheet_).astype(float) / 255; w = b[..., 3:]; b = np.dstack([gaussian_filter(b[..., i] * w[..., 0], .6) / np.maximum(gaussian_filter(w[..., 0], .6), 1e-3) for i in range(3)] + [w[..., 0]]); b = b.reshape(S, 2, S, 2, 4).mean((1, 3)); put(c, b[..., :3] ** 2.2, b[..., 3], gaussian_filter(b[..., 3], .7) * 1.6)
     # words sprayed in one go: letters as a few strokes, a slant, a wrist that speeds up, paint that runs where it slowed down
