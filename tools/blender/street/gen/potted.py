@@ -14,7 +14,7 @@ def plant(p, rng, paths, m, w, l, green, first=.3, k=4, open_=1.0, tone=.5, wood
     for b0, b1, b2 in paths:
         at = lambda t: b0 * (1 - t) ** 2 + b1 * 2 * t * (1 - t) + b2 * t * t; assert b0[1] < SOIL_AT * 1.02, "a stem that starts in the air"; p.tube([at(t) for t in (0, .5, 1)], thick, 3, tint=wood, own=0, rough=.95, grime=.3); turn = rng.uniform(0, 6)
         for j in range(m):
-            t = first + (1 - first) * (j + .3 + .6 * rng.random()) / m; e = turn + j * 2.4 + rng.normal(0, .35); o = v3(np.cos(e), 0, np.sin(e)); out = unit(v3(b2[0], 0, b2[2]) + 1e-4); o = unit(o + out * .35); z = rng.uniform(.72, 1.2) * (1.12 - .55 * t ** 4); g = np.array(green) * rng.uniform(.7, 1.3) * (1 - tone + tone * t) * np.array([1 + rng.uniform(-.05, .3), 1, 1 - rng.uniform(0, .25)])
+            t = first + (1 - first) * min(1, (j + .3 + .6 * rng.random()) / (m - .6)); e = turn + j * 2.4 + rng.normal(0, .35); o = v3(np.cos(e), 0, np.sin(e)); out = unit(v3(b2[0], 0, b2[2]) + 1e-4); o = unit(o + out * .35); z = rng.uniform(.72, 1.2) * (1.12 - .55 * t ** 4); g = np.array(green) * rng.uniform(.7, 1.3) * (1 - tone + tone * t) * np.array([1 + rng.uniform(-.05, .3), 1, 1 - rng.uniform(0, .25)])
             leaf(P, N, F, T, at(t), unit(o * open_ * .8 + UP * .8 + rng.normal(0, .28, 3)), o + UP * rng.uniform(-.15, .75), w * z, l * z, np.clip(g, .03, .8), k)
     P = np.array(P); t = np.cross(P[[f[1] for f in F]] - P[[f[0] for f in F]], P[[f[2] for f in F]] - P[[f[0] for f in F]]); F = [f if x @ N[f[0]] > 0 else f[::-1] for f, x in zip(F, t)]; back = [tuple(q + len(P) for q in f[::-1]) for f in F]
     p.b.add(p.n, "prop", np.vstack([P, P]), np.vstack([N, -np.array(N)]), F + back, (0, 0), np.vstack([T, np.array(T) * (.8, .85, .65, 1)]), (.75, 0, 0, .1))
@@ -24,10 +24,10 @@ def fan(rng, n, r, h, lean=1.25, foot=.05):
     return out
 def geranium(v):
     def b(p):
-        rng = np.random.default_rng(21 + v); shape(p, TERRE * (1, .88)[v]); S_ = fan(rng, 8, .19, .27); plant(p, rng, S_, 5, .082, .080, (.24, .35, .13), first=.28, k=5, wood=(.34, .36, .20)); c_ = np.array(((.70, .06, .07), (.80, .36, .44))[v])
+        rng = np.random.default_rng(21 + v); shape(p, TERRE * (1, .88)[v]); S_ = fan(rng, 10, .20, .27); plant(p, rng, S_, 6, .100, .094, (.24, .35, .13), first=.28, k=5, wood=(.34, .36, .20)); c_ = np.array(((.70, .06, .07), (.80, .36, .44))[v])
         for i in range(5 + v):      # a head on a bare stalk, well above the leaves
             top = S_[(i * 2 + v) % len(S_)][2]; c = top * v3(1.05, 1, 1.05) + UP * rng.uniform(.07, .14); p.tube([top - UP * .05, c], .003, 3, tint=(.36, .42, .2), own=0, rough=.9)
-            for _ in range(6): d = unit(rng.normal(size=3) + UP * .4); u = unit(np.cross(d, v3(.3, .1, 1))); q = c + d * .022; p.b.add(p.n, "prop", [q + u * .021, q + np.cross(d, u) * .021, q - u * .021, q - np.cross(d, u) * .021], d, [(0, 1, 2), (0, 2, 3)], (0, 0), (*np.clip(c_ * rng.uniform(.72, 1.12), 0, .85), .5), (.8, 0, 0, 0))
+            for _ in range(8): d = unit(rng.normal(size=3) + UP * .4); u = unit(np.cross(d, v3(.3, .1, 1))); q = c + d * .022; p.b.add(p.n, "prop", [q + u * .021, q + np.cross(d, u) * .021, q - u * .021, q - np.cross(d, u) * .021], d, [(0, 1, 2), (0, 2, 3)], (0, 0), (*np.clip(c_ * rng.uniform(.72, 1.12), 0, .85), .5), (.8, 0, 0, 0))
     return b
 def laurel(p):
     """Three trunks out of the soil, bare for a hand, then the leaves all the way up."""
@@ -37,13 +37,13 @@ def laurel(p):
     for a in (.4, 2.5, 4.5):
         d = v3(np.cos(a), 0, np.sin(a)); P_ += [(UP * s + d * .02, UP * (s + .30) + d * .045, UP * (s + .62) + d * .08)]
         for i in range(2): e = a + (i - .5) * 1.1; q = v3(np.cos(e), 0, np.sin(e)); P_ += [(UP * s + d * .02, UP * (s + .36) + d * .05, UP * (s + rng.uniform(.34, .56)) + q * rng.uniform(.14, .20))]
-    plant(p, rng, P_, 9, .056, .115, (.17, .27, .11), first=.42, k=4, open_=.8, tone=.45)
+    plant(p, rng, P_, 12, .072, .130, (.17, .27, .11), first=.42, k=4, open_=.8, tone=.45)
 def trailing(p):
     """It has left its pot and goes down between the bars, looking for the street."""
-    rng = np.random.default_rng(45); shape(p, TERRE * 1.04); s = SOIL_AT - .02; P_ = fan(rng, 5, .13, .13); plant(p, rng, P_, 4, .06, .068, (.27, .39, .15), first=.35, wood=(.33, .36, .2))
+    rng = np.random.default_rng(45); shape(p, TERRE * 1.04); s = SOIL_AT - .02; P_ = fan(rng, 5, .13, .13); plant(p, rng, P_, 5, .075, .080, (.27, .39, .15), first=.35, wood=(.33, .36, .2))
     long = []
     for i in range(7): a = i * .8976 + rng.normal(0, .12); d = v3(np.cos(a), 0, np.sin(a)); l = rng.uniform(.10, .27); long.append((UP * s + d * .05, d * .27 + UP * .46, d * rng.uniform(.215, .25) + UP * (.27 - l)))      # over the rim, clear of it, then down
-    plant(p, rng, long, 8, .052, .062, (.29, .41, .16), first=.40, open_=1.4, tone=.2, wood=(.33, .36, .2), thick=.003)
+    plant(p, rng, long, 9, .066, .072, (.29, .41, .16), first=.40, open_=1.4, tone=.2, wood=(.33, .36, .2), thick=.003)
 KINDS = {"pot_geranium0": geranium(0), "pot_geranium1": geranium(1), "pot_laurel": laurel, "pot_trailing": trailing}
 ANY = ("pot_geranium0", "pot_laurel", "pot_trailing", "pot_geranium1", "pot_laurel", "pot_geranium0")
 
