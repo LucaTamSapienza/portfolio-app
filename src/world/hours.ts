@@ -20,6 +20,10 @@ export interface Hour {
   damp?: number;
   /** The photographed sky, turned down: a photographer leaves the shutter open longer than an eye would. */
   dome?: number;
+  /** And its colour, where the eye meets it. The picture was taken with a camera that had its own idea of white. */
+  dye?: [number, number, number];
+  /** Its colour in all that mirrors it: paint, puddles, haze. They look up at the whole of it, and at the lamps too, so what comes back is darker and has lost most of the blue. */
+  wet?: [number, number, number];
   /** Contrast and colour of the film, 1 and 1 for a flat one. */
   film?: [number, number];
   /** What this film calls white: with a sun this low, the film of midday paints everything orange. Gold stays where the sun is, shadows go blue. */
@@ -61,7 +65,7 @@ export const HOURS: Record<PlaceName, Hour> = {
   borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.145, film: [1.4, 0.94], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.7, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.6, 0.55, 0.5] },
   sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.172, film: [1.21, 1.09], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.6, 1.37, 1.03] },
   martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.16, film: [1.37, 0.94], white: [0.94, 1.03, 1.08], side: 1, veil: 0.22, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [60, 40, 22, 0.02], dusk: [0.5, 0.45], skim: 1, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [0.8, 0.98, 0.86] },
-  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.17, key: 0.056, damp: 0.7, film: [1.25, 0.96], white: [0.83, 1, 1.04], shade: [0.86, 1, 0.96], cold: 0.75, veil: 0.55 },
+  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.045, key: 0.128, damp: 0.7, film: [1.3, 1.4], white: [1.02, 1, 0.88], shade: [1.15, 0.98, 0.58], dye: [1.1, 3.2, 7], wet: [0.55, 0.72, 0.74], cold: 0.75, veil: 0.55 },
   colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.031, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
 };
 export const TUNNEL_EXPOSURE = 2.1, TUNNEL_KEY = 0.14;
@@ -90,9 +94,13 @@ export class Air {
   readonly toSun = new Vector3(0, 1, 0);
   /** Where the eye finds it. */
   private readonly seen = new Vector3(0, 1, 0);
-  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), front: uniform(0), ahead: uniform(new Vector2(0, 1)), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1), disc: uniform(new Color(0, 0, 0)), aura: uniform(new Color(0, 0, 0)), wide: uniform(0.03), dusk: uniform(new Vector2(1, 1)), near: uniform(1), tight: uniform(6) };
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), front: uniform(0), ahead: uniform(new Vector2(0, 1)), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(new Color(1, 1, 1)), disc: uniform(new Color(0, 0, 0)), aura: uniform(new Color(0, 0, 0)), wide: uniform(0.03), dusk: uniform(new Vector2(1, 1)), near: uniform(1), tight: uniform(6) };
   /** The photographed sky of the place, when it has one. */
   private photo = texture(pixel(0, 0, 0)) as any; // smooth from the start: three writes the shader for the filter it finds
+  /** The tint of the sky in what shines. */
+  readonly gloss = new Color(1, 1, 1); private clear = new Color(1, 1, 1);
+  /** Around whoever draws what paint and puddles see: they get their own sky. */
+  shine(on: boolean) { const d = this.u.dome.value; if (on) { this.clear.copy(d); d.copy(this.gloss); } else d.copy(this.clear); }
   /** 0 clear, 1 a lid of cloud over everything. */
   cloud = 0;
   /** How much of the sky the cloud has already covered. It comes from in front, with a torn edge, and the street goes dark only when it reaches the sun. Null: as much as `cloud`. */
@@ -135,7 +143,7 @@ export class Air {
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
     this.fine = !!level; u.photo.value = level ? 1 : 0; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
     // the air was measured on the sky it hangs in front of: by night it is blue and nearly black
-    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1); u.dome.value = level.light.dim = h.dome ?? 1; u.haze.value.setRGB(a.away[0] * k, a.away[1] * k, a.away[2] * k); const [dr, dg, db] = h.dust ?? [1, 1, 1]; u.gold.value.setRGB(g[0] * k * dr, g[1] * k * dg, g[2] * k * db); this.stage.blaze = 2.6 * (g[0] * 0.2126 + g[1] * 0.7152 + g[2] * 0.0722); u.thick.value = a.density * (h.veil ?? 1); } u.basin.value = h.basin ?? 0; u.near.value = Math.max(0.01, h.near ?? 0); u.tight.value = h.tight ?? 6;
+    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1), dye = h.dye ?? [1, 1, 1], y = h.wet ?? dye; u.dome.value.setRGB(...dye).multiplyScalar(h.dome ?? 1); (level.light.dim ??= new Color()).copy(this.gloss.setRGB(...y).multiplyScalar(h.dome ?? 1)); u.haze.value.setRGB(a.away[0] * k * y[0], a.away[1] * k * y[1], a.away[2] * k * y[2]); const [dr, dg, db] = h.dust ?? [1, 1, 1]; u.gold.value.setRGB(g[0] * k * dr, g[1] * k * dg, g[2] * k * db); this.stage.blaze = 2.6 * (g[0] * 0.2126 + g[1] * 0.7152 + g[2] * 0.0722); u.thick.value = a.density * (h.veil ?? 1); } u.basin.value = h.basin ?? 0; u.near.value = Math.max(0.01, h.near ?? 0); u.tight.value = h.tight ?? 6;
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...(h.light ?? s.color)); } const d = h.disc ?? [0, 0, 0], a = h.aura ?? [0, 0, 0, 0.03]; u.disc.value.setRGB(d[0], d[1], d[2]); u.aura.value.setRGB(a[0], a[1], a[2]); u.wide.value = a[3]; u.dusk.value.set(...(h.dusk ?? [1, 1])); }
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
     this.sun.position.copy(this.toSun); this.sun.updateMatrixWorld(true); // the shadows know where it is, the light itself has to be told: left alone it falls from straight above
@@ -150,7 +158,7 @@ export class Air {
     const f = this.film, [k, c] = this.mood?.film ?? h.film ?? [1, 1]; f[0] = damp(f[0], lerp(1, k, this.open), 3, dt); f[1] = damp(f[1], lerp(1, c, this.open), 3, dt); this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open * lerp(h.glass ?? 1, 1, this.cloud) : 0;
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.front.value = this.front ?? this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
     this.stage.sunward.copy(this.seen); this.stage.shafts = this.place?.info.sun && !this.u.inside.value ? (h.shafts ?? 0) * this.open * (1 - this.cloud) : 0;
-    if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim = (h.dome ?? 1) * lerp(1, 0.16, this.cloud); } if (!this.u.inside.value) this.shadow.follow(p);
+    if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim?.copy(this.gloss).multiplyScalar(lerp(1, 0.16, this.cloud)); } if (!this.u.inside.value) this.shadow.follow(p);
   }
   /** How much light there is around, 0 to 1: pupils care. */
   get brightness() { return lerp(this.open * (this.hour.power > 0 ? Math.min(1, 0.25 + this.hour.power * 0.09) * (1 - this.cloud * 0.45) : 0.08) + (1 - this.open) * 0.22, 0.2, clamp((this.lamp - 1) / 0.36, 0, 1)); }

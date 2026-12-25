@@ -11,7 +11,7 @@ const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, iv
 type N = any;
 
 /** What a finished place gives to its materials. */
-export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down, 1 as photographed. */ dim?: number; /** The mouths of its tunnels, whose lamps light the first metres of street. */ gates?: Gate[] }
+export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down and tinted, white as photographed. */ dim?: Color; /** The mouths of its tunnels, whose lamps light the first metres of street. */ gates?: Gate[] }
 /** x, z and the direction that goes in, then the light on the road inside. */
 export interface Gate { at: Vector4; tint: Color }
 
@@ -52,7 +52,7 @@ export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
   const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(shade).mul(alone).mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(h.mul(w.y.max(0)).add(wall))).add(spill(gates[0]).add(spill(gates[1])).mul(w.y.max(0).mul(0.6).add(0.4))));
 };
 
-const dim = knob(1, (l) => light(l)?.dim);
+const dim = knob(new Color(1, 1, 1), (l) => light(l)?.dim) as N;
 const across = (d: N) => vec2(atan(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(-0.9999, 0.9999)).div(Math.PI)));
 /** Reflections of the sky, dimmed where the baked light says the sky is hidden. */
 class SkyReflection extends LightingNode {

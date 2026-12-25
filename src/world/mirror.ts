@@ -5,7 +5,7 @@ import * as TSL from "three/tsl";
 import type { Stage } from "../core/stage.ts";
 import { DRY, MIRRORED, MOVING } from "./sun.ts";
 
-const { Fn, If, cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, min, mix, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, luminance, max, min, mix, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** The ground looks at one sheet with two pictures: the street upside down, and under it the same street smeared by a wet road. */
 const CUT = 0.8, TAPS = 60, REACH = 0.46;
@@ -39,7 +39,9 @@ export class Mirror {
     // a mirror is true at its own height only: up a slope it would show things where they are not
     // past the edge of the picture there is nothing to show: over a hundred pixels the image goes soft and becomes the glow of that side of the street
     const rim = max(smoothstep(0.075, 0, min(at.x, at.x.oneMinus())), smoothstep(0.93, 1, at.y));
-    return mix(min(clear, vec3(9)), streak, max(smoothstep(0.02, 0.3, r), rim)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
+    // puddles too: water in a street carries dust, and a hollow under a pine is dark, not a hole. And stone takes the edge off the blue of the evening: only lamps keep all of their colour
+    const all = mix(min(clear, vec3(9)), streak, max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
+    return mix(vec3(l), all, smoothstep(0.25, 1.6, l).mul(0.42).add(0.58)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */

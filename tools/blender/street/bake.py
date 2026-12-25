@@ -103,7 +103,7 @@ if kind == "sun":
     E = np.array(skyinfo["sunE"]); L = bpy.data.lights.new("sun", "SUN"); L.energy = float(E.max()); L.color = E / E.max(); L.angle = .012; o = bpy.data.objects.new("sun", L); s = meta["sky"]; el = np.radians(s["sunElevation"]); h = np.array(s["sunToward"]) / np.linalg.norm(s["sunToward"]); o.rotation_euler = Vector((h[0] * np.cos(el), -h[1] * np.cos(el), np.sin(el))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o)
 if kind == "lamps":
     # head of each lamp: height, reach over the road, irradiance wanted on the ground under it, colour
-    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 1.7, (1, .72, .44)), "lamp_roman": (5.0, 0, 3.8, (1, .49, .15)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
+    HEAD = {"lamp": (7.3, 1.2, 1.6, (1, .66, .36)), "lamp_low": (3.7, 0, 2.5, (1, .70, .40)), "lamp_roman": (5.0, 0, 3.8, (1, .49, .15)), "lantern": (0, 0, 1.5, (1, .60, .27)), "lamp_wall": (4.6, .3, 1.6, (1, .60, .30))}
     for t, x, y, z, yaw, *more in meta["lamps"]:
         if t == "flood":     # sunk in the ground, washes the wall it faces
             from mathutils import Vector

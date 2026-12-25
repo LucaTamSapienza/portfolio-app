@@ -27,7 +27,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
   const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
 
   const colour = Fn(() => {
-    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), facet = vec2(0).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
+    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), facet = vec2(0).toVar(), /** How much of a mirror a damp floor becomes at the lowest angle: a street that is not under water is never white from end to end. */ grain = float(0.97).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
     // where the ground sinks, whatever it is made of: water runs from the asphalt to the stones without asking whose they are. The last two are the tongues it puts out at its rim
     const sunk = macro(g.mul(0.033)).r.mul(0.52).add(macro(g.mul(0.083)).r.mul(0.32)).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.12)).add(macro(g.mul(1.7)).b.sub(0.5).mul(0.05)).toVar(), pour = smoothstep(0.74, 0.97, kit.wet).toVar(), drink = float(0.42).toVar();
     If(kind.lessThan(ASPHALT + 0.5), () => {
@@ -41,13 +41,13 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const at = away.div(half), tyre = smoothstep(0.3, 0.05, at.sub(0.29).abs().mul(half)).max(smoothstep(0.3, 0.05, at.sub(0.71).abs().mul(half))).mul(slow.r.mul(0.8).add(0.4)).mul(chalk.oneMinus()).clamp(0, 1).toVar(), grit = smoothstep(0.75, 0.05, half.sub(away).add(slow.g.sub(0.5).mul(0.5))).toVar();
       // from the saddle the single stones melt into one dark grey: half of what the scan of a bright day shows. Old asphalt is bleached, new patches stay blue-black
       const bare = mix(vec3(0.112, 0.113, 0.114), d.col, 0.5).mul(t.mul(2.2).add(0.76).clamp(0.3, 1.15)).mul(mix(vec3(0.95, 0.98, 1.04), vec3(1.03, 1.0, 0.94), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.45).add(1)).mul(tyre.mul(-0.14).add(1)); col.assign(mix(mix(bare, vec3(0.17, 0.155, 0.13).mul(d.h.mul(0.4).add(0.8)), grit.mul(0.4)), vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1)));
-      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.17)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(sunk.add(t.mul(-0.1)).add(d.h.sub(0.5).mul(-0.15)).add(grit.mul(0.07)).add(0.1), 0, 1));
+      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.17)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(sunk.add(t.mul(-0.1)).add(d.h.sub(0.5).mul(-0.08)).add(grit.mul(0.07)).add(0.1), 0, 1));
       // a rough floor hides most of itself from who skims it: without this a low sun turns all of it into orange sand. The bands still shine, towards the light
       shy.assign(tyre.mul(-0.24).add(0.7).mul(chalk.mul(-0.5).add(1)));
       // skimmed by the eye even old asphalt is a mirror, a poor one: towards a low sun the road turns to pale metal, most of all where the tyres pass
       const graze = normalize(cameraPosition.sub(w)).y.clamp(0, 1).oneMinus().pow(9).mul(kit.skim).mul(chalk.mul(-0.6).add(1)).toVar(); rough.assign(mix(rough, float(0.5).sub(tyre.mul(0.14)).add(tone.sub(0.5).mul(0.3)).add(k.mul(0.2)), graze)); normal.assign(normalize(mix(normal, normalViewGeometry, graze.mul(0.8)))); shy.mulAssign(graze.mul(0.9).oneMinus());
       // damp, not flooded: the stones of the grain stand out of the film dry, and what is left between them breaks a lamp into crumbs
-      dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.34, 0.7, macro(g.mul(0.12)).r.mul(0.7).add(macro(g.mul(0.61)).b.mul(0.3))).mul(0.3).add(0.09)); facet.assign(d.n.mul(0.06));
+      dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.34, 0.7, macro(g.mul(0.12)).r.mul(0.7).add(macro(g.mul(0.61)).b.mul(0.3))).mul(0.22).add(0.13)); facet.assign(d.n.mul(0.06)); grain.assign(0.52);
       // under every asphalt of Rome there is an older street. Along the kerb nobody covers it: a strip of basalt setts laid on the diagonal, and a torn edge
       If(setts.greaterThan(0.01), () => {
         const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = deal(q, other.size).toVar(), k = vec2(1, -1).div(other.size), ex = dFdx(q).mul(k).toVar(), ey = dFdy(q).mul(k).toVar();
@@ -58,7 +58,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const d = lay(base, g, macro), a = macro(g.mul(0.05)), b = macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
       col.assign(d.col.mul(gain).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8))));
       // the mirror lies on the road, eleven centimetres lower: against the walls it would show a slip of light
-      rough.assign(clamp(d.rough.add(0.1), 0.4, 1)); normal.assign(bump(d.n, g, 0.9)); low.assign(sunk.add(0.07).add(d.h.sub(0.5).mul(-0.06))); drink.assign(0.31); dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.4)); gloss.assign(b.r.mul(0.3).add(0.04)); facet.assign(d.n.mul(0.05)); still.assign(smoothstep(0.95, 0.7, mask.y));
+      rough.assign(clamp(d.rough.add(0.1), 0.4, 1)); normal.assign(bump(d.n, g, 0.9)); low.assign(sunk.add(0.07).add(d.h.sub(0.5).mul(-0.06))); drink.assign(0.31); dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.4)); gloss.assign(b.r.mul(0.3).add(0.04)); facet.assign(d.n.mul(0.05)); still.assign(smoothstep(0.95, 0.7, mask.y)); grain.assign(0.52);
     }).ElseIf(kind.lessThan(SOIL + 0.5), () => {
       // gravel and trodden earth; where it is wild, dry grass over it, greener here and there
       const a = macro(g.mul(0.037)), b = macro(g.mul(0.21)), d = lay(base, g, macro), e = lay(other, g.mul(mix(float(1.7), float(1), wild)), macro), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)).sub(mask.x.mul(0.9))); // the mask is where feet have passed, the tint is whose field it is. Only grass goes to straw: bare earth would turn to brick
@@ -104,13 +104,13 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     });
     // rain on a porous floor: darker, then shiny, then a film of water. `low` is 1 in the hollows. When it pours the film lies on everything, pavements too
     gloss.assign(mix(gloss, gloss.mul(0.55).add(0.4), pour.mul(step(kind, PAVING + 0.5)))); dull.mulAssign(pour.mul(-0.6).add(1));
-    const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.16).sub(kit.wet.mul(0.74)))).mul(flat).toVar();
-    col.mulAssign(mix(1, drink, damp).mul(mix(1, 0.6, pool))); rough.assign(mix(mix(rough, mix(rough.mul(0.35).add(0.08), rough.mul(0.75).add(0.1), dull), damp), 0.035, pool)); normal.assign(normalize(mix(normal, normalViewGeometry, pool.mul(0.97)))); settle(normal, sheet, shy.mul(damp.oneMinus()));
+    const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), under = low.sub(float(1.16).sub(kit.wet.mul(0.74))).toVar(), pool = smoothstep(0, 0.19, under).mul(flat).toVar(), /** Only in the middle is there enough water for a picture. Towards the rim the stones come through, and what it shows goes soft before it goes. */ deep = max(smoothstep(0.1, 0.34, under), pond);
+    col.mulAssign(mix(1, drink, damp).mul(mix(1, 0.6, pool))); rough.assign(mix(mix(rough, mix(rough.mul(0.35).add(0.08), rough.mul(0.75).add(0.1), dull), damp), 0.035, pool)); normal.assign(normalize(mix(normal, normalViewGeometry, pool.mul(0.97)))); settle(normal, sheet, shy.mul(damp.mul(0.45).oneMinus()).mul(pour.mul(0.6).oneMinus())); // grains stand out of a thin film and go on hiding each other
     if (!mirror) open.assign(max(open, pool.mul(0.6))); // still water at a low angle looks down the street, where the sky is open
     else {
       // a mirror where the water stands, a long smear where it only wets. Cobbles break it in pieces: each stone is a small lens of its own
-      const v = normalize(cameraPosition.sub(w)), f = float(0.03).add(float(0.97).mul(clamp(v.y, 0, 1).oneMinus().pow(5))), film = max(pool.add(damp.mul(gloss)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond);
-      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool).add(lean).add(facet.mul(clean.oneMinus())), mix(gloss.mul(-0.36).add(0.73), 0.05, clean)).mul(f).mul(film).mul(still)); });
+      const v = normalize(cameraPosition.sub(w)), film = max(pool.add(damp.mul(gloss)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond), f = float(0.03).add(mix(mix(grain, 0.97, pour), 0.97, clean).mul(clamp(v.y, 0, 1).oneMinus().pow(5)));
+      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool).add(lean).add(facet.mul(clean.oneMinus())), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean)).mul(f).mul(film).mul(still)); });
     }
     return vec4(col, 1);
   });

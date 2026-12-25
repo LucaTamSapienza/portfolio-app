@@ -35,6 +35,8 @@ export function print(f: Fact, scale: number): CanvasTexture {
   rule(R0, R0 + 150, y, 2.4); let q = 50; do { font((q -= 1), "italic"); } while (q > 30 && x.measureText(f.source).width > R1 - R0); wrapText(x, f.source, R1 - R0).forEach((l, i) => x.fillText(l, R0, y + 66 + i * 58));
   // the gutter swallows light
   const g = x.createLinearGradient(PW - 150, 0, PW + 150, 0); g.addColorStop(0, "rgb(70 46 24 / 0)"); g.addColorStop(0.36, "rgb(70 46 24 / .16)"); g.addColorStop(0.5, "rgb(44 28 14 / .78)"); g.addColorStop(0.64, "rgb(70 46 24 / .16)"); g.addColorStop(1, "rgb(70 46 24 / 0)"); x.fillStyle = g; x.fillRect(PW - 150, 0, 300, PH);
+  // the lamps are in the water, down on her side: a page this near to them is never as bright at the far corner
+  const near = x.createRadialGradient(SW * 0.86, PH * 1.05, PH * 0.15, SW * 0.86, PH * 1.05, SW * 1.02); near.addColorStop(0, "rgb(255 226 170 / .2)"); near.addColorStop(0.3, "rgb(255 226 170 / 0)"); near.addColorStop(0.42, "rgb(38 34 52 / 0)"); near.addColorStop(1, "rgb(38 34 52 / .42)"); x.fillStyle = near; x.fillRect(0, 0, SW, PH);
   // the strip: edges of many sheets, headband, a page full of lines too small to read
   for (let i = 0; i < 512; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 256; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(512 + i, PH, 16, STRIP); }
   const tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace; tx.anisotropy = 8; return tx;
@@ -102,8 +104,9 @@ export class Book {
     for (let l = 0; l < LEAVES; l++) {
       const k = clamp(turn * (1 + (LEAVES - 1) * 0.42) - l * 0.42, 0, 1), a = smooth(0, 1, k) * Math.PI, hide = k <= 0 || k >= 1, lag = Math.sin(a) * 1.1, N = 7; let x = 0.001, z = 0.009; const row: number[][] = [], back: number[][] = [];
       for (let i = 0; i < N; i++) {
-        const u = i / (N - 1), t = a - lag * (u * u - 0.25) * 0.85, dx = Math.cos(t), dz = Math.sin(t); if (i) { x += (dx * w * 0.97) / (N - 1); z += (Math.max(dz, z < 0.012 ? 0 : -1) * w * 0.97) / (N - 1); } const q = hide ? 0 : 1, last = l === LEAVES - 1, uf = 0.5 + u * 0.499, ub = 0.5 - u * 0.499;
-        const px = x * (Math.abs(x) > 0 ? 1 : 0) * q, pz = (z + Math.abs(x) * s0) * q; void last; row.push([A.dot(px, -H * q, pz, -dz, 0, dx, uf, V(PH - 1)), A.dot(px, H * q, pz, -dz, 0, dx, uf, V(1))]); back.push([A.dot(px, -H * q, pz - 0.0004 * q, dz, 0, -dx, ub, V(PH - 1)), A.dot(px, H * q, pz - 0.0004 * q, dz, 0, -dx, ub, V(1))]);
+        const u = i / (N - 1), t = a - lag * (u * u - 0.25) * 0.85, dx = Math.cos(t), dz = Math.sin(t); if (i) { x += (dx * w * 0.97) / (N - 1); z += (Math.max(dz, z < 0.012 ? 0 : -1) * w * 0.97) / (N - 1); } const q = hide ? 0 : 1, uf = 0.5 + u * 0.499, ub = 0.5 - u * 0.499;
+        // two faces, each a hair on its own side of the sheet: with the back always underneath, a leaf past the middle showed its front from behind, words in the mirror and all
+        const px = x * q, pz = (z + Math.abs(x) * s0) * q, ex = -dz * 0.0005 * q, ez = dx * 0.0005 * q; row.push([A.dot(px + ex, -H * q, pz + ez, -dz, 0, dx, uf, V(PH - 1)), A.dot(px + ex, H * q, pz + ez, -dz, 0, dx, uf, V(1))]); back.push([A.dot(px - ex, -H * q, pz - ez, dz, 0, -dx, ub, V(PH - 1)), A.dot(px - ex, H * q, pz - ez, dz, 0, -dx, ub, V(1))]);
         if (i) { A.quad(row[i - 1][0], row[i][0], row[i - 1][1], row[i][1]); A.quad(back[i][0], back[i - 1][0], back[i][1], back[i - 1][1]); }
       }
     }

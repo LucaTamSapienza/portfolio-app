@@ -84,7 +84,7 @@ export class StreetKit {
     if (name === "prop" || name === "stone") return make("wall", { kind: PROP, a: this.pair(name === "stone" ? "concrete" : "paint"), cut: name === "stone" ? 1 : 0 });
     if (name === "coppi") return make("wall", { kind: ROOF, a: this.pair("coppi") });
     const set = info?.set ?? "concrete", mineral: Mineral = { gain: info?.own ? new Vector3(1, 1, 1) : around(set), show: name === "plaster" ? 0.75 : 1, plaster: name === "plaster" ? 1 : 0, dim: name === "sill" || name === "kerb" ? 0.38 : 0 };
-    if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(1.12, 0.62) });
+    if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(1.9, 0.56) });
     return name === "paving" ? make("ground", { kind: PAVING, a: this.pair(set), gain: around(set) }) : make("wall", { kind: MINERAL, a: this.pair(set), mineral });
   }
 }

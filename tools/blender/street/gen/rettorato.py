@@ -36,11 +36,19 @@ def rettorato(S, b):
         for sg in (-1, 1): B(ch, "slab", o.at(m + sg * 2.95, (P0 + H1) / 2, OUT - .72), U, UP, N, (1.3, H1 - P0, 1.3), bevel=.015, tint=(*TRAV, .25), mask=(.1, .2, .1, 0), dens=6, faces="fblr", uv0=(rng.uniform(0, 9), 0))
         # steps on three sides, the top one is the floor of the porch
         n = 14; rise = (P0 - fl + .1) / n
-        for k in range(n): out = 1.9 + (n - 1 - k) * .40; B(ch, "sill", o.at(m, fl - .1 + (k + .5) * rise, OUT + (out - D) / 2), U, UP, N, (2 * (fw + .2 + (n - 1 - k) * .40), rise, D + out), bevel=.012, tint=(.74, .70, .61, .55), mask=(0, .25, 0, float(rng.random())), dens=5, faces="flru", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+        # from the road a stair is nothing but lines: what is trodden on is pale, what is kicked is dark, and no stone of it stands out
+        for k in range(n):
+            out, half, y = 1.9 + (n - 1 - k) * .40, fw + .2 + (n - 1 - k) * .40, fl - .1 + (k + .5) * rise; g = rng.uniform(.97, 1.03); uv = (rng.uniform(0, 9), rng.uniform(0, 9))
+            for part, c, h, dy in (("flr", .50, rise - .035, -.0175), ("flru", 1.06, .035, rise / 2 - .0175)): B(ch, "cement", o.at(m, y + dy, OUT + (out - D) / 2 + (.012 if c > 1 else 0)), U, UP, N, (2 * half + (.024 if c > 1 else 0), h, D + out), bevel=.006, tint=(.74 * c * g, .70 * c * g, .61 * c * g, .3), mask=(0, .1, 0, 0), dens=6, faces=part, uv0=uv)
         write(S.bag, ch, "STVDIVM VRBIS", o.at(m, TOP - 1.65, OUT), U, N, 1.0); wing = (w / 2 - hw) / 2
         write(S.bag, ch, "SINE FONTE", o.at(wing, T - 1.25, 0), U, N, .82); write(S.bag, ch, "NVLLVM RESPONSVM", o.at(w - wing, T - 1.25, 0), U, N, .82)
-        # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings stay
-        # with the evening. Each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
+        # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings get what every monument
+        # of this city gets at this hour: a lamp in the ground between two windows and the next, and a few on the lawn for what is high up. Gold
+        # stone against a blue sky. Each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
         yaw = float(np.arctan2(-N[0], -N[2])); beam = lambda u, y, d, e, r, lean, wide: S.lamps.append(["flood", *o.at(u, y, d).round(3).tolist(), yaw, e * 1.9, r, lean, wide])
         for x in (-8.7, -2.95, 2.95, 8.7): face = OUT if abs(x) > 5 else OUT - .07; beam(m + x, P0 + .06, face + .95, 1.0, 3, 16, 84); beam(m + x, P0 + .06, face + 1.1, 1.7, 5, 10, 56); beam(m + x, P0 + .06, face + 1.35, 3.6, 8, 7, 30)
+        for u in (m + sg * (hw + .4 + k * 3.25) for sg in (-1, 1) for k in range(5)):
+            if .6 < u < w - .6: beam(u, fl + .1, 1.5, .55, 3, 20, 100); beam(u, fl + .1, 2.1, .70, 6, 15, 70); beam(u, fl + .1, 3.0, .85, 10, 14, 44)
+        for x in (-24, -14.5, -5, 5, 14.5, 24): beam(m + x, fl + .2, 13, .26, 18, 44, 70)
+        for x in (-6, 0, 6): beam(m + x, fl + .2, 14, .34, 24, 33, 34)
     top(S, ch, poly, T + .1, rng)

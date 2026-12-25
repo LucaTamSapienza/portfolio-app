@@ -33,7 +33,8 @@ export function mineral(base: Tile, under: Tile, macro: Macro, p: N, paint: N, a
     const q = vec2(p.x.div(size.x).add(mod(floor(p.y.div(size.y)), 2).mul(0.5)), p.y.div(size.y)).toVar(), f = fract(q).toVar(), one = dice(floor(q)), side = min(f, f.oneMinus()).mul(size).toVar();
     If(joints.lessThan(1.5), () => { col.mulAssign(max(smoothstep(0.03, 0.0, side.x), smoothstep(0.02, 0.0, side.y)).mul(-0.35).add(1).mul(one.mul(0.2).add(0.9))); }).Else(() => {
       // travertine: thin joints, every slab cut from another part of the quarry
-      const aa = max(pixels(p).x, 0.0005); col.mulAssign(one.mul(0.22).add(0.89).mul(smoothstep(float(0.004).add(aa), 0.002, min(side.x, side.y)).mul(float(0.006).div(aa.add(0.006))).mul(-0.62).add(1))); nrm.mulAssign(0.7);
+      // From across a square only the courses are left: long lines one above the other, never a wall of bricks
+      const aa = max(pixels(p).x, 0.0005).toVar(), line = (d: N, w: number, k: number) => smoothstep(float(w).add(aa), w * 0.5, d).mul(float(w * 1.8).div(aa.add(w * 1.8))).mul(-k).add(1); col.mulAssign(one.mul(0.11).add(dice(vec2(floor(q.y), 5.3)).mul(0.13)).add(0.88).mul(line(side.y, 0.007, 0.66)).mul(line(side.x, 0.004, 0.4))); nrm.mulAssign(0.7);
     });
   });
   return { col, rough, nrm, a, plaster };
