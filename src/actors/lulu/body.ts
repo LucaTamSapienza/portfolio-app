@@ -69,7 +69,7 @@ export class Lulu {
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** Colour of the undercoat, for a cat with another coat. */
   tint(r: number, g: number, b: number) { (this.fur.uniforms.root.value as any).setRGB(r, g, b); }
-  /** Light that goes through the coat, 1 in the open. A lamp a metre away is no sun: indoors it drew orange stripes down her legs. */
+  /** 1 in the open, less in a room: how much of the sun goes through her coat, and how much of what surrounds the street she sees. */
   through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); }
   /** 0 in full sun, 1 in the dark. */
   pupil(v: number) { this.eye.pupil = v; if (this.lids) this.lids.weight = 0.36 - 0.24 * v; }

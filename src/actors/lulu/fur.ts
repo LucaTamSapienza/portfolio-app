@@ -93,7 +93,9 @@ export class FurLighting extends LightingModel {
     // on the silhouette the reflected direction is the one that goes straight through, so the sky behind her lights the edge
     const edge = pow(float(1).sub(nv), 3).mul(this.high).mul(this.alone).mul(this.u.backlight).mul(0.55);
     const glow = pow(C, vec3(0.5)).mul(edge).add(this.occ.mul(0.012).mul(this.u.shine));
-    reflectedLight.indirectSpecular.addAssign(radiance.mul(mix(glow, vec3(0.05), this.bare)));
+    // in a room the live cube has the sunrise at the door in it, hundreds of times brighter than the bulb: it painted her chest and legs orange
+    const around = mix(irradiance.div(Math.PI), radiance, this.u.open);
+    reflectedLight.indirectSpecular.addAssign(around.mul(mix(glow, vec3(0.05), this.bare)));
   }
 }
 

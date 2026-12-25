@@ -55,11 +55,26 @@ export function legs(o: Object3D) {
   });
 }
 
-const SUM = new Vector3();
+/** Behind a knee that was bent when the cloth fell the denim is folded twice on itself, a few very long triangles hold it together, and their weights jump from
+ *  thigh to calf: with the leg straight that is a torn flap. Between a ring above the knee and one below, every point of the straight leg goes to the average of its
+ *  neighbours, measured around the leg and along it: a sheet spread like that cannot lie on itself. Space of the bones at rest, metres. */
+export function spread(from: ArrayLike<number>, index: ArrayLike<number>, knee: Vector3) {
+  const N = from.length / 3, UP = 0.25, DOWN = 0.2, all = new Map<string, number>(), id = new Int32Array(N), p: number[][] = [];
+  for (let i = 0; i < N; i++) { const q = [from[i * 3], from[i * 3 + 1], from[i * 3 + 2]], key = q.map((v) => Math.round(v * 2e4)).join(); let k = all.get(key); if (k === undefined) { all.set(key, (k = p.length)); p.push(q); } id[i] = k; }
+  const mid = (y: number) => { const l = p.filter((q) => Math.abs(q[1] - y) < 0.022 && Math.abs(q[0] - knee.x) < 0.15); return [0, 2].map((c) => { const v = l.map((q) => q[c]); return (Math.min(...v) + Math.max(...v)) / 2; }); }, up = mid(knee.y + UP), down = mid(knee.y - DOWN);
+  const axis = (y: number, c: number) => down[c] + (up[c] - down[c]) * clamp((y - knee.y + DOWN) / (UP + DOWN), 0, 1), free = p.map((q) => q[1] - knee.y < UP && knee.y - q[1] < DOWN && Math.abs(q[0] - knee.x) < 0.15);
+  const x = p.map((q) => { const a = q[0] - axis(q[1], 0), b = q[2] - axis(q[1], 1); return [Math.atan2(a, b), q[1], Math.hypot(a, b)]; }), near = p.map(() => new Map<number, number>()), TAU = Math.PI * 2;
+  const tie = (a: number, b: number) => { if (a === b) return; const t = -TAU * Math.round((x[b][0] - x[a][0]) / TAU); near[a].set(b, t); near[b].set(a, -t); }; for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [id[index[i]], id[index[i + 1]], id[index[i + 2]]]; if (free[a] || free[b] || free[c]) { tie(a, b); tie(b, c); tie(c, a); } }
+  const inside = p.map((_, i) => i).filter((i) => free[i] && near[i].size); for (let t = 0; t < 420; t++) for (const i of inside) { let a = 0, y = 0, r = 0; for (const [j, turn] of near[i]) { a += x[j][0] + turn; y += x[j][1]; r += x[j][2]; } const n = near[i].size, q = x[i]; q[0] += (a / n - q[0]) * 1.7; q[1] += (y / n - q[1]) * 1.7; q[2] += (r / n - q[2]) * 1.7; }
+  for (const i of inside) { const [a, y, r0] = x[i], r = r0 + 0.003 * Math.sin((y - knee.y) * 90 + a * 1.6) * smooth(0.13, 0.05, Math.abs(y - knee.y)) * (0.5 - 0.5 * Math.cos(a)); p[i] = [axis(y, 0) + Math.sin(a) * r, y, axis(y, 1) + Math.cos(a) * r]; }
+  const n = p.map(() => new Vector3()), e = new Vector3(), f = new Vector3(), v = p.map((q) => new Vector3(...(q as [number, number, number]))); for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [id[index[i]], id[index[i + 1]], id[index[i + 2]]]; e.subVectors(v[b], v[a]).cross(f.subVectors(v[c], v[a])); n[a].add(e); n[b].add(e); n[c].add(e); }
+  return { id, free, at: v, n: n.map((q) => q.normalize()), calf: p.map((q) => smooth(knee.y + 0.11, knee.y - 0.11, q[1])) };
+}
+
 /** Cloth that fell on a bent knee balloons when the leg goes straight: another fall brings it back to the leg. Written here
  *  and not by the graphics card, which would want a shader for every mesh that changes shape. */
 export class Fold {
-  private at: Float32Array; private by: Float32Array; private n: Int16Array; private nby: Float32Array | null; private now = 0;
+  private at: Float32Array; private by: Float32Array; private n: Int16Array; private nby: Float32Array | null; private now = 0; private hold: { at: BufferAttribute; list: number[]; bent: number[]; straight: number[] } | null = null;
   private constructor(private pos: BufferAttribute, private nor: BufferAttribute, by: BufferAttribute, nby?: BufferAttribute) {
     const list = (a: BufferAttribute) => { const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { o[i * 3] = a.getX(i); o[i * 3 + 1] = a.getY(i); o[i * 3 + 2] = a.getZ(i); } return o; };
     this.at = new Float32Array(pos.array); this.by = list(by); this.n = new Int16Array(nor.array as Int16Array); this.nby = nby ? list(nby) : null;
@@ -68,20 +83,20 @@ export class Fold {
   static take(o: Object3D, iron = false) {
     const out: Fold[] = []; o.traverse((c) => { const m = c as Mesh, g = m.geometry; if (!m.isMesh || !g.morphAttributes.position?.length) return; out.push(new Fold(g.attributes.position as BufferAttribute, g.attributes.normal as BufferAttribute, g.morphAttributes.position[0] as BufferAttribute, g.morphAttributes.normal?.[0] as BufferAttribute | undefined)); if (iron) out[out.length - 1].iron(m as SkinnedMesh); g.morphAttributes = {}; m.updateMorphTargets(); }); return out;
   }
-  /** Two layers of denim that were pressed into each other behind the bent knee do not come apart by themselves when the leg goes straight: one stays
-   *  outside like a torn flap. The straight shape is ironed there, and looks where its new triangles look. */
+  /** The straight shape, wound again behind the left knee. */
   private iron(m: SkinnedMesh) {
-    const { at, by, nby } = this, I = m.geometry.index, S = m.skeleton, k = S?.bones.findIndex((b) => b.name === "calf_l") ?? -1; if (!I || !nby || k < 0) return;
-    const knee = new Vector3().setFromMatrixPosition(S.boneInverses[k].clone().invert()), N = at.length / 3, all = new Map<string, number>(), id = new Int32Array(N), x: Vector3[] = [], heat: number[] = [];
-    for (let i = 0; i < N; i++) { const o = i * 3, key = `${Math.round(at[o] * 2e4)},${Math.round(at[o + 1] * 2e4)},${Math.round(at[o + 2] * 2e4)}`; let q = all.get(key); if (q === undefined) { all.set(key, (q = x.length)); const p = new Vector3(at[o] + by[o], at[o + 1] + by[o + 1], at[o + 2] + by[o + 2]); x.push(p); heat.push(Math.hypot(by[o], by[o + 1], by[o + 2]) < 1e-5 ? 0 : smooth(0.24, 0.12, Math.abs(p.y - knee.y)) * smooth(0.16, 0.12, Math.abs(p.x - knee.x))); } id[i] = q; }
-    if (!heat.some((h) => h > 0)) return; const near = x.map(() => new Set<number>()); for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [id[I.getX(i)], id[I.getX(i + 1)], id[I.getX(i + 2)]]; near[a].add(b).add(c); near[b].add(a).add(c); near[c].add(a).add(b); }
-    for (let t = 0; t < 26; t++) { const old = x.map((p) => p.clone()); near.forEach((l, i) => { if (!heat[i] || !l.size) return; SUM.set(0, 0, 0); for (const j of l) SUM.add(old[j]); x[i].lerp(SUM.divideScalar(l.size), (t % 2 ? -0.42 : 0.5) * heat[i]); }); } // in and out: the creases go, the leg keeps its width
-    const n = x.map(() => new Vector3()), e = new Vector3(), f = new Vector3(); for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [id[I.getX(i)], id[I.getX(i + 1)], id[I.getX(i + 2)]]; e.subVectors(x[b], x[a]).cross(f.subVectors(x[c], x[a])); n[a].add(e); n[b].add(e); n[c].add(e); }
-    for (let i = 0; i < N; i++) { const q = id[i], h = Math.min(1, heat[q] * 3); if (!h) continue; const o = i * 3; n[q].normalize(); for (let c = 0; c < 3; c++) { by[o + c] = x[q].getComponent(c) - at[o + c]; const rest = this.n[i * 4 + c] / 32767; nby[o + c] += (n[q].getComponent(c) - rest - nby[o + c]) * h; } }
+    const { at, by } = this, S = m.skeleton, bone = (n: string) => S.bones.findIndex((b) => b.name === n), c = bone("calf_l"), t = bone("thigh_l"), J = m.geometry.attributes.skinIndex as BufferAttribute, W = m.geometry.attributes.skinWeight as BufferAttribute; if (c < 0 || t < 0 || !by.some((q) => Math.abs(q) > 1e-3)) return;
+    const nby = (this.nby ??= new Float32Array(at.length)) /* the model brings no normals for the straight leg */, I = m.geometry.index!.array, knee = new Vector3().setFromMatrixPosition(S.boneInverses[c].clone().invert()), straight = at.map((q, i) => q + by[i]), r = spread(straight, I, knee), hold = (this.hold = { at: W, list: [] as number[], bent: [] as number[], straight: [] as number[] });
+    r.id.forEach((q, i) => {
+      if (!r.free[q]) return; const y = straight[i * 3 + 1] - knee.y, h = smooth(0.25, 0.18, y) * smooth(-0.2, -0.14, y); for (let k = 0; k < 3; k++) { const o = i * 3 + k; by[o] = r.at[q].getComponent(k) - at[o]; nby[o] = r.n[q].getComponent(k) - this.n[i * 4 + k] / 32767; }
+      const j = [0, 1, 2, 3].map((k) => J.getComponent(i, k)), w = [0, 1, 2, 3].map((k) => W.getComponent(i, k)), seat = (b: number) => { let k = j.findIndex((v, l) => v === b && w[l] > 0); if (k < 0) { k = w.findIndex((v) => v === 0); if (k >= 0) { j[k] = b; J.setComponent(i, k, b); w[k] = 1e-9; } } return k; }, a = seat(c), b = seat(t); if (a < 0 || b < 0) return;
+      const to = w.map((o, k) => o * (1 - h) + h * (k === a ? r.calf[q] : k === b ? 1 - r.calf[q] : 0)); hold.list.push(i); hold.bent.push(...w); hold.straight.push(...to);
+    });
   }
   /** 0 as it fell, 1 all the way to the other shape. */
   set(k: number) {
     if (Math.abs(k - this.now) < 0.004) return; this.now = k; const p = this.pos.array as Float32Array, { at, by, n, nby } = this; for (let i = 0; i < p.length; i++) p[i] = at[i] + by[i] * k; this.pos.needsUpdate = true;
+    const h = this.hold; if (h) { h.list.forEach((i, l) => { for (let c = 0; c < 4; c++) h.at.setComponent(i, c, h.bent[l * 4 + c] + (h.straight[l * 4 + c] - h.bent[l * 4 + c]) * k); }); h.at.needsUpdate = true; }
     if (nby) { const q = this.nor.array as Int16Array; for (let i = 0, j = 0; j < nby.length; i += 4, j += 3) for (let c = 0; c < 3; c++) q[i + c] = Math.max(-32767, Math.min(32767, n[i + c] + nby[j + c] * k * 32767)); this.nor.needsUpdate = true; }
   }
 }
