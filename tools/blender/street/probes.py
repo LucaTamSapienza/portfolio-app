@@ -17,6 +17,10 @@ else:
     for k in ("sky", "sun", "lamps"):
         f = DIR / f"probes_{k}.npy"
         if f.exists(): a = np.load(f).astype("f4")[..., :3]; h = a.shape[0] // 2; tot = tot + a.reshape(h, 2, per, 6, 2, 3).mean((1, 4)).reshape(-1, 6, 3)[:n]
+    # a point that ended up inside a wall is black: it reads what the nearest one in the open reads
+    if (DIR / "probes_inside.npy").exists():
+        from scipy.spatial import cKDTree
+        a = np.load(DIR / "probes_inside.npy").astype("f4")[..., :1]; h = a.shape[0] // 2; f = a.reshape(h, 2, per, 6, 2, 1).mean((1, 4)).reshape(-1, 6)[:n].mean(1); bad = f > .3; C = np.load(DIR / "probes.npy"); tot[bad] = tot[~bad][cKDTree(C[~bad]).query(C[bad])[1]]; print("PROBES in a wall", int(bad.sum()), "of", n)
     E = np.maximum(tot, 0) * np.pi; m = int(ok.sum()); g = np.zeros((2, 6, G[3], G[2], 3), "f4")
     from scipy.ndimage import distance_transform_edt
     near = distance_transform_edt(~ok, return_distances=False, return_indices=True)

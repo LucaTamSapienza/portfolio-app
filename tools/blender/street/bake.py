@@ -1,7 +1,9 @@
 # Light, and only light. One short pass per call, so the queue stays free for others:
-#   Blender -b --factory-startup -P bake.py -- DIR sky|sun|lamps|probes_sky|probes_sun [samples] [tile/of]
+#   Blender -b --factory-startup -P bake.py -- DIR sky|sun|lamps|inside|probes_sky|probes_sun|probes_inside [samples] [tile/of]
 # DIR holds scene.npz and scene.json from gen.scene. Writes DIR/<pass>.npy: diffuse radiance without colour,
 # to be multiplied by pi. The sun's own light is left out of `sun`: only what it bounces is kept.
+# `inside` is not light: it is how much of what a point sees is the wrong side of things. In a wall, or under the road, it is
+# nearly all of it, and whatever was measured there is worth nothing. It also writes where each texel is and which way it looks.
 import bpy, json, sys, time
 import numpy as np
 from pathlib import Path
@@ -18,37 +20,51 @@ def albedo(mat, tint, mask):
     if mat in ("glass", "water"): return np.full_like(t, .04)
     if s and not s.get("neutral") and (m.get("own") or not m.get("tinted")): t = np.tile(np.array(s["mean"], "f4") * m.get("gain", 1), (len(t), 1)) * (t if m.get("tinted") else 1)
     return np.clip(t * .92, .02, .85)
-def mesh(name, P, F, A, uv=None):
+def mesh(name, P, F, A, uv=None, N=None):
+    """`N`: the way each point looks, as the game has it. Left to itself Blender works it out from the triangles around, and one splinter turned upside down is enough to point a piece of pavement at the earth."""
     me = bpy.data.meshes.new(name); P, F = B(P), F.astype("i4"); me.vertices.add(len(P)); me.vertices.foreach_set("co", P.astype("f4").ravel()); me.loops.add(F.size); me.loops.foreach_set("vertex_index", F.ravel()); me.polygons.add(len(F)); me.polygons.foreach_set("loop_start", np.arange(0, F.size, 3, dtype="i4")); me.polygons.foreach_set("loop_total", np.full(len(F), 3, "i4"))
     a = me.color_attributes.new("alb", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.concatenate([A, np.ones((len(A), 1))], 1).astype("f4").ravel())
     if uv is not None: l = me.uv_layers.new(name="lm"); q = uv[F.ravel()].copy(); q[:, 1] = 1 - q[:, 1]; l.data.foreach_set("uv", q.astype("f4").ravel())
-    me.update(calc_edges=True); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); return o
+    me.update(calc_edges=True); me.shade_flat() if N is None else me.normals_split_custom_set_from_vertices(B(N.astype("f4"))); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); return o
 def material(name, clear=0.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear(); out = n.new("ShaderNodeOutputMaterial"); d = n.new("ShaderNodeBsdfDiffuse"); c = n.new("ShaderNodeVertexColor"); c.layer_name = "alb"; l.new(c.outputs[0], d.inputs[0]); s = d.outputs[0]
     if clear: t = n.new("ShaderNodeBsdfTransparent"); x = n.new("ShaderNodeMixShader"); x.inputs[0].default_value = clear; l.new(s, x.inputs[1]); l.new(t.outputs[0], x.inputs[2]); s = x.outputs[0]
     l.new(s, out.inputs[0]); return m
+def foliage():
+    """Leaves with their real outline: as half clear boards, three tufts of grass in a row made a black hole in the pavement."""
+    m = material("foliage", .5); n, l = m.node_tree.nodes, m.node_tree.links; x = next(q for q in n if q.bl_idname == "ShaderNodeMixShader"); p = n.new("ShaderNodeTexImage"); p.image = bpy.data.images.load(str(ROOT / ".lavoro/tmp/strade/tex/leaves.png")); p.image.alpha_mode = "CHANNEL_PACKED"
+    k = n.new("ShaderNodeMath"); k.operation = "SUBTRACT"; k.inputs[0].default_value = 1; l.new(p.outputs["Alpha"], k.inputs[1]); l.new(k.outputs[0], x.inputs[0]); return m
 def join(parts):
     k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]
-solid, clear = material("solid"), material("leaves", .5); target, loose, extra, leafy = [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
+solid = material("solid"); target, loose, extra, leafy = [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
 for m in meta["meshes"]:
     k = m["key"]; g = lambda k, a, own=m.get("own"): Z[f"{k}/{a}"][:own] if a == "F" else Z[f"{k}/{a}"]      # faces that read the light of another are not measured
     A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
     if m["mat"] == "net" or m["chunk"].startswith("drift"): continue      # as thin as a carpet: its baked shade would show as a black rim
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
-        if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].startswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
-        else: (leafy if m["mat"] == "leaf" else extra).append((g(k, "P"), g(k, "F"), A))
+        if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].startswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb"), g(k, "N")))
+        elif m["mat"] == "leaf": leafy.append((g(k, "P"), g(k, "F"), A, g(k, "uv")))
+        else: extra.append((g(k, "P"), g(k, "F"), A))
     else:      # every placed copy becomes real geometry: small, and it shades like the thing itself
         n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] in ("prop", "stone") else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]
-        AA = A[None] * (1 - own + own * lin(col)[:, None]); (leafy if m["mat"] == "leaf" else extra).append((W.reshape(-1, 3), (F[None] + np.arange(len(yaw))[:, None, None] * len(P)).reshape(-1, 3), np.broadcast_to(AA, W.shape).reshape(-1, 3)))
+        AA = A[None] * (1 - own + own * lin(col)[:, None]); W, F, AA = W.reshape(-1, 3), (F[None] + np.arange(len(yaw))[:, None, None] * len(P)).reshape(-1, 3), np.broadcast_to(AA, W.shape).reshape(-1, 3); leafy.append((W, F, AA, np.tile(g(k, "uv"), (len(yaw), 1)))) if m["mat"] == "leaf" else extra.append((W, F, AA))
 world = mesh("target", *join(target)); world.data.materials.append(solid)
 lying = None
 if loose:      # what is stuck on the ground must not darken the ground under it
     lying = mesh("loose", *join(loose)); lying.data.materials.append(solid)
     for v in ("diffuse", "glossy", "shadow", "transmission", "camera"): setattr(lying, "visible_" + v, False)
 if extra: mesh("extra", *join(extra)).data.materials.append(solid)
-if leafy: mesh("leafy", *join(leafy)).data.materials.append(clear)
+if leafy: mesh("leafy", *join(leafy)).data.materials.append(foliage())
 plan = json.loads((ROOT / f"src/world/layouts/{meta['place']}.json").read_text())
+# the trees belong to the game, their shade does not: a trunk and a cloud of leaves each. Trunk radius and height, middle of the crown, its radius and half its height
+WOODS = {"pine": (.28, 11, 12.7, 5.9, 2.3), "cypress": (.25, 2, 6.8, 1.5, 6.5), "tree_plane": (.26, 6, 8.6, 4.4, 4.0), "oleander": (.05, .6, 1.2, 1.3, 1.05), "lemon": (.07, 1.2, 1.9, 1.35, .95)}; crowns, trunks = [], []
+for q in plan["props"]:
+    if q["type"] not in WOODS: continue
+    r, h, mid, R, H = (v * q.get("scale", 1) for v in WOODS[q["type"]]); at = np.array([q["x"], q.get("y", 0), q["z"]], "f4"); a, b = np.meshgrid(np.arange(13) / 12 * 2 * np.pi, np.linspace(-.5, .5, 8) * np.pi, indexing="ij"); a, b = a.ravel(), b.ravel(); ring = lambda n, m: np.array([(i * m + j + d, i * m + j + e, i * m + j + f) for i in range(n - 1) for j in range(m - 1) for d, e, f in ((0, 1, m), (1, m + 1, m))])
+    P = np.stack([np.cos(a) * np.cos(b) * R, mid + np.sin(b) * H, np.sin(a) * np.cos(b) * R], 1) + at; crowns.append((P, ring(13, 8), np.tile(np.array([.05, .066, .03], "f4"), (len(P), 1))))
+    P = np.stack([np.cos(a) * r, np.where(b < 0, -.2, h), np.sin(a) * r], 1) + at; trunks.append((P, ring(13, 8), np.tile(np.array([.16, .11, .08], "f4"), (len(P), 1))))
+if crowns: mesh("crowns", *join(crowns)).data.materials.append(material("crowns", .4)); mesh("trunks", *join(trunks)).data.materials.append(solid)
 # a house has no earth under it (gen/ground.py): without a lid the sky below the horizon would shine up through its open doors
 lids = [b for b in plan["buildings"] if b.get("solid", True) and not b.get("pilotis") and not b.get("portico") and len(b["poly"]) > 2]
 if lids:
@@ -99,8 +115,18 @@ if kind == "lamps":
     for n, i, *c in meta["lit"]:
         if n == "lantern": continue      # a window lights the pavement in front of it
         pos, yaw, col = Z[f"i/{n}/pos"][i], float(Z[f"i/{n}/yaw"][i]), np.array(c); L = bpy.data.lights.new("pane", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 1.0, 1.6; L.energy = float(col.max() * .45 * np.pi * 1.6); L.color = col / col.max(); o = bpy.data.objects.new("pane", L); o.location = (pos[0] + np.sin(yaw) * .12, -(pos[2] + np.cos(yaw) * .12), pos[1] + 1.0); o.rotation_euler = (np.pi / 2, 0, yaw); scene.collection.objects.link(o)
-scene.render.engine = "CYCLES"; c = scene.cycles; pref = bpy.context.preferences.addons["cycles"].preferences; pref.compute_device_type = "METAL"; pref.get_devices(); [setattr(d, "use", d.type == "METAL") for d in pref.devices]; c.device = "GPU"; c.samples = SPP; c.use_adaptive_sampling = False; c.max_bounces = c.diffuse_bounces = 5; c.transparent_max_bounces = 12; c.use_denoising = False; c.sample_clamp_indirect = 20
+if kind == "inside":
+    n, l = solid.node_tree.nodes, solid.node_tree.links; d = next(q for q in n if q.bl_idname == "ShaderNodeBsdfDiffuse"); [l.remove(q) for q in list(d.inputs[0].links)]; d.inputs[0].default_value = (.02, .02, .02, 1); e, back, both, end = n.new("ShaderNodeEmission"), n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeAddShader"), next(q for q in n if q.bl_idname == "ShaderNodeOutputMaterial")
+    # a wall under its own coping, or the pavement under a step, touches something: that is not a place where light is measured either
+    way, near, most = n.new("ShaderNodeLightPath"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath"); near.operation, most.operation = "LESS_THAN", "MAXIMUM"; near.inputs[1].default_value = .015; l.new(way.outputs["Ray Length"], near.inputs[0]); l.new(near.outputs[0], most.inputs[0]); l.new(back.outputs["Backfacing"], most.inputs[1])
+    l.new(most.outputs[0], e.inputs[1]); l.new(d.outputs[0], both.inputs[0]); l.new(e.outputs[0], both.inputs[1]); l.new(both.outputs[0], end.inputs[0]); solid.cycles.emission_sampling = "NONE"; plain = material("plain")
+    for o in list(scene.collection.objects):      # only what the street is made of has a wrong side: a bin or a sheet of leaves is seen from both
+        if o.type == "MESH" and o is not world and o is not obj and o.data.materials[0] is solid: o.data.materials[0] = plain
+scene.render.engine = "CYCLES"; c = scene.cycles; pref = bpy.context.preferences.addons["cycles"].preferences; pref.compute_device_type = "METAL"; pref.get_devices(); [setattr(d, "use", d.type == "METAL") for d in pref.devices]; c.device = "GPU"; c.samples = SPP; c.use_adaptive_sampling = False; c.max_bounces = c.diffuse_bounces = 5; c.transparent_max_bounces = 48; c.use_denoising = False; c.sample_clamp_indirect = 20
 img = bpy.data.images.new("out", *size, float_buffer=True, alpha=True); img.generated_color = (0, 0, 0, 0); t = solid.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; solid.node_tree.nodes.active = t
 bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True); (lying and obj is world) and lying.select_set(True); bpy.context.view_layer.objects.active = obj; T1 = time.time()
+if PASS == "inside":
+    for what, how in (("where", {"type": "POSITION"}), ("facing", {"type": "NORMAL", "normal_space": "OBJECT"})): c.samples = 1; bpy.ops.object.bake(**how, margin=0, use_clear=True); q = np.empty(size[0] * size[1] * 4, "f4"); img.pixels.foreach_get(q); np.save(DIR / f"{what}.npy", q.reshape(size[1], size[0], 4)[::-1, :, :3])
+    c.samples = SPP
 bpy.ops.object.bake(type="DIFFUSE", pass_filter={"INDIRECT"} if kind == "sun" else {"DIRECT", "INDIRECT"}, margin=0, use_clear=True)
 a = np.empty(size[0] * size[1] * 4, "f4"); img.pixels.foreach_get(a); a = a.reshape(size[1], size[0], 4)[::-1]; np.save(DIR / f"{PASS}.npy", a.astype("f2")); print(f"BAKE {PASS} {size} {SPP} spp: load {T1 - T0:.1f}s bake {time.time() - T1:.1f}s, covered {(a[..., 3] > 0).mean():.2f}, mean {a[a[..., 3] > 0][:, :3].mean(0).round(3)}, bad {int((~np.isfinite(a)).sum())}")

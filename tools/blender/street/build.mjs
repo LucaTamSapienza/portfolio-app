@@ -14,14 +14,14 @@ const reg = JSON.parse(readFileSync("src/world/materials.json")), missing = Obje
 rmSync(work, { recursive: true, force: true });
 await Promise.all([
   missing.length && run("textures", py, `${here}/textures.py`, ...missing),
-  ...["leaves", "macro", "decals"].filter((k) => !existsSync(`${tex}/${k}.ktx2`) && !existsSync(`${tex}/${k}_c.ktx2`)).map((k) => run(k, py, `${here}/sheets.py`, k)),
+  ...["leaves", "macro", "decals"].filter((k) => (!existsSync(`${tex}/${k}.ktx2`) && !existsSync(`${tex}/${k}_c.ktx2`)) || (k === "leaves" && !existsSync(".lavoro/tmp/strade/tex/leaves.png"))).map((k) => run(k, py, `${here}/sheets.py`, k)),
   !(existsSync(`${tex}/sky_${place}.ktx2`) && existsSync(`.lavoro/tmp/strade/tex/sky_${place}.json`)) && run("sky", py, `${here}/sheets.py`, `sky:${place}`),
   run("scene", py, "-m", "gen.scene", place, "--out", work, "--scale", draft ? "0.5" : "1", ...(clip ? [`--clip=${clip}`] : [])),
 ]);
 await run("probes", py, `${here}/probes.py`, work, "points");
-const night = reg.nights?.includes(place), passes = night ? ["sky", "lamps", "probes_sky", "probes_lamps"] : ["sky", "sun", "probes_sky", "probes_sun"], n = draft ? "16" : "224";
+const night = reg.nights?.includes(place), passes = night ? ["sky", "lamps", "probes_sky", "probes_lamps", "inside", "probes_inside"] : ["sky", "sun", "probes_sky", "probes_sun", "inside", "probes_inside"], n = draft ? "16" : "224";
 // a draft fits one turn in the queue, a final bake takes a few of about two minutes
-if (draft) await heavy("bake", `${here}/bake.sh`, work, n, ...passes); else for (const p of night ? [["sky", "probes_sky"], ["lamps"], ["probes_lamps"]] : [passes.slice(0, 2), passes.slice(2)]) await heavy(`bake ${p[0]}`, `${here}/bake.sh`, work, n, ...p);
+if (draft) await heavy("bake", `${here}/bake.sh`, work, n, ...passes); else for (const p of night ? [["sky", "probes_sky", "inside", "probes_inside"], ["lamps"], ["probes_lamps"]] : [["sky", "sun", "inside", "probes_inside"], ["probes_sky", "probes_sun"]]) await heavy(`bake ${p[0]}`, `${here}/bake.sh`, work, n, ...p);
 await Promise.all([run("gather", py, `${here}/probes.py`, work, "gather"), run("light", py, `${here}/light.py`, work)]);
 await run("pack", "node", `${here}/pack.mjs`, work, out);
 console.log(`${place} in ${((Date.now() - t0) / 1000).toFixed(0)}s, in ${out}`);

@@ -2,17 +2,28 @@
 import json, sys
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, label
+from scipy.ndimage import binary_dilation, distance_transform_edt, label
 sys.path.insert(0, str(Path(__file__).parent)); from sheets import write_hdr
 D = Path(sys.argv[1]); passes = [D / f"{k}.npy" for k in ("sky", "sun", "lamps")]; A = [np.load(p).astype("f4") for p in passes if p.exists()]
 a = sum(x[..., :3] for x in A); ok = A[0][..., 3] > 0
 # texels cut by the edge of a window were half measured inside the wall, in the dark: they take the light of the wall next to them
 lab, k = label(~ok); size = np.bincount(lab.ravel()); hole = (lab > 0) & (size[lab] < 6000) & (lab != np.argmax(np.r_[0, size[1:]])); near = binary_dilation(hole, np.ones((3, 3))) & ok; good = ok & ~near; i = distance_transform_edt(~good, return_distances=False, return_indices=True); a = np.where((near & (a.sum(2) < .8 * a[i[0], i[1]].sum(2)))[..., None], a[i[0], i[1]], a)
+def mend(img, ok):
+    """Where a wall goes into a pillar or a pavement under a wall, light was measured inside the stone: black, and it bleeds out as a
+    sooty rim. Those texels take the light of the nearest points in the open that look the same way."""
+    if not (D / "inside.npy").exists(): return img
+    from scipy.spatial import cKDTree
+    f = np.load(D / "inside.npy").astype("f4")[..., 0]; P, N = np.load(D / "where.npy"), np.load(D / "facing.npy") * 2 - 1; N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-6); X = np.concatenate([P, N * .5], 2); good, bad = ok & (f < .1), ok & (f > .2)
+    d, i = cKDTree(X[good]).query(X[bad], k=6, workers=-1); w = 1 / (d + .02) ** 2; new = (img[good][i] * w[..., None]).sum(1) / w.sum(1, keepdims=True); old = img[bad]; sure = (f[bad] > .5) | (new.sum(1) > old.sum(1)); img = img.copy(); img[bad] = np.where(sure[:, None], new, old); print("MENDED", round(float(bad.sum() / ok.sum()), 3), "of the texels, reach p50/p99", np.percentile(d[:, 0], [50, 99]).round(2)); return img
 def nlm(img, ok, r=2, sig=.35):
-    """Small bilateral in log space over valid texels only: takes the grain, leaves the edges of the light."""
-    L = np.log(np.maximum(img, 1e-4)); acc, wt = np.zeros_like(L), np.zeros(L.shape[:2] + (1,), "f4"); g = np.where(ok[..., None], gaussian_filter(np.where(ok[..., None], L, 0), (1, 1, 0)) / np.maximum(gaussian_filter(ok.astype("f4"), 1), 1e-3)[..., None], 0)
-    for y in range(-r, r + 1):
-        for x in range(-r, r + 1): q, m, o = (np.roll(v, (y, x), (0, 1)) for v in (L, g, ok)); w = np.exp(-((g - m) ** 2).sum(2) / (2 * sig ** 2) - (x * x + y * y) / (2 * r * r / 2))[..., None] * (o & ok)[..., None]; acc += q * w; wt += w
+    """Small bilateral in log space over valid texels only: takes the grain, leaves the edges of the light. Charts lie one or two texels
+    apart, and the next one may be the back of a house: every texel listens to its own chart only, or a pavement ends in a black smear."""
+    L = np.log(np.maximum(img, 1e-4)); acc, wt = np.zeros_like(L), np.zeros(L.shape[:2] + (1,), "f4"); own = label(ok)[0]; near = [(y, x) for y in range(-r, r + 1) for x in range(-r, r + 1)]
+    def over(y, x): return (ok & (np.roll(own, (y, x), (0, 1)) == own))[..., None]
+    g, k = np.zeros_like(L), np.zeros_like(wt)
+    for y, x in near: w = np.exp(-(x * x + y * y) / 2) * over(y, x); g += np.roll(L, (y, x), (0, 1)) * w; k += w
+    g /= np.maximum(k, 1e-6)
+    for y, x in near: w = np.exp(-((g - np.roll(g, (y, x), (0, 1))) ** 2).sum(2) / (2 * sig ** 2) - (x * x + y * y) / (2 * r * r / 2))[..., None] * over(y, x); acc += np.roll(L, (y, x), (0, 1)) * w; wt += w
     return np.where(ok[..., None], np.exp(acc / np.maximum(wt, 1e-6)), 0)
 def calm(img, ok, n=60, edge=.09):
     """In the dark a few hundred samples get the amount of light right but not its colour: walls broke out in rainbows. The colour of bounced light
@@ -23,5 +34,5 @@ def calm(img, ok, n=60, edge=.09):
     c = k[..., :3] / np.maximum(k[..., 3:], 1e-6); pass_ = [(np.exp(-((c - np.roll(c, *q)) ** 2).sum(2) / (2 * edge ** 2)) * (ok & np.roll(ok, *q)))[..., None] * .2 for q in four]; stay = 1 - sum(pass_)
     for _ in range(n): k = stay * k + sum(g * np.roll(k, *q) for g, q in zip(pass_, four))
     return np.where(ok[..., None], k[..., :3] / np.maximum(k[..., 3:], 1e-6) * L[..., None], 0)
-a = calm(nlm(a, ok), ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
+a = calm(nlm(mend(a, ok), ok), ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
 write_hdr(D / "lightmap.hdr", np.maximum(a, 0)); print("LIGHTMAP", a.shape, "irradiance p5/p50/p95", np.percentile(a.mean(2), [5, 50, 95]).round(2))

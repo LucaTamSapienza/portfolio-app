@@ -162,7 +162,7 @@ class Ground:
                     if k < .01: continue
                     A, B = (v3(p[0], s.p.y(*p) + k + .002, p[1]) for p in (a, b)); U = B - A; N = v3(n[0], 0, n[1])
                     if np.cross(U, UP) @ N < 0: A, B, U = B, A, -U
-                    g = rng.uniform(.45, .7); L = np.linalg.norm(U); s.b.quad(f"b{int((m[0] + s.p.shift) // s.p.block)}_{int(m[1] // s.p.block)}", "kerb", A - UP * (k + .06), U, UP, L, k + .06, tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=4)
+                    g = rng.uniform(.45, .7); L = np.linalg.norm(U); s.b.panel(f"b{int((m[0] + s.p.shift) // s.p.block)}_{int(m[1] // s.p.block)}", "kerb", A - UP * (k + .06), U, UP, [0, L], [0, .07, k + .06], tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=8, sunk=.07)
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
         x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
