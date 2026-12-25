@@ -2,6 +2,7 @@
 //   node tools/eyes/run.mjs shots borgata:40 borgata:200 sanlorenzo   pictures at distances along the route
 //   node tools/eyes/run.mjs ride borgata 40                           forty seconds of real riding, measured
 //   node tools/eyes/run.mjs scenes mural storm                        moments prepared in scenes.mjs
+//   node tools/eyes/run.mjs tries borgata:0 a "" b "g.stage.look.bloom.value=.1"   one view, changed on the fly
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
 // Options: --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
@@ -43,6 +44,10 @@ try {
   } else if (cmd === "look") {
     // look <place> <name> "<js>"   runs some code in the page, lets game time pass, takes a picture
     const [p, n, js, secs = "3"] = rest; await open(p); await page.evaluate(() => { window.roma.manual = true; }); const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma;${js}})()`), js); await page.evaluate((s) => window.roma.simulate(+s), secs); await page.evaluate(async () => { for (let i = 0; i < 12; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(300); const st = await state(); report({ file: await shot(n), result: r, at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, scene: st.scene, calls: st.calls, tris: st.tris });
+  } else if (cmd === "tries") {
+    // tries <place:s:yaw:far> <name> "<js>" [<name> "<js>" ...]   the same view again and again, with something changed each time
+    const [spec, ...pairs] = rest, [p, s = "", yaw = "", far = ""] = spec.split(":"); await open(p); await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]);
+    for (let i = 0; i < pairs.length; i += 2) { const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma;${js}})()`), pairs[i + 1]); await page.waitForTimeout(+(opt.wait ?? 1500)); report({ file: await shot(pairs[i]), ...(r === undefined ? {} : { result: r }), light: (await state()).light }); }
   } else if (cmd === "scenes") {
     // scenes [name ...]   the moments listed in scenes.mjs, one picture each
     const { SCENES } = await import("./scenes.mjs"); let here = null;

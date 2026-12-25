@@ -8,6 +8,9 @@ import type { Ground } from "../world/layout.ts";
 export interface Subject { x: number; y: number; z: number; yaw: number; speed: number; yawRate: number; lean: number; accel: number; rattle: number; walking: boolean }
 export interface Shot { pos: Vector3; look: Vector3; fov?: number }
 
+/** The rider stands a third of the way in, seen from low, wheels on the ground: the road and what waits at the end of it keep the middle. */
+const FRAME = { side: 0.5, yaw: 0.06, dist: 1.12, up: 0.05 };
+
 export class CameraRig {
   readonly camera = new PerspectiveCamera(50, 1, 0.08, 1800);
   /** Drag offsets the visitor has asked for. They fade away once the ride goes on. */
@@ -15,6 +18,8 @@ export class CameraRig {
   /** A place can ask for a different framing: yaw in radians, shift to the side, distance factor, eyes lifted by some radians. */
   bias = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   shake = 0;
+  /** Which side of the rider the eye would rather stand on: -1 right, 1 left. Walls and parked cars have the last word. */
+  side = -1; private at = -1; private want = -1; private since = 9;
   private b = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
   private lift = new Spring(0, 1.7, 0.75); private t = 0;
@@ -22,7 +27,7 @@ export class CameraRig {
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); if (!this.shot) this.mix = 1; }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); this.at = this.want = this.side; if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {
@@ -32,7 +37,7 @@ export class CameraRig {
   }
   get staged() { return this.shot !== null; }
   /** Where the eye points on the plan: walking follows it. */
-  get heading() { return this.yaw + this.yawOff + this.b.yaw; }
+  get heading() { return this.yaw + this.yawOff + this.b.yaw - this.at * FRAME.yaw; }
 
   update(dt: number, s: Subject, input: Input, ground: Ground | null, walls: Colliders | null, aspect: number) {
     this.t += dt;
@@ -50,10 +55,16 @@ export class CameraRig {
     this.y = damp(this.y, s.y, 9, dt);
     const lift = this.lift.step(clamp(-s.accel * 0.012, -0.05, 0.09), dt);
     this.dist = damp(this.dist, (s.walking ? 3.1 : lerp(3.05, 3.65, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
-    const portrait = smooth(1.25, 0.55, aspect), d = this.dist * this.zoom * this.b.dist * lerp(1, 1.12, portrait);
-    const yaw = this.yaw + this.yawOff + this.b.yaw, pitch = clamp(lerp(0.15, 0.12, fast) + this.pitchOff + this.b.height * 0.1, -0.12, 1.25);
-    const pivot = (s.walking ? 1.24 : lerp(1.3, 1.34, fast)) + lift + this.b.height;
-    const sx = Math.cos(yaw), sz = -Math.sin(yaw), side = this.b.side;
+    const portrait = smooth(1.25, 0.55, aspect), d = this.dist * this.zoom * this.b.dist * FRAME.dist * lerp(1, 1.05, portrait);
+    // the eye goes round to the other shoulder when somebody parked where it wanted to be
+    if (walls && (this.since += dt) > 1.2) {
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), to = room(this.side) || !room(-this.side) ? this.side : -this.side;
+      if (to !== this.want) { this.want = to; this.since = 0; }
+    }
+    this.at = damp(this.at, this.want, 1.1, dt);
+    const third = this.at * lerp(1, 0.34, portrait), yaw = this.yaw + this.yawOff + this.b.yaw - this.at * FRAME.yaw * lerp(1, 0.5, portrait), pitch = clamp(lerp(0.12, 0.09, fast) + this.pitchOff + this.b.height * 0.1, -0.12, 1.25);
+    const pivot = (s.walking ? 1.06 : lerp(1, 1.04, fast)) + lift + this.b.height;
+    const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = this.b.side + third * FRAME.side; if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
     const cp = Math.cos(pitch);
     this.pos.set(this.tgt.x - Math.sin(yaw) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw) * d * cp);
@@ -73,7 +84,7 @@ export class CameraRig {
     const cam = this.camera;
     this.fov = damp(this.fov, lerp(lerp(46, 58, fast), lerp(60, 70, fast), portrait) + this.b.fov, 2.8, dt);
     this.roll = damp(this.roll, -s.lean * 0.13, 5, dt);
-    cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(this.b.up); cam.rotateZ(-this.roll);
+    cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(this.b.up - FRAME.up); cam.rotateZ(-this.roll);
     cam.fov = this.fov;
 
     // staged views blend in and out of the ride
