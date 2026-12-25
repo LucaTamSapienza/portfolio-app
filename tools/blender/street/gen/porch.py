@@ -1,0 +1,97 @@
+"""Where you come in from the street: what stands under the pillars of the office, what is painted and parked in front of it,
+and what the people upstairs keep on their balconies. Nobody believes in a door with nothing beside it."""
+import numpy as np
+from .mesh import UP, v3, unit
+from . import parts as K
+from .campus import bike
+from .letters import write
+
+X, Y, Z = K.X, K.Y, K.Z
+BRASS, DARK = (.70, .53, .26), (.05, .042, .035)
+
+def bells(p):
+    """Two columns of buttons under a grille, each with its strip of paper. The paper is blank: whose name it is, is nobody's business."""
+    p.box((0, .17, .014), (.17, .34, .028), tint=K.col("#a9a69c"), rough=.32, metal=.8, own=0, bevel=.005)
+    for k in range(4): p.box((0, .285 + k * .011, .0285), (.10, .004, .002), tint=K.col("#1d1c1a"), own=0, faces="f")
+    for k in range(5):
+        for sx in (-1, 1): p.box((sx * .062, .045 + k * .044, .031), (.016, .016, .008), tint=K.col("#e8e4d6"), rough=.4, own=0, faces="udlrf"); p.box((sx * .028, .045 + k * .044, .029), (.040, .020, .003), tint=K.col("#efeadb"), own=0, faces="f")
+def mailboxes(p):
+    """Ten of them in two rows, pressed steel, and somebody never takes the leaflets out."""
+    w, h = .27, .36; p.box((0, h, .13), (5 * w + .04, 2 * h + .04, .24), tint=K.col("#5d554a"), rough=.5, metal=.3, own=0, faces="udlr"); p.box((0, h, .235), (5 * w + .04, 2 * h + .04, .01), tint=K.col("#37322b"), rough=.6, own=0, faces="f")
+    for i in range(5):
+        for j in range(2):
+            c = (i - 2) * w, j * h + h / 2; p.box((*c, .247), (w - .018, h - .018, .014), tint=K.col("#8f8676" if (i + 2 * j) % 4 else "#998f7d"), rough=.38, metal=.55, own=0, bevel=.004, faces="udlrf")
+            p.box((c[0], c[1] + .10, .2555), (.17, .022, .003), tint=K.col("#15130f"), own=0, faces="f"); p.box((c[0], c[1] - .02, .2555), (.085, .026, .003), tint=K.col("#e6e0cf"), own=0, faces="f"); p.lathe([(0, .006), (.011, .006), (.011, 0)], 8, c=(c[0], c[1] - .10, .254), tint=K.col("#c9c4b4"), rough=.3, metal=.8, own=0)
+            if (i, j) in ((1, 1), (3, 0), (4, 1)): p.box((c[0] + .01, c[1] + .135, .272), (.15, .085, .012), tint=K.col(("#d8d2c2", "#c9b27a", "#b9c3c8")[i % 3]), rough=.8, own=0, rot=(X, unit(Y + Z * .55), unit(Z - Y * .55)))
+def ashtray(p):
+    p.lathe([(0, 0), (.15, 0), (.15, .02), (.125, .03), (.125, .60), (.14, .61), (.14, .64), (.12, .64), (.115, .60), (0, .605)], 20, tint=K.col("#6f706c"), rough=.38, metal=.7, own=0)
+    for a, r in ((.3, .05), (2.1, .07), (3.7, .03), (5.2, .08)): p.tube([(np.cos(a) * r, .605, np.sin(a) * r), (np.cos(a) * r + .012, .632, np.sin(a) * r + .01)], .004, 5, tint=K.col("#d9c9a4"), own=0)
+def ceiling_lamp(p):
+    """A disc of opal glass in an iron ring: the light that stays on under every porch of Rome."""
+    p.lathe([(.0, 0), (.19, 0), (.19, -.05), (.165, -.055)][::-1], 24, tint=K.col("#34312c"), rough=.5, own=0); n = 20; q = np.linspace(0, 2 * np.pi, n + 1)[:-1]
+    P = [v3(0, -.105, 0)] + [v3(np.cos(a) * .10, -.092, np.sin(a) * .10) for a in q] + [v3(np.cos(a) * .165, -.05, np.sin(a) * .165) for a in q]; N = [-UP] + [unit(v3(np.cos(a) * .35, -1, np.sin(a) * .35)) for a in q] + [unit(v3(np.cos(a), -.6, np.sin(a))) for a in q]
+    F = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)] + [t for k in range(n) for e in [(k + 1) % n] for t in ((1 + k, 1 + n + k, 1 + n + e), (1 + k, 1 + n + e, 1 + e))]; p.b.add(p.n, "glass", P, N, F, (.05, 1.45), (1, 1, 1, .5), (.06, 0, 0, 0))
+def rack(p):
+    p.tube([(-.3, 0, 0), (-.3, .70, 0), (-.24, .77, 0), (.24, .77, 0), (.3, .70, 0), (.3, 0, 0)], .022, 8, tint=K.col("#7d7f7c"), rough=.4, metal=.7, own=0)
+def chain(p):
+    a = np.linspace(0, 2 * np.pi, 15); p.tube([v3(np.cos(t) * .16, .52 + .17 * np.sin(t) - .03 * np.cos(2 * t), .02 + .09 * np.cos(t)) for t in a], .013, 6, tint=K.col("#7a2f28"), rough=.6, own=0); p.box((.02, .34, .05), (.055, .07, .03), tint=K.col("#b59a5a"), rough=.35, metal=.8, own=0, bevel=.006)
+def no_stopping(p):
+    """The board of a driveway: a white plate with the round sign on it. The words are written by whoever hangs it."""
+    p.box((0, 0, .008), (.45, .62, .012), tint=K.col("#d9d6cc"), rough=.45, own=0, grime=.5, bevel=.003); p.box((0, 0, -.012), (.05, .5, .03), tint=K.col("#7d7f7c"), own=0, faces="lr")
+    disc = lambda r, z, c, n=28: p.b.add(p.n, "prop", [v3(0, .07, z)] + [v3(np.cos(a) * r, .07 + np.sin(a) * r, z) for a in np.linspace(0, 2 * np.pi, n + 1)], Z, [(0, k + 1, k + 2) for k in range(n)], (0, 0), K.col(c), (.45, 0, 0, .3)); disc(.185, .0150, "#a62b22"); disc(.150, .0156, "#23508c")
+    d = unit(X + -Y); n = unit(np.cross(Z, d)); o = v3(0, .07, .0163); p.b.add(p.n, "prop", [o - d * .165 - n * .018, o + d * .165 - n * .018, o + d * .165 + n * .018, o - d * .165 + n * .018], Z, [(0, 1, 2), (0, 2, 3)], (0, 0), K.col("#a62b22"), (.45, 0, 0, .3))
+
+def entry(S, o, r, u, fl, back, high, pillars):
+    """`o` is the front of the house, `r` the wall at the back of the porch, `u` the middle of the door."""
+    ch, put = r.ch, lambda n, b, du, y, out, yaw=0.0, color="#ffffff", scale=1, seed=.4: S.parts.place(n, b, r.at(u + du, fl + y, out), r.yaw + yaw, scale, color, seed); rng = np.random.default_rng(118)
+    S.anchors["door"] = [round(float(q), 3) for q in r.at(u, fl, .02)]
+    plan = S.plan.d["markers"]["office"].get("door"); far = np.hypot(*(np.array(plan, float) - np.array(S.anchors["door"])[[0, 2]])) if plan else 9
+    if far > .5: raise SystemExit(f"porch: the plan says the door is at {plan}, it is at {S.anchors['door']}: the words over it would hang in the air")
+    r.box(u + 1.62, fl + 1.72, .010, .40, .25, .014, "prop", BRASS, .5, bevel=.004, mask=(.27, .9, 0, .25), dens=40, faces="ulrfd"); write(S.bag, ch, "MARTES AI", r.at(u + 1.62, fl + 1.725), r.U, r.N, .046, deep=.0035, off=.0165, tint=(*DARK, .5), mask=(.5, .3, 0, .1), dens=40)
+    for sx in (-1, 1):
+        for sy in (-1, 1): r.box(u + 1.62 + sx * .18, fl + 1.72 + sy * .105, .0185, .012, .012, .004, "prop", (.55, .42, .22), .5, bevel=.001, mask=(.3, .9, 0, .1), dens=10)
+    put("bells", bells, 1.62, 1.20, .002); put("mailboxes", mailboxes, -3.05, 1.0, .002); r.box(u, fl + .012, .42, 1.25, .024, .72, "prop", (.15, .098, .055), .8, bevel=.004, mask=(.95, 0, 0, .5), dens=12); put("ashtray", ashtray, 2.25, 0, .34)
+    for du, s in ((2.95, 1.75), (-1.62, 1.2)): p = r.at(u + du, fl + .002, .42); S.parts.place("pot", K.pot, p, r.yaw + du, s, "#ffffff", .3); S.green(p + UP * .27 * s, .62 * s ** .5, rng)
+    put("rack", rack, -5.1, 0, .62); put("bike_porch", bike(0), -4.95, 0, .78, np.pi / 2 + .04, "#3d5a4c"); put("chain", chain, -5.05, 0, .70)
+    for du, out in ((0, 1.7), (-m_of(o) * 2, back * .5), (m_of(o) * 2, back * .5)): put("porch_lamp", ceiling_lamp, du, high, out); S.lit.append(["porch_lamp", len(S.parts.items["porch_lamp"]) - 1, 4.6, 3.1, 1.55])
+    k = pillars[len(pillars) // 2 + 1]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
+    forecourt(S, o)
+def m_of(o): return (o.w - .6) / max(2, round(o.w / 3.7))
+
+def lived(S, o, y, f, us, segs, D, pots, awn):
+    """The balconies of the storeys that are not an office. Written storey by storey: what one keeps, the next does not."""
+    rng = np.random.default_rng(900 + f * 7); inside = lambda x, r=.0: any(a + r < x < b - r for a, b in segs)
+    HANG = {1: (0,), 2: (5,), 3: (1, 6), 4: (4,)}; BIKE = {2: 6, 4: 1}; COOL = {1: (1, 5), 2: (0,), 3: (4,), 4: (0, 6)}; SHADE = {1: (6,), 3: (0,), 4: (5,)}
+    for k, u in enumerate(us):
+        if not inside(u): continue
+        under = inside(u + 1.0, .5)      # the stretch below the window, where there is no door to stop
+        if k in HANG.get(f, ()) and inside(u - 1.4) and inside(u + 1.4): s = 1 + (f * 3 + k) % 4; o.part(f"washing{s}", K.washing(s), u, y + .95, D + .02, seed=.3)
+        if k in SHADE.get(f, ()) and inside(u - 1.55) and inside(u + 1.55): o.part("awning", K.awning, u, y + 2.75, .02, awn, seed=.6)
+        if BIKE.get(f) == k and under: S.parts.place("bike_porch", bike(0), o.at(u + .95, y + .012, .52), o.yaw + np.pi / 2 - .05, 1, "#8a3b32", .7)
+        elif k in COOL.get(f, ()) and under: S.parts.place("aircon_floor", pots["cooler"], o.at(u + 1.0, y + .02, .12), o.yaw, 1, "#ffffff", float(rng.random()))
+        for _ in range(int(rng.integers(0, 4))):
+            x = u + rng.uniform(-1.6, 1.6); s = rng.uniform(.8, 1.25)
+            if inside(x, .25): p = o.at(x, y + .01, D - .3); S.parts.place("pot", K.pot, p, o.yaw + x, s, "#ffffff", float(rng.random())); S.green(p + UP * .27 * s, rng.uniform(.3, .6), rng)
+
+DEEP = 6.0           # from the front of the house to the pavement
+LINES = (4.3, 7.5, 10.1, 19.1, 21.7, 24.1, 26.7)      # where the lines are, along the front. Whoever parks is in the plan: `martes.mjs`
+def forecourt(S, o):
+    """Blue lines that two summers of tyres have eaten, a manhole, and what the wind leaves where it cannot go on."""
+    at = lambda u, out: o.at(u, 0, out)[[0, 2]]; rng = np.random.default_rng(41); ch = o.ch; y = lambda x, z: float(S.plan.y(x, z)); bays = [(*at(u, .75), *at(u, 5.0)) for u in LINES] + [(*at(a, .75), *at(b, .75)) for a, b in ((LINES[0], LINES[2]), (LINES[3], LINES[6]))]
+    for q in S.plan.d["props"]:      # who parks across a line, or before the door, was put there by somebody who did not look
+        if not q["type"].startswith("car_"): continue
+        u, out = (v3(q["x"], 0, q["z"]) - o.O) @ o.U, (v3(q["x"], 0, q["z"]) - o.O) @ o.N
+        if 0 < u < o.w and 0 < out < DEEP + 1 and (min(abs(u - l) for l in LINES) < .95 or LINES[2] < u < LINES[3]): raise SystemExit(f"forecourt: {q['type']} at u {u:.2f} stands on a line or before the door")
+    for x0, z0, x1, z1 in bays:
+        A, B = np.array((x0, z0), float), np.array((x1, z1), float); L = np.linalg.norm(B - A); d = (B - A) / L; n = np.array((-d[1], d[0])); t, on = 0.0, True
+        while t < L:
+            s = min(rng.uniform(.25, .95) if on else rng.uniform(.03, .16) * (1.9 if rng.random() < .25 else 1), L - t)
+            if on and s > .04:
+                w0, w1 = rng.uniform(.030, .058, 2), rng.uniform(.030, .058, 2); P = [A + d * t - n * w0[0], A + d * (t + s) - n * w1[0], A + d * (t + s) + n * w1[1], A + d * t + n * w0[1]]; P = [v3(a, y(a, b) + .006, b) for a, b in P]; g = rng.uniform(.75, 1.1); N = unit(np.cross(P[1] - P[0], P[3] - P[0])); F = [(0, 1, 2), (0, 2, 3)]
+                if N[1] < 0: N, F = -N, [(0, 2, 1), (0, 3, 2)]
+                S.bag.add(ch, "cement", P, N, F, [p[[0, 2]] for p in P], (.13 * g, .24 * g, .42 * g, .7), (.5, 0, 0, 0), [(0, 0), (s, 0), (s, .1), (0, .1)], S.bag.atlas.chart(s, .1, 4))
+            t += s; on = not on
+    S.lay(1, *at(13.1, 3.4), .3, .74, .74); S.lay(3, *at(17.6, 1.5), .1, .42, .42)
+    for i, (u, out) in enumerate(((.7, .35), (.6, DEEP - .6), (o.w - .7, .4), (o.w - .5, DEEP - .5), (10.6, .3), (20.9, .3), (17.6, .28))):      # along the step of the porch and in the four corners
+        for j in range(3): S.lay(4, *at(u + rng.uniform(-.6, .6), max(.2, out + rng.uniform(-.1, .35))), rng.uniform(0, 6), *([rng.uniform(.6, 1.2)] * 2), lift=.007 + .001 * j)
+        S.lay("drift" if i % 2 else "dust", *at(u, out + .1), rng.uniform(-.2, .2) + np.pi / 2, 1.0, 1.6, lift=.005)

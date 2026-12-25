@@ -27,7 +27,10 @@ p.line("car", "viale", "R", 166, 262, 6.6, -1.05, { box: [0.85, 1.9], kinds: ["c
 p.prop("pine", -14.5, 73, 0.4, { r: 0.4 }).prop("pine", -20.5, 79, 2.1, { r: 0.4 }).prop("pine", -13.2, 84.5, 4.0, { r: 0.4 });
 for (const [i, z] of [67.6, 70.2, 74.6, 77.4, 80.1].entries()) p.prop("oleander", -10.9 - (i % 2) * 0.5, z, i * 1.3, { r: 0.5 });
 p.prop("nasone", -9.35, 72.4, -1.6, { r: 0.25 }).prop("chair", -12.6, 71.2, 2.3).prop("chair", -13.5, 70.4, 1.1).prop("bin", -9.4, 64.9, 0, { r: 0.25 });
-p.marker("office", -14.4, 108, -Math.PI / 2, { door: [-17.9, 108.2] });
+// whoever works upstairs is still here: noses to the porch, between the blue lines, and the way to the door is free
+p.prop("car_hatch_blue", -14.9, 96.6, -Math.PI / 2 + 0.03, { box: [0.85, 1.9] }).prop("car_panda_white", -14.7, 101.6, -Math.PI / 2 - 0.05, { box: [0.8, 1.75] }).prop("car_hatch_grey", -15.1, 113.2, -Math.PI / 2 + 0.02, { box: [0.85, 1.9] });
+p.prop("scooters", -16.2, 116.4, -Math.PI / 2, { box: [1, 1.2] });
+p.marker("office", -14.4, 108, -Math.PI / 2, { door: [-22.9, 106.3] });
 p.portal("entry", "viale", 34, -1, { to: "sanlorenzo", at: "exit" });
 p.portal("exit", "viale", 290, 1, { to: "minerva", at: "entry", turn: -1 });
 p.markerOn("spawn", "viale", 40, -1.7);
