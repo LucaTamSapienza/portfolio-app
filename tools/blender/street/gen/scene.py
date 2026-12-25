@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import borgata, rettorato, far, palazzo, walls, works, portal, parts as K, green
+from . import borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -55,12 +55,14 @@ class Scene:
         s.g.roads(); s.g.kerbs(); s.g.skirts(); s.g.land()
         for b in s.plan.d["buildings"]:
             if not s.near(np.mean(b["poly"], 0), 12): continue
-            if b["style"] in ("borgata", "school"): borgata.house(s, b)
+            if b["style"] == "borgata": borgata.house(s, b)
+            elif b["style"] == "school": school.school(s, b)
             elif b["style"] == "viaduct": works.viaduct(s, b)
             elif b["style"] == "rettorato": rettorato.rettorato(s, b)
             else: getattr(palazzo, b["style"])(s, b)
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
+            elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
         s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); far.build(s); s.home(); return s
     def home(s):

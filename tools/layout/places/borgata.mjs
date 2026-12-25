@@ -37,9 +37,12 @@ p.wall({ road: "main", side: "L", from: 0, to: 20.5, set: 0.5, h: 1.9, style: "g
 
 // the school with the piano crossing, on the outside of the bend
 p.building({ id: "school", style: "school", floors: 2, color: "ochre", poly: [[6, 196], [4.5, 232], [18, 233], [20, 197]], seed: 3 });
-p.wall({ road: "main", side: "L", from: 196, to: 268, set: 0.6, h: 2.1, style: "railing", gates: 1 });
+p.wall({ road: "main", side: "L", from: 196, to: 241.4, set: 0.6, h: 2.1, style: "railing" });
 p.zone("piano", { road: "main", from: 226.5, to: 230.5, half: 2.7 });
 p.markerOn("piano", "main", 228.5);
+
+// its yard: old asphalt from the gate to the door, where everybody waits for the bell
+p.square("cortile", "asphalt", [...p.offsetLine("main", "L", 222, 262, 0.75), [4.9, 233], [4.3, 232], [5.9, 196]]);
 
 // the high school, set back behind pines. The first scooter waits outside
 p.building({ id: "liceo", style: "school", floors: 3, color: "brick", poly: [[-24, 312], [-26, 268], [-42, 267], [-40, 313]], seed: 5 });
@@ -66,4 +69,7 @@ const gate = along(p.curves.main, 354.7, 0.4), g = [Math.round(gate.x * 100) / 1
 p.landmark({ type: "aqueduct", top: 26.5, pts: [[330, 90], [215, 205], [112, 292], [48, g[1] - 3], [-52, g[1] + 3], [-150, 318], [-262, 236], [-360, 120]], cross: { leg: 4, at: g, span: 8.6 } });
 p.clear((q) => q.x < 6 && q.x > -20 && ((q.type === "pine" && q.z > 312) || (q.type === "lamp" && q.z > 316)));
 p.route(["main", 10, 412]);
+// last, or every garden wall before them would change owner
+p.wall({ road: "main", side: "L", from: 245.2, to: 268, set: 0.6, h: 2.1, style: "railing" });
+p.wall({ road: "main", side: "L", from: 241.4, to: 245.2, set: 0.6, h: 2.1, style: "gate" });
 export default p;
