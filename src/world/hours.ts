@@ -1,5 +1,5 @@
 // The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
-import { Color, DirectionalLight, Group, HemisphereLight, PointLight, Vector3, type Scene, type Texture } from "three/webgpu";
+import { Color, DirectionalLight, Group, HemisphereLight, PointLight, Vector2, Vector3, type Scene, type Texture } from "three/webgpu";
 import { Fn, If, asin, atan, cameraPosition, exp, float, fog, mix, mx_fractal_noise_float, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, time, uniform, vec2, vec3 } from "three/tsl";
 import { pixel } from "../core/family.ts";
 import { clamp, damp, lerp } from "../core/math.ts";
@@ -63,6 +63,12 @@ const lid = (d: any): any => {
   return mix(mix(vec3(0.026, 0.031, 0.041), vec3(0.125, 0.14, 0.166), pow(k, float(1.7) as any)), vec3(0.235, 0.25, 0.265), exp(up.mul(-6.5)).mul(0.8));
 };
 
+/** Where the lid has already arrived: it slides over the street from in front, torn, and paler where the sun still finds its edge. x: how much cloud, y: the lit edge. */
+const arriving = (d: any, front: any, ahead: any): any => {
+  const q = d.xz.div(d.y.max(0.02).add(0.2)), t = (time as any).mul(0.02), n = (mx_fractal_noise_float as any)(vec3(q.x.mul(0.9).add(t), q.y.mul(0.9).sub(t), 7.7), 4), k = smoothstep(float(-0.5), float(0.5), q.dot(ahead).add(n.mul(1.7)).sub(mix(float(6.6), float(-6.6), front) as any) as any) as any;
+  return vec2(k, k.mul(k.oneMinus()).mul(4));
+};
+
 export class Air {
   readonly sun = new DirectionalLight(0xffffff, 1); readonly fill = new HemisphereLight(0xffffff, 0x888888, 1); readonly shadow: SunShadow;
   /** The lamps of a tunnel, for whoever moves under them. They are not in the scene: walls and road have their light already. */
@@ -74,11 +80,15 @@ export class Air {
   readonly toSun = new Vector3(0, 1, 0);
   /** Where the eye finds it. */
   private readonly seen = new Vector3(0, 1, 0);
-  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1), disc: uniform(new Color(0, 0, 0)) };
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), front: uniform(0), ahead: uniform(new Vector2(0, 1)), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1), disc: uniform(new Color(0, 0, 0)) };
   /** The photographed sky of the place, when it has one. */
   private photo = texture(pixel(0, 0, 0)) as any; // smooth from the start: three writes the shader for the filter it finds
   /** 0 clear, 1 a lid of cloud over everything. */
   cloud = 0;
+  /** How much of the sky the cloud has already covered. It comes from in front, with a torn edge, and the street goes dark only when it reaches the sun. Null: as much as `cloud`. */
+  front: number | null = null;
+  /** How much quicker than usual the eye opens: somebody who sees a storm coming does not need a second to get used to it. */
+  haste = 1;
   /** A bolt somewhere behind the roofs, 0 to 1. */
   flash = 0;
   /** A room has its own film and its own light meter. Null outside. */
@@ -98,7 +108,7 @@ export class Air {
     this.sky = sky;
     const across = (d: any) => vec2((atan as any)(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(0.004, 0.9999)).div(Math.PI)));
     const pd = normalize(dir) as any, shot = this.photo.sample(across(pd)).level(0).rgb.mul(u.dome);
-    const above = Fn(() => { const c = vec3(shot).add(u.disc.mul(smoothstep(float(0.999975), float(0.999982), pd.dot(u.dir)))).toVar(); If(u.cloud.greaterThan(0.002), () => { const l = lid(pd).toVar(); c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), u.cloud)); }); return c; });
+    const above = Fn(() => { const c = vec3(shot).add(u.disc.mul(smoothstep(float(0.999975), float(0.999982), pd.dot(u.dir)))).toVar(); If(u.front.greaterThan(0.002), () => { const l = lid(pd).toVar(), k = arriving(pd, u.front, u.ahead).toVar(); l.addAssign(vec3(0.62, 0.62, 0.6).mul(k.y).mul(u.cloud.oneMinus())); c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), k.x)); }); return c; });
     (stage.scene as any).backgroundNode = mix(sky(pd), above(), u.photo).add(stars(pd).mul(u.stars)).mul(u.inside.oneMinus());
     const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
     // haze over a finished place: cool away from the sun, gold towards it
@@ -120,15 +130,15 @@ export class Air {
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
     this.sun.position.copy(this.toSun); this.sun.updateMatrixWorld(true); // the shadows know where it is, the light itself has to be told: left alone it falls from straight above
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
-    this.stage.look.bloom.value = h.bloom; (this.stage.look.white.value as any).set(...(h.white ?? [1, 1, 1])); (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.thin = u.thick.value;
+    this.stage.look.bloom.value = h.bloom; (this.stage.look.white.value as any).set(...(h.white ?? [1, 1, 1])); (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.front = null; this.haste = 1; this.thin = u.thick.value;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3, indoors = false) {
     this.lamp = damp(this.lamp, indoors ? 1.36 : 1, 2, dt);
     this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { const want = this.place.exposure(p.x, p.z); this.exposure = damp(this.exposure, want, want < this.exposure ? 2.2 : 1.1, dt); this.place.look(p.x, p.z); }
-    const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log((this.mood?.key ?? h.key) * this.lift * this.lamp), this.open)));
+    const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt * this.haste, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log((this.mood?.key ?? h.key) * this.lift * this.lamp), this.open)));
     const f = this.film, [k, c] = this.mood?.film ?? h.film ?? [1, 1]; f[0] = damp(f[0], lerp(1, k, this.open), 3, dt); f[1] = damp(f[1], lerp(1, c, this.open), 3, dt); this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open * lerp(h.glass ?? 1, 1, this.cloud) : 0;
-    this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
+    this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.front.value = this.front ?? this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
     this.stage.sunward.copy(this.seen); this.stage.shafts = this.place?.info.sun && !this.u.inside.value ? (h.shafts ?? 0) * this.open * (1 - this.cloud) : 0;
     if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim = (h.dome ?? 1) * lerp(1, 0.16, this.cloud); } if (!this.u.inside.value) this.shadow.follow(p);
   }
