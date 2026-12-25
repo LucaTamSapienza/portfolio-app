@@ -34,8 +34,8 @@ const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; sto
       ],
       stay: [
         { cast: "lady", wear: { skin: OLD, hair: [0.12, 0.05, 0.03], top: [0.38, 0.27, 0.33], shoe: WINE }, kit: "beater", move: "beat", at: [-8.44, 28.35], yaw: 1.57, y: 11.67, carpet: true, nosy: 0.25 },
-        { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [7.95, 105.75], yaw: -2.95, nosy: 0.8 },
-        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [8.0, 104.35], yaw: 0.25, nosy: 0.6 },
+        { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [8.75, 105.55], yaw: -2.35, nosy: 0.8 },
+        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [7.55, 104.55], yaw: 0.95, nosy: 0.6 },
         { cast: "girl", wear: { hair: CHESTNUT, top: [0.30, 0.09, 0.07], legs: DENIM, shoe: WHITE, second: NAVY }, kit: "phone", move: "phone", at: at(167.6, -3.3), yaw: 1.2, nosy: 0.4 },
         { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait", at: at(169.6, -3.45), yaw: 2.5, nosy: 0.7 },
       ], stop: at(168.6, -3.62) as P2, bar: [9.52, 106.75, -1.53] };
@@ -49,14 +49,14 @@ const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; sto
         { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN, second: [0.09, 0.16, 0.10] }, kit: "bags", move: "bags", pace: 1.12, path: run(at, 58, 96, -5.0), from: 58, nosy: 0.8 },
       ],
       stay: [
-        { cast: "big", wear: { skin: OLD, hair: GREY, top: [0.045, 0.07, 0.11], legs: [0.045, 0.07, 0.11], second: GREY, shoe: BROWN }, move: "arms", at: [-9.45, 217.9], yaw: 2.3, nosy: 1 },
+        { cast: "big", wear: { skin: OLD, hair: GREY, top: [0.045, 0.07, 0.11], legs: [0.045, 0.07, 0.11], second: GREY, shoe: BROWN }, move: "arms", at: [-8.75, 215.2], yaw: 2.3, nosy: 1 },
         { cast: "youth", wear: { hair: CHESTNUT, top: TEAL, legs: BLACK, shoe: WHITE }, kit: "phone", move: "phone", at: at(121.4, -4.55), yaw: 1.4, nosy: 0.5 },
       ] };
   },
   colosseo: () => ({
     go: [
       { cast: "suit", wear: { hair: GREY, top: BLACK, legs: BLACK, second: WHITE, shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: 0.4, nosy: 0.4, ahead: 14 },
-      { cast: "woman", wear: { skin: PALE, hair: BLACK, top: [0.24, 0.03, 0.035], shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: -0.4, nosy: 0.6, ahead: 14 },
+      { cast: "woman", wear: { skin: PALE, hair: BLACK, top: [0.13, 0.022, 0.028], shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: -0.4, nosy: 0.6, ahead: 14 },
       { cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: WHITE, shoe: BROWN }, move: "walk", pace: 1.25, path: [[112, 40], [100, 44], [90, 52], [78, 60], [62, 71], [40, 80]], from: 85, nosy: 0.5 },
       { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: BLACK, shoe: WHITE }, move: "walk", pace: 1.2, path: [[-26, 162.4], [-10, 163.2], [8, 163.6], [26, 162.6], [44, 161.2]], from: 90, nosy: 0.6 },
     ],

@@ -15,13 +15,13 @@ import type { Foot } from "./stains.ts";
 
 /** Colour over the neutral paint of the model, then how metallic and how rough compared with it. */
 type Paint = [number, number, number, number?, number?];
-interface Kind { files: [string, string]; /** A spot of the atlas that is smooth and pale: whoever wants to be glass or a lamp from afar borrows it. */ blank?: [number, number]; /** The same on the model for close up. */ pale?: [number, number]; /** Half width, half length, distance between the axles. */ size: [number, number, number]; close: number; far: number; paints: Record<string, Paint[]> }
+interface Kind { files: [string, string]; /** A spot of the atlas that is smooth and pale: whoever wants to be glass or a lamp from afar borrows it. */ blank?: [number, number]; /** The same on the model for close up. */ pale?: [number, number]; /** Where the atlas of the far model keeps the headlamps: baked shut they come out white as paper, and an unlit lamp is grey glass, darker at the top. */ lamps?: [number, number, number, number]; /** Half width, half length, distance between the axles. */ size: [number, number, number]; close: number; far: number; paints: Record<string, Paint[]> }
 const PANDA: Record<string, Paint[]> = { white: [[0.8, 0.8, 0.76]], red: [[0.4, 0.03, 0.026]], green: [[0.05, 0.155, 0.095]], blue: [[0.05, 0.1, 0.23]], wine: [[0.115, 0.018, 0.024]], sand: [[0.5, 0.43, 0.3]], any: [[0.58, 0.5, 0.35], [0.8, 0.8, 0.76]], sale: [[0.306, 0.525, 0.7]] };
 const KINDS: Record<string, Kind> = {
-  panda: { files: ["panda", "panda_lod1"], blank: [0.9341, 0.729], pale: [0.1624, 0.6921], size: [0.76, 1.7, 2.16], close: 11, far: 260, paints: PANDA },
-  city: { files: ["car_city", "car_city_lod1"], blank: [0.2769, 0.9019], pale: [0.7712, 0.8474], size: [0.8, 1.82, 2.3], close: 11, far: 260, paints: { white: [[0.72, 0.69, 0.6]], red: [[0.42, 0.031, 0.026]], blue: [[0.11, 0.26, 0.3]], wine: [[0.13, 0.02, 0.026]], any: [[0.027, 0.027, 0.031], [0.72, 0.69, 0.6]] } },
-  hatch: { files: ["car_hatch", "car_hatch_lod1"], blank: [0.7456, 0.145], pale: [0.0623, 0.115], size: [0.86, 2.0, 2.5], close: 11, far: 260, paints: { grey: [[0.5, 0.51, 0.525], [0.106, 0.112, 0.125]], blue: [[0.037, 0.075, 0.2, 0.8]], white: [[0.8, 0.8, 0.78, 0, 1.1]], any: [[0.3, 0.31, 0.32], [0.03, 0.031, 0.035]] } },
-  van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 11, far: 300, paints: { white: [[0.82, 0.82, 0.8]], any: [[0.34, 0.35, 0.36]] } },
+  panda: { files: ["panda", "panda_lod1"], blank: [0.9341, 0.729], pale: [0.1624, 0.6921], lamps: [0.834, 0.207, 0.93, 0.242], size: [0.76, 1.7, 2.16], close: 15, far: 260, paints: PANDA },
+  city: { files: ["car_city", "car_city_lod1"], blank: [0.2769, 0.9019], pale: [0.7712, 0.8474], size: [0.8, 1.82, 2.3], close: 15, far: 260, paints: { white: [[0.72, 0.69, 0.6]], red: [[0.42, 0.031, 0.026]], blue: [[0.11, 0.26, 0.3]], wine: [[0.13, 0.02, 0.026]], any: [[0.027, 0.027, 0.031], [0.72, 0.69, 0.6]] } },
+  hatch: { files: ["car_hatch", "car_hatch_lod1"], blank: [0.7456, 0.145], pale: [0.0623, 0.115], size: [0.86, 2.0, 2.5], close: 15, far: 260, paints: { grey: [[0.5, 0.51, 0.525], [0.106, 0.112, 0.125]], blue: [[0.037, 0.075, 0.2, 0.8]], white: [[0.8, 0.8, 0.78, 0, 1.1]], any: [[0.3, 0.31, 0.32], [0.03, 0.031, 0.035]] } },
+  van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 15, far: 300, paints: { white: [[0.82, 0.82, 0.8]], any: [[0.34, 0.35, 0.36]] } },
   ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.75, 0.74, 0.68]] } },
   // forty years old and still under a sheet every night
   cover: { files: ["car_hatch_lod1", "car_hatch_lod1"], size: [0.9, 2.04, 2.5], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
@@ -42,9 +42,10 @@ function leg(o: Object3D) {
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(U), 2)); g.setIndex(I); o.add(new Mesh(g, atlas));
 }
 /** From across the road windows are dark mirrors and lamps are red plastic: painted on the body, they stop being two more things to draw. */
-function borrow(p: Piece[], [u, v]: [number, number]): Piece[] {
+function borrow(p: Piece[], [u, v]: [number, number], lamps?: [number, number, number, number]): Piece[] {
   const atlas = p.find((q) => q.src.name === "atlas"), rest = p.filter((q) => /^(glass_|light_tail)/.test(q.src.name)); if (!atlas || !rest.length) return p;
   const geo = mergeGeometries([atlas.geo, ...rest.map(({ geo, src }) => { const g = geo.clone(), c = src.name === "light_tail" ? [150, 5, 5] : [3, 4, 4], C = g.attributes.color, U = g.attributes.uv, W = g.attributes.uv1; for (let i = 0; i < C.count; i++) { C.setXYZW(i, c[0] / 255, c[1] / 255, c[2] / 255, 1); U.setXY(i, u, v); W.setXY(i, u, v); } return g; })])!;
+  if (lamps) { const [a, b, c, d] = lamps, C = geo.attributes.color, U = geo.attributes.uv, P = geo.attributes.position; for (let i = 0; i < C.count; i++) { const x = U.getX(i), y = U.getY(i), k = (y - b) / (d - b); if (x > a && x < c && k > 0 && k < 1 && P.getZ(i) > 1.5) C.setXYZW(i, 0.09 + 0.2 * k, 0.1 + 0.2 * k, 0.11 + 0.2 * k, 1); } }
   geo.userData.arranged = true; geo.computeBoundingSphere(); return [{ geo, src: atlas.src }, ...p.filter((q) => q !== atlas && !rest.includes(q))];
 }
 /** Close up glass is glass again, but red, orange and dark ones are a single pane with its colours painted on. */
@@ -97,9 +98,9 @@ class Fleet {
   private part({ geo, src }: Piece, s: Spot) { const m = new Mesh(geo, this.look({ geo, src }, s.paint)); m.name = `parked_${src.name}`; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !(m.material as Material).transparent; return m; }
   private park(m: Mesh, s: Spot) { m.matrix.copy(s.m); m.matrixWorldNeedsUpdate = true; if ((m.material as Material).name === "paint") m.userData.tint = s.tint; m.userData.soft = s.soft; return m; }
   /** Close ones get their detail back. Shadows, puddles and paint always see the simple one. */
-  update(x: number, z: number, within = this.kind.close) {
+  update(x: number, z: number, chosen?: Set<Spot>) {
     this.x = x; this.z = z; this.weigh(); for (const i of this.late) if (Math.hypot(this.spots[i].x - x, this.spots[i].z - z) > this.kind.close + 2) this.late.delete(i);
-    const d = this.spots.map((s, i) => [Math.hypot(s.x - x, s.z - z), i] as const).sort((a, b) => a[0] - b[0]), near = d.filter(([v, i]) => v < this.kind.close && v <= within && !this.late.has(i)).slice(0, this.fine.length).map(([, i]) => i), key = `${near}|${d.filter(([v, i]) => v > (this.spots[i].far ?? this.kind.far)).length}`;
+    const d = this.spots.map((s, i) => [Math.hypot(s.x - x, s.z - z), i] as const).sort((a, b) => a[0] - b[0]), near = d.filter(([v, i]) => v < this.kind.close && (!chosen || chosen.has(this.spots[i])) && !this.late.has(i)).slice(0, this.fine.length).map(([, i]) => i), key = `${near}|${d.filter(([v, i]) => v > (this.spots[i].far ?? this.kind.far)).length}`;
     if (key === this.was) return; this.was = key; for (const [v, i] of d) for (const m of this.rough[i]) if (v < (this.spots[i].far ?? this.kind.far) && !near.includes(i)) m.layers.enable(0); else m.layers.disable(0);
     const idle = this.fine.filter((f) => !near.includes(f.at)); for (const f of idle) { f.at = -1; f.parts.forEach((m) => (m.visible = false)); }
     for (const i of near) if (!this.fine.some((f) => f.at === i)) { const f = idle.pop()!, s = this.spots[i]; f.at = i; f.parts.forEach((m, k) => { m.material = this.look(f.pieces[k], s.paint); this.park(m, s); m.visible = true; }); }
@@ -127,7 +128,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
       else if (tone === "sale") put(p.x, p.z, p.yaw, 0, list[0], sale);
       else put(p.x + c * (r(1) - 0.5) * 0.12, p.z - s * (r(1) - 0.5) * 0.12, p.yaw + (r(2) - 0.5) * 0.045 + (r(3) < 0.3 ? Math.PI : 0), 0, list[Math.floor(r(5) * list.length)], spots, far);
     }
-    const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = flatten(rough, change), lo = k === "cover" ? drape(made) : kind.blank ? borrow(made, kind.blank) : made, f = new Fleet(kind, lo, list); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
+    const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = flatten(rough, change), lo = k === "cover" ? drape(made) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
     add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
     const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g, table); } };
     if (o.light) pack.later(async () => { if (!gone) await lighter(SLIM); });
@@ -136,5 +137,5 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   if (!fleets.length) return null; done.add("car").add("panda");
   // nearest first, so that whoever rides by reads them all before the first one comes back
   let n = 0; root.add(plates(signs.sort((a, b) => place.route.project(a.m.elements[12], a.m.elements[14]).s - place.route.project(b.m.elements[12], b.m.elements[14]).s).map((p) => ({ ...p, text: plateOf(p.kind, /^(van|ape|scooters)$/.test(p.kind) || p.text ? 0 : n++, !!p.text) }))));
-  let x0 = 1e9, z0 = 1e9; return { root, kinds: done, under, update(x, z) { if (Math.hypot(x - x0, z - z0) < 1) return; x0 = x; z0 = z; const close = fleets.flatMap((f) => (f.kind.files[0] === "scooter_lod1" ? [] : f.spots.map((s) => Math.hypot(s.x - x, s.z - z)))).sort((a, b) => a - b), two = close[1] ?? 1e9; /* at most two cars at a time with every screw */ fleets.forEach((f) => f.update(x, z, f.kind.files[0] === "scooter_lod1" ? undefined : two)); } };
+  let x0 = 1e9, z0 = 1e9, ax = 0, az = 0; return { root, kinds: done, under, update(x, z) { const went = Math.hypot(x - x0, z - z0); if (went < 1) return; ax = went < 9 ? (x - x0) / went : 0; az = went < 9 ? (z - z0) / went : 0; x0 = x; z0 = z; /* at most two cars at a time with every screw: the ones about to go by, not the ones that have */ const cars = fleets.filter((f) => f.kind.files[0] !== "scooter_lod1"), chosen = new Set(cars.flatMap((f) => f.spots).map((s) => [Math.hypot(s.x - x - ax * 5, s.z - z - az * 5), s] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, s]) => s)); fleets.forEach((f) => f.update(x, z, cars.includes(f) ? chosen : undefined)); } };
 }
