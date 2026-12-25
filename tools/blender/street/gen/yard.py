@@ -192,7 +192,7 @@ PLANTS = {"geranium": geranium, "basil": basil, "succulent": succulent, "tin": t
 def big(v):
     def b(p):
         clay(p, .20, .36, np.array(TERRA) * (.92, 1.02)[v], n=20); clay_ = (.36, .45, .33)
-        if v: shoots(p, 111, 34, 34, .19, .56, .34, .0125, .042, clay_, .42, 3)      # rosemary
+        if v: shoots(p, 111, 26, 28, .19, .56, .34, .0125, .042, clay_, .42, 3)      # rosemary
         else: shoots(p, 112, 20, 17, .24, .74, .34, .040, .078, (.21, .33, .13), .30, 6)
     return b
 def planter(p):
