@@ -130,7 +130,7 @@ def pack():
         if not L: continue
         w = np.array([data[n]["wh"][i][0] * data[n]["dens"][i] for n, i in L]); h = np.array([data[n]["wh"][i][1] * data[n]["dens"][i] for n, i in L]); rot = h > w; w, h = np.where(rot, h, w), np.where(rot, w, h); sz = sheet(g); lo, hi = .05, 3.0; got = None
         for _ in range(9):
-            mid = (lo + hi) / 2; pad = np.where(h * mid < 6, 1.0, np.where(h * mid < 40, 1.6, 3.0)); q = shelf(np.ceil(w * mid), np.ceil(h * mid), sz, sz, pad) if (w * mid).max() < sz - 8 else None
+            mid = (lo + hi) / 2; pad = np.where(h * mid < 6, 1.0, np.where(h * mid < 40, 1.6, 4.0)); q = shelf(np.ceil(w * mid), np.ceil(h * mid), sz, sz, pad) if (w * mid).max() < sz - 8 else None
             if q: lo, got = mid, (mid, q)
             else: hi = mid
         s_, (x, y) = got; use = {}
