@@ -4,6 +4,7 @@ Per vertex: position, normal, uv in metres, tint (sRGB + age), mask (see each ma
 import re
 import numpy as np
 
+ROWS = 7      # of the sheet of decals, four cells wide (sheets.py)
 UP = np.array([0.0, 1.0, 0.0])
 # added to the number of a chart: this face reads light that was measured on another one, and is not measured itself
 LENT = 1 << 24

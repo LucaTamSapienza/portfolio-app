@@ -164,10 +164,11 @@ def macro(n=1024):
     Image.fromarray((np.dstack([R, G, B, A]) * 255 + .5).astype("u1")).save(TMP / "macro.png"); basis("-file", TMP / "macro.png", "-resample", 512, 512, "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 2, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "macro.ktx2")
 
 def decals():
-    """Things lying on the street or written on it, all drawn here. 4 x 4 cells: round cover, square cover, grate, small cover,
-    four quarters of fallen leaves, four of dust and drifts, two words, four tags, two posters, eight shop boards. Colour + alpha, and a normal from the same heights."""
+    """Things lying on the street or written on it, all drawn here. 4 x 7 cells: round cover, square cover, grate, small cover,
+    four quarters of fallen leaves, four of dust and drifts, two words, eight signatures, two posters, eight shop boards; then eight more signatures,
+    four posters, one large piece over two cells, two patches of paint. Colour + alpha, and a normal from the same heights."""
     from PIL import ImageDraw, ImageFont
-    S = 512; rng = np.random.default_rng(21); y, x = (np.mgrid[:S, :S] + .5) / S * 2 - 1; r, a = np.hypot(x, y), np.arctan2(y, x); H, C, A = np.zeros((4 * S, 4 * S)), np.zeros((4 * S, 4 * S, 3)), np.zeros((4 * S, 4 * S))
+    S = 512; rng = np.random.default_rng(21); y, x = (np.mgrid[:S, :S] + .5) / S * 2 - 1; r, a = np.hypot(x, y), np.arctan2(y, x); ROWS = 7; H, C, A = np.zeros((ROWS * S, 4 * S)), np.zeros((ROWS * S, 4 * S, 3)), np.zeros((ROWS * S, 4 * S))
     def noise(p, hi=200): f = np.hypot(np.fft.fftfreq(S)[:, None], np.fft.fftfreq(S)[None]) * S; q = np.fft.ifft2(np.fft.fft2(rng.normal(size=(S, S))) * np.where((f > 0) & (f < hi), np.maximum(f, 1) ** -p, 0)).real; return q / q.std()
     def ring_text(t, rad, size, turn=0):
         im = Image.new("L", (S, S)); f = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", size); n = len(t)
@@ -238,44 +239,12 @@ def decals():
                 if rng.random() < .45: x_, y_ = float(fx(seg[-1])) * 2 * S, float(fy(seg[-1])) * 2 * S; d.line([x_, y_, x_, y_ + rng.uniform(.03, .13) * 2 * S], fill=240, width=6)
             px0 += wd * (.55 if ch == " " else .98)
         b = np.asarray(im.resize((S, S), Image.LANCZOS)) / 255.; mist = gaussian_filter(b, 7); b = np.clip(b * (.86 + .1 * noise(.8)) + mist * .5 * (rng.random((S, S)) < .28), 0, 1); put(i, np.ones((S, S, 3)) * np.array(col), b * .9, b * 0)
-    # signatures: nobody signs a clean wall alone. Each cell is a corner of one: four or five hands, one over the other, the oldest almost gone. Letters as a wrist makes them, hooks, loops and lightning, and no name that can be read
-    hand = [[(.75, .12), (.3, 0), (.05, .3), (.45, .5), (.72, .75), (.3, 1.02), (-.02, .86)], [(.1, 1), (.18, 0), (.62, .95), (.74, -.04)], [(.62, .1), (.18, .02), (0, .5), (.2, 1), (.66, .86), (.62, .52), (.3, .56)], [(.02, .05), (.7, 0), (.08, .97), (.76, .95)], [(.4, 0), (.04, .3), (.12, .92), (.58, .94), (.68, .3), (.34, .02), (.7, -.08)], [(.05, -.05), (.1, 1.04), (.12, .5), (.55, .1), (.2, .5), (.68, 1.06)], [(0, .1), (.32, 1), (.45, .3), (.62, 1), (.86, -.02)], [(.08, 1.05), (.34, -.04), (.62, 1.05), (.5, .62), (.08, .6)], [(.66, .04), (.1, .06), (.06, .48), (.5, .46), (.07, .52), (.06, .95), (.72, .98)], [(.04, 1), (.08, .02), (.6, .16), (.5, .5), (.1, .52), (.5, .56), (.66, .86), (.06, 1.0)]]
-    INK, BLUE_, SILVER, RED, FADED, GREEN_ = (.012, .012, .014), (.02, .05, .22), (.36, .37, .39), (.25, .02, .03), (.10, .095, .09), (.02, .13, .09)
-    kr = np.random.default_rng(64)
-    def signed(x_, y_, tall, n, pen, lean=.16, up=0.0):
-        """`n` letters from (x_, y_), `tall` high; the pen lifts now and then."""
-        im = Image.new("L", (S * 2, S * 2)); d = ImageDraw.Draw(im); pts = []; X0 = x_; last = -1
-        def stroke(P, r0):
-            P = np.array(P); seg = np.concatenate([[0], np.cumsum(np.maximum(np.hypot(*np.diff(P, axis=0).T), 1e-4))]); fx, fy = CubicSpline(seg, P[:, 0], bc_type="natural"), CubicSpline(seg, P[:, 1], bc_type="natural")
-            for u in np.linspace(0, seg[-1], int(seg[-1] * 1500) + 20): q = r0 * (1 + .22 * np.sin(u * 31 + X0 * 40)) * (1 - .45 * np.clip((u / seg[-1] - .85) / .15, 0, 1)) * 2 * S; a_, b_ = fx(u) * 2 * S, fy(u) * 2 * S; d.ellipse([a_ - q, b_ - q, a_ + q, b_ + q], fill=255)
-            return P
-        for j in range(n):
-            k = int(kr.integers(len(hand))); k = (k + 1) % len(hand) if k == last else k; last = k; g = np.array(hand[k]) + kr.normal(0, .035, (len(hand[k]), 2)); wd = tall * kr.uniform(.62, .86); hh = tall * kr.uniform(.88, 1.12); P = np.stack([x_ + g[:, 0] * wd + (1 - g[:, 1]) * tall * lean, y_ + up * j + g[:, 1] * hh], 1)
-            pts = [*pts, *P] if j and kr.random() < .45 else [*P]
-            if j == n - 1 or kr.random() < .6: stroke(pts, pen); pts = []
-            x_ += wd * kr.uniform(.72, .92)
-        if len(pts) > 2: stroke(pts, pen)
-        if kr.random() < .7: stroke([(X0 - .02, y_ + tall * 1.20), (X0 + (x_ - X0) * .5, y_ + tall * 1.14 + up * n), (x_ + .05, y_ + tall * 1.22 + up * n), (X0 + (x_ - X0) * .7, y_ + tall * 1.30 + up * n)], pen * .8)      # and the flourish under it
-        for _ in range(int(kr.integers(0, 4))): a_ = kr.uniform(X0, x_) * 2 * S; b_ = (y_ + tall * kr.uniform(.8, 1.05)) * 2 * S; d.line([a_, b_, a_, b_ + kr.uniform(.03, .11) * 2 * S], fill=225, width=5)
-        return np.asarray(im.resize((S, S), Image.LANCZOS)) / 255.
-    crowds = {8: [((.06, .10, .15, 4, .0065, .1), FADED, .5), ((.48, .66, .15, 4, .0055), BLUE_, .75), ((.05, .74, .11, 5, .0045), RED, .7), ((.08, .30, .32, 4, .0135), INK, .95), ((.66, .12, .10, 3, .0045), INK, .85)],
-              9: [((.10, .55, .20, 5, .0075), FADED, .45), ((.05, .10, .13, 5, .0050), INK, .85), ((.10, .28, .30, 4, .0125, .22), BLUE_, .93), ((.50, .74, .12, 4, .0050), INK, .9), ((.60, .07, .12, 3, .0050), GREEN_, .7)],
-              10: [((.08, .60, .22, 4, .0080), INK, .55), ((.06, .16, .34, 4, .0190, .10), SILVER, .92), ((.10, .19, .30, 4, .0050, .10), INK, .88), ((.45, .70, .15, 4, .0060), BLUE_, .85), ((.08, .82, .09, 5, .0040), RED, .75)],
-              11: [((.48, .10, .16, 4, .0065), FADED, .5), ((.06, .08, .13, 4, .0055), BLUE_, .65), ((.07, .34, .30, 4, .0120, .2), RED, .92), ((.40, .30, .24, 4, .0070, .05), INK, .85), ((.12, .77, .11, 6, .0045), INK, .9)]}
-    for i, crowd in crowds.items():
-        c, al = np.zeros((S, S, 3)), np.zeros((S, S))
-        for (x_, y_, tall, n_, pen, *lean), ink, dens in crowd:
-            b = signed(x_, y_, tall, n_, pen, *lean); mist = gaussian_filter(b, 5); b = np.clip(b * (.90 + .08 * noise(.8)) + mist * .45 * (rng.random((S, S)) < .30), 0, 1) * dens; o = b + al * (1 - b); c = np.where(o[..., None] > 1e-3, (np.array(ink) * b[..., None] + c * (al * (1 - b))[..., None]) / np.maximum(o, 1e-3)[..., None], np.array(ink)); al = o
-        rim = np.clip(np.minimum(np.minimum(x + 1, 1 - x), np.minimum(y + 1, 1 - y)) / .05, 0, 1); put(i, c, al * rim, al * 0)
-    # paper glued on paper: the top sheet torn, the older one showing
-    F = lambda z: ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Black.ttf", z)
-    for i, rows, bg, ink in ((12, ["FESTA", "IN CORTILE", "SABATO", "PORTA UNA SEDIA"], (222, 190, 60), (30, 26, 22)), (13, ["AFFITTASI", "STANZA", "LUMINOSA", "NO PERDITEMPO"], (226, 222, 210), (28, 30, 40))):
-        im = Image.new("RGB", (S, S), bg); d = ImageDraw.Draw(im); y_ = 40
-        for t_ in rows:
-            z = 20
-            while d.textlength(t_, F(z + 2)) < S * .84 and z < 118: z += 2
-            d.text((S / 2, y_), t_, ink, font=F(z), anchor="ma"); y_ += z * 1.25 + 14
-        d.rectangle([20, S - 60, S - 20, S - 54], fill=ink); n_ = noise(1.6, 60); tear = st(.93 - np.maximum(abs(x), abs(y)) + n_ * .012, .01); lost = np.clip((n_ - 1.25) * 8, 0, 1) * np.clip(np.hypot(x, y) * 1.3, 0, 1); c = (np.asarray(im) / 255.) ** 2.2 * (.80 + .07 * noise(1.2))[..., None]; under = np.array([.36, .33, .28]) * (1 + .2 * noise(1.2))[..., None]; put(i, c * (1 - lost[..., None]) + under * lost[..., None], tear, tear + n_ * .12 * tear)
+    # what people write and glue on walls: see scrawls.py. Two signatures to a cell, one over the other
+    import scrawls
+    for k in range(16): c, al = scrawls.signature(k); i = (8 if k < 8 else 12) + k // 2; q = np.s_[(i // 4) * S + (k % 2) * S // 2:(i // 4) * S + (k % 2 + 1) * S // 2, (i % 4) * S:(i % 4 + 1) * S]; C[q], A[q] = c, al
+    for k, i in enumerate((12, 13, 20, 21, 22, 23)): c, al = scrawls.poster(k); put(i, c, al, gaussian_filter(al, 1) * 1.2)
+    c, al = scrawls.piece(); put(24, c[:, :S], al[:, :S], c[:, :S, 0] * 0); put(25, c[:, S:], al[:, S:], c[:, S:, 0] * 0)
+    for k in (0, 1): c, al = scrawls.buff(k); put(26 + k, c, al, c[..., 0] * 0)
     for i, words in ((14, ["FARMACIA", "BAR", "FORNO", "FERRAMENTA"]), (15, ["TIPOGRAFIA", "TRATTORIA", "BICICLETTE", "MERCERIA"])):
         im = Image.new("L", (S, S)); d = ImageDraw.Draw(im); face = ["/System/Library/Fonts/Supplemental/Futura.ttc", "/System/Library/Fonts/Supplemental/Georgia Bold.ttf"]
         for k, t_ in enumerate(words):
@@ -285,8 +254,8 @@ def decals():
         b = np.asarray(im) / 255.; c = np.ones((S, S, 3)) * np.array([.62, .54, .36]); c[:S // 4] = (.02, .22, .08) if i == 14 else c[:S // 4]; put(i, c * (1 + .1 * noise(1.2))[..., None], b * np.clip(.98 - .25 * np.clip(noise(1.3) - .9, 0, 1), 0, 1), b)
     for i in (4, 5): q = np.s_[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S]; w = A[q][..., None] > .5; C[q] = np.where(w, C[q], (C[q] * w).sum((0, 1)) / w.sum())      # empty ground between leaves keeps their colour, or it shows as a dark halo
     w = A[..., None]; f = gaussian_filter(C * w, (6, 6, 0)) / np.maximum(gaussian_filter(w, (6, 6, 0)), 1e-3); loose = np.zeros(A.shape, bool); loose[S:2 * S, :2 * S] = True; C = np.where((w > .3) | loose[..., None], C, f); sr = np.where(C <= .0031308, C * 12.92, 1.055 * np.maximum(C, 1e-6) ** (1 / 2.4) - .055)
-    Image.fromarray((np.clip(np.dstack([sr, A]), 0, 1) * 255 + .5).astype("u1")).save(TMP / "decals_c.png"); H = gaussian_filter(H, .8); gy, gx = np.gradient(H); n = np.dstack([-gx, gy, np.ones_like(H)]); n /= np.linalg.norm(n, axis=2)[..., None]; e = ((n[..., :2] * .5 + .5) * 255 + .5).astype("u1"); Image.fromarray(np.dstack([e[..., 0]] * 3 + [e[..., 1]])).resize((2 * S, 2 * S), Image.LANCZOS).save(TMP / "decals_n.png")
-    basis("-file", TMP / "decals_c.png", "-etc1s", "-q", 230, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / "decals_c.ktx2"); basis("-file", TMP / "decals_n.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 3, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "decals_n.ktx2")
+    Image.fromarray((np.clip(np.dstack([sr, A]), 0, 1) * 255 + .5).astype("u1")).save(TMP / "signs_c.png"); H = gaussian_filter(H, .8); gy, gx = np.gradient(H); n = np.dstack([-gx, gy, np.ones_like(H)]); n /= np.linalg.norm(n, axis=2)[..., None]; e = ((n[..., :2] * .5 + .5) * 255 + .5).astype("u1"); Image.fromarray(np.dstack([e[..., 0]] * 3 + [e[..., 1]])).resize((2 * S, ROWS * S // 2), Image.LANCZOS).save(TMP / "signs_n.png")
+    basis("-file", TMP / "signs_c.png", "-etc1s", "-q", 230, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / "signs_c.ktx2"); basis("-file", TMP / "signs_n.png", "-uastc", "-uastc_level", 1, "-uastc_rdo_l", 3, "-linear", "-mipmap", "-ktx2", "-output_file", OUT / "signs_n.ktx2")
 
 def read_hdr(p):
     b = Path(p).read_bytes(); i = b.index(b"\n\n") + 2; j = b.index(b"\n", i); _, h, _, w = b[i:j].split(); h, w = int(h), int(w); d = memoryview(b)[j + 1:]; o = np.zeros((h, w, 4), "u1"); k = 0

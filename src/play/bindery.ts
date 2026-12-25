@@ -1,6 +1,6 @@
 // Where the books of the flock are bound: covers, spines, paper, all painted on one sheet when the place is entered.
 // No titles of real books and no marks of real publishers: lines, frames and shapes, as cloth and leather had before jackets.
-import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace } from "three/webgpu";
+import { CanvasTexture, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three/webgpu";
 
 export interface Patch { x0: number; y0: number; x1: number; y1: number }
 const COLS = 4, ROWS = 4; export const COVERS = 14;
@@ -23,7 +23,7 @@ export function bind(x: CanvasRenderingContext2D, k: number, X: number, Y: numbe
   const b = boundIn(k), s = W * 0.052, cx = X + W / 2, w = W / 2 - s; x.save(); x.beginPath(); x.rect(X, Y, W, H); x.clip(); x.fillStyle = b.base; x.fillRect(X, Y, W, H);
   // the stuff it is made of
   if (b.kind === "leather") for (let i = 0; i < 1400; i++) { x.fillStyle = rnd() < 0.5 ? "rgb(0 0 0 / .07)" : "rgb(255 220 170 / .045)"; const r = rnd() * W * 0.012 + 0.6; x.beginPath(); x.ellipse(X + rnd() * W, Y + rnd() * H, r, r * (0.4 + rnd() * 0.6), rnd() * 3, 0, 7); x.fill(); }
-  else if (b.kind !== "card") { x.globalAlpha = 0.1; for (let i = 0; i < H; i += 2) { x.fillStyle = rnd() < 0.5 ? "#000" : "#fff"; x.fillRect(X, Y + i, W, 0.8); } for (let i = 0; i < W; i += 2) { x.fillStyle = rnd() < 0.5 ? "#000" : "#fff"; x.fillRect(X + i, Y, 0.8, H); } x.globalAlpha = 1; }
+  else if (b.kind !== "card") { x.globalAlpha = 0.045; for (let i = 0; i < H; i += 2) { x.fillStyle = rnd() < 0.5 ? "#000" : "#fff"; x.fillRect(X, Y + i, W, 0.8); } for (let i = 0; i < W; i += 2) { x.fillStyle = rnd() < 0.5 ? "#000" : "#fff"; x.fillRect(X + i, Y, 0.8, H); } x.globalAlpha = 1; }
   // light and hands have been here for years
   const g = x.createLinearGradient(cx - s * 1.6, 0, cx + s * 1.6, 0); g.addColorStop(0, "rgb(0 0 0 / 0)"); g.addColorStop(0.16, "rgb(0 0 0 / .5)"); g.addColorStop(0.3, "rgb(255 240 210 / .1)"); g.addColorStop(0.5, "rgb(255 240 210 / .2)"); g.addColorStop(0.7, "rgb(255 240 210 / .08)"); g.addColorStop(0.84, "rgb(0 0 0 / .5)"); g.addColorStop(1, "rgb(0 0 0 / 0)"); x.fillStyle = g; x.fillRect(cx - s * 1.6, Y, s * 3.2, H);
   for (let i = 0; i < 26; i++) { const e = rnd() * 4, u = rnd(); x.fillStyle = `rgb(${b.kind === "card" ? "90 66 40" : "236 214 172"} / ${0.05 + rnd() * 0.12})`; x.beginPath(); x.ellipse(X + (e < 1 ? 0 : e < 2 ? W : u * W), Y + (e < 2 ? u * H : e < 3 ? 0 : H), W * 0.03 * rnd() + 2, H * 0.02 * rnd() + 2, 0, 0, 7); x.fill(); }
@@ -57,4 +57,41 @@ export function bindings(size = 1024): CanvasTexture {
   if (made) return made; const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = size; const w = size / COLS, h = size / ROWS;
   for (let k = 0; k < COVERS; k++) bind(x, k, (k % COLS) * w, Math.floor(k / COLS) * h, w, h); paper(x, 2 * w, 3 * h, w, h); edges(x, 3 * w, 3 * h, w, h);
   const t = (made = new CanvasTexture(c)); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; t.userData.shared = true; return t;
+}
+
+/** Where the label sits on the front of a book one holds: its middle, from the hinge and from half the height, and its size. Metres. */
+export const LABEL_AT = { x: 0.1155, y: 0.046, w: 0.126, h: 0.084 };
+/** A book that is read closely has a binding of its own: cloth with a thread one can count, gold leaf that is metal, a frame that waits for its label.
+ *  Two boards and the spine between them, `WIDE` by `TALL` metres (see book.ts). */
+const WIDE = 0.4753, TALL = 0.307, SPINE = 0.53; let thread: CanvasTexture | null = null;
+export function casing(k: number, scale: number): { map: CanvasTexture; orm: CanvasTexture; weave: CanvasTexture } {
+  const b = boundIn(k), W = Math.round(1280 * scale), H = Math.round((W * TALL) / WIDE), sheet = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; }, c = sheet(), x = c.getContext("2d")!, m = W / WIDE, hide = b.kind === "leather"; let s = 77 + k * 131; const r = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  // cloth of the thirties: deep colours. Card and thesis get the same cloth, only the dye changes
+  const dye = { "#e7dcc0": "#5b2f22", "#d5842c": "#8a4a1d", "#efe9da": "#27405a", "#8d8262": "#4f4a33", "#7c1d1f": "#6d191c", "#20201f": "#26282c" }[b.base] ?? b.base; x.fillStyle = dye; x.fillRect(0, 0, W, H); x.fillStyle = "rgb(255 236 206 / .07)"; x.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) { const X = r() * W, Y = r() * H, q = (0.05 + r() * 0.2) * W, g = x.createRadialGradient(X, Y, 0, X, Y, q), t = r() < 0.5 ? "0 0 0" : "255 226 180"; g.addColorStop(0, `rgb(${t} / ${0.03 + r() * 0.05})`); g.addColorStop(1, `rgb(${t} / 0)`); x.fillStyle = g; x.fillRect(X - q, Y - q, q * 2, q * 2); }
+  // threads that came out of the loom thicker than the others: here and there, each as long as it likes, never a net
+  if (hide) for (let i = 0; i < 5200; i++) { const q = (0.4 + r() * 1.5) * scale; x.fillStyle = r() < 0.55 ? "rgb(0 0 0 / .13)" : "rgb(255 214 160 / .06)"; x.beginPath(); x.ellipse(r() * W, r() * H, q * 1.5, q, r() * 3, 0, 7); x.fill(); }
+  else for (let i = 0; i < 5200; i++) { const l = (6 + r() ** 3 * 90) * scale, w = Math.max(0.6, 1.1 * scale); x.fillStyle = r() < 0.55 ? `rgb(0 0 0 / ${0.05 + r() * 0.09})` : `rgb(255 232 196 / ${0.02 + r() * 0.05})`; if (r() < 0.5) x.fillRect(r() * W, r() * H, l, w); else x.fillRect(r() * W, r() * H, w, l); }
+  // the hinge, and what hands and shelves have done to the edges and to the corners
+  for (const e of [1 - SPINE, SPINE]) { const X = e * W, d = 0.006 * m * (e > 0.5 ? 1 : -1), g = x.createLinearGradient(X - d, 0, X + d * 2.2, 0); g.addColorStop(0, "rgb(0 0 0 / 0)"); g.addColorStop(0.4, "rgb(0 0 0 / .42)"); g.addColorStop(0.62, "rgb(0 0 0 / .3)"); g.addColorStop(0.8, "rgb(255 236 206 / .1)"); g.addColorStop(1, "rgb(255 236 206 / 0)"); x.fillStyle = g; x.fillRect(Math.min(X - d, X + d * 2.2), 0, Math.abs(d) * 3.2, H); }
+  for (let i = 0; i < 260; i++) { const e = r(), n = r() ** 2 * 0.004 * m, l = (1 + r() * 7) * scale; x.fillStyle = `rgb(226 206 170 / ${0.05 + r() * 0.16})`; if (e < 0.34) x.fillRect(r() < 0.5 ? n : W - n, r() * H, 1.2 * scale, l); else x.fillRect(e < 0.6 ? W - r() ** 2 * 0.03 * m : r() * W, r() < 0.5 ? n : H - n, l, 1.2 * scale); }
+  // the gold, on a leaf of its own: laid with a hot iron, so it lies a hair lower than the cloth, and worn where it was touched
+  const leaf = sheet(), y = leaf.getContext("2d")!; y.fillStyle = y.strokeStyle = "#fff"; const L = SPINE * W, F = W - L, line = (w: number) => { y.lineWidth = Math.max(1, w * m); }, frame = (d: number, X = L + 0.004 * m, w = F - 0.004 * m) => y.strokeRect(X + d * m, d * m, w - 2 * d * m, H - 2 * d * m), cx = L + (LABEL_AT.x / (WIDE / 2 - 0.0143)) * F, cy = H / 2 - LABEL_AT.y * m, lw = LABEL_AT.w * m, lh = LABEL_AT.h * m;
+  line(0.0016); frame(0.0105); line(0.0006); frame(0.0135); line(0.0013); y.strokeRect(cx - lw / 2 - 0.0045 * m, cy - lh / 2 - 0.0045 * m, lw + 0.009 * m, lh + 0.009 * m); line(0.0005); y.strokeRect(cx - lw / 2 - 0.0066 * m, cy - lh / 2 - 0.0066 * m, lw + 0.0132 * m, lh + 0.0132 * m);
+  const blade = (X: number, Y: number, a: number, l: number, w: number) => { y.beginPath(); y.moveTo(X, Y); const C = Math.cos(a), S = Math.sin(a), P = (u: number, v: number) => [X + (C * u - S * v) * m, Y + (S * u + C * v) * m] as const; y.quadraticCurveTo(...P(l * 0.45, w), ...P(l, 0)); y.quadraticCurveTo(...P(l * 0.45, -w), X, Y); y.fill(); }, oy = H / 2 + 0.072 * m;
+  // a branch of olive, hers; or a rosette; in the four corners a leaf
+  for (const [a, d] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const X = L + 0.004 * m + (F - 0.004 * m) / 2 - a * ((F - 0.004 * m) / 2 - 0.0165 * m), Y = H / 2 - d * (H / 2 - 0.0165 * m); for (const t of [0.12, 0.785, 1.45]) blade(X, Y, Math.atan2(d * Math.sin(t), a * Math.cos(t)), t > 0.7 && t < 0.9 ? 0.017 : 0.0125, 0.0036); }
+  if (k % 2) { line(0.0011); for (const f of [-1, 1]) { y.beginPath(); y.moveTo(cx, oy + 0.014 * m); y.quadraticCurveTo(cx + f * 0.022 * m, oy + 0.012 * m, cx + f * 0.034 * m, oy - 0.012 * m); y.stroke(); for (let i = 0; i < 6; i++) { const t = 0.16 + i * 0.155, u = 1 - t, X = cx + f * (2 * u * t * 0.022 + t * t * 0.034) * m, Y = oy + (u * u * 0.014 + 2 * u * t * 0.012 - t * t * 0.012) * m, a = Math.atan2(-0.018 * t - 0.004, 0.03 - t * 0.012); for (const q of [-0.75, 0.75]) blade(X, Y, f > 0 ? a + q : Math.PI - a - q, 0.0112, 0.0032); } } y.beginPath(); y.arc(cx, oy - 0.004 * m, 0.0032 * m, 0, 7); y.fill(); }
+  else { for (let i = 0; i < 12; i++) blade(cx + Math.cos(i * 0.5236) * 0.004 * m, oy + Math.sin(i * 0.5236) * 0.004 * m, i * 0.5236, i % 2 ? 0.012 : 0.019, i % 2 ? 0.0026 : 0.0046); line(0.0009); y.beginPath(); y.arc(cx, oy, 0.0235 * m, 0, 7); y.stroke(); y.beginPath(); y.arc(cx, oy, 0.0025 * m, 0, 7); y.fill(); }
+  for (const h of [0.07, 0.1, 0.36, 0.39, 0.88, 0.91]) y.fillRect(W / 2 - 0.0135 * m, H * h, 0.027 * m, 0.0016 * m);
+  y.globalCompositeOperation = "destination-out"; for (let i = 0; i < 2600; i++) { y.globalAlpha = 0.25 + r() * 0.6; const q = r() ** 3 * 2.6 * scale + 0.4; y.fillRect(r() * W, r() * H, q, q * (0.5 + r())); } y.globalAlpha = 1;
+  const dyed = (t: string) => { y.globalCompositeOperation = "source-in"; y.fillStyle = t; y.fillRect(0, 0, W, H); }; dyed("#000"); x.globalAlpha = 0.5; x.drawImage(leaf, -0.9 * scale, -0.9 * scale); x.globalAlpha = 0.1; dyed("#ffe9c0"); x.drawImage(leaf, 0.9 * scale, 0.9 * scale); x.globalAlpha = 1; dyed("#f3c669"); x.drawImage(leaf, 0, 0);
+  const o = sheet(), z = o.getContext("2d")!; z.fillStyle = `rgb(255 ${hide ? 118 : 214} 0)`; z.fillRect(0, 0, W, H); dyed("rgb(255 96 150)"); z.drawImage(leaf, 0, 0);
+  const tex = (q: HTMLCanvasElement, space: string) => { const t = new CanvasTexture(q); t.colorSpace = space as any; t.anisotropy = 8; return t; }; return { map: tex(c, SRGBColorSpace), orm: tex(o, NoColorSpace), weave: loom() };
+}
+/** One over, one under: how the threads lean, and in blue how much light each of them keeps. Every thread is its own, but none stands out, or the eye would find the tile. */
+function loom(): CanvasTexture {
+  if (thread) return thread; const n = 256, T = 4, c = document.createElement("canvas"), x = c.getContext("2d")!, im = x.createImageData(n, n), N = n / T, r = () => rnd() - 0.5, warp = Array.from({ length: N }, r), weft = Array.from({ length: N }, r); c.width = c.height = n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = Math.floor(i / T), b = Math.floor(j / T), u = (i % T + 0.5) / T - 0.5, v = (j % T + 0.5) / T - 0.5, up = (a + b) % 2 === 0, across = up ? u : v, along = up ? v : u, o = (j * n + i) * 4, lean = across * 1.5, dip = along * 0.7; im.data[o] = 128 + 127 * (up ? lean : dip); im.data[o + 1] = 128 + 127 * (up ? dip : lean); im.data[o + 2] = 128 * (1.16 - across * across * 1.5 - along * along * 0.8 + (up ? warp[a] : weft[b]) * 0.22 + r() * 0.12); im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = (thread = new CanvasTexture(c)); t.colorSpace = NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.userData.shared = true; return t;
 }

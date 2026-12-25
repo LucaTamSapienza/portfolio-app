@@ -41,7 +41,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.19 : 0.12)); if (!me) b.look.multiply(tilt.setFromAxisAngle(UP, k ? 1.3 : 1.18)); else if (!tall) b.look.multiply(tilt.setFromAxisAngle(UP, 0.2)); /* held in the air, not hung on the glass */
     });
   };
-  const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; g.sound.hit("paper", 0.5); mark(); };
+  const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; books[i].hurry(); g.sound.hit("paper", 0.5); mark(); };
   const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
@@ -53,7 +53,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = x.title; b.setAttribute("aria-label", `Bring forward: ${x.title}`); b.onclick = () => choose(books.indexOf(given[i])); li.append(b, p, a); ul.append(li);
     }); answer.append(ul); mark();
   };
-  const bring = (f: Fact[]) => { front = books.length; given = []; f.forEach((x, i) => { const t = flock.take(spot.set(X + (i - 1) * 2.5, 5.5, Z - 3)), b = new Book(x, t.kind, lamp, phone ? 0.5 : 1); place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2)); const fl = new Flight(b, t.at, t.v, i * 0.32); fl.seat = t.i; books.push(fl); given.push(fl); }); arrange(); };
+  /** The answer first. The other two go round overhead until it has been written, then they come and wait with their covers shut. */
+  const bring = (f: Fact[]) => { front = books.length; given = []; f.forEach((x, i) => { const t = flock.take(spot.set(X + (i - 1) * 2.5, 5.5, Z - 3)), b = new Book(x, t.kind, lamp, phone ? 0.5 : 1); place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2)); const fl = new Flight(b, t.at, t.v, i ? 3.5 + i * 0.6 : 0); fl.seat = t.i; books.push(fl); given.push(fl); }); arrange(); };
 
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
@@ -98,24 +99,25 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   // Nobody asks, and he stands there. After a while one of them comes down to see who it is: it hangs in the air in front of him,
   // looks at him with its head on one side, turns a page, and goes back up. It never comes from the same side twice
-  const SPOTS = [[0.44, 0.02, 3.1], [-0.6, 0.2, 3.3], [0.66, 0.24, 3.5], [0.3, -0.16, 2.8]] as const, HERE = [[-0.5, 0.12, 2.3], [-0.24, 0.3, 2.6]] as const, LAP = [[0.42, 0.42, 3.2], [-0.4, 0.5, 3.4]] as const; let guest: { f: Flight; t: number; at: readonly [number, number, number]; lean: number; twice: boolean } | null = null, lull = 2.4, visits = 0, invite: ReturnType<typeof print> | null = null;
+  const SPOTS = [[0.44, 0.02, 3.1], [-0.6, 0.2, 3.3], [0.66, 0.24, 3.5], [0.3, -0.16, 2.8]] as const, HERE = [[-0.5, 0.12, 2.3], [-0.24, 0.3, 2.6]] as const, LAP = [[0.42, 0.42, 3.2], [-0.4, 0.5, 3.4]] as const; let guest: { f: Flight; t: number; at: readonly [number, number, number]; lean: number; twice: boolean } | null = null, lull = 0.35, visits = 0, invite: ReturnType<typeof print> | null = null;
   const dismiss = () => { if (!guest || guest.f.away) return; guest.f.alive = guest.f.roll = 0; guest.f.go(); }, visit = (dt: number, still: boolean) => {
     const cam = g.rig.camera; if (!guest) {
       if (!still || (lull -= dt) > 0) return; lull = 4.5 + Math.random() * 1.5; const t = flock.take(spot.copy(cam.position)), b = new Book(INVITE, t.kind, lamp, 1, (invite ??= print(INVITE, 0.5))), list = upright() ? LAP : on ? HERE : SPOTS; place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2));
-      const f = new Flight(b, t.at, t.v, 0, 2.3 + Math.random() * 0.5); f.seat = t.i; f.leaf = 0; f.alive = 1; guest = { f, t: 0, at: list[visits++ % list.length], lean: Math.random() < 0.5 ? 1 : -1, twice: Math.random() < 0.4 }; g.sound.hit("paper", 0.35);
+      const f = new Flight(b, t.at, t.v, 0, 2 + Math.random() * 0.4); f.seat = t.i; f.leaf = 0; f.alive = 1; guest = { f, t: 0, at: list[visits++ % list.length], lean: Math.random() < 0.5 ? 1 : -1, twice: Math.random() < 0.4 }; g.sound.hit("paper", 0.35);
     }
     const q = guest, f = q.f; if (!f.away) {
       const M = cam.matrixWorld.elements, [nx, ny, d] = q.at, h = Math.tan((cam.fov * Math.PI) / 360) * d; f.goal.set(M[12] + M[0] * nx * h * cam.aspect + M[4] * ny * h - M[8] * d, M[13] + M[1] * nx * h * cam.aspect + M[5] * ny * h - M[9] * d, M[14] + M[2] * nx * h * cam.aspect + M[6] * ny * h - M[10] * d); f.look.setFromRotationMatrix(cam.matrixWorld).multiply(tilt.setFromAxisAngle(UP, nx * -0.55)).multiply(tilt.setFromAxisAngle(AX, -0.12)); f.big = 1.35;
       if (!still) dismiss(); else if (f.home) {
-        const was = q.t; q.t += dt; const t = q.t, over = q.twice ? 3.9 : 2.9; f.roll = q.lean * 0.3 * (smooth(0.1, 0.6, t) - 2 * smooth(1.1, 1.6, t) + smooth(2, 2.6, t)); const leaf = (a: number) => { if (was < a && t >= a) g.sound.hit("sheet", 0.3); return smooth(a, a + 1.1, t); };
-        f.leaf = 0.36 * leaf(1.35) + (q.twice ? 0.3 * leaf(2.5) : 0); if (t > over) { dismiss(); g.sound.hit("sheet", 0.5); }
+        const was = q.t; q.t += dt; const t = q.t, over = q.twice ? 5.2 : 4; f.roll = q.lean * 0.3 * (smooth(0.1, 0.6, t) - 2 * smooth(1.1, 1.6, t) + smooth(2, 2.6, t)); const leaf = (a: number) => { if (was < a && t >= a) g.sound.hit("sheet", 0.3); return smooth(a, a + 1.1, t); };
+        f.leaf = leaf(2.3) - (q.twice ? leaf(3.7) : 0); if (t > over) { dismiss(); g.sound.hit("sheet", 0.5); }
       }
     }
     f.lead(dt); if (f.update(dt, g.clock.t, 7, flock.roost.at)) { flock.give(f.seat, f.book.root.position, spot.set(0, 2, 4)); f.book.dispose(); guest = null; }
   };
   const at = m.z - 4, SWOOP = 5.2, spear = new Vector3(); let met = false, swoop = 0;
   return {
-    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva about me", act, on: () => ({ x: X, y: 0.75, z: Z - 9.4 }) }],
+    // as far as the side of the basin: whoever stops there has her in front of him, and the cat keeps quiet for her sake
+    spots: [{ id: "ask", x: m.x, z: at, r: 12, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva about me", act, on: () => ({ x: X, y: 0.75, z: Z - 9.4 }) }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (guest && !guest.f.away) return guest.f.book.root.position; if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
     dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; guest?.f.book.dispose(); guest = null; invite?.dispose(); g.hud.asked(null); she?.dispose(); },

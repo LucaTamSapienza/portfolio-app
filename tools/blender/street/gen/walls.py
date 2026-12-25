@@ -110,9 +110,12 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo, only=None):
                     a = rng.choice([rng.uniform(-2.2, -.9), rng.uniform(.7, 2.4)]); d = np.array([np.cos(a), np.sin(a)]); c = np.array([cx, cy]) + rng.uniform(-.5, .5, 2) * [W, H]; long_, wd = rng.uniform(.25, .8), rng.uniform(.03, .15); g = np.linspace(0, 1, 9); q = np.array([-d[1], d[0]]); up = [c + d * long_ * t + q * (wd * (.25 + .9 * t) + rng.normal(0, .016)) for t in g]; dn = [c + d * long_ * t - q * (wd * (.2 + .6 * t) + rng.normal(0, .016)) for t in g]; left = left.difference(Polygon(up + dn[::-1]).buffer(0))
                 if left.is_empty: continue
                 o = .0045 + .0042 * layer + .0002 * k; ink = np.array(PAPER[rng.integers(len(PAPER))]) * rng.uniform(.82, 1.0); sheet(left, "cement", np.array((.80, .78, .72)) * rng.uniform(.86, 1.0), o, age=.5); face = left.buffer(-.011, join_style="mitre"); sheet(face, "cement", ink, o + .0013, age=.5)      # torn paper shows its white
-                top_ = cy + hh * rng.uniform(.35, .8); dark = ink * rng.uniform(.28, .5); sheet(face.intersection(put(sbox(cx - hw * .8, top_ - .10, cx + hw * rng.uniform(.3, .8), top_))), "cement", dark, o + .0028)      # a title, a picture nobody can tell any more, lines of small print
-                if rng.random() < .6: sheet(face.intersection(put(sbox(cx - hw * .8, cy - hh * .35, cx + hw * .8, top_ - .16))), "cement", ink * np.array(PAPER[rng.integers(len(PAPER))]) * rng.uniform(.8, 1.15), o + .0028)
-                for q in range(int(rng.integers(2, 6))): y = cy - hh * .45 - q * .052; sheet(face.intersection(put(sbox(cx - hw * .8, y - .017, cx + hw * rng.uniform(.1, .8), y))), "cement", dark * 1.2, o + .0028)
+        # what is underneath is only torn paper: black bars for words and pictures gave it away. On top, the ones that somebody can still read (scrawls.py)
+        S.desk = "rich_"; along = -U if flip else U
+        for k in range(n):
+            if k and rng.random() < .3: continue
+            a = np.radians(rng.normal(0, 1.4)); S.decal(12, at(x + k * W + rng.normal(0, .03), ground(u) + .72 + H / 2 + rng.normal(0, .05), .0235 + .001 * k), along * np.cos(a) + UP * np.sin(a), UP * np.cos(a) - along * np.sin(a), W * .93, W * 1.32)
+        S.desk = ""
         crowd(u + rng.choice([-1, 1]) * n * W * .6, int(rng.integers(1, 3)))
     elif what < .68:      # somebody filled a hole and never came back to paint it: the marks of the trowel are straight, more or less
         cx, cy = u, ground(u) + rng.uniform(.7, 1.6); hw, hh = rng.uniform(.4, .95), rng.uniform(.3, .75); P = [np.array([cx, cy]) + [np.sign(np.cos(a)) * hw * abs(np.cos(a)) ** .45, np.sign(np.sin(a)) * hh * abs(np.sin(a)) ** .45] * rng.uniform(.88, 1.08, 2) for a in np.linspace(0, 2 * np.pi, 15)[:-1]]; g = Polygon(P).buffer(0); c = np.array(tint[:3]) * .45 + np.array((.66, .64, .60)) * .55; sheet(g, "cement", c * .93, .0035, age=.6); sheet(g.buffer(-.05), "cement", c * rng.uniform(1.0, 1.08), .0045, age=.6); crowd(u, int(rng.integers(1, 4)))

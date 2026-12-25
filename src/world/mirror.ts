@@ -35,7 +35,7 @@ export class Mirror {
   }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
-  see(slope: N, rough: N): N {
+  see(slope: N, rough: N, /** Still water has no dust to take the colour out of what it shows. */ pure: N = float(0)): N {
     // no water in a street is a sheet of glass: the air moves it a little, and the corner of a house never comes back as a straight line
     const g = positionWorld.xz.toVar(), t = time.mul(0.7), breath = vec2(sin(g.y.mul(5.3).add(sin(g.x.mul(3.3).add(t)).mul(1.7)).add(t)).add(sin(g.y.mul(23).sub(g.x.mul(14.3)).add(t.mul(1.9))).mul(0.7)), sin(g.x.mul(9.7).add(g.y.mul(2.9)).sub(t))).mul(0.0013);
     const far = length(cameraPosition.sub(positionWorld)), free = vec2(screenUV.x, screenUV.y.oneMinus()).add(slope.add(breath).mul(clamp(float(9).div(far.add(3)), 0.15, 1.4))).toVar(), at = clamp(free, 0.003, 0.997).toVar(), r = rough.mul(rough), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3);
@@ -47,8 +47,8 @@ export class Mirror {
     // A lamp that has half left the picture would leave its streak behind, cut with a knife along the edge: there no light is much stronger than the road
     const side = smoothstep(0.06, 0.004, min(at.x, at.x.oneMinus())), all = mix(lid(clear, 7), mix(streak, streak.div(luminance(streak).mul(3).add(1)), side), max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
     // A bulb is white where it burns and gold in everything it lights: what the stones hold of it is the gold. And a wall lit by lamps lies on a wet square as far as one can throw a coin
-    const warm = all.r.sub(all.b).div(all.r.max(1e-3)).clamp(0, 1).toVar(), gold = smoothstep(0.08, 0.4, warm).mul(this.dusk).toVar();
-    return mix(vec3(l), all, smoothstep(0.25, 1.6, l).mul(0.42).add(0.58).add(gold.mul(0.62))).max(0).mul(gold.mul(1.1).add(1)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
+    const warm = all.r.sub(all.b).div(all.r.max(1e-3)).clamp(0, 1).toVar(), gold = smoothstep(0.08, 0.4, warm).mul(this.dusk).mul(pure.oneMinus()).toVar();
+    return mix(vec3(l), all, max(smoothstep(0.25, 1.6, l).mul(0.42).add(0.58).add(gold.mul(0.62)), pure)).max(0).mul(gold.mul(1.1).add(1)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */

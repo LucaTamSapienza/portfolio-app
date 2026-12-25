@@ -55,7 +55,8 @@ class Wall(Front):
         """The wall between two heights, cut by its openings. `courses` = (height of a course, depth) cuts horizontal channels in it."""
         u1 = s.w if u1 is None else u1; tint = (*(tint if tint is not None else s.tint), s.age); H = [h for h in s.holes if h[3] > y0 + .01 and h[2] < y1 - .01 and h[1] > u0 and h[0] < u1]; g = max(s.g0, s.g1); dens = max(dens or s.dens, 5 if H else 2); us, vs = {u0, u1}, {y0, y1}
         if foot and y0 < g + .9 < y1: vs.add(g + .9)
-        if cap and y1 - .6 > y0: vs.add(y1 - .6)
+        cap = .6 if cap is True else cap or 0      # metres under the top where the black of the coping runs down
+        if cap and y1 - cap > y0: vs.add(y1 - cap)
         for h in H: us |= {h[0], h[1], h[0] - .2, h[1] + .2}; vs |= {h[2], h[3], h[2] - 1.2}
         
         def clean(q, lo, hi): q = sorted(x for x in q if lo - 1e-6 <= x <= hi + 1e-6); return [x for i, x in enumerate(q) if i == 0 or x - q[i - 1] > .004]
@@ -74,7 +75,7 @@ class Wall(Front):
         for h in H:
             if h[2] > g + .4: M[:, 0] = np.where((a >= h[0] - .03) & (a <= h[1] + .03) & (np.abs(b - h[2]) < .012), 1, M[:, 0])
         if foot: M[:, 1] = np.clip(1 - (b - gy) / .9, 0, 1)
-        if cap: M[:, 2] = np.clip(1 - (y1 - b) / .6, 0, 1); M[:, 0] = np.maximum(M[:, 0], M[:, 2] * .35)
+        if cap: M[:, 2] = np.clip(1 - (y1 - b) / cap, 0, 1); M[:, 0] = np.maximum(M[:, 0], M[:, 2] * .35)
         chart = s.S.bag.atlas.chart(us[-1] - us[0], vs[-1] - vs[0], dens); s.skins.append((y0, y1, mat, tint, us[0], us[-1], chart, vs[0])); s.S.bag.add(s.ch, mat, P, Nn, F, np.stack([a + s.uvo[0], b + s.uvo[1]], 1), tint, M, np.stack([a - us[0], b - vs[0]], 1), chart)
         for h in H:
             lo, hi = max(h[2], y0), min(h[3], y1); d = h[4]; r = dict(tint=h[5] if len(h) > 5 else tint, dens=8 if dens > 5 else 4, uv0=s.uvo); m = reveal or mat; q = s.S.bag.quad

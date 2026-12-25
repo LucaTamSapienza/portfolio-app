@@ -31,7 +31,7 @@ const CHAIR = 0.452, SUNNED = new Color(1.4, 1.4, 1.4);
 
 export const ginger: PlayMaker = (g: Game, place: Place): Play => {
   const at = SEATS[place.name]?.(place); if (!at) return { spots: [] };
-  let him: Lulu | null = null, chair: Object3D | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
+  let him: Lulu | null = null, chair: Object3D | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi to the cat", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
   void g.rider.later.then(async () => {
     const draw = async (n: string) => { const t = await new TextureLoader().loadAsync(`${g.assets.base}actors/${n}.webp`); t.flipY = false; t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t; };
     const [file, map, distant] = await Promise.all([g.assets.again("actors/lulu_lod1.glb"), draw("ginger"), draw("ginger_far")]); if (!file || gone) return; const y = place.ground.height(at.x, at.z); let s: Vector3 | null = at.y === undefined ? null : new Vector3(at.x, at.chair === undefined ? at.y : y + at.y, at.z);
@@ -45,7 +45,10 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
   return {
     spots: [spot], compass: () => { if (!him) return null; const s = g.rider.subject(), d = Math.hypot(p.x - s.x, p.z - s.z), a = Math.abs(wrap(Math.atan2(p.x - s.x, p.z - s.z) - s.yaw)); return d < 17 && a < 1.9 ? { x: p.x, y: p.y + 0.3, z: p.z } : null; },
     update(dt) {
-      if (!him) return; const s = g.rider.subject(), cam = g.rig.camera, d = Math.hypot(p.x - s.x, p.z - s.z), f = d > 75; if (f !== far) away(him.root, (far = f)); if (f) return; t += dt; const c = g.rider.cat;
+      if (!him) return; const s = g.rider.subject(), cam = g.rig.camera;
+      // when somebody more important is within call, he can wait: the words on the screen would seem to be about her
+      spot.r = g.playing.some((q) => q.spots.some((o) => o !== spot && !o.quiet && !o.link && !o.done && o.r > 0 && Math.hypot(o.x - s.x, o.z - s.z) < Math.max(o.r, 26))) ? 0 : 4.4;
+      const d = Math.hypot(p.x - s.x, p.z - s.z), f = d > 75; if (f !== far) away(him.root, (far = f)); if (f) return; t += dt; const c = g.rider.cat;
       // he watches her go by, all the way. When nobody is near he looks at nothing, which is what cats do
       const near = d < 34, her = c.out && c.y > p.y - 0.6 && Math.hypot(c.x - p.x, c.z - p.z) < 1.2, tx = her && Math.sin(t * 0.23) > -0.2 ? c.x : s.x, tz = her ? c.z : s.z, ty = c.out ? c.y + 0.3 : s.y + 1.45, rel = wrap(Math.atan2(tx - p.x, tz - p.z) - base), up = Math.atan2(ty - p.y - 0.3, Math.max(0.4, Math.hypot(tx - p.x, tz - p.z)));
       heed = damp(heed, near && (Math.abs(rel) < 2.1 || her) ? 1 : 0, 3, dt); yaw = damp(yaw, heed * clamp(rel, -1.3, 1.3) + (1 - heed) * 0.5 * Math.sin(t * 0.4), 4.5, dt); pitch = damp(pitch, heed * clamp(up, -0.6, 0.5), 4.5, dt); him.look(yaw, pitch, Math.sin(t * 0.7) * 0.03); him.pupil(1 - Math.min(1, g.air.brightness * 1.1)); him.update(dt, 0);

@@ -2,6 +2,7 @@
 street is not built until none of these is true: a door onto the void, a slab cut under a door, a balcony nobody can step out
 on, a box hung across a corner, an opening or a pipe."""
 import numpy as np
+from .mesh import ROWS
 
 SIDE, FLUSH = .28, .10      # how far a slab goes past its door on each side, and how far their floors may differ
 
@@ -120,5 +121,10 @@ def check(S):
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
     jerk = max(getattr(S.g, "string", None) or [0]); print(f"kerbs: {len(getattr(S.g, 'string', []))} stones, at most {jerk * 1000:.1f} mm out of line")
     if jerk > .0025: raise SystemExit("a kerb that jerks from stone to stone")
+    hands = S.walls_["hand"]; twins = [(a, b) for i, (p, a) in enumerate(hands) for q, b in hands[:i] if a == b and np.linalg.norm(p - q) < 40]; print(f"walls: {len(hands)} signatures by {len({k for _, k in hands})} hands, {len(S.walls_['bill'])} posters, {len(S.walls_['big'])} large pieces")
+    # a wall that sticks out had its own way of cutting the sheet, and when the sheet grew it pasted slices of two posters at a time
+    torn = [P[0].round(1).tolist() for (c, m), q in S.bag.items.items() if m == "decal" for P, _, _, uv, *_ in q if len(P) == 4 and np.floor(uv[:, 1] * ROWS - 1e-6).max() > np.floor(uv[:, 1] * ROWS + 1e-6).min()]; print(f"walls: {len(torn)} pictures across two rows of the sheet")
+    if torn: raise SystemExit("pictures cut across two rows of the sheet: " + str(torn[:12]))
+    if twins: raise SystemExit(f"the same hand twice within forty metres, {len(twins)} times")
     bad = faults(S.fronts) + wires(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

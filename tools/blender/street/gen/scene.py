@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from shapely import contains_xy
 from shapely.geometry import box as sbox, Point
-from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
+from .mesh import Atlas, Bag, ROWS, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting, save_road, sheet_cols
 from .parts import Parts
@@ -17,7 +17,7 @@ LITTER = {"borgata": ("robinia", "pine", "crumbs", "needles", "drift", "robinia"
 
 class Scene:
     def __init__(s, name, clip=None):
-        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.wires, s.hooks, s.poles = [], [], []; s.pasted = set(); s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
+        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.wires, s.hooks, s.poles = [], [], []; s.pasted = set(); s.walls_ = {"hand": [], "bill": [], "big": []}; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = s.plan.block; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
@@ -25,9 +25,25 @@ class Scene:
     def top(s, q):
         """Height of whatever is underfoot: the pavement where there is one, the ground elsewhere."""
         return float(s.plan.y(*q)) + (.11 if s.plan.areas["sidewalk"].buffer(.02).contains(Point(*q)) else 0) + .004
+    def mine(s, c, kind, n, apart):
+        """Which of `n` pictures nobody has seen within `apart` metres of here; None when all have been used."""
+        used = {k for q, k in s.walls_[kind] if np.linalg.norm(q - c) < apart}; free = [k for k in range(n) if k not in used]
+        if not free: return None
+        k = free[int(abs(np.sin(c[0] * 12.9898 + c[2] * 78.233 + c[1] * 37.7) * 43758.5) % len(free))]; s.walls_[kind].append((c.copy(), k)); return k
+    def pick(s, cell, c, w):
+        """8 to 11 is a signature and 12, 13 a poster, whoever asks: which one is decided here, because the same hand twice in one street is a photocopy. Never within forty metres, never more than three together.
+        Its cell, which part of the cell, and how large it wants to be; or nothing."""
+        c = np.asarray(c, float); near = [q for q, _ in s.walls_["hand"] if np.linalg.norm(q - c) < 5]
+        if cell > 11: k = s.mine(c, "bill", 6, 16); return None if k is None else ((12, 13, 20, 21, 22, 23)[k], (0, 0, 1, 1), w, w * 1.42)      # the same concert twice in one street is how it is done, twice on one wall is not
+        k = s.mine(c, "hand", 16, 40) if len(near) < 3 else None; w = min(w * 1.12, 1.7)
+        return None if k is None else ((8 if k < 8 else 12) + k // 2, (0, (k % 2) / 2, 1, (k % 2 + 1) / 2), w, w / 2)
+    def scrawl(s, cell, c, U, V, w, h):
+        got = s.pick(cell, c, w)
+        if got: s.decal(got[0], c, U, V, got[2], got[3], part=got[1])
     def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
-        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]) if len(part) == 3 else (cell % 4 + part[0], cell // 4 + part[1], cell % 4 + part[2], cell // 4 + part[3]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / 4) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
+        if part is None and 8 <= cell <= 13: return s.scrawl(cell, c, U, V, w, h)
+        U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]) if len(part) == 3 else (cell % 4 + part[0], cell // 4 + part[1], cell % 4 + part[2], cell // 4 + part[3]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / ROWS) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
         s.bag.add(s.__dict__.get("desk", "") + s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
     def lay(s, cell, x, z, yaw, w, h, lift=.006):
         """The same on the ground, following its slope. What the wind and the trees leave has eight pictures, a quarter of a cell each: 4 and 5 take one that belongs to this place, a name takes that one. Earth and drifts only by name: rain leaves them along a kerb, never in the middle of a road."""
@@ -43,7 +59,15 @@ class Scene:
         if state == "open" and rng.random() < .6: s.parts.place("awning", K.awning, o.at(u, y + h - .02, .08), o.yaw, (.8, 1, .75), rng.choice(["#3f6b4e", "#8a3b32", "#4a5d6b", "#b9a67c"]), rng.random())
     def tags(s, o, fl, w, holes, rng, density):
         """San Lorenzo writes on itself; elsewhere a word every now and then. Never over an opening."""
-        wrote = []
+        wrote = []; own = np.random.default_rng(int(abs(o.at(0, 0)[0] * 91 + o.at(0, 0)[2] * 53)) + 7); clear = lambda u, y, q, hh: u > q / 2 + .2 and u < w - q / 2 - .2 and not any(h[0] - .3 < u + q / 2 and u - q / 2 < h[1] + .3 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes)
+        # a long blind wall has one large piece that somebody took a night over, and nobody signs across it. And where somebody did care, a roller has passed
+        if w > 6 and density >= 1:
+            for _ in range(6):
+                q = own.uniform(2.7, 3.5); u, y = own.uniform(q / 2 + .2, w - q / 2 - .2), fl + q / 4 + own.uniform(.12, .3)
+                if clear(u, y, q, q / 2) and not any(np.linalg.norm(p - o.at(u, y, 0)) < 90 for p, _ in s.walls_["big"]): s.walls_["big"].append((o.at(u, y, 0), 0)); s.decal(24, o.at(u, y, .008), o.U, UP, q, q / 2, part=(0, 0, 2, 1)); wrote.append((u, q, y, q / 2)); break
+        for _ in range(own.poisson(w * .03 * density)):
+            q = own.uniform(1.1, 1.9); hh = q * own.uniform(.55, .8); u, y = own.uniform(q / 2 + .2, max(q / 2 + .3, w - q / 2 - .2)), fl + own.uniform(.9, 1.5)
+            if clear(u, y, q, hh) and not any(abs(u - a) < (q + b) / 2 and abs(y - c) < (hh + d) / 2 for a, b, c, d in wrote): s.decal(26 + int(own.integers(2)), o.at(u, y, .006), o.U, UP, q, hh, part=(0, 0, 1, 1)); own.random() < .4 or wrote.append((u, q, y, hh))
         for _ in range(rng.poisson(w * .22 * density)):
             t = rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .04, .04, .1, .08]); q = rng.uniform(.6, 1.5) if t < 12 else rng.uniform(.5, .75); hh = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .2, w - q / 2 - .2), fl + rng.uniform(1.0, 1.75)
             if y + hh / 2 > fl + 3.4 or any(h[0] - .38 < u + q / 2 and u - q / 2 < h[1] + .38 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes) or any(abs(u - a) < (q + b) / 2 and abs(y - c) < (hh + d) / 2 for a, b, c, d in wrote): continue
