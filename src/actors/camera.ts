@@ -91,9 +91,11 @@ export class CameraRig {
     this.roll = damp(this.roll, -s.lean * 0.13, 5, dt);
     cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(this.b.up - FRAME.up + TALL.drop * portrait); cam.rotateZ(-this.roll);
     cam.fov = this.fov;
+    // upright the eye rides over the kerb: a pole that brushes the lens would black out half the screen, so what is closer than an arm is not drawn
+    let near = 0.08; if (portrait > 0 && !s.walking) near = Math.max(0.08, Math.min(0.9, this.pos.distanceTo(this.tgt) * 0.3, (this.pos.y - this.y) * 0.7) * portrait);
 
     // staged views blend in and out of the ride
-    if (this.shot || this.mix < 1) {
+    if (this.shot || this.mix < 1) { near = 0.08;
       this.mix = Math.min(1, this.mix + dt * this.mixRate);
       const k = this.mix * this.mix * this.mix * (this.mix * (this.mix * 6 - 15) + 10);
       if (this.shot) {
@@ -107,6 +109,6 @@ export class CameraRig {
         cam.fov = lerp(this.f0, this.fov, k);
       }
     }
-    cam.aspect = aspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.near = near; cam.aspect = aspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 }
