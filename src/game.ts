@@ -37,7 +37,7 @@ const veilFor = (light: number) => { const x = Math.log2(Math.max(light, 1e-4)),
 /** What the bars are told when a finger leaves the glass. */
 const LET_GO: Controls = { throttle: -0.26, steer: 0, brake: false, soft: true };
 /** Somewhere you can stop and do something. `s` is its distance along the route. */
-export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string; /** The very thing these words are about: they hang over it, or under it. */ on?: () => About }
+export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string; /** The very thing these words are about: they hang over it, or under it. */ on?: () => About; /** It stands beside the road: whoever slows down here gets to see it. */ aside?: boolean }
 export interface About { x: number; y: number; z: number; under?: boolean }
 export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): void; compass?: () => { x: number; y: number; z: number } | null }
 export type PlayMaker = (g: Game, p: Place) => Play;
@@ -203,9 +203,14 @@ export class Game {
     else { let t: Spot | null = null; for (const p of this.playing) for (const s of p.spots) if (!s.done && !s.quiet && s.s > this.ride.s - 12 && (!t || s.s < t.s)) t = s; const q = this.journey.world.route.at(this.ride.s + 26); if (t && t.s - this.ride.s < 60) this.gaze.set(t.x, r.bike.y + 1.2, t.z); else this.gaze.set(q.x, r.bike.y + 1, q.z); }
     r.gaze = this.journey.open < 0.5 ? null : this.gaze;
   }
+  /** What there is to do is often at one's elbow, out of the picture: while he slows down for it the eye goes round, and finds it. */
+  private turnTo() {
+    const r = this.rider, v = Math.abs(r.bike.speed); this.rig.toward = null; if (this.scene || r.mode !== "ride" || this.journey.passage || v > 8) return;
+    for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - r.bike.x, s.z - r.bike.z); if (s.aside && !s.done && s.on && d < s.r + 9) { const o = s.on(); this.rig.toward = { x: o.x, z: o.z, k: smooth(s.r + 9, s.r, d) * smooth(8, 2.5, v) }; return; } }
+  }
   private pose(dt: number) {
     const s = this.rider.subject(), j = this.journey, w = j.world, from = j.place?.open[0] ?? 0, alone = this.auto && !this.scene && this.rider.mode === "ride"; this.rig.riding = !alone;
-    this.director.update(dt, j.passage ? undefined : j.place?.name, this.ride.s - from, alone, w.route, from, w.walls, innerWidth < innerHeight); this.rig.cine = this.director.look; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight); this.point();
+    this.director.update(dt, j.passage ? undefined : j.place?.name, this.ride.s - from, alone, w.route, from, w.walls, innerWidth < innerHeight); this.rig.cine = this.director.look; this.turnTo(); this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight); this.point();
     this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus, this.surround.indoors); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); if (!this.journey.passage) for (const f of this.journey.place.watch) f(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
     const R = this.rainfall; R.follow(this.rig.camera.position, dt); if (R.mesh.visible && this.rider.cast.drips) { const m = this.back; this.rider.cast.drips(R.crown.value, m); (R.back.value as Vector4).set(m.x, m.y + 0.055, m.z, s.yaw); }
   }

@@ -41,7 +41,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   // a plain shut door until the room behind it is here
   const shut = block(2.5, 2.4, 0.06, 0x5f6d64); shut.position.set(ax - sun * 0.12, ay + 1.2, az - side * 0.12); shut.rotation.y = facing; place.root.add(shut);
   const pool = spill(place, ax, az, facing); place.root.add(pool);
-  let room: Room | null = null, been = false, turned = false, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
+  let room: Room | null = null, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
   const ready = pack.soon(() => loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
     if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) r.nodes[p].userData.pick = p.slice(5);
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
@@ -70,7 +70,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   };
 
   const act = async () => {
-    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu); wide = been = true;
+    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu); wide = true;
     r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); g.hud.say("At 12 I built a gaming PC. On my own."); await c.wait(1.3);
     // she knows the way, and takes the best seat
     const s = R.nodes.sit_lulu.position, seat = world(s.x + 0.03, s.y, s.z + 0.11), dark = shades([[seat[0], seat[1] + 0.003, seat[2], 0.19, 0.19], ...[[-0.091, -0.012], [-0.045, -0.05], [-0.074, 0.048], [0.011, -0.012]].map(([x, z]) => [...world(s.x + x, s.y + 0.004, s.z + z), 0.062, 0.062]) /* one under each paw, where they come to rest */]); dark.visible = false; R.root.attach(dark); let lit = false; const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: seat, yaw: facing + 0.35, each: (x, _, z) => { if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
@@ -83,20 +83,18 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     indoors(g, place, null); g.rig.play(eye("cam_door"), 1.5); await c.wait(1.25); bathe(lulu, null); dark.removeFromParent(); inside = 0; g.air.mood = null; g.rider.mount(); g.rig.snap(g.rider.subject());
   };
   return {
-    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }) }],
+    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }), aside: true }],
     /** Lulù follows whatever moves on the bench. */
     compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
     update(dt) {
       const r = room; if (!r) return; const s = g.rider.subject(), d = Math.hypot(s.x - ax, s.z - az); if (d < CLOSE) wide = true; r.root.visible = d < (phone ? 26 : 60) || inside > 0;
       pool.material.userData.look.shine = room ? 0.42 * smooth(0, 1, open) : 0;
-      // it is on the left, a little behind the hedge: the eye goes and finds it
-      const call = g.rider.mode === "ride" && !g.scene && !been ? smooth(26, 7, d) * (s.speed < 3 ? 0.95 : 0.4) : 0; if (call > 0 || turned) { g.rig.bias.yaw = call * -Math.sign(sun * Math.cos(s.yaw) - side * Math.sin(s.yaw)); turned = call > 0; }
       const to = wide ? 1 : AJAR, was = open; open = open < AJAR ? approach(open, AJAR, dt * 0.5) : damp(open, to, 1.7, dt); if (Math.abs(open - was) > 1e-5) r.door(open); if (spin > 0) r.spin(spin * dt);
       if (booted >= 0) { booted += dt; screen.draw(booted < 0.8 ? 0 : Math.min(5, (booted - 0.8) / 0.24), booted % 1 < 0.55); }
       if (live && !g.input.touch) { const o = pointed(0.05); if (o !== over) { over = o; g.stage.canvas.style.cursor = o ? "pointer" : ""; if (o) lifted[o] = Math.max(lifted[o] ?? 0, 0.4); } }
       // what the pointer is on leaves the bench by a finger, and what cannot go in yet jumps
       if (inside) for (const p of ORDER) { const n = r.nodes[`part_${p}`], b = r.nodes[`rest_${p}`]; if (!n || !b || placed.has(p)) continue; const k = (lifted[p] = damp(lifted[p] ?? 0, live && over === p ? 1 : 0, 9, dt)); n.position.copy(b.position); n.position.y += k * 0.022; n.quaternion.copy(b.quaternion).multiply(q.setFromAxisAngle(v.set(1, 0, 0), -k * 0.07)); }
     },
-    dispose() { gone = true; g.hud.leave(null); g.rewire(); indoors(g, place, null); g.air.mood = null; g.rig.bias.yaw = 0; off.forEach((f) => f()); done?.(); g.stage.canvas.style.cursor = ""; bathe(g.rider.cast.lulu, null); room?.dispose(); screen.dispose(); },
+    dispose() { gone = true; g.hud.leave(null); g.rewire(); indoors(g, place, null); g.air.mood = null; off.forEach((f) => f()); done?.(); g.stage.canvas.style.cursor = ""; bathe(g.rider.cast.lulu, null); room?.dispose(); screen.dispose(); },
   };
 };

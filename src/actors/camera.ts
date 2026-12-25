@@ -27,6 +27,8 @@ export class CameraRig {
   bias = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   /** The same, from whoever holds the camera while nobody rides: slower to begin and to end. */
   cine: { yaw: number; side: number; dist: number; height: number; fov: number; up: number } | null = null; private c1 = { yaw: 0, side: 0, dist: 0, height: 0, fov: 0, up: 0 }; private c2 = { ...this.c1 };
+  /** Something beside the road that is worth the view, and how much: the eye goes round the rider until it stands in the picture too. */
+  toward: { x: number; z: number; k: number } | null = null; private turned = 0;
   shake = 0;
   /** Which side of the rider the eye would rather stand on: -1 right, 1 left. Walls and parked cars have the last word. */
   side = -1; private at = -1; private want = -1; private since = 9;
@@ -34,12 +36,12 @@ export class CameraRig {
   /** Somebody has the bars in his hands. */
   riding = false; private now = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
-  private round = 0; private lift = new Spring(0, 1.7, 0.75); private t = 0;
+  private round = 0; private climb = 0; private lift = new Spring(0, 1.7, 0.75); private t = 0;
   private shot: Shot | null = null; private mix = 1; private mixRate = 1;
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = 0; if (!this.shot) this.mix = 1; }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.climb = this.turned = 0; if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {
@@ -70,24 +72,27 @@ export class CameraRig {
     const lift = this.lift.step(clamp(-s.accel * 0.012, -0.05, 0.09), dt);
     this.dist = damp(this.dist, (s.walking ? 3.1 : lerp(3.05, 3.65, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
     const portrait = smooth(1.25, 0.55, aspect), d = this.dist * this.zoom * b.dist * FRAME.dist * lerp(1, TALL.dist, portrait);
+    const t = this.toward, aside = t && !s.walking ? wrap(Math.atan2(t.x - s.x, t.z - s.z) - this.yaw) : 0; this.turned = damp(this.turned, t ? Math.sign(aside) * clamp(Math.abs(aside) - 0.42, 0, 1.25) * t.k : 0, this.riding ? 1.7 : 1.3, dt); const like = Math.abs(this.turned) > 0.1 ? Math.sign(this.turned) : this.side;
     // the eye goes round to the other shoulder when somebody parked where it wanted to be
     if (walls && (this.since += dt) > 1.2) {
-      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), to = room(this.side) || !room(-this.side) ? this.side : -this.side;
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), to = room(like) || !room(-like) ? like : -like;
       if (to !== this.want) { this.want = to; this.since = 0; }
     }
     this.at = damp(this.at, this.want, 1.1, dt);
-    const third = this.at * lerp(1, TALL.third, portrait), yaw = this.yaw + this.yawOff + b.yaw - this.at * FRAME.yaw * lerp(1, TALL.yaw, portrait), pitch = clamp(lerp(0.12, 0.09, fast) + TALL.rise * portrait + this.pitchOff + b.height * 0.1, -0.12, 1.25);
+    const third = this.at * lerp(1, TALL.third, portrait), yaw = this.yaw + this.yawOff + b.yaw + this.turned - this.at * FRAME.yaw * lerp(1, TALL.yaw, portrait), pitch = clamp(lerp(0.12, 0.09, fast) + TALL.rise * portrait + this.pitchOff + b.height * 0.1, -0.12, 1.25);
     const pivot = (s.walking ? 1.06 : lerp(1, 1.04, fast)) + lift + b.height;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = b.side + third * FRAME.side * (1 - Math.min(1, Math.abs(this.c2.yaw) * 1.4)); if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
     const cp = Math.cos(pitch);
-    const from = (o: number) => { this.pos.set(this.tgt.x - Math.sin(yaw + o) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * d * cp); return walls ? walls.clear(this.tgt.x, this.tgt.z, this.pos.x, this.pos.z) : 1; };
+    const from = (o: number) => { this.pos.set(this.tgt.x - Math.sin(yaw + o) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * d * cp); return walls ? walls.clear(this.tgt.x, this.tgt.z, this.pos.x, this.pos.z, true) : 1; };
     let k = from(0);
     if (walls) {
       // a wall at his shoulder: before breathing down his neck the eye goes round him, to where there is air
       let want = 0; if (k < ROOM) { const w = this.round < 0 ? -1 : 1; for (let o = 0.12; o < 1.2 && !want; o += 0.12) want = from(o * w) > ROOM ? o * w : from(-o * w) > ROOM ? -o * w : 0; }
       this.round = damp(this.round, want, 4, dt); k = from(this.round);
       if (k < 1) { const f = Math.max(0.22, k - 0.09); this.pos.lerpVectors(this.tgt, this.pos, f); this.pos.y += (1 - f) * 0.35; }
+      // a parked car is not a wall: the eye rises above its roof
+      this.climb = damp(this.climb, walls.over ? Math.max(0, this.y + walls.over + 0.32 - this.pos.y) : 0, 5, dt); this.pos.y += this.climb;
     }
     if (ground) this.pos.y = Math.max(this.pos.y, ground.height(this.pos.x, this.pos.z) + 0.28);
 

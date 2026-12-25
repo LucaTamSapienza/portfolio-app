@@ -3,6 +3,9 @@ import type { Layout } from "./layout.ts";
 
 export interface Hit { x: number; z: number; nx: number; nz: number; depth: number }
 
+/** Parked things an eye can rise above, in metres. */
+const TALL: [RegExp, number][] = [[/^(scooter|bikes)/, 1.15], [/^dumpster/, 1.35], [/^(car_|panda)/, 1.5], [/^ape/, 1.65], [/^van/, 1.95]];
+
 export class Colliders {
   private cell = 6;
   private map = new Map<number, number[]>();
@@ -10,14 +13,14 @@ export class Colliders {
   constructor(plan?: Layout) {
     if (!plan) return;
     for (const s of plan.colliders.segments) this.add(s);
-    for (const [x, z, hx, hz, yaw] of plan.colliders.boxes) this.box(x, z, hx, hz, yaw);
+    for (const [x, z, hx, hz, yaw] of plan.colliders.boxes) { const it = plan.props.find((p) => Math.abs(p.x - x) < 0.03 && Math.abs(p.z - z) < 0.03)?.type ?? ""; this.box(x, z, hx, hz, yaw, TALL.find(([t]) => t.test(it))?.[1]); }
     for (const [x, z, r] of plan.colliders.circles) this.add([x, z, x, z, r]);
   }
   /** Oriented box: half width across, half length along `yaw`. */
-  box(x: number, z: number, hx: number, hz: number, yaw: number) {
+  box(x: number, z: number, hx: number, hz: number, yaw: number, tall = 0) {
     const s = Math.sin(yaw), c = Math.cos(yaw), k = (u: number, v: number): [number, number] => [x + u * c + v * s, z - u * s + v * c];
     const q = [k(-hx, -hz), k(hx, -hz), k(hx, hz), k(-hx, hz)];
-    const ids = q.map((p, i) => this.add([...p, ...q[(i + 1) % 4]]));
+    const ids = q.map((p, i) => this.add([...p, ...q[(i + 1) % 4], 0, tall]));
     return () => ids.forEach((i) => (this.seg[i] = []));
   }
   add(s: number[]) {
@@ -41,9 +44,11 @@ export class Colliders {
     }
     return best;
   }
-  /** Is the straight line between two points free? Used by the camera. */
-  clear(ax: number, az: number, bx: number, bz: number): number {
-    let t = 1;
+  /** How tall the lowest thing was that `clear` let the camera pass over. */
+  over = 0;
+  /** Is the straight line between two points free? Used by the camera. `above`: what it can look over does not count, but it is told how tall that is. */
+  clear(ax: number, az: number, bx: number, bz: number, above = false): number {
+    let t = 1; if (above) this.over = 0;
     const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 2) + 1, seen = new Set<number>();
     for (let i = 0; i <= steps; i++) {
       const x = ax + ((bx - ax) * i) / steps, z = az + ((bz - az) * i) / steps;
@@ -53,7 +58,7 @@ export class Colliders {
         const rx = bx - ax, rz = bz - az, sx = s[2] - s[0], sz = s[3] - s[1], den = rx * sz - rz * sx;
         if (Math.abs(den) < 1e-9) continue;
         const u = ((s[0] - ax) * sz - (s[1] - az) * sx) / den, v = ((s[0] - ax) * rz - (s[1] - az) * rx) / den;
-        if (u > 0 && u < t && v >= 0 && v <= 1) t = u;
+        if (u > 0 && u < t && v >= 0 && v <= 1) { if (above && s[5]) this.over = Math.max(this.over, s[5]); else t = u; }
       }
     }
     return t;
