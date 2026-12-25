@@ -59,3 +59,20 @@ def tufo(n, size):
     rng = np.random.default_rng(9); rows = round(size / .28); cols = round(size / .54); sd, w, u, v = courses(n, size, rows, cols, .016, .022, rng, .12, .004, .16); m = rows * cols; tone, hue, lift = rng.normal(size=m), rng.random(m), rng.normal(size=m); fine, mid = noise(n, rng, .7, 30), noise(n, rng, 1.6, 4, 200); pits = np.clip(noise(n, rng, .7, 30, 160) - 1.35, 0, 1); st = np.clip(-sd / .006 + .3, 0, 1); ins = np.clip(-sd / .05, 0, 1)
     A, B = np.array([.35, .235, .115]), np.array([.235, .145, .080]); k = np.clip(hue[w] + .12 * mid, 0, 1)[..., None]; col = (A * (1 - k) + B * k) * (1 + .13 * tone[w] + .09 * fine + .13 * mid)[..., None] * (1 - .45 * pits)[..., None]; lime = np.array([.29, .25, .19]) * (1 + .14 * fine + .16 * mid)[..., None]; col = col * st[..., None] + lime * (1 - st[..., None])
     h = st * (.012 * (1 - (1 - ins) ** 2) + .003 * lift[w] + .0022 * mid + .0005 * fine - .006 * pits) + (1 - st) * (.001 * mid); return np.clip(col, .02, .8).astype("f4"), normal(gaussian_filter(h, .7, mode="wrap"), size).astype("f4"), np.clip(.93 + .02 * fine, 0, 1).astype("f4"), h.astype("f4")
+
+def travertino(n, size):
+    """The travertine of Tivoli, sawn along its layers as they put it on every public building of Rome: beds as straight as shelves laid down by hot springs,
+    a finger or two each, and in some of them the rows of holes that reeds left when they rotted. Not the wavy one of kitchens."""
+    from scipy.ndimage import map_coordinates
+    rng = np.random.default_rng(21); fx = np.fft.fftfreq(n, size / n)[None]; fy = np.fft.fftfreq(n, size / n)[:, None]
+    def beds(sx, sy):        # noise as long as `sx` and as tall as `sy`, in metres
+        s = np.exp(-19.7 * ((fx * sx) ** 2 + (fy * sy) ** 2)); s[0, 0] = 0; x = np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * s).real; return x / x.std()
+    fine, grit, mid, slow = noise(n, rng, .5, 60), noise(n, rng, .15, 160), noise(n, rng, 1.15, 14, 260), noise(n, rng, 1.7, 1, 16)
+    lay = .60 * beds(.085, .0062) + .50 * beds(.17, .015) + .42 * beds(.30, .040) + .40 * beds(.034, .0032); lay = lay / lay.std() + .55 * mid; lay /= lay.std()
+    small, big = beds(.0085, .0024) + .32 * beds(.0034, .0026), beds(.021, .0044) + .30 * beds(.0062, .0040); small /= small.std(); big /= big.std(); rich = beds(.24, .013) * .75 + beds(.45, .045) * .75; rich /= rich.std(); few = beds(.16, .10)
+    cut = lambda q, t, w: (lambda k: k * k * (3 - 2 * k))(np.clip((q - t) / w, 0, 1)); hole = np.maximum(cut(small + .60 * rich + .2 * few, 2.12, .55), cut(big + .46 * rich + .15 * few, 2.52, .6)); shut = np.clip((beds(.05, .03) - .55) / .3, 0, 1)      # some were filled with lime by the mason
+    bend = (beds(.30, .22) * .0026 + beds(.055, .045) * .0011 + beds(.012, .012) * .0005) * n / size; yy, xx = np.mgrid[:n, :n].astype(float); warp = lambda a: map_coordinates(a, [yy + bend, xx], order=1, mode="grid-wrap"); lay, hole, shut = warp(lay), warp(hole), warp(shut); open_ = hole * (1 - .85 * shut); near = gaussian_filter(open_, 3.2, mode="wrap")
+    col = np.array([.66, .592, .488]) * np.exp(-np.clip(lay, -1.8, 2.6)[..., None] * np.array([.046, .057, .078])) * (1 + .030 * fine + .022 * grit + .035 * slow + .028 * mid)[..., None] * (1 - .5 * near)[..., None]
+    col = col * (1 - open_[..., None]) + np.array([.125, .098, .066]) * (1 + .25 * fine)[..., None] * open_[..., None]; lime = np.clip(hole * shut * 1.4, 0, 1)[..., None] * .7; col = col * (1 - lime) + np.array([.69, .65, .57]) * lime
+    h = -.00016 * lay + .00009 * fine + .00005 * grit - .0042 * open_; print("travertino: holes", round(float((open_ > .5).mean()) * 100, 2), "%"); rough = np.clip(.68 + .26 * open_ + .03 * fine + .02 * lay, .4, 1)
+    return np.clip(col, .02, .85).astype("f4"), normal(gaussian_filter(h, .55, mode="wrap"), size).astype("f4"), rough.astype("f4"), h.astype("f4")

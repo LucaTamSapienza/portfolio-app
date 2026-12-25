@@ -50,8 +50,6 @@ export function setLights(sources: Light[], cube: Texture, size: number, blind: 
   const pick = (m: N[]) => select(n.x.greaterThan(0), m[0].element(0), m[0].element(1)).mul(w.x).add(select(n.y.greaterThan(0), m[0].element(2), m[1].element(0)).mul(w.y)).add(select(n.z.greaterThan(0), m[1].element(1), m[1].element(2)).mul(w.z));
   const live = cubeSlot(() => (blind() ? null : cube)), silver = moonlight.colour.mul(max(dot(n, moonlight.from), 0)); world = { around: () => new Around(live, Math.log2(size)), lit: lights(sources), soft: mix(pick(lo), pick(hi), k).add(silver).mul(knob(1, (l: Look) => l.card)) };
 }
-/** Six colours of soft light for materials that write their own shader: fur, eyes. */
-export const softLight = (): N => world!.soft;
 /** Dresses any node material in the light of the place: soft light, the live cube, the sun and the lamps. */
 export function underSky<T extends Material>(m: T): T { const a = m as any; a.lightMapNode = world!.soft; a.lightsNode = world!.lit; a.setupEnvironment = () => world!.around(); return m; }
 

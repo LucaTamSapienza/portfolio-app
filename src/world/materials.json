@@ -8,7 +8,7 @@
     "sampietrini": {"nres": 1024, "src": "own:sampietrini", "res": 2048, "size": 3.84, "mean": [0.099, 0.0971, 0.0994], "rough": [0.996, -0.223, -0.417]},
     "asphalt_new": {"nres": 512, "src": "ph:clean_asphalt", "res": 1024, "size": 2.1, "mean": [0.0597, 0.0617, 0.0623], "rough": [0.59, 1.202, -0.008]},
     "concrete": {"nres": 512, "src": "ph:concrete_wall_008", "res": 1024, "neutral": true, "size": 2.71, "mean": [0.42, 0.42, 0.42], "rough": [0.792, -0.13, -0.001]},
-    "travertine": {"nres": 512, "src": "acg:Travertine009", "res": 1024, "size": 1.6, "mean": [0.7411, 0.601, 0.4146], "rough": [0.068, -0.052, 0.017]},
+    "travertine": {"nres": 1024, "src": "own:travertino", "res": 1024, "size": 1.6, "target": [0.7411, 0.601, 0.4146], "mean": [0.7411, 0.601, 0.4146], "rough": [0.897, 0.214, -0.393]},
     "laterizio": {"nres": 512, "src": "own:laterizio", "res": 1024, "size": 1.584, "mean": [0.3712, 0.2156, 0.1338], "rough": [0.856, 0.12, 0.028]},
     "tufo": {"nres": 512, "src": "own:tufo", "res": 1024, "size": 2.24, "mean": [0.2814, 0.1881, 0.1031], "rough": [0.89, 0.178, 0.009]},
     "coppi": {"nres": 512, "src": "ph:clay_roof_tiles_02", "res": 1024, "size": 2.5, "mean": [0.312, 0.0864, 0.0267], "rough": [0.967, -0.234, -0.033]},

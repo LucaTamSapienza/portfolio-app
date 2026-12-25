@@ -3,7 +3,7 @@
 # Roughness is not shipped: it is fitted here as a line over albedo brightness and height, and written back
 # to the register together with the mean colour that the light bake needs.
 #   uv run --with numpy --with pillow python tools/blender/street/textures.py [set ...]
-import io, json, subprocess, sys, urllib.request, zipfile
+import io, json, os, subprocess, sys, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -11,7 +11,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[3]
 REG = ROOT / "src/world/materials.json"
-SRC, OUT, TMP = ROOT / ".lavoro/scarichi/strade-tex", ROOT / ".lavoro/assets/tex", ROOT / ".lavoro/tmp/strade/tex"
+SRC, OUT, TMP = ROOT / ".lavoro/scarichi/strade-tex", Path(os.environ.get("TEX_OUT", ROOT / ".lavoro/assets/tex")), Path(os.environ.get("TEX_TMP", ROOT / ".lavoro/tmp/strade/tex"))
 UA = {"User-Agent": "asset-fetch/1.0"}
 Image.MAX_IMAGE_PIXELS = None
 
