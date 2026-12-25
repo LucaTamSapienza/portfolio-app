@@ -63,7 +63,9 @@ class Pull {
 const E = HALF - KERB;
 /** Walls, vault and the two walkways. */
 export const walls = (b: Bend) => new Pull(b, -1).strip(lining()).flat([-E, STEP], [-HALF, STEP], 0, 1, -0.28, 0.1).flat([-E, 0], [-E, STEP], 1, 0, -0.45, -0.28).flat([HALF, STEP], [E, STEP], 0, 1, LINING - 0.1, LINING + 0.28).flat([E, STEP], [E, 0], -1, 0, LINING + 0.28, LINING + 0.45).done();
-export const road = (b: Bend) => new Pull(b, -2).strip(Array.from({ length: 7 }, (_, i) => { const x = E - (2 * E * i) / 6; return { x, y: 0, nx: 0, ny: 1, p: LINING + (HALF - x) }; })).done();
+const lane = (y: number): Point[] => Array.from({ length: 7 }, (_, i) => { const x = E - (2 * E * i) / 6; return { x, y, nx: 0, ny: 1, p: LINING + (HALF - x) }; });
+/** A tongue goes on under whatever comes before: a finger of air between two roads is a line of sky across the ground. */
+export const road = (b: Bend) => new Pull(b, -2).strip(lane(0)).strip(lane(-0.025), 1, -0.5, 0.02).done();
 /** What hangs from the vault and runs along the walls. */
 export function iron(b: Bend) {
   const g = new Pull(b), zinc = [0.3, 0.3, 0.29, 0], dark = [0.05, 0.05, 0.05, 0], [a, z] = [LAMP_S - LAMP_LONG / 2, LAMP_S + LAMP_LONG / 2];
