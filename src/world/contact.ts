@@ -23,10 +23,10 @@ export class Contact {
   readonly node: N; private map: N;
   constructor() {
     this.map = texture(pixel(255, 255, 255));
-    const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r.pow(1.5); // the bake saw one empty road; between the wheels, the stand and four shoes there is less light than that
+    const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r.pow(1.9); // the bake saw one empty road; between the wheels, the stand and four shoes there is less light than that
     const blob = (p: N, half: number, r: number, k: number) => { const d = length(vec2(p.x, max(p.y.abs().sub(half), 0))).div(r); return exp(d.mul(d).negate()).mul(k); };
     // where a tyre stands not even a finger of light gets in: without that dark the wheel hovers
-    const press = (z: number) => { const d = vec2(w.x.div(0.075), max(w.y.sub(z).abs().sub(0.05), 0).div(0.13)); return float(1).sub(exp(dot(d, d).negate()).mul(0.72)); }, held = press(0.667).mul(press(-0.667));
+    const press = (z: number) => { const d = vec2(w.x.div(0.09), max(w.y.sub(z).abs().sub(0.06), 0).div(0.15)); return float(1).sub(exp(dot(d, d).negate()).mul(0.84)); }, held = press(0.667).mul(press(-0.667));
     const shoe = (s: Spot) => { const f = s.local(); return float(1).sub(blob(f, 0.085, 0.1, 0.66).add(blob(f, 0.05, 0.3, 0.24)).mul(s.near())); }, cat = (s: Spot) => { const c = s.local(); return float(1).sub(blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2)).mul(s.near())); };
     this.node = mix(1, under.mul(held), this.wheels.near()).mul(shoe(this.soles[0])).mul(shoe(this.soles[1])).mul(cat(this.paws)).mul(cat(this.guest));
   }
