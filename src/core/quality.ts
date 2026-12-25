@@ -24,20 +24,20 @@ export function guessTier(webgpu: boolean): TierName {
   return cores >= 8 ? "high" : "medium";
 }
 
-/** Watches the frame time and says when to step down (or carefully back up). */
+/** Watches the frame time. First the picture gets a little softer, then the extras go, one level at a time. */
 export class Governor {
-  private slow = 0; private fine = 0; private avg = 16; private hold = 3;
-  /** Extra resolution factor, moved in small steps before the tier is touched. */
-  factor = 1;
-  sample(ms: number, dt: number, target = 16.7): "down" | null {
+  private slow = 0; private fine = 0; private avg = 16; private hold = 3; private thrift = 0;
+  /** Extra resolution factor. */
+  factor = 1; floor = 0.55;
+  sample(ms: number, dt: number, target = 16.7): number | null {
     if (ms > 200) return null;
     this.avg += (ms - this.avg) * 0.05;
     if ((this.hold -= dt) > 0) return null;
     if (this.avg > target * 1.22) { this.slow += dt; this.fine = 0; } else if (this.avg < target * 1.06) { this.fine += dt; this.slow = 0; } else this.slow = this.fine = 0;
     if (this.slow > 1.2) {
       this.slow = 0; this.hold = 1.2;
-      if (this.factor > 0.66) { this.factor = Math.max(0.65, this.factor - 0.12); return null; }
-      this.factor = 1; this.hold = 4; return "down";
+      if (this.factor > (this.thrift < 3 ? 0.74 : this.floor)) { this.factor = Math.max(this.floor, this.factor - 0.12); return null; }
+      if (this.thrift < 3) return ++this.thrift;
     }
     if (this.fine > 8 && this.factor < 1) { this.fine = 0; this.hold = 2; this.factor = Math.min(1, this.factor + 0.06); }
     return null;

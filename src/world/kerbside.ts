@@ -67,7 +67,7 @@ function stains(list: { m: Matrix4; w: number; l: number }[]) {
     for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const k = o + j * 4 + i; idx.push(k, k + 4, k + 1, k + 1, k + 4, k + 5); }
   }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = clear({ map, lit: 0, specular: 0 }, "stain"); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; const o = new Mesh(arrange(g), m); o.name = "stains"; o.renderOrder = 1; o.userData.unseen = true; return o;
+  const m = clear({ map, lit: 0, specular: 0 }, "stain"); m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; const o = new Mesh(arrange(g), m); o.name = "stains"; o.receiveShadow = true; o.renderOrder = 1; o.userData.unseen = true; return o;
 }
 
 export interface Kerbside { root: Group; kinds: Set<string>; update(x: number, z: number): void }

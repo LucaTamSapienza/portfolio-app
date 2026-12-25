@@ -115,12 +115,14 @@ export function arrange(g: BufferGeometry): BufferGeometry {
   const norm = new Int16Array(n * 4); if (a.normal) for (let i = 0; i < n; i++) { norm[i * 4] = a.normal.getX(i) * 32767; norm[i * 4 + 1] = a.normal.getY(i) * 32767; norm[i * 4 + 2] = a.normal.getZ(i) * 32767; }
   const col = new Uint8Array(n * 4).fill(255); if (a.color) for (let i = 0; i < n; i++) { col[i * 4] = a.color.getX(i) * 255 + 0.5; col[i * 4 + 1] = a.color.getY(i) * 255 + 0.5; col[i * 4 + 2] = a.color.getZ(i) * 255 + 0.5; }
   const next: Record<string, BufferAttribute> = { position: floats("position", 3), normal: new BufferAttribute(norm, 4, true), uv: floats("uv", 2), uv1: floats("uv1", 2), color: new BufferAttribute(col, 4, true) };
+  // a shape that never changes is not a morph, and it would bring its own shader along
+  const m = g.morphAttributes.position; if (m && m.every((t) => t.array.every((v) => Math.abs(v) < 1e-5))) g.morphAttributes = {};
   if (a.skinIndex) { next.skinIndex = a.skinIndex; next.skinWeight = a.skinWeight; } for (const k of Object.keys(a)) if (!next[k]) g.deleteAttribute(k); for (const k in next) g.setAttribute(k, next[k]); return g;
 }
 /** Every mesh of a model, in one of the three shaders. */
 export function outfit(o: Object3D, tweak?: (look: Look, name: string, m: MeshStandardNodeMaterial) => void, made = new Map<Material, MeshStandardNodeMaterial>()) {
   o.traverse((c) => {
-    const q = c as Mesh; if (!q.isMesh) return; const src = q.material as Material; if (!src.userData.look) { let m = made.get(src); if (!m) made.set(src, (m = matter(src, (l, x) => tweak?.(l, src.name, x)))); arrange(q.geometry); q.material = m; }
+    const q = c as Mesh; if (!q.isMesh) return; const src = q.material as Material; if (!src.userData.look) { let m = made.get(src); if (!m) made.set(src, (m = matter(src, (l, x) => tweak?.(l, src.name, x)))); arrange(q.geometry); q.updateMorphTargets(); q.material = m; }
     q.receiveShadow = true; q.castShadow = !(q.material as Material).transparent;
   });
 }

@@ -68,7 +68,7 @@ export class Air {
     this.toSun.set((x / l) * Math.cos(e), Math.sin(e), (z / l) * Math.cos(e)); u.dir.value.copy(this.toSun);
     u.zenith.value.setRGB(h.zenith[0], h.zenith[1], h.zenith[2]); u.horizon.value.setRGB(h.horizon[0], h.horizon[1], h.horizon[2]); u.glow.value.setRGB(h.glow[0], h.glow[1], h.glow[2]); u.ground.value.setRGB(h.ground[0], h.ground[1], h.ground[2]); u.air.value = h.air * 2.2;
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
-    this.fine = !!level; u.photo.value = level ? 1 : 0; this.stage.scene.environment = level?.sky ?? null; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
+    this.fine = !!level; u.photo.value = level ? 1 : 0; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
     // the air was measured on the sky it hangs in front of: by night it is blue and nearly black
     if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away; u.haze.value.setRGB(a.away[0] * 0.9, a.away[1] * 0.9, a.away[2] * 0.9); u.gold.value.setRGB(g[0] * 0.9, g[1] * 0.9, g[2] * 0.9); u.thick.value = a.density; }
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } }

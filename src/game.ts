@@ -57,6 +57,7 @@ export class Game {
     await stage.init(rig.camera); hud.progress(0.12); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]);
     this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]); hud.progress(0.34);
     this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
+    stage.onThrift = (n) => { this.surround.rest = Math.max(this.surround.rest, n * 2); if (this.mirror) this.mirror.scale = Math.min(this.mirror.scale, 0.5 / n); };
     const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); };
     j.onEnter = (p) => { this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null;
@@ -64,11 +65,18 @@ export class Game {
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); hud.progress(0.5);
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
-    this.wire(); this.pose(1 / 60); await this.warm(); this.reflect(true); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else hud.still(null); }; requestAnimationFrame(seen);
+    this.wire(); this.pose(1 / 60); await this.warm(); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else hud.still(null); }; requestAnimationFrame(seen);
     if (!this.input.touch) this.hud.keys(true);
   }
   /** Shaders are compiled before anybody sees the first frame. */
-  async warm() { try { await this.stage.compile(this.stage.scene, (k) => this.hud.progress(0.5 + k * 0.5), true); } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } }
+  async warm() {
+    const s = this.stage, all = () => { this.reflect(true); s.render(); }, one = () => { this.reflect(); s.render(); };
+    try {
+      await s.compile(s.scene, (k) => this.hud.progress(0.5 + k * 0.4), true); s.meter.blind = true; await s.rehearse(all); this.hud.progress(0.95); this.air.shadow.refresh(); this.air.shadow.follow(this.focus); all();
+      // sixty frames a second leave sixteen milliseconds: whoever cannot make it starts with a softer picture instead of a slow one
+      const ms = await s.measure(one); if (ms > 13) s.sharpness(Math.max(0.6, Math.sqrt(12 / ms))); console.debug(`${s.tier.name}: ${ms.toFixed(1)} ms`);
+    } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } finally { s.meter.blind = false; }
+  }
 
   private act = () => { const s = this.near; if (s && !this.scene) void this.perform(s); };
   /** A scene that borrowed the hint gives it back. */
