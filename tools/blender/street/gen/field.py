@@ -17,7 +17,7 @@ wood = lambda k=1.0: dict(tint=(*(np.array(WOOD) * k), .5), own=0, rough=.95, gr
 class Field:
     def __init__(s, S):
         s.S, P = S, S.plan; s.main = main = P.roads["main"]; line = lambda q: LineString([main.at(d, o)[0] for d, o in q]); walk = lambda l, a: LineString([np.array(l.interpolate(d).coords[0]) + (np.sin(d * .35) * a, np.cos(d * .27) * a) for d in np.arange(0, l.length, 1.0)])
-        s.path = unary_union([walk(line(PATH), .5), walk(line(SIDE), .2)]); s.plot = sbox(*PLOT); prepare(s.path); prepare(s.plot); s.y = lambda x, z: float(P.y(x, z)); s.taken = s.house = None; s.main_line = main.ribbon(-main.width / 2, main.width / 2); s.roads = unary_union([r.ribbon(-r.width / 2, r.width / 2) for r in P.roads.values()]); prepare(s.roads)
+        s.path = unary_union([walk(line(PATH), .5), walk(line(SIDE), .2)]); s.plot = sbox(*PLOT); prepare(s.path); prepare(s.plot); s.y = lambda x, z: float(P.y(x, z)); s.taken = s.house = None; s.posts = []; s.main_line = main.ribbon(-main.width / 2, main.width / 2); s.roads = unary_union([r.ribbon(-r.width / 2, r.width / 2) for r in P.roads.values()]); prepare(s.roads)
     def worn(s, q):
         """How a piece of land looks: bald where people walk, dug where they grow things, and never one colour for long."""
         def feet(W): X = points(W); d = distance(s.path, X); return np.clip(1.15 - d / .75, 0, 1) + .35 * np.clip(1 - d / 2.4, 0, 1), np.clip(1 - distance(s.plot, X) / 1.0, 0, 1)
@@ -45,6 +45,9 @@ class Field:
             q = np.array([rng.uniform(-55, -14), rng.uniform(158, 344)]) if rng.random() < .7 else np.array([rng.uniform(22, 66), rng.uniform(200, 344)])
             if s.free(q, .5) and main.project(q[None])[1][0].__abs__() > 11 and lump(*q) > rng.normal(-.2, .5): S.G.rough(s.at(q), rng, 1.3)
         s.reeds(rng); s.fence(rng); s.garden(rng); s.rubbish(rng)
+        for lying, path, r in s.posts:      # a post that is down lies on the earth all along: nothing hangs from its own wires
+            off = [abs(p[1] - r * .8 - s.y(p[0], p[2])) for p in path] if lying else [max(0, path[0][1] - s.y(path[0][0], path[0][2]))]
+            if max(off) > .02: raise SystemExit(f"field: a post floats {max(off):.2f} m over the ground at {path[0].round(1)}")
     def reeds(s, rng):
         for d0, o0, n, r in ((186, -30, 30, 3.0), (208, 17, 12, 3.2), (229, -31, 34, 4.2), (258, -20, 26, 3.6), (300, 13, 26, 4.0), (342, -15, 18, 3.0)):      # thick in the middle, never a rectangle
             for _ in range(n):
@@ -59,9 +62,12 @@ class Field:
                 q = s.main.at(d, off + np.sin(d * .4) * .35 - (max(0, d - 196) * .16 if off < 0 else 0))[0]
                 if not S.near(q) or contains_xy(s.taken, *q) or s.path.distance(Point(*q)) < .7: prev = None; continue
                 a = rng.uniform(0, 6); tilt = rng.uniform(.9, 1.25) if k in down else abs(rng.normal(0, .12)); up = unit(v3(np.sin(a) * tilt, 1 - .75 * min(1, tilt), np.cos(a) * tilt)); g = s.at(q); top = g + up * rng.uniform(1.15, 1.5); r = rng.uniform(.035, .055); c = np.array(WOOD) * rng.uniform(.75, 1.1)
-                bag.tube("b_fence", "prop", [g - UP * .15, (g + top) / 2 + v3(rng.normal(0, .015), 0, rng.normal(0, .015)), top], r, 5, tint=tuple(c), mask=(.95, 0, 0, .8))
+                if k in down:      # it is down: all of it on the earth, one end still where it stood, and its wires with it
+                    L = np.linalg.norm(top - g); d_ = v3(np.sin(a), 0, np.cos(a)); lie = lambda t: s.at((g + d_ * L * t)[[0, 2]], r * .8); g, top = lie(0), lie(1); path = [lie(0), lie(.5), lie(1)]
+                else: path = [g - UP * .15, (g + top) / 2 + v3(rng.normal(0, .015), 0, rng.normal(0, .015)), top]
+                bag.tube("b_fence", "prop", path, r, 5, tint=tuple(c), mask=(.95, 0, 0, .8)); s.posts.append((k in down, path, r))
                 if prev is not None:
-                    for h in (.42, .9): u = np.linspace(0, 1, 6)[:, None]; w = (prev[0] + prev[1] * h) * (1 - u) + (g + (top - g) * h) * u - UP * rng.uniform(.03, .16) * 4 * u * (1 - u); bag.tube("b_fence", "prop", w, .006, 3, tint=RUST, mask=(.8, 0, 0, .6))
+                    for h in (.42, .9): u = np.linspace(0, 1, 9 if {k, k - 1} & set(down) else 6)[:, None]; w = (prev[0] + prev[1] * h) * (1 - u) + (g + (top - g) * h) * u - UP * rng.uniform(.03, .16) * 4 * u * (1 - u); w[:, 1] = np.maximum(w[:, 1], [s.y(q[0], q[2]) + .012 for q in w]); bag.tube("b_fence", "prop", w, .006, 3, tint=RUST, mask=(.8, 0, 0, .6))
                 prev = (g, top - g)
     def garden(s, rng):
         """Rows of beans on crossed reeds, cabbages, tomatoes left to dry, a shed made of doors, a bathtub for the water."""

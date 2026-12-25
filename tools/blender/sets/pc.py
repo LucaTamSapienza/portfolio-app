@@ -167,7 +167,7 @@ def case(m):
     s.box((.147, .043, 0), (.1005, .021, .142 - .03), m["alu"], .001); s.box((.147, .043, .0505 + .0055), (.09, .0165, .0006), m["paper"]); s.box((.1, .036, .058), (.022, .010, .004), m["black"], .0004)      # an old hard disk, saved from another computer
     # bezel, feet, the key
     s.box((x1 + .016, (y0 + y1) / 2, 0), (.032, CH + .004, CD + .004), m["plastic"], .006, seg=2)
-    for i in range(26): s.box((x1 + .0325, .075 + i * .0135, 0), (.002, .0075, CD - .03), m["gloss"], .0008)
+    # the front is plain: slats a millimetre thick only caught the bulb along the edge of the case, like light through a crack
     for a in (-1, 1): s.box((x1 + .031, (y0 + y1) / 2, a * (CD / 2 - .005)), (.004, CH - .02, .006), m["brush"], .001)
     s.box((x1 + .016, y1 + .0025, 0), (.024, .003, .11), m["gloss"], .001); s.lathe([(.0085, 0), (.0085, .0022), (.0072, .003), (0, .003)], m["steel"], 24, (x1 + .016, y1 + .0035, 0)); [s.box((x1 + .016, y1 + .0042, z), (.0065, .001, .0135), m["resist"]) for z in (.026, .044)]; [s.lathe([(.0032, 0), (.0032, .0008), (.0018, .0008)], m["steel"], 12, (x1 + .016, y1 + .0038, z)) for z in (-.024, -.036)]
     for x in (x0 + .05, x1 - .05): [s.cyl((x, .007, z), .017, .014, m["rubber"], 18, r2=.019) for z in (-.07, .07)]
@@ -208,7 +208,7 @@ def monitor(m, w=.5313, h=.2988, base=True, back=False):
     s = Solid("monitor"); b, c = .014, .022; y = .118 + h / 2 + c; W2, H2 = w / 2 + b, h / 2 + b; lo = -h / 2 - c
     s.plate([(x, y + q) for x, q in rect(-W2, lo, W2, H2, .004)], m["gloss"], .010, [[(x, y + q) for x, q in rect(-w / 2, -h / 2, w / 2, h / 2)]], to=lambda a, q, z: (a, q, z + .010)); s.box((0, y - .004, -.004), (W2 * 2 - .004, (H2 - lo) - .004, .022), m["plastic"], .004); s.box((0, y - .02, -.026), (w * .62, h * .56, .030), m["plastic"], .012, seg=2)
     for i in range(22): s.box((-w * .24 + i * w * .48 / 21, y + .035, -.0415), (.004, .05, .0012), m["resist"])
-    s.box((0, y - .035, -.0415), (.105, .105, .004), m["plastic"], .002); s.box((0, y - .09, -.052), (.05, .24, .022), m["plastic"], .008, seg=2); s.lathe([(.0, 0), (.118, 0), (.12, .003), (.119, .007), (.10, .0105), (0, .012)], m["gloss"], 44, (0, 0, -.015)); s.box((w * .5 - .03, y + lo + .010, .0102), (.012, .0014, .0006), m["paper"])
+    s.box((0, y - .035, -.0415), (.105, .105, .004), m["plastic"], .002); s.box((0, (y + .034) / 2, -.052), (.05, y - .024, .022), m["plastic"], .008, seg=2); s.box((0, .0165, -.048), (.074, .013, .046), m["plastic"], .004)      # the neck goes all the way down, into a shoe on the foot; s.lathe([(.0, 0), (.118, 0), (.12, .003), (.119, .007), (.10, .0105), (0, .012)], m["gloss"], 44, (0, 0, -.015)); s.box((w * .5 - .03, y + lo + .010, .0102), (.012, .0014, .0006), m["paper"])
     p = Solid("screen"); p.raw([(-w / 2, y - h / 2, .0085), (w / 2, y - h / 2, .0085), (w / 2, y + h / 2, .0085), (-w / 2, y + h / 2, .0085)], [(0, 1, 2, 3)], m["screen"], False, [(0, 0), (1, 0), (1, 1), (0, 1)]); return s, p
 ROWS = [([("ESC", 1), (None, 1), ("F1", 1), ("F2", 1), ("F3", 1), ("F4", 1), (None, .5), ("F5", 1), ("F6", 1), ("F7", 1), ("F8", 1), (None, .5), ("F9", 1), ("F10", 1), ("F11", 1), ("F12", 1), (None, .25), ("PRT", 1), ("SCR", 1), ("BRK", 1)], 5.4),
         ([(c, 1) for c in "\\1234567890'ì"] + [("BACK", 2), (None, .25), ("INS", 1), ("HOME", 1), ("PGUP", 1), (None, .25), ("NUM", 1), ("/", 1), ("*", 1), ("-", 1)], 4), ([("TAB", 1.5)] + [(c, 1) for c in "QWERTYUIOPè+"] + [("", 1.5), (None, .25), ("DEL", 1), ("END", 1), ("PGDN", 1), (None, .25), ("7", 1), ("8", 1), ("9", 1), ("+", 1)], 3),

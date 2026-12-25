@@ -39,15 +39,15 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
   borgata: (p) => {
     const at = beside(p, "main"); return {
       go: [
-        { cast: "jacket", wear: { skin: OLD, hair: SILVER, top: OLIVE, legs: DENIM, second: GREY, shoe: BROWN }, move: "lead", pace: 1.12, path: run(at, 37, 3, 4.25), dog: { top: [0.34, 0.20, 0.09], second: [0.55, 0.5, 0.42] }, nosy: 0.9 },
-        { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.085, 0.09, 0.115], shoe: BLACK, second: [0.16, 0.07, 0.04] }, kit: "bags", move: "bags", pace: 0.98, tall: 0.98, path: run(at, 300, 247, 3.5), from: 60, nosy: 0.7 },
+        { cast: "jacket", wear: { skin: OLD, hair: SILVER, top: OLIVE, legs: DENIM, second: GREY, shoe: BROWN }, move: "lead", pace: 1.12, path: run(at, 37, 6.5, 4.2), dog: { top: [0.34, 0.20, 0.09], second: [0.55, 0.5, 0.42] }, nosy: 0.9 },
+        { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.40, 0.35, 0.27], shoe: BROWN, second: [0.16, 0.07, 0.04] }, kit: "bags", move: "bags", pace: 0.98, tall: 0.98, path: run(at, 300, 256, 2.85), from: 60, nosy: 0.7 },
       ],
       stay: [
         { cast: "lady", wear: { skin: OLD, hair: [0.12, 0.05, 0.03], top: [0.38, 0.27, 0.33], shoe: WINE }, kit: "beater", move: "beat", at: [-8.44, 28.35], yaw: 1.57, y: 11.67, carpet: true, nosy: 0.25 },
         { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [8.75, 105.55], yaw: -2.35, nosy: 0.8 },
         { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [7.55, 104.55], yaw: 0.95, nosy: 0.6 },
         { cast: "girl", wear: { hair: CHESTNUT, top: [0.30, 0.09, 0.07], legs: DENIM, shoe: WHITE, second: NAVY }, kit: "phone", move: "phone", at: at(167.6, 3.5), yaw: -1.9, nosy: 0.4 },
-        { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait", at: at(169.6, 3.6), yaw: -2.5, nosy: 0.7 },
+        { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait", at: at(169.6, 3.7), yaw: -2.5, nosy: 0.7 },
       ], stop: at(168.6, 3.75) as P2, bar: [9.52, 106.75, -1.53] };
   },
   martes: (p) => {

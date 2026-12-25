@@ -11,8 +11,7 @@ p.road("main", { width: 5.4, walkR: 1.1, surface: "asphalt", pts: [
 p.road("loop", { width: 4.3, surface: "asphalt", pts: [
   [2.5, 142, 3.5], [22, 147, 3.7], [41, 141, 4.3], [49, 116, 5.3], [49.5, 74, 7.1], [46, 34, 8.7], [33, 8, 9.3], [14, -1, 9.35], [0, 0, 9.2]] });
 
-// home: a small yard open on the road, the garage light is on
-p.square("yard", "dirt", [[6.4, 88], [13.6, 87], [14.2, 98.5], [7.2, 99.4]]);
+// home: a small yard open on the road, the garage light is on. Its ground is made by tools/blender/street/gen/yard.py
 p.building({ id: "home", style: "borgata", floors: 1, garage: true, color: "cream", poly: [[13.8, 86], [14.6, 99], [25, 98.4], [24.2, 85.4]], roof: "tiles", seed: 7 });
 
 const B = { style: "borgata", d: 10 };

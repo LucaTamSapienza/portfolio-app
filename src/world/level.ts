@@ -50,7 +50,9 @@ export class Probes {
   readonly ground = uniform(0);
 }
 /** Too small to be missed seventy metres away. */
-const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch)/;
+const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch)/;
+/** Single leaves with an outline of their own, over the cards of a hedge: only for whoever stands next to it. */
+const SKIN = /^(skin_|hedge\d.?end$|yard_(pebbles|grass))/, NEXT = 8;
 
 /** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
 export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
@@ -140,12 +142,12 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
-    if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet|porch)/.test(g.name)) continue;
+    if (ctx.light && /^(yard_|weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet|porch)/.test(g.name)) continue;
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
-      const mat = matOf(src), far = g.name.startsWith("far"); if (ctx.light && /^hedge\d.?x$/.test(g.name)) break; // the second half of the leaves of a hedge
+      const mat = matOf(src), far = g.name.startsWith("far"); if (ctx.light && /^(hedge\d.?(x|end)$|skin_)/.test(g.name)) break; // the second half of the leaves of a hedge
       for (let i = g.from; i < g.from + g.count; i++) {
         if (ctx.light && (far ? i % 3 : g.name.startsWith("creeper") && (g.name[7] === "s" || i % 2 === 0))) continue; // half of the ivy, and no single shoots: its leaves are small and many
-        const key = `${far ? "far" : `${HOLE.test(g.name) ? (ctx.light ? "hole" : "") : TINY.test(g.name) ? "tiny" : ""}${Math.floor((floats[i * W] + (info.shift ?? 0)) / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
+        const next = SKIN.test(g.name), side = next ? 8 : CELL, key = `${far ? "far" : `${next ? "skin" : HOLE.test(g.name) ? (ctx.light ? "hole" : "") : TINY.test(g.name) ? "tiny" : ""}${Math.floor((floats[i * W] + (info.shift ?? 0)) / side)}_${Math.floor(floats[i * W + 2] / side)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }
@@ -169,7 +171,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
     }
-    const o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o);
+    const o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o); if (key.startsWith("skin")) o.castShadow = false;
   }
   P.forEach((m) => m.geometry.dispose());
   return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld, which = float(0)) {
@@ -182,5 +184,5 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, where: (i) => ({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3] }), look(x, z, reach = ctx.light ? 60 : 200) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, where: (i) => ({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3] }), look(x, z, reach = ctx.light ? 60 : 200) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (m.name.startsWith("pieces:skin") ? NEXT : minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }
