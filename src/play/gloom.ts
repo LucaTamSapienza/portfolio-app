@@ -1,7 +1,7 @@
 // The dark of a summer storm. The light that Cycles left on the street was measured under a clear sky: here it goes down and
 // turns to lead, the lamps on the walls come on one after the other as they do when their eye sees no sun, and far behind
 // the roofs a bolt splits the air.
-import { BufferAttribute, BufferGeometry, Color, Matrix3, Mesh, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix3, Mesh, MeshBasicNodeMaterial, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { arrange, clear, type Look, type Soft } from "../core/matter.ts";
 import { clamp, rng, smooth } from "../core/math.ts";
@@ -9,7 +9,8 @@ import type { Game } from "../game.ts";
 import { HaloSheet } from "../world/halo.ts";
 import type { Place } from "../world/place.ts";
 
-const { uniformArray, vec2, float } = TSL as any;
+const { attribute, cameraPosition, exp, float, floor, fract, hash, max, mix, positionGeometry, positionView, select, sin, smoothstep, time, uniform, uniformArray, varying, vec2, vec3 } = TSL as any;
+type N = any;
 /** What is left of the light of the day under the thickest cloud, colour by colour. */
 const LEAD = [0.35, 0.405, 0.475] as const, WARM = new Color(1, 0.56, 0.22);
 /** Height of a wall lamp, and its light one metre away. */
@@ -64,27 +65,34 @@ export class Bolt {
   set(k: number) { this.mesh.visible = k > 0.02; this.look.shine = 34 * k; this.look.opacity = Math.min(1, k * 2.5); }
 }
 
-/** Where a gutter has been broken for years the roof comes down in one place: strings of water that thin out, break into beads
- *  and burst on the pavement. They are drawn as slivers that always face the eye. */
+/** Where a gutter has been broken for years the roof comes down in one place: two or three threads of water that waver together, thin
+ *  out, break into beads on the way, and make a small commotion where they land. Too quick to have a past: drawn clean, like the drops. */
 export class Spouts {
-  readonly mesh: Mesh; private look: Look; private pos: BufferAttribute; private spots: { x: number; y: number; z: number; top: number; k: number }[] = []; private t = 0;
-  constructor(place: Place, private each = 34) {
-    const r = rng(41), seen: number[] = [];
+  readonly mesh: Mesh; private power = uniform(0); private some = false;
+  constructor(readonly g: Game, place: Place, rows = 16) {
+    const r = rng(41), seen: number[] = [], P: number[] = [], F: number[] = [], K: number[] = [], idx: number[] = [], { stage, rainfall: R } = g, wall = stage.wall;
+    const strip = (n: number, x: number, y: number, z: number, top: number, k: number, lands: number) => { const o = K.length; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { P.push(e, i / n, lands); F.push(x, y, z, top); K.push(k); if (e > 0 && i < n) { const a = o + i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } };
     for (const b of place.plan.buildings as { poly: [number, number][]; floors: number }[]) for (const [x, z] of b.poly) {
-      if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, at = { x: x + (r() - 0.5) * 1.4, z: z + side * 0.42 }; this.spots.push({ ...at, y: place.ground.height(at.x, at.z), top: b.floors * 3.5 + 0.8, k: r() });
+      if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, X = x + (r() - 0.5) * 1.4, Z = z + side * 0.42, y = place.ground.height(X, Z), k = r(); strip(rows, X, y, Z, b.floors * 3.5 + 0.8, k, 0); strip(1, X, y, Z, 0, k, 1);
     }
-    const n = Math.max(1, this.spots.length * each), g = new BufferGeometry(), idx: number[] = []; for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setAttribute("position", new BufferAttribute(new Float32Array(n * 12), 3)); g.setIndex(idx); g.setAttribute("normal", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); arrange(g); this.pos = g.attributes.position as BufferAttribute;
-    const m = clear({ color: 0xc6d2dc, lit: 0.3, rough: 0.1, specular: 2, shine: 0.05, opacity: 0 }, "spout"); this.look = m.userData.look; this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.userData.unseen = true;
+    this.some = K.length > 0; if (!this.some) strip(1, 0, -99, 0, 1, 0, 0);
+    const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); geo.setAttribute("foot", new BufferAttribute(new Float32Array(F), 4)); geo.setAttribute("seed", new BufferAttribute(new Float32Array(K), 1)); geo.setIndex(idx);
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: !wall, side: DoubleSide }), p = positionGeometry as N, foot = attribute("foot", "vec4") as N, seed = attribute("seed", "float") as N, lands = p.z.greaterThan(0.5) as N, to = cameraPosition.sub(foot.xyz) as N, flat = vec3(to.z, 0, to.x.negate()).normalize() as N, wide = mix(0.045, 0.2, p.y) as N, fall = p.y.mul(foot.w) as N;
+    m.positionNode = foot.xyz.add(flat.mul(p.x.mul(select(lands, 0.5, wide)))).add(vec3(0, select(lands, p.y.mul(0.5), foot.w.sub(fall)), 0));
+    const f = varying(p.y) as N, X = varying(p.x.mul(wide)) as N, across = varying(p.x) as N, k = varying(seed) as N, down = varying(fall) as N, kind = varying(p.z) as N, pixel = varying(to.length().mul(0.0011)) as N;
+    const slow = (x: N) => { const i = floor(x), q = fract(x); return mix(hash(i), hash(i.add(1)), q.mul(q).mul(float(3).sub(q.mul(2)))); };
+    // whatever a drop did when it left the pipe it goes on doing while it falls: bends and gaps travel down with the water, and stretch
+    const when = time.add(20).add(k.mul(50)).sub(down.mul(2 / 9.81).sqrt()).toVar(); let dry: N = float(1);
+    for (const [j, [a, b, c]] of [[9, 23, 13], [7.3, 19, 17], [11.7, 29, 11]].entries()) {
+      const at = sin(when.mul(a).add(j * 2.1)).mul(0.5).add(sin(when.mul(b).add(j)).mul(0.28)).mul(f.mul(0.13).add(0.012)), thin = mix(0.008, 0.0036, f), w = max(thin, pixel), whole = smoothstep(f.mul(1.05).sub(0.4), f.mul(1.05).sub(0.1), slow(when.mul(c).add(j * 97)));
+      dry = dry.mul(exp(X.sub(at).div(w).pow(2).negate()).mul(thin.div(w)).mul(whole).mul(0.5).oneMinus());
+    }
+    // where it lands: beads thrown up on their own arcs, over a breath of spray
+    const e = vec2(across.mul(0.5), f.mul(0.5)); let burst: N = exp(vec2(e.x.div(0.2), e.y.sub(0.03).div(0.055)).length().pow(2).negate()).mul(0.13);
+    for (let j = 0; j < 7; j++) { const life = time.mul(2.6 + (j % 3) * 0.5).add(k.mul(9)).add(j * 0.37), n = floor(life), t = fract(life), d = hash(n.add(j * 131)), u = hash(n.add(j * 57 + 900)), c = vec2(d.sub(0.5).mul(0.86).mul(t), t.mul(t.oneMinus()).mul(u.mul(0.9).add(0.35)).add(0.012)); burst = burst.add(exp(e.sub(c).dot(e.sub(c)).mul(-9000)).mul(t.oneMinus()).mul(0.55)); }
+    m.colorNode = varying((R.air as N).mul(1.05).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), burst.min(0.6).mul(0.8), dry.oneMinus().mul(0.62)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
+    this.mesh = new Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.renderOrder = 4; (wall ? stage.over : place.root).add(this.mesh); if (this.some) void stage.prepare(this.mesh).catch(() => {});
   }
-  update(dt: number, rain: number, ex: number, ez: number, blaze: number) {
-    this.mesh.visible = rain > 0.35 && this.spots.length > 0; if (!this.mesh.visible) return; this.t += dt; this.look.opacity = 0.3 * smooth(0.35, 0.8, rain); this.look.shine = 0.05 + 1.6 * blaze; const a = this.pos.array as Float32Array; let o = 0;
-    for (const s of this.spots) {
-      // a rope of water, drawn whole: single drops this fast would be averaged away by the eye that puts the frames together.
-      // It leaves the pipe tight, then the air pulls it apart; every bend travels down with the water
-      const dx = s.x - ex, dz = s.z - ez, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l, at = (k: number) => {
-        const f = k / this.each, fall = f * s.top, when = this.t - Math.sqrt((2 * fall) / 9.81), out = 0.02 + 0.2 * f; return [s.y + s.top - fall, Math.sin(when * 9 + s.k * 30) * out * 0.5 + Math.sin(when * 23 + s.k * 11) * out * 0.3, (0.012 + 0.034 * f) * (0.5 + 0.5 * Math.sin(when * 37 + s.k * 7)) + l * 0.0002];
-      };
-      for (let i = 0, p = at(0); i < this.each; i++) { const q = at(i + 1); for (const [y, u, w] of [p, q]) for (const e of [-1, 1]) { a[o++] = s.x + rx * (u + e * w); a[o++] = y; a[o++] = s.z + rz * (u + e * w); } p = q; }
-    } this.pos.needsUpdate = true;
-  }
+  update(rain: number) { this.mesh.visible = this.some && rain > 0.35; this.power.value = smooth(0.35, 0.8, rain); }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); }
 }

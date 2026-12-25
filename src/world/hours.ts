@@ -32,12 +32,22 @@ export interface Hour {
   cold?: number;
   /** How much of the haze that hangs in the photograph of the sky hangs in the street. */
   veil?: number;
+  /** Metres of air that are still clean: a street is in haze at its end, not under the nose of who looks at it. */
+  near?: number;
+  /** How tightly the gold of the haze keeps around the sun: the higher, the less of it on everything else. */
+  tight?: number;
   /** A city lower than the road drowns in its own haze: how much thicker the air is down there. */
   basin?: number;
   /** What the dust does to the colour of the haze in front of the sun. */
   dust?: [number, number, number];
   /** The disc of the sun in the picture of the sky, which was taken with it hidden or cut. */
   disc?: [number, number, number];
+  /** The air that burns around it: colour, and how wide in radians. The photograph of the sky was taken with the sun cut out, and its glare with it. */
+  aura?: [number, number, number, number];
+  /** How much of the photographed sky is left far from the sun, and how far that is in radians. */
+  dusk?: [number, number];
+  /** How much of the glare of a low sun the road throws back at who rides towards it. */
+  skim?: number;
   /** How much light pours between the things that stand in front of the sun. */
   shafts?: number;
   /** And its colour. */
@@ -48,9 +58,9 @@ export interface Hour {
   shade?: [number, number, number];
 }
 export const HOURS: Record<PlaceName, Hour> = {
-  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.146, film: [1.46, 1.11], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, disc: [30, 14, 3.2], shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.55, 0.26], shade: [1.2, 1.04, 0.84] },
+  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.145, film: [1.4, 0.94], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.7, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.6, 0.55, 0.5] },
   sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.172, film: [1.21, 1.09], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.6, 1.37, 1.03] },
-  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.145, film: [1.42, 1.1], white: [0.94, 1.02, 1.1], side: 1, veil: 0.22, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], shafts: 0.1, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [1.04, 1, 0.88] },
+  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.16, film: [1.37, 0.94], white: [0.94, 1.03, 1.08], side: 1, veil: 0.22, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [60, 40, 22, 0.02], dusk: [0.5, 0.45], skim: 1, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [0.8, 0.98, 0.86] },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.17, key: 0.05, damp: 0.7, film: [1.25, 0.96], white: [0.94, 1.02, 1.02], shade: [0.86, 1, 0.96], cold: 0.75, veil: 0.55 },
   colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.04, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
 };
@@ -80,7 +90,7 @@ export class Air {
   readonly toSun = new Vector3(0, 1, 0);
   /** Where the eye finds it. */
   private readonly seen = new Vector3(0, 1, 0);
-  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), front: uniform(0), ahead: uniform(new Vector2(0, 1)), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1), disc: uniform(new Color(0, 0, 0)) };
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), front: uniform(0), ahead: uniform(new Vector2(0, 1)), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1), disc: uniform(new Color(0, 0, 0)), aura: uniform(new Color(0, 0, 0)), wide: uniform(0.03), dusk: uniform(new Vector2(1, 1)), near: uniform(1), tight: uniform(6) };
   /** The photographed sky of the place, when it has one. */
   private photo = texture(pixel(0, 0, 0)) as any; // smooth from the start: three writes the shader for the filter it finds
   /** 0 clear, 1 a lid of cloud over everything. */
@@ -108,11 +118,11 @@ export class Air {
     this.sky = sky;
     const across = (d: any) => vec2((atan as any)(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(0.004, 0.9999)).div(Math.PI)));
     const pd = normalize(dir) as any, shot = this.photo.sample(across(pd)).level(0).rgb.mul(u.dome);
-    const above = Fn(() => { const c = vec3(shot).add(u.disc.mul(smoothstep(float(0.999975), float(0.999982), pd.dot(u.dir)))).toVar(); If(u.front.greaterThan(0.002), () => { const l = lid(pd).toVar(), k = arriving(pd, u.front, u.ahead).toVar(); l.addAssign(vec3(0.62, 0.62, 0.6).mul(k.y).mul(u.cloud.oneMinus())); c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), k.x)); }); return c; });
+    const above = Fn(() => { const off = pd.dot(u.dir).oneMinus().max(0).mul(2).sqrt().toVar(), c = vec3(shot).mul(mix(u.dusk.x, float(1), exp(off.div(u.dusk.y).pow(2).negate()))).add(u.aura.mul(pow(off.div(u.wide).pow(2).add(1), float(-1.35)))).add(u.disc.mul(smoothstep(float(0.999975), float(0.999982), pd.dot(u.dir)))).toVar(); If(u.front.greaterThan(0.002), () => { const l = lid(pd).toVar(), k = arriving(pd, u.front, u.ahead).toVar(); l.addAssign(vec3(0.62, 0.62, 0.6).mul(k.y).mul(u.cloud.oneMinus())); c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), k.x)); }); return c; });
     (stage.scene as any).backgroundNode = mix(sky(pd), above(), u.photo).add(stars(pd).mul(u.stars)).mul(u.inside.oneMinus());
     const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
     // haze over a finished place: cool away from the sun, gold towards it
-    const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(6), haze = mix(mix(u.haze, u.gold, toward), vec3(...MURK).mul(u.flash.mul(3).add(1)), u.cloud), low = smoothstep(4, -20, positionWorld.y), density = mix(far.div(u.air), far.mul(u.thick).mul(low.mul(u.basin).add(1)), u.photo);
+    const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(u.tight), haze = mix(mix(u.haze, u.gold, toward), vec3(...MURK).mul(u.flash.mul(3).add(1)), u.cloud), low = smoothstep(4, -20, positionWorld.y), deep = far.sub(u.near.mul(exp(far.div(u.near).negate()).oneMinus())), density = mix(far.div(u.air), deep.mul(u.thick).mul(low.mul(u.basin).add(1)), u.photo);
     (stage.scene as any).fogNode = fog(mix(sky(d), haze, u.photo).mul(u.inside.oneMinus()), exp(density.negate()).oneMinus().mul(u.inside.oneMinus()));
   }
   readonly sky: (d: any) => any;
@@ -125,8 +135,8 @@ export class Air {
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
     this.fine = !!level; u.photo.value = level ? 1 : 0; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
     // the air was measured on the sky it hangs in front of: by night it is blue and nearly black
-    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1); u.dome.value = level.light.dim = h.dome ?? 1; u.haze.value.setRGB(a.away[0] * k, a.away[1] * k, a.away[2] * k); const [dr, dg, db] = h.dust ?? [1, 1, 1]; u.gold.value.setRGB(g[0] * k * dr, g[1] * k * dg, g[2] * k * db); this.stage.blaze = 2.6 * (g[0] * 0.2126 + g[1] * 0.7152 + g[2] * 0.0722); u.thick.value = a.density * (h.veil ?? 1); } u.basin.value = h.basin ?? 0;
-    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...(h.light ?? s.color)); } const d = h.disc ?? [0, 0, 0]; u.disc.value.setRGB(d[0], d[1], d[2]); }
+    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1); u.dome.value = level.light.dim = h.dome ?? 1; u.haze.value.setRGB(a.away[0] * k, a.away[1] * k, a.away[2] * k); const [dr, dg, db] = h.dust ?? [1, 1, 1]; u.gold.value.setRGB(g[0] * k * dr, g[1] * k * dg, g[2] * k * db); this.stage.blaze = 2.6 * (g[0] * 0.2126 + g[1] * 0.7152 + g[2] * 0.0722); u.thick.value = a.density * (h.veil ?? 1); } u.basin.value = h.basin ?? 0; u.near.value = Math.max(0.01, h.near ?? 0); u.tight.value = h.tight ?? 6;
+    if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...(h.light ?? s.color)); } const d = h.disc ?? [0, 0, 0], a = h.aura ?? [0, 0, 0, 0.03]; u.disc.value.setRGB(d[0], d[1], d[2]); u.aura.value.setRGB(a[0], a[1], a[2]); u.wide.value = a[3]; u.dusk.value.set(...(h.dusk ?? [1, 1])); }
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
     this.sun.position.copy(this.toSun); this.sun.updateMatrixWorld(true); // the shadows know where it is, the light itself has to be told: left alone it falls from straight above
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);

@@ -158,7 +158,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
+    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {

@@ -29,6 +29,8 @@ export class StreetKit {
   readonly wet = uniform(0);
   /** Rain that is falling now, 0 to 1. */
   readonly rain = uniform(0);
+  /** How much of a low sun the road throws back at who rides towards it, 0 to 1. */
+  readonly skim = uniform(0);
   /** Points at the sun of the place. */
   readonly sun = uniform(new Vector3(0, 1, 0));
   /** The street upside down, given by the engine where the ground is flat and the machine can afford it. */
