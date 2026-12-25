@@ -12,34 +12,41 @@ def wall(S, w, seed):
     rng = np.random.default_rng(500 + seed); mat, tint, cope, th, butt = LOOK[w["style"]]; th = w.get("thick") or th; mural = w.get("id") == "mural"; bag = S.bag; pts = np.array(w["pts"], float); H = w["h"]
     if mural: mat, tint = "plaster", (.70, .665, .60)
     since = 9.0; bends = S.plan.name == "colosseo"
+    if bends and mat == "slab" and H > .5:      # where two parapets meet there is a post, as in the real ones: walls of different thickness never join well
+        for q in (pts[0], pts[-1]) if w.get("id") else (pts[0] if np.hypot(*pts[0]) < np.hypot(*pts[-1]) else pts[-1],):
+            if not S.near(q, 2): continue
+            t = np.linalg.norm(q); N3 = v3(q[0] / t, 0, q[1] / t) if not w.get("id") else v3(0, 0, 1.0); U3 = np.cross(UP, N3); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40)
+            bag.box(ch, "sill", O + UP * ((H + .1) / 2 - .15), U3, UP, N3, (.66, H + .4, .66), bevel=.012, tint=(*tint, .95), mask=(.7, .5, .3, 0), dens=8, faces="lrfb", uv0=(rng.uniform(0, 9), 0))
+            bag.box(ch, "sill", O + UP * (H + .22), U3, UP, N3, (.78, .16, .78), bevel=.012, tint=(*hexrgb(cope), .95), mask=(.55, .3, .8, 0), dens=8, faces="ulrfb", uv0=(rng.uniform(0, 9), 0))
     for a, b in zip(pts, pts[1:]):
         L = np.linalg.norm(b - a); since += L
         if L < .05 or not S.near((a + b) / 2, L / 2 + 6): continue
         U = (b - a) / L; m = (a + b) / 2; r = min(S.plan.roads.values(), key=lambda r: abs(r.project(m[None])[1][0])); c = r.at(r.project(m[None])[0][0])[0]; N = np.array([-U[1], U[0]]); flip = N @ (c - m) < 0; N = -N if flip else N
         if np.cross(v3(U[0], 0, U[1]), UP) @ v3(N[0], 0, N[1]) < 0: a, b, U = b, a, -U
-        U3, N3 = v3(U[0], 0, U[1]), v3(N[0], 0, N[1]); k = max(1, round(L / 12)); step = L / k; age = float(rng.uniform(.55, .9)) if not mural else .8
+        U3, N3 = v3(U[0], 0, U[1]), v3(N[0], 0, N[1]); k = max(1, round(L / 12)); step = L / k; age = .8 if mural else float(rng.uniform(.78, .97) if bends else rng.uniform(.55, .9))
         # a wall that bends does it little by little: on wet stone a sudden change of angle cuts the shine of a headlight in two
         def lean(q, ahead):
             if not bends: return N3
             j = next((j for j in range(len(pts)) if np.allclose(pts[j], q)), 0); o = [pts[j + s] - pts[j] for s in (-1, 1) if 0 <= j + s < len(pts)]; o = [v3(-d[1], 0, d[0]) / np.linalg.norm(d) for d in o]; o = [n if n @ N3 > 0 else -n for n in o]; return unit(sum(o)) if len(o) == 2 and o[0] @ o[1] > .9 else N3
-        E0, E1 = lean(a, 0), lean(b, 1)
+        E0, E1 = lean(a, 0), lean(b, 1); K0, K1 = ((E @ U3) / (E @ N3) for E in (E0, E1)); mitre = lambda q, E: bends and not np.allclose(E, N3) and not any(np.allclose(q, z) for z in (pts[0], pts[-1])); M0, M1 = mitre(a, E0), mitre(b, E1)      # cut at half the angle, as a mason does
         for i in range(k):
             p0, p1 = a + U * step * i, a + U * step * (i + 1); g0, g1 = float(S.plan.y(*p0)), float(S.plan.y(*p1)); lo = min(g0, g1) - .4; walk = S.plan.areas.get("sidewalk"); O = v3(p0[0], 0, p0[1]); ch = S.chunk([(p0 + p1) / 2], 40); slope = (g1 - g0) / step; T = lambda u: g0 + slope * u + H; vs = [0, .4 - min(0, 0), 1.2, H * .55, H - .5, H] if H > 2 else [0, H * .5, H]
-            e = 0 if w.get("id") else .06; us = np.linspace(-e * (i == 0), step + e * (i == k - 1), max(2, round(step / 3) + 1));      # round a bend the pieces overlap, or a line of sky shows
+            e = 0 if w.get("id") else .06; pad = .06 if bends else e; ends = lambda off: (off * K0 if M0 else -e, off * K1 if M1 else e); us = np.linspace(0, step, max(2, round(step / 3) + 1));      # round a bend the pieces overlap, or a line of sky shows
             V = unit(UP); uv0 = (i * step + seed * 3.7, 0)
             def face(off, u_, n_, near):      # follows the slope of the ground
                 P, M, L2, q, NN = [], [], [], [], []
-                hs = [-.5] + vs
+                hs = [-.5] + vs; x0, x1 = ends(off); us = np.linspace(x0 * (i == 0), step + x1 * (i == k - 1), max(2, round(step / 3) + 1))
                 for h in hs:
-                    for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * max(0, 1 - (H - h) / 1.6), np.clip(1 - h / .8, 0, 1), np.clip(1 - (H - h) / .5, 0, 1), 0)); L2.append((u + e, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
-                c = bag.atlas.chart(step + 2 * e, H + .5, 8 if near else 3)
+                    for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * max(0, 1 - (H - h) / 1.6), np.clip(1 - h / .8, 0, 1), np.clip(1 - (H - h) / .5, 0, 1), 0)); L2.append((u + pad, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
+                c = bag.atlas.chart(step + 2 * pad, H + .5, 8 if near else 3)
                 if near and w.get("id"): S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 n = len(us); F = [t for j in range(len(hs) - 1) for x in range(n - 1) for t in ((j * n + x, j * n + x + 1, (j + 1) * n + x + 1), (j * n + x, (j + 1) * n + x + 1, (j + 1) * n + x))]; F = F if n_ > 0 else [f[::-1] for f in F]
                 bag.add(ch, mat, P, NN if bends else N3 * n_, F, q, (*tint, age), M, L2, c)
             face(th / 2, U3, 1, True); face(-th / 2, U3, -1, w["style"] in ("travertine", "tuff", "parapet", "basin"))
             along = unit(v3(p1[0], g1, p1[1]) - v3(p0[0], g0, p0[1])); mid = v3(*((lambda q: (q[0], (g0 + g1) / 2, q[1]))((p0 + p1) / 2))); ov = .06 if H > 1.4 else .04; hc = .16 if H > 2 else .12; stones = max(1, round(step / 1.4))
-            if S.plan.name == "colosseo" and mat == "slab": bag.box(ch, "cement", mid + UP * (H + hc / 2 - .018), along, unit(np.cross(N3, along)), N3, (step + .12, hc, th + 2 * ov - .012), tint=(.40, .37, .32, .9), mask=(0, .4, 0, 0), dens=2, faces="ufb")      # mortar in the joints, a few millimetres down
-            for j in range(stones): t = (j + .5) / stones - .5; bag.box(ch, "sill" if mat != "slab" else "slab", mid + along * t * step + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones - (.0005 if bends else .006), hc, th + 2 * ov), bevel=.007 if bends else .02, tint=(*(np.array(hexrgb(cope)) * rng.uniform(.86, 1.04)), .8), mask=(.2, 0, .2, rng.random()), dens=7, faces="ufb" if bends else "uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+            if S.plan.name == "colosseo" and mat == "slab": bag.box(ch, "sill", mid + UP * (H + hc / 2 - .018), along, unit(np.cross(N3, along)), N3, (step + .12, hc, th + 2 * ov - .012), tint=(.40, .37, .32, .9), mask=(0, .4, 0, 0), dens=2, faces="ufb")      # mortar in the joints, a few millimetres down
+            w0, w1 = abs(K0) * (th / 2 + ov) * (M0 and i == 0), abs(K1) * (th / 2 + ov) * (M1 and i == k - 1)      # and the coping reaches the corner on the long side
+            for j in range(stones): t = (j + .5) / stones - .5; g0_, g1_ = w0 * (j == 0), w1 * (j == stones - 1); bag.box(ch, "sill" if mat != "slab" or bends else "slab", mid + along * (t * step + (g1_ - g0_) / 2) + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones + g0_ + g1_ - (.0005 if bends else .006), hc, th + 2 * ov), bevel=.007 if bends else .02, tint=(*(np.array(hexrgb(cope)) * rng.uniform(.86, 1.04)), .95 if bends else .8), mask=(.55, .3, float(rng.uniform(.45, .9)), rng.random()) if bends else (.2, 0, .2, rng.random()), dens=7, faces="ufb" if bends else "uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
             over = .09 if bends else 0; sl = UP * slope      # where the wall bends the pieces of the plinth run into each other: no crack
             if H > 2: bag.sweep(ch, "sill", [O + UP * g0 + N3 * th / 2 - (U3 + sl) * over, O + U3 * step + UP * g1 + N3 * th / 2 + (U3 + sl) * over], [(.08, -.4), (.08, .55), (.03, .62), (0, .63)], side=N3, tint=(*hexrgb("#9c9484"), .9), mask=[(0, 1, 0, 0), (0, .3, 0, 0), (.3, 0, 0, 0), (0, 0, 0, 0)], dens=7, uv0=uv0)
             if butt and not mural:

@@ -99,6 +99,8 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       const yaw = r.mode === "ride" ? b.yaw : r.yaw, left = -(Math.cos(yaw) * bay.nx - Math.sin(yaw) * bay.nz), way = Math.sin(wrap(yaw - bay.yaw)) > 0 ? -1 : 1; // bays are counted the other way round from the ride
       // the more lamps are on, the less one sees of what the sky does to the stone
       if (C) C.base.value = damp(C.base.value, 1 - 0.6 * smooth(0, 60, hi - lo) * (0.45 + 0.55 * onTerrace), 0.8, dt);
+      // from below the hill hides the two tunnels, but not from the machine that draws: forty calls for nothing
+      if (C) { const v = g.rig.camera.position, below = v.z < 120 || (v.z < 152 && Math.abs(v.x) > 60); for (const t of Object.values(place.runs)) t.root.visible = !below; }
       luna?.follow(g.rig.camera.position); cars?.(dt, g.rig.camera.position); lamps(dt, bay.i); names(dt, x, z, bay.i, way);
       // the eye leaves the road to the scooter and goes along the wall
       const look = g.scene || r.mode !== "ride" ? 0 : 1, calm = g.auto ? 1 : 0.6, aside = clamp(wrap(Math.atan2(-x, -z) - yaw), -1.6, 1.6); onTerrace = damp(onTerrace, z > 145 && g.journey.open > 0.9 ? 1 : 0, 1.4, dt);
