@@ -14,6 +14,8 @@ export const glare = () => paint("glare", 48, 48, 255, (u, v) => { const d = Mat
 export const pool = () => paint("pool", 32, 48, 255, (u, v) => { const x = (u - 0.5) * 2, w = 0.42 + 0.55 * v; return smooth(1, 0, Math.abs(x) / w) ** 1.5 * smooth(0, 0.3, v) * (1 - v) ** 1.4 * 1.5; });
 /** Shade that starts sharp at the feet (v = 0) and gets lost. */
 export const smear = () => paint("smear", 24, 48, 0, (u, v) => { const soft = 0.12 + 0.3 * v; return smooth(0, soft, Math.min(u, 1 - u)) * smooth(1, 0.25, v) * smooth(0, 0.03, v) * 0.62; });
+/** What somebody who stands takes away from a wet pavement, towards the eye. It has no beginning: a band that starts at the heels with an edge is a second shadow in the wrong place, and shoes float over it. */
+export const wake = () => paint("wake", 24, 48, 0, (u, v) => smooth(0, 0.5, Math.min(u, 1 - u)) * smooth(1, 0.1, v) * smooth(0, 0.3, v + 0.12) * 0.36);
 /** Sixteen ages of a puff of vapour, four by four: it opens, breaks and is gone. */
 export const PUFFS = 16;
 export const puffs = () => paint("puffs", 256, 256, 255, (u, v) => {

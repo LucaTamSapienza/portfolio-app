@@ -13,7 +13,7 @@ import { sitDown } from "./students.ts";
 /** Height of the water, a hand under the rim. */
 export const WATER = 0.27;
 /** The lamps are yellow already: bronze as brown as it is would turn to rust under them. */
-const BRONZE = new Color(0.72, 0.88, 0.92);
+const BRONZE = new Color(0.72, 0.88, 0.92).multiplyScalar(1 / 0.66); /* and what the sheet keeps for the edges that catch the light (FLAT in bronze.py) */
 const WARM = new Color(1, 0.60, 0.27), PAPER = new Color(1, 0.83, 0.58);
 interface Info { lamps: Record<"sky" | "flood" | "answer", number>; mean: Record<"sky" | "flood" | "answer", number> }
 
@@ -30,6 +30,8 @@ export class Goddess {
     for (const what of ["stone", "bronze"] as const) for (const far of [false, true]) (far ? distant : close).scene.getObjectByName(what)?.traverse((c) => {
       const m = c as Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), stuff[what]); o.name = what; if (what === "bronze") o.userData.tint = BRONZE; o.castShadow = o.receiveShadow = true; o.visible = !far; this.root.add(o); (far ? this.far : this.near).push(o);
     });
+    // the shield again with twice the relief, for whoever stands under her chin. It comes when everything else is here, and a phone never asks for it
+    if (g.stage.tier.lod !== 1) void g.rider.later.then(() => A.ktx2.loadAsync(`${base}colossus_bronze_fine.ktx2`)).then((t) => { t.colorSpace = NoColorSpace; t.anisotropy = g.stage.tier.aniso; if (this.gone) return t.dispose(); this.maps.push(t); (stuff.bronze.userData.look as Look).normal = t; }).catch(() => { /* the plain relief stays */ });
     // the colour of the evening, read where she stands
     const l = this.place.level; if (l) { const s = softAt({ info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, this.x, WATER, this.z - 4); for (const m of [s.at[2], s.at[3]]) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const e = m.elements[i * 3 + k] / 6; if (k === 0) this.sky.r += e; if (k === 1) this.sky.g += e; if (k === 2) this.sky.b += e; } this.sky.multiplyScalar(1 / Math.max(0.2, info.mean.sky)); } else this.sky.setRGB(0.5, 0.55, 0.75);
     this.life(); this.lampsUnderWater(); asStatic(this.root); for (const o of this.root.children) if (o.userData.unseen) o.layers.set(0); this.update();
@@ -72,7 +74,8 @@ export class Goddess {
   }
   /** From far away a sixth of the triangles does. */
   see(d: number) { const f = d > 34; for (const o of this.far) o.visible = f; for (const o of this.near) o.visible = !f; }
-  dispose() { this.maps.forEach((t) => t.dispose()); }
+  private gone = false;
+  dispose() { this.gone = true; this.maps.forEach((t) => t.dispose()); }
 }
 /** The point of the spear, and a point on the rim of the shield (radians, from her left), as in tools/blender/minerva/plan.py. */
 export const TIP = new Vector3(5.75, 12.6, 0.15);
@@ -93,8 +96,11 @@ export const goddessOf = (p: Place) => here.get(p);
 export async function raise(g: Game, place: Place) {
   const s = place.plan.props.find((p) => p.type === "minerva"); if (!s) return; const it = new Goddess(place, s.x, s.z); here.set(place, it);
   place.level?.root.traverse((o) => { const m = o as Mesh; if (m.isMesh && (m.material as any).name === "water") m.position.y = WATER; }); place.pond = { x: 0, y: WATER, z: 104, r: 62 }; place.lamps = glowOf(it);
-  // in front of her the headlight goes down, as anybody would do: at full strength it burns a hole in the rim
-  place.watch.push((x, z) => { const l = g.air.beam, X = it.x - l.position.x, Z = it.z - 9 - l.position.z, d = Math.hypot(X, Z) || 1, on = ((l.target.position.x - l.position.x) * X + (l.target.position.z - l.position.z) * Z) / d; l.intensity *= 1 - 0.8 * smooth(0.8, 0.97, on) * smooth(78, 50, Math.hypot(x - it.x, z - it.z)); });
+  // in front of her the headlight goes down, as anybody would do: at full strength it burns a hole in the rim. The same when it only grazes a corner of it:
+  // one end of the wall was cream and the other in the dark. Five looks across the width of the beam, so that nothing changes at once
+  const wall = (x: number, z: number, dx: number, dz: number) => { let a = 0, b = 40; for (const [p, d, lo, hi] of [[x, dx, it.x - 8.3, it.x + 8.3], [z, dz, it.z - 9.3, it.z + 24.3]] as const) { if (Math.abs(d) < 1e-4) { if (p < lo || p > hi) return 40; continue; } const s = (lo - p) / d, e = (hi - p) / d; a = Math.max(a, Math.min(s, e)); b = Math.min(b, Math.max(s, e)); } return a < b ? a : 40; };
+  place.watch.push((x, z) => { const l = g.air.beam, X = it.x - l.position.x, Z = it.z - 9 - l.position.z, d = Math.hypot(X, Z) || 1, on = ((l.target.position.x - l.position.x) * X + (l.target.position.z - l.position.z) * Z) / d; l.intensity *= 1 - 0.8 * smooth(0.8, 0.97, on) * smooth(78, 50, Math.hypot(x - it.x, z - it.z));
+    const a = Math.atan2(l.target.position.x - l.position.x, l.target.position.z - l.position.z); let near = 0; for (const o of [-0.42, -0.21, 0, 0.21, 0.42]) near += smooth(26, 5, wall(l.position.x, l.position.z, Math.sin(a + o), Math.cos(a + o))) / 5; l.intensity *= 1 - 0.72 * Math.min(1, near * 2); });
   await Promise.all([it.raise(g), sitDown(g, place)]).catch((e) => console.warn("minerva:", e));
 }
 

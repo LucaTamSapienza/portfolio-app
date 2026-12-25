@@ -42,7 +42,8 @@ export class Mirror {
     // past the edge of the picture there is nothing to show: over a hundred pixels the image goes soft and becomes the glow of that side of the street
     const rim = max(smoothstep(0.075, 0, min(at.x, at.x.oneMinus())), smoothstep(0.93, 1, at.y));
     // puddles too: water in a street carries dust, and a hollow under a pine is dark, not a hole. And stone takes the edge off the blue of the evening: only lamps keep all of their colour
-    const all = mix(lid(clear, 7), streak, max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
+    // A lamp that has half left the picture would leave its streak behind, cut with a knife along the edge: there no light is much stronger than the road
+    const side = smoothstep(0.06, 0.004, min(at.x, at.x.oneMinus())), all = mix(lid(clear, 7), mix(streak, streak.div(luminance(streak).mul(3).add(1)), side), max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
     return mix(vec3(l), all, smoothstep(0.25, 1.6, l).mul(0.42).add(0.58)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 

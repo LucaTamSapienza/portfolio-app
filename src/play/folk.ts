@@ -19,7 +19,7 @@ type RGB = readonly [number, number, number];
 
 /** Metres beyond which nobody is drawn, and within which one sees a nose: on a computer, on a phone. */
 /** By day somebody further than this is a crumb in the haze; at night they stand against the lamps. */
-const SEEN = [120, 34], BY_DAY = 80, NOSE = [11, 4.5], CROWD = [99, 7];
+const SEEN = [120, 34], BY_DAY = 80, NOSE = [16, 4.5], CROWD = [99, 7];
 
 /** The way he would go with his eyes open: poles, trees and bins stand where they stand. */
 function round(place: Place, path: P2[], side: number): Route {
@@ -116,7 +116,7 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
     if (plan.bikes && !small) { const m = bicycles(plan.bikes, (x, z) => place.ground.height(x, z)), [x, z] = plan.bikes[0]; if (g.soft) m.userData.soft = softAt(g.soft, x, place.ground.height(x, z), z); asStatic(m); place.root.add(m, stains(plan.bikes.flatMap(([a, b, yaw]) => [[-0.53, 0.05, 0.26], [0.53, 0.05, 0.26], [0, 0.26, 0.95]].map(([k, w, l], i) => ({ m: new Matrix4().makeRotationY(yaw).setPosition(a + Math.sin(yaw) * k, place.ground.height(a, b) + 0.004 + i * 0.001, b + Math.cos(yaw) * k), w, l }))))); for (const [bx, bz, yaw] of plan.bikes) place.walls.box(bx, bz, 0.2, 0.85, yaw); }
     if (plan.stop) { const m = busStop(), [x, z] = plan.stop; m.position.set(x, place.ground.height(x, z), z); m.rotation.y = 2.95; if (g.soft) m.userData.soft = softAt(g.soft, x, m.position.y, z); asStatic(m); place.root.add(m); things.push(m); }
     const far = small ? [] : (plan.crowd ?? []).map((w, i) => { const p = new Person(F, w, [w.move].flat()[0], i * 2.3 + 1); [p.x, p.z] = w.at; p.y = w.y ?? place.ground.height(p.x, p.z); p.yaw = w.yaw; return p; });
-    for (const seated of [true, false]) { const some = far.filter((_, i) => !!plan.crowd![i].still === seated); if (!some.length) continue; const one = new Gang(F, some), c = one.mesh.geometry.boundingSphere!.center; if (g.soft) one.mesh.userData.soft = softAt(g.soft, c.x, c.y, c.z); if (sun <= 0) one.mesh.layers.enable(MIRRORED); place.root.add(one.mesh); gangs.push({ g: one, eyes: some.map(() => new Discretion()), moves: some.map((p, i) => { const w = plan.crowd![far.indexOf(p)]; return { list: [w.move].flat(), t: 3 + ((i * 2.6) % 5), each: w.each ?? 8, k: 0 }; }) }); }
+    /* few in each bunch: they are sewn one a frame, and in a long queue everybody would move by jerks */ const bunch = (w: Stay) => `${!!w.still}${Math.round(w.at[1] / 34)}`; for (const b of new Set((plan.crowd ?? []).map(bunch))) { const some = far.filter((_, i) => bunch(plan.crowd![i]) === b); if (!some.length) continue; const one = new Gang(F, some), c = one.mesh.geometry.boundingSphere!.center; if (g.soft) one.mesh.userData.soft = softAt(g.soft, c.x, c.y, c.z); if (sun <= 0) one.mesh.layers.enable(MIRRORED); place.root.add(one.mesh); gangs.push({ g: one, eyes: some.map(() => new Discretion()), moves: some.map((p, i) => { const w = plan.crowd![far.indexOf(p)]; return { list: [w.move].flat(), t: 3 + ((i * 2.6) % 5), each: w.each ?? 8, k: 0 }; }) }); }
     const marks = new Traces(place.ground, all.length + far.length, place.plan.sky.sunToward as [number, number], grey ? 0 : sun, grey ? 1 : 0); for (const p of here) { if (g.soft) p.soft = lit(p.x, p.y, p.z); if (plan.rain) p.mesh.visible = false; if (grey) p.mesh.layers.enable(MIRRORED); await g.stage.compile(p.mesh); if (off) return; place.root.add(p.mesh); } for (const m of marks.group) place.root.add(m); screens = new Screens(all.length); if (grey) place.root.add(screens.mesh); for (const d of dogs) place.root.add(d.leash.mesh); traces = marks; // nobody takes a step until the last one is here
   });
   return {
@@ -139,7 +139,7 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
       for (const c of gangs) {
         c.moves.forEach((m, i) => { if (m.list.length > 1 && (m.t -= dt) < 0) { m.t = m.each; m.k = (m.k + 1) % m.list.length; c.g.who[i].does(m.list[m.k], 0.8); } });
         const jump = c.eyes.map((e, i) => { const p = c.g.who[i], was = e.away; e.see(g.rig.camera, cut, p.x, p.y, p.z); if (e.away !== was) c.g.sew(i, e.away); return e.away !== was; }); if (jump.includes(true)) for (const k of ["position", "normal"]) { const a = c.g.mesh.geometry.attributes[k] as BufferAttribute; a.clearUpdateRanges(); a.needsUpdate = true; } else c.g.step(dt, (i) => c.eyes[i].away);
-        c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = /^step/.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam); traces!.shoes(p); });
+        c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = /^(step|seat)/.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam); traces!.shoes(p); });
       }
       screens!.end(); traces.end(); for (const d of dogs) { const both = d.him.mesh.visible && d.man.him.mesh.visible; d.him.mesh.visible = d.man.him.mesh.visible = d.leash.mesh.visible = both; if (d.leash.mesh.visible) d.tie(); }
     }, dispose() { off = true; },

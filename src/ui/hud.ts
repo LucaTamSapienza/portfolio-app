@@ -30,6 +30,8 @@ export class Hud {
   }
   /** One sentence at a time, like the subtitles of a film. */
   say(text: string, hold = 0) { this.queue.push({ text, hold: hold || 1.6 + text.length * 0.062 }); this.next(); }
+  /** What was asked, for as long as its answers are open: somebody may look up from a page and wonder. */
+  asked(text: string | null) { let p = this.title; if (!p) { if (!text) return; p = this.title = document.createElement("p"); p.id = "asked"; document.body.append(p); } if (text) { p.textContent = `\u201c${text}\u201d`; void p.offsetWidth; } p.classList.toggle("on", !!text); } private title: HTMLElement | null = null;
   hush() { this.queue.length = 0; this.left = 0; this.rest = 0; this.line.classList.remove("on"); this.body.remove("saying"); }
   private next() {
     if (this.left > 0 || this.rest > 0) return; const q = this.queue.shift(); if (!q) return; this.left = q.hold; this.line.innerHTML = ""; q.text.split("\n").forEach((t, i) => { if (i) this.line.append(document.createElement("br")); this.line.append(t); }); this.line.classList.add("on"); this.body.add("saying");

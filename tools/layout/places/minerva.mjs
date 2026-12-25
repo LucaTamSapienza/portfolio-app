@@ -38,4 +38,11 @@ p.markerOn("spawn", "viale", 40, -1.6);
 p.route(["viale", 34, 109]);
 // round the basin and out to the left
 p.out.route.push(...[[-2, 80], [3, 83], [9, 87], [13, 93], [15.5, 100], [20, 106.5], [27, 108.6], [45, 108.8], [70, 108.8], [92, 108.8]]);
+// What came last goes last: each thing takes its shape from its place in this list, and the pines were already the right ones
+// whoever teaches here parks where he should not: along the houses, never two of the same colour together. A phone does without them
+for (const [type, x, z, yaw] of [["car_hatch_blue", -25.6, 84.2, 0.03], ["car_panda_red", -25.7, 98.2, Math.PI - 0.02], ["car_hatch_white", -25.6, 107.6, 0], ["car_panda_sand", 25.7, 79.4, -0.02], ["car_hatch_grey", 25.6, 85.6, Math.PI + 0.03], ["car_panda_green", 25.6, 124.5, 0.02], ["car_hatch", 25.7, 131, Math.PI]]) p.prop(type, x, z, yaw, { box: [0.9, 2.05], extra: 1 });
+// benches of the same stone as everything else, a bin that nobody empties before an exam, two barriers that nobody ever takes back
+p.prop("bench_stone", -22.6, 86, Math.PI / 2, { box: [1.05, 0.3] }).prop("bench_stone", -22.6, 100.6, Math.PI / 2, { box: [1.05, 0.3] }).prop("bench_stone", 22.6, 84.6, -Math.PI / 2, { box: [1.05, 0.3] });
+p.prop("bin", -22.5, 88.1, Math.PI / 2, { r: 0.24, full: true });
+p.prop("transenna", -13.9, 84.6, Math.PI + 0.1, { box: [1.15, 0.2] }).prop("transenna", -16.0, 85.4, Math.PI - 0.62, { box: [1.15, 0.2] });
 export default p;

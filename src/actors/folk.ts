@@ -5,7 +5,7 @@ import { Bone, BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Skele
 import { arrange, clear, solid, type Look as MatterLook, type Soft } from "../core/matter.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
-import { smear, under } from "../fx/patches.ts";
+import { smear, under, wake } from "../fx/patches.ts";
 import type { Ground } from "../world/layout.ts";
 
 type RGB = readonly [number, number, number];
@@ -180,7 +180,7 @@ export class Traces {
   constructor(readonly ground: Ground, readonly most: number, sun: readonly [number, number], elevation: number, readonly wet = 0) {
     const l = Math.hypot(sun[0], sun[1]) || 1; this.sun = [-sun[0] / l, -sun[1] / l, elevation > 0.5 ? Math.min(9, 1.68 / Math.tan((elevation * Math.PI) / 180)) : 0];
     const sheet = (rows: number, map: ReturnType<typeof under>, name: string, most: number) => { const g = new BufferGeometry(), n = most * rows * 2, uv = new Float32Array(n * 2), i: number[] = []; for (let k = 0; k < most; k++) for (let r = 0; r < rows; r++) { const o = (k * rows + r) * 2; uv.set([0, r / (rows - 1), 1, r / (rows - 1)], o * 2); if (r + 1 < rows) i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setAttribute("position", new BufferAttribute(new Float32Array(n * 3).fill(-50), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n * 3).map((_, q) => (q % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setIndex(i); const m = new Mesh(arrange(g), clear({ map, lit: 0, specular: 0 }, "stain")); m.frustumCulled = false; m.renderOrder = 1; m.receiveShadow = true; m.castShadow = false; m.userData.unseen = true; m.name = name; this.group.push(m); return m; };
-    this.feet = sheet(2, under(), "folk_feet", most * 2); this.long = sheet(5, smear(), "folk_shade", most); this.long.visible = this.sun[2] > 0 || wet > 0;
+    this.feet = sheet(2, under(), "folk_feet", most * 2); this.long = sheet(5, wet ? wake() : smear(), "folk_shade", most); this.long.visible = this.sun[2] > 0 || wet > 0;
   }
   begin() { this.n = this.f = 0; }
   private f = 0;
