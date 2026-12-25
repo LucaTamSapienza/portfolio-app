@@ -32,7 +32,7 @@ export const DAY: Stop[] = [
     "Third year, layoffs everywhere. My CVs went nowhere.",
     "I sold my car, a light blue Fiat Panda, and went back to two wheels." ] },
   { hour: "Sunset", place: "The office", lines: [
-    "I joined Martes AI in June 2025. It wasn't even a company yet. Now it has an office. And a hoop.",
+    "I joined Martes AI in June 2025. It wasn't even a company yet. Now Martes has an office. And a hoop.",
     "I build AI agents for work and measure what they really cost." ] },
   { hour: "Dusk", place: "Minerva, at the university", lines: [
     "I worked on Minerva, the Italian language model, as an intern at Babelscape. My part was finding the sources.",
