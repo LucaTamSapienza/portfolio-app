@@ -52,9 +52,9 @@ try {
         if (!down) { await touch("touchStart", (x = W / 2 + 20 * Math.sin(n)), y); down = true; await nap(200); } else { const to = W / 2 - Math.max(-1, Math.min(1, s.off * 2.2)) * 62 + 13 * Math.sin(n * 0.7); x += (to - x) * 0.6; await touch("touchMove", x, y + 6 * Math.sin(n)); }
         aside += s.aside; over++; wild += s.wild > 2 ? 1 : 0;
       } else if (cmd === "tap" && !s.auto && Math.abs(s.speed) < 0.2 && ++still > 6) { still = 0; if (!(await press("#auto"))) await tap(W / 2, H * 0.6); }
-      bumps += await page.evaluate(async () => { const g = window.roma; let m = 0; for (let i = 0; i < 15; i++) { g.input.update(); g.step(1 / 60); m = Math.max(m, g.rider.bike.impact); for (let k = 0; k < 6; k++) await null; } return m > 0.12 ? 1 : 0; }); t += 0.25; n++; if (n % 60 === 8) await pic("road");
+      bumps += await page.evaluate(async () => { const g = window.roma; let m = 0; for (let i = 0; i < 15; i++) { g.input.update(); g.step(1 / 60); m = Math.max(m, g.rider.bike.impact); for (let k = 0; k < 6; k++) await null; } if (m > 0.12) (window.knocks ??= []).push([+g.rider.bike.s?.toFixed?.(0) || +g.state.s.toFixed(0), +g.rider.bike.x.toFixed(1), +g.rider.bike.z.toFixed(1), +m.toFixed(2)]); return m > 0.12 ? 1 : 0; }); t += 0.25; n++; if (n % 60 === 8) await pic("road");
     }
-    await ease(); say({ place, mode: cmd, seconds: +t.toFixed(0), bumps, offRoad: +(wild * 0.25).toFixed(1), meanAside: +(aside / Math.max(1, over)).toFixed(2), did, heard: log });
+    await ease(); say({ place, mode: cmd, seconds: +t.toFixed(0), bumps, knocks: await page.evaluate(() => window.knocks), offRoad: +(wild * 0.25).toFixed(1), meanAside: +(aside / Math.max(1, over)).toFixed(2), did, heard: log });
   } else if (cmd === "film") {
     // twenty-five seconds, frame by frame: nobody touches, then a finger rides, accepts what it is offered and builds the computer
     const fps = 24, secs = +(opt.secs ?? 25), file = `${out}/${name}thumb.mp4`; await open(place); await page.evaluate((s) => { const g = window.roma; g.stand(s); g.gone = false; g.still = 0; g.manual = true; }, +(opt.from ?? 30));

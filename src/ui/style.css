@@ -105,7 +105,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 
 /* a thumb instead of a mouse */
-@media (pointer: coarse) { #ways kbd { display: none; } }
+@media (pointer: coarse) { #ways kbd { display: none; } #ask { gap: 2px; } #ask .chips button, #ask form button { min-height: 44px; padding-top: 0; padding-bottom: 0; } #ask li { min-height: 44px; align-items: center; } #ask li button, #ask .source { min-height: 44px; display: inline-flex; align-items: center; } #ask a.source { border: 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(255 217 160 / .5); } }
 .touch #ways kbd, .touch #guide .keys { display: none; }
 .touch #guide { flex-direction: column; gap: 10px; left: 0; right: 0; bottom: calc(max(14px, 2.2vh) + env(safe-area-inset-bottom)); }
 .touch #auto { min-height: 48px; padding: 0 24px; }
