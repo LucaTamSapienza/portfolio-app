@@ -1,5 +1,5 @@
 // Luca in the flesh: his clips, his two outfits, hands that never leave the bars and a foot down at the lights.
-import { AnimationClip, AnimationMixer, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction, type Group, type Object3D } from "three/webgpu";
+import { AnimationClip, AnimationMixer, Box3, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction, type Group, type Object3D } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, lerp, noise1, smooth } from "../../core/math.ts";
 import { outfit } from "../../core/matter.ts";
@@ -18,6 +18,7 @@ export class Luca {
   private folds: Fold[] = [];
   private hands: [Grip, Grip] | null = null; private held: ScooterBody | null = null; private touched: [Object3D, Quaternion][] = [];
   private t = 0; private down = 0; private once: { name: string; left: number } | null = null; private q = new Quaternion(); private w = new Quaternion(); private v = new Vector3(); private f = new Quaternion();
+  private dome = new Vector3();
   /** Seconds a clip takes. */
   readonly seconds: Record<string, number> = {};
   constructor(gltf: GLTF, cloth: Fabrics | null = null) {
@@ -29,13 +30,15 @@ export class Luca {
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
     for (const c of gltf.animations as AnimationClip[]) { const a = this.mixer.clipAction(c); this.seconds[c.name] = c.duration; this.clips.set(c.name, a); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; }
     for (const n of ["spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
-    this.dress(true); this.now("ride");
+    this.dress(true); this.now("ride"); const lid = this.bone("helmet"); lid.updateWorldMatrix(true, true); new Box3().setFromObject(lid).getCenter(this.dome); lid.worldToLocal(this.dome);
   }
   private bone(n: string) { return this.bones.get(n)!; }
   /** In the saddle or on foot: another fall of the same clothes, and the helmet on or off. */
   dress(riding: boolean) { for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
   /** Halfway between the first knuckles of the two hands: something small held with both is there. */
   palms(out: Vector3) { const a = this.root.getObjectByName("index_01_l")!, b = this.root.getObjectByName("index_01_r")!; a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(a.matrixWorld).add(this.v.setFromMatrixPosition(b.matrixWorld)).multiplyScalar(0.5); }
+  /** Where the rain lands on him: the middle of the helmet, and between the shoulders. */
+  drips(crown: Vector3, back: Vector3) { crown.copy(this.dome).applyMatrix4(this.bone("helmet").matrixWorld); back.setFromMatrixPosition(this.bone("upperarm_l").matrixWorld).add(this.v.setFromMatrixPosition(this.bone("upperarm_r").matrixWorld)).multiplyScalar(0.5); }
   /** The helmet by itself, to leave on the seat. */
   get helmet() { return this.bone("helmet"); }
   private now(name: Clip) { this.goal.clear(); this.goal.set(name, 1); this.clips.forEach((a, n) => (a.weight = n === name ? 1 : 0)); }

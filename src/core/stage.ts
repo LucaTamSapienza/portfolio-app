@@ -9,9 +9,11 @@ import { Meter } from "./meter.ts";
 import { twins } from "./twins.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
-const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
+const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
 type N = any;
 
+/** Size of the sheet the drops are drawn on, against the finished picture: half is soft enough to look like something that moves. */
+const OVER = 0.5;
 /** Pixels on the long side of the picture of what glows. Its smaller copies make the wider halos. */
 const GLOW = 512;
 /** Looks taken on the way to the sun, and metres after which two thirds of that light has gathered: there is little air in front of what is near. */
@@ -38,6 +40,10 @@ function crisp(t: N, exposure: N, amount: number): N {
 
 export class Stage {
   readonly scene = new Scene();
+  /** Things too quick to have a past, such as drops. Where a frame is put together over time they are drawn apart, clean, and laid over it. */
+  readonly over = new Scene(); private overPass: N = null;
+  /** In those drawings: how far behind the eye the scene is, as view z. Null where they are drawn with everything else. */
+  wall: N = null;
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
@@ -62,6 +68,7 @@ export class Stage {
   private build() {
     const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 }));
     if (t.temporal) p.setMRT(mrt({ output, velocity }));
+    if (t.temporal) { this.overPass = pass(this.over, camera, { samples: 0, depthBuffer: false }); this.overPass.setResolutionScale(OVER); const o = this.overPass, draw = o.updateBefore; o.updateBefore = (f: N) => { const on = this.over.children.some((c) => c.visible); if (on || this.fell) draw.call(o, f); this.fell = on; }; this.wall = perspectiveDepthToViewZ(texture(p.renderTarget.depthTexture).sample(screenUV).r, p._cameraNear, p._cameraFar); }
     const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.source = raw;
     if (t.bloom) {
       const bright = Fn(() => { const step = float(0.25).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = clamp(beauty.sample(uv().add(vec2(i - 1.5, j - 1.5).mul(step))).rgb, 0, 60).toVar(); sum = sum.add(c.mul(smoothstep(1, 1.12, luminance(c)))); } return vec4(sum.div(16), 1); });
@@ -90,6 +97,7 @@ export class Stage {
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
+      if (this.overPass) { const drops = this.overPass.getTextureNode("output").sample(uv()).toVar(); col = col.mul(drops.a.oneMinus()).add(drops.rgb.mul(L.exposure)); }
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); halo = halo.add(smoothly(this.veil, uv(), sheet.div(2), 0)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       if (t.bloom) {
         const beams = smoothly(this.beams, uv(), sheet, 0).mul(L.exposure).toVar(); if (!t.temporal) beams.mulAssign(0.55);
@@ -117,6 +125,8 @@ export class Stage {
    *  the corner and what only shows up in reflections and shadows is ready too. `hurry`: nobody is riding yet, so do not wait for a frame between
    *  one bit of work and the next (three does, and at start-up that doubles the wait). */
   async compile(o: Object3D, progress?: (k: number) => void, hurry = false) { await (hurry ? hurried(() => this.gather(o, progress)) : this.gather(o, progress)); }
+  /** The same for something that comes and goes without warning. It shows itself only to be read: the shaders are asked for before anybody else can look. */
+  async prepare(o: Object3D) { const was = o.visible; let job: Promise<void>; o.visible = true; try { job = this.overPass && o.parent === this.over ? this.overPass.compileAsync(this.renderer) : this.compile(o); } finally { o.visible = was; } await job; }
   /** A dress rehearsal. `frame` draws everything once, shadows, reflections and last touches included, but every shader still missing is asked
    *  for in the background and whatever needs it is skipped. The page keeps breathing while they arrive; what was drawn meanwhile is not good. */
   async rehearse(frame: () => void) {
@@ -167,6 +177,8 @@ export class Stage {
     const r = this.look.rays.value as Vector4, c = this.camera, p = this.spot; r.z = 0; if (this.shafts <= 0) return; c.updateMatrixWorld(); const front = p.set(0, 0, -1).transformDirection(c.matrixWorld).dot(this.sunward); if (front < 0.2) return;
     p.copy(this.sunward).multiplyScalar(1000).add(c.position).project(c); const out = Math.max(Math.abs(p.x), Math.abs(p.y)); r.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, this.shafts * Math.min(1, Math.max(0, (1.7 - out) / 0.7)), this.blaze);
   }
+  /** Something was on that sheet the last time: when it is gone the sheet is wiped once, then left alone. */
+  private fell = true;
   /** Whoever has to know where the camera is before the picture is drawn. */
   readonly before = new Set<(c: PerspectiveCamera) => void>();
   render() { this.before.forEach((f) => f(this.camera)); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
