@@ -132,6 +132,8 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const e = deal(hit, base.size).toVar(), t = texture(base.c, e).grad(gx, gy).toVar(), nn = texture(base.n, e).grad(gx, gy).ra.mul(2).sub(1).toVar(), a = macro(w.xz.mul(0.033)).toVar(), b = macro(w.xz.mul(0.19)).toVar(), stone = smoothstep(0.28, 0.6, t.a).toVar();
       // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
       const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
+      // what lies against a kerb mirrors the kerb, which is dark: the picture of the street upside down leaves kerbs out, and showed a shop window there as a thread of fire
+      still.assign(mix(float(1), smoothstep(0.02, 0.1, mask.z.mul(10).sub(p.x.abs())), step(0.01, mask.z)));
       const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
       // the ground under them gave way where the wheels pass, and a little everywhere: slopes of one or two degrees that only show when the light skims them
       const sink = x.sub(0.5).abs().sub(0.22).clamp(-0.12, 0.12).mul(x.sub(0.5).sign()).mul(p.x.sign()).mul(0.16), sway = vec2(b.r.sub(0.5).mul(0.07).add(sink), macro(w.xz.mul(0.13).add(0.37)).r.sub(0.5).mul(0.07)).toVar();
