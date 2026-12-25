@@ -44,6 +44,9 @@ class Scene:
         if part is None and 8 <= cell <= 13: return s.scrawl(cell, c, U, V, w, h)
         U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]) if len(part) == 3 else (cell % 4 + part[0], cell // 4 + part[1], cell % 4 + part[2], cell // 4 + part[3]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / ROWS) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
         s.bag.add(s.__dict__.get("desk", "") + s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
+    def iron(s, cell, road, q, w, luck):
+        """A lid is set square to the kerb, a hair out of true: the hole was cut along the road. `luck` 0 to 3."""
+        (d,), (o,) = road.project(np.asarray(q)[None]); t = unit(road.at(min(road.length, d + .5), o)[0] - road.at(max(0, d - .5), o)[0]); s.lay(cell, *q, float(np.arctan2(t[0], t[1])) + (luck / 3 - .5) * .05, w, w); s.__dict__.setdefault("irons", []).append((tuple(q), float(t[0]), float(t[1])))
     def lay(s, cell, x, z, yaw, w, h, lift=.006):
         """The same on the ground, following its slope. What the wind and the trees leave has eight pictures, a quarter of a cell each: 4 and 5 take one that belongs to this place, a name takes that one. Earth and drifts only by name: rain leaves them along a kerb, never in the middle of a road."""
         part = None
@@ -80,8 +83,8 @@ class Scene:
             if r.surface not in ("asphalt", "sampietrini"): continue
             hw = r.width / 2
             def ok(q): return s.near(q) and contains_xy(s.g.paved, *q) and not s.plan.holes.buffer(1.2).contains(Point(*q))
-            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), .9, .9)      # 64 centimetres of iron, and the tar around it
-            for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.lay(3, *q, rng.uniform(0, 3), .24, .24)
+            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.iron(int(rng.choice([0, 0, 1])), r, q, .9, rng.uniform(0, 3))      # 64 centimetres of iron, and the tar around it
+            for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.iron(3, r, q, .24, rng.uniform(0, 3))
             for d in np.arange(rng.uniform(5, 15), r.length, 31):
                 for sg in (1, -1): q = r.at(d, sg * (hw - .27))[0]; t = r.at(d + .5, sg * (hw - .27))[0] - q; ok(q) and s.lay(2, *q, float(np.arctan2(t[0], t[1])), .48, .48)
             # the wind and the rain leave everything in the same places: long against the kerb, in a heap before a grate, behind a corner. And between them there is nothing

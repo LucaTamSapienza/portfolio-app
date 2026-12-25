@@ -10,7 +10,8 @@ type N = any;
 /** The ground looks at one sheet with two pictures: the street upside down, and under it the same street smeared by a wet road. */
 const CUT = 0.8, TAPS = 60, REACH = 0.46;
 /** A lamp held down to `most` keeps its colour. Cut one channel at a time, an amber bulb came back from the road yellow and green. */
-const lid = (c: N, most: number): N => { const q = c.toVar(); return q.mul(float(most).div(max(max(q.r, q.g), max(q.b, most)))); };
+/** The lens of a floodlight is more than half a number can hold: infinity times nothing is a black square in the road. */
+const lid = (c: N, most: number): N => { const q = c.max(0).min(4096).toVar(); return q.mul(float(most).div(max(max(q.r, q.g), max(q.b, most)))); };
 
 export class Mirror {
   readonly target: RenderTarget;
@@ -31,8 +32,11 @@ export class Mirror {
       for (let i = 0; i < TAPS; i++) { const k = (i + 0.5) / TAPS * 2 - 1, d = Math.sign(k) * Math.abs(k) ** 1.6, w = Math.exp(-Math.abs(d) * 3.4) * (0.35 + Math.abs(k) ** 0.6); all += w; sum = sum.add(lid(src.sample(vec2(at.x.add(fract(turn.mul(5).add(i * 0.618)).sub(0.5).mul(0.004 + Math.abs(d) * 0.075)), clamp(y.add(dice.mul(3.2 * Math.abs(k) ** 0.6).add(d).mul(REACH)), 0.004, 0.996))).level(1.6 + Math.abs(d) * 2.6).rgb, 9).mul(w)); }
       return sum.div(all); };
     // a real fork: four fifths of the sheet are a plain copy, and sixty looks for each of those pixels were thrown away
-    (m as any).fragmentNode = Fn(() => { const c = vec3(0).toVar(); If(at.y.lessThan(CUT), () => { c.assign(src.sample(vec2(at.x, at.y.div(CUT))).level(0).rgb); }).Else(() => { c.assign(smeared()); }); return vec4(c, 1); })(); this.smear = new QuadMesh(m);
+    (m as any).fragmentNode = Fn(() => { const c = vec3(0).toVar(); If(at.y.lessThan(CUT), () => { c.assign(src.sample(vec2(at.x, at.y.div(CUT))).level(0).rgb.max(0).min(4096)); }).Else(() => { c.assign(smeared()); }); return vec4(c, 1); })(); this.smear = new QuadMesh(m);
   }
+
+  /** Is this point low enough to be on the water, or a kerb above it? */
+  get reach(): N { return this.on.greaterThan(0.5).and(positionWorld.y.sub(this.level).abs().lessThan(0.5)); }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N, /** Still water has no dust to take the colour out of what it shows. */ pure: N = float(0)): N {

@@ -49,8 +49,8 @@ export class SunShadow extends ShadowBaseNode {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span.set(span, span); s.shadowNode = undefined;
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
       // the first sun comes over a roof a hundred and fifty metres away: that edge, on the road, is ten steps long and not a line
-      s.filterNode = !o.soft ? plain(c.sheet) : penumbra(c.sheet, layer === MOVING ? { looks: 5, taps: 12, widest: 0.09, still: true } : { looks: alone() ? 8 : 6, taps: alone() ? 20 : span === 400 ? 8 : 10, widest: 0.85 });
-      if (span === 400) c.sheet.least.value = 1.6; this.casters.push(c); this.maps.push(shadow(c as any, s));
+      s.filterNode = !o.soft ? plain(c.sheet) : penumbra(c.sheet, layer === MOVING ? { looks: 5, taps: 12, widest: 0.09, still: true } : { looks: alone() ? 8 : 6, taps: alone() ? 20 : span === 400 ? 12 : 10, widest: 0.85 });
+      if (span === 400) c.sheet.least.value = 3.2; this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
   }
   attach(parent: Object3D) { for (const c of this.casters) parent.add(c, c.target); }

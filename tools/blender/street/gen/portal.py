@@ -139,12 +139,6 @@ OVER = {"borgata": (4.6, "road"), "sanlorenzo": (2.4, "railway"), "martes": (3.6
 def mast(p):
     """What holds the wire over a railway: a post of steel, an arm, two insulators."""
     T = dict(tint=K.col("#6d706c"), own=0, rough=.7, metal=.2); p.box((0, 3.6, 0), (.22, 7.2, .16), faces="lrfbu", **T); p.tube([(0, 6.7, 0), (2.7, 6.9, 0)], .035, 5, **T); p.tube([(0, 5.6, 0), (2.5, 6.0, 0)], .03, 5, **T); p.tube([(0, 7.1, 0), (1.5, 6.82, 0)], .012, 4, **T); [p.lathe([(.03, y), (.07, y + .05), (.03, y + .1), (.07, y + .15), (.03, y + .2)], 7, c=(x, 0, 0), tint=K.col("#5a3a2a"), own=0, rough=.3) for x, y in ((.45, 6.62), (.45, 5.6))]
-def guard(p):
-    """Two metres of guard rail: a steel ribbon with two waves on a short post."""
-    prof = [(-.155, 0), (-.12, .045), (-.06, .045), (0, 0), (.06, .045), (.12, .045), (.155, 0)]; T = dict(own=1, rough=.55, metal=.3, grime=.5)
-    for (a, za), (b, zb) in zip(prof, prof[1:]):
-        for sg in (1, -1): p.quad((-1 * sg, .62 + a, .06 + za), K.X * sg, v3(0, b - a, zb - za), 2, float(np.hypot(b - a, zb - za)), **T)
-    p.box((0, .35, 0), (.10, .85, .10), faces="lrfb", **T)
 def lamppost(p):
     T = dict(tint=K.col("#4a4d4a"), own=0, rough=.6); p.tube([(0, -.2, 0), (0, 6.2, 0)], .06, 7, **T); p.tube([(0, 6.2, 0), (0, 6.75, .5), (0, 6.85, 1.3)], .035, 5, **T); p.box((0, 6.83, 1.55), (.2, .09, .55), faces="lrfbud", **T)
 def bank(S, B, reach, prof, ch, rng):
@@ -172,8 +166,17 @@ def bank(S, B, reach, prof, ch, rng):
         q = B.p0 + f * d + side * l; y = lie(*q)
         if y is not None: S.parts.place(name, build, v3(q[0], y - sink, q[1]), yaw + turn, sc, color, rng.random())
         return y
+    def railing(d, color, tall=1.02, step=1.8, half=9.0):
+        """One handrail that goes up and down with the hill, and a post every step that really stands in it. In pieces, each at the height of its own bit of ground, it was a flight of planks hung in the sky."""
+        L = np.arange(-half, half + .01, .45); Y = [lie(*(B.p0 + f * d + side * l)) for l in L]; ok = np.array([y is not None for y in Y])
+        if ok.sum() < 6: return
+        L = L[ok]; Y = np.array([y for y in Y if y is not None]); run = np.array([Y[np.abs(L - l) < 1.4].mean() for l in L]); at = lambda l, y: v3(*(lambda q: (q[0], y, q[1]))(B.p0 + f * d + side * l)); T = dict(tint=K.col(color), mask=(.6, .25, 0, .4)); top = lambda l: float(np.interp(l, L, run)) + tall
+        for up, r in ((0, .036), (-.46, .024)): S.bag.tube(ch, "prop", [at(l, top(l) + up) for l in L], r, 5, **T)
+        for l in np.arange(L[0] + .1, L[-1], step):
+            foot = float(np.interp(l, L, Y)); S.bag.tube(ch, "prop", [at(l, foot - .25), at(l, top(l) + .01)], .034, 5, **T)
+            if not .8 < top(l) - foot < 1.3: raise SystemExit(f"portal: a handrail {top(l) - foot:.2f} m over the hill")
     tree = lambda d, l, v, w=1.0: stand(d, l, f"farpine{v}", pine(v), (w, w, w), sink=.25, turn=rng.uniform(0, 6))
-    if kind == "road": [stand(12.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; tree(17, -6.5, 0, 1.05); tree(20, 5.0, 1, .92)
-    elif kind == "railway": [stand(9, l, "mast", mast, turn=np.pi * (l > 0), sink=.3) for l in (-7.5, 7.5)]; [stand(6.0, l, "guardrail", guard, color="#777b78", sink=.12) for l in np.arange(-9, 9.1, 2)]
-    elif kind == "street": [stand(9.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, .95); tree(19, 9.0, 0, .85)
+    if kind == "road": railing(12.5, "#6f7472"); tree(17, -6.5, 0, 1.05); tree(20, 5.0, 1, .92)
+    elif kind == "railway": [stand(9, l, "mast", mast, turn=np.pi * (l > 0), sink=.3) for l in (-7.5, 7.5)]; railing(6.0, "#5d625f")
+    elif kind == "street": railing(9.5, "#6f7472"); [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, .95); tree(19, 9.0, 0, .85)
     else: tree(12, -7.6, 0, 1.0); tree(18, -3.4, 1, .76); tree(13, 8.2, 0, .88)      # two that grew up together and one on its own: evenly spaced they are three umbrellas

@@ -143,9 +143,12 @@ export class Air {
     const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
     // haze over a finished place: cool away from the sun, gold towards it
     const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(u.tight), haze = mix(mix(u.haze, u.gold, toward), vec3(...MURK).mul(u.flash.mul(3).add(1)), u.cloud), low = smoothstep(4, -20, positionWorld.y), deep = far.sub(u.near.mul(exp(far.div(u.near).negate()).oneMinus())), density = mix(far.div(u.air), deep.mul(u.thick).mul(low.mul(u.basin).add(1)), u.photo);
+    this.haze = { colour: (r: any) => mix(mix(u.haze, u.gold, normalize(r).dot(u.dir).clamp(0, 1).pow(u.tight)), vec3(...MURK).mul(u.flash.mul(3).add(1)), u.cloud), thick: (m: any) => m.sub(u.near.mul(exp(m.div(u.near).negate()).oneMinus())).mul(u.thick) };
     (stage.scene as any).fogNode = fog(mix(sky(d), haze, u.photo).mul(u.inside.oneMinus()), exp(density.negate()).oneMinus().mul(u.inside.oneMinus()));
   }
   readonly sky: (d: any) => any;
+  /** The haze of the street, for what is not in the street: its colour along a ray, how much of it there is in so many metres. */
+  readonly haze: { colour: (ray: any) => any; thick: (metres: any) => any };
   join(scene: Scene) { scene.add(this.rig); }
   /** A new place: sun where its plan says, and shadows drawn again. */
   enter(name: PlaceName, plan: Layout, level: Level | null = null) {

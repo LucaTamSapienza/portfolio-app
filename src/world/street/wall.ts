@@ -4,6 +4,7 @@ import * as TSL from "three/tsl";
 import { FLAT, GREY, knob, slot } from "../../core/family.ts";
 import { grain } from "../../core/grain.ts";
 import { StreetMaterial, isPiece, open, settle, soft, spot, texel } from "./light.ts";
+import type { Mirror } from "../mirror.ts";
 import { mineral } from "./mineral.ts";
 import { bump, dice, lay, pixels, type Macro, type Tile } from "./surface.ts";
 import { rounded, upright } from "./thin.ts";
@@ -15,7 +16,7 @@ export const knobs = { street: TSL.uniform(0.026) as any, dusk: TSL.uniform(0.01
 /** Which part of the shader a wall uses. */
 export const MINERAL = 0, ROOF = 1, PROP = 2, PANE = 3, FAR = 4;
 
-export interface WallKit { macro: Macro; wet: N; contact: N | null; under: Tile; /** Points at the sun. */ sun: N }
+export interface WallKit { macro: Macro; wet: N; contact: N | null; under: Tile; /** Points at the sun. */ sun: N; mirror: Mirror | null }
 /** The textures of the material that is being drawn. */
 export const tileOf = (k: "a" | "b"): Tile => ({ c: slot((l) => l[k]?.c, GREY), n: slot((l) => l[k]?.n, FLAT), size: knob(1, (l) => l[k]?.size), rough: knob(new Vector3(1, 0, 0), (l) => l[k]?.rough) });
 
@@ -25,7 +26,7 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
   const rough = property("float", "WallRough") as N, metal = property("float", "WallMetal") as N, normal = property("vec3", "WallNormal") as N, glow = property("vec3", "WallGlow") as N;
 
   const colour = Fn(() => {
-    const col = vec3(0.5).toVar(), shy = float(0).toVar(); rough.assign(1); metal.assign(0); normal.assign(normalViewGeometry); glow.assign(vec3(0));
+    const col = vec3(0.5).toVar(), shy = float(0).toVar(), film = float(0).toVar(), lean = vec2(0).toVar(); rough.assign(1); metal.assign(0); normal.assign(normalViewGeometry); glow.assign(vec3(0));
     /** Rain on a porous wall: darker, then a little shiny. `low` is 1 in the hollows. */
     const soak = (low: N) => { const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(); col.mulAssign(mix(1, 0.42, damp)); rough.assign(mix(rough, rough.mul(0.35).add(0.08), damp)); };
     /** How far up from the street the wall has drunk: two spans here, four there, and never a line one could draw. */
@@ -38,6 +39,8 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       const drunk = max(max(tide(), threads.mul(0.9)), max(lying, macro(p.mul(0.17)).level(3).r.mul(0.36).add(macro(p.mul(0.53)).level(3).g.mul(0.16)).add(trim.mul(0.26)).add(0.1).mul(mask.z.mul(-0.6).add(1)))).clamp(0, 1).toVar(), much = smoothstep(0, 0.62, kit.wet.mul(1.62).sub(drunk.oneMinus())).mul(drunk).toVar();
       // where it is dark and has long stopped raining, the damp is even: those places were lit for it
       If(nightly.greaterThan(0.5), () => { soak(mask.y.mul(0.4).add(0.35)); }).Else(() => { col.mulAssign(mix(float(1), 0.34, much)); rough.assign(mix(rough, rough.mul(0.36).add(0.12), much)); });
+      // a kerb is as wet as what lies on either side of it: the light that crosses the pavement crosses it too, and goes on over the road
+      if (kit.mirror) { film.assign(lying.mul(smoothstep(0.3, 0.75, kit.wet)).mul(macro(w.xz.mul(1.9)).r.mul(0.7).add(0.3)).clamp(0, 1)); lean.assign(s.nrm.mul(0.05)); }
       // kerbs, copings and sills are worn and dusty on top: skimmed by a low sun they catch it here and there, they do not become a neon tube
       const top = smoothstep(0.5, 0.9, normalWorldGeometry.y).mul(kit.wet.mul(1.6).clamp(0, 1).oneMinus()); shy.assign(top.mul(0.88)); rough.assign(max(rough, top.mul(0.86)));
     }).ElseIf(kind.lessThan(ROOF + 0.5), () => {
@@ -62,6 +65,7 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       If(lamp.r.greaterThan(0.004), () => { const door = step(mask.x, 0.045).toVar(), shop = step(mask.x, 0.055).toVar(), behind = vec3(0).toVar(), back_ = vec3(0).toVar(); If(door.greaterThan(0.5), () => { behind.assign(hall_()); /* opal glass is whiter than a lamp at home, and the glass of the door gives back the last blue of the sky, more the more one looks at it from the side */ const graze = float(1).sub(abs(dot(w.sub(cameraPosition).normalize(), normalWorldGeometry))); lamp.assign(mix(vec3(dot(lamp, vec3(0.2126, 0.7152, 0.0722))), lamp, 0.8)); back_.assign(vec3(0.011, 0.018, 0.036).mul(graze.pow(3).mul(2.2).add(0.12)).mul(smoothstep(-0.2, 3.4, p.y).mul(0.8).add(0.35))); }).Else(() => { behind.assign(room_(shop, seed)); }); glow.assign(lamp.mul(mix(behind, vec3(fold.mul(0.3).add(0.6).mul(pool.mul(0.5).add(0.5)).mul(0.75)), max(curtain.mul(shop.oneMinus()), mask.y))).add(back_)); });
     }).Else(() => { city(col); });
     settle(normal, undefined, shy); If(kind.greaterThan(PANE - 0.5).and(kind.lessThan(PANE + 0.5)), () => { open.assign(max(open, 0.35)); });
+    if (kit.mirror) { const m = kit.mirror; If(film.greaterThan(0.004).and(m.reach), () => { const v = cameraPosition.sub(w).normalize(); open.mulAssign(film.mul(m.on).oneMinus()); glow.addAssign(m.see(lean, float(0.8)).mul(clamp(v.y, 0, 1).oneMinus().pow(5).mul(0.6).add(0.03)).mul(film).mul(m.dusk.mul(-0.4).add(0.75))); }); }
     return vec4(col, 1);
   });
 
