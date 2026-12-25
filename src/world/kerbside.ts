@@ -9,7 +9,7 @@ import type { Assets } from "../core/assets.ts";
 import { arrange, matter, weather, type Look, type Soft } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
-import { odds, paneAt, panes, rack, wheels, type Parked } from "./odds.ts";
+import { odds, paneAt, panes, rack, trinkets, wheels, type Parked } from "./odds.ts";
 import { patina } from "./patina.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
 import { sheet } from "./sheet.ts";
@@ -37,6 +37,8 @@ export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { f
 export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.35 + 0.65 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
 const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], city: [0.69, 1.13, -1.17, 0.095], hatch: [0.71, 1.22, -1.28, 0.095], van: [0.74, 1.32, -1.36, 0.1] };
+/** Where the aerial stands (height, metres ahead of the middle) and where the third brake light is. */
+const TOPS: Record<string, [[number, number], [number, number, number]]> = { panda: [[1.415, 0.14], [1.33, -1.35, 0.1]], city: [[1.47, -0.95], [1.36, -1.345, 0.13]], hatch: [[1.425, -1.15], [1.35, -1.585, 0.13]] };
 /** How big the wheel is and how much the front ones were left turned. */
 const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], city: [0.29, 0.24], hatch: [0.295, 0], van: [0.305, 0.16] };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
@@ -68,7 +70,7 @@ function glaze(p: Piece[], pale?: [number, number]): Piece[] {
 /** Before anything is painted on it: tyres, wheels, and what a van carries on its head. */
 function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piece[] {
   const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1]);
-  const spot = close ? kind.pale : kind.blank; if (k === "van" && spot && !light) { atlas.geo = mergeGeometries([atlas.geo, rack(spot)])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
+  const spot = close ? kind.pale : kind.blank; const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
 }
 /** One mesh per material, wheels and doors where the model has them. */
 function flatten(gltf: GLTF, change?: (o: Object3D) => void): Piece[] {

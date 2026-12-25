@@ -39,16 +39,22 @@ export function wheels(g: BufferGeometry, at: [number, number, number, number], 
   }
 }
 
-/** Steel tube bent into a rack, tied planks and a folded tarpaulin on it: a van that goes to the market never goes empty. */
-export function rack(uv: [number, number]): BufferGeometry {
+/** Bars of iron, wood or plastic, painted by hand on a spot of the picture that is pale. */
+function bars(uv: [number, number]) {
   const list: BufferGeometry[] = [], bar = (a: number[], b: number[], w: number, h: number, dye: number[]) => {
     const A = new Vector3(...a), B = new Vector3(...b), t = B.clone().sub(A).normalize(), u = Math.abs(t.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0), s = new Vector3().crossVectors(t, u).normalize(); u.crossVectors(s, t); const pos: number[] = [], nor: number[] = [], idx: number[] = [], face = (n: Vector3, q: Vector3[]) => { const o = pos.length / 3; for (const v of q) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }, at = (e: Vector3, i: number, j: number) => e.clone().addScaledVector(s, i * w).addScaledVector(u, j * h);
     for (const [i, j, k, l] of [[1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1], [-1, -1, 1, -1]]) face(s.clone().multiplyScalar((i + k) / 2).addScaledVector(u, (j + l) / 2).normalize(), [at(A, i, j), at(B, i, j), at(B, k, l), at(A, k, l)]); face(t.clone().negate(), [at(A, -1, -1), at(A, 1, -1), at(A, 1, 1), at(A, -1, 1)]); face(t, [at(B, 1, -1), at(B, -1, -1), at(B, -1, 1), at(B, 1, 1)]);
     const g = new BufferGeometry(), n = pos.length / 3; g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => uv[i % 2]), 2)); g.setAttribute("uv1", g.attributes.uv.clone()); g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => dye[i % 3]), 3)); g.setIndex(idx); list.push(arrange(g));
-  }, iron = [0.13, 0.125, 0.12], y = 1.9;
+  }; return { bar, done: () => { const g = mergeGeometries(list)!; g.userData.arranged = true; return g; } };
+}
+/** An aerial that a car wash has bent, and the third brake light behind the glass. `roof`: where it stands, `lamp`: height, distance from the middle, half width. */
+export function trinkets(uv: [number, number], roof: [number, number], lamp: [number, number, number]) { const { bar, done } = bars(uv), [y, z] = roof; bar([0.02, y - 0.01, z], [0.02, y + 0.03, z - 0.012], 0.012, 0.016, [0.03, 0.03, 0.03]); bar([0.02, y + 0.03, z - 0.012], [0.03, y + 0.36, z - 0.27], 0.0022, 0.0022, [0.04, 0.04, 0.04]); bar([-lamp[2], lamp[0], lamp[1]], [lamp[2], lamp[0], lamp[1]], 0.012, 0.011, [0.33, 0.012, 0.014]); return done(); }
+/** Steel tube bent into a rack, tied planks and a folded tarpaulin on it: a van that goes to the market never goes empty. */
+export function rack(uv: [number, number]): BufferGeometry {
+  const { bar, done } = bars(uv), iron = [0.13, 0.125, 0.12], y = 1.9;
   for (const s of [-1, 1]) { bar([s * 0.6, y, 0.3], [s * 0.6, y, -1.92], 0.012, 0.012, iron); for (const z of [0.15, -0.6, -1.3, -1.85]) bar([s * 0.6, y, z], [s * 0.645, 1.755, z], 0.009, 0.013, iron); } for (let k = 0; k < 7; k++) bar([-0.6, y - 0.012, 0.25 - k * 0.35], [0.6, y - 0.012, 0.25 - k * 0.35], 0.01, 0.01, iron); bar([-0.6, y + 0.1, 0.3], [0.6, y + 0.1, 0.3], 0.01, 0.01, iron); for (const s of [-1, 1]) bar([s * 0.6, y, 0.3], [s * 0.6, y + 0.1, 0.3], 0.01, 0.01, iron);
   for (const [x, w, z0, z1, c] of [[-0.42, 0.075, 0.2, -1.95, 0.3], [-0.25, 0.07, 0.28, -1.8, 0.24], [-0.33, 0.08, 0.1, -1.7, 0.27]] as const) bar([x, y + (c === 0.27 ? 0.044 : 0.014), z0], [x + 0.03, y + (c === 0.27 ? 0.044 : 0.014), z1], w, 0.014, [c, c * 0.74, c * 0.5]); bar([0.12, y + 0.07, -1.0], [0.4, y + 0.075, -1.03], 0.24, 0.07, [0.05, 0.11, 0.085]);
-  const g = mergeGeometries(list)!; g.userData.arranged = true; return g;
+  return done();
 }
 
 let paper: ReturnType<typeof clear> | null = null;

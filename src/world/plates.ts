@@ -12,7 +12,8 @@ const CAR = 0.516, SMALL = 0.172, FACES: Record<string, { front?: Face; back: Fa
 /** Long ones: found, not found, moved for good, too large, the usual suspects. */
 const LONG = ["QO 404 OU", "OK 200 IU", "IO 403 UQ", "OQ 500 UI", "UO 408 QI", "OI 204 UQ", "IO 202 QU", "QU 410 IO", "UI 301 QO", "QO 413 OU", "IQ 302 OU", "OU 307 QI",
   "UQ 429 IO", "OU 301 IQ", "QI 503 OU", "IU 451 QO", "QO 206 UI", "UI 502 OQ", "OQ 304 IU", "IO 408 QU", "UO 226 IQ", "QU 511 OI", "OI 417 QU", "IQ 208 UO"],
-  SQUARE = ["LU|LÙ", "IO|418", "OQ|423", "LU|CA", "IU|425", "QO|409", "UI|406", "OO|405", "IQ|408", "QI|411", "UO|412", "IO|414", "OU|417", "QU|421", "II|422", "UU|424", "QQ|426", "OI|428", "UQ|431", "OU|402"];
+  SQUARE = ["LU|LÙ", "IO|418", "OQ|423", "LU|CA", "IU|425", "QO|409", "UI|406", "OO|405", "IQ|408", "QI|411", "UO|412", "IO|414", "OU|417", "QU|421", "II|422", "UU|424", "QQ|426", "OI|428", "UQ|431", "OU|402",
+    "IO|500", "QO|501", "UI|502", "OQ|504", "II|505", "UO|507", "QI|508", "OO|511"];
 /** One for each car of a street, and one for each scooter. */
 const STREET = [...LONG.slice(0, 8), ...LONG.slice(12)], LEANING = [SQUARE[2], ...SQUARE.slice(4)];
 /** Drawn with one line of the same width, like the real ones, on a grid of 10 by 16. */
