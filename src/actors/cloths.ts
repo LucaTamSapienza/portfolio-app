@@ -15,21 +15,22 @@ const KINDS: Kind[] = [
 ];
 
 export class Cloths {
-  private all: { look: Look; kind: Kind; rough: number; specular: number; own: Color; dry: Color; m: Material & { color: Color } }[] = []; private was = -1; private at = -1;
+  private all: { look: Look; kind: Kind; rough: number; specular: number; own: Color; dry: Color; near: number; m: Material & { color: Color } }[] = []; private was = -1; private at = -1;
   private seen = new Set<Material>();
   constructor(roots: Object3D[]) { this.add(roots); }
-  /** Clothes that arrive later come `toned`: they took their colour from the ones already here. */
+  /** Clothes that arrive later come `toned`: they took their colour from the ones already here. They are looked at from two metres
+   *  and under lamps, where so much light on every fold would be satin. */
   add(roots: Object3D[], toned = false) {
     const seen = this.seen; this.was = this.at = -1; for (const r of roots) r.traverse((o) => { for (const m of [(o as Mesh).material].flat() as (Material & { color: Color })[]) {
       const look = m?.userData?.look as Look | undefined, kind = look && KINDS.find((k) => k.test.test(m.name)); if (!look || !kind || seen.has(m)) continue; seen.add(m);
-      if (!toned) m.color.multiplyScalar(kind.day); this.all.push({ look, kind, m, rough: look.rough ?? 1, specular: look.specular ?? 1, own: look.fuzz?.clone() ?? new Color(0, 0, 0), dry: m.color.clone() }); look.fuzz = new Color();
+      if (!toned) m.color.multiplyScalar(kind.day); this.all.push({ look, kind, m, rough: look.rough ?? 1, specular: look.specular ?? 1, own: look.fuzz?.clone() ?? new Color(0, 0, 0), dry: m.color.clone(), near: toned ? 0.4 : 1 }); look.fuzz = new Color();
     } });
   }
   /** `wet`: 0 dry, 1 soaked. `dark`: 0 in the sun, 1 at night or under the storm: that is when an edge of light tells a shoulder from the road. */
   set(wet: number, dark: number) {
     if (Math.abs(wet - this.was) < 0.004 && Math.abs(dark - this.at) < 0.004) return; this.was = wet; this.at = dark;
     for (const c of this.all) {
-      const f = lerp(c.kind.fibres[0], c.kind.fibres[1], wet) * lerp(0.35, 1, dark); c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f);
+      const f = lerp(c.kind.fibres[0], c.kind.fibres[1], wet) * lerp(0.35, 1, dark) * c.near; c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f);
       c.look.rough = c.rough * lerp(1, c.kind.rough, wet); c.look.specular = lerp(c.specular, c.kind.specular, wet); c.m.color.copy(c.dry).multiplyScalar(lerp(1, c.kind.dark, wet)); c.look.card = lerp(1, 1.35, dark);
     }
   }

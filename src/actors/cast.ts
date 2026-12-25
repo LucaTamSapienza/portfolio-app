@@ -11,7 +11,7 @@ import { loadFabrics, tailor } from "./luca/cloth.ts";
 import { Lulu } from "./lulu/body.ts";
 
 /** Where the backpack stands on the wall, from him: to his left, its bottom on the stone. */
-const BESIDE = [0.6, 0.925, -0.09] as const;
+const BESIDE = [0.6, 0.931, -0.09] as const;
 /** The cloth of what he wears, in tiles. */
 let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */

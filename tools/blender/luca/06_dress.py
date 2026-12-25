@@ -380,6 +380,8 @@ def leg_side(x):
         ids = sorted({i for r in info['jeans']['legs'][s][8:] for i in r})
         other = [names.index(n + ('_r' if s == 'l' else '_l')) for n in ('thigh', 'calf', 'foot', 'ball')]
         m[np.ix_(ids, other)] = 0
+    if seated:                                             # a forearm lies on the thigh: when it leaves, the trousers stay
+        m[:, [i for i, n in enumerate(names) if not n.startswith(('pelvis', 'thigh', 'calf', 'foot', 'ball', 'spine_01'))]] = 0
     return m
 def trunk(x):
     m = np.ones((len(x), len(names)))

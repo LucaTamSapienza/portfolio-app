@@ -11,7 +11,7 @@ import { Fold, hairdresser, tailor, type Fabrics } from "./cloth.ts";
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.155, jog: 2.95 } as const;
 /** Under warm lamps a navy shirt keeps some of its blue only if there is some to keep. */
-const NAVY = new Color(1.33, 1.4, 1.5);
+const NAVY = new Color(0.95, 1.12, 1.5);
 /** The seat of the jeans is their palest part, and on the wall it is all one sees of them: washed as they are they look white. */
 const DENIM = new Color(0.56, 0.6, 0.7);
 type Clip = "ride" | "idle" | "walk" | "jog" | "mount" | "dismount" | "sit_wall" | "pet" | "hoop_aim" | "hoop_throw" | "reach";

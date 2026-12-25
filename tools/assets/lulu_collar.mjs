@@ -27,6 +27,8 @@ function hit(o, d, tris, at) { let best = null; for (const t of tris) { const [a
 const way = (j) => { const a = (2 * Math.PI * j) / SEG; return new Vector3().addScaledVector(X, Math.cos(a)).addScaledVector(Y, Math.sin(a)); };
 const rows = Array.from({ length: SEG }, (_, j) => [-1, 0, 1].map((k) => hit(O.clone().addScaledVector(N, k * HALF), way(j), near, P)));
 let ring = rows.map((r) => Math.max(...r.map((x) => x?.r ?? 0))), load = rows.map((r) => { const w = new Float64Array(joints.length); r[1].t.forEach((v, k) => J[v].forEach((b, i) => { w[b] += W[v][i] * r[1].w[k]; })); return w; });
+// the shoulders pull the skin of her chest up when she leans on something: a strap follows it only half the way
+const NECK = /^(chest|neck_01|neck_02|head|spine_03)$/; load = load.map((w) => { const k = w.map((x, b) => (NECK.test(joints[b].getName()) ? x : 0)), t = k.reduce((a, x) => a + x, 0); return t > 0.02 ? k.map((x, b) => (x / t + w[b]) / 2) : w; });
 // both sides alike, and no corner sharper than leather makes
 const turn = (j) => (j + SEG * 4) % SEG, other = (j) => turn(SEG / 2 - j), pair = joints.map((b) => { const n = b.getName(), m = n.replace(/_([lr])$/, (_, x) => (x === "l" ? "_r" : "_l")); return joints.findIndex((c) => c.getName() === m); });
 ring = ring.map((r, j) => Math.max(r, ring[other(j)])); load = load.map((w, j) => w.map((x, b) => (x + load[other(j)][pair[b]]) / 2));

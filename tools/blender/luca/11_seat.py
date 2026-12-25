@@ -62,26 +62,25 @@ def undo(x, n, w, mats):
     return np.einsum('vij,vj->vi', m[:, :3, :3], x) + m[:, :3, 3], n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
 
+full = D['collar'].copy(); full.data = D['collar'].data.copy(); bpy.context.scene.collection.objects.link(full)
+HIGH = {'polo': (D['polo_high'], E['polo_high']), 'collar': (full, E['collar'])}
 if LOD:
-    thin(D['jeans'], 3000); thin(D['polo'], 5200); thin(D['buttons'], 40)
+    thin(D['collar'], 1100); thin(D['jeans'], 3000); thin(D['polo'], 5200); thin(D['buttons'], 40)
 else:
-    thin(D['jeans'], 6000); thin(D['polo'], 10500); thin(D['collar'], 1800)
-Hx, Px = flat(D['polo_high'])[0], flat(E['polo_high'])[0]
+    thin(D['jeans'], 6000); thin(D['polo'], 9000); thin(D['collar'], 1500)
 turned = {}
 for n in ('polo', 'collar'):
-    o = D[n]
+    o, (h, p) = D[n], HIGH[n]
     x, _ = flat(o)
-    if n == 'polo':
-        base, d = follow(o, D['polo_high'], [Hx, Px - Hx])
-        off = np.linalg.norm(base - x, axis=1)
-        print('FOLLOW', 'off the full cloth, mm, half 99% all', *[round(float(np.percentile(off, q)) * 1000, 1) for q in (50, 99, 100)], 'lost', int((off > .008).sum()))
-        # a corner that fell on the piece of pattern next door takes what the cloth around it does
-        good, bad = np.where(off <= .008)[0], np.where(off > .008)[0]
-        for v in bad:
-            r = np.linalg.norm(x[good] - x[v], axis=1); i = np.argsort(r)[:4]; k = 1 / (r[i] + 1e-4); d[v] = (d[good[i]] * k[:, None]).sum(0) / k.sum()
-        turned[n] = x + d
-    else:
-        turned[n] = flat(E['collar'])[0]
+    Hx, Px = flat(h)[0], flat(p)[0]
+    base, d = follow(o, h, [Hx, Px - Hx])
+    off = np.linalg.norm(base - x, axis=1)
+    print('FOLLOW', n, 'off the full cloth, mm, half 99% all', *[round(float(np.percentile(off, q)) * 1000, 1) for q in (50, 99, 100)], 'lost', int((off > .008).sum()))
+    # a corner that fell on the piece of pattern next door takes what the cloth around it does
+    good, bad = np.where(off <= .008)[0], np.where(off > .008)[0]
+    for v in bad:
+        r = np.linalg.norm(x[good] - x[v], axis=1); i = np.argsort(r)[:4]; k = 1 / (r[i] + 1e-4); d[v] = (d[good[i]] * k[:, None]).sum(0) / k.sum()
+    turned[n] = x + d
 new = []
 for n in ('jeans', 'polo', 'collar', 'buttons'):
     o = D[n]
@@ -95,6 +94,10 @@ for n in ('jeans', 'polo', 'collar', 'buttons'):
     clean(o, ['atlas', 'metric'])
     a = o.data.attributes.new('turn', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', (x1 - x0).astype(np.float32).ravel())
     a = o.data.attributes.new('at', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', n0.astype(np.float32).ravel())
+    # what lies on the stone gets no light from below, and the crease between the two is dark
+    k = np.clip((x[:, 2] - seat.WALL - .006) / .055, 0, 1); k = .22 + .78 * k * k * (3 - 2 * k)
+    k[(x[:, 1] < seat.STONE[0] - .01) | (n != 'jeans')] = 1
+    a = o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[k, k, k, np.ones(len(k))].astype(np.float32).ravel())
     set_coords(o, x0)
     shade_smooth(o)
 bpy.ops.object.select_all(action='DESELECT')
@@ -134,6 +137,6 @@ os.makedirs(os.path.join(TMP, 'raw'), exist_ok=True)
 f = os.path.join(TMP, 'raw', 'sit_lod1.glb' if LOD else 'sit.glb')
 print('TRIANGLES', sum(p.loop_total - 2 for p in o.data.polygons), 'VERTS', len(o.data.vertices), [m.name for m in o.data.materials])
 bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', export_yup=True, export_apply=False, export_animations=True, export_animation_mode='ACTIONS', export_anim_slide_to_zero=True, export_optimize_animation_size=True,
-                          export_def_bones=False, export_rest_position_armature=True, export_all_influences=False, export_influence_nb=4, export_tangents=False, export_morph=True, export_morph_normal=True, export_morph_animation=False,
+                          export_def_bones=False, export_rest_position_armature=True, export_all_influences=False, export_influence_nb=4, export_tangents=False, export_morph=True, export_morph_normal=True, export_morph_animation=False, export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True,
                           export_image_format='AUTO', export_lights=False, export_cameras=False, export_force_sampling=True, export_frame_step=1, export_extras=False)
 print('WROTE', os.path.getsize(f) // 1024, 'KB')
