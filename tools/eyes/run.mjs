@@ -40,7 +40,7 @@ try {
       const [p, s = "", yaw = "", far = ""] = spec.split(":"); if (p !== here) { const ms = await open(p); here = p; report({ place: p, readyMs: ms, MB: +(bytes / 1e6).toFixed(2) }); }
       await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]);
       // --ride: the same place, but passing by at speed instead of standing with a foot on the ground
-      if (opt.ride) await page.evaluate(async ([s, yaw]) => { const g = window.roma; g.manual = true; g.stand(Math.max(0, +s - 12)); g.auto = true; g.rider.bike.engineOn = true; g.simulate(2.6); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 16; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s || 0, yaw]);
+      if (opt.ride) await page.evaluate(async ([s, yaw]) => { const g = window.roma; g.manual = true; g.stand(Math.max(0, +s - 12)); g.auto = true; g.rider.bike.engineOn = true; g.simulate(2.1); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 45; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s || 0, yaw]);
       await page.waitForTimeout(opt.ride ? 60 : +(opt.wait ?? 700));
       const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, light: st.light, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }

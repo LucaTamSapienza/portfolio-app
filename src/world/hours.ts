@@ -125,7 +125,7 @@ export class Air {
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3, indoors = false) {
     this.lamp = damp(this.lamp, indoors ? 1.36 : 1, 2, dt);
-    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt); this.place.look(p.x, p.z); }
+    this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { const want = this.place.exposure(p.x, p.z); this.exposure = damp(this.exposure, want, want < this.exposure ? 2.2 : 1.1, dt); this.place.look(p.x, p.z); }
     const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log((this.mood?.key ?? h.key) * this.lift * this.lamp), this.open)));
     const f = this.film, [k, c] = this.mood?.film ?? h.film ?? [1, 1]; f[0] = damp(f[0], lerp(1, k, this.open), 3, dt); f[1] = damp(f[1], lerp(1, c, this.open), 3, dt); this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open * lerp(h.glass ?? 1, 1, this.cloud) : 0;
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;

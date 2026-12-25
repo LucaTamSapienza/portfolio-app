@@ -12,7 +12,7 @@ export class Meter {
   level: number | null = null;
   /** How bright the picture is behind the words in the two corners at the top, before exposure: left, right. */
   readonly corners: [number, number] = [0, 0];
-  private target = new RenderTarget(W, H, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }); private quad: QuadMesh; private mat = new NodeMaterial(); private wait = 0; private busy = false; private gain = 1; private fresh = true; private up = false;
+  private target = new RenderTarget(W, H, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }); private quad: QuadMesh; private mat = new NodeMaterial(); private wait = 0; private busy = false; private gain = 1; private fresh = true; private up = false; /** A reading that was on its way when the scene changed belongs to the old one. */ private turn = 0;
   constructor() { this.quad = new QuadMesh(this.mat); }
   /** Sixteen taps for every pixel of the stamp, averaged as film would: in stops. */
   set source(t: N) {
@@ -22,10 +22,11 @@ export class Meter {
   /** The stamp is drawn, nobody reads it: rehearsals. */
   blind = false;
   /** After a cut the eye has already got used to the new light. */
-  reset() { this.fresh = true; this.level = null; }
+  reset() { this.fresh = true; this.level = null; this.turn++; }
   read(r: WebGPURenderer) {
-    if (this.busy || this.wait-- > 0) return; this.wait = 6; this.busy = true; this.up = !(r.backend as any).isWebGPUBackend; const t = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.target); this.quad.render(r); r.setRenderTarget(t); r.setMRT(m); if (this.blind) { this.busy = false; this.wait = 0; return; }
+    if (this.busy || this.wait-- > 0) return; this.wait = 6; this.busy = true; this.up = !(r.backend as any).isWebGPUBackend; const turn = this.turn, t = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.target); this.quad.render(r); r.setRenderTarget(t); r.setMRT(m); if (this.blind) { this.busy = false; this.wait = 0; return; }
     void (r.readRenderTargetPixelsAsync(this.target, 0, 0, W, H) as Promise<Uint16Array>).then((px) => {
+      if (turn !== this.turn) return;
       // the rider and the road ahead count more, lamps and black corners do not count at all
       const v: [number, number][] = [], top: [number[], number[]] = [[], []]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = DataUtils.fromHalfFloat(px[(y * W + x) * 4]), a = (x + 0.5) / W - 0.5, b = ((this.up ? H - 1 - y : y) + 0.5) / H - 0.62; if (b + 0.62 < 0.25 && Math.abs(a) > 0.08) top[a < 0 ? 0 : 1].push(s); v.push([s, Math.exp(-(a * a * 5 + b * b * 9))]); }
       // not the middle: a pale sky between two black trees is what makes words disappear, and so does a single lamp
@@ -37,6 +38,6 @@ export class Meter {
   /** How much to open or close the eye, given the exposure somebody chose for the place and how bright they like it. */
   adapt(dt: number, exposure: number, key: number, strength = 0.55) {
     if (this.level === null) return this.gain; const want = clamp((key / Math.max(this.level * exposure, 1e-4)) ** strength, 0.55, 2.4);
-    if (this.fresh) { this.gain = want; this.fresh = false; } else this.gain = Math.exp(damp(Math.log(this.gain), Math.log(want), want > this.gain ? 1.3 : 2.6, dt)); return this.gain;
+    if (this.fresh) { this.gain = want; this.fresh = false; } else this.gain = Math.exp(damp(Math.log(this.gain), Math.log(want), want > this.gain ? 1.3 : 3.2, dt)); return this.gain;
   }
 }
