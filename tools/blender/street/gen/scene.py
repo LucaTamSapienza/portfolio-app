@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting, save_road, sheet_cols
 from .parts import Parts
-from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo
+from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo, yard
 
 # what lies on the ground: cell of the sheet, column and row of its quarter. And what the trees of each place let fall
 FALLEN = {"plane": (4, 0, 0), "robinia": (4, 1, 0), "pine": (4, 0, 1), "crumbs": (4, 1, 1), "dust": (5, 0, 0), "needles": (5, 1, 0), "silt": (5, 0, 1), "drift": (5, 1, 1)}
@@ -72,7 +72,7 @@ class Scene:
     def hedge(s, *a): s.G.hedge(*a)
     def over(s, *a): s.G.over(*a)
     def build(s):
-        s.g.roads(); s.g.kerbs(); s.g.skirts(); s.field = field.Field(s) if s.plan.name == "borgata" else None; s.g.worn = s.field and s.field.worn; s.g.land()
+        s.g.roads(); s.g.kerbs(); s.g.skirts(); s.field = field.Field(s) if s.plan.name == "borgata" else None; s.g.worn = s.field and s.field.worn; s.yard = yard.Yard(s) if s.plan.name == "borgata" else None; road = s.g.covered; s.g.covered = road.union(s.yard.area) if s.yard else road; s.g.land(); s.yard and s.yard.earth()
         for b in s.plan.d["buildings"]:
             if not s.near(np.mean(b["poly"], 0), 12): continue
             if b["style"] == "borgata": borgata.house(s, b)
@@ -87,7 +87,7 @@ class Scene:
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
+        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); s.yard and s.yard.stands and s.yard.check(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .19, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)

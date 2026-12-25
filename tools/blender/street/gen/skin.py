@@ -95,7 +95,7 @@ def wall(o, y0, y1, mat="plaster", tint=None, holes=None, courses=None, damp=Non
     return Sheet(o, off, u0, y0, chart, tint, H, damp)
 def drip(h): return h[0] + .04 if (h[6] if len(h) > 6 else (h[0] * 7.3 + h[2] * 3.1) % 1 > .5) else h[1] - .04
 
-def lived(S, side, ch, O, U, N, w, y0, T, fl, g, tint, age, uvo, dens, inset, rng):
+def lived(S, side, ch, O, U, N, w, y0, T, fl, g, tint, age, uvo, dens, inset, rng, mends=None):
     """The front of a small house after seventy years: water under every sill and below the gutter, damp at its foot, and what was mended with whatever
     was in the van: a square of cement, the scar of a pipe, a corner in last year's paint. Returns the sheet, for whoever has more to lay on it."""
     side.O, side.U, side.N, side.g0, side.g1, side.tint, side.age, side.dens, side.uvo, side.ch = O, U, N, *g, tint, age, dens, uvo, ch; o = side; D = Damp(int(rng.integers(1e4)), rng.uniform(.30, .95), rng.uniform(.2, .6), .5, True)
@@ -107,7 +107,8 @@ def lived(S, side, ch, O, U, N, w, y0, T, fl, g, tint, age, uvo, dens, inset, rn
     A = wall(o, y0, T, "plaster", tint, damp=D, fine=max(g) + 1.0, u0=inset, u1=w - inset, foot=.35, eaves=True, dens=dens, sides=False)
     if A is None: return None
     old = np.array(tint); paint = lambda: np.clip(old * rng.uniform(.84, 1.16) + rng.normal(0, .012, 3), .05, .92)
-    for kind in rng.permutation(["square", "scar", "coat", "scar", "square", "corner"])[:int(rng.integers(2, 4))]:
+    # `mends`: a front that is looked at from two metres says which ones it wants: a grey square on it is only a grey square
+    for kind in mends if mends is not None else rng.permutation(["square", "scar", "coat", "scar", "square", "corner"])[:int(rng.integers(2, 4))]:
         if kind == "square": q, h = rng.uniform(.4, 1.1), rng.uniform(.35, .9); p = sbox(-q / 2, -h / 2, q / 2, h / 2)
         elif kind == "scar": q, h = rng.uniform(.10, .18), rng.uniform(1.3, 2.8); p = sbox(-q / 2, -h / 2, q / 2, h / 2).union(sbox(-q / 2, h / 2 - q, rng.uniform(.3, .9), h / 2))
         elif kind == "coat": q, h = rng.uniform(1.2, 2.4), rng.uniform(.8, 1.3); p = sbox(-q / 2, -h / 2, q / 2, h / 2)
@@ -116,7 +117,7 @@ def lived(S, side, ch, O, U, N, w, y0, T, fl, g, tint, age, uvo, dens, inset, rn
         p = Polygon(ragged(rotate(p, rng.normal(0, 1.6), origin=(0, 0)).exterior, rng, .012, .35)).buffer(0); g_ = A.free(translate(p, u, y).intersection(sbox(inset + .02, y0, w - inset - .02, T - .1)), .05)
         coat = kind in ("coat", "corner"); g_ = unary_union([q for q in polys(g_) if q.area > .03] or [Polygon()])
         if not g_.is_empty: A.lay(g_, "plaster" if coat else "cement", paint() if coat else np.array((.53, .50, .455)) * rng.uniform(.85, 1.12), .004, .3 if coat else .6, .9, (.1, .15, 0, 0))
-    for _ in range(int(rng.integers(0, 3))): A.flake(lost(rng.uniform(.6, w - .6), max(g) + rng.uniform(.5, .9), rng.uniform(.5, 1.3), rng.uniform(.3, .9), rng, 6).intersection(sbox(inset + .02, y0, w - inset - .02, T - .2)), rng, (("cement", tuple(np.array((.50, .46, .40)) * rng.uniform(.85, 1.1))),), lip=.007)
+    for _ in range(int(rng.integers(0, 3)) if mends is None else 5): A.flake(lost(rng.uniform(.6, w - .6), max(g) + rng.uniform(.5, .9), rng.uniform(.5, 1.3), rng.uniform(.3, .9), rng, 6).intersection(sbox(inset + .02, y0, w - inset - .02, T - .2)), rng, (("cement", tuple(np.array((.50, .46, .40)) * rng.uniform(.85, 1.1))),), lip=.007)
     return A
 class Sheet:
     """A wall that has been built, for whatever lies on it: flakes and mends read the light that was measured on the wall itself."""
