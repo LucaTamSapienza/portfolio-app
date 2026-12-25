@@ -101,7 +101,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const SPOTS = [[0.44, 0.02, 3.1], [-0.6, 0.2, 3.3], [0.66, 0.24, 3.5], [0.3, -0.16, 2.8]] as const, HERE = [[-0.5, 0.12, 2.3], [-0.24, 0.3, 2.6]] as const, LAP = [[0.42, 0.42, 3.2], [-0.4, 0.5, 3.4]] as const; let guest: { f: Flight; t: number; at: readonly [number, number, number]; lean: number; twice: boolean } | null = null, lull = 2.4, visits = 0, invite: ReturnType<typeof print> | null = null;
   const dismiss = () => { if (!guest || guest.f.away) return; guest.f.alive = guest.f.roll = 0; guest.f.go(); }, visit = (dt: number, still: boolean) => {
     const cam = g.rig.camera; if (!guest) {
-      if (!still || (lull -= dt) > 0) return; lull = 5 + Math.random() * 2.5; const t = flock.take(spot.copy(cam.position)), b = new Book(INVITE, t.kind, lamp, 1, (invite ??= print(INVITE, 0.5))), list = upright() ? LAP : on ? HERE : SPOTS; place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2));
+      if (!still || (lull -= dt) > 0) return; lull = 4.5 + Math.random() * 1.5; const t = flock.take(spot.copy(cam.position)), b = new Book(INVITE, t.kind, lamp, 1, (invite ??= print(INVITE, 0.5))), list = upright() ? LAP : on ? HERE : SPOTS; place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2));
       const f = new Flight(b, t.at, t.v, 0, 2.3 + Math.random() * 0.5); f.seat = t.i; f.leaf = 0; f.alive = 1; guest = { f, t: 0, at: list[visits++ % list.length], lean: Math.random() < 0.5 ? 1 : -1, twice: Math.random() < 0.4 }; g.sound.hit("paper", 0.35);
     }
     const q = guest, f = q.f; if (!f.away) {
