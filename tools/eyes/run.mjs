@@ -4,6 +4,7 @@
 //   node tools/eyes/run.mjs scenes mural storm                        moments prepared in scenes.mjs
 //   node tools/eyes/run.mjs tries borgata:0 a "" b "g.stage.look.bloom.value=.1"   one view, changed on the fly
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
+//   node tools/eyes/run.mjs reel borgata:0 30 --every=1.5 --skip       the ride alone, one picture every second and a half: how it is filmed
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
 // Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
@@ -57,7 +58,7 @@ try {
     for (const s of SCENES.filter((s) => !rest.length || rest.some((r) => s.name.startsWith(r)))) {
       if (here !== s.place || s.fresh) { await open(s.place); here = s.place; await page.evaluate(() => { window.roma.manual = true; }); }
       const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma,sim=(t)=>g.simulate(t),key=(k)=>g.input.emit(k);${js}})()`), s.js); await page.evaluate(async () => { for (let i = 0; i < 14; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(250);
-      const st = await state(); report({ file: await shot(s.name), ...(r === undefined ? {} : { result: r }), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), scene: st.scene, near: st.near, calls: st.calls, tris: st.tris });
+      const st = await state(); report({ file: await shot(s.name), ...(r === undefined ? {} : { result: r }), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), scene: st.scene, near: st.near, light: st.light, calls: st.calls, tris: st.tris });
     }
   } else if (cmd === "stills") {
     // stills [place ...]   the first frame of every place, wide and tall: what the page shows while the engine wakes up
@@ -87,6 +88,10 @@ try {
       if (seen.length > 3 && st.place === "borgata" && seen[0] === "borgata") { report({ t, newDay: true }); break; }
     }
     report({ minutes: +(t / 60).toFixed(1), places: seen, did: [...did] });
+  } else if (cmd === "reel") {
+    // game time runs without drawing between one picture and the next, then a few real frames put the picture together
+    const [p, s = "0"] = (rest[0] ?? "borgata").split(":"), secs = +(rest[1] ?? 24), every = +(opt.every ?? 1.5), n = Math.floor(secs / every); await open(p); await page.evaluate(([s, skip]) => { const g = window.roma; g.manual = true; g.stand(+s); g.auto = true; g.rider.bike.engineOn = true; if (skip) for (const x of g.playing) for (const q of x.spots) q.done = true; }, [s, !!opt.skip]);
+    for (let i = 0; i < n; i++) { await page.evaluate(async (t) => { await window.roma.simulate(t); for (let k = 0; k < 16; k++) { window.roma.tick(1 / 60); await new Promise(requestAnimationFrame); } }, Math.max(0, every - 16 / 60)); const st = await state(); report({ file: await shot(`reel-${p}-${String(i).padStart(2, "0")}`), s: +st.s.toFixed(0), place: st.place, light: st.light }); }
   } else if (cmd === "film") {
     const [p, s = ""] = (rest[0] ?? "borgata").split(":"), secs = +(rest[1] ?? 12), fps = +(opt.fps ?? 30), file = `${out}/${name}film-${p}${phone ? "-phone" : ""}.mp4`; await open(p); if (s) await page.evaluate((s) => window.roma.stand(+s, 0, 1), s);
     await page.evaluate((script) => { const g = window.roma; g.manual = true; g.auto = true; g.rider.bike.engineOn = true; if (script) (0, eval)(script); }, opt.js ?? "");

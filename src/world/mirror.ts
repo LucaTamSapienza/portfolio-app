@@ -29,10 +29,14 @@ export class Mirror {
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {
-    const far = length(cameraPosition.sub(positionWorld)), at = clamp(vec2(screenUV.x, screenUV.y.oneMinus()).add(slope.mul(clamp(float(9).div(far.add(3)), 0.15, 1.4))), 0.003, 0.997).toVar(), r = rough.mul(rough), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3);
+    // no water in a street is a sheet of glass: the air moves it a little, and the corner of a house never comes back as a straight line
+    const g = positionWorld.xz.toVar(), t = time.mul(0.7), breath = vec2(sin(g.y.mul(5.3).add(sin(g.x.mul(3.3).add(t)).mul(1.7)).add(t)).add(sin(g.y.mul(23).sub(g.x.mul(14.3)).add(t.mul(1.9))).mul(0.7)), sin(g.x.mul(9.7).add(g.y.mul(2.9)).sub(t))).mul(0.0013);
+    const far = length(cameraPosition.sub(positionWorld)), free = vec2(screenUV.x, screenUV.y.oneMinus()).add(slope.add(breath).mul(clamp(float(9).div(far.add(3)), 0.15, 1.4))).toVar(), at = clamp(free, 0.003, 0.997).toVar(), r = rough.mul(rough), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3);
     const clear = this.map.sample(vec2(at.x, at.y.mul(CUT).min(CUT - 0.012))).level(level).rgb, streak = this.map.sample(vec2(at.x, at.y.mul(1 - CUT).add(CUT).clamp(CUT + 0.004, 0.998))).level(0).rgb;
     // a mirror is true at its own height only: up a slope it would show things where they are not
-    return mix(min(clear, vec3(9)), streak, smoothstep(0.02, 0.3, r)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
+    // past the edge of the picture there is nothing to show: over a hundred pixels the image goes soft and becomes the glow of that side of the street
+    const rim = max(smoothstep(0.075, 0, min(at.x, at.x.oneMinus())), smoothstep(0.93, 1, at.y));
+    return mix(min(clear, vec3(9)), streak, max(smoothstep(0.02, 0.3, r), rim)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */

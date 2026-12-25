@@ -29,6 +29,8 @@ export class StreetKit {
   readonly wet = uniform(0);
   /** Rain that is falling now, 0 to 1. */
   readonly rain = uniform(0);
+  /** How much of a low sun the road throws back at who rides towards it, 0 to 1. */
+  readonly skim = uniform(0);
   /** Points at the sun of the place. */
   readonly sun = uniform(new Vector3(0, 1, 0));
   /** The street upside down, given by the engine where the ground is flat and the machine can afford it. */
@@ -82,7 +84,7 @@ export class StreetKit {
     if (name === "prop" || name === "stone") return make("wall", { kind: PROP, a: this.pair(name === "stone" ? "concrete" : "paint"), cut: name === "stone" ? 1 : 0 });
     if (name === "coppi") return make("wall", { kind: ROOF, a: this.pair("coppi") });
     const set = info?.set ?? "concrete", mineral: Mineral = { gain: info?.own ? new Vector3(1, 1, 1) : around(set), show: name === "plaster" ? 0.75 : 1, plaster: name === "plaster" ? 1 : 0, dim: name === "sill" || name === "kerb" ? 0.38 : 0 };
-    if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(1.12, 0.62) }); if (name === "paving") Object.assign(mineral, { joints: 2, size: new Vector2(1.5, 1) });
-    return name === "paving" ? make("ground", { kind: PAVING, a: this.pair(set), mineral }) : make("wall", { kind: MINERAL, a: this.pair(set), mineral });
+    if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(1.12, 0.62) });
+    return name === "paving" ? make("ground", { kind: PAVING, a: this.pair(set), gain: around(set) }) : make("wall", { kind: MINERAL, a: this.pair(set), mineral });
   }
 }

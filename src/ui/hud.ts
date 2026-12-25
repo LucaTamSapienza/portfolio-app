@@ -21,7 +21,7 @@ export class Hud {
     const id = [r.away, r.auto, r.lost, r.free, r.sound, this.open, this.over, input.touch, this.small.matches].join();
     if (id !== this.was) {
       this.was = id; const b = this.body, shut = r.away && !this.open && !this.over && this.small.matches; b.toggle("touch", input.touch); b.toggle("away", shut); b.toggle("auto", r.auto); b.toggle("lost", r.lost); b.toggle("free", r.free);
-      this.me.disabled = !r.away || !this.small.matches; this.me.setAttribute("aria-expanded", String(!shut)); this.ride.querySelector("span")!.textContent = r.auto ? "I'll ride" : "Ride for me";
+      this.me.disabled = !r.away || !this.small.matches; this.me.setAttribute("aria-expanded", String(!shut)); this.ride.querySelector("span")!.textContent = r.auto ? "Take the handlebars" : "Ride for me";
       this.noise.setAttribute("aria-pressed", String(r.sound)); this.noise.querySelector("span")!.textContent = r.sound ? "Sound on" : "Sound off";
     }
     for (const k of [0, 1]) if (Math.abs(r.sky[k] - this.sky[k]) > 0.02) { this.sky[k] = r.sky[k]; this.shade.style.setProperty(k ? "--r" : "--l", r.sky[k].toFixed(2)); }

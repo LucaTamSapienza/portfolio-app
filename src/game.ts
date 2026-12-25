@@ -1,6 +1,7 @@
 // The ride: one loop that joins hands, wheels, places and the little scenes.
 import { Color, Vector3, type Vector4 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
+import { Director } from "./actors/director.ts";
 import { enrol, enrolLater } from "./actors/cast.ts";
 import { ActorLight, above, facing, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
@@ -41,7 +42,7 @@ export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): vo
 export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
-  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly hands = new Instinct(); readonly sound = new Sound(); readonly contact = new Contact();
+  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly director = new Director(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly hands = new Instinct(); readonly sound = new Sound(); readonly contact = new Contact();
   assets!: Assets; surround!: Surround; mirror: Mirror | null = null; light!: ActorLight; kit!: StreetKit; tunnels!: TunnelKit;
   /** What shines into each tunnel from outside. */
   private mouths: { x: number; z: number; light: Color; /** What falls on the road there. */ floor: Color }[] = [];
@@ -157,7 +158,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
+    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {
@@ -196,7 +197,8 @@ export class Game {
     r.gaze = this.journey.open < 0.5 ? null : this.gaze;
   }
   private pose(dt: number) {
-    const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
+    const s = this.rider.subject(), j = this.journey, w = j.world, from = j.place?.open[0] ?? 0, alone = this.auto && !this.scene && this.rider.mode === "ride"; this.rig.riding = !alone;
+    this.director.update(dt, j.passage ? undefined : j.place?.name, this.ride.s - from, alone, w.route, from, w.walls, innerWidth < innerHeight); this.rig.cine = this.director.look; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
     this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus, this.surround.indoors); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); if (!this.journey.passage) for (const f of this.journey.place.watch) f(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
     const R = this.rainfall; R.follow(this.rig.camera.position, dt); if (R.mesh.visible && this.rider.cast.drips) { const m = this.back; this.rider.cast.drips(R.crown.value, m); (R.back.value as Vector4).set(m.x, m.y + 0.055, m.z, s.yaw); }
   }
