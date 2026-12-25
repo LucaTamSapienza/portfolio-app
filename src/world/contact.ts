@@ -1,7 +1,8 @@
 // Where something stands the ground sees less sky. Under the scooter the patch is baked, under shoes and paws it is a
 // formula. Only the soft light is dimmed: the sun has its own shadows.
-import { DataTexture, LinearFilter, RedFormat, Vector2, type Texture } from "three/webgpu";
+import { LinearFilter, Vector2, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
+import { pixel } from "../core/family.ts";
 
 const { clamp, dot, exp, float, length, max, mix, positionWorld, smoothstep, texture, uniform, vec2 } = TSL as any;
 type N = any;
@@ -21,7 +22,7 @@ export class Contact {
   /** 1 in the open, less where something stands. */
   readonly node: N; private map: N;
   constructor() {
-    const blank = new DataTexture(new Uint8Array([255]), 1, 1, RedFormat); blank.needsUpdate = true; this.map = texture(blank);
+    this.map = texture(pixel(255, 255, 255));
     const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r;
     const blob = (p: N, half: number, r: number, k: number) => { const d = length(vec2(p.x, max(p.y.abs().sub(half), 0))).div(r); return exp(d.mul(d).negate()).mul(k); };
     const f = this.feet.local(), man = blob(vec2(f.x.abs().sub(0.1), f.y.sub(0.04)), 0.07, 0.085, 0.62).add(blob(f, 0.03, 0.42, 0.34)), c = this.paws.local(), cat = blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2));

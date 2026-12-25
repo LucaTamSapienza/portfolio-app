@@ -2,27 +2,34 @@
 // and a small one every frame for whatever moves. Buildings cost nothing per frame and the scooter still gets a crisp shadow.
 import { DirectionalLight, Object3D, ShadowBaseNode, Vector3 } from "three/webgpu";
 import { Fn, float, mix, positionWorld, shadow, smoothstep, uniform, vec4 } from "three/tsl";
+import { Sheet, penumbra } from "./penumbra.ts";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
  *  `userData.unseen` keeps something out of all of them, `userData.shadeOnly` out of every picture: only its shadow is there. */
 export const STATIC = 1, MOVING = 2, MIRRORED = 3;
+/** Of what never moves, the part that a phone puts in its reflections: houses, roads and hills, without their window sills. */
+export const BIG = 4;
+/** The same without what is wet: a mirror that looks into itself shows nothing. */
+export const DRY = 5;
+const trinket = (o: any) => { if (!o.isMesh) return true; if (/^(pieces:|parked_|trees)/.test(o.name) || o.parent?.name === "furniture") return true; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius < 2.5; };
 const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
-const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (!wet(c)) c.layers.enable(MIRRORED); });
+const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (!wet(c)) c.layers.enable(MIRRORED); if (layer === STATIC && !trinket(c)) { c.layers.enable(BIG); if (!wet(c)) c.layers.enable(DRY); } });
 export const asStatic = (o: Object3D) => join(o, STATIC);
 export const asMoving = (o: Object3D) => join(o, MOVING);
 
-class Caster extends Object3D { target = new Object3D(); castShadow = true; shadow: any = null; span = 10; reach = 60; color: any = null; type = "SunCaster"; }
+class Caster extends Object3D { sheet = new Sheet(); target = new Object3D(); castShadow = true; shadow: any = null; span = 10; reach = 60; color: any = null; type = "SunCaster"; }
 
 export class SunShadow extends ShadowBaseNode {
   readonly casters: Caster[] = [];
   private maps: any[] = [];
   private focus = uniform(new Vector3()); private nearR = uniform(30); private strength = uniform(1);
   private dir = new Vector3(0, -1, 0); private at = new Vector3(1e9, 0, 0); private r = new Vector3(); private u = new Vector3(); private c = new Vector3();
-  constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number }) {
+  constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number; /** Edges as soft as the distance asks: it takes an eye that adds up its frames. */ soft?: boolean }) {
     super(sun);
     for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span = span; s.shadowNode = undefined;
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
+      if (o.soft && span !== 400) s.filterNode = penumbra(c.sheet, layer === STATIC ? { looks: 6, taps: 8, widest: 0.2 } : { looks: 5, taps: 6, widest: 0.09 });
       this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
     this.nearR.value = o.nearSpan / 2;
@@ -51,6 +58,7 @@ export class SunShadow extends ShadowBaseNode {
     this.r.set(0, 1, 0).cross(this.dir).normalize(); this.u.copy(this.dir).cross(this.r).normalize();
     const a = Math.round(p.dot(this.r) / texel) * texel, b = Math.round(p.dot(this.u) / texel) * texel, d = p.dot(this.dir);
     this.c.copy(this.r).multiplyScalar(a).addScaledVector(this.u, b).addScaledVector(this.dir, d);
+    c.sheet.right.value.copy(this.r).negate(); c.sheet.up.value.copy(this.u); c.sheet.sun.value.copy(this.dir).negate(); c.sheet.span.value = c.span; c.sheet.deep.value = c.reach * 2 - 0.1;
     c.target.position.copy(this.c); c.position.copy(this.c).addScaledVector(this.dir, -c.reach); c.updateMatrixWorld(true); c.target.updateMatrixWorld(true);
   }
   setup(): any {

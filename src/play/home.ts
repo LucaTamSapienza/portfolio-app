@@ -5,6 +5,7 @@ import type { Part as Piece } from "../sound/foley.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, clear, solid } from "../core/matter.ts";
 import { approach, damp, smooth } from "../core/math.ts";
+import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
 import { bathe, block, prowl, under, view } from "./kit.ts";
 
@@ -31,7 +32,7 @@ function spill(place: Place, x: number, z: number, facing: number) {
   const n = 10, deep = 4.4, s = Math.sin(facing), c = Math.cos(facing), P: number[] = [], U: number[] = [], I: number[] = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const v = j / n, w = 1.25 + v * 1.5, a = ((i / n) * 2 - 1) * w, d = v * deep - 0.05, px = x + s * d + c * a, pz = z + c * d - s * a; P.push(px, place.ground.height(px, pz) + 0.012, pz); U.push(i / n, v); if (i < n && j < n) { const k = j * (n + 1) + i; I.push(k, k + 1, k + n + 2, k, k + n + 2, k + n + 1); } }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(U), 2)); g.setIndex(I); g.computeVertexNormals();
   const cv = document.createElement("canvas"); cv.width = cv.height = 64; const q = cv.getContext("2d")!, im = q.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const v = (j + 0.5) / 64, u = Math.abs((i + 0.5) / 32 - 1), soft = 0.03 + v * 0.5; im.data.set([255, 255, 255, 255 * Math.pow(1 - v, 1.5) * (1 - smooth(1 - soft, 1, u))], (j * 64 + i) * 4); } q.putImageData(im, 0, 0);
-  const t = new CanvasTexture(cv); t.flipY = false; const m = new Mesh(arrange(g), clear({ map: t, color: 0xffa25a, lit: 0, specular: 0, rough: 1, shine: 0, opacity: 0.55 }, "spill")); m.name = "spill"; m.receiveShadow = false; m.castShadow = false; return m;
+  const t = new CanvasTexture(cv); t.flipY = false; const m = new Mesh(arrange(g), clear({ map: t, color: 0xffa25a, lit: 0, specular: 0, rough: 1, shine: 0, opacity: 0.55 }, "spill")); m.name = "spill"; m.receiveShadow = true; /* it takes no light, but without this it is one more shader */ m.castShadow = false; return m;
 }
 
 export const home: PlayMaker = (g: Game, place: Place): Play => {
@@ -40,7 +41,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   const shut = block(2.5, 2.4, 0.06, 0x5f6d64); shut.position.set(ax - sun * 0.12, ay + 1.2, az - side * 0.12); shut.rotation.y = facing; place.root.add(shut);
   const pool = spill(place, ax, az, facing); place.root.add(pool);
   let room: Room | null = null, been = false, turned = false, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
-  const ready = loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base }).then(async (r) => {
+  const ready = pack.soon(() => loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
     if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) r.nodes[p].userData.pick = p.slice(5);
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
   }).catch((e) => console.warn("garage:", e));
@@ -84,7 +85,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     /** Lulù follows whatever moves on the bench. */
     compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
     update(dt) {
-      const r = room; if (!r) return; const s = g.rider.subject(), d = Math.hypot(s.x - ax, s.z - az); if (d < CLOSE) wide = true; r.root.visible = !phone || d < 26 || inside > 0;
+      const r = room; if (!r) return; const s = g.rider.subject(), d = Math.hypot(s.x - ax, s.z - az); if (d < CLOSE) wide = true; r.root.visible = d < (phone ? 26 : 60) || inside > 0;
       pool.material.userData.look.shine = room ? 0.42 * smooth(0, 1, open) : 0;
       // it is on the left, a little behind the hedge: the eye goes and finds it
       const call = g.rider.mode === "ride" && !g.scene && !been ? smooth(26, 7, d) * (s.speed < 3 ? 0.95 : 0.4) : 0; if (call > 0 || turned) { g.rig.bias.yaw = call * -Math.sign(sun * Math.cos(s.yaw) - side * Math.sin(s.yaw)); turned = call > 0; }

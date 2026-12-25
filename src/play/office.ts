@@ -4,6 +4,7 @@ import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, solid } from "../core/matter.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
+import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
 import { bathe, view } from "./kit.ts";
 
@@ -33,7 +34,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   // the lit one is on the second floor, right above the door
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], lit = panes.filter((w) => w[1] === LIT).sort((a, c) => Math.abs(a[4] - m.z) - Math.abs(c[4] - m.z))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
   const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>();
-  const ready = loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base }).then(async (r) => {
+  const ready = pack.soon(() => loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } shine(r); r.root.visible = false; place.root.add(r.root); for (const d of dots) r.root.add(d); room = r;
   }).catch((e) => console.warn("office:", e));

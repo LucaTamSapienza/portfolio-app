@@ -1,5 +1,6 @@
 import { Color, DoubleSide, Vector3, type SkinnedMesh, type Texture } from "three";
 import { arrange, solid } from "../../core/matter.ts";
+import { knob } from "../../core/family.ts";
 import { LightingModel, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
   BRDF_GGX, Fn, attribute, cameraViewMatrix, clamp, diffuseColor, dot, exp, float, floor, fract, fwidth, instanceIndex, log2, max, mix,
@@ -112,8 +113,8 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   m.name = "fur";
   const coat = attribute("color", "vec4") as any;
   const length = coat.r.mul(LONGEST).mul(u.length);
-  // the outermost copy first: what it covers is never shaded again
-  const h = varying(max(float(1).sub(float(instanceIndex as any).div(o.shells)), 0), "v_furHigh") as any, skin = h.lessThan(0.5 / o.shells) as any;
+  // the outermost copy first: what it covers is never shaded again. From far away fewer copies make the same coat
+  const layers = knob(o.shells, (l) => l.layers) as any, h = varying(max(float(1).sub(float(instanceIndex as any).div(layers)), 0), "v_furHigh") as any, skin = h.lessThan(float(0.5).div(layers)) as any;
 
   const hairDir = varying(vec3(0), "v_furHair") as any;
   m.positionNode = Fn((_: any, builder: any) => {
@@ -154,7 +155,9 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // From the saddle her head is forty pixels wide. Her own stripes turn to brown noise there, so another drawing takes over:
   // same cat, larger marks. Single hairs stop having a colour of their own, and the coat closes over its dark roots.
   const away = (o.far ? smoothstep(float(1.3), float(2.5), step) : float(0)).toVar() as any;
-  const tipColour = (texture(o.map, uv()) as any).rgb;
+  // the same stripes on another cat: rust, orange and cream by how dark they are. One shader for both
+  const dye = knob(0, (l) => l.dye), dyed = (c: any): any => { const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(c, mix(mix(vec3(0.33, 0.122, 0.04), vec3(0.58, 0.285, 0.112), smoothstep(0.025, 0.15, l)), vec3(0.82, 0.68, 0.5), smoothstep(0.17, 0.38, l)), dye); };
+  const tipColour = dyed((texture(o.map, uv()) as any).rgb).toVar();
   const hairy = float(1).sub(bare);
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
   // a tabby hair is dark at the root and straw near the end, and one in three is black all the way: salt and pepper, not beige
@@ -163,7 +166,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // shells blur the drawing a little, the stripes get their black back here
   const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
   const close = tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy));
-  m.colorNode = vec4(o.far ? mix(close, (texture(o.far, uv()) as any).rgb.mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
+  m.colorNode = vec4(o.far ? mix(close, dyed((texture(o.far, uv()) as any).rgb).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
   const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(mix(0.45, 0.15, away));

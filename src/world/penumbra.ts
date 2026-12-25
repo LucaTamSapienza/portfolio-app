@@ -1,0 +1,28 @@
+// The sun is a disc half a degree wide: a shadow is sharp at the foot of the pole and soft at the end of it. First a few
+// looks at what stands between the floor and the sun, then as much blur as that distance deserves.
+import { Vector3 } from "three/webgpu";
+import * as TSL from "three/tsl";
+
+const { Fn, float, interleavedGradientNoise, ivec2, max, normalWorldGeometry, reference, renderGroup, screenCoordinate, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
+type N = any;
+/** Width of the soft edge for every metre between who casts and who receives. A little haze makes the disc a little wider. */
+const DISC = 0.0112;
+
+/** A sheet seen from the sun: where its sides run in the world, metres across, metres deep. */
+export class Sheet {
+  readonly right = uniform(new Vector3(1, 0, 0)); readonly up = uniform(new Vector3(0, 1, 0)); readonly sun = uniform(new Vector3(0, 1, 0)); readonly span = uniform(10); readonly deep = uniform(100);
+}
+
+/** The filter of one sheet. `widest`: metres of the largest blur. */
+export const penumbra = (o: Sheet, { looks, taps, widest }: { looks: number; taps: number; widest: number }) => Fn(({ depthTexture, shadowCoord, shadow }: N) => {
+  const size = reference("mapSize", "vec2", shadow).setGroup(renderGroup) as N, texel = float(o.span).div(size.x).toVar(), n = normalWorldGeometry, steep = n.dot(o.sun).max(0.05);
+  // the floor itself gets nearer and farther from the sun as the looks move away: a low sun would find it in its own shadow
+  const slope = vec2(n.dot(o.right), n.dot(o.up)).div(steep).clamp(-14, 14).div(o.deep).toVar(), at = (d: N) => shadowCoord.xy.add(vec2(d.x, d.y.negate()).div(o.span)), here = (d: N) => shadowCoord.z.add(d.dot(slope));
+  // another turn of the dice in every frame: the eye adds them up
+  const turn = interleavedGradientNoise(screenCoordinate.xy.add((uniform(0) as N).onFrameUpdate((f: any) => (f.frameId % 32) * 5.588238))).mul(Math.PI * 2).toVar(), sum = float(0).toVar(), hits = float(0).toVar(), lit = float(1).toVar();
+  for (let i = 0; i < looks; i++) { const d = vogelDiskSample(i, looks, turn).mul(widest).toVar(), gap = here(d).sub(textureLoad(depthTexture, ivec2(at(d).mul(size)))).mul(o.deep).toVar(), hit = step(widest * 0.8 + 0.03, gap); sum.addAssign(gap.mul(hit)); hits.addAssign(hit); }
+  // nobody far away: then only the edge of the sheet, for what touches the floor
+  const r = max(sum.div(hits.max(1)).mul(DISC / 2).min(widest), texel.mul(0.8)).toVar(), back = r.mul(1.1).add(0.012).div(o.deep), all = float(0).toVar();
+  for (let i = 0; i < taps; i++) { const d = vogelDiskSample(i, taps, turn.add(1.7)).mul(r).toVar(); all.addAssign(texture(depthTexture, at(d)).compare(here(d).sub(back))); }
+  lit.assign(all.div(taps)); return lit;
+}) as N;

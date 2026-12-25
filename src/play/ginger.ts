@@ -1,0 +1,51 @@
+// There is a ginger cat. Wherever the ride goes he is already there, sitting, and he has been for a while. Lulù noticed.
+import { Color, SkinnedMesh, Vector3, type Material, type Mesh, type Object3D } from "three/webgpu";
+import { Lulu } from "../actors/lulu/body.ts";
+import { softAt } from "../actors/lit.ts";
+import { clamp, damp, smooth, wrap } from "../core/math.ts";
+import { outfit } from "../core/matter.ts";
+import type { Game, Play, PlayMaker, Spot } from "../game.ts";
+import { perch } from "../world/perch.ts";
+import type { Place, PlaceName } from "../world/place.ts";
+import { asStatic } from "../world/sun.ts";
+
+/** Around which point he looks for a seat, between which heights above the ground, and which way he faces: towards the road, if nobody says. */
+interface Seat { x: number; z: number; r: number; lo: number; hi: number; yaw?: number; /** Exactly there, without looking. */ y?: number; /** He sits on the chair somebody keeps outside the gate, and this is where it looks. */ chair?: number }
+const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
+  borgata: () => ({ x: -3.24, z: -3.7, r: 0, lo: 0, hi: 0, y: CHAIR, chair: 1.05, yaw: 1.75 }),
+  sanlorenzo: (p) => ({ x: p.plan.markers.panda.x, z: p.plan.markers.panda.z, r: 0.45, lo: 1.15, hi: 1.8 }),
+  // the bonnet of a car that has just been parked, which is warm
+  martes: () => ({ x: -5.45, z: 53.8, r: 0.55, lo: 0.6, hi: 1.1 }),
+  minerva: () => ({ x: 1.95, z: 91.42, r: 0, lo: 0, hi: 0, y: 0.47, yaw: Math.PI - 0.35 }),
+  colosseo: (p) => { const m = p.plan.markers.muretto; return { x: m.x + 0.78, z: 159.6, r: 0.4, lo: 0.4, hi: 1.2, yaw: Math.PI - 0.1 }; },
+};
+/** What is said the first, second, third time. The first one is just a cat. */
+const LINES = ["", "Didn't we just see that cat?", "That cat again.", "He never takes the tunnel. I checked.", "Of course he got here first."];
+const met = new Set<PlaceName>();
+/** Height of the seat of a plastic chair. */
+const CHAIR = 0.452, SUNNED = new Color(1.4, 1.4, 1.4);
+
+export const ginger: PlayMaker = (g: Game, place: Place): Play => {
+  const at = SEATS[place.name]?.(place); if (!at) return { spots: [] };
+  let him: Lulu | null = null, chair: Object3D | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi", quiet: true, act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
+  void g.rider.later.then(async () => {
+    const file = await g.assets.again("actors/lulu_lod1.glb"); if (!file || gone) return; const y = place.ground.height(at.x, at.z); let s: Vector3 | null = at.y === undefined ? null : new Vector3(at.x, at.chair === undefined ? at.y : y + at.y, at.z);
+    if (at.chair !== undefined) { const m = (await g.assets.model("props/chair.glb"))?.scene; if (!m || gone) return; outfit(m); m.position.set(at.x, y, at.z); m.rotation.y = at.chair; const soft = g.soft ? softAt(g.soft, at.x, y, at.z) : null; m.traverse((o) => { o.userData.tint = SUNNED; if (soft) o.userData.soft = soft; }); place.walls.box(at.x, at.z, 0.3, 0.3, at.chair); await g.stage.compile(m); if (gone) return; place.root.add(m); asStatic(m); chair = m; }
+    // a car can still be on its way: he waits for something to sit on
+    for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
+    const c = (him = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6)); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
+    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; if (/^(collar|bell)$/.test((m.material as Material).name)) m.visible = false; if (/coat/.test(m.name) && m instanceof SkinnedMesh) (m.material as any).userData.look.dye = 1; }); c.tint(0.62, 0.5, 0.4); c.update(1 / 60, 0);
+    await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); g.air.shadow.refresh(); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
+  });
+  return {
+    spots: [spot], compass: () => { if (!him) return null; const s = g.rider.subject(), d = Math.hypot(p.x - s.x, p.z - s.z), a = Math.abs(wrap(Math.atan2(p.x - s.x, p.z - s.z) - s.yaw)); return d < 17 && a < 1.9 ? { x: p.x, y: p.y + 0.3, z: p.z } : null; },
+    update(dt) {
+      if (!him) return; const s = g.rider.subject(), cam = g.rig.camera, d = Math.hypot(p.x - s.x, p.z - s.z); if (d > 90) return; t += dt; const c = g.rider.cat;
+      // he watches her go by, all the way. When nobody is near he looks at nothing, which is what cats do
+      const near = d < 34, her = c.out && c.y > p.y - 0.6 && Math.hypot(c.x - p.x, c.z - p.z) < 1.2, tx = her && Math.sin(t * 0.23) > -0.2 ? c.x : s.x, tz = her ? c.z : s.z, ty = c.out ? c.y + 0.3 : s.y + 1.45, rel = wrap(Math.atan2(tx - p.x, tz - p.z) - base), up = Math.atan2(ty - p.y - 0.3, Math.max(0.4, Math.hypot(tx - p.x, tz - p.z)));
+      heed = damp(heed, near && (Math.abs(rel) < 2.1 || her) ? 1 : 0, 3, dt); yaw = damp(yaw, heed * clamp(rel, -1.3, 1.3) + (1 - heed) * 0.5 * Math.sin(t * 0.4), 4.5, dt); pitch = damp(pitch, heed * clamp(up, -0.6, 0.5), 4.5, dt); him.look(yaw, pitch, Math.sin(t * 0.7) * 0.03); him.pupil(1 - Math.min(1, g.air.brightness * 1.1)); him.update(dt, 0);
+      if (met.has(place.name) || g.scene) return; v.copy(p).project(cam); const inside = v.z < 1 && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.95 && d < 15 + 4 * smooth(0, 10, s.speed); seen = inside ? seen + dt : 0; if (seen > 0.35) { met.add(place.name); const line = LINES[Math.min(met.size, LINES.length) - 1]; if (line) g.hud.say(place.name === "colosseo" ? LINES[4] : line); }
+    },
+    dispose() { gone = true; him?.root.removeFromParent(); chair?.removeFromParent(); him = chair = null; },
+  };
+};

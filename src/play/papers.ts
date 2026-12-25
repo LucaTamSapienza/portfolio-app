@@ -1,11 +1,13 @@
 // The end of the street. A cloud comes over, it rains, and ninety CVs are in the air. A sheet of paper resists the air with
 // its face and slips through it with its edge: from that alone come the glide, the stall and the tumble. Then it gets wet.
-import { BufferAttribute, BufferGeometry, DataTexture, Euler, LinearFilter, Mesh, Quaternion, RGBAFormat, SRGBColorSpace, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, DataTexture, Euler, LinearFilter, Mesh, Quaternion, RGBAFormat, SRGBColorSpace, Vector3, Vector4 } from "three/webgpu";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { clamp, damp, noise1, rng, smooth } from "../core/math.ts";
 import { arrange, clear, solid, type Look } from "../core/matter.ts";
 import { asMoving } from "../world/sun.ts";
+import { giantOf } from "./giant.ts";
+import { Bolt, Gloom, Spouts } from "./gloom.ts";
 
 /** Half an A4 sheet, in metres, and the squares it bends along. */
 const W = 0.105, H = 0.1485, NX = 3, NY = 5, VX = NX + 1, V = VX * (NY + 1), COUNT = 90;
@@ -60,13 +62,18 @@ class Sheets {
   flush() { this.under.geometry.attributes.position.needsUpdate = true; const a = this.mesh.geometry.attributes; a.position.needsUpdate = a.normal.needsUpdate = true; }
 }
 
+/** What the light meter aims at under the storm. */
+const DARK = 0.118;
 const n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
+/** Where the first two bolts fall, in radians from the way the scooter points: beside the cat's ear, and over the arch at the end. */
+const FIRST = -0.17, SECOND = -0.03;
 export const storm: PlayMaker = (g: Game, place: Place): Play => {
-  const r = rng(11), paper = new Sheets(COUNT), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, cloud = place.plan.zones.cloud as { from: [number, number]; to: [number, number] }, Z = [178.0, 186.0]; let said = false, wet = 0, t = 0, ready = false, rustle = 0, gone = false;
+  const r = rng(11), paper = new Sheets(COUNT), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, Z = [178.0, 186.0]; let said = false, wet = 0, t = 0, ready = false, rustle = 0, gone = false;
   // when the sky closes somebody gets up and turns the light on: window after window, warm, each with its own bulb
-  const L = place.level, d = rng(5), rooms = L ? L.rooms(/^(w_|wF_|win_g)/, 14, 160, 152, 205).filter(() => d() < 0.4).map((id) => { const k = 0.3 + d() * 0.6, w = d(); return { id, at: 0.45 + d() * 0.75, on: false, c: [1.1 * k, (0.68 - w * 0.14) * k, (0.36 - w * 0.15) * k] as const }; }) : [];
+  // `at` is how far along the darkness each of them is
+  const L = place.level, d = rng(5), rooms = L ? [[-24, 84, 24, 215, 0.3], [24, 160, 152, 205, 0.42]].flatMap(([x0, z0, x1, z1, share]) => L.rooms(/^(w_|wF_|win_g|win_stair)/, x0, z0, x1, z1).filter(() => d() < share)).map((id) => { const k = 0.35 + d() * 0.7, w = d(); return { id, at: 0.4 + d() * 0.6, on: false, c: [1.1 * k, (0.68 - w * 0.14) * k, (0.36 - w * 0.15) * k] as const }; }) : [];
   L?.rooms(/^shop_(open|half)/, -999, -999, 999, 999).forEach((id) => { const k = 0.55 + d() * 0.4; L.glow(id, 1.05 * k, 0.8 * k, 0.52 * k); });
-  let gloom = 0, bolt = 1e3, next = 4;
+  const dusk = new Gloom(g, place), fire = new Bolt(), spouts = new Spouts(place), cat = giantOf(place); let gloom = 0, bolt = 1e3, next = 0, struck = 0, far = 1; place.root.add(fire.mesh, spouts.mesh);
   mesh.visible = paper.under.visible = false; place.root.add(mesh, paper.under); asMoving(mesh);
   void Promise.all(["papers", "papers_orm"].map((f) => g.assets.ktx2.loadAsync(`${g.assets.base}mural/${f}.ktx2`))).then(([map, orm]) => { if (gone) return; map.colorSpace = SRGBColorSpace; map.anisotropy = g.stage.tier.aniso; Object.assign(paper.look, { map, orm }); ready = true; }).catch((e) => console.warn("papers:", e));
   const S: Sheet[] = Array.from({ length: COUNT }, (_, i) => ({ at: new Vector3(rain.from + 4 + r() * 54, r() < 0.45 ? 0 : 0.6 + r() * 5, 178.4 + r() * 7.2), v: new Vector3(), q: new Quaternion().setFromEuler(new Euler(-Math.PI / 2 + (r() - 0.5), r() - 0.5, r() * 6.28)), w: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), k: r(), page: i % 2, down: 0, soak: 0, bend: [0, 0, 0], worn: 0.0005, corner: Math.floor(r() * 4), lift: 0, face: -1 }));
@@ -98,18 +105,40 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
     if (s.at.y < floor + 0.02 + (1 - Math.abs(n.y)) * 0.1 && s.v.y < 0) { if (Math.abs(n.y) > 0.72) { s.down = 1e-3; s.at.y = floor; s.w.set(0, 0, 0); s.v.multiplyScalar(0.45); } else { s.at.y = floor + 0.02 + (1 - Math.abs(n.y)) * 0.1; s.v.y *= -0.1; s.v.x *= 0.9; s.v.z *= 0.9; const e = Math.sign(n.y || 1); s.w.x -= n.z * e * 14 * h; s.w.z += n.x * e * 14 * h; } }
   };
 
+  /** The last one is dry, and has somewhere to go: it flies into the tunnel ahead of the scooter, towards the light, on the side the eye leaves free. */
+  let last = -1; const way = new Vector3(), tilt = new Euler();
+  const lead = (s: Sheet, h: number) => {
+    const b = g.rider.bike, R = place.route, on = Math.min(R.length - 0.5, R.project(b.x, b.z).s + 5.2 + 1.6 * noise1(last * 0.5) + smooth(0, 5, last) * 2.4), a = R.at(on), y = place.ground.height(a.x, a.z), sway = Math.sin(last * 1.7) * 0.55 + (noise1(last * 0.9 + 3) - 0.5) * 0.7, k = 1 - Math.exp(-h * (0.8 + 4 * smooth(0, 2, last)));
+    way.set(a.x + Math.cos(a.yaw) * (sway - 1), y + 1.55 + 0.35 * Math.sin(last * 2.3) + 0.25 * noise1(last), a.z - Math.sin(a.yaw) * (sway - 1)); s.at.lerp(way, k); s.v.set(0, 0, 0); s.down = 0; s.soak = 0; s.lift = 0; s.worn = 0.0005;
+    // swinging like a falling leaf, but forward: face up on one side, face down on the other
+    tilt.set(-Math.PI / 2 + 0.75 + 0.5 * Math.sin(last * 3.1), a.yaw + Math.PI + 0.5 * Math.sin(last * 1.7 + 0.6), 0.6 * Math.cos(last * 1.7), "YXZ"); s.q.slerp(spin.setFromEuler(tilt), 1 - Math.exp(-h * 7)); s.bend[0] = 0.22 * Math.sin(last * 3.1); s.bend[1] = 0.3 * Math.cos(last * 2.6); s.bend[2] = 0.15 * Math.sin(last * 1.9);
+  };
+
   return {
-    spots: [], dispose() { gone = true; g.rain = 0; g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
+    spots: [], dispose() { gone = true; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.mood = null; dusk.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
-      t += dt; const b = g.rider.bike, along = clamp(b.x - cloud.from[0] + (b.z - cloud.from[1]), 0, 63) / 63, here = b.z > 130 ? along : 0;
-      g.air.cloud = damp(g.air.cloud, smooth(0.05, 0.62, here), 1.4, dt); g.rain = damp(g.rain, smooth(0.45, 1, here), 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * smooth(0.02, 0.5, here) * (1 - 0.4 * g.rain);
-      gloom = Math.max(gloom, here); for (const r of rooms) if (!r.on && gloom > r.at * 0.8) { r.on = true; L!.glow(r.id, ...r.c); }
-      // far off, a bolt: two strokes, the second one longer, and the street is white for a blink
-      if (g.rain > 0.55) { next -= dt; if (next < 0) { next = 11 + d() * 9; bolt = 0; g.sound.thunder(0.5 + d() * 1.3); } } bolt += dt; g.air.flash = g.rain * (Math.exp(-bolt * 26) + (bolt > 0.13 ? 0.75 * Math.exp(-(bolt - 0.13) * 9) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0));
-      if (!said && here > 0.75) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); }
+      // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
+      t += dt; const b = g.rider.bike, s = b.z < 60 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(64, 106, s), here = smooth(146, 206, s), K = g.air.cloud;
+      g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
+      gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
+      // a photographer would not open the lens to turn this into day
+      g.air.mood = K > 0.01 ? { key: 0.165 + (DARK - 0.165) * K, film: [1.26 + 0.06 * K, 1.14 - 0.1 * K] } : null;
+      // the first bolt falls while there is still some sky over the cat: that is what wakes her. The second one waits for the end of the other
+      // street, where the sky is wide. Two strokes each, the second one longer
+      next -= dt; const due = struck === 0 ? K > 0.68 : struck === 1 ? b.x > 30 && Math.sin(b.yaw) > 0.9 : next < 0;
+      if (due && dark > 0) {
+        next = 7 + d() * 8; bolt = 0; struck++; far = 0.7 + d() * 1.4; const e = b.yaw + (struck === 1 ? FIRST : struck === 2 ? SECOND : (d() - 0.5) * 0.16), D = 330;
+        fire.strike(b.x + Math.sin(e) * D, b.z + Math.cos(e) * D, 210, 6, Math.sin(e), Math.cos(e)); g.sound.thunder(far, 1.15 - far * 0.25);
+      }
+      bolt += dt; const blaze = Math.exp(-bolt * 22) + (bolt > 0.12 ? 0.85 * Math.exp(-(bolt - 0.12) * 8) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0); g.air.flash = K * blaze; fire.set(blaze); spouts.update(dt, g.rain, g.rig.camera.position.x, g.rig.camera.position.z, blaze); cat?.update(dt, struck ? 1 : 0);
+      // what the drops are seen against: the grey air, the nearest lamp, the headlight, a bolt
+      const R = g.rainfall, L_ = g.air.beam, lamp = R.lamp.value as Vector4; dusk.nearest(b.x + Math.sin(b.yaw) * 4, b.z + Math.cos(b.yaw) * 4, lamp); (R.roof.value as Vector4).set(1, 0, 0, rain.to); R.floor.value = place.ground.height(b.x, b.z); R.air.value.setRGB(0.5 + 2.4 * blaze, 0.56 + 2.8 * blaze, 0.64 + 3.4 * blaze); (R.head.value as Vector3).copy(L_.position); const to = R.ahead.value as Vector4; n.copy(L_.target.position).sub(L_.position).normalize(); to.set(n.x, n.y, n.z, L_.intensity > 0 ? 1.6 : 0);
+      if (!said && here > 0.6) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); }
       const near = ready && Math.abs(b.x - 75) < 110 && b.z > 120; mesh.visible = paper.under.visible = near; if (!near) return;
       const gust = 1.5 + noise1(t * 0.45) * 2.6 + smooth(0.72, 0.95, noise1(t * 0.8 + 7)) * 2.2, steps = Math.max(1, Math.ceil(dt * 90)), h = dt / steps, eye = g.rig.camera.position; let thrown = 0;
+      if (last < 0 && b.x > rain.to - 26 && b.speed > 2) last = 0; if (last >= 0) last += dt;
       S.forEach((s, i) => {
+        if (i === 0 && last >= 0) { lead(s, dt); n.set(0, 0, 1).applyQuaternion(s.q); paper.turn(i, s, n.x * (eye.x - s.at.x) + n.y * (eye.y - s.at.y) + n.z * (eye.z - s.at.z) < 0); paper.write(i, s, place.ground.height(s.at.x, s.at.z) + 0.02); return; }
         const y = place.ground.height(s.at.x, s.at.z), floor = y + 0.012 + (i % 11) * 0.0007, was = s.down; for (let k = 0; k < steps; k++) fly(s, h, gust, floor); if (was > 0 && s.down === 0) thrown++;
         if (s.at.z < Z[0] || s.at.z > Z[1]) { s.v.z *= -0.3; s.at.z = clamp(s.at.z, Z[0], Z[1]); }
         // whoever is left behind comes back from above, dry, further on: the street never runs out of them

@@ -1,30 +1,34 @@
 // How a place gets its looks: the finished level when it is on disk, grey boxes for whatever is still missing.
-import { Vector3 } from "three/webgpu";
+import { Vector3, type Camera, type Mesh } from "three/webgpu";
 import { Starlings } from "../fx/starlings.ts";
 import type { Game } from "../game.ts";
 import { raise } from "../play/goddess.ts";
 import { hang } from "../play/mural.ts";
 import { furniture } from "./furniture.ts";
 import { greybox } from "./greybox.ts";
+import { HOURS } from "./hours.ts";
 import { kerbside } from "./kerbside.ts";
-import { loadLevel } from "./level.ts";
+import { loadLevel, type Behind } from "./level.ts";
 import { monument } from "./monument.ts";
 import type { Place } from "./place.ts";
 import { stains } from "./stains.ts";
+import { Sweep } from "./sweep.ts";
+import { Thrift } from "./thrift.ts";
 import { loadTrees } from "./trees.ts";
 
 export async function dress(g: Game, p: Place) {
   const skip = new Set(["home"]), grey = new URLSearchParams(location.search).has("grey"), tier = g.stage.tier;
   const finished = !grey && (await g.assets.has(`levels/${p.name}/level.json`)), woods = grey ? null : await loadTrees(g.assets, { light: tier.lod === 1, soft: tier.temporal });
   if (finished) {
-    const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods }); l.covers.forEach((c) => skip.add(c)); p.level = l; p.root.add(l.root); for (const [x, z, r] of l.info.anchors.piers ?? []) p.walls.add([x, z, x, z, r]); await hang(g, p);
+    const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods, shade: HOURS[p.name].shade }); l.covers.forEach((c) => skip.add(c)); p.level = l; l.behind = p.plan.zones.behind as Behind[] | undefined; p.root.add(l.root); if (tier.lod === 1) { const s = new Sweep(l.root.children as Mesh[], l.root), f = (c: Camera) => s.update(c); g.stage.before.add(f); p.leave.push(() => { g.stage.before.delete(f); s.dispose(); }); } if (!g.started) g.stage.ahead(l.root); for (const [x, z, r] of l.info.anchors.piers ?? []) p.walls.add([x, z, x, z, r]); await hang(g, p);
   }
   if (!grey && p.plan.colosseum && (await monument(g, p))) skip.add("colosseum");
   if (!grey) {
-    const all = await Promise.all([kerbside(p, g.assets), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
+    const all = await Promise.all([kerbside(p, g.assets, { light: tier.lod === 1 }), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
     for (const k of all) if (k) { k.kinds.forEach((n) => skip.add(n)); p.root.add(k.root); p.watch.push((x, z) => k.update(x, z)); }
   }
-  if (woods) { p.wind = woods.wind; const grove = woods.place(p.plan.props, p.ground, p.level?.probes ?? null, { beyond: p.level?.farPines, night: p.level?.info.night }); (grove.userData.kinds as Set<string>).forEach((n) => skip.add(n)); p.root.add(grove); p.watch.push((x, z) => woods.update(x, z, grove)); }
+  if (woods) { p.wind = woods.wind; const grove = woods.place(p.plan.props, p.ground, p.level?.probes ?? null, { beyond: p.level?.farPines, night: p.level?.info.night }); (grove.userData.kinds as Set<string>).forEach((n) => skip.add(n)); p.root.add(grove); p.leave.push(() => woods.leave(grove)); p.watch.push((x, z) => woods.update(x, z, grove)); }
+  if (tier.lod === 1) { const t = new Thrift(p.root); p.watch.push((x, z) => t.update(x, z)); }
   if (!grey) await raise(g, p);
   if (finished && p.name === "martes") p.root.add(new Starlings(new Vector3(92, 70, 520), Math.round(6400 * tier.crowd ** 0.5)).mesh);
   p.root.add(greybox(p.plan, p.ground, skip, g.contact.node));

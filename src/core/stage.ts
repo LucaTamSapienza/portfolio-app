@@ -2,9 +2,11 @@
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
+import { crew } from "./crew.ts";
 import { film } from "./film.ts";
 import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
+import { twins } from "./twins.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
 const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
@@ -14,8 +16,10 @@ type N = any;
 const GLOW = 512;
 /** Looks taken on the way to the sun, and metres after which two thirds of that light has gathered: there is little air in front of what is near. */
 const RAYS = 26, GATHER = 60;
-/** Halo sizes, as copies of that picture, and how much each one counts. */
-const HALOS = [[0, 0.42], [2, 0.51], [3, 0.6], [5, 0.69], [6, 0.78]] as const;
+/** Small halos, as copies of that picture, and how much each one counts. */
+const HALOS = [[0, 0.42], [2, 0.51]] as const;
+/** The wide ones: how wide, for a picture of width 1, and how much they count. The copies are too coarse for these: a lamp would have its glow a hand away from itself. */
+const VEILS = [[0.011, 0.6], [0.04, 0.69], [0.082, 0.78]] as const, LOOKS = 72, OUT = 0.21;
 
 /** A small picture drawn large without showing its squares: four taps that weigh like sixteen (cubic B-spline). */
 function smoothly(t: N, at: N, size: N, level: number): N {
@@ -40,7 +44,7 @@ export class Stage {
   readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
   /** Towards the sun, and how thick the air it shines through is. */
   readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
-  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
+  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private veil: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
   /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
   onThrift: ((level: number) => void) | null = null;
   constructor(readonly canvas: HTMLCanvasElement) {}
@@ -51,8 +55,8 @@ export class Stage {
     const forceWebGL = new URLSearchParams(location.search).has("webgl");
     this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap; this.renderer.toneMapping = NoToneMapping; this.renderer.info.autoReset = false;
-    await this.renderer.init();
-    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.build(); this.resize();
+    await this.renderer.init(); twins(this.renderer.backend); crew.join((this.renderer.backend as N).device);
+    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.governor.room = this.tier.room; this.build(); this.resize();
   }
 
   private build() {
@@ -62,6 +66,15 @@ export class Stage {
     if (t.bloom) {
       const bright = Fn(() => { const step = float(0.25).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = clamp(beauty.sample(uv().add(vec2(i - 1.5, j - 1.5).mul(step))).rgb, 0, 60).toVar(); sum = sum.add(c.mul(smoothstep(1, 1.12, luminance(c)))); } return vec4(sum.div(16), 1); });
       this.glow = rtt(bright(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+    }
+    if (t.bloom) {
+      // a spiral of looks around every point, wider and wider: near ones at the sharp copies, far ones at the soft ones
+      const round = Fn(() => {
+        const wide = float(this.sheetSize.x), flat = vec2(1, wide.div(this.sheetSize.y)), taps: [number, number, number][] = []; let all = 0, sum: N = vec3(0);
+        for (let i = 0; i < LOOKS; i++) { const r = OUT * ((i + 0.5) / LOOKS) ** 1.45, dr = OUT * (((i + 1) / LOOKS) ** 1.45 - (i / LOOKS) ** 1.45), k = VEILS.reduce((a, [s, c]) => a + (c / (2 * Math.PI * s * s)) * Math.exp((-r * r) / (2 * s * s)), 0) * 2 * Math.PI * r * dr; all += k; taps.push([r, k, Math.max(0, Math.log2(Math.sqrt(2 * Math.PI * r * dr) * GLOW) + 0.2)]); }
+        const total = VEILS.reduce((a, [, c]) => a + c, 0); taps.forEach(([r, k, level], i) => { const a = i * 2.39996; sum = sum.add(this.glow.sample(uv().add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(flat))).level(float(level)).rgb.mul((k * total) / all)); }); return vec4(sum, 1);
+      });
+      this.veil = rtt(round(), GLOW / 2, GLOW / 2, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     }
     // light that comes through the arches and the pines: what glows, smeared away from the sun. Drawn small, because it is soft, and smoothed when it is used
     if (t.bloom) {
@@ -77,7 +90,7 @@ export class Stage {
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
-      if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
+      if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); halo = halo.add(smoothly(this.veil, uv(), sheet.div(2), 0)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       if (t.bloom) {
         const beams = smoothly(this.beams, uv(), sheet, 0).mul(L.exposure).toVar(); if (!t.temporal) beams.mulAssign(0.55);
         // four looks at how far things are, between one pixel of the scene and the next: edges stay clean and do not shiver
@@ -113,6 +126,12 @@ export class Stage {
   }
   /** Milliseconds the graphics card needs for a frame, asked before anybody is looking. */
   async measure(frame: () => void, n = 4) { const q = (this.renderer.backend as any).device?.queue; if (!q) return 0; frame(); await q.onSubmittedWorkDone(); const t = performance.now(); for (let i = 0; i < n; i++) frame(); await q.onSubmittedWorkDone(); return (performance.now() - t) / n; }
+  /** Shaders of something that has just arrived, asked for while the rest is still on the way: the graphics card works, the visitor waits less. */
+  ahead(o: Object3D) { this.asked.push(this.compile(o, undefined, true).catch(() => {})); }
+  /** The same for the passes that need nothing but themselves. */
+  aheadOfAll() { this.asked.push(this.rehearse(() => this.render()).catch(() => {})); }
+  async caughtUp() { while (this.asked.length) await Promise.all(this.asked.splice(0)); }
+  private asked: Promise<void>[] = [];
   private async gather(o: Object3D, progress?: (k: number) => void) {
     const r = this.renderer, p = this.scenePass, t = r.getRenderTarget(), m = r.getMRT(), hidden: Object3D[] = [], c = this.camera.clone() as PerspectiveCamera;
     c.layers.enableAll(); c.updateMatrixWorld(); p._setupRenderTarget(r); r.getDrawingBufferSize(this.size); p.setSize(this.size.x, this.size.y); r.setRenderTarget(p.renderTarget); r.setMRT(p._mrt);
@@ -126,13 +145,20 @@ export class Stage {
     const out = t.temporal ? dpr : Math.min(dpr, t.scale * this.factor * Math.max(1, dpr * 0.8));
     this.renderer.setPixelRatio(out); this.renderer.setSize(w, h, false);
     this.scenePass.setResolutionScale(t.temporal ? Math.min(1, (t.scale * this.factor) / dpr) : 1);
-    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const g of [this.glow, this.beams]) { g.width = a; g.height = b; g.setSize(a, b); } this.sheetSize.value.set(a, b); }
+    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const [g, k] of [[this.glow, 1], [this.veil, 2], [this.beams, 1]]) { g.width = a / k; g.height = b / k; g.setSize(a / k, b / k); } this.sheetSize.value.set(a, b); }
   }
   /** Feed with the time a frame took: sharpness follows, then the extras. The shaders never change under somebody's wheels. */
   govern(ms: number, dt: number) {
+    this.ask();
     const s = this.governor.sample(ms, dt); if (Math.abs(this.governor.factor - this.factor) > 0.01) this.sharpness(this.governor.factor);
     if (s) this.onThrift?.(s);
   }
+  /** Now and then, how long a frame really keeps the machine busy. */
+  private ask() {
+    const q = (this.renderer.backend as any).device?.queue, g = this.governor; if (!q || g.room <= 1 || this.asking || ++this.turn % 24) return;
+    this.asking = true; const t = performance.now(); queueMicrotask(() => void q.onSubmittedWorkDone().then(() => { const c = performance.now() - t; g.cost = g.cost ? g.cost + (c - g.cost) * 0.25 : c; this.asking = false; }, () => {}));
+  }
+  private asking = false; private turn = 0;
   /** Moves the clock of the shaders by hand. */
   beat(dt: number) { const f = (this.renderer as any)._nodes.nodeFrame; f.frameId++; f.deltaTime = dt; f.time = this.shown = (this.shown ?? f.time) + dt; } private shown: number | null = null;
   sharpness(k: number) { this.factor = this.governor.factor = k; this.resize(); }
@@ -141,11 +167,14 @@ export class Stage {
     const r = this.look.rays.value as Vector4, c = this.camera, p = this.spot; r.z = 0; if (this.shafts <= 0) return; c.updateMatrixWorld(); const front = p.set(0, 0, -1).transformDirection(c.matrixWorld).dot(this.sunward); if (front < 0.2) return;
     p.copy(this.sunward).multiplyScalar(1000).add(c.position).project(c); const out = Math.max(Math.abs(p.x), Math.abs(p.y)); r.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, this.shafts * Math.min(1, Math.max(0, (1.7 - out) / 0.7)), this.blaze);
   }
-  render() { this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
+  /** Whoever has to know where the camera is before the picture is drawn. */
+  readonly before = new Set<(c: PerspectiveCamera) => void>();
+  render() { this.before.forEach((f) => f(this.camera)); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */
+const calm = globalThis.requestAnimationFrame; let hurrying = 0;
 async function hurried<T>(job: () => Promise<T>): Promise<T> {
-  const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = (f) => { const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
-  try { return await job(); } finally { globalThis.requestAnimationFrame = raf; }
+  if (!hurrying++) globalThis.requestAnimationFrame = (f) => { if (f.length) return calm.call(globalThis, f); /* three's own clock keeps its pace: running free it would eat every other task */ const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
+  try { return await job(); } finally { if (!--hurrying) globalThis.requestAnimationFrame = calm; }
 }
