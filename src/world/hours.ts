@@ -1,6 +1,7 @@
 // The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
-import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, Vector3, type Scene, type Texture } from "three/webgpu";
+import { Color, DirectionalLight, Group, HemisphereLight, PointLight, Vector3, type Scene, type Texture } from "three/webgpu";
 import { Fn, If, asin, atan, cameraPosition, exp, float, fog, mix, mx_fractal_noise_float, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, time, uniform, vec2, vec3 } from "three/tsl";
+import { pixel } from "../core/family.ts";
 import { damp, lerp } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
 import { Beam } from "./beam.ts";
@@ -65,7 +66,7 @@ export class Air {
   private readonly seen = new Vector3(0, 1, 0);
   readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), basin: uniform(0), inside: uniform(0), cloud: uniform(0), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1), disc: uniform(new Color(0, 0, 0)) };
   /** The photographed sky of the place, when it has one. */
-  private photo = texture(new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)) as any;
+  private photo = texture(pixel(0, 0, 0)) as any; // smooth from the start: three writes the shader for the filter it finds
   /** 0 clear, 1 a lid of cloud over everything. */
   cloud = 0;
   /** A bolt somewhere behind the roofs, 0 to 1. */
