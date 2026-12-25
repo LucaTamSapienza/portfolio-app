@@ -29,6 +29,8 @@ export class StreetKit {
   readonly wet = uniform(0);
   /** Rain that is falling now, 0 to 1. */
   readonly rain = uniform(0);
+  /** Points at the sun of the place. */
+  readonly sun = uniform(new Vector3(0, 1, 0));
   /** The street upside down, given by the engine where the ground is flat and the machine can afford it. */
   mirror: Mirror | null = null;
   /** How much sky is left on the ground under whoever stands on it. */
@@ -60,7 +62,7 @@ export class StreetKit {
   private pair(set: string) { const s = SETS[set]; return { c: this.ready.get(set + "_c"), n: this.ready.get(set + "_n"), size: s.size, rough: new Vector3(...(s.rough as [number, number, number])) }; }
   private graph(name: "wall" | "ground" | "veil" | "leaf") {
     let g = this.graphs.get(name);
-    if (!g) this.graphs.set(name, (g = name === "wall" ? wallGraph({ macro: this.macro, wet: this.wet, contact: this.contact, under: this.tile("plaster_old") }) : name === "ground" ? groundGraph(this) : name === "veil" ? veilGraph(this.macro, this.ready.get("decals_c")!, this.ready.get("decals_n")!, this.wet) : leafGraph(this.ready.get("leaves")!)));
+    if (!g) this.graphs.set(name, (g = name === "wall" ? wallGraph({ macro: this.macro, wet: this.wet, contact: this.contact, under: this.tile("plaster_old"), sun: this.sun }) : name === "ground" ? groundGraph(this) : name === "veil" ? veilGraph(this.macro, this.ready.get("decals_c")!, this.ready.get("decals_n")!, this.wet) : leafGraph(this.ready.get("leaves")!)));
     return g;
   }
 

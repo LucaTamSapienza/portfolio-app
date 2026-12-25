@@ -4,6 +4,7 @@ import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, N
 import * as TSL from "three/tsl";
 import { crew } from "./crew.ts";
 import { film } from "./film.ts";
+import { setGrain } from "./grain.ts";
 import { motion, taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { twins } from "./twins.ts";
@@ -181,7 +182,7 @@ export class Stage {
   private fell = true;
   /** Whoever has to know where the camera is before the picture is drawn. */
   readonly before = new Set<(c: PerspectiveCamera) => void>();
-  render() { this.before.forEach((f) => f(this.camera)); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
+  render() { this.before.forEach((f) => f(this.camera)); const [, lines, k] = this.resolution; setGrain(this.camera.fov, lines * k); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */

@@ -5,6 +5,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
+import { bars, slim } from "./street/thin.ts";
 import { STATIC } from "./sun.ts";
 
 const { float, normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step, fract, sin, dot, vec3, normalize, length, fwidth, max, smoothstep } = TSL as any;
@@ -143,7 +144,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   }
   const small: Mesh[] = [];
   for (const [key, list] of cells) {
-    let nv = 0, ni = 0; for (const { src, ids } of list) { nv += src.geometry.attributes.position.count * ids.length; ni += src.geometry.index!.count * ids.length; }
+    const far = key.startsWith("far"); let nv = 0, ni = 0; for (const { src, ids } of list) { nv += src.geometry.attributes.position.count * ids.length; ni += src.geometry.index!.count * ids.length; }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uvs = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), msk = new Uint8Array(nv * 4), at = new Float32Array(nv * 2), idx = new Uint32Array(ni); let v = 0, k = 0;
     for (const { src, ids } of list) {
       const a = src.geometry.attributes, n = a.position.count, I = src.geometry.index!.array, m = src.matrixWorld.elements, P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2), C = new Uint8Array(n * 4), K = new Uint8Array(n * 4);
@@ -151,16 +152,17 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         P.set([a.position.getX(i) * m[0] + m[12], a.position.getY(i) * m[5] + m[13], a.position.getZ(i) * m[10] + m[14]], i * 3); N.set([a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)], i * 3); T.set([a.uv.getX(i), a.uv.getY(i)], i * 2);
         for (const [to, from] of [[C, a.color], [K, a._mask]] as const) to.set([from.getX(i) * 255, from.getY(i) * 255, from.getZ(i) * 255, from.getW(i) * 255].map(Math.round), i * 4);
       }
+      const thin = far ? null : bars(P, N, I);
       for (const id of ids) {
         const o = id * W, x = floats[o], y = floats[o + 1], z = floats[o + 2], c = Math.cos(floats[o + 3]), s = Math.sin(floats[o + 3]), sx = floats[o + 4], sy = floats[o + 5], sz = floats[o + 6];
         for (let i = 0; i < n; i++) {
           const px = P[i * 3] * sx, pz = P[i * 3 + 2] * sz, w = v + i; pos[w * 3] = x + px * c + pz * s; pos[w * 3 + 1] = y + P[i * 3 + 1] * sy; pos[w * 3 + 2] = z - px * s + pz * c;
-          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; at[w * 2 + 1] = -1;
+          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; const kind = thin ? thin[i * 3 + 2] : 0, tx = kind ? thin![i * 3] * sx : 0, tz = kind ? thin![i * 3 + 1] * sz : 0; at[w * 2 + 1] = kind ? slim(tx * c + tz * s, tz * c - tx * s, kind) : -1;
         }
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
     }
-    const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o);
+    const o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o);
   }
   P.forEach((m) => m.geometry.dispose());
   return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld, which = float(0)) {

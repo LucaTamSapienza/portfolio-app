@@ -2,16 +2,18 @@
 import { DoubleSide, Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { FLAT, GREY, knob, slot } from "../../core/family.ts";
+import { grain } from "../../core/grain.ts";
 import { StreetMaterial, isPiece, open, settle, soft, spot, texel } from "./light.ts";
 import { mineral } from "./mineral.ts";
 import { bump, dice, lay, pixels, type Macro, type Tile } from "./surface.ts";
+import { rounded, upright } from "./thin.ts";
 
-const { Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, float, floor, fract, int, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, positionWorld, property, sin, smoothstep, step, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, abs, attribute, cameraPosition, clamp, cos, distance, dot, float, floor, fract, int, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, positionLocal, positionWorld, property, sin, smoothstep, step, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** Which part of the shader a wall uses. */
 export const MINERAL = 0, ROOF = 1, PROP = 2, PANE = 3, FAR = 4;
 
-export interface WallKit { macro: Macro; wet: N; contact: N | null; under: Tile }
+export interface WallKit { macro: Macro; wet: N; contact: N | null; under: Tile; /** Points at the sun. */ sun: N }
 /** The textures of the material that is being drawn. */
 export const tileOf = (k: "a" | "b"): Tile => ({ c: slot((l) => l[k]?.c, GREY), n: slot((l) => l[k]?.n, FLAT), size: knob(1, (l) => l[k]?.size), rough: knob(new Vector3(1, 0, 0), (l) => l[k]?.rough) });
 
@@ -35,7 +37,9 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       const d = lay(base, p.add(w.xy.mul(0.37)).add(w.z.mul(0.21)), null), at = w.xz.add(w.y.mul(vec2(0.7, 0.4))).toVar(), a = macro(at.mul(0.35)), own = vec3(1).toVar(); If(isPiece, () => { own.assign(texel(int(6))); });
       const fade = macro(at.mul(0.12)), ground = paint.mul(mix(vec3(1), own, mask.z)).mul(fade.r.sub(0.5).mul(0.35).add(1)), dirt = smoothstep(0.35, 1.05, a.r.mul(0.6).add(mask.w.mul(0.5)).add(a.g.mul(0.2))), fine = macro(p.mul(1.1).add(w.y.mul(0.13)));
       const chip = smoothstep(0.78, 0.84, fine.b.mul(0.5).add(a.r.mul(0.42))).mul(smoothstep(0.2, 0.45, mask.w)).mul(mask.z).mul(smoothstep(0.9, 0.8, mask.x)), bare = mix(vec3(0.11, 0.06, 0.036), vec3(0.3, 0.27, 0.22), cut);
-      col.assign(mix(mix(ground.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), ground.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip)); rough.assign(clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1)); metal.assign(mask.y.mul(dirt.mul(0.6).oneMinus())); normal.assign(bump(d.n, p, cut.mul(0.35).add(0.35)));
+      col.assign(mix(mix(ground.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), ground.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip)); rough.assign(clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1)); metal.assign(mask.y.mul(dirt.mul(0.6).oneMinus())); normal.assign(bump(d.n, p, cut.mul(0.35).add(0.35))); rounded(normal, kit.sun);
+      // the slats of a shutter against a low sun are twenty mirrors two pixels tall: from afar what is so finely cut only shines a little, everywhere
+      rough.assign(mix(rough, max(rough, 0.92), smoothstep(0.008, 0.028, distance(cameraPosition, w).mul(grain))));
     }).ElseIf(kind.lessThan(PANE + 0.5), () => {
       // a dark room behind a pane that is never quite flat, a curtain in some of them
       const seed = fract(sin(spot.x.mul(12.9898)).mul(43758.5453)).toVar(), a = macro(p.mul(0.23).add(seed)).toVar(), fold = sin(p.x.mul(58).add(seed.mul(20)).add(a.r.mul(6))).mul(0.5).add(0.5), curtain = smoothstep(0.42, 0.44, seed).mul(smoothstep(0.02, 0.05, p.x.sub(seed.sub(0.6).mul(0.7)).abs())).toVar(), room = mix(vec3(0.022, 0.02, 0.018), vec3(0.06, 0.055, 0.048), a.g), down = fract(seed.mul(7.3)).mul(1.3).add(0.5), slat = fract(p.y.div(0.055)), veil = step(seed, 0.24).mul(smoothstep(-0.01, 0.01, p.y.sub(down)));
@@ -76,6 +80,6 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
     glow.assign(mix(mix(vec3(1, 0.46, 0.15), vec3(1, 0.32, 0.06), deep), mix(vec3(1, 0.7, 0.4), vec3(1, 0.55, 0.2), deep), rnd(5)).mul(hole.sub(blind).clamp(0, 1)).mul(step(mix(float(0.66), float(0.86), deep), rnd(7))).mul(rnd(9).mul(mix(float(0.45), float(0.09), deep)).add(mix(float(0.12), float(0.02), deep))).mul(on));
   };
 
-  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: metal, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact };
+  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: metal, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact, positionNode: upright, castShadowPositionNode: positionLocal };
   return () => { const m = new StreetMaterial(); Object.assign(m, nodes, { shadowSide: DoubleSide, vertexColors: false }); return m; };
 }
