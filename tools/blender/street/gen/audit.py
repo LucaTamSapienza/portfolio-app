@@ -59,6 +59,34 @@ def wires(S):
             if not pole and not hook: out.append(f"wire: the end at {name(e)} is tied to nothing")
             if hook and min(w.exterior.distance(Point(e[0], e[2])) for w in walls) > .35: out.append(f"wire: the hook at {name(e)} is not on a wall")
     return out
+SOIL = ("land", "grass", "dirt", "sampietrini", "asphalt", "sidewalk", "paving", "cement")
+def seams(S, far=1.0, flush=.006):
+    """Where a sheet of ground ends another must go on: as high as its edge, or under it (or over it) by a hand. Otherwise, on a slope,
+    the sky shows through the floor. Returns the places where it does."""
+    import shapely
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    P, F, own, n = [], [], [], 0
+    for (chunk, mat), parts in S.bag.items.items():
+        if mat not in SOIL or chunk == "far" or (mat == "cement" and chunk != "under"): continue
+        for q in parts: P.append(q[0]); F.append(q[2] + n); own += [n] * len(q[2]); n += len(q[0])
+    P, F, own = np.concatenate(P), np.concatenate(F), np.array(own); _, key = np.unique(np.round(P / .002).astype(int), axis=0, return_inverse=True); key = key.reshape(-1); K = key[F]; E = np.concatenate([K[:, [0, 1]], K[:, [1, 2]], K[:, [2, 0]]]); O = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); T = np.tile(np.arange(len(F)), 3); C = P[F].mean(1)[T]
+    _, inv, cnt = np.unique(np.sort(E, 1), axis=0, return_inverse=True, return_counts=True); lone = (cnt[inv.reshape(-1)] == 1) & (E[:, 0] != E[:, 1]); A, B, C, T = P[O[lone, 0]], P[O[lone, 1]], C[lone], T[lone]; d = (B - A)[:, [0, 2]]; l = np.linalg.norm(d, axis=1); ok = l > .02; A, B, C, T, d, l = A[ok], B[ok], C[ok], T[ok], d[ok], l[ok]
+    nrm = np.stack([d[:, 1], -d[:, 0]], 1) / l[:, None]; nrm *= np.where(((C - A)[:, [0, 2]] * nrm).sum(1) > 0, -1, 1)[:, None]      # out of the sheet
+    M = (A + B) / 2; x0, z0, x1, z1 = S.plan.d["bounds"]; c = S.plan.d["colosseum"]; keep = (M[:, 0] > x0 + 1) & (M[:, 0] < x1 - 1) & (M[:, 2] > z0 + 1) & (M[:, 2] < z1 - 1) & (np.hypot(M[:, 0] / (c["a"] + 6.6), M[:, 2] / (c["b"] + 6.6)) > 1)
+    no = unary_union([Polygon(b["poly"]).buffer(.6) for b in S.plan.d["buildings"]] + [S.plan.holes.buffer(1.5)]); shapely.prepare(no); keep &= ~shapely.contains_xy(no, M[:, 0], M[:, 2]); keep &= np.abs(M[:, 1] - S.plan.y(M[:, 0], M[:, 2])) < .7      # the hill over a tunnel is somebody else's
+    M, T, nrm = M[keep], T[keep], nrm[keep]
+    tri = P[F][:, :, [0, 2]]; tree = shapely.STRtree(shapely.polygons(tri)); good = np.zeros(len(M), bool)
+    def heights(Q):      # of every sheet at these points: (which point, which triangle, how high)
+        i, t = tree.query(shapely.points(Q), predicate="intersects"); a, b, c = (P[F[t, k]] for k in range(3)); u, v, w = b - a, c - a, Q[i] - a[:, [0, 2]]; D = u[:, 0] * v[:, 2] - u[:, 2] * v[:, 0]; D = np.where(np.abs(D) < 1e-9, 1e-9, D); f, g = (w[:, 0] * v[:, 2] - w[:, 1] * v[:, 0]) / D, (u[:, 0] * w[:, 1] - u[:, 2] * w[:, 0]) / D; return i, t, a[:, 1] + f * u[:, 1] + g * v[:, 1]
+    i, t, h = heights(M[:, [0, 2]] + nrm * .002); good[i[np.abs(h - M[i, 1]) < flush]] = True
+    i, t, h = heights(M[:, [0, 2]] - nrm * .05); good[i[(own[t] != own[T[i]]) & (np.abs(h - M[i, 1]) < far)]] = True
+    return M[~good]
 def check(S):
+    if S.plan.name == "colosseo" and S.only is None:
+        up = np.concatenate([q[0][q[2]] for q in S.bag.items[("under", "cement")]]); mid = np.concatenate([up.mean(1), *(up[:, [i, j]].mean(1) for i, j in ((0, 1), (1, 2), (2, 0)))]); high = mid[mid[:, 1] - S.plan.y(mid[:, 0], mid[:, 2]) > -.02]; print(f"ground: the earth comes up through the paving in {len(high)} places")
+        if len(high): raise SystemExit(str(high[:20].round(2).tolist()))
+        gaps = seams(S); print(f"ground: {len(gaps)} cracks")
+        if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
     bad = faults(S.fronts) + wires(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

@@ -47,9 +47,9 @@ export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
   // what nobody baked takes the open sky as it is, which is grey already: it has no use for the tint that takes the blue off the baked one. And under a storm it would be the brightest thing in the street, so it pays twice
   const alone = spot.x.lessThan(-0.5).select(vec3(dot(shade, LUMA).pow(2)).div(max(shade, 1e-3)), vec3(1));
   // the sheet says how much light falls on the ground here, and from that how far the lamp is: enough to light the wall behind it too
-  const h = texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).r.toVar(), H = haloLamp.x, d2 = h.max(1e-4).div(haloLamp.y.mul(H).max(1e-4)).pow(-2 / 3).sub(H.mul(H)).clamp(0.4, 900), up = positionWorld.y.sub(H), wall = haloLamp.y.mul(0.6).mul(d2.sqrt()).div(d2.add(up.mul(up)).add(0.8).pow(1.5)).mul(w.y.abs().oneMinus()).mul(smoothstep(0, 0.01, h));
+  const sheet = texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).toVar(), h = sheet.r.toVar(), /* a lit wall far away, for whatever stands and faces it */ faced = w.x.mul(sheet.g).add(w.z.mul(sheet.b)).max(0), H = haloLamp.x, d2 = h.max(1e-4).div(haloLamp.y.mul(H).max(1e-4)).pow(-2 / 3).sub(H.mul(H)).clamp(0.4, 900), up = positionWorld.y.sub(H), wall = haloLamp.y.mul(0.6).mul(d2.sqrt()).div(d2.add(up.mul(up)).add(0.8).pow(1.5)).mul(w.y.abs().oneMinus()).mul(smoothstep(0, 0.01, h));
   // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still
-  const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(shade).mul(alone).mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(h.mul(w.y.max(0)).add(wall))).add(spill(gates[0]).add(spill(gates[1])).mul(w.y.max(0).mul(0.6).add(0.4))));
+  const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(shade).mul(alone).mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(h.mul(w.y.max(0)).add(wall).add(faced))).add(spill(gates[0]).add(spill(gates[1])).mul(w.y.max(0).mul(0.6).add(0.4))));
 };
 
 const dim = knob(new Color(1, 1, 1), (l) => light(l)?.dim) as N;

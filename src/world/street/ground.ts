@@ -86,7 +86,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // the scans are of red earth, and a sun at the horizon paints it once more: here it is dust
       col.assign(mix(vec3(col.dot(vec3(0.2126, 0.7152, 0.0722))), col, 0.6).mul(vec3(0.96, 1, 1.04)));
       // between the clods and the blades the glare is lost: a bank seen along its slope would mirror the sky and pass for snow
-      shy.assign(0.92); rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r.mul(0.62)); // earth drinks: puddles here and there, never a lake
+      shy.assign(0.92); rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r.mul(0.62)); gloss.mulAssign(wild.oneMinus()); // earth drinks: puddles here and there, never a lake. And a lawn is a million blades: soaked as it is, no film of water lies on it
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
       // the square as they drew them in 1935: fields of lava stone between bands of travertine that run on from the edges of the avenue. Bands from far away, slabs from close by, and every slab lies its own way
       const from = vec2(g.x.abs().sub(4.5), g.y.sub(75.3)).toVar(), u = mod(from, 6).toVar(), n = floor(from.div(6)).toVar(), near = min(u, u.sub(6).negate()).toVar(), foot = pixels(g).max(0.0008).toVar();
