@@ -364,7 +364,7 @@ def hung(p, shape, x, y, z, tint, seed, pegs=2, dip=.022, stripe=None):
     for q in np.linspace(shape[0][1] + .02, shape[0][2] - .02, pegs): p.box((x + q, y + .006, z), (.011, .048, .015), tint=((.55, .42, .28), (.30, .45, .60), (.75, .35, .30))[int(rng.integers(3))], own=0, rough=.8, faces="lrf")
 def shirt(k): return [(0, -.20 * k, .20 * k), (.05, -.30 * k, .30 * k), (.16, -.30 * k, .30 * k), (.165, -.19 * k, .19 * k), (.40 * k, -.19 * k, .19 * k), (.58 * k, -.20 * k, .20 * k)]
 def leg(a, b): return [(0, a, b), (.25, a, b - .01), (.5, a + .01, b - .02), (.78, a + .015, b - .03)]
-def flat(w, h): return [(0, -w / 2, w / 2), (h * .2, -w / 2, w / 2), (h * .65, -w / 2 + .008, w / 2 - .006), (h, -w / 2 + .006, w / 2 - .012)]
+def spread(w, h): return [(0, -w / 2, w / 2), (h * .2, -w / 2, w / 2), (h * .65, -w / 2 + .008, w / 2 - .006), (h, -w / 2 + .006, w / 2 - .012)]
 LINEN, CREAM, SKY, NAVY, BRICK, SAND, SAGE = (.80, .785, .74), (.76, .71, .61), (.50, .60, .70), (.20, .24, .32), (.58, .28, .23), (.70, .58, .40), (.52, .60, .53)
 def washing(seed):
     """Four days of the week on two lines: sheets, the shirts of who works, the small things on the line nearer to the wall."""
@@ -373,8 +373,8 @@ def washing(seed):
         for z in (near, far): p.tube([(q, .12 - .022 * (1 - (q / (L / 2)) ** 2) - .12, z) for q in np.linspace(-L / 2, L / 2, 5)], .003, 3, tint=col("#e5e2d8"), own=0)
         for q in (-L / 2, L / 2): p.tube([(q, 0, near - .10), (q, 0, far + .03)], .008, 3, tint=(.36, .34, .31), own=0, rough=.6, metal=.4)
         put = lambda shape, x, tint, z=far, pegs=2, **k: hung(p, shape, x, -.012, z, tint, seed * 31 + int(x * 100) + 200, pegs, **k)
-        if seed % 4 == 1: put(flat(1.15, .92), -.62, LINEN, pegs=4, stripe=(.60, .95, (.80, .88, 1.0))); put(shirt(.95), .34, SKY); put(shirt(.70), .92, BRICK); put(flat(.34, .5), -.95, CREAM, near); put(flat(.34, .5), .62, SAGE, near)
-        elif seed % 4 == 2: put(shirt(1), -.92, LINEN); put(leg(-.17, 0), -.30, NAVY); put(leg(-.005, .17), -.30, NAVY); put(flat(.62, .78), .30, CREAM, pegs=3); put(shirt(.9), .96, SAND); put(flat(.30, .42), .0, BRICK, near); put(flat(.30, .42), .36, LINEN, near)
-        elif seed % 4 == 3: put(flat(.74, .84), -.84, SAGE, pegs=3); put(shirt(.62), -.14, SAND); put(shirt(.62), .28, LINEN); put(flat(.86, .70), .82, LINEN, pegs=3, stripe=(.45, .72, (1.0, .82, .74))); put(flat(.36, .46), -.35, SKY, near)
-        else: put(leg(-.17, 0), -.98, (.30, .31, .30)); put(leg(-.005, .17), -.98, (.30, .31, .30)); put(shirt(1), -.44, SKY); put(flat(.40, .62), .06, LINEN); put(shirt(.95), .55, LINEN); put(flat(.36, .58), 1.03, BRICK); put(flat(.5, .5), -.70, CREAM, near); put(flat(.3, .4), .80, SAGE, near)
+        if seed % 4 == 1: put(spread(1.15, .92), -.62, LINEN, pegs=4, stripe=(.60, .95, (.80, .88, 1.0))); put(shirt(.95), .34, SKY); put(shirt(.70), .92, BRICK); put(spread(.34, .5), -.95, CREAM, near); put(spread(.34, .5), .62, SAGE, near)
+        elif seed % 4 == 2: put(shirt(1), -.92, LINEN); put(leg(-.17, 0), -.30, NAVY); put(leg(-.005, .17), -.30, NAVY); put(spread(.62, .78), .30, CREAM, pegs=3); put(shirt(.9), .96, SAND); put(spread(.30, .42), .0, BRICK, near); put(spread(.30, .42), .36, LINEN, near)
+        elif seed % 4 == 3: put(spread(.74, .84), -.84, SAGE, pegs=3); put(shirt(.62), -.14, SAND); put(shirt(.62), .28, LINEN); put(spread(.86, .70), .82, LINEN, pegs=3, stripe=(.45, .72, (1.0, .82, .74))); put(spread(.36, .46), -.35, SKY, near)
+        else: put(leg(-.17, 0), -.98, (.30, .31, .30)); put(leg(-.005, .17), -.98, (.30, .31, .30)); put(shirt(1), -.44, SKY); put(spread(.40, .62), .06, LINEN); put(shirt(.95), .55, LINEN); put(spread(.36, .58), 1.03, BRICK); put(spread(.5, .5), -.70, CREAM, near); put(spread(.3, .4), .80, SAGE, near)
     return b
