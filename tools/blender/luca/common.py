@@ -5,9 +5,10 @@ from mathutils import Vector, Matrix, Quaternion
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
 WORK = os.path.join(ROOT, '.lavoro')
-BLEND = os.path.join(WORK, 'blend/luca')
-TMP = os.path.join(WORK, 'tmp/luca')
-PICS = os.path.join(WORK, 'foto/luca')
+WHO = os.environ.get('LUCA_DESK', 'luca')      # another desk keeps its own files and leaves the good ones alone
+BLEND = os.path.join(WORK, 'blend', WHO)
+TMP = os.path.join(WORK, 'tmp', WHO)
+PICS = os.path.join(WORK, 'foto', WHO)
 OUT = os.path.join(WORK, 'assets/actors')
 MH = os.path.join(WORK, 'scarichi/mh-assets')
 UAL = os.path.join(WORK, 'scarichi/ual/AnimationLibrary_Godot_Standard.gltf')
