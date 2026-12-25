@@ -88,6 +88,8 @@ def verge(S, rng):
         for d in np.arange(6, r.length - 4, 21.0):      # what falls out of a pocket
             q = r.at(d + rng.uniform(-3, 3), rng.choice([-1, 1]) * (r.width / 2 + max(r.walkL, r.walkR) + rng.uniform(.3, 1.6)))[0]
             if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): S.parts.place(*(("bottle", K.bottle) if rng.random() < .55 else ("bag", K.bag)), v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), "#bdb8ac", rng.random())
+    path = LineString(P.d["route"]); lost = [tuple(np.round(o[0], 1)) for k in ("tall0", "tall1", "straw0", "straw1") for o in S.parts.items.get(k, []) if o[0][1] < 10 and path.distance(Point(float(o[0][0]), float(o[0][2]))) < 1.6]      # on top of the tunnels it may grow where it likes
+    if lost: raise SystemExit(f"verge: {len(lost)} tufts under the wheels: {lost[:8]}")
     print(f"   verge: {n} tufts by the road")
 
 def feet(S, rng):
@@ -99,8 +101,8 @@ def feet(S, rng):
             n = np.array([-t[1], t[0]]); big = rng.random() < .3
             for sg in ((1, -1) if rng.random() < .3 else (rng.choice([1, -1]),)):
                 for _ in range(int(rng.integers(3, 9)) + 4 * big):
-                    c = q + t * rng.normal(0, .26 if big else .15) + n * sg * (w.get("thick", .45) / 2 + .02 + abs(rng.normal(0, .05))); k = rng.choice(["weed", "grass", "dry"], p=[.12, .3, .58]); v = int(rng.integers(2))
-                    S.parts.place(f"{k}{v}", tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), str(rng.choice(DUSTY)), rng.random())
+                    c = q + t * rng.normal(0, .26 if big else .15) + n * sg * (w.get("thick", .45) / 2 + .02 + abs(rng.normal(0, .05))); k = rng.choice(["tall", "grass", "dry"], p=[.12, .3, .58]); v = int(rng.integers(2))
+                    S.parts.place(f"{k}{v}", tuft("grass", 80 + v, 4, 1.25, .8) if k == "tall" else tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), str(rng.choice(DUSTY)), rng.random())
                 if rng.random() < .5: S.lay(int(rng.choice([4, 5])), *(q + n * sg * (w.get("thick", .45) / 2 + .24)), float(np.arctan2(t[0], t[1])), rng.uniform(.35, .5), rng.uniform(.7, 1.3), .005 + rng.random() * .004)
 
 def build(S):
@@ -118,6 +120,8 @@ def build(S):
         for q, t in along(line, 2.32):
             if S.near(q): S.parts.place("barrier", barrier, v3(q[0], y(q), q[1]), float(np.arctan2(t[0], t[1]) + np.pi / 2 + rng.normal(0, .025)), 1, "#ffffff", rng.random())
     ruin(S, y); feet(S, np.random.default_rng(64)); verge(S, np.random.default_rng(66))
+    way = LineString(S.plan.d["route"]); shut = [q for q in [*Z.get("posts", []), *([Z["kiosk"][:2]] if "kiosk" in Z else [])] if way.distance(Point(*q)) < 4]
+    if shut: raise SystemExit(f"arena: iron where the scooter goes: {shut}")
     for x, z in Z.get("posts", []): S.parts.place("porch_bollard", bollard, v3(x, y((x, z)), z), 0, 1, "#ffffff", rng.random())
     if "kiosk" in Z: x, z, a = Z["kiosk"]; S.parts.place("porch_kiosk", kiosk, v3(x, y((x, z)), z), a, 1, "#ffffff", .5)
     # a fence keeps people on the path along the bench, with the gaps they have made in it

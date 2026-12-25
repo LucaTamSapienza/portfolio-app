@@ -14,7 +14,7 @@ CELL = {"hedge": 0, "ivy": 1, "shrub": 2, "weed": 3, "grass": 4, "dry": 5, "flow
 CURTAIN, SHOOT, BODY = (.0, .0, .66, 1.), (.70, .0, 1., 1.), {"hedge": (.36, .34, .64, .62), "ivy": (.20, .14, .46, .46), "shrub": (.38, .36, .62, .60), "flower": (.38, .36, .62, .60)}
 WHOLE = (0., 0., 1., 1.)
 # how much of its yellow a leaf has lost with the light: under a blue sky after sunset grass is darker than stone, not a lamp. Set by `Green` for the place it grows in
-DUSK = {"minerva": .85, "colosseo": .85}; dusk = 0.
+DUSK = {"minerva": .85, "colosseo": 1.}; dusk = 0.
 
 def leaves(p, items):
     """items: (centre of the foot, right, up, width, height, cell, picture in the cell, how deep in the shade 0-1, normal or a function of the point)."""

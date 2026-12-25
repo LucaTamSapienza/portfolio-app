@@ -7,6 +7,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
 import { bars, slim } from "./street/thin.ts";
+import { moonrise } from "./moon.ts";
 import { STATIC } from "./sun.ts";
 
 const { float, normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step, fract, sin, dot, vec3, normalize, length, fwidth, max, smoothstep } = TSL as any;
@@ -65,7 +66,7 @@ export function stars(d: N): N {
   const q = d.mul(125), cell = floor(q), rnd = (k: number) => fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)).add(k)).mul(43758.5453)), at = normalize(cell.add(vec3(rnd(1), rnd(2), rnd(3)).mul(0.6).add(0.2)));
   // never thinner than a pixel, or they blink as the head turns: a wider star is a fainter one
   const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.46), 0.0006), size = rnd(4).pow(7).mul(1.7).add(0.07), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
-  return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(0.9905, rnd(6))).mul(smoothstep(0.1, 0.5, d.y));
+  return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(mix(float(0.9905), float(0.9981), moonrise.up), rnd(6))).mul(smoothstep(0.1, 0.5, d.y)).mul(smoothstep(0.86, 0.96, dot(d, moonrise.at)).mul(moonrise.up).oneMinus());
 }
 /** Which way a low sun stands, and how low: 0 from twenty degrees up, 1 under nine. */
 function horizon(d?: number[]) { if (!d) return undefined; const l = Math.hypot(d[0], d[2]) || 1; return new Vector4(d[0] / l, d[2] / l, Math.min(1, Math.max(0, (0.34 - d[1] / Math.hypot(l, d[1])) / 0.19)), 0); }

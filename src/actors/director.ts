@@ -8,7 +8,7 @@ import { smooth } from "../core/math.ts";
 
 /** Metres of the ride under the open sky, below zero in the tunnel that leads there. `yaw`: how far round it goes, positive to look at what is on his left. `low`: metres down, `up`: radians the
  *  picture looks higher, `side`: metres of road left in front of him, `lens`: degrees more or less. */
-interface Take { from: number; to: number; yaw: number; dist?: number; low?: number; up?: number; side?: number; lens?: number }
+interface Take { from: number; to: number; yaw: number; dist?: number; low?: number; up?: number; side?: number; lens?: number; /** Metres it needs to begin and to end, where one goes at walking pace. */ ease?: number }
 export const TAKES: Record<PlaceName, Take[]> = {
   borgata: [
     { from: 22, to: 62, yaw: -0.5, dist: 1.02, low: 0.22, side: 0.35, lens: -4 },
@@ -37,6 +37,11 @@ export const TAKES: Record<PlaceName, Take[]> = {
   ],
   colosseo: [
     { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },
+    // three names, three ways to read them: from beside the wheel, from across the square, and over the shoulder of a cat who is reading too.
+    // They cross, one into the other: to go home in between would rock the picture. From the fourth on the eye rides behind him again
+    { from: 256, to: 296, yaw: 0.16, dist: 0.8, low: 0.62, up: 0.1, side: -0.35, lens: 3, ease: 8 },
+    { from: 286, to: 317, yaw: 0.2, dist: 1.5, low: -0.75, up: -0.03, side: -0.2, lens: 5, ease: 8 },
+    { from: 309, to: 338, yaw: 0.2, dist: 0.62, low: 0.02, up: 0.05, side: -0.3, lens: -3, ease: 8 },
   ],
 };
 /** Metres a take needs to begin and to end: always slower than the eye notices. */
@@ -50,10 +55,11 @@ export class Director {
   readonly look: Look = { ...REST }; private alone = 0; private room = 1; private wait = 0;
   update(dt: number, place: PlaceName | undefined, s: number, on: boolean, route: Route, open: number, walls: Colliders, tall: boolean) {
     this.alone = on ? this.alone + dt : 0; const L = this.look; Object.assign(L, REST); if (this.alone < 1.2 || !place) return;
-    const t = TAKES[place].find((t) => s > t.from && s < t.to); if (!t) { this.room = 1; return; }
+    const on_ = TAKES[place].filter((t) => s > t.from && s < t.to), much = (t: Take) => { const e = t.ease ?? EASE; return smooth(t.from, t.from + e, s) * smooth(t.to, t.to - e, s); }; if (!on_.length) { this.room = 1; return; }
+    const t = on_.reduce((a, q) => (much(q) > much(a) ? q : a));
     // what is parked round the corner of the frame is seen before the eye gets there, a take that is almost over is not begun,
     // and once it has given up it thinks about it for a while: a line of parked cars must not rock the picture
-    if ((this.wait -= dt) < 0) { this.room = (this.room || s < t.to - EASE - 26) && AHEAD.every((f) => { const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * (t.dist ?? 1) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; }) ? 1 : 0; this.wait = this.room ? 0.2 : 2.6; }
-    const w = smooth(t.from, t.from + EASE, s) * smooth(t.to, t.to - EASE, s) * this.room, k = tall ? 0.62 : 1; L.yaw = t.yaw * w * k; L.side = (t.side ?? 0) * w * k * k; L.dist = 1 + ((t.dist ?? 1) - 1) * w; L.height = -(t.low ?? 0) * w * k; L.fov = (t.lens ?? 0) * w; L.up = (t.up ?? 0) * w;
+    if ((this.wait -= dt) < 0) { this.room = (this.room || s < t.to - (t.ease ? t.ease : EASE + 26)) && AHEAD.every((f) => { const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * (t.dist ?? 1) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; }) ? 1 : 0; this.wait = this.room ? 0.2 : 2.6; }
+    const k = tall ? 0.62 : 1; for (const t of on_) { const w = much(t) * this.room; L.yaw += t.yaw * w * k; L.side += (t.side ?? 0) * w * k * k; L.dist += ((t.dist ?? 1) - 1) * w; L.height -= (t.low ?? 0) * w * k; L.fov += (t.lens ?? 0) * w; L.up += (t.up ?? 0) * w; }
   }
 }
