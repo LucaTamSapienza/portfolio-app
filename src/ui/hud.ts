@@ -41,7 +41,7 @@ export class Hud {
   /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. */
   hint(key: string | null, text = "", told = false) { const on = key !== null, id = `${key}|${text}`; this.key.classList.toggle("told", told); if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
   /** The last frame: the contacts, large. */
-  end(on: boolean) { this.over = on; this.body.toggle("ending", on); }
+  end(on: boolean) { if (!on) this.hush(); this.over = on; this.body.toggle("ending", on); }
   /** Scenes used to put the instructions away by hand. They leave by themselves now. */
   keys(_on: boolean) {}
   /** How far the engine is, 0 to 1. */

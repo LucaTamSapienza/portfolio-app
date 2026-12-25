@@ -18,6 +18,8 @@ const FLAT = { height: () => 0, surface: () => "asphalt" } as unknown as Ground;
 export class Instinct {
   /** Seconds since the bars were last touched. */
   private loose = 1; private bend = 0; private ease = 0; private age = 1; private top = 16; private limit = 1;
+  /** Metres per second a finger may ask for: where there is something to read he takes his time. Keys do as they like. */
+  stroll = Infinity;
   /** How much he is helping right now, 0 to 1. */
   help = 0;
   reset() { this.loose = 1; this.bend = 0; this.ease = 0; this.age = 1; this.help = 0; }
@@ -48,7 +50,7 @@ export class Instinct {
       // how fast this road can be taken: he leaves the throttle before the bend, not in it
       let top = lerp(this.paved || v < 3.6 ? 15.5 : 6.5, 3.4, smooth(1.5, 6, out)); if (on) for (let d = 2; d < 40; d += 4) { const a = route.at(p.s + way * d), b = route.at(p.s + way * (d + 5)), k = Math.abs(wrap(b.yaw - a.yaw)) / 5, corner = 5.2 / Math.max(k, 0.018); top = Math.min(top, Math.sqrt(corner + 2 * 3.4 * Math.max(0, d - 3))); } this.top = top;
     }
-    let throttle = c.throttle; if (throttle > 0) throttle = Math.min(throttle, clamp((this.top - v) * 0.8, -0.7, 1)); if (this.ease) throttle = lerp(throttle, -0.9, this.ease);
+    let throttle = c.throttle; if (throttle > 0) throttle = Math.min(throttle, clamp(((c.soft ? Math.min(this.top, this.stroll) : this.top) - v) * 0.8, -0.7, 1)); if (this.ease) throttle = lerp(throttle, -0.9, this.ease);
     return { throttle, steer: clamp(steer + this.bend, -1, 1), brake: false, quick: this.bend ? QUICK : 1 };
   }
   /** Riding on the road, and fast enough to stay off the pavement. */

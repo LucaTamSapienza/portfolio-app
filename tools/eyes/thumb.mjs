@@ -2,8 +2,11 @@
 //   node tools/eyes/thumb.mjs first                      the first ten seconds, one picture a second: nothing, then a finger
 //   node tools/eyes/thumb.mjs ride borgata [seconds]     rides with one finger, like somebody who has just learnt; stops at what it finds
 //   node tools/eyes/thumb.mjs tap borgata [seconds]      only taps, on what the page offers
+//   node tools/eyes/thumb.mjs film borgata --from=30      twenty-five seconds of video, upright
+//   node tools/eyes/thumb.mjs gauge                      brightness of the bare picture against the light meter
 //   node tools/eyes/thumb.mjs read                       contrast of the words at the top against the real picture, in every place
 // Options: --size=390x844  --q=low  --out=folder  --name=prefix  --webgl
+import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
@@ -52,6 +55,18 @@ try {
       bumps += await page.evaluate(async () => { const g = window.roma; let m = 0; for (let i = 0; i < 15; i++) { g.input.update(); g.step(1 / 60); m = Math.max(m, g.rider.bike.impact); for (let k = 0; k < 6; k++) await null; } return m > 0.12 ? 1 : 0; }); t += 0.25; n++; if (n % 60 === 8) await pic("road");
     }
     await ease(); say({ place, mode: cmd, seconds: +t.toFixed(0), bumps, offRoad: +(wild * 0.25).toFixed(1), meanAside: +(aside / Math.max(1, over)).toFixed(2), did, heard: log });
+  } else if (cmd === "film") {
+    // twenty-five seconds, frame by frame: nobody touches, then a finger rides, accepts what it is offered and builds the computer
+    const fps = 24, secs = +(opt.secs ?? 25), file = `${out}/${name}thumb.mp4`; await open(place); await page.evaluate((s) => { const g = window.roma; g.stand(s); g.gone = false; g.still = 0; g.manual = true; }, +(opt.from ?? 30));
+    const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "h264_videotoolbox", "-b:v", "9M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file], { stdio: ["pipe", "inherit", "inherit"] }); let down = false, x = W / 2, tapped = 0; const y = H * 0.79;
+    for (let i = 0; i < secs * fps; i++) {
+      const t = i / fps, s = await look();
+      if (s.scene) { if (down) { await touch("touchEnd"); down = false; } if (t - tapped > 0.95 && s.hint) { tapped = t; await tap(W / 2, H * 0.66); } }
+      else if (t > 3.2) { if (s.hint && !tapped && s.speed > 3) { tapped = t; await touch("touchEnd"); down = false; await nap(40); } else if (tapped && t - tapped > 0.7 && !s.auto && s.hint) { tapped = t; await press("#hint"); } else if (!tapped) { if (!down) { await touch("touchStart", x, y); down = true; await nap(190); } else { x += (W / 2 - Math.max(-1, Math.min(1, s.off * 2)) * 60 + 24 * Math.sin(t * 1.7) - x) * 0.12; await touch("touchMove", x, y); } } }
+      await page.evaluate((dt) => { window.roma.tick(dt); for (const a of document.getAnimations()) { const end = a.effect?.getComputedTiming().endTime ?? 0; if (a.playState === "finished") continue; a.pause(); const now = (Number(a.currentTime) || 0) + dt * 1000; if (now >= end) a.finish(); else a.currentTime = now; } }, 1 / fps);
+      const b = await page.screenshot({ type: "jpeg", quality: 88, scale: "device" }); if (!ff.stdin.write(b)) await new Promise((r) => ff.stdin.once("drain", r));
+    }
+    ff.stdin.end(); await new Promise((r) => ff.on("close", r)); say({ file, ...(await look()) });
   } else if (cmd === "gauge") {
     // how bright the bare picture gets behind the words, against what the light meter says: the numbers behind `veilFor` in src/game.ts
     const shades = []; for (const p of ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) { await open(p); await page.addStyleTag({ content: "#shade, #who, #ways, #say, #guide, #hint { display: none !important; }" }); for (const s of [0, 45, 90, 150]) {

@@ -101,7 +101,7 @@ export class Game {
     } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } finally { s.meter.blind = false; }
   }
 
-  private act = () => { const s = this.near; if (!s || this.scene) return; if (this.input.touch && !s.link && !this.reached(s)) { this.bound = s; this.auto = this.alone = true; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
+  private act = () => { const s = this.near; if (!s || this.scene) return; if (this.input.touch && !s.link && !this.reached(s)) { this.bound = s; this.auto = true; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
   /** Close and slow enough to get off here. */
   private reached(s: Spot) { const b = this.rider.bike, r = this.rider; return r.mode !== "ride" || (Math.abs(b.speed) < 3.2 && Math.hypot(s.x - b.x, s.z - b.z) < s.r); }
   /** A phone answers in the hand, where it can. */
@@ -125,7 +125,7 @@ export class Game {
     // a finger that lands is not a gesture for Safari, one that leaves is: sound asks again until it is let in
     i.on("up", () => { if (this.sound.ctx && this.sound.on && !this.sound.live && !this.paused) this.sound.hush(false); }); i.on("horn", () => this.sound.horn()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
   }
-  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; this.bound = null; const was = this.auto || this.alone; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
+  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; this.bound = null; const was = this.alone; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   /** Behind the last house there is only grass: he goes back before anybody finds out. */

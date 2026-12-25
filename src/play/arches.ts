@@ -82,10 +82,10 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       const look = g.scene || r.mode !== "ride" ? 0 : 1, calm = g.auto ? 1 : 0.6, aside = clamp(wrap(Math.atan2(-x, -z) - yaw), -1.6, 1.6); onTerrace = damp(onTerrace, z > 145 && g.journey.open > 0.9 ? 1 : 0, 1.4, dt);
       // upright there is room for one name at a time, so the eye goes to the one that is lit
       const tall = smooth(1.25, 0.55, g.rig.camera.aspect), lit = works.reduce((a, q) => (q.on > a.on ? q : a)), there = clamp(wrap(Math.atan2(lit.b.x - x, lit.b.z - z) - yaw), -1.35, 1.35), along = 0.66 * left + (there - 0.66 * left) * tall * smooth(0, 0.6, lit.on);
-      Object.assign(g.rig.bias, { yaw: look * (along * inYard + aside * (0.62 + 0.3 * tall) * calm * onTerrace), up: 0.27 * inYard + 0.1 * onTerrace * look, dist: 1 + 0.3 * look * inYard, fov: 6 * look * (inYard + onTerrace) }); g.pilot.cruise = inYard > 0.4 ? 5.4 : onTerrace > 0.4 ? 7.5 : 11.5;
+      Object.assign(g.rig.bias, { yaw: look * (along * inYard + aside * (0.62 + 0.3 * tall) * calm * onTerrace), up: 0.27 * inYard + 0.1 * onTerrace * look, dist: 1 + 0.3 * look * inYard, fov: 6 * look * (inYard + onTerrace) }); g.hands.stroll = inYard > 0.4 ? 7 : Infinity; g.pilot.cruise = inYard > 0.4 ? 5.4 : onTerrace > 0.4 ? 7.5 : 11.5;
       // on the wall he looks, and now and then strokes her
       if (rest >= 0) { rest += dt; const k = rest % 15; r.doing = k > 5 && k < 10.5 ? "pet" : "sit_wall"; }
     },
-    dispose() { Object.assign(g.rig.bias, { yaw: 0, up: 0, dist: 1, fov: 0 }); g.pilot.cruise = 11.5; works.forEach((k) => k.sheet?.t.dispose()); signed?.t.dispose(); },
+    dispose() { Object.assign(g.rig.bias, { yaw: 0, up: 0, dist: 1, fov: 0 }); g.pilot.cruise = 11.5; g.hands.stroll = Infinity; works.forEach((k) => k.sheet?.t.dispose()); signed?.t.dispose(); },
   };
 };
