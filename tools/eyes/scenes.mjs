@@ -58,6 +58,8 @@ export const SCENES = [
   { name: "minerva-square", place: "minerva", js: `g.stand(72); await sim(6);` },
   { name: "minerva-chin", place: "minerva", js: `{ const V = g.rig.camera.position; g.rig.play({ pos: V.clone().set(-9, 0.9, 91.8), look: V.clone().set(0.4, 1.9, 100), fov: 34 }, 0.01); await sim(0.2); }` },
   { name: "minerva-hand", place: "minerva", js: `{ const V = g.rig.camera.position; g.rig.play({ pos: V.clone().set(-8.4, 1.5, 95.2), look: V.clone().set(-5.4, 2.1, 99.5), fov: 36 }, 0.01); await sim(0.2); }` },
+  { name: "minerva-cat", place: "minerva", js: `{ for (let i = 0; i < 40 && !(g.playing.flatMap((p) => p.spots).find((o) => o.id === "ginger")?.x < 1e5); i++) await sim(0.25); const o = g.playing.flatMap((p) => p.spots).find((o) => o.id === "ginger"); g.rig.play(null, 0.01); g.stand(o.s - (g.journey.place?.open[0] ?? 0)); await sim(3); }` },
+  { name: "martes-cat", place: "martes", js: `{ for (let i = 0; i < 40 && !(g.playing.flatMap((p) => p.spots).find((o) => o.id === "ginger")?.x < 1e5); i++) await sim(0.25); const o = g.playing.flatMap((p) => p.spots).find((o) => o.id === "ginger"); g.rig.play(null, 0.01); g.stand(o.s - (g.journey.place?.open[0] ?? 0)); await sim(3); }` },
   { name: "minerva-ask", place: "minerva", js: `g.rig.play(null, 0.01); g.stand(74); await sim(1); void g.perform(g.playing[0].spots[0]); await sim(9);` },
   { name: "minerva-visit", place: "minerva", js: `for (let i = 0; i < 80 && !g.playing[0].compass?.(); i++) await sim(0.25); await sim(4.4);` },
   { name: "minerva-dive", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')][1].click(); await sim(1.7);` }, { name: "minerva-answer", place: "minerva", js: `await sim(4);` },

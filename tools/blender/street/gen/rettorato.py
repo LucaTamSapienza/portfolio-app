@@ -9,7 +9,7 @@ from .stairs import stairs
 
 TRAV = (.80, .775, .712)      # travertine is nearly white: what is gold about it at night is the lamps
 # letters of the same stone and of the same colour, seven centimetres proud of the wall, fat strokes: one reads them by the shadow that the lamps at the foot throw upwards
-CUT = dict(deep=.07, off=0, tint=(*(np.array(TRAV) * .93), .4), mask=(.92, 0, 0, .15), thick=.172, gap=.27, shadow=(*(np.array(TRAV) * .13), .5))
+CUT = dict(deep=.07, off=0, tint=(*(np.array(TRAV) * 1.13), .4), mask=(.92, 0, 0, .15), thick=.172, gap=.27, shadow=(*(np.array(TRAV) * .10), .5))
 def rettorato(S, b):
     rng, paint = np.random.default_rng(1935), np.random.default_rng(1936); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); fl = max(float(S.plan.y(*p)) for p in poly) + .12; T, SHOULDER, TOP, P0 = fl + 16.6, fl + 18.5, fl + 21.7, fl + 2.1; slab = (*TRAV, .25)
     for i, a, U, w, N, kind, by in W:
