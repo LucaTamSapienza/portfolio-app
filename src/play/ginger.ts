@@ -11,13 +11,15 @@ import { asStatic } from "../world/sun.ts";
 
 /** Around which point he looks for a seat, between which heights above the ground, and which way he faces: towards the road, if nobody says. */
 interface Seat { x: number; z: number; r: number; lo: number; hi: number; yaw?: number; /** Exactly there, without looking. */ y?: number; /** He sits on the chair somebody keeps outside the gate, and this is where it looks. */ chair?: number }
+/** On the wall of the last picture a lamp is close by. A pale red coat takes more of it than the eye would, and the film turns strong orange into pink. */
+const SHADE = [0.3, 0.375, 0.27];
 const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
   borgata: () => ({ x: -3.24, z: -3.7, r: 0, lo: 0, hi: 0, y: CHAIR, chair: 1.05, yaw: 1.75 }),
   sanlorenzo: (p) => ({ x: p.plan.markers.panda.x, z: p.plan.markers.panda.z, r: 0.45, lo: 1.15, hi: 1.8 }),
   // the bonnet of a car that has just been parked, which is warm
   martes: () => ({ x: -5.45, z: 53.8, r: 0.55, lo: 0.6, hi: 1.1 }),
   minerva: () => ({ x: 1.95, z: 91.58, r: 0, lo: 0, hi: 0, y: 0.478, yaw: Math.PI - 0.35 }),
-  colosseo: (p) => { const m = p.plan.markers.muretto; return { x: m.x + 0.78, z: 159.6, r: 0.4, lo: 0.4, hi: 1.2, yaw: Math.PI - 0.1 }; },
+  colosseo: (p) => { const m = p.plan.markers.muretto; return { x: m.x + 0.78, z: m.z - 3.15, r: 0.4, lo: 0.4, hi: 1.2, yaw: Math.PI - 0.1 }; },
 };
 /** What is said the first, second, third time. The first one is just a cat. */
 const LINES = ["", "Didn't we just see that cat?", "That cat again.", "He never takes the tunnel. I checked.", "Of course he got here first."];
@@ -34,7 +36,7 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
     // a car can still be on its way: he waits for something to sit on
     for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
     const c = (him = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6)); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
-    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; if (/^(collar|bell)$/.test((m.material as Material).name)) m.visible = false; if (/coat/.test(m.name) && m instanceof SkinnedMesh) (m.material as any).userData.look.dye = 1; }); c.tint(0.62, 0.5, 0.4); c.update(1 / 60, 0);
+    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; if (soft && place.name === "colosseo") soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= SHADE[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; if (/^(collar|bell)$/.test((m.material as Material).name)) m.visible = false; if (/coat/.test(m.name) && m instanceof SkinnedMesh) (m.material as any).userData.look.dye = 1; }); c.tint(0.62, 0.5, 0.4); c.update(1 / 60, 0);
     await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); g.air.shadow.refresh(); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
   });
   return {

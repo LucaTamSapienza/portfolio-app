@@ -8,7 +8,7 @@ from . import parts as K, landmarks
 # how the city around looks: distance where it starts, spacing, storeys, how many plots are built, trees per hundred metres
 AROUND = {
     "borgata": dict(open=True, near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d3ab8a", "#cc9a74", "#c9b0a0", "#d9c5b2", "#bd8263", "#bba79a"]),
-    "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, colors=["#c98c66", "#d0a483", "#be7a5e", "#cdb6a4", "#b26a50", "#d2a486"]),
+    "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, balconies=1, colors=["#b8957a", "#bda68e", "#ab8570", "#bdb1a2", "#a07a68", "#c0a68f"]),
     "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#b08078", "#9d675d", "#ad8880", "#8a574d", "#b39089", "#7f4c43"]),      # against the light walls go to rose and warm grey
     "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cdbcae", "#b98a72", "#cbb4a2", "#a5735c"]),
     "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99474", "#d0aa8a", "#bd8468", "#cbb6a4"]),
@@ -61,9 +61,9 @@ def city(S, A, base):
                 V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2
                 S.bag.box("farb", "far", fr + UP * (y + h + .15) + ax * sg * .15, V_, UP, np.cross(V_, UP), (l + .5, .5, .5) , tint=(*np.clip(col * .92, 0, 1), 0), mask=(1, 0, 0, 0), faces="fd", lm=False)
                 for u in np.arange(-l / 2 + 1.5 + 3 * rng.integers(0, 2), l / 2 - 1.4, rng.choice([3.0, 6.0, 6.0, 9.0])):
-                    if near_ and l > 9 and out < 55:
+                    if near_ and l > 9 and out < A.get("balconies", 55):
                         for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .95) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
-            for _ in range(2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 else None
+            for _ in range(1 if A.get("balconies", 55) < 9 else 2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 else None
             if rng.random() < .85: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             if A.get("open") and out < 170:      # at its feet: garages, a wall, trees nobody planted
                 for _ in range(7): sg = rng.choice([-1, 1]); t = rng.uniform(-.75, .75); q = v3(cx, 0, cz) + (U * t * w + W * sg * (d / 2 + rng.uniform(3, 9)) if rng.random() < .6 else W * t * d + U * sg * (w / 2 + rng.uniform(3, 9))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.9), rng)

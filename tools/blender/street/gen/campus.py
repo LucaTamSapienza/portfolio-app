@@ -18,7 +18,7 @@ def collar(seed):
 def needles(seed):
     def b(p):
         rng = np.random.default_rng(seed); it = []
-        for _ in range(15): a, r = rng.uniform(0, 6.28), .30 + .42 * rng.random() ** .7; t = rng.uniform(0, 6.28); u = unit(v3(np.cos(t), rng.normal(0, .06), np.sin(t))); w = unit(np.cross(u, UP + rng.normal(0, .08, 3))); it.append((v3(np.cos(a) * r, .008 + rng.random() * .02, np.sin(a) * r) - w * .16, u, w, .34, .32, CELL["litter"]))
+        for _ in range(15): a, r = rng.uniform(0, 6.28), .30 + .42 * rng.random() ** .7; t = rng.uniform(0, 6.28); u = unit(v3(np.cos(t), rng.normal(0, .06), np.sin(t))); w = unit(np.cross(u, UP + rng.normal(0, .08, 3))); it.append((v3(np.cos(a) * r, .008 + rng.random() * .02, np.sin(a) * r) - w * .16, u, w, .34, .32, CELL["dry"]))
         cards(p, it, v3(0, -2, 0))
     return b
 def beds(S):

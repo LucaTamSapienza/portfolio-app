@@ -5,18 +5,18 @@ from pathlib import Path
 import numpy as np
 from shapely import contains_xy
 from shapely.geometry import box as sbox, Point
-from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
+from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import campus, borgata, school, rettorato, far, flats, palazzo, walls, works, portal, parts as K, green, field, pavement
+from . import arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo
 
 class Scene:
     def __init__(s, name, clip=None):
         s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
-    def chunk(s, pts, size=48): size = 48; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
+    def chunk(s, pts, size=48): size = s.plan.block; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
     def green(s, *a): s.G.tuft(*a)
     def top(s, q):
         """Height of whatever is underfoot: the pavement where there is one, the ground elsewhere."""
@@ -63,12 +63,13 @@ class Scene:
             elif b["style"] == "viaduct": works.viaduct(s, b)
             elif b["style"] == "rettorato": rettorato.rettorato(s, b)
             elif b["style"] == "palazzina": flats.palazzina(s, b)
+            elif b["style"] == "umbertino" and s.plan.name == "sanlorenzo": volsci.palace(s, b)
             else: getattr(palazzo, b["style"])(s, b)
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
@@ -108,13 +109,13 @@ class Scene:
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("place"); a.add_argument("--out", required=True); a.add_argument("--clip"); a.add_argument("--scale", type=float, default=1); a.add_argument("--width", type=int, default=2048); o = a.parse_args(); t = time.time()
-    clip = [float(x) for x in o.clip.split(",")] if o.clip else None; S = Scene(o.place, clip).build(); size = S.bag.atlas.pack(o.width, scale=o.scale); out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
+    clip = [float(x) for x in o.clip.split(",")] if o.clip else None; S = Scene(o.place, clip).build(); o.place == "sanlorenzo" and S.bag.coarse(("brick", "tuff", "slab", "decal", "cement", "sill", "kerb", "asphalt", "land", "sidewalk")); size = S.bag.atlas.pack(o.width, scale=o.scale); out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
     reg = json.loads((ROOT / "src/world/materials.json").read_text()); arrays, meshes = {}, []
     def store(key, kind, chunk, mat, D, lm):
-        P, N, F, uv, tint, mask, L, ch = D; g = {"P": P.astype("f4"), "N": N.astype("f4"), "F": F.astype("u4"), "uv": uv.astype("f4"), "tint": (np.clip(tint, 0, 1) * 255 + .5).astype("u1"), "mask": (np.clip(mask, 0, 1) * 255 + .5).astype("u1")}
+        P, N, F, uv, tint, mask, L, ch = D; lent = ch[F[:, 0]] >= LENT; F = np.concatenate([F[~lent], F[lent]]); ch = np.where(ch >= LENT, ch - LENT, ch); g = {"P": P.astype("f4"), "N": N.astype("f4"), "F": F.astype("u4"), "uv": uv.astype("f4"), "tint": (np.clip(tint, 0, 1) * 255 + .5).astype("u1"), "mask": (np.clip(mask, 0, 1) * 255 + .5).astype("u1")}
         if lm: g["lm"] = S.bag.atlas.uv(ch, L).astype("f4"); g["lb"] = S.bag.atlas.uv(ch, L, True).astype("f4")
         for k, v in g.items(): arrays[f"{key}/{k}"] = v
-        meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F)})
+        meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F), "own": int((~lent).sum())})
     for i, ((c, m), D) in enumerate(S.bag.merged()): store(f"m{i}", "still", c, m, D, bool((D[7] >= 0).all()))
     for i, ((c, m), D) in enumerate(S.parts.bag.merged()): store(f"p{i}", "part", c, m, D, False)
     inst = {n: {"pos": np.array([q[0] for q in v], "f4"), "yaw": np.array([q[1] for q in v], "f4"), "scale": np.array([q[2] for q in v], "f4"), "color": np.array([q[3] for q in v], "f4"), "seed": np.array([q[4] for q in v], "f4"), "probe": np.array([q[5] for q in v], "f4")} for n, v in S.parts.items.items()}
@@ -128,5 +129,5 @@ def main():
         Image.fromarray(sheet[..., 0]).resize((cols * 512, R * 112), Image.BOX).convert("RGB").save(out / "road.png"); Image.fromarray(sheet[..., [1, 1, 1, 2]]).save(out / "marks.png")
     tri = sum(m["tris"] for m in meshes if m["kind"] == "still"); per = {}; [per.__setitem__(m["chunk"], per.get(m["chunk"], 0) + m["tris"]) for m in meshes if m["kind"] == "part"]; it = sum(per[n] * len(v["yaw"]) for n, v in inst.items())
     meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "shift": S.plan.shift, "night": S.night, "walls": {n: [{**{k: v for k, v in q.items() if k != "chart"}, "map": S.bag.atlas.uv(np.full(3, q["chart"]), np.array([[0, 0], [q["width"], 0], [0, q["height"] + .5]])).round(6).tolist()} for q in v] for n, v in S.faces.items()}, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
-    (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:8])
+    (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:30])
 if __name__ == "__main__": main()

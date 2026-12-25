@@ -117,6 +117,8 @@ export class Place {
   /** Bumps of open land, in metres over the smooth ground. They die out before anything that was built, and at the edge of the plan. */
   relief(f) { this._relief = f; return this; }
   height(points) { points.forEach((p) => this._heights.push(p)); return this; }
+  /** The last word on the height of open ground: (x, z, y) => y, asked at every point of the grid. */
+  mould(f) { this._mould = f; return this; }
 
   /** A row of buildings along one side of a road. Lots: { w, d, set, gap, style, floors, ... } */
   row(roadId, side, s0, lots, common = {}) {
@@ -274,6 +276,7 @@ export class Place {
       for (const [hx, hz, hy] of H) { const d2 = (hx - x) ** 2 + (hz - z) ** 2 + 0.15; const w = 1 / d2 ** 2; sw += w; sy += w * hy; }
       data.push(r3(sy / sw));
     }
+    if (this._mould) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = r3(this._mould(x0 + i * step, z0 + j * step, data[j * nx + i]));
     if (this._relief) {
       const near = (x, z, l, shut) => { let m = 1e9; for (let i = shut ? 0 : 1, k = l.length; i < k; i++) { const a = l[(i + k - 1) % k], b = l[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
       const inside = (x, z, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > z !== l[j][1] > z && x < ((l[j][0] - l[i][0]) * (z - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; };

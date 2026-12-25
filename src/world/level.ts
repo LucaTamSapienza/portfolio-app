@@ -125,7 +125,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
-  const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : 48; // on a phone cells cost nothing, see sweep.ts
+  const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : info.place === "colosseo" ? 100 : 48; // on a phone cells cost nothing, see sweep.ts
   // walls are built with holes for these: hidden far away like the small things, they would let the sky through the house
   const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
   const farPines: FarPine[] = [], minute = new Set<Mesh>();

@@ -31,7 +31,8 @@ def join(parts):
     k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]
 solid, clear = material("solid"), material("leaves", .5); target, loose, extra, leafy = [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
 for m in meta["meshes"]:
-    k = m["key"]; A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
+    k = m["key"]; g = lambda k, a, own=m.get("own"): Z[f"{k}/{a}"][:own] if a == "F" else Z[f"{k}/{a}"]      # faces that read the light of another are not measured
+    A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
     if m["mat"] == "net" or m["chunk"].startswith("drift"): continue      # as thin as a carpet: its baked shade would show as a black rim
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
