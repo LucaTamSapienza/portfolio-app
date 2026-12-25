@@ -30,7 +30,7 @@ class Pigeon {
     this.coat = COATS[i % COATS.length]; this.bird = new Bird("pigeon", 0.96 + r() * 0.12, COATS[i % COATS.length]); this.p.set(x, own.place.ground.height(x, z), z); this.yaw = this.to = r() * 6.28; this.off.set((r() - 0.5) * 4.4, (r() - 0.5) * 2.6, (r() - 0.5) * 4.4); this.left = r() * 2; own.place.root.add(this.bird.mesh); asMoving(this.bird.mesh); this.put();
   }
   /** Against the sky a grey bird is a dark one, and more so from afar. */
-  dim(far: number) { (this.bird.mesh.userData.tint as Color).set(this.coat).multiplyScalar(lerp(1, 0.36, smooth(0.1, 0.8, this.t) * (0.55 + 0.45 * far))); }
+  dim(far: number) { (this.bird.mesh.userData.tint as Color).set(this.coat).multiplyScalar(lerp(1, 0.24, smooth(0.1, 0.8, this.t) * (0.72 + 0.28 * far))); }
   flee(wait: number) { if (this.mode === "ground" && (this.late < 0 || wait < this.late)) this.late = wait; }
   /** `threat`: how far and where from is whoever comes. */
   update(dt: number, d: number, tx: number, tz: number, haste: number) {

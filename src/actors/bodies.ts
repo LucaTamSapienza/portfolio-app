@@ -1,5 +1,5 @@
 // The scooter's body. The physics only knows how to pose it.
-import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, Object3D, Quaternion, Raycaster, RepeatWrapping, RGBAFormat, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, Object3D, Quaternion, Raycaster, RepeatWrapping, RGBAFormat, Vector3, type Material } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { arrange, clear, outfit, solid } from "../core/matter.ts";
@@ -80,17 +80,27 @@ let made: ReturnType<typeof solid> | null = null; const rubber = () => (made ??=
 
 /** Black on black in the shade of a street is a hole in the picture: whoever photographs a scooter holds a white card next to it. Soft light only. */
 const CARD = 1.9;
+/** The red reflector leans back as much as the mudguard it is screwed to: just the mirror that throws a noon sun into the lens, and red comes out pink. Its face is turned to look at the road. */
+function shy(root: Object3D) {
+  root.updateMatrixWorld(true); const home = root.matrixWorld.clone().invert(), p = new Vector3();
+  root.traverse((o) => {
+    const m = o as Mesh; if (!m.isMesh || (m.material as Material).name !== "atlas") return; const P = m.geometry.attributes.position, N = m.geometry.attributes.normal; let any = false;
+    for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(home); if (Math.abs(p.x) < 0.0375 && Math.abs(p.y - 0.612) < 0.014 && 0.41 * (p.y - 0.612) - 0.91 * (p.z + 0.888) > 0.001) { N.setXYZ(i, 0, -0.26, -0.966); any = true; } }
+    if (any) N.needsUpdate = true;
+  });
+}
+
 /** `plain`: the far model, whose tail lamp is one flat lens. It wears its row of lights outside. */
 export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÙ"): ScooterBody {
   const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), side = get("stand_side"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone(), qk = side?.quaternion.clone();
   // every lamp has its own switch
-  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.045, 0.0006, 0.0003] : [5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[2.4, 2.1, 1.6], "tail"], light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
+  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.045, 0.0006, 0.0003] : [5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[0.42, 0.36, 0.27], "tail"] /* five watts: at night it is a lamp, at noon the plate it lights is brighter */, light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
   const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
   // black plastic between two floodlit walls gives back a haze of their colour from every grain, and the whole scooter turns to bronze: the shine stays in the lacquer
   outfit(root, (l, n) => { l.card = CARD; l.specular = n === "paint" ? 0.3 : n === "atlas" ? 0.45 : 1; if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } if (/^glass_(clear|red)/.test(n)) { l.rough = 0.17; l.specular = 0.55; } /* a lens is moulded and scratched: polished, its rim is a neon tube under every lamp */ const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
   const lens = plain && wired.find(([, , k]) => k === "tail"), stop = new Vector3(1.3, 0.016, 0.006); if (plain) { const g = new Vector3(); row(root, plain, g); wired.push([g, new Vector3(5.5, 0.12, 0.04), "tail"]); }
   const wheels = [front, rear].filter((w) => (w as Mesh).isMesh).map((w) => whirl(w as Mesh));
-  const holder = root.getObjectByName("socket_plate"); if (holder) plateOn(root, holder, "scooters", plate);
+  if (!plain) shy(root); const holder = root.getObjectByName("socket_plate"); if (holder) plateOn(root, holder, "scooters", plate);
   return {
     root, lamp: root.getObjectByName("socket_headlight"),
     straight() { steer.quaternion.copy(qs); front.position.copy(pf); root.updateMatrixWorld(true); },

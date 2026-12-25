@@ -33,7 +33,7 @@ function plumage(kind: Species): DataTexture {
       if (kind === "pigeon") {
         const tail = smooth(0.075, 0.03, v), rump = smooth(0.12, 0.17, v) * smooth(0.27, 0.21, v) * smooth(-0.2, 0.5, top), neck = smooth(0.44, 0.54, v) * smooth(0.76, 0.68, v), head = smooth(0.7, 0.76, v), bill = smooth(0.87, 0.9, v), sheen = 0.5 + 0.5 * Math.sin(v * 46 + top * 2.2);
         c = [0.27, 0.29, 0.33]; const put = (k: number, q: number[]) => { c = c.map((x, n) => lerp(x, q[n], k)); };
-        put(tail * 0.9, [0.055, 0.058, 0.068]); put(rump * 0.85, [0.55, 0.56, 0.58]); put(neck, [lerp(0.045, 0.13, sheen), lerp(0.13, 0.055, sheen), lerp(0.085, 0.13, sheen)]); put(head, [0.115, 0.125, 0.155]); put(bill, [0.06, 0.055, 0.05]);
+        put(tail * 0.9, [0.055, 0.058, 0.068]); put(rump * 0.8, [0.4, 0.41, 0.43]); put(neck, [lerp(0.045, 0.13, sheen), lerp(0.13, 0.055, sheen), lerp(0.085, 0.13, sheen)]); put(head, [0.115, 0.125, 0.155]); put(bill, [0.06, 0.055, 0.05]);
         const eye = smooth(0.024, 0.012, Math.hypot((((u + 0.5) % 0.5) - 0.44) * 0.8, v - 0.82)); put(eye, [0.5, 0.14, 0.03]);
       } else { const back = smooth(0.0, 0.5, top) * smooth(0.16, 0.24, v) * smooth(0.55, 0.45, v), bill = smooth(0.87, 0.9, v); c = [0.72, 0.72, 0.7]; c = c.map((x, k) => lerp(x, [0.36, 0.38, 0.42][k], back)); c = c.map((x, k) => lerp(x, [0.62, 0.36, 0.05][k], bill)); }
       c = c.map((x) => x * soft * (0.96 + 0.08 * grain[(i * 7 + j * 13) % 64]));
