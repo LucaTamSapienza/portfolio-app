@@ -6,7 +6,7 @@ import bpy
 import numpy as np
 import materials
 
-DUST = np.array([.30, .262, .212]); RUST = np.array([.16, .066, .026]); OIL = np.array([.018, .015, .012])
+DUST = np.array([.30, .262, .212]); RUBBED = np.array([.20, .192, .182]); RUST = np.array([.16, .066, .026]); OIL = np.array([.018, .015, .012])
 
 
 def hash3(i, seed):
@@ -58,7 +58,7 @@ def compose(src, out, size, plain, meshes, seed=1):
     # sun and age: black plastic goes grey and patchy where it looks up
     pl = is_("plastic_black"); f = step(.1, .9, up) * (.55 + .6 * big)
     col[pl] *= (1 + (.55 * f + .30 * (mid - .5))[pl])[:, None]; rou[pl] += .10 * f[pl] + .08 * (mid[pl] - .5)
-    # rubber: the middle of the tread is polished grey by the road, the walls go brown
+    # rubber: the middle of the tread is polished grey by the road, the walls hold a little grey dust. Never earth: this one lives on asphalt
     ru = is_("rubber"); rf = np.hypot(y - .283, z - .667); rr = np.hypot(y - .300, z + .667)
     tread = np.maximum(step(.2795, .2822, rf) * (rf < .29), step(.2962, .2992, rr) * (rr < .31)) * step(.036, .012, np.abs(x))
     wheel = (rf < .29) | (rr < .306)
@@ -84,9 +84,9 @@ def compose(src, out, size, plain, meshes, seed=1):
     # soles: the mat is trodden pale, with drag marks along the bike
     fl = (np.abs(y - .302) < .012) & (up > .8) & (np.abs(z - .13) < .19) & (np.abs(x) < .16)
     streak = fbm(P * [1, 1, .16], 120, 2, seed + 50); d += fl * (.26 * np.exp(-((np.abs(x) - .085) / .045) ** 2) * (.45 + .9 * streak) + .08)
-    pa = is_("paint", "paint_tweet"); d[pa] *= .55; d[is_("seat")] *= .5; d[is_("metal_disc")] *= .15; d[ru & wheel] *= (1 - .75 * tread[ru & wheel]); d[is_("plate", "plate_blue")] *= .9
+    pa = is_("paint", "paint_tweet"); d[pa] *= .55; d[is_("seat")] *= .5; d[is_("metal_disc")] *= .15; d[ru & wheel] *= .5 * (1 - .75 * tread[ru & wheel]); d[is_("plate", "plate_blue")] *= .9
     d = np.clip(d, 0, .62); d[is_("mirror", "needle", "dash_marks", "tell_turn", "tell_beam", "light_plate")] = .01
-    col = col * (1 - d)[:, None] + DUST * (.85 + .3 * fine)[:, None] * d[:, None]; rou = rou + (.92 - rou) * np.clip(d * 1.5, 0, 1); met = met * (1 - .85 * d)
+    col = col * (1 - d)[:, None] + np.where((ru & wheel)[:, None], RUBBED, DUST) * (.85 + .3 * fine)[:, None] * d[:, None]; rou = rou + (.92 - rou) * np.clip(d * 1.5, 0, 1); met = met * (1 - .85 * d)
     # hairline scratches on what gets rubbed: tail, cowl edges, exhaust shield, mirrors
     for j in range(5):
         a = np.array([math.sin(j * 2.4 + seed), math.cos(j * 1.7), math.sin(j * 3.1 + 1)]); a /= np.linalg.norm(a); b = np.cross(a, [.3, .8, .5]); b /= np.linalg.norm(b)
@@ -110,8 +110,8 @@ def car(P, N, ao, is_, col, met, rou, seed):
     low = step(.62, .16, y); run_ = fbm(P * [1, .05, 1], 46, 2, seed + 3); vert = 1 - np.clip(np.abs(N[:, 1]) * 1.6, 0, 1)
     d = .10 * step(.45, .95, up) * (.35 + 1.1 * big) + .40 * low ** 1.4 * (.35 + .9 * mid) * (.6 + .4 * big) + .30 * cav ** 1.6 * (.3 + .8 * mid) + .11 * vert * step(.52, .80, run_) * step(.35, .7, big)
     drops = step(.80, .90, noise(P, 230, seed + 40)) * step(.45, .75, fbm(P, 9, 2, seed + 41)); d += .12 * drops * (low + step(.6, .95, up)) * (.4 + big)
-    d[al] += .22 * mid[al]; d[tyre] += .10 * mid[tyre]; d[is_("plate", "plate_blue")] *= .7; d = np.clip(d, 0, .62); d[is_("mirror")] = .02
-    tone = np.where(pa[:, None], np.array([.46, .43, .38]), DUST) * (.85 + .3 * fine)[:, None]
+    d[al] += .22 * mid[al]; d[tyre] = .5 * (d[tyre] + .10 * mid[tyre]); d[is_("plate", "plate_blue")] *= .7; d = np.clip(d, 0, .62); d[is_("mirror")] = .02
+    tone = np.where(pa[:, None], np.array([.46, .43, .38]), np.where(tyre[:, None], RUBBED, DUST)) * (.85 + .3 * fine)[:, None]
     # a city car has at least one bird above it
     for i in range(3):
         r = np.random.default_rng(seed + i); c = np.array([r.uniform(-.5, .5), r.uniform(-1.2, 1.4)]); q = np.hypot(x - c[0], z - c[1]) + .012 * (mid - .5) + .010 * (fine - .5); k = (up > .7) * (y > .7) * step(.013, .010, q); col = col * (1 - k)[:, None] + .74 * k[:, None]; rou = rou + (.8 - rou) * k
