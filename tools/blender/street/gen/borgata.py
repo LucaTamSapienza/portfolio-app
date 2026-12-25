@@ -133,13 +133,18 @@ def roof(S, ch, poly, walls, top, par, tiled, tint, age, rng):
         n = unit(n); V = unit(np.cross(n, U)); V = V if V[1] > 0 else -V; P = np.array([a, b2] + top_); L = np.stack([(P - a) @ U, (P - a) @ V], 1); F = [(0, 1, 2)] + ([(0, 2, 3)] if D is not None else []); g = np.cross(P[1] - P[0], P[2] - P[0]); F = F if g @ n > 0 else [f[::-1] for f in F]; lo = L.min(0)
         bag.add(ch, "coppi", P, n, F, L + rng.uniform(0, 9), (1, 1, 1, age), (0, 0, 0, 0), L - lo, bag.atlas.chart(*(L.max(0) - lo), 4))
         w = np.linalg.norm(b2 - a); out = v3(-U[2], 0, U[0]); out = out if out[[0, 2]] @ (A - poly.mean(0) + B - poly.mean(0)) > 0 else -out; yaw = float(np.arctan2(out[0], out[2])); cnt = max(1, round(w / 1.0)); st = np.cross(UP, out)
-        for j in range(cnt): p0 = (a if U @ st > 0 else b2) + st * (j + .5) * w / cnt; parts.place("eave", eave, p0, yaw, (w / cnt, 1, 1), "#ffffff", rng.random())
+        for j in range(cnt): p0 = (a if U @ st > 0 else b2) + st * (j + .5) * w / cnt; parts.place(*(("eave", eave) if abs(S.plan.roads["main"].project(p0[[0, 2]][None])[1][0]) < 13 else ("eave_far", eave_far)), p0, yaw, (w / cnt, 1, 1), "#ffffff", rng.random())
         S.bag.quad(ch, "plaster", (a if U @ st > 0 else b2) - out * ov + UP * (-.03), st, out, w, ov, tint=(*tint, .6), dens=4)
         parts.place(f"gutter", gutter, (a + b2) / 2 + out * .03 - UP * .03, yaw, (w, 1, 1), "#8a7663", rng.random())
     for A, B in ((q[0], R1), (q[1], R0), (q[2], R0), (q[3], R1), (R0, R1)):
         a, b2 = e3(A, y + (0 if A is not R0 else rise)), e3(B, y + rise); S.bag.tube(ch, "ridge", [a + UP * .03, b2 + UP * .03], .1, 7, tint=hexrgb("#a8664a"), mask=(0, 0, 0, 0))
     p = e3((R0 + poly[rng.integers(4)]) / 2, y + rise * .45); parts.place("chimney", K.chimney, p, float(np.arctan2(ax[0], ax[1])), 1, "#b9a98e"); parts.place("antenna", K.antenna, p + v3(.4, .2, .3), rng.uniform(0, 6)); (rng.random() < .7) and parts.place("dish", K.dish, p + v3(-.5, .2, -.4), 2.4)
 
+def eave_far(p):
+    """The same for the side street, where nobody stands under it."""
+    for i in range(5):
+        x = -.5 + (i + .5) / 5; a = np.linspace(0, np.pi, 4); q = [v3(x + np.cos(w) * .09, np.sin(w) * .068, .07) for w in a] + [v3(x + np.cos(w) * .078, .17 + np.sin(w) * .058, -.4) for w in a]; p.b.add(p.n, "prop", q, [unit(v3(np.cos(w), np.sin(w), .3)) for w in a] * 2, [t for j in range(3) for t in ((j, j + 4, j + 5), (j, j + 5, j + 1))], (0, 0), K.col(["#a8603f", "#b06a48", "#9c5a3e", "#b87a55", "#a06044"][i]), (.9, 0, 0, .6))
+    p.quad((-.5, .02, .03), K.X, unit(v3(0, .35, -1)), 1, .5, tint=K.col("#6b4433"), own=0, rough=.9, grime=.4); p.quad((-.5, -.06, .06), K.X, K.Y, 1, .09, tint=K.col("#6a4331"), own=0, rough=.9, grime=.6)
 def eave(p):
     """One metre of tile ends: five coppi seen from the street, slope as the roof behind."""
     n, r = 5, .1; prop = dict(own=0, rough=.9, grime=.4)

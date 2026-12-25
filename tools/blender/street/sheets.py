@@ -127,7 +127,7 @@ def decals():
         """Cast iron: dark in the recesses, polished on top, rust where tyres do not pass."""
         n, m = noise(1.4), noise(.6); rust = np.clip(.30 + n * .30 - h * .35, 0, 1)[..., None]; c = np.array([.088, .088, .090]) * (.50 + .8 * h[..., None]) * (1 + .12 * m[..., None]); c = c * (1 - rust * .6) + np.array([.105, .066, .046]) * rust * .6 * (.5 + .6 * h[..., None]); dust = np.clip((.35 - h) * 1.4 + n * .1, 0, .7)[..., None]; c = c * (1 - dust) + np.array([.13, .122, .108]) * dust; tar = np.array([.050, .050, .053]) * (1 + .22 * m + .2 * n)[..., None]
         if patch is None: put(i, c, alpha, h * 5 + m * .12)
-        else: k = alpha[..., None]; put(i, c * k + tar * (1 - k), np.maximum(alpha, patch), h * 5 * alpha + m * (.12 * alpha + .55 * (1 - alpha)))
+        else: k = alpha[..., None]; put(i, c * k + tar * (1 - k), np.maximum(alpha, patch), h * 2.6 * alpha + m * (.12 * alpha + .55 * (1 - alpha)))
     def put(i, c, al, h): s = np.s_[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S]; C[s], A[s], H[s] = np.clip(c, 0, 1), np.clip(al, 0, 1), h
     st = lambda v, e=.012: np.clip(v / e + .5, 0, 1); edge = noise(1.5) * .012
     # the men who set it cut the asphalt with a hammer and filled the hole by hand: a ring darker than the road, never round

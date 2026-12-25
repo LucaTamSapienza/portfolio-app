@@ -158,10 +158,10 @@ def REG():
 FATE = [
     dict(fallen={3: 9, 4: 0}, lined={1: .5, 10: .55}, step=1.25, keep=.55),
     dict(fallen={2: 0, 7: 12, 8: 0}, lined={4: .5, 11: .5}, step=1.05, keep=.5),
-    dict(fallen={3: 0}, lined={0: .55, 5: .5}, walled={1: 6}, step=.75, keep=.45),
-    dict(lined={-2: .5}, step=.40, keep=.34),
-    dict(fallen={2: 0, 7: 13, 8: 6, 9: 0}, lined={0: .5, 4: .6, 6: .5}, walled={5: 7.5}, props={4: (12, -1), 11: (9, -1)}, step=.48, keep=.36),
-    dict(fallen={1: 0, 6: 7, 7: 0}, lined={3: .5, 8: .55}, step=.85, keep=.5),
+    dict(fallen={3: 0}, lined={0: .55, 5: .5}, walled={1: 6}, step=.8, keep=.34),
+    dict(lined={-2: .5}, step=.40, keep=.30),
+    dict(fallen={2: 0, 7: 13, 8: 6, 9: 0}, lined={0: .5, 4: .6, 6: .5}, walled={5: 7.5}, props={4: (12, -1), 11: (9, -1)}, step=.5, keep=.26),
+    dict(fallen={1: 0, 6: 7, 7: 0}, lined={3: .5, 8: .55}, step=.9, keep=.36),
     dict(fallen={3: 0, 8: 4, 9: 0}, lined={5: .5}, step=1.25, keep=.55),
 ]
 def aqueduct(S, w, base):

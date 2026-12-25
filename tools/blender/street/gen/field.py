@@ -17,13 +17,13 @@ wood = lambda k=1.0: dict(tint=(*(np.array(WOOD) * k), .5), own=0, rough=.95, gr
 class Field:
     def __init__(s, S):
         s.S, P = S, S.plan; s.main = main = P.roads["main"]; line = lambda q: LineString([main.at(d, o)[0] for d, o in q]); walk = lambda l, a: LineString([np.array(l.interpolate(d).coords[0]) + (np.sin(d * .35) * a, np.cos(d * .27) * a) for d in np.arange(0, l.length, 1.0)])
-        s.path = unary_union([walk(line(PATH), .5), walk(line(SIDE), .2)]); s.plot = sbox(*PLOT); prepare(s.path); prepare(s.plot); s.y = lambda x, z: float(P.y(x, z)); s.taken = s.house = None
+        s.path = unary_union([walk(line(PATH), .5), walk(line(SIDE), .2)]); s.plot = sbox(*PLOT); prepare(s.path); prepare(s.plot); s.y = lambda x, z: float(P.y(x, z)); s.taken = s.house = None; s.main_line = main.ribbon(-main.width / 2, main.width / 2)
     def worn(s, q):
         """How a piece of land looks: bald where people walk, dug where they grow things, and never one colour for long."""
         def feet(W): X = points(W); d = distance(s.path, X); return np.clip(1.15 - d / .75, 0, 1) + .35 * np.clip(1 - d / 2.4, 0, 1), np.clip(1 - distance(s.plot, X) / 1.0, 0, 1)
         def mask(L, W): a, b = feet(W); o = np.zeros((len(W), 4)); o[:, 0] = np.clip(a + b, 0, 1); return o
         def tint(L, W): a, b = feet(W); x, z = W[:, 0], W[:, 1]; n = np.sin(x * .19 + 1.3 * np.sin(z * .11)) * np.sin(z * .23 + 1.1 * np.sin(x * .07)); c = np.stack([.96 + .06 * n, .97 + .02 * n, .93 - .08 * n], 1); a, b = a.clip(0, 1)[:, None], b[:, None]; c = c * (1 - .16 * a) * (1 - b) + b * np.array([.72, .64, .58]); return np.concatenate([np.clip(c, 0, 1), np.full((len(W), 1), .5)], 1)
-        n = distance(q, unary_union([s.path, s.plot])); return dict(mask=mask, tint=tint, **(dict(cell=.6) if n < .8 else {}))
+        n = distance(q, unary_union([s.path, s.plot])); return dict(mask=mask, tint=tint, **(dict(cell=1.0) if n < .8 else dict(cell=4.0) if q.bounds[3] < 156 and q.distance(s.main_line) > 4 else {}))
     def free(s, q, r=0): return s.S.near(q) and s.S.plan_inside(q) and not contains_xy(s.taken, *q) and not contains_xy(s.house, *q) and s.path.distance(Point(*q)) > .55 + r and not s.plot.buffer(.6).contains(Point(*q))
     def at(s, q, dy=0.0): return v3(q[0], s.y(*q) + dy, q[1])
 
@@ -131,6 +131,6 @@ def tree(seed):
     """A broad crown in the haze, down to the ground: what hides the feet of a block."""
     def b(p):
         rng = np.random.default_rng(500 + seed); it = []
-        for _ in range(15): d = unit(rng.normal(size=3) + v3(0, .5, 0)); q = unit(d + rng.normal(0, .5, 3)); r = unit(np.cross(UP, q)); u = np.cross(q, r); z = rng.uniform(1.6, 2.6); it.append((d * (1.35, 1.5, 1.35) + UP * 1.6 - u * z / 2, r, u, z, z, CELL[("hedge", "shrub")[seed % 2]]))
+        for _ in range(11): d = unit(rng.normal(size=3) + v3(0, .5, 0)); q = unit(d + rng.normal(0, .5, 3)); r = unit(np.cross(UP, q)); u = np.cross(q, r); z = rng.uniform(1.9, 3.0); it.append((d * (1.35, 1.5, 1.35) + UP * 1.6 - u * z / 2, r, u, z, z, CELL[("hedge", "shrub")[seed % 2]]))
         cards(p, it, UP * 1.2)
     return b

@@ -210,9 +210,9 @@ def netpost(h):
     return b
 def pipe(l):
     def b(p):
-        p.tube([(0, 0, .07), (0, l, .07)], .045, 8, rough=.5)
-        for y in (.3, l - .3): p.tube([(0, y - .02, .07), (0, y + .02, .07)], .053, 8, rough=.5, grime=.6); p.box((0, y, .02), (.02, .03, .06), rough=.6)
-        p.tube([(0, l - .06, .07), (0, l, .07)], .052, 8, rough=.5)
+        p.tube([(0, 0, .07), (0, l, .07)], .045, 7, rough=.5)
+        for y in (.3, l - .3): p.tube([(0, y - .02, .07), (0, y + .02, .07)], .053, 6, rough=.5, grime=.6); p.box((0, y, .02), (.02, .03, .06), rough=.6)
+        p.tube([(0, l - .06, .07), (0, l, .07)], .052, 6, rough=.5)
     return b
 def aircon(p):
     p.box((0, .3, .2), (.82, .56, .28), tint=col("#dcd8cd"), rough=.45, own=0, bevel=.02, faces="udlrf", grime=.6)

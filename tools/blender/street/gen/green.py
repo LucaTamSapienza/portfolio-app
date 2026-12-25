@@ -45,7 +45,7 @@ class Green:
     def hedge(s, O, U, l, top, h, g, rng):
         n = max(1, round(l / .8)); yaw = float(np.arctan2(-U[2], U[0]))
         for i in range(n):
-            for lay in range(2): k = int(rng.integers(3)); H = h / 2; s.S.parts.place(f"hedge{k}", bush("hedge", 10 + k, 40, (.55, .5, .36), .4), O + U * ((i + .5) * l / n + rng.normal(0, .06)) + UP * (g + lay * (h + top - g - .6) / 2 * rng.uniform(.85, 1.05)), yaw + rng.integers(2) * np.pi, (1.05, (h + top - g) / 2.4, 1), "#ffffff", rng.random())
+            for lay in range(2): k = int(rng.integers(3)); H = h / 2; s.S.parts.place(f"hedge{k}", bush("hedge", 10 + k, 27, (.55, .5, .36), .5), O + U * ((i + .5) * l / n + rng.normal(0, .06)) + UP * (g + lay * (h + top - g - .6) / 2 * rng.uniform(.85, 1.05)), yaw + rng.integers(2) * np.pi, (1.05, (h + top - g) / 2.4, 1), "#ffffff", rng.random())
     def over(s, O, U, N, l, top, rng, many=.8):
         yaw = float(np.arctan2(N[0], N[2]))
         for x in np.arange(rng.uniform(.2, 1.1), l, 1.25): v = int(rng.integers(5)); (rng.random() < many * .85) and s.S.parts.place(f"creeper{v}", hanging(20 + v), O + U * (x + rng.normal(0, .2)) + UP * (top + .05), yaw, (rng.choice([-1, 1]) * rng.uniform(.8, 1.3), rng.uniform(.7, 1.25), 1), "#ffffff", rng.random())
