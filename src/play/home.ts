@@ -8,6 +8,7 @@ import { approach, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
 import { bathe, block, indoors, prowl, under, upright, view } from "./kit.ts";
+import { shades } from "./crowd.ts";
 
 /** The board goes first: half of the others are plugged into it. */
 const ORDER: Piece[] = ["board", "cooler", "memory", "graphics", "disk", "power"], ON_BOARD = new Set<Piece>(["cooler", "memory", "graphics"]);
@@ -72,14 +73,14 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu); wide = been = true;
     r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); g.hud.say("At 12 I built a gaming PC. On my own."); await c.wait(1.3);
     // she knows the way, and takes the best seat
-    const s = R.nodes.sit_lulu.position; let lit = false; const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: world(s.x, s.y, s.z), yaw: facing + 0.35, each: (x, _, z) => { if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
-    await c.wait(1.35); g.rig.play(bench(), 2.1); await Promise.all([in_, c.wait(2.15)]); indoors(g, place, R.root); await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together"); g.hud.onAct = next; g.hud.leave(() => g.input.emit("back"));
+    const s = R.nodes.sit_lulu.position, seat = world(s.x + 0.03, s.y, s.z + 0.11), dark = shades([[seat[0], seat[1] + 0.003, seat[2], 0.19, 0.19], ...[0.055, -0.05].map((k) => [...world(s.x - 0.02 + k, s.y + 0.004, s.z - 0.045), 0.05, 0.05])]); dark.visible = false; place.root.add(dark); let lit = false; const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: seat, yaw: facing + 0.35, each: (x, _, z) => { if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
+    await c.wait(1.35); g.rig.play(bench(), 2.1); await Promise.all([in_.then(() => { dark.visible = true; }), c.wait(2.15)]); indoors(g, place, R.root); await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together"); g.hud.onAct = next; g.hud.leave(() => g.input.emit("back"));
     let stop = () => {}; await new Promise<void>((d) => { done = d; stop = g.input.on("back", d); }); stop(); g.hud.leave(null); g.rewire(); done = null; live = false; over = null; g.stage.canvas.style.cursor = ""; g.hud.hint(null);
     if (placed.size === ORDER.length) {
       await c.wait(0.3); if (R.nodes.cables) R.nodes.cables.visible = true; g.sound.hit("click", 0.5); await c.wait(0.55); g.sound.hit("switch"); booted = 0; const w = works(); if (w) g.rig.play(w, 1.8);
       await c.tween(1.5, (k, t) => { R.moment("during", "end", k); glow(R, k); spin = 26 * t * t; screen.light = 2.1 * smooth(0.35, 0.6, t); dip = 1 - 0.75 * smooth(0.02, 0.06, t) + 0.55 * smooth(0.1, 0.3, t); }); await c.wait(1.9); g.hud.say("Ten years later, same habit."); await c.wait(2.7);
     }
-    indoors(g, place, null); g.rig.play(eye("cam_door"), 1.5); await c.wait(1.25); bathe(lulu, null); inside = 0; g.air.mood = null; g.rider.mount(); g.rig.snap(g.rider.subject());
+    indoors(g, place, null); g.rig.play(eye("cam_door"), 1.5); await c.wait(1.25); bathe(lulu, null); dark.removeFromParent(); inside = 0; g.air.mood = null; g.rider.mount(); g.rig.snap(g.rider.subject());
   };
   return {
     spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "Go in", act }],

@@ -24,6 +24,8 @@ export interface Cast {
   pose(r: Rider, dt: number): void;
   /** One of his clips from a chosen second, for scenes that hold him halfway through a gesture. */
   act?(clip: string, o?: { from?: number; speed?: number }): number;
+  /** Fetches what he wears to sit on a wall. */
+  lounge?(): Promise<void>;
   /** The point between his two palms, in the world. */
   palms?(out: Vector3): Vector3;
   /** Where the rain lands on him: the middle of his helmet, and between his shoulders. */
@@ -43,7 +45,7 @@ export class Rider {
   /** What he does instead of walking: sitting on a wall, throwing a ball. */
   doing: string | null = null;
   /** Lulù on the ground, showing the way. */
-  cat = { x: 0, y: 0, z: 0, yaw: 0, pace: 0, step: 0, out: false, sit: 1 };
+  cat = { x: 0, y: 0, z: 0, yaw: 0, pace: 0, step: 0, out: false, sit: 1, /** What her paws feel, where it is not flat. */ ground: null as ((x: number, z: number) => number) | null };
   /** She jumps out of the backpack, and back into it. */
   leap: { t: number; up: boolean; from: Vector3; yaw: number } | null = null;
   onLand: (() => void) | null = null;
