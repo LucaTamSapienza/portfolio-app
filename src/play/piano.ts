@@ -25,7 +25,7 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
   /** Who is standing on what, and what will sound by itself in a moment. */
   const on = new Map<string, number>(), later: { t: number; key: number; force: number; hold: number }[] = []; let said = false, waited = 0, since = 9, look: Vector3 | null = null, crossing = false, tapped = false; const hush = g.input.on("tap", () => { tapped = crossing; });
   const sync = () => { const down = new Set(on.values()); for (const q of later) if (q.t <= 0) down.add(q.key); K.keys.forEach((k, i) => { k.want = down.has(i) ? 1 : 0; }); };
-  const strike = (key: number, force: number) => { g.sound.note(K.keys[key].note, force); if (!said) { said = true; g.hud.say("Middle school. I played the piano.", 0, true); } };
+  const strike = (key: number, force: number) => { g.sound.note(K.keys[key].note, force); if (!said) { said = true; g.hud.say("Middle school. I played the piano."); } };
   const put = (who: string, key: number, force: number) => { if ((on.get(who) ?? -1) === key) return false; if (key < 0) on.delete(who); else { on.set(who, key); strike(key, force); } return key >= 0; };
   /** The road answers the front wheel: the rest of the chord runs away from it, left and right. */
   const answer = (key: number, force: number) => { const n = K.keys.filter((k) => !k.black).length; if (key >= n) return; const near = [2, 4, -3, 7, -5].map((d) => key + d).filter((i) => i >= 0 && i < n).slice(0, 3); near.forEach((k, i) => later.push({ t: 0.09 * (i + 1), key: k, force: force * (0.72 - i * 0.12), hold: 0.34 })); };
