@@ -16,7 +16,7 @@ class Wall(Front):
         s.S, s.ch, s.U, s.w, s.N, s.tint, s.age, s.uvo, s.dens = S, ch, U, w, N, tint, age, uvo, dens; s.O = v3(a[0], 0, a[1]); s.yaw = float(np.arctan2(N[0], N[2])); s.holes = []; s.skins = []; s.g0, s.g1 = float(S.plan.y(*a)), float(S.plan.y(*(a + U[[0, 2]] * w))); s.open(S, f"wall at {a[0]:.1f}, {a[1]:.1f}", w, max(s.g0, s.g1))
     def at(s, u, y, o=0.0): return s.O + s.U * u + UP * y + s.N * o
     def hole(s, u, y, wd, hg, d=.22): s.holes.append((u - wd / 2, u + wd / 2, y, y + hg, d))
-    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None, probe=None): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed, probe)
+    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None, probe=None): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed, None if probe is None else probe - s.at(u, y, o))      # asked for as a point of the wall, kept as a step from the piece
     def box(s, u, y, o, w, h, d, mat="sill", col="#c4bba8", age=.6, bevel=.012, mask=(.2, 0, .2, 0), dens=6, faces="ulrfd"): s.S.bag.box(s.ch, mat, s.at(u, y, o), s.U, UP, s.N, (w, h, d), bevel=bevel, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, faces=faces, uv0=s.uvo)
     def corner(s, end):
         """Does the wall turn here, or does another house go on from it?"""
@@ -102,7 +102,7 @@ def top(S, ch, poly, y, rng, kind="flat"):
     lit_ = S.plan.name == "colosseo"      # against a night sky an aerial is a broken thread
     for _ in range(rng.integers(2, 6)): q_, a_, k_ = q(.92), rng.uniform(0, 6), rng.uniform(1, 1.6); lit_ or S.parts.place("antenna", K.antenna, q_, a_, k_)
     for _ in range(rng.integers(1, 4)): S.parts.place("dish", K.dish, q(.92) + UP * .3, 2.4)
-    for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, *(lambda p: (p, rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e", .5, p + UP * 2.4))(q(.9)))      # its light is read over it: a chimney is wider than the arm that reads
+    for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, *(lambda p: (p, rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e", .5, UP * 2.4))(q(.9)))      # its light is read over it: a chimney is wider than the arm that reads
 
 def shutters(rng, f): 
     v = [("0", "0"), ("2.95", "2.95"), ("2.7", "3.0"), ("0", "2.9"), ("0.35", "0.2"), ("1.9", "2.6"), ("0.0", "0.35")][rng.choice(7, p=[.36, .22, .12, .07, .11, .06, .06])]; return v[0], v[1]

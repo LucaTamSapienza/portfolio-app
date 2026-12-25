@@ -148,12 +148,14 @@ def portone(w, h):
 def shop(w, h, state):
     """A shop on the street: roller shutter down, half way, or the window behind it."""
     def b(p):
-        z = -.26; y0 = {"shut": 0, "half": h * .52, "open": h - .42}[state]; r = .078; n = int((h - .34 - y0) / r); Q, Nn, F = [], [], []
+        z = -.26; y0 = {"shut": 0, "half": h * .52, "open": h - .42}[state]; r = .078; n = int((h - .34 - y0) / r); Q, Nn, F = [], [], []; xs = np.array((-.5, -.17, .2, .5)) * (w - .06); c = len(xs)
         for k in range(n + 1):
             y = h - .34 - k * r
-            for q in range(4): a = q / 4; Q += [v3(-w / 2 + .03, y - a * r, z + .016 * np.sin(a * 2 * np.pi)), v3(w / 2 - .03, y - a * r, z + .016 * np.sin(a * 2 * np.pi))]; m = unit(v3(0, .016 * 2 * np.pi / r * np.cos(a * 2 * np.pi), 1)); Nn += [m, m]
-        m = (4 * n + 1) * 2; F = [t for i in range(4 * n) for t in ((2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1))]
-        if n > 0: p.b.add(p.n, "prop", Q[:m], Nn[:m], F, [(q[0], q[1]) for q in Q[:m]], (1, 1, 1, .5), (.5, .35, 1, .75)); p.box((0, y0 + .04, z + .01), (w - .06, .09, .05), rough=.5, metal=.3, grime=.8, faces="fdu")
+            for q in range(4): a = q / 4; Q += [v3(x, y - a * r, z + .016 * np.sin(a * 2 * np.pi)) for x in xs]; m = unit(v3(0, .016 * 2 * np.pi / r * np.cos(a * 2 * np.pi), 1)); Nn += [m] * c
+        m = (4 * n + 1) * c; F = [t for i in range(4 * n) for j in range(c - 1) for o in [i * c + j] for t in ((o, o + c, o + c + 1), (o, o + c + 1, o + 1))]
+        # nobody washes a shutter: mud thrown up from the street at the foot, black where the hands and the rain come down, one side worse than the other
+        T = np.array([(*[1 - .42 * np.clip(1 - q[1] / .95, 0, 1) ** 1.5 - .20 * d - .10 * np.clip((q[1] - h + .9) / .6, 0, 1)] * 3, .5) for i, q in enumerate(Q[:m]) for d in [(.15, 1, .2, .7)[i % c]]]); T[:, 2] *= .955; T[:, 1] *= .985
+        if n > 0: p.b.add(p.n, "prop", Q[:m], Nn[:m], F, [(q[0], q[1]) for q in Q[:m]], T, (.5, .35, 1, .75)); p.box((0, y0 + .04, z + .01), (w - .06, .09, .05), rough=.5, metal=.3, grime=.8, faces="fdu")
         for x in (-1, 1): p.box((x * (w / 2 - .02), h / 2, z + .02), (.05, h, .07), rough=.5, metal=.3, faces="lrf")
         p.box((0, h - .18, z + .04), (w, .36, .1), rough=.6, tint=(.6, .6, .6), faces="fd")
         if state != "shut":

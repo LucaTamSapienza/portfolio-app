@@ -15,10 +15,13 @@ export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet:
   const colour = Fn(() => {
     const out = vec4(0).toVar(); rough.assign(0.9); metal.assign(0); normal.assign(normalViewGeometry);
     If(kind.lessThan(0.5), () => {
-      // iron is the only one that shines, and only where feet have polished it
+      // iron is the only one that shines, and only where feet have polished it. Cast iron is brown-black, dry or wet: as grey as the asphalt, a lid is only a ring drawn on the road
       const t = texture(colours, p), iron = round(mask.x.mul(255)).lessThan(4).select(float(1), float(0)), n = texture(normals, p).ra.mul(2).sub(1), top = dot(t.rgb, vec3(0.333)).mul(6).clamp(0, 1);
+      // the two big lids sit in a ring of tar, and the tar is road: a shade darker than it, never as dark as the iron. If both go dark, what is left is a ring with asphalt inside
+      const cell = round(mask.x.mul(255)), at = fract(p.mul(4)).sub(0.5).mul(2).abs(), tar = smoothstep(0.69, 0.73, cell.lessThan(0.5).select(at.length(), max(at.x, at.y))).mul(cell.lessThan(1.5).select(float(1), float(0)));
       // what lies on the ground gets as wet as the ground
-      const soaked = smoothstep(0, 0.35, wet.mul(1.5).sub(0.3)).mul(smoothstep(0.9, 0.98, normalWorldGeometry.y)); out.assign(vec4(t.rgb.mul(soaked.mul(-0.62).add(1)), t.a.mul(soaked.mul(-0.3).add(1)))); rough.assign(mix(float(0.9), mix(0.88, 0.7, top), iron).mul(soaked.mul(-0.45).add(1))); metal.assign(iron.mul(top).mul(0.12)); normal.assign(bump(n, vec2(p.x, p.y.negate()), 1));
+      const soaked = smoothstep(0, 0.35, wet.mul(1.5).sub(0.3)).mul(smoothstep(0.9, 0.98, normalWorldGeometry.y)); // Dead leaves go limp and dark; iron drinks nothing: it only shines more, on the studs, and stays as solid as it was
+      const drunk = soaked.mul(iron.mul(-0.75).add(1)).toVar(); out.assign(vec4(t.rgb.mul(drunk.mul(-0.62).add(1)).mul(mix(vec3(1), mix(mix(vec3(0.27, 0.25, 0.23), vec3(0.25, 0.25, 0.26), soaked).mul(smoothstep(0.45, 0.75, top).mul(0.9).add(1)), vec3(0.72), tar), iron)), t.a.mul(drunk.mul(-0.3).add(1)))); rough.assign(mix(float(0.9), mix(0.88, 0.62, top.mul(tar.oneMinus())), iron).mul(soaked.mul(iron.mul(-0.3).add(0.45)).oneMinus())); metal.assign(iron.mul(top).mul(tar.oneMinus()).mul(0.2)); normal.assign(bump(n, vec2(p.x, p.y.negate()), 1));
     }).Else(() => {
       // chain link: wires where two families of diagonals pass; far away it is only a veil
       const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(pixels(q), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.05)));
@@ -26,7 +29,7 @@ export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet:
       const melt = smoothstep(0.25, 1.1, max(aa.x, aa.y)).toVar(); out.assign(vec4(mix(paint, vec3(0.22, 0.2, 0.17), macro(p.mul(0.2)).b.mul(0.6)).mul(melt.mul(-0.62).add(1)), max(l.x, l.y).mul(0.95))); rough.assign(mix(0.55, 0.95, melt)); metal.assign(melt.oneMinus().mul(0.2));
     });
     // a lid of iron is darker than the road, also against the light
-    settle(normal, undefined, float(0.85).mul(wet.mul(1.6).clamp(0, 1).oneMinus())); return out;
+    settle(normal, undefined, float(0.88)); return out;
   });
   const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: metal, normalNode: normal, lightMapNode: soft };
   return () => { const m = new StreetMaterial(); Object.assign(m, nodes, { side: DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, vertexColors: false }); return m; };

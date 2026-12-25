@@ -128,7 +128,7 @@ def roof(S, ch, poly, walls, top, par, tiled, tint, age, rng):
             O = v3(a[0], 0, a[1]); bag.quad(ch, "plaster", O + U * w + UP * top - N * .22, -U, UP, w, par, tint=(*tint, age), dens=3) if par > 0 else None
             bag.box(ch, "sill", O + U * w / 2 + UP * (T + .03) - N * .1, U, UP, N, (w + .1, .06, .32), bevel=.01, tint=(*hexrgb("#b9b1a1"), .7), mask=(0, 0, 0, 0), dens=6)
         q = lambda: (lambda p: v3(p[0], top, p[1]))(c + (poly[rng.integers(4)] - c) * rng.uniform(.2, .75))
-        (rng.random() < .7) and parts.place("tank", K.tank, q(), 0, rng.uniform(.8, 1.1)); parts.place("antenna", K.antenna, q(), rng.uniform(0, 6)); parts.place("chimney", K.chimney, *(lambda c_: (c_, walls[0][4] @ v3(1, 0, 0), 1, "#b9a98e", .5, c_ + UP * 1.8))(q())); (rng.random() < .8) and parts.place("dish", K.dish, q() + UP * (par * .6), 2.4 + rng.normal(0, .06))
+        (rng.random() < .7) and parts.place("tank", K.tank, q(), 0, rng.uniform(.8, 1.1)); parts.place("antenna", K.antenna, q(), rng.uniform(0, 6)); parts.place("chimney", K.chimney, *(lambda c_: (c_, walls[0][4] @ v3(1, 0, 0), 1, "#b9a98e", .5, UP * 1.8))(q())); (rng.random() < .8) and parts.place("dish", K.dish, q() + UP * (par * .6), 2.4 + rng.normal(0, .06))
         return
     # hip roof with coppi: eaves all round, the ridge along the longer side
     ov, k = .42, len(poly); E = []
@@ -147,7 +147,7 @@ def roof(S, ch, poly, walls, top, par, tiled, tint, age, rng):
         parts.place(f"gutter", gutter, (a + b2) / 2 + out * .03 - UP * .03, yaw, (w, 1, 1), "#8a7663", rng.random())
     for A, B in ((q[0], R1), (q[1], R0), (q[2], R0), (q[3], R1), (R0, R1)):
         a, b2 = e3(A, y + (0 if A is not R0 else rise)), e3(B, y + rise); S.bag.tube(ch, "ridge", [a + UP * .03, b2 + UP * .03], .1, 7, tint=hexrgb("#a8664a"), mask=(0, 0, 0, 0))
-    p = e3((R0 + poly[rng.integers(4)]) / 2, y + rise * .45); parts.place("chimney", K.chimney, p, float(np.arctan2(ax[0], ax[1])), 1, "#b9a98e", .5, p + UP * 1.8); parts.place("antenna", K.antenna, p + v3(.4, .2, .3), rng.uniform(0, 6)); (rng.random() < .7) and parts.place("dish", K.dish, p + v3(-.5, .2, -.4), 2.4)
+    p = e3((R0 + poly[rng.integers(4)]) / 2, y + rise * .45); parts.place("chimney", K.chimney, p, float(np.arctan2(ax[0], ax[1])), 1, "#b9a98e", .5, UP * 1.8); parts.place("antenna", K.antenna, p + v3(.4, .2, .3), rng.uniform(0, 6)); (rng.random() < .7) and parts.place("dish", K.dish, p + v3(-.5, .2, -.4), 2.4)
 
 def eave_far(p):
     """The same for the side street, where nobody stands under it."""

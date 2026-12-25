@@ -102,6 +102,13 @@ def cabinet(k):
 def jbox(p):
     p.box((0, .08, .03), (.17, .13, .07), tint=col("#8d8f8b"), own=0, rough=.55, bevel=.006, grime=.8)
     for x, y in ((-.05, -1), (.04, -1), (.0, 1)): p.tube([(x, .08, .02), (x, .08 + y * .6, .015)], .010 if y < 0 else .013, 5, tint=col("#a9a9a4"), own=0, rough=.6)
+def drop(l, k):
+    """A box and the conduit it hangs from, with its clips. `l` is how far down it comes."""
+    def b(p):
+        c = col(("#8f908a", "#a7a498", "#5d5b55")[k]); p.box((0, .09, .035), (.15 + .03 * k, .18, .075), tint=col("#8d8f8b"), own=0, rough=.55, bevel=.006, grime=.9); p.box((0, .09, .076), (.10, .13, .008), tint=col("#7f817d"), own=0, rough=.5, faces="fudlr", grime=.8)
+        x = (-.03, 0, .035)[k]; p.box((x, (.18 + l) / 2, .016), (.024, l - .18, .026), tint=c, own=0, rough=.55, faces="lrf", grime=.8)
+        for y in np.arange(.42, l, .62): p.box((x, y, .017), (.046, .018, .034), tint=col("#6d6c66"), own=0, metal=.4, faces="udlrf", grime=.8)
+    return reach(-.10, .10, 0, l)(b)
 @reach(-.10, .10, 0, .40)
 def plate(p):
     """The buzzers of eighteen flats, and the names have faded."""
@@ -152,6 +159,10 @@ def skinline(pts, r):
     return LineString(pts).buffer(r)
 
 HERO = ("forno", "bar", "bici")
+light = lambda c: float((np.asarray(c, float)[:3] ** 2.2) @ (.2126, .7152, .0722))      # of a colour as it is written, sRGB
+def plinth(tint, base, k=.72):
+    """The foot of a wall is always darker than the wall, and never a black band: a quarter less light, more or less, whatever it is made of."""
+    r = light(tint) / light(base); return np.clip(np.asarray(tint, float) * (np.clip(r, k - .05, k + .03) / r) ** (1 / 2.2), .02, .9)
 def palace(S, b):
     rng = np.random.default_rng(4000 + b["seed"] * 11 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .12; H0, H = 4.7, 3.85; T = fl + H0 + (n - 1) * H; y1 = fl + H0; close = not b["id"].startswith("equi")
     tint = hue(COLORS[b.get("color", "ochre")], rng); base = np.array(hexrgb(rng.choice(["#a99f8c", "#b3a489", "#a09483", "#b8a78b"]))) if rng.random() < .6 else np.array(tint) * .90; age = float(rng.uniform(.25, .5)); stone = rng.choice(STONES); shut = ["#2f4634", "#38523f", "#46382b", "#4b3b2c", "#2b4236", "#554c3f"][rng.integers(6)]; iron = IRON[rng.integers(len(IRON))]; hood = rng.permutation(["ped", "hood", "flat"]); quoin = rng.random() < .6; door = SHUTTER[rng.integers(1, 5)]; ww = round(rng.uniform(1.08, 1.2), 1) + .05; pitch = rng.uniform(2.85, 3.3)
@@ -184,7 +195,7 @@ def palace(S, b):
                 continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g2", grille(1.0, 1.65), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
             if rng.random() < .7 and pl > fl + .75: o.hole(u, fl + .20, .7, .36, .2); o.part("cellar2", cellar if close else K.cellar, u, fl + .20, .05, stone)
-        low = [h for h in o.holes if h[2] < fl + 2.6]; D = skin.Damp(int(rng.integers(1e4)), rng.uniform(.7, 1.3), rng.uniform(.35, .8)) if close else None; off = {"render": .045, "paint": .022, "trav": .05}[foot]; ptint = {"render": np.array(hexrgb(rng.choice(["#776f62", "#7d7466", "#6d665c"]))), "paint": np.array(base) * rng.uniform(.52, .68), "trav": np.array(hexrgb("#968b78"))}[foot]; pmat = {"render": "cement", "paint": "plaster", "trav": "slab"}[foot]
+        low = [h for h in o.holes if h[2] < fl + 2.6]; D = skin.Damp(int(rng.integers(1e4)), rng.uniform(.7, 1.3), rng.uniform(.35, .8), slow=.46, dark=.30) if close else None; off = {"render": .045, "paint": .022, "trav": .05}[foot]; ptint = {"render": np.array(hexrgb(rng.choice(["#776f62", "#7d7466", "#6d665c"]))), "paint": np.array(base) * rng.uniform(.52, .68), "trav": np.array(hexrgb("#968b78"))}[foot]; ptint = plinth(ptint, base); o.foot = light(ptint) / light(base); pmat = {"render": "cement", "paint": "plaster", "trav": "slab"}[foot]
         A = skin.wall(o, y0, pl, pmat, ptint, damp=D, fine=pl, off=off, foot=.15); _, x, past, *_ = o.skirts[-1]
         for x0, x1 in sorted((h[0], h[1]) for h in o.holes if h[2] < pl < h[3]) + [(past, past)]:
             if x0 - x > .08: S.bag.sweep(ch, pmat, [o.at(x, pl), o.at(x0, pl)], [(off, 0), (off - .012, .022), (-.002, .04)], side=N, tint=(*np.clip(ptint * .88, 0, 1), age), dens=6, uv0=o.uvo)
@@ -202,7 +213,7 @@ def palace(S, b):
                 if front and b.get("lean") == [f, k]: continue
                 if st in ("open", "ajar") and rng.random() < .30: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
                 elif st not in ("flap", "flap1") and rng.random() < .12: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
-        skin.wall(o, y1 - .12, T, "plaster", eaves=True, foot=0)
+        weather(o, y1 - .12, T, tint, us, ww, front or b["id"] in SEEN)
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=close); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
@@ -214,6 +225,20 @@ def palace(S, b):
         if front: S.bag.quad(ch, "plaster", o.at(w - .10, y0, -.03), U, UP, .22, T - y0, tint=(*np.clip(np.array(tint) * .7, 0, 1), .5), dens=2)      # two houses never quite touch: something has to be there
         life(S, o, b, A, B, D, rng, us, w / nb, doors, low, fl, pl, off, y1, T, n, H0, H, base, tint, close, front)
     top(S, ch, poly, T + .3, rng)
+
+SEEN = ("scalo_L0", "volsci_L6", "volsci_R21", "volsci_L16")      # the houses whose sides anybody rides past, too
+def weather(o, y0, T, tint, us, ww, seen):
+    """The storeys above the shops. The sun eats the paint by the room and not by the hand, every sill cries from its two corners, the gutter
+    leaks where it is joined, and who had scaffolding up for a window painted round the window. Without all this a front in the sun is a sheet of paper."""
+    if not seen: skin.wall(o, y0, T, "plaster", eaves=True, foot=0); return
+    rng = np.random.default_rng(int(abs(o.O[0] * 31 + o.O[2] * 47)) + 11); D = skin.Damp(int(rng.integers(1e4)), .02, 0, cut=True, slow=.62); g = min(o.g0, o.g1); up = [h for h in o.holes if h[2] > y0 + .3]
+    for i in rng.permutation(len(up))[:max(3, len(up) // 2)]: h = up[i]; D.run(h[0 if rng.random() < .5 else 1], h[2] - .06 - g, rng.uniform(.7, 1.9), rng.uniform(.07, .13), rng.uniform(.32, .60))
+    for _ in range(int(rng.integers(2, 4))): D.run(rng.uniform(.3, o.w - .3), T - .1 - g, rng.uniform(1.6, 4.5), rng.uniform(.14, .34), rng.uniform(.30, .52))
+    C = skin.wall(o, y0, T, "plaster", tint, damp=D, fine=T - .1, step=1.15, eaves=True, foot=0); base = np.array(tint)
+    for i in rng.permutation(len(up))[:int(rng.integers(2, 5))]:      # where a sill was mended: a hand of newer paint under it, or cement that nobody painted, with the edge that a trowel leaves
+        h = up[i]; y_ = h[2] - rng.uniform(.18, .30); a_, b_ = h[0] - rng.uniform(-.3, .5), h[1] + rng.uniform(-.3, .6); q = Polygon(skin.ragged(sbox(a_, max(y0 + .4, y_ - rng.uniform(.4, .95)), b_, y_).exterior, rng, .035, .30)).buffer(0); grey = rng.random() < .3
+        C.lay(C.free(q, .16), "cement" if grey else "plaster", np.clip(base * .45 + np.array((.53, .50, .45)) * .50 if grey else base * rng.uniform(.86, 1.07) + rng.normal(0, .005, 3), .05, .92), .004, .4, .9)
+    for _ in range(int(rng.integers(1, 3))): C.flake(skin.lost(rng.uniform(.8, o.w - .8), rng.uniform(y0 + .6, T - 2.2), rng.uniform(.5, 1.2), rng.uniform(.4, 1.0), rng, 6).intersection(sbox(.05, y0 + .5, o.w - .05, T - .8)), rng, (("cement", tuple(base * .28 + np.array((.52, .49, .44)) * .68)),), lip=.012)
 
 def hollow(w, h):
     """The hole of a shop that is open: its room is a model of its own (tools/blender/volsci/shops.py), this is only the casing of the shutter."""
@@ -240,7 +265,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
             while y < T - .9: l = min(3.0, T - .75 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#83766a"); y += l
             g = (o.g0 if u < 1 else o.g1) + .12; o.part("pipe_foot", ironfoot, u, g, off * .7, probe=o.at(u, fl + 2.8, .27)); g + 2.2 < fl + 2.19 and o.part("pipe_2.2", K.pipe(2.2), u, fl, .02, "#57504a"); D and D.run(u, fl + 2, 1.9, .16, .30)
     if not close: return
-    seen = front or b["id"] in ("scalo_L0", "volsci_L6", "volsci_R21", "volsci_L16")      # which sides anybody rides past
+    seen = front or b["id"] in SEEN
     for y in (y1 + .56, y1 - .55):
         if seen and rng.random() < .8: k = max(1, round(w / 3.2)); [o.part(f"pipecable{q}", cable(3.2, q), j * w / k, y, .0, scale=(w / k / 3.2, 1, 1)) for j in range(k) for q in [int(rng.integers(3))]]
     free = [u for u in mid if clear(u, .3, fl, 2.4)]; rng.shuffle(free)
@@ -249,19 +274,23 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
         while y < T - 1.6: o.part("pipegas", gas(3.0), u, y, .0); y += 3.0
         k = int(rng.integers(6)); o.hang(f"meter_k{k}", cabinet(k), u + .12, fl + rng.uniform(.62, .9), .0)
     for u in free[1:3 if front else 2]: k = int(rng.integers(6)) if front else 2 * int(rng.integers(2)); rng.random() < .5 and o.hang(f"meter_k{k}", cabinet(k), u - .3, fl + rng.uniform(.7, 1.15), .0); o.hang("meter_box", jbox, u + .1, fl + rng.uniform(2.3, 2.7), 0)
+    # every box has its wire: it comes down the wall in a grey conduit from the bundle under the cornice. One piece, so that the box cannot slide away from it
+    if seen:
+        own = np.random.default_rng(int(abs(o.O[0] * 53 + o.O[2] * 71)) + 3)
+        for u in free[1:4]: l = round(float(own.choice([1.5, 1.7, 1.9])), 1); k = int(own.integers(3)); o.hang(f"drop_{l}_{k}", drop(l, k), u - .3 + own.uniform(-.1, .1), y1 - .55 - l, 0)
     for u in mid:
         if rng.random() < .16: o.hang("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
     # mended, painted over, mended again
     lum = float(np.mean(base)); # in the rain all of it gets twice as dark: painted any darker than this, a missing piece of plaster looks like a hole
     # what comes out under it is the same wall, twenty years dirtier: half way between the paint and the render. Bricks show only where the hole is old and deep
-    half = lambda c, k: np.array(c) * rng.uniform(.95, 1.05) * .5 + np.asarray(k)[:3] * .84 * .5; under = [("cement", half((.52, .485, .435), base)), ("brick", np.array((.86, .82, .78)))]; back = [("cement", half((.50, .47, .42), A.tint))]
+    half = lambda c, k: np.array(c) * rng.uniform(.95, 1.05) * .68 + np.asarray(k)[:3] * .84 * .32; under = [("cement", half((.52, .485, .435), base)), ("brick", np.array((.86, .82, .78)))]; back = [("cement", half((.50, .47, .42), A.tint))]
     for _ in range(int(rng.integers(1, 4))):      # the town hall paints over names, never with the right colour
-        q, h = rng.uniform(.9, 2.6), rng.uniform(.7, 1.3); u = rng.uniform(.6, w - .6); g = B.free(sbox(u - q / 2, max(pl + .05, fl + .9), u + q / 2, fl + 1.0 + h), .26); B.lay(g, "plaster", np.clip(np.array(base) * rng.uniform(.88, 1.12) + rng.normal(0, .015, 3), 0, 1), .0035, age=.3, mask=(0, .1, 0, 0))
+        q, h = rng.uniform(.9, 2.6), rng.uniform(.7, 1.3); u = rng.uniform(.6, w - .6); g = B.free(sbox(u - q / 2, max(pl + .05, fl + .9), u + q / 2, fl + 1.0 + h), .26); B.lay(g, "plaster", np.clip(np.array(base) * rng.uniform(.88, 1.12) + rng.normal(0, .007, 3), 0, 1), .0035, age=.3, mask=(0, .1, 0, 0))
     # plaster falls where the water is: at the foot, and next to a pipe that leaks
     wet = [(q[0] + q[1]) / 2 for q in o.pipes] + [0, w]; spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; spots.sort(key=lambda u: min(abs(u - q) for q in wet) + rng.uniform(0, 1.2))
-    for u in spots[:int(rng.integers(2, 4)) if seen else 1]: B.flake(skin.lost(u, pl + .03, rng.uniform(.6, 1.7), rng.uniform(.3, .85), rng, int(rng.integers(5, 13))).buffer(-.01), rng, under if rng.random() < .3 else under[:1])
-    for u in spots[3:6] if seen else ():
-        if min(abs(u - q) for q in wet) < .7: B.flake(skin.lost(u, fl + rng.uniform(1.4, 2.0), rng.uniform(.3, .6), rng.uniform(.3, .7), rng, 4), rng, under[:1])
+    for u in spots[:int(rng.integers(3, 5)) if seen else 1]: B.flake(skin.lost(u, pl + .03, rng.uniform(.6, 1.9), rng.uniform(.35, 1.05), rng, int(rng.integers(5, 13))).buffer(-.01), rng, under if rng.random() < .3 else under[:1], lip=.017 if seen else .011)
+    for u in spots[4:7] if seen else ():
+        if min(abs(u - q) for q in wet) < .7: B.flake(skin.lost(u, fl + rng.uniform(1.4, 2.0), rng.uniform(.3, .6), rng.uniform(.3, .7), rng, 4), rng, under[:1], lip=.015)
     for u in spots[-2:] if seen else (): A.flake(skin.lost(u, fl + rng.uniform(-.05, .1), rng.uniform(.5, 1.5), rng.uniform(.2, .45), rng, int(rng.integers(4, 9))).intersection(sbox(0, fl - .1, w, pl - .03)), rng, back, lip=.013)
     for _ in range(rng.poisson(w * (.34 if front else .5))):
         t = int(rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .05, .05, .09, .07])); q = rng.uniform(.6, 1.7) if t < 12 else rng.uniform(.5, .7); h = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .4, w - q / 2 - .4), fl + (rng.uniform(.75, 1.7) if t < 12 else rng.uniform(1.35, 1.7))
@@ -288,7 +317,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
         x, room = .55, []
         for a_, b_ in sorted((h_[0] - .32, h_[1] + .32) for h_ in o.holes if h_[2] < pl + 1.3 and h_[3] > pl + .1) + [(w - .55, w)]: a_ - x > .85 and room.append((x, a_)); x = max(x, b_)
         for a_, b_ in room:
-            if many.random() < .62 and not any(q[0] < b_ and q[1] > a_ for q in o.pipes): story(S, ("rich_" if ch[:5] != "rich_" else "") + ch, o.O + o.U * 0, o.U, o.N, w, lambda u: pl - .52, B.y0, pl + 1.9, B.chart, np.array(base), "plaster", o.uvo, only=(a_, b_))
+            if many.random() < .85 and not any(q[0] < b_ and q[1] > a_ for q in o.pipes): story(S, ("rich_" if ch[:5] != "rich_" else "") + ch, o.O + o.U * 0, o.U, o.N, w, lambda u: pl - .52, B.y0, pl + 1.9, B.chart, np.array(base), "plaster", o.uvo, only=(a_, b_))
     calls = [u for u in np.arange(.7, w - .6, .45) if clear(u, .35, fl + .9, .9)]; rng.shuffle(calls)
     for u0 in calls[:2 if front else 1] if seen or front else ():
         for _ in range(int(rng.integers(3, 6))):

@@ -109,6 +109,6 @@ def arcs(S):
     """The kerb goes round the corner: short stones, each a little turned."""
     g, rng = S.g, np.random.default_rng(17)
     for m, a, b in g.arcs:
-        t0, t1 = np.arctan2(a[1], a[0]), np.arctan2(b[1], b[0]); t1 = t0 + (t1 - t0 + np.pi) % (2 * np.pi) - np.pi; n = 7
+        t0, t1 = np.arctan2(a[1], a[0]), np.arctan2(b[1], b[0]); t1 = t0 + (t1 - t0 + np.pi) % (2 * np.pi) - np.pi; n = max(7, round(abs(t1 - t0) * CORNER / .30))      # short enough that the corner is a curve and not a polygon
         for k in range(n):
             q = [m + np.array([np.cos(t), np.sin(t)]) * (CORNER - .065) for t in (t0 + (t1 - t0) * (k + .01) / n, t0 + (t1 - t0) * (k + .99) / n)]; A, B = (v3(p[0], float(S.plan.y(*p)) + .11 * float(g.fall(np.asarray(p)[None])[0]), p[1]) for p in q); U = unit(B - A); W = unit(v3(*(lambda c: (c[0], 0, c[1]))((q[0] + q[1]) / 2 - m))); U = U if np.cross(U, UP) @ W > 0 else -U; c = rng.uniform(.62, .70); O, l, uv = (A + B) / 2 + UP * (rng.uniform(-.004, .006) + .004 - .13), np.linalg.norm(B - A), rng.uniform(0, 9, 2); t = (c, c * .98, c * .95, rng.uniform(.3, .8)); S.bag.box(S.chunk([m]), "kerb", O, U, UP, W, (l, .26, .15), bevel=.02, tint=t, mask=(0, .6, 0, rng.random()), dens=8, faces="u", uv0=uv); g.face(S.chunk([m]), "kerb", O + W * .075, U, UP, W, l / 2, .15, .02, t, rng.random(), uv)

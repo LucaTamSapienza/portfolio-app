@@ -88,7 +88,7 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo, only=None):
     from shapely.affinity import rotate
     from .ground import earclip, polys
     from .skin import lost
-    rng = np.random.default_rng(int(abs(O[0] * 577 + O[2] * 263)) + 17); bag = S.bag; at = lambda u, y, o: O + U * u + UP * y + N * o; flip = np.cross(U, UP) @ N < 0
+    rng = np.random.default_rng(int(abs(O[0] * 577 + O[2] * 263)) + 17 + (int(only[0] * 97) + 1 if only else 0)); bag = S.bag; at = lambda u, y, o: O + U * u + UP * y + N * o; flip = np.cross(U, UP) @ N < 0
     def sheet(g, mat_, col, o, mask=(.1, .1, 0, 0), age=.4):
         for p in polys(g.intersection(sbox(.02, y0, l - .02, top - .04))):
             if p.area < .002: continue
