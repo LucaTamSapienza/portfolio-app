@@ -70,7 +70,7 @@ export class Book {
   readonly root = new Group(); private paper = new Sheet(); private boards = new Sheet(); private map: CanvasTexture; readonly fact: Fact; private done = false;
   constructor(f: Fact, readonly kind: number, soft: Soft, scale: number) {
     this.fact = f; this.map = print(f, scale); this.shape(0, 0.02); const make = (g: BufferGeometry, m: ReturnType<typeof solid>) => { const o = new Mesh(g, m); o.receiveShadow = true; o.castShadow = false; o.userData.soft = soft; o.frustumCulled = false; this.root.add(o); return o; };
-    make(this.paper.geo, solid({ map: this.map, rough: 0.92, specular: 0.35, shine: 0.22 }, "paper")).userData.pick = this; make(this.boards.geo, solid({ map: bindings(), rough: boundIn(kind).kind === "leather" ? 0.45 : 0.8, specular: 0.8 }, "binding")); this.root.userData.pick = this;
+    make(this.paper.geo, solid({ map: this.map, rough: 0.92, specular: 0.35, shine: 0.4 }, "paper")).userData.pick = this; make(this.boards.geo, solid({ map: bindings(), rough: boundIn(kind).kind === "leather" ? 0.45 : 0.8, specular: 0.8 }, "binding")); this.root.userData.pick = this;
   }
   dispose() { this.root.removeFromParent(); this.map.dispose(); this.root.traverse((o) => { const m = o as Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as any).dispose(); } }); }
 
@@ -129,8 +129,8 @@ export class Flight {
     }
     this.t += dt; const T = clamp((this.t - this.wait) / this.dur, 0, 1), k = T * T * (3 - 2 * T) * 0.35 + (1 - (1 - T) ** 2.4) * 0.65, near = this.p2.copy(this.to).add(this.x.set(0, 0.35, 1.5).applyQuaternion(UPRIGHT)); this.p1.copy(this.a).addScaledVector(this.va, 0.55);
     if (this.t < this.wait) this.now.addScaledVector(this.va, dt); else { const j = 1 - k; this.now.set(0, 0, 0).addScaledVector(this.a, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(near, 3 * j * k * k).addScaledVector(this.to, k * k * k); }
-    if (this.t < this.wait) this.a.copy(this.now); this.f.copy(this.now).sub(r.position); const hover = smooth(0.8, 1, T); if (this.f.lengthSq() > 1e-8) { this.aim(this.f, this.q1); } r.position.copy(this.now); r.position.y += Math.sin(clock * 1.15 + i * 1.9) * 0.006 * hover;
-    const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.8 + i) * 0.012 * hover); r.quaternion.multiply(this.q1); this.was = lerp(1.3, this.size, smooth(0.25, 0.95, T)); r.scale.setScalar(this.was);
+    if (this.t < this.wait) this.a.copy(this.now); this.f.copy(this.now).sub(r.position); const hover = smooth(0.8, 1, T); if (this.f.lengthSq() > 1e-8) { this.aim(this.f, this.q1); } r.position.copy(this.now); r.position.y += Math.sin(clock * 1.15 + i * 1.9) * 0.0028 * hover;
+    const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.8 + i) * 0.005 * hover); r.quaternion.multiply(this.q1); this.was = lerp(1.3, this.size, smooth(0.25, 0.95, T)); r.scale.setScalar(this.was);
     const flap = smooth(0.62, 0.3, T), cup = (0.4 + Math.sin(this.t * 9) * 0.2) * flap + Math.sin(clock * 1.7 + i) * 0.008 * hover + (1 - flap) * 0.75 * smooth(0.95, 0.55, T); b.shape(Math.abs(cup) < 0.0005 ? 0 : cup, smooth(0.5, 1, clamp((this.t - this.wait) / (this.dur * 1.22), 0, 1))); this.home = T >= 1; return false;
   }
   /** Flying like the others: spine along the way, pages to the sky. */
