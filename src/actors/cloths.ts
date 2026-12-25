@@ -55,7 +55,7 @@ export class Cloths {
       c.look.rough = Math.min(1.25, c.rough * lerp(1, k.rough, wet) * lerp(1, 1.2, dark * (1 - wet))); c.look.specular = lerp(c.specular, k.specular, wet) * skin * lerp(1, 0.6, dark * (1 - wet));
       // a stitch is thinner than a pixel from the saddle, and at night each one that finds a lamp is a white dot
       c.look.bump = c.bump * lerp(1, 0.6, dark); if (room && k.indoors) TONE.setRGB(...k.indoors); else TONE.setRGB(back(AIR.r), back(AIR.g), back(AIR.b)); c.m.color.copy(c.dry).multiplyScalar(lerp(1, k.dark, wet) * ink * (room ? k.room ?? 1 : 1)).multiply(TONE); c.look.fuzz!.multiply(TONE);
-      const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g)); c.look.card = lerp(1, k.night[0], dark) + low * (k.low[0] - 1);
+      const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g)); c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1); // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
     }
   }
 }

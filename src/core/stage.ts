@@ -4,7 +4,7 @@ import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, N
 import * as TSL from "three/tsl";
 import { crew } from "./crew.ts";
 import { film } from "./film.ts";
-import { setGrain } from "./grain.ts";
+import { addUp, setGrain } from "./grain.ts";
 import { motion, taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { twins } from "./twins.ts";
@@ -83,7 +83,7 @@ export class Stage {
   }
 
   private build() {
-    const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 }));
+    const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 })); addUp(t.temporal);
     if (t.temporal) p.setMRT(mrt({ output, velocity: motion }));
     if (t.temporal) { this.overPass = pass(this.over, camera, { samples: 0, depthBuffer: false }); this.overPass.setResolutionScale(OVER); const o = this.overPass, draw = o.updateBefore; o.updateBefore = (f: N) => { const on = this.over.children.some((c) => c.visible); if (on || this.fell) draw.call(o, f); this.fell = on; }; this.wall = perspectiveDepthToViewZ(texture(p.renderTarget.depthTexture).sample(screenUV).r, p._cameraNear, p._cameraFar); }
     const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.watch(raw, t.temporal ? (at: N) => perspectiveDepthToViewZ(p.getTextureNode("depth").sample(at).r, p._cameraNear, p._cameraFar).negate() : null);

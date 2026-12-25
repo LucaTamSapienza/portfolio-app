@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Vector3, type SkinnedMesh, type Texture } from "three";
 import { arrange, solid } from "../../core/matter.ts";
 import { knob } from "../../core/family.ts";
+import { throwOf } from "../../core/grain.ts";
 import { LightingModel, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
   BRDF_GGX, Fn, attribute, cameraViewMatrix, clamp, diffuseColor, dot, exp, float, floor, fract, fwidth, instanceIndex, log2, max, mix,
@@ -119,7 +120,8 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const coat = attribute("color", "vec4") as any;
   const length = coat.r.mul(LONGEST).mul(u.length);
   // the outermost copy first: what it covers is never shaded again. From far away fewer copies make the same coat
-  const layers = knob(o.shells, (l) => l.layers) as any, h = varying(max(float(1).sub(float(instanceIndex as any).div(layers)), 0), "v_furHigh") as any, skin = h.lessThan(float(0.5).div(layers)) as any;
+  // In every frame the copies stand somewhere else between one and the next: added up over time they are hairs, and not rows of dots along a hair
+  const layers = knob(o.shells, (l) => l.layers) as any, copy = float(instanceIndex as any), high = varying(copy.greaterThan(layers.sub(0.5)).select(float(-1), float(1).sub(copy.add(throwOf).div(layers))), "v_furHigh") as any, h = max(high, 0) as any, skin = high.lessThan(0) as any;
 
   const hairDir = varying(vec3(0), "v_furHair") as any;
   m.positionNode = Fn((_: any, builder: any) => {

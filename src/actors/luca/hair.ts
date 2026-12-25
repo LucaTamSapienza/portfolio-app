@@ -5,6 +5,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardNodeMate
 import * as TSL from "three/tsl";
 import { smooth } from "../../core/math.ts";
 import { underSky } from "../../core/matter.ts";
+import { throwOf } from "../../core/grain.ts";
 import { FurLighting, furUniforms } from "../lulu/fur.ts";
 import { strandTexture } from "../lulu/strands.ts";
 
@@ -26,7 +27,7 @@ const long = (p: Vector3) => 0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 
 let coat: { m: MeshStandardNodeMaterial; layers: { value: number } } | null = null;
 function material(layers: number) {
   if (coat) return coat; const m = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 }), count = uniform(layers), u = furUniforms(); m.name = "hair"; (u.backlight as any).value = 0.35; (u.shine as any).value = 0.25;
-  const grow = attribute("color", "vec4") as N, length = grow.r.mul(LONGEST), h = varying(max(float(1).sub(float(instanceIndex).div(count)), 0), "v_hairHigh") as N, dir = varying(vec3(0), "v_hairWay") as N;
+  const grow = attribute("color", "vec4") as N, length = grow.r.mul(LONGEST), h = varying(max(float(1).sub(float(instanceIndex).add(throwOf).div(count)), 0), "v_hairHigh") as N, dir = varying(vec3(0), "v_hairWay") as N;
   m.positionNode = Fn((_: any, builder: any) => {
     const n = normalize(normalLocal).toVar(), t = tangentLocal as N, way = normalize(t.sub(n.mul(dot(t, n))).add(vec3(1e-5))).toVar(), stands = mix(0.42, 0.62, grow.r), tip = normalize(n.mul(stands).add(way.mul(h.mul(0.5).add(0.62)))).toVar(), off = tip.mul(length.mul(h)).toVar();
     dir.assign(cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(tip, 0))).xyz); if (builder.needsPreviousData()) positionPrevious.addAssign(off); return positionLocal.add(off);

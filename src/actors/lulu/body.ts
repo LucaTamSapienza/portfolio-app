@@ -8,6 +8,7 @@ import { calm, type ActorLight } from "../lit.ts";
 import { Bell } from "./bell.ts";
 import { Eye, bulge } from "./eye.ts";
 import { growFur } from "./fur.ts";
+import { Skin, loose } from "./skin.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 0.34, trot: 0.6, run: 1.53 } as const;
@@ -26,10 +27,10 @@ const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector
 export class Lulu {
   readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
-  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private bell: Bell | null; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
+  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private bell: Bell | null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
   constructor(gltf: GLTF, light: ActorLight, private readonly shells: number) {
-    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh; this.bell = Bell.on(this.cat, get("body")); this.fur = growFur(get("body"), { shells }); this.eye = new Eye((get("eyeball_l").material as any).map);
+    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); this.bell = Bell.on(this.cat, body); this.fur = growFur(body, { shells }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map);
     for (const s of ["l", "r"]) { const e = get(`eyeball_${s}`); bulge(arrange(e.geometry)); e.material = this.eye.material; get(`cornea_${s}`).removeFromParent(); }
     underSky(this.fur.coat.material as any); (this.fur.coat.material as any).userData.look = {}; outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/coat|whiskers|eyeball/.test(o.name); o.receiveShadow = true; } });
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
@@ -55,6 +56,8 @@ export class Lulu {
       const r = this.rest[i]; reach(bone(`upperarm_${s}`), bone(`forearm_${s}`), hand, h.lerp(new Vector3().copy(r.at).applyMatrix4(nest.matrixWorld), w), this.p.copy(this.r).multiply(r.q));
     }
   }
+  /** Seen once, still and looking ahead: the skin of the pose in the bag. */
+  private learn() { const was = [this.yaw, this.pitch, this.roll, this.you, this.out]; this.yaw = this.pitch = this.roll = this.you = 0; this.out = 1; this.pace(0, 0); this.cat.updateMatrixWorld(true); this.skin.learn(); [this.yaw, this.pitch, this.roll, this.you, this.out] = was; }
   /** What she steps on where it is not flat, in world space: height of the ground under a point. Nothing on a street. */
   ground: ((x: number, z: number) => number) | null = null; private soles = [0, 0, 0, 0];
   /** Every paw that carries weight goes down to what is under it, and the others go over it. */
@@ -82,7 +85,8 @@ export class Lulu {
     this.you = damp(this.you, bag > 0.5 && elsewhere && this.heed < 0 ? 1 : 0, 6.5, dt); return this.you;
   }
 
-  update(dt: number, pace: number) {
+  update(dt: number, pace: number) { if (!this.skin.ready && this.edge && (this.clips.get("backpack")?.weight ?? 0) > 0.99) this.learn(); this.pace(dt, pace); }
+  private pace(dt: number, pace: number) {
     pace /= SIZE; const w = smooth(0.05, 0.3, pace), run = smooth(1.5, 2.2, pace), trot = smooth(0.5, 0.8, pace) * (1 - run), want: Record<string, number> = { walk: w * (1 - trot - run), trot: w * trot, run: w * run, [this.still]: 1 - w };
     this.clips.forEach((a, n) => { if (/^(blink|ear_|meow)/.test(n)) return; a.weight = damp(a.weight, want[n] ?? 0, 9, dt); a.timeScale = n in GAITS ? Math.max(0.4, pace / GAITS[n as keyof typeof GAITS]) : 1; });
     if ((this.blink -= dt) < 0) { this.once("blink"); this.blink = 2 + Math.random() * 5; } if ((this.twitch -= dt) < 0) { this.once(Math.random() < 0.5 ? "ear_l" : "ear_r"); this.twitch = 2.5 + Math.random() * 7; }
@@ -100,7 +104,7 @@ export class Lulu {
     if (this.whiskers) this.whiskers.visible = this.far < WHISKERS;
     // a centimetre of coat is eight pixels from the saddle: more copies than that are painted on top of each other
     const coat = this.fur.coat, layers = clamp(Math.round(20 / this.far), Math.min(3, this.shells), this.shells); if (coat.count !== layers + 1) { coat.count = layers + 1; (coat.material as any).userData.look.layers = layers; }
-    if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag)); else this.tread(dt);
+    const held = bag > 0.6 ? smooth(0.6, 0.98, bag) : 0; if (held) this.lean(held); else this.tread(dt); this.skin.wear(held);
     this.bell?.lay();
   }
 }
