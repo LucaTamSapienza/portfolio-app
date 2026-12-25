@@ -198,6 +198,17 @@ def door(w, h, style, d=.2):
                 p.box((sx * w / 4, h / 2, z), (w / 2 - .006, h, .05), rough=.5)
                 for y0, y1 in ((.12, .42), (.47, h * .66), (h * .69, h - .1)): p.box((sx * w / 4, (y0 + y1) / 2, z + .03), (w / 2 - .2, y1 - y0, .025), rough=.45, bevel=.012, grime=.5)
             p.box((.05, 1.02, z + .06), (.035, .035, .05), tint=col("#b08d4a"), rough=.3, metal=1, own=0, bevel=.01); p.box((-.05, 1.02, z + .06), (.035, .035, .05), tint=col("#b08d4a"), rough=.3, metal=1, own=0, bevel=.01)
+        elif style == "hall":        # two leaves of iron and clear glass, a pane over them; the hall behind is drawn by the pane itself (`hall_` in street/wall.ts)
+            F = dict(tint=(1, 1, 1, .5), own=1, rough=.5); hd = min(h - .62, 2.55)
+            for x in (-w / 2 + .05, w / 2 - .05): p.box((x, h / 2, z), (.10, h, .09), **F)
+            for y in (h - .05, hd + .05): p.box((0, y, z), (w - .2, .10, .09), **F)
+            for sx in (-1, 1):
+                lw = w / 2 - .10
+                for x in (.045, lw - .04): p.box((sx * x, hd / 2, z + .01), (.075, hd, .06), **F)
+                for y, t in ((.16, .32), (hd - .04, .08), (1.02, .05)): p.box((sx * lw / 2, y, z + .01), (lw - .1, t, .055), **F)
+                p.tube([(sx * .14, .80, z + .10), (sx * .14, 1.55, z + .10)], .014, 6, tint=col("#b08d4a"), rough=.3, metal=1, own=0); [p.box((sx * .14, y, z + .07), (.02, .02, .07), tint=col("#b08d4a"), rough=.3, metal=1, own=0) for y in (.84, 1.51)]
+            for x in (-w / 6, w / 6): p.box((x, (h + hd) / 2, z), (.035, h - hd - .1, .05), **F)
+            p.quad((-w / 2 + .08, .02, z + .004), X, Y, w - .16, h - .06, mat="glass", rough=.04, uv0=(-w / 2 + .08, .02))
         elif style == "glass":       # iron and frosted glass, as in any landing of the fifties
             glass(p, w, h, d, cw=.08, bars=2, frame=(1, 1, 1, .5), own=1); p.box((0, .2, z), (w, .4, .05), rough=.5)
             for k in range(5): x = (k - 2) * w / 5.4; p.box((x, h / 2 + .2, z + .05), (.014, h - .5, .014), rough=.5, faces="lrf")
