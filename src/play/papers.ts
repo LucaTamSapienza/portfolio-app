@@ -123,7 +123,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
       gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
       // a photographer would not open the lens to turn this into day
-      g.air.mood = K > 0.01 ? { key: 0.165 + (DARK - 0.165) * K, film: [1.26 + 0.06 * K, 1.14 - 0.1 * K] } : null;
+      const noon = g.air.hour, [hard, full] = noon.film ?? [1, 1]; g.air.mood = K > 0.01 ? { key: noon.key + (DARK - noon.key) * K, film: [hard + (1.32 - hard) * K, full + (1.04 - full) * K] } : null;
       // the first bolt falls while there is still some sky over the cat: that is what wakes her. The second one waits for the end of the other
       // street, where the sky is wide. Two strokes each, the second one longer
       next -= dt; const due = struck === 0 ? K > 0.68 : struck === 1 ? b.x > 30 && Math.sin(b.yaw) > 0.9 : next < 0;
