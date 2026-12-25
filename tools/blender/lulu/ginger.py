@@ -44,7 +44,8 @@ def paint(src, S, near):
     pale = sm(.040, .020, m + .003 * cloud)
     pale = np.maximum(pale, sm(.10, .55, -ny + .10 * cloud) * sm(.02, .10, z) * .95)                              # chin and throat
     pale = np.maximum(pale, sm(.15, .62, nz + .12 * cloud) * sm(.085, .125, z) * sm(.265, .215, y) * sm(.060, .034, abs(x)) * .95)   # chest
-    pale = np.maximum(pale, sm(.35, .80, -ny + .12 * cloud) * sm(.07, .11, y) * .9)                                 # belly
+    # the belly, and only that: under the tail and up the flanks the same light hair drew white flakes along his outline from behind
+    pale = np.maximum(pale, sm(.62, .95, -ny + .10 * cloud) * sm(.07, .11, y) * sm(-.19, -.13, z) * .9)
     pale = np.maximum(pale, sm(.040, .022, y + .004 * cloud) * .85)                                                # feet
     pale = np.maximum(pale, sm(z.min() + .055, z.min() + .020, z + .004 * cloud) * .8)                             # the tip of the tail
     if near: pale = np.clip(pale + (pale * (1 - pale)) * 1.3 * np.clip(L / np.maximum(blur(L, 4 * k), 1e-3) - 1, -1, 1), 0, 1)
