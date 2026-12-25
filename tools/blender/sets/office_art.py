@@ -35,4 +35,11 @@ def thoughts(name, w, h, seed, ink=((26, 30, 52), (150, 30, 34), (24, 74, 140), 
     im = im.resize((w, h), Image.LANCZOS); a = np.asarray(im).astype("f4"); smear = gaussian_filter(np.random.default_rng(seed).normal(size=(h, w)), (10, 34)); a -= np.clip(smear / smear.std(), 0, 2)[..., None] * 2.2; Image.fromarray(a.clip(0, 255).astype("u1")).save(OUT / name)
 def label(name, w, h, a, b):
     im = Image.new("RGB", (w, h), a); d = ImageDraw.Draw(im); [d.arc((x - 60, h * .3, x + 60, h * .9), 180, 360, fill=b, width=9) for x in range(0, w + 60, 90)]; d.rectangle((0, 0, w, h * .10), fill=b); d.rectangle((0, h * .9, w, h), fill=b); d.rectangle((w * .62, h * .2, w * .9, h * .8), fill=(214, 214, 210)); [d.rectangle((w * .64 + i * 7, h * .25, w * .64 + i * 7 + 2 + i % 3, h * .75), fill=(20, 20, 24)) for i in range(int(w * .24 / 7))]; im.save(OUT / name)
-ceiling(); thoughts("wall_a.png", 1700, 1100, 4); thoughts("wall_b.png", 1500, 1000, 11); label("water.png", 640, 200, (54, 116, 160), (208, 214, 218)); label("green.png", 640, 200, (150, 32, 34), (214, 206, 186))
+def page(name, seed):
+    """A printed page nobody will read again."""
+    R = random.Random(seed); im = Image.new("RGB", (840, 1188), (226, 225, 220)); d = ImageDraw.Draw(im); d.rectangle((80, 80, 420, 108), fill=(40, 42, 48)); y = 160
+    while y < 1080:
+        if R.random() < .12: d.rectangle((80, y, 760, y + 150), outline=(90, 94, 104), width=3); [d.rectangle((110 + i * 90, y + 140 - h, 160 + i * 90, y + 140), fill=(96, 120, 150)) for i, h in enumerate(R.choices(range(20, 120), k=7))]; y += 180
+        else: d.rectangle((80, y, 80 + R.randint(420, 680), y + 9), fill=(120, 121, 124)); y += 24 if R.random() < .85 else 52
+    im.save(OUT / name)
+page("page.png", 5); ceiling(); thoughts("wall_a.png", 1700, 1100, 4); thoughts("wall_b.png", 1500, 1000, 11); label("water.png", 640, 200, (54, 116, 160), (208, 214, 218)); label("green.png", 640, 200, (150, 32, 34), (214, 206, 186))

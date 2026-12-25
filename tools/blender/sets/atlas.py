@@ -3,7 +3,7 @@
   see BLEND          which faces the cameras of the game ever meet, and from how near (GPU, seconds)
   pack BLEND         sharp where the eye goes: one unfolding for the room, one for the hero, one for the light (CPU)
   join BLEND OUT     what never moves becomes one mesh, or two (CPU)
-  bake BLEND atlas colour|orm|normal samples 0/1    (GPU, under a minute each)
+  bake BLEND atlas colour,orm,normal samples 0/1    (GPU, about a minute for all three)
   light BLEND bulb|day|screen samples seed          (GPU) one lamp alone, white, on everything that never moves
   small BLEND bulb|day|screen samples               (GPU) the same on the pieces, in their three states, on six-sided probes, and the shade of each piece on the bench
   geometry BLEND     faces that somebody can see, as plain numbers for pack.mjs (CPU)
@@ -15,10 +15,11 @@ import numpy as np
 from kit import *
 import look
 a = sys.argv[sys.argv.index("--") + 1:]; STEP = a[0]; T0 = time.time(); S = bpy.context.scene
-SIZE = dict(room=4096, hero=2048); LIGHT = dict(garage=(1536, 1024), office=(2048, 1536)); FOCAL = 1080 / 2
+SIZE = dict(room=3072, hero=2048); LIGHT = dict(garage=(1152, 768), office=(1536, 1024)); FOCAL = 1080 / 2
 WORK = ROOT / ".lavoro/tmp/interni" / S["room"]; WORK.mkdir(parents=True, exist_ok=True)
 MESH = lambda: [o for o in S.objects if o.type == "MESH"]
 def arr(c, k, n, t="f4"): v = np.empty(len(c) * n, t); c.foreach_get(k, v); return v.reshape(-1, n) if n > 1 else v
+def sheet(g): return {("office", "hero"): 1024, ("office", "room"): 4096}.get((S["room"], g), SIZE[g])
 def group(o): return o.get("atlas", "room")
 def moves(o): return o.name.startswith(("part_", "fan_")) or bool(o.get("node"))
 
@@ -95,6 +96,10 @@ def shelf(w, h, W, H, pad):
         if f[2] < 3: free.pop(best)
         if len(free) > 400: free.sort(key=lambda q: -q[2] * q[3]); del free[300:]
     return x, y
+def kept(me, seen):
+    """Faces that go into the game: what an eye met, and one ring more."""
+    pol = np.repeat(np.arange(len(me.polygons)), arr(me.polygons, "loop_total", 1, "i4")); vi = arr(me.loops, "vertex_index", 1, "i4"); touch = np.zeros(len(me.vertices), bool); touch[vi[seen[pol]]] = True; near = np.zeros(len(me.polygons), "i4"); np.add.at(near, pol, touch[vi]); return seen | (near >= 2)
+def whole(o): return o.name.startswith(("part_", "fan_")) and not o.name.startswith("part_board") or str(o.get("under", "")).startswith("part_") or bool(o.get("node"))
 def pack():
     Z = np.load(WORK / "seen.npz"); near, hits = Z["near"], Z["hits"]; room = S["room"]; first = {}
     for o in MESH(): first.setdefault(o.data.name, []).append(o)
@@ -106,21 +111,23 @@ def pack():
         if not own: own = me.uv_layers.new(name="UVMap")
         me.uv_layers.new(name="atlas"); 
         if not foreign:      # my own solids: flat faces unfold by themselves
-            o = users[0]; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; me.uv_layers.active = me.uv_layers["atlas"]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=.0, scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT"); uv = arr(me.uv_layers["atlas"].uv, "vector", 2)
+            o = users[0]; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; me.uv_layers.active = me.uv_layers["atlas"]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.0, scale_to_bounds=False); bpy.ops.object.mode_set(mode="OBJECT"); uv = arr(me.uv_layers["atlas"].uv, "vector", 2)
         else: uv = arr(me.uv_layers["UVMap"].uv, "vector", 2)
         data[name] = dict(uv=uv, isl=islands(me, uv), users=users, g=g, me=me)
     print("INFO unfolded", f"{time.time() - T0:.1f}s"); boxes = []; lights = []
     for name, d in data.items():
         me, uv, isl = d["me"], d["uv"], d["isl"]; st, tot = arr(me.polygons, "loop_start", 1, "i4"), arr(me.polygons, "loop_total", 1, "i4"); area = arr(me.polygons, "area", 1); li = np.repeat(isl, tot); n = isl.max() + 1; scale = max(abs(v) for v in d["users"][0].matrix_world.to_scale()); me.calc_loop_triangles(); tr = arr(me.loop_triangles, "loops", 3, "i4"); tp = arr(me.loop_triangles, "polygon_index", 1, "i4"); u = uv[tr]; ua = np.abs((u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 2, 0] - u[:, 0, 0]) * (u[:, 1, 1] - u[:, 0, 1])) / 2; A3 = np.bincount(isl, area, n) * scale ** 2; AU = np.bincount(isl[tp], ua, n); k = np.sqrt(A3 / np.maximum(AU, 1e-14)); k = np.where(AU < 1e-13, 0, k)
-        lo = np.full((n, 2), 1e9); hi = np.full((n, 2), -1e9); np.minimum.at(lo, li, uv); np.maximum.at(hi, li, uv); d.update(li=li, lo=lo, k=k, wh=(hi - lo) * k[:, None]); dens = np.zeros(n); per = []
+        use = np.zeros(n, bool)
+        for o in d["users"]: ok = np.ones(len(isl), bool) if whole(o) else kept(me, hits[o["first"]:o["first"] + len(isl)] > 0); w = np.bincount(isl[ok], minlength=n) > 0; d.setdefault("use", []).append(w); use |= w
+        k = np.where(use, k, 0); lo = np.full((n, 2), 1e9); hi = np.full((n, 2), -1e9); np.minimum.at(lo, li, uv); np.maximum.at(hi, li, uv); d.update(li=li, lo=lo, k=k, wh=(hi - lo) * k[:, None]); dens = np.zeros(n); per = []
         for o in d["users"]:
             f = o["first"]; ne, hi_ = near[f:f + len(isl)], hits[f:f + len(isl)]; best = np.zeros(n); np.maximum.at(best, isl, np.where(hi_ > 0, ne, 0)); per.append(best); dens = np.maximum(dens, best)
-        boost = d["users"][0].get("sharp", 1.0); d["dens"] = np.maximum(dens * boost, 60); d["per"] = per
+        boost = d["users"][0].get("sharp", 1.0); d["dens"] = np.where(dens > 0, np.maximum(dens * boost, 60), 10); d["per"] = per
     fit = {}
     for g in ("room", "hero"):
-        L = [(n, i) for n, d in data.items() if d["g"] == g for i in range(len(d["k"]))]
+        L = [(n, i) for n, d in data.items() if d["g"] == g for i in range(len(d["k"])) if d["k"][i] > 0]
         if not L: continue
-        w = np.array([data[n]["wh"][i][0] * data[n]["dens"][i] for n, i in L]); h = np.array([data[n]["wh"][i][1] * data[n]["dens"][i] for n, i in L]); rot = h > w; w, h = np.where(rot, h, w), np.where(rot, w, h); sz = SIZE[g] if not (g == "hero" and room == "office") else 2048; lo, hi = .05, 3.0; got = None
+        w = np.array([data[n]["wh"][i][0] * data[n]["dens"][i] for n, i in L]); h = np.array([data[n]["wh"][i][1] * data[n]["dens"][i] for n, i in L]); rot = h > w; w, h = np.where(rot, h, w), np.where(rot, w, h); sz = sheet(g); lo, hi = .05, 3.0; got = None
         for _ in range(9):
             mid = (lo + hi) / 2; pad = np.where(h * mid < 6, 1.0, np.where(h * mid < 40, 1.6, 3.0)); q = shelf(np.ceil(w * mid), np.ceil(h * mid), sz, sz, pad) if (w * mid).max() < sz - 8 else None
             if q: lo, got = mid, (mid, q)
@@ -128,16 +135,18 @@ def pack():
         s_, (x, y) = got; use = {}
         for j, (n, i) in enumerate(L): use[n] = use.get(n, 0) + w[j] * h[j] * s_ * s_ / sz / sz
         print("INFO share", g, " ".join(f"{k}:{v:.3f}" for k, v in sorted(use.items(), key=lambda q: -q[1])[:26]), "sum", round(sum(use.values()), 2)); print("ATLAS", g, len(L), "islands, scale", round(s_, 3), "of screen pixels", f"{time.time() - T0:.1f}s"); fit[g] = s_
-        for j, (n, i) in enumerate(L): data[n].setdefault("at", {})[i] = (x[j], y[j], rot[j], s_ * data[n]["dens"][i], sz)
+        for j, (n, i) in enumerate(L): data[n]["size"] = sz; data[n].setdefault("at", {})[i] = (x[j], y[j], rot[j], s_ * data[n]["dens"][i], sz)
     for name, d in data.items():
         if "at" not in d: continue
-        n = len(d["k"]); at = np.array([d["at"][i] for i in range(n)], "f8"); q = (d["uv"] - d["lo"][d["li"]]) * (d["k"] * at[:, 3])[d["li"]][:, None]; r = at[:, 2].astype(bool)[d["li"]]; q = np.where(r[:, None], q[:, ::-1], q); q = (q + at[d["li"], :2] + .5) / at[0, 4]; d["me"].uv_layers["atlas"].uv.foreach_set("vector", q.astype("f4").ravel())
+        n = len(d["k"]); at = np.array([d["at"].get(i, (0, 0, 0, 0, d["size"])) for i in range(n)], "f8"); q = (d["uv"] - d["lo"][d["li"]]) * (d["k"] * at[:, 3])[d["li"]][:, None]; r = at[:, 2].astype(bool)[d["li"]]; q = np.where(r[:, None], q[:, ::-1], q); q = (q + at[d["li"], :2] + .5) / at[0, 4]; d["me"].uv_layers["atlas"].uv.foreach_set("vector", q.astype("f4").ravel())
     # light: every copy has its own, coarser and never mirrored
     LW, LH = LIGHT[room]; L = []
     for name, d in data.items():
         for c, o in enumerate(d["users"]):
             if group(o) == "none" or moves(o) or o.get("under"): continue
-            for i in range(len(d["k"])): v = d["per"][c][i] * o.get("sharp", 1.0) * o.get("sharp_light", 1.0); L.append((name, c, i, max(v, 25 if v == 0 else 120)))
+            for i in range(len(d["k"])):
+                if not d["use"][c][i] or d["k"][i] <= 0: continue
+                v = d["per"][c][i] * o.get("sharp", 1.0) * o.get("sharp_light", 1.0); L.append((name, c, i, max(v, 5 if v == 0 else 120)))
     w = np.array([data[n]["wh"][i][0] * v for n, c, i, v in L]); h = np.array([data[n]["wh"][i][1] * v for n, c, i, v in L]); rot = h > w; w, h = np.where(rot, h, w), np.where(rot, w, h); lo, hi = .005, 1.0; got = None
     for _ in range(9):
         mid = (lo + hi) / 2; q = shelf(np.ceil(w * mid) + 1, np.ceil(h * mid) + 1, LW, LH, np.where(h * mid < 5, .5, 1.0)) if (w * mid).max() < LW - 4 else None
@@ -148,7 +157,7 @@ def pack():
     for (n, c), p in place.items():
         d = data[n]; o = d["users"][c]; me = o.data
         if len(d["users"]) > 1: me = o.data = d["me"].copy()
-        at = np.array([p[i] for i in range(len(d["k"]))], "f8"); size = (d["wh"] * at[:, 3:4]); size = np.where(at[:, 2:3] > 0, size[:, ::-1], size); q = (d["uv"] - d["lo"][d["li"]]) * (d["k"] * at[:, 3])[d["li"]][:, None]; q = np.where(at[d["li"], 2:3] > 0, q[:, ::-1], q); q = q / np.maximum(size, 1e-6)[d["li"]]; q = np.clip(q, 0, 1) * at[d["li"], 4:6] + at[d["li"], :2] + .5; me.uv_layers.new(name="light").uv.foreach_set("vector", (q / (LW, LH)).astype("f4").ravel())
+        at = np.array([p.get(i, (0, 0, 0, 0, 0, 0)) for i in range(len(d["k"]))], "f8"); size = (d["wh"] * at[:, 3:4]); size = np.where(at[:, 2:3] > 0, size[:, ::-1], size); q = (d["uv"] - d["lo"][d["li"]]) * (d["k"] * at[:, 3])[d["li"]][:, None]; q = np.where(at[d["li"], 2:3] > 0, q[:, ::-1], q); q = q / np.maximum(size, 1e-6)[d["li"]]; q = np.clip(q, 0, 1) * at[d["li"], 4:6] + at[d["li"], :2] + .5; me.uv_layers.new(name="light").uv.foreach_set("vector", (q / (LW, LH)).astype("f4").ravel())
     # what moves carries its own small picture of light
     M = [o for o in MESH() if o.name.startswith(("part_", "fan_", "cables")) and group(o) != "none" and "fan" not in str(o.get("under", "")) and (o.name in ("cables",) or o.name.startswith("part_") or str(o.get("under", "")).startswith("part_"))] + [o for o in MESH() if o.get("node") and group(o) != "none"]; L = []
     for o in M:
@@ -188,6 +197,8 @@ def join(out):
     for k in ("room", "desk"):
         if not still[k]: continue
         bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in still[k]]; base = next((o for o in still[k] if boxed(o) is False and all(abs(v) < 1e-6 for v in o.matrix_world.translation)), still[k][0]); bpy.context.view_layer.objects.active = base; bpy.ops.object.join(); o = bpy.context.view_layer.objects.active; o.name = k; o["still"] = 1; o["lead"] = 1; o["atlas"] = "hero" if k == "desk" else "room"
+    clear_ = [o for o in MESH() if group(o) == "none" and all(m and m.name.startswith("glass_") for m in o.data.materials)]      # everything one sees through, in one piece
+    if clear_: bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in clear_]; bpy.context.view_layer.objects.active = clear_[0]; len(clear_) > 1 and bpy.ops.object.join(); bpy.context.view_layer.objects.active.name = "glasses"
     for o in still["boxed"]: o["still"] = 1
     print("INFO still", {k: len(v) for k, v in still.items()}, "left", [o.name for o in MESH()][:60]); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), compress=True); print("DONE", f"{time.time() - T0:.1f}s")
 
@@ -199,7 +210,7 @@ def covers(o):
     """Share of the atlas that an object fills: the measure of how long its bake takes."""
     me = o.data; me.calc_loop_triangles(); u = arr(me.uv_layers["atlas"].uv, "vector", 2)[arr(me.loop_triangles, "loops", 3, "i4")]; return float(np.abs((u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 2, 0] - u[:, 0, 0]) * (u[:, 1, 1] - u[:, 0, 1])).sum() / 2)
 def bake(g, what, spp, part="0/1", draft=False):
-    look.cycles(spp, False); S.cycles.use_adaptive_sampling = False; sz = SIZE[g] // (2 if draft else 1); i, n = map(int, part.split("/")); piles = [[0.0, []] for _ in range(n)]
+    look.cycles(spp, False); S.cycles.use_adaptive_sampling = False; sz = sheet(g) // (2 if draft else 1); i, n = map(int, part.split("/")); piles = [[0.0, []] for _ in range(n)]
     for c, o in sorted(((covers(o), o) for o in MESH() if group(o) == g and o.get("lead") and "atlas" in o.data.uv_layers), key=lambda q: -q[0]): p = min(piles, key=lambda q: q[0]); p[0] += c; p[1].append(o)
     objs = piles[i][1]
     for t in bpy.data.node_groups:
@@ -243,7 +254,7 @@ def pieces(): return [o for o in MESH() if o.name.startswith("part_") or str(o.g
 def only(objs, on):
     for o in objs: o.hide_render = not on
 def light(which, spp, seed):
-    look.cycles(spp, False); S.cycles.seed = seed; lamp_only(which); only(pieces() + [o for o in MESH() if o.name == "cables"], False); objs = [o for o in MESH() if o.get("still")]; W, H = LIGHT[S["room"]]; t = time.time(); v = shine(objs, W, H); np.save(WORK / f"light_{which}_{seed}.npy", v.astype("f2")); print("BAKE light", which, seed, f"{time.time() - t:.1f}s of {time.time() - T0:.1f}", "mean", float(v[..., :3][v[..., 3] > .5].mean()))
+    look.cycles(spp, False); S.cycles.seed = seed; lamp_only(which); only(pieces() + [o for o in MESH() if o.name in ("cables", "ball")], False); objs = [o for o in MESH() if o.get("still")]; W, H = LIGHT[S["room"]]; t = time.time(); v = shine(objs, W, H); np.save(WORK / f"light_{which}_{seed}.npy", v.astype("f2")); print("BAKE light", which, seed, f"{time.time() - t:.1f}s of {time.time() - T0:.1f}", "mean", float(v[..., :3][v[..., 3] > .5].mean()))
 SMALL = 512; DIRS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 def probes(points):
     """A speck of six white faces for every point: what falls on each is what a body there would get from that side."""
@@ -310,20 +321,20 @@ def faces_out(o, all_=False):
     """Triangles of one object with one vertex for every different corner."""
     me = o.data; me.calc_loop_triangles(); tl, tp, tm = arr(me.loop_triangles, "loops", 3, "i4"), arr(me.loop_triangles, "polygon_index", 1, "i4"), arr(me.loop_triangles, "material_index", 1, "i4"); vi = arr(me.loops, "vertex_index", 1, "i4"); co = arr(me.vertices, "co", 3); nr = arr(me.corner_normals, "vector", 3); uv = lambda n: arr(me.uv_layers[n].uv, "vector", 2) if n in me.uv_layers else np.zeros((len(vi), 2), "f4")
     if not all_ and "seen" in me.attributes:      # what the eye met, and one ring more
-        seen = arr(me.attributes["seen"].data, "value", 1, "i4") > 0; pol = np.repeat(np.arange(len(me.polygons)), arr(me.polygons, "loop_total", 1, "i4")); touch = np.zeros(len(co), bool); touch[vi[seen[pol]]] = True; near = np.zeros(len(me.polygons), "i4"); np.add.at(near, pol, touch[vi]); keep = seen | (near >= 2); tl, tm = tl[keep[tp]], tm[keep[tp]]
+        keep = kept(me, arr(me.attributes["seen"].data, "value", 1, "i4") > 0); tl, tm = tl[keep[tp]], tm[keep[tp]]
     if not len(tl): return None
     M = np.array(CI @ (o.matrix_world if o.get("still") else Matrix()) @ (Matrix() if o.get("still") else C)) if o.get("still") else np.array(CI.to_4x4()); R = np.linalg.inv(M[:3, :3]).T; at = np.array(o.scale) if not o.get("still") else np.ones(3); P, N = co * at, nr / at; P = P @ M[:3, :3].T + M[:3, 3]; N = N @ R.T; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); first = "UVMap" if group(o) == "none" else "atlas"; U, L = uv(first), uv("light"); L = L if group(o) != "none" else L * 0
     c = tl.ravel(); K = np.column_stack([np.round(P[vi[c]] * 20000), np.round(N[c] * 300), np.round(U[c] * 32768), np.round(L[c] * 32768)]).astype("i4"); _, ix, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); c = c[ix]; U, L = U[c].copy(), L[c].copy(); U[:, 1] = 1 - U[:, 1]; L[:, 1] = 1 - L[:, 1]; F = inv.reshape(-1, 3).astype("u4"); flip = np.linalg.det(M[:3, :3]) * np.prod(at) < 0
-    return dict(P=P[vi[c]].astype("f4"), N=N[c].astype("f4"), U=U.astype("f4"), L=L.astype("f4"), F=F[:, ::-1] if flip else F, m=tm)
+    col = me.color_attributes.get("Col"); W = arr(col.data, "color", 4)[c] if col else None; return dict(W=None if W is None else W.astype("f4"), P=P[vi[c]].astype("f4"), N=N[c].astype("f4"), U=U.astype("f4"), L=L.astype("f4"), F=F[:, ::-1] if flip else F, m=tm)
 def geometry():
-    out, meta = {}, dict(room=S["room"], meshes=[], nodes=[]); tot = {}; whole = lambda o: o.name.startswith(("part_", "fan_")) or str(o.get("under", "")).startswith("part_") or o.get("node")
+    out, meta = {}, dict(room=S["room"], meshes=[], nodes=[]); tot = {}
     for o in sorted(MESH(), key=lambda o: o.name):
-        q = faces_out(o, group(o) == "none" or whole(o) and not o.name.startswith("part_board"));
+        q = faces_out(o, group(o) == "none" or whole(o));
         if not q: print("INFO nobody sees", o.name); continue
         lamp = any(m and m.name.startswith("light_") for m in o.data.materials); g = "none" if lamp else group(o); mats = [m.name.split(".")[0] if m else "solid" for m in o.data.materials] or ["solid"]; kinds = sorted(set(q["m"].tolist())) if g == "none" else [None]
         for j, k in enumerate(kinds):
-            f = q["F"] if k is None else q["F"][q["m"] == k]; used, inv = np.unique(f, return_inverse=True); key = f"m{len(meta['meshes'])}"; [out.__setitem__(f"{key}/{a_}", np.ascontiguousarray(q[a_][used])) for a_ in "PNUL"]; out[f"{key}/F"] = inv.astype("u4").reshape(-1, 3); m = "solid_" + g if k is None else mats[k]; b = None
-            if k is not None: p = o.data.materials[k].node_tree.nodes.get("Principled BSDF"); b = [float(v) for v in (p.inputs["Base Color"].default_value[:3])] + [float(p.inputs["Alpha"].default_value), float(p.inputs["Roughness"].default_value)] if p else None
+            f = q["F"] if k is None else q["F"][q["m"] == k]; used, inv = np.unique(f, return_inverse=True); key = f"m{len(meta['meshes'])}"; [out.__setitem__(f"{key}/{a_}", np.ascontiguousarray(q[a_][used])) for a_ in "PNULW" if q[a_] is not None]; out[f"{key}/F"] = inv.astype("u4").reshape(-1, 3); m = "solid_" + g if k is None else mats[k]; b = None
+            if k is not None: p = o.data.materials[k].node_tree.nodes.get("Principled BSDF"); b = [float(v) for v in (p.inputs["Base Color"].default_value[:3])] + [float(p.inputs["Alpha"].default_value), float(p.inputs["Roughness"].default_value)] if p else None; b = [1, 1, 1, 1, .8] if q["W"] is not None else b
             meta["meshes"].append(dict(key=key, node=("room" if g == "room" else "desk") if o.get("still") else o.name, mat=m, base=b, still=bool(o.get("still")))); tot[g] = tot.get(g, 0) + len(f)
         if not o.get("still"):
             up = o.get("under"); up = up if up and up in S.objects and up != "room" else None; M = o.matrix_world.copy() if not up else S.objects[up].matrix_world.inverted() @ o.matrix_world; t, r, _ = (CI @ M @ C).decompose(); meta["nodes"].append(dict(name=o.name, parent=up, t=list(t), r=[r.x, r.y, r.z, r.w]))
@@ -337,7 +348,8 @@ if STEP == "prep": prep(a[1])
 elif STEP == "see": see()
 elif STEP == "pack": pack()
 elif STEP == "join": join(a[1])
-elif STEP == "bake": bake(a[1], a[2], int(a[3]), a[4], "draft" in a)
+elif STEP == "bake":
+    for i, w in enumerate(a[2].split(",")): i and bpy.ops.wm.revert_mainfile(); S = bpy.context.scene; bake(a[1], w, int(a[3]) if w != "normal" else 2, a[4], "draft" in a)
 elif STEP == "light": light(a[1], int(a[2]), int(a[3]))
 elif STEP == "small": small(a[1], int(a[2]))
 elif STEP == "clean": clean()

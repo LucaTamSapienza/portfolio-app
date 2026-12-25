@@ -78,7 +78,7 @@ def damigiana(m, dressed=True, seed=0):
         n = 22
         for i in range(n):
             a = TAU * i / n; f = lambda r: (r * math.cos(a), r * math.sin(a)); s.tube([(f(.17)[0], .004, f(.17)[1]), (f(.196)[0], .04, f(.196)[1]), (f(.212)[0], .13, f(.212)[1]), (f(.217)[0], .245, f(.217)[1]), (f(.218)[0], .33, f(.218)[1])], .0052, m["straw"], 5)
-        for j in range(17): y = .012 + j * .0195; r = np.interp(y, [0, .04, .13, .25, .34], [.172, .198, .214, .219, .220]); s.tube([((r + .0028 * (-1) ** (i + j)) * math.cos(TAU * i / (n * 1)), y + .0015 * math.sin(i * 2.3 + j), (r + .0028 * (-1) ** (i + j)) * math.sin(TAU * i / (n * 1))) for i in range(n)], .0060, m["straw"], 5, closed=True)
+        for j in range(17): y = .012 + j * .0195; r = np.interp(y, [0, .04, .13, .25, .34], [.172, .198, .214, .219, .220]); s.tube([((r + .0028 * (-1) ** (i + j)) * math.cos(TAU * i / (n * 1)), y + .0015 * math.sin(i * 2.3 + j), (r + .0028 * (-1) ** (i + j)) * math.sin(TAU * i / (n * 1))) for i in range(n)], .0060, m["straw"], 4, closed=True)
         for e in (0, math.pi): s.tube([(.222 * math.cos(e + t), .325 + .06 * math.cos(t / .30 * math.pi / 2), .222 * math.sin(e + t)) for t in np.linspace(-.30, .30, 9)], .009, m["straw"], 6)
     return s.make()
 def tin(m, body, r=.085, h=.19, open_=False, run="white_paint"):
@@ -127,7 +127,7 @@ def left_side(m):
                     if (k, sh) in ((0, 1), (0, 2), (1, 2)) and R.random() < (.93 if row else .8): again(b if R.random() < .7 else b2, (px, y, pz), R.uniform(0, 6))
             if (k, sh) == (0, 3): [again(j[R.randrange(4)], (x - .13 + (i % 2) * .11 + R.uniform(-.01, .01), y, zc - .38 + i * .058), R.uniform(0, 6)) for i in range(13)]
             if (k, sh) == (1, 1): [again(tins[q], (x + dx, y, zc + dz), a) for q, dx, dz, a in ((0, -.09, -.33, 1), (1, -.07, -.12, 2.4), (0, -.10, .10, 4), (2, -.12, .27, 0), (3, .02, .33, 5), (0, .11, -.25, 3))]; again(tins[1], (x - .02, y + .191, zc - .12), 5); again(tins[2], (x - .10, y + .191, zc + .10), 2)
-            if (k, sh) == (1, 3): put(model("cardboard_box_01", None, 1200, age=(.4, .5)), (x - .02, y, zc - .18), (0, .1, 0), .85, atlas="room"); put(model("wicker_basket_01", None, 3600, age=(.4, .5)), (x - .02, y, zc + .22), (0, 1.5, 0), .95, atlas="room")
+            if (k, sh) == (1, 3): put(model("cardboard_box_01", None, 1200, age=(.4, .5)), (x - .02, y, zc - .18), (0, .1, 0), .85, atlas="room"); put(model("wicker_basket_01", None, 2000, age=(.4, .5)), (x - .02, y, zc + .22), (0, 1.5, 0), .95, atlas="room")
             if (k, sh) == (0, 0): put(model("plastic_crate_02", None, 2600, age=(.5, .4)), (x - .01, y, zc + .16), (0, 1.57, 0), .8, atlas="room"); put(model("metal_jerrycan", None, 1500, age=(.4, .4)), (x - .02, y, zc - .26), (0, 1.4, 0), .82, atlas="room")
             if (k, sh) == (1, 0): put(model("oil_tin", None, 900, age=(.4, .4)), (x - .07, y, zc - .30), (0, 1.2, 0), atlas="room"); put(model("can_rusted", None, 1100, age=(.3, .3)), (x - .06, y, zc - .10), (0, 2, 0), atlas="room"); put(model("small_oil_can_01", None, 1400, age=(.3, .3)), (x - .05, y, zc + .12), (0, .7, 0), atlas="room"); put(model("cleaner_tin_01", None, 900, age=(.3, .3), recolour=dict(tint="#c98a5a", Saturation=.6)), (x - .10, y, zc + .33), (0, 4.2, 0), atlas="room")
     d = damigiana(m); d.matrix_world = pose((1.60, 0, 1.92), (0, .4, 0)); d["atlas"] = "room"; put(d.data, (1.80, 0, 1.48), (0, 1.9, 0), .86, name="demijohn", atlas="room"); e = damigiana(m, False); e.matrix_world = pose((1.30, 0, 1.55), (0, 0, 0), .55); e["atlas"] = "room"
@@ -144,9 +144,9 @@ def levels(me, least=.05):
 
 def right_side(m):
     """The other wall (-x): a boy's bicycle, a ladder, the hose, whatever stands up by itself."""
-    q = math.pi / 2; bike = model("bike", None, 17000, path=STORE / "interni-bici/model.glb", age=(.45, .35), recolour=dict(Hue=.52, Saturation=1.6, Value=.62)); s = .0078
+    q = math.pi / 2; bike = model("bike", None, 11500, path=STORE / "interni-bici/model.glb", age=(.45, .35), recolour=dict(Hue=.52, Saturation=1.6, Value=.62)); s = .0078
     put(bike, (-1.72, 0, 2.30), (0, q + math.pi, .0), s, name="bike", atlas="room")
-    put(model("wooden_ladder_02", None, 2600, age=(.5, .4)), (-1.86, 0, 3.86), (0, q, 0), (1, 1.12, .55), atlas="room"); put(model("garden_hose_wall_mounted_01", None, 5200, base="centre", age=(.35, .4)), (-1.965, 1.52, 3.05), (0, q, 0), atlas="room")
+    put(model("wooden_ladder_02", None, 2600, age=(.5, .4)), (-1.86, 0, 3.86), (0, q, 0), (1, 1.12, .55), atlas="room"); put(model("garden_hose_wall_mounted_01", None, 3400, base="centre", age=(.35, .4)), (-1.965, 1.52, 3.05), (0, q, 0), atlas="room")
     put(model("plastic_broom", None, 2600, base="ground", age=(.4, .3)), (-1.83, .02, 1.28), (0, q, 0), atlas="room"); put(model("rusted_spade_01", None, 1500, age=(.4, .4)), (-1.98, .0, 1.02), (0, q, .0), atlas="room"); put(model("small_lpg_tank", None, 2200, age=(.5, .4)), (-1.78, 0, .62), (0, .8, 0), .9, atlas="room"); put(model("rubber_boots", "rubber_boots_dirty_l|rubber_boots_dirt_r", 3000, age=(.4, .4)), (-1.42, 0, .55), (0, 1.0, 0), atlas="room"); put(model("dirty_football", None, 1800, base="ground", age=(.3, .2)), (-1.30, 0, 3.95), (0, 1, 0), atlas="room"); put(model("tire_pump", None, 1700, age=(.4, .4)), (-1.93, 0, 3.30), (0, 1.2, .0), atlas="room")
     put(model("cement_bag", None, 700, age=(.5, .5), recolour=dict(Saturation=.45, Value=.8)), (-1.78, 0, 4.72), (0, .2, 0), atlas="room"); put(model("plastic_crate_01", None, 2800, age=(.5, .4), recolour=dict(Hue=.18, Saturation=.8)), (-1.62, .17, 4.70), (0, .35, 0), atlas="room")
 
