@@ -70,7 +70,7 @@ function glaze(p: Piece[], pale?: [number, number]): Piece[] {
 /** Before anything is painted on it: tyres, wheels, and what a van carries on its head. */
 function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piece[] {
   const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1], k === "hatch" ? 0.783 : 0);
-  const spot = close ? kind.pale : kind.blank, body = p.find((q) => q.src.name === "paint"), side = p.find((q) => q.src.name === "glass_side"), back = k === "hatch" && spot && body && side ? quarter(body.geo, spot) : null;
+  const spot = close ? kind.pale : kind.blank, body = p.find((q) => q.src.name === "paint"), side = p.find((q) => q.src.name === "glass_side"), back = k === "hatch" && !light && spot && body && side ? quarter(body.geo, spot) : null;
   if (back) for (const [q, g] of [[side!, back.pane], [atlas, back.seal]] as const) { q.geo = mergeGeometries([q.geo, g])!; q.geo.userData.arranged = true; q.geo.computeBoundingSphere(); }
   const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
 }
@@ -130,6 +130,8 @@ class Fleet {
 export interface Kerbside { root: Group; kinds: Set<string>; /** What hides the ground from the sky. */ under: Foot[]; update(x: number, z: number): void }
 export async function kerbside(place: Place, assets: Assets, o: { /** Phones only see the simple version. */ light?: boolean } = {}): Promise<Kerbside | null> {
   const plan = place.plan, ground = place.ground, l = place.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, fleets: Fleet[] = []; let gone = false; place.leave.push(() => { gone = true; fleets.forEach((f) => f.dispose()); }); const root = new Group(), under: Foot[] = [], done = new Set<string>(), signs: Plate[] = [], cars: Parked[] = []; root.name = "kerbside";
+  /** What a phone draws only at arm's length leaves neither its shade nor its plate behind when it is not there. */
+  const rare = (far?: number) => !!o.light && (far ?? 99) < 12;
   // two shapes of small car where there are many of them, one where there are few: fewer things to download
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
   for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) groups.set(k, [...(groups.get(k) ?? []), p]); }
@@ -139,19 +141,19 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
     const put = (x: number, z: number, yaw: number, roll: number, paint: Paint, list = spots, far?: number) => {
       // each wheel on its own bit of road
       const [w, l, axle] = kind.size, s = Math.sin(yaw), c = Math.cos(yaw), h = (a: number, b: number) => ground.height(x + c * a + s * b, z - s * a + c * b), hf = (h(-w * 0.8, axle / 2) + h(w * 0.8, axle / 2)) / 2, hr = (h(-w * 0.8, -axle / 2) + h(w * 0.8, -axle / 2)) / 2, hl = (h(w * 0.8, axle / 2) + h(w * 0.8, -axle / 2)) / 2, hd = (h(-w * 0.8, axle / 2) + h(-w * 0.8, -axle / 2)) / 2, tilt = k === "scooters" ? 0 : Math.atan2(hl - hd, w * 1.6), pitch = -Math.atan2(hf - hr, axle), y = (hf + hr) / 2;
-      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k === "scooters" || k === "cover" ? undefined : TYRES[k] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
+      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ if (!rare(far)) under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k === "scooters" || k === "cover" ? undefined : TYRES[k] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
       // tired springs, a boot nobody empties: up to two centimetres lower behind, one on the side of whoever drives. No two cars in a row have the same line under the windows
       else if (k !== "scooters" && k !== "cover") { const sag = rnd(x * 5.3 + z * 0.7) ** 2 * 0.022, side = rnd(x * 2.1 + z * 6.1) ** 2 * 0.01; pos.y -= (sag + side) / 2; q.multiply(turn.setFromEuler(new Euler(-sag / axle, 0, side / w / 1.6, "YXZ"))); }
       list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle), seed: rnd(x * 1.9 + z * 2.3), soft: light ? softAt(light, x, y, z) : undefined, x, z, far });
     };
     for (const p of props) {
-      const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), far = p.extra ? (o.light ? 24 : 80) : undefined, tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+      const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), far = p.extra ? (o.light ? (p.extra === true ? 24 : p.extra) : 80) : undefined, tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
       if (k === "scooters") for (const i of [-1, 0, 1]) { if (tone === "one" ? i !== 0 : i === 0 && r(9) < 0.4) continue; const a = i * 0.78 + (r(i + 4) - 0.5) * 0.16; put(p.x + s * a, p.z + c * a, p.yaw + 1.28 + (r(i + 7) - 0.5) * 0.24, -RESTING, list[Math.floor(r(i + 12) * list.length)], spots, far); }
       else if (tone === "sale") put(p.x, p.z, p.yaw, 0, list[0], sale);
       else put(p.x + c * (r(1) - 0.5) * 0.12, p.z - s * (r(1) - 0.5) * 0.12, p.yaw + (r(2) - 0.5) * 0.045 + (r(3) < 0.3 ? Math.PI : 0), 0, list[Math.floor(r(5) * list.length)], spots, far);
     }
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = outfitted(k, flatten(rough, change), false, o.light), by = (n: string) => made.find((q) => q.src.name === n)?.geo; for (const s of list) cars.push({ kind: k, m: s.m, seed: s.seed, glass: by("glass_side"), paint: by("paint") }); const lo = k === "cover" ? sheet(made, !!o.light) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
-    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
+    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale]) for (const { m, far } of l) if (!rare(far)) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
     const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } };
     if (o.light) pack.later(async () => { if (!gone) await lighter(SLIM); });
     else pack.later(async () => { if (!gone) await lighter(SLIM_FAR); }, true); if (!o.light) pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(glaze(outfitted(k, flatten(fine, change), true), kind.pale)); });
