@@ -150,7 +150,7 @@ class Green:
             tiers = max(1, round(sc[1] / 1.02)); step = sc[1] / tiers
             for t in range(tiers):
                 kind = "" if tiers == 1 else "l" if t == 0 else "t" if t == tiers - 1 else "m"; k_ = (k + t) % 4; o = at + UP * (y + step * t)
-                for more in (False, True): s.S.parts.place(f"hedge{k_}{kind}{'x' if more else ''}", clipped(k_, more, kind in ("", "l"), kind in ("", "t")), o, yaw, (sc[0], step, sc[2]), "#ffffff", luck, probe=o + UP * step * .7 + N * .95)      # light is asked for well in front of the leaves, on the side of the road: in among them, or in the tall grass behind, it is what other leaves let through, and that is orange
+                for more in (False, True): s.S.parts.place(f"hedge{k_}{kind}{'x' if more else ''}", clipped(k_, more, kind in ("", "l"), kind in ("", "t")), o, yaw, (sc[0], step, sc[2]), "#ffffff", luck, probe=UP * step * .7 + N * .95)      # light is asked for well in front of the leaves, on the side of the road: in among them, or in the tall grass behind, it is what other leaves let through, and that is orange
             if bare and i % 2: s.S.lay(4, *(at + unit(np.cross(U, UP)) * mine.uniform(-.35, .35))[[0, 2]], mine.uniform(0, 6), 1.1, .9)      # what it dropped last autumn
     def over(s, O, U, N, l, top, rng, many=.8):
         """Somebody's garden comes over the wall. Only where is written down here: it grows in `grow`, when the wall is there to be climbed."""
@@ -183,7 +183,7 @@ class Green:
             def put(kind, x, y, z, k):
                 nonlocal left; v = int(rng.integers(4)); q = at(x, y, z)
                 if not s.clings(solid, kind, q, N, k): return
-                S.parts.place(f"creeper{kind}{v}", CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=q + N * .62 + UP * .05); left += 1
+                S.parts.place(f"creeper{kind}{v}", CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=N * .62 + UP * .05); left += 1
             def fall(x, l_, lean, k, thick):
                 """One way down the wall, tile after tile, thinner and thinner, until it is a single shoot."""
                 e = edge(x)
@@ -324,6 +324,7 @@ class Green:
         S, bad = s.S, []
         for n, v in S.parts.items.items():
             for q in v:
+                if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush|potgreen", n) else print("green:", say)
                 p = q[0]; n_ = v3(np.sin(q[1]), 0, np.cos(q[1]))
                 if re.match(r"creeper[mcs]", n): s.clings(solid, n[7], p, n_, q[2][1]) or bad.append(f"ivy on nothing: {n} at {p.round(2)}")
                 elif re.match(r"creeper", n): s.holds(solid, q) or bad.append(f"a creeper that holds on to nothing: {n} at {p.round(2)}")
