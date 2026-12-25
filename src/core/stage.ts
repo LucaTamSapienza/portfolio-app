@@ -5,6 +5,7 @@ import * as TSL from "three/tsl";
 import { film } from "./film.ts";
 import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
+import { twins } from "./twins.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
 const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
@@ -51,7 +52,7 @@ export class Stage {
     const forceWebGL = new URLSearchParams(location.search).has("webgl");
     this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap; this.renderer.toneMapping = NoToneMapping; this.renderer.info.autoReset = false;
-    await this.renderer.init();
+    await this.renderer.init(); twins(this.renderer.backend);
     this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.governor.room = this.tier.room; this.build(); this.resize();
   }
 
