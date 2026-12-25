@@ -7,7 +7,7 @@ import { arrange, clear, solid, tintOf, type Soft } from "../core/matter.ts";
 import { HALF } from "./bore.ts";
 import { lampOf, type Place } from "./place.ts";
 import { onRoad } from "./tunnel/glow.ts";
-import { KERB, STEP } from "./tunnel/shape.ts";
+import { KERB } from "./tunnel/shape.ts";
 
 /** Metres of the drain along the road, and how much of it lies outside. */
 export const DEEP = 0.42, OUT = 0.31;
@@ -38,12 +38,11 @@ function pictures(aniso: number) {
   made = { map: tex(map), orm: tex(orm), normal: tex(nor) }; made.map.colorSpace = SRGBColorSpace; return made;
 }
 
-/** Where the walkway of a tunnel begins: a concrete nose that comes down to the pavement, chipped by eighty years of mudguards. */
-function nose(sg: number, put: (lat: number, y: number, d: number) => [number, number, number]) {
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [], [a, b] = [sg * (HALF - KERB), sg * (HALF + 0.04)], line = [[-0.44, 0], [-0.44, 0.035], [-0.415, 0.05], [-0.07, 0.165], [-0.03, STEP + 0.004], [0.04, STEP + 0.004]];
-  const quad = (q: [number, number, number][], t: number[][], flip: boolean) => { const o = pos.length / 3; q.forEach((p, i) => { pos.push(...p); uv.push(...t[i]); }); if (flip) idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-  for (let i = 1; i < line.length; i++) { const [d0, y0] = line[i - 1], [d1, y1] = line[i]; quad([put(a, y0, d0), put(b, y0, d0), put(b, y1, d1), put(a, y1, d1)], [[0, d0], [0.5, d0], [0.5, d1], [0, d1]], sg < 0); quad([put(a, -0.02, d0), put(a, y0, d0), put(a, y1, d1), put(a, -0.02, d1)], [[d0, 0.6], [d0, 0.6 + y0], [d1, 0.6 + y1], [d1, 0.6]], sg < 0); }
-  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); g.computeVertexNormals(); return arrange(g);
+/** Between the iron and the walls: a strip of cement level with the street. The walkway of the tunnel rises from its far edge by itself (`climb` in tunnel/skin.ts). */
+function sill(sg: number, put: (lat: number, d: number) => [number, number, number]) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], sides = [sg * (HALF - KERB), sg * (HALF + 0.04)], rows = [-0.44, -0.22, 0, 0.05];
+  rows.forEach((d, j) => { sides.forEach((lat, i) => { pos.push(...put(lat, d)); nor.push(0, 1, 0); uv.push(i * 0.5, d); }); if (j) { const o = j * 2; idx.push(...(sg > 0 ? [o - 2, o, o - 1, o - 1, o, o + 1] : [o - 2, o - 1, o, o - 1, o + 1, o])); } });
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); return arrange(g);
 }
 let grain: DataTexture | null = null;
 /** Grey cement, darker where hands of water have run over it. */
@@ -53,17 +52,17 @@ function cement() {
   grain = new DataTexture(px, N, N, RGBAFormat); grain.colorSpace = SRGBColorSpace; grain.wrapS = grain.wrapT = RepeatWrapping; grain.magFilter = LinearFilter; grain.minFilter = LinearMipmapLinearFilter; grain.generateMipmaps = true; grain.needsUpdate = true; grain.userData.shared = true; return grain;
 }
 
-/** One strip for every mouth of a place, and the ends of the two walkways. */
+/** One strip for every mouth of a place, and the two corners it leaves. */
 export function grates(p: Place, aniso: number): Group {
-  const root = new Group(), { map, orm, normal } = pictures(aniso), look = clear({ map, orm, normal, rough: 1, metal: 1, ao: 1 }, "grate"), stone = solid({ map: cement(), rough: 0.93, color: new Color(0.42, 0.41, 0.4) }, "cement"), l = p.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, E = HALF - KERB; root.name = "grates";
+  const root = new Group(), { map, orm, normal } = pictures(aniso), look = clear({ map, orm, normal, rough: 1, metal: 1, ao: 1 }, "grate"), stone = solid({ map: cement(), rough: 0.93, color: new Color(0.3, 0.285, 0.255) }, "cement"), l = p.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, E = HALF - KERB; root.name = "grates";
   for (const m of Object.values(p.mouths)) {
-    const q = m.portal, s = Math.sin(q.yaw), c = Math.cos(q.yaw), across = 16, along = [-OUT, -OUT / 2, 0, DEEP - OUT], pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+    const q = m.portal, s = Math.sin(q.yaw), c = Math.cos(q.yaw), across = 16, along = [-OUT, -OUT / 2, 0, DEEP - OUT], put = (lat: number, d: number): [number, number, number] => { const x = q.x + lat * c + d * s, z = q.z - lat * s + d * c; return [x, (d < 0 ? Math.max(q.y, p.ground.terrain(x, z)) : q.y) + 0.006, z]; }, pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
     along.forEach((d, j) => { for (let i = 0; i <= across; i++) {
-      const lat = -E + (2 * E * i) / across, x = q.x + lat * c + d * s, z = q.z - lat * s + d * c; pos.push(x, (d < 0 ? Math.max(q.y, p.ground.terrain(x, z)) : q.y) + 0.006, z); nor.push(0, 1, 0); uv.push(lat / LONG, (d + OUT) / DEEP);
+      const lat = -E + (2 * E * i) / across; pos.push(...put(lat, d)); nor.push(0, 1, 0); uv.push(lat / LONG, (d + OUT) / DEEP);
       if (i && j) { const b = j * (across + 1) + i, a = b - across - 1; idx.push(a - 1, b - 1, a, a, b - 1, b); }
     } });
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
-    const o = new Mesh(arrange(g), look); o.name = "grate"; o.receiveShadow = true; o.renderOrder = 1; const ends = [-1, 1].map((sg) => { const e = new Mesh(nose(sg, (lat, y, d) => [q.x + lat * c + d * s, q.y + y, q.z - lat * s + d * c]), stone); e.name = "nose"; e.receiveShadow = true; return e; }); root.add(o, ...ends); if (!light) continue;
+    const o = new Mesh(arrange(g), look); o.name = "grate"; o.receiveShadow = true; o.renderOrder = 1; const ends = [-1, 1].map((sg) => { const e = new Mesh(sill(sg, put), stone); e.name = "sill"; e.receiveShadow = true; return e; }); root.add(o, ...ends); if (!light) continue;
     // half of the lamps inside and half of the sky outside
     const soft: Soft = softAt(light, q.x - s * 1.2, q.y, q.z - c * 1.2), lamp: Color = lampOf(p.name, m.id).multiplyScalar(onRoad() * 0.5), up = soft.at[0].elements, high = soft.at[2].elements; tintOf(soft, 2, up[6] + lamp.r, up[7] + lamp.g, up[8] + lamp.b); tintOf(soft, 8, high[6] + lamp.r, high[7] + lamp.g, high[8] + lamp.b); for (const e of [o, ...ends]) e.userData.soft = soft;
   }
