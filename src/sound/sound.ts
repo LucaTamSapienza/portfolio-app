@@ -71,6 +71,8 @@ export class Sound {
   wings(at: { x: number; y: number; z: number }) { if (this.ready) this.foley.wings(at); }
   thunder(delay: number, force = 1) { if (!this.ready) return; this.air.hold(Math.max(0, delay) + 10); this.foley.thunder(delay, force); }
   meow(at: { x: number; y: number; z: number }) { if (this.ready) this.foley.meow(at); }
+  /** A dog behind a gate, who has an opinion. */
+  bark(at: { x: number; y: number; z: number }) { if (this.ready) this.foley.bark(at); }
   bell(force = 0.5) { if (this.ready) this.foley.bell(force); }
   note(midi: number, vel = 0.7, when = 0) { if (this.ready) this.piano.note(midi, vel, when); }
   finale() { if (this.ready) this.piano.finale(); }
