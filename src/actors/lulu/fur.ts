@@ -166,7 +166,9 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // shells blur the drawing a little, the stripes get their black back here
   const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
   const close = tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy));
-  m.colorNode = vec4(o.far ? mix(close, dyed((texture(o.far, uv()) as any).rgb).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
+  // small pictures of a drawing lose its thin lines first, and in full sun she turned into a beige statuette: the black comes back after them
+  const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), 1.6), 0.08, 1.05), hairy));
+  m.colorNode = vec4(o.far ? mix(close, deepen(dyed((texture(o.far, uv()) as any).rgb)).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
   const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(mix(0.45, 0.15, away));

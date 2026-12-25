@@ -53,7 +53,7 @@ export class Stage {
   readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
   /** Towards the sun, and how thick the air it shines through is. */
   readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
-  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private veil: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
+  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private veil: N = null; private streaks: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
   /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
   onThrift: ((level: number) => void) | null = null;
   constructor(readonly canvas: HTMLCanvasElement) {}
@@ -95,7 +95,10 @@ export class Stage {
           sum.mulAssign(R.z.div(RAYS));
         }); return vec4(sum, 1);
       });
-      this.beams = rtt(smear(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+      this.streaks = rtt(smear(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+      // every point started its looks from a different place, and any nine neighbours together from all of them: averaged, the grain is gone. Left there it was a printer's screen over the pines
+      const even = Fn(() => { const px = float(1).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) sum = sum.add(this.streaks.sample(uv().add(vec2(i, j).mul(px))).rgb); return vec4(sum.div(9), 1); });
+      this.beams = rtt(even(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     }
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
@@ -158,7 +161,7 @@ export class Stage {
     const out = t.temporal ? dpr : Math.min(dpr, t.scale * this.factor * Math.max(1, dpr * 0.8));
     this.renderer.setPixelRatio(out); this.renderer.setSize(w, h, false);
     this.scenePass.setResolutionScale(t.temporal ? Math.min(1, (t.scale * this.factor) / dpr) : 1);
-    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const [g, k] of [[this.glow, 1], [this.veil, 2], [this.beams, 1]]) { g.width = a / k; g.height = b / k; g.setSize(a / k, b / k); } this.sheetSize.value.set(a, b); }
+    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const [g, k] of [[this.glow, 1], [this.veil, 2], [this.streaks, 1], [this.beams, 1]]) { g.width = a / k; g.height = b / k; g.setSize(a / k, b / k); } this.sheetSize.value.set(a, b); }
   }
   /** Feed with the time a frame took: sharpness follows, then the extras. The shaders never change under somebody's wheels. */
   govern(ms: number, dt: number) {

@@ -84,13 +84,17 @@ col = over(col, DARK, flank * bars(y + wob, .040, .15) * .72)
 col = over(col, DARK, trunk * step(N[..., 2], .5, .85) * step(.016 - x, -.004, .004) * .8)       # line down the back
 leg = (1 - trunk) * (1 - head) * step(z, .035, .055) * (y < .2)
 col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .034, .05) * (.82 - .62 * step(z, .085, .125)))     # the bars fade out towards the elbow, where leg becomes chest
-paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.24, .21, .165), paw * .85)
+paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.165, .140, .108), paw * .85)
 # throat and chest: tawny, a shade above the flanks, and it fades out everywhere: an edge here is a shawl around her neck
 bib = step(-y, .135, .20) * step(z, .09, .19) * (1 - step(z, .255, .275)) * step(-N[..., 1], -.35, .75) * (1 - step(x, .012, .052)) * (1 - leg)
 col = over(col, (.175, .150, .116), bib * .7)
 front = step(-y, .11, .16) * step(z, .13, .17) * (1 - step(z, .255, .27)) * (1 - leg)
 for h, k in ((.236, .75), (.208, .95), (.180, .95), (.153, .85)):                                     # necklaces, broken at the front
-    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0070) ** 2) * k * (.55 + .45 * step(x, .003, .018)))
+    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0082) ** 2) * k * (.7 + .3 * step(x, .003, .018)))
+# Out of the bag she shows whoever follows her the breast and the belly: the same bars go on down there, each broken in the
+# middle and out of step with its other half. Plain, she was a statuette in the sun
+under = (1 - head) * step(-.75 * N[..., 1] - .66 * N[..., 2], .1, .5) * step(z, .092, .112) * (1 - step(z, .150, .166)) * (1 - step(x, .062, .075))
+col = over(col, DARK, under * bars(y - z + wob * 1.3 + .0045 * np.sign(side) + 3 * x * x, .031, .12) * .8 * (.25 + .75 * step(x, .003, .012)))
 # the face
 E_ = (.0155, -.2435, .2925)
 de = near_to(E_)
