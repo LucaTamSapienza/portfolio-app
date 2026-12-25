@@ -144,8 +144,22 @@ export class Game {
     i.on("awake", () => void this.sound.start());
     // a finger that lands is not a gesture for Safari, one that leaves is: sound asks again until it is let in
     i.on("up", () => { if (this.sound.ctx && this.sound.on && !this.sound.live && !this.paused) this.sound.hush(false); }); i.on("horn", () => this.sound.horn()); i.on("reset", () => this.rescue()); i.on("colosseum", () => this.toWork());
+    i.on("back", () => { if (this.scene && this.scene !== "jump" && this.scene !== "lost" && !this.listens) this.haste = true; });
   }
-  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; this.bound = null; const was = this.alone; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (was) this.auto = true; } }
+  async perform(s: Spot) {
+    this.near = null; this.hud.hint(null); this.scene = s.id; this.haste = false; this.bound = null; const was = this.alone; this.auto = false; if (!was) void this.clock.wait(1.4).then(() => { if (this.scene === s.id && !this.listens) this.hud.leave(this.quit); });
+    try { await s.act(); } finally { this.scene = null; this.haste = false; this.hud.leave(null); s.done = true; this.rig.play(null, 1.4); if (was) this.auto = true; }
+  }
+  /** Somebody asked for the way out before the scene could hear it: the rest of it runs three times as fast, and waits for him no more. */
+  haste = false; private listens = false; private unhear = () => {}; private quit = () => this.input.emit("back");
+  /** Where a scene stops for whoever is there, until he has had enough. `hold` is given the way to say that it is over and returns how to tidy up; a scene that `stays` has something to show before it can be left.
+   *  If the ride goes somewhere else meanwhile it tidies up all the same, and nothing after this line ever happens. */
+  enough(hold?: (end: () => void) => void | (() => void), stays = false) {
+    return new Promise<void>((d) => {
+      let after: void | (() => void); const drop = () => { this.listens = false; this.unhear = () => {}; off(); after?.(); this.rewire(); this.hud.leave(null); }, end = () => { if (this.unhear === drop) { drop(); d(); } }, off = this.input.on("back", end);
+      this.unhear = drop; this.listens = true; this.hud.leave(this.quit); after = hold?.(end); if (stays) this.haste = false; else if (this.haste) end();
+    });
+  }
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   /** Behind the last house there is only grass: he goes back before anybody finds out. */
@@ -155,17 +169,17 @@ export class Game {
   /** Whoever is in a hurry goes straight to the work, and whoever is there already gets it as a list. */
   toWork = () => { if (this.there) this.onList?.(); else void this.jump("colosseo"); }; onList: (() => void) | null = null;
   async jump(name: PlaceName, marker = "spawn") {
-    if (this.scene === "jump") return; this.clock.clear(); this.bound = null; this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); this.hud.progress(0.05); this.hud.still(name, "On my way"); await this.clock.wait(0.35); this.rider.mount(); this.auto = false;
+    if (this.scene === "jump") return; this.clock.clear(); this.unhear(); this.haste = false; this.hud.leave(null); this.bound = null; this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); this.hud.progress(0.05); this.hud.still(name, "On my way"); await this.clock.wait(0.35); this.rider.mount(); this.auto = false;
     await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.reflect(true); this.scene = null; await this.clock.wait(0.15); this.hud.still(null);
   }
 
   frame(now: number) {
     if (this.paused || !this.started || this.manual) return; const ms = this.last ? now - this.last : 16.7; this.last = now; const dt = clamp(ms / 1000, 0.001, 0.05);
     this.times.push(ms); if (this.times.length > 1200) this.times.shift();
-    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.shutter(dt); this.reflect(); this.stage.render();
+    this.input.update(); this.pass(dt); this.stage.govern(ms, dt); this.shutter(dt); this.reflect(); this.stage.render();
   }
   /** One frame of a film: whatever moves inside the shaders keeps the time of the film, not the time of the wall. */
-  tick(dt: number) { this.stage.beat(dt); this.input.update(); this.step(dt); this.shutter(dt); this.reflect(); this.stage.render(); }
+  tick(dt: number) { this.stage.beat(dt); this.input.update(); this.pass(dt); this.shutter(dt); this.reflect(); this.stage.render(); }
   /** Open for a hundred-and-twentieth of a second, however long a frame lasts. */
   private shutter(dt: number) {
     // between the last frame of a take and the first of the next the shutter is closed: a cut is not a very fast pan
@@ -179,9 +193,10 @@ export class Game {
     if (!m) return; const w = this.journey.passage ? null : this.journey.place?.pond, pond = w && Math.hypot(c.position.x - w.x, c.position.z - w.z) < w.r ? w : null; if (!pond && ((this.kit.wet.value as number) < 0.02 || this.journey.open < 0.3)) { m.on.value = 0; return; } m.y = pond ? pond.y : this.journey.world.ground.height(s.x, s.z); c.updateMatrixWorld(); m.render(c);
   }
   /** Game time without drawing: a whole ride in a few seconds, for tests. */
-  async simulate(seconds: number, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) { this.input.update(); this.step(dt); for (let k = 0; k < 6; k++) await null; } }
+  async simulate(seconds: number, dt = 1 / 60) { for (let t = 0; t < seconds; t += dt) { this.input.update(); this.pass(dt); for (let k = 0; k < 6; k++) await null; } }
+  private pass(dt: number) { for (let k = this.haste ? 3 : 1; k; k--) this.step(dt); }
   /** Down to black and back, in game time. */
-  async fade(on: boolean, s = 0.42) { this.hud.veil(on, s); await this.clock.wait(s); }
+  async fade(on: boolean, s = 0.42) { this.hud.veil(on, this.haste ? s / 3 : s); await this.clock.wait(s); }
   /** Puts the ride at a distance along the route, looking `yaw` radians aside: pictures. */
   stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; this.stage.meter.reset(); }
   /** Everything but the drawing, so tests can run faster than the screen. */

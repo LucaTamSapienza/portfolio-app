@@ -61,11 +61,12 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     const r = g.rider, c = g.clock; on = true; asked = cue = 0; film = -1; typed = null; const off = r.dismount(g.journey.world); aim(); g.rig.play(view([...set.eye], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.hidden = !FIRST.has(i); b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
-    const stops: (() => void)[] = []; await new Promise<void>((d) => {
-      leave = d; out.onclick = () => d(); stops.push(g.input.on("back", d), g.input.on("tap", () => choose(touched())), g.input.on("key", (k: string) => { if (/^Arrow(Left|Right)$/.test(k)) turn(k === "ArrowRight" ? 1 : -1); }));
+    await g.enough((d) => {
+      const stops = [g.input.on("tap", () => choose(touched())), g.input.on("key", (k: string) => { if (/^Arrow(Left|Right)$/.test(k)) turn(k === "ArrowRight" ? 1 : -1); })]; g.hud.leave(null); leave = d; out.onclick = () => d();
       field.onkeydown = (e) => { if (e.key === "Escape") d(); else if (!field.value && /^Arrow(Left|Right)$/.test(e.key)) turn(e.key === "ArrowRight" ? 1 : -1); };
+      return () => { stops.forEach((s) => s()); leave = null; field.onkeydown = null; box.hidden = true; g.hud.asked(null); form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); };
     });
-    stops.forEach((s) => s()); leave = null; field.onkeydown = null; box.hidden = true; g.hud.asked(null); form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); shelve(); want = 0; flood = 1; heading = null; on = false; g.hud.hush(); if (r.mode === "walk") r.board();
+    shelve(); want = 0; flood = 1; heading = null; on = false; g.hud.hush(); if (r.mode === "walk") r.board();
   };
   /** Nobody asks anything: he does, letter by letter, and turns the pages. Seconds after the silence began to weigh. The last question is the one she has no source for. */
   const FILM: [number, () => void][] = [[0, () => { typed = { q: ASK[1], t: 0 }; }], [11.5, () => turn(1)], [17.5, () => { if (given.length > 2) turn(1); }], [23.5, () => { typed = { q: ASK[4], t: 0 }; }], [31, () => leave?.()]];
@@ -120,7 +121,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     spots: [{ id: "ask", x: m.x, z: at, r: 12, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva about me", act, on: () => ({ x: X, y: 0.75, z: Z - 9.4 }) }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (guest && !guest.f.away) return guest.f.book.root.position; if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
-    dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; guest?.f.book.dispose(); guest = null; invite?.dispose(); g.hud.asked(null); she?.dispose(); },
+    dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave = null; books.forEach((b) => b.book.dispose()); books = []; guest?.f.book.dispose(); guest = null; invite?.dispose(); g.hud.asked(null); she?.dispose(); },
     update(dt) {
       const s = g.rider.subject(), d = Math.hypot(s.x - X, s.z - Z), c = g.rig.camera.position; near = damp(near, on ? 1 : smooth(62, 20, d) * 0.62, 0.8, dt);
       // the road goes round the water: whoever rides keeps looking at her, as anybody would

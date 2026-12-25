@@ -65,7 +65,7 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
       const back = beside(0.5, 0.25), far = Math.hypot(back[0] - local(c.x, c.z).u, back[1] - LINE); g.rig.play(null, 1.5); await go(...back, Math.max(0.9, far / 3.3)); if (!crossing) return; c.pace = 0; r.home(); await w.until(() => !r.leap, 1.5);
     };
     // whoever is in a hurry goes: she is back in the backpack before the wheel turns
-    let left = 0; const hurry = w.until(() => (left += 1 / 60) > 0.8 && (g.input.throttle > 0 || tapped)); tapped = false; await Promise.race([act(), hurry]);
+    let left = 0; const hurry = w.until(() => (left += 1 / 60) > 0.8 && (g.input.throttle > 0 || tapped || g.haste)); tapped = false; await Promise.race([act(), hurry]);
     c.ground = null; g.hud.listen(false); if (r.cat.out || r.leap) { r.seat(); K.keys.forEach((_, i) => on.delete(`paw${i}`)); } crossing = false; look = null; if (going || tapped) g.auto = true; tapped = false;
   };
   return {
