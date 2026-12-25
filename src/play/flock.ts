@@ -55,7 +55,7 @@ export class Flock {
     if ((this.nextScare -= dt) < 0) { this.nextScare = 4 + Math.random() * 6; this.scare = 1; const i = Math.floor(Math.random() * n) * 3; this.flee.set(p[i], p[i + 1], p[i + 2]); } this.scare = damp(this.scare, 0, 1.6, dt);
     // a few of them look for their neighbours again at every step
     for (let q = 0; q < 14; q++) { this.turn = (this.turn + 1) % n; this.meet(this.turn); }
-    this.invite(dt); const apart = lerp(1.35, 0.85, tight) * lerp(1, 1.5, this.bird) * (1 + this.burst * 0.8);
+    this.invite(dt); const apart = lerp(2.1, 1.25, tight) * lerp(1, 1.5, this.bird) * (1 + this.burst * 0.8);
     for (let i = 0; i < n; i++) {
       if (this.gone[i]) continue; if (this.seat[i] >= 0) { this.alight(i, dt); continue; } const o = i * 3, x = p[o], y = p[o + 1], z = p[o + 2]; let cx = 0, cy = 0, cz = 0, ax = 0, ay = 0, az = 0, sx = 0, sy = 0, sz = 0;
       for (let k = 0; k < 7; k++) { const j = near[i * 7 + k] * 3, dx = p[j] - x, dy = p[j + 1] - y, dz = p[j + 2] - z, d2 = dx * dx + dy * dy + dz * dz + 1e-4; cx += dx; cy += dy; cz += dz; ax += v[j]; ay += v[j + 1]; az += v[j + 2]; if (d2 < apart * apart * 2.2) { const f = (apart * apart) / d2; sx -= dx * f; sy -= dy * f; sz -= dz * f; } }
@@ -100,7 +100,7 @@ export class Flock {
   }
   /** Every book, bent as it beats: the covers row, the paper follows a moment later. */
   private write(M: Float32Array) {
-    const { p, v, up } = this, B = this.bird, long = lerp(1, 1.5, B), chord = lerp(1, 0.86, B), taper = lerp(1, 0.52, B), shade = lerp(1, 0.30, B); this.mesh.userData.tint.setRGB(shade, shade, shade * 1.1);
+    const { p, v, up } = this, B = this.bird, long = lerp(1, 1.5, B), chord = lerp(1, 0.86, B), taper = lerp(1, 0.52, B), shade = lerp(1, 0.42, B); this.mesh.userData.tint.setRGB(shade, shade, shade * 1.1);
     for (let i = 0; i < this.count; i++) {
       const q = i * 3, s = this.gone[i] ? 0 : this.size[i] * this.grown, ph = this.phase[i], b = this.beat[i], a = Math.sin(ph), rest = this.sat[i] > 0 ? smooth(0, 0.35, this.sat[i]) : 0, root = lerp(lerp(this.own[i], 0.2, B), 0.07, rest) + a * lerp(0.85, 0.98, B) * b, fold = root + (Math.sin(ph - 0.95) - a) * lerp(0.3, 0.55, B) * b - 0.2 * B * (1 - rest), sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
       const fx = v[q] * sl, fy = v[q + 1] * sl, fz = v[q + 2] * sl; let rx = up[q + 1] * fz - up[q + 2] * fy, ry = up[q + 2] * fx - up[q] * fz, rz = up[q] * fy - up[q + 1] * fx; const rl = 1 / (Math.hypot(rx, ry, rz) || 1); rx *= rl; ry *= rl; rz *= rl; const ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx, px = p[q], py = p[q + 1] - a * b * 0.05 * s, pz = p[q + 2];
@@ -109,7 +109,8 @@ export class Flock {
         const c = Math.cos(ang) * s, k = Math.sin(ang) * s, X = x * s * long, Y = y * s * long; M[o] = (rx * c + ux * k) * long; M[o + 1] = (ry * c + uy * k) * long; M[o + 2] = (rz * c + uz * k) * long; M[o + 3] = 0; M[o + 4] = ux * c - rx * k; M[o + 5] = uy * c - ry * k; M[o + 6] = uz * c - rz * k; M[o + 7] = 0; M[o + 8] = fx * s * chord * tip; M[o + 9] = fy * s * chord * tip; M[o + 10] = fz * s * chord * tip; M[o + 11] = 0; M[o + 12] = px + rx * X + ux * Y; M[o + 13] = py + ry * X + uy * Y; M[o + 14] = pz + rz * X + uz * Y; M[o + 15] = 1; o += 16;
       };
       for (const side of [-1, 1]) { put(root * side, SPINE * side, 0); put(fold * side, (SPINE + W * 0.5 * Math.cos(root)) * side, W * 0.5 * Math.sin(root), taper); }
-      for (let l = 0; l < SHEETS; l++) { const side = l % 2 ? 1 : -1, far = l >> 1; put(Math.max(root + 0.05, (0.42 + 0.5 * far + Math.sin(this.t * 2.3 + i + far) * 0.12) * (1 - 0.7 * B) + Math.sin(ph - 0.9 - far * 0.8) * 0.8 * b) * side, 0.004 * side, BLOCK * 0.9); }
+      // the top pages lift off the block by a finger and follow it late. Upright, as they were, this was a flock of water lilies
+      for (let l = 0; l < SHEETS; l++) { const side = l % 2 ? 1 : -1, far = l >> 1; put(Math.max(root + 0.03, root + (0.1 + 0.17 * far + Math.sin(this.t * 2.3 + i + far) * 0.05) * (1 - 0.7 * B) + (Math.sin(ph - 0.9 - far * 0.8) - a) * 0.42 * b) * side, 0.004 * side, BLOCK * 0.9); }
     }
   }
 }

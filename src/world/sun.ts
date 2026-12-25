@@ -33,13 +33,16 @@ export class SunShadow extends ShadowBaseNode {
     for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span = span; s.shadowNode = undefined;
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
-      if (o.soft && span !== 400) s.filterNode = penumbra(c.sheet, layer === STATIC ? { looks: 6, taps: 8, widest: 0.2 } : { looks: 5, taps: 12, widest: 0.09, still: true });
+      // the first sun comes over a roof a hundred and fifty metres away: that edge, on the road, is ten steps long and not a line
+      if (o.soft) s.filterNode = penumbra(c.sheet, layer === MOVING ? { looks: 5, taps: 12, widest: 0.09, still: true } : span === 400 ? { looks: 6, taps: 8, widest: 0.85 } : { looks: 6, taps: 10, widest: 0.85 });
       this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
     this.nearR.value = o.nearSpan / 2;
   }
   attach(parent: Object3D) { for (const c of this.casters) parent.add(c, c.target); }
   set intensity(v: number) { this.strength.value = v; }
+  /** How wide the sun is in this air, for its shadows. */
+  set disc(v: number) { for (const c of this.casters) c.sheet.disc.value = v; }
   /** Call when the place or the hour changes. */
   aim(toward: Vector3, centre: Vector3, span: number, reach: number) {
     this.dir.copy(toward).normalize().negate();

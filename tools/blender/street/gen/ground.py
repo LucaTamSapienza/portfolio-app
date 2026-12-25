@@ -1,5 +1,5 @@
 """The ground: carriageways and pavements unrolled along their road, kerbs, yards, and the land behind the walls."""
-import numpy as np, mapbox_earcut as earcut
+import numpy as np, shapely, mapbox_earcut as earcut
 from shapely.geometry import Polygon, box as sbox, Point
 from shapely.ops import unary_union
 from shapely import prepare, contains_xy, distance, points
@@ -18,9 +18,20 @@ def up_facing(V, F):
     a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; s = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]); F = F[np.abs(s) > 1e-9]; s = s[np.abs(s) > 1e-9]
     return np.where((s > 0)[:, None], F[:, ::-1], F)     # x right, z up on paper: counter-clockwise there looks down
 
+def heights(P, F, Q):
+    """How high a sheet made of these triangles is at some points: what lies on it has to follow its flat cells, not the hill they stand for."""
+    T = np.asarray(P)[np.asarray(F).reshape(-1, 3)]; k = shapely.STRtree(shapely.polygons(T[:, :, [0, 2]])).nearest(shapely.points(Q)); a, b, c = T[k, 0], T[k, 1], T[k, 2]; u, v, w = b - a, c - a, Q - a[:, [0, 2]]
+    D = u[:, 0] * v[:, 2] - u[:, 2] * v[:, 0]; return a[:, 1] + ((w[:, 0] * v[:, 2] - w[:, 1] * v[:, 0]) * u[:, 1] + (u[:, 0] * w[:, 1] - u[:, 2] * w[:, 0]) * v[:, 1]) / np.where(np.abs(D) < 1e-9, 1e-9, D)
+
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else s.stones(); s.rows = []; old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only; s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else s.stones(); s.rows = []; s.trod = s.paths(); old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+    def paths(s):
+        """Lines that people have trodden in a meadow, with half their width, and all the room they take."""
+        z = s.p.d["zones"].get("trod")
+        if not z: return None
+        from shapely.geometry import LineString
+        l = [(LineString(p), h) for h, p in z["lines"]]; return l, unary_union([p.buffer(h * 1.7 + .5) for p, h in l])
     def turns(s):
         """Before a tunnel the pavement opens towards the jamb of the arch: stopped dead, it left a strip of earth that nobody would have."""
         a = s.p.areas; more = []
@@ -51,23 +62,42 @@ class Ground:
         """Where a street cuts the pavement of another."""
         R = list(s.p.roads.values()); cuts = [r.ribbon(*((r.width / 2, r.width / 2 + w) if sg > 0 else (-r.width / 2 - w, -r.width / 2)), 0, r.length).intersection(q.ribbon(-q.width / 2, q.width / 2, 0, q.length)) for r in R for q in R if q is not r for sg, w in ((1, r.walkL), (-1, r.walkR)) if w]
         g = unary_union([c for c in cuts if not c.is_empty and c.area > .5] or [Point(1e6, 1e6)]); prepare(g); return None if g.geom_type == "Point" else g
-    def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None):
-        """Fills `poly`, given in flat local coordinates, with cells; `to_xz` puts them in the world."""
-        V, F, n = [], [], 0; x0, y0, x1, y1 = poly.bounds; prepare(poly)
-        nx, ny = max(1, round((x1 - x0) / cell)), max(1, round((y1 - y0) / cell)); X, Y = np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1)
-        for i in range(nx):
-            for j in range(ny):
-                c = sbox(X[i], Y[j], X[i + 1], Y[j + 1])
-                if poly.covers(c): v, f = np.array([[X[i], Y[j]], [X[i + 1], Y[j]], [X[i + 1], Y[j + 1]], [X[i], Y[j + 1]]]), np.array([[0, 1, 2], [0, 2, 3]]); V.append(v); F.append(f + n); n += 4; continue
-                if not poly.intersects(c): continue
-                for q in polys(poly.intersection(c)): v, f = earclip(q); V.append(v); F.append(f + n); n += len(v)
+    def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None, big=None, chart=None, on=None):
+        """Fills `poly`, given in flat local coordinates, with cells; `to_xz` puts them in the world. Where the ground is level cells join up to `big`, so many across and so many along: triangles are for slopes."""
+        V, F, n = [], [], 0; prepare(poly); under = None if on is None else shapely.STRtree(shapely.polygons(on[0][on[1]][:, :, [0, 2]]))
+        for a, b, c, d in s.cells(poly.bounds, cell, big, to_xz):
+            q = sbox(a, b, c, d)
+            if on is not None:      # folded where the sheet under it folds
+                for k in under.query(q):
+                    for t in polys(poly.intersection(q).intersection(under.geometries[k])): v, f = earclip(t); V.append(v); F.append(f + n); n += len(v)
+                continue
+            if poly.covers(q): V.append(np.array([[a, b], [c, b], [c, d], [a, d]])); F.append(np.array([[0, 1, 2], [0, 2, 3]]) + n); n += 4; continue
+            if not poly.intersects(q): continue
+            for p in polys(poly.intersection(q)): v, f = earclip(p); V.append(v); F.append(f + n); n += len(v)
         if not V: return
         L = np.vstack(V); F = np.vstack(F); _, k, inv = np.unique(np.round(L, 4), axis=0, return_index=True, return_inverse=True); L = L[k]; F = inv.reshape(-1)[F]
-        W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]); e = 0.25
+        W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]) if on is None else heights(*on, W); e = 0.25
         N = np.stack([-(s.p.y(W[:, 0] + e, W[:, 1]) - s.p.y(W[:, 0] - e, W[:, 1])) / (2 * e), np.ones(len(W)), -(s.p.y(W[:, 0], W[:, 1] + e) - s.p.y(W[:, 0], W[:, 1] - e)) / (2 * e)], 1); N /= np.linalg.norm(N, axis=1)[:, None]
-        bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens)
+        bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens) if chart is None else chart
         if lift > 0 and s.trees: h = s.heave; y = y + h(W[:, 0], W[:, 1]); N = N - np.stack([h(W[:, 0] + .1, W[:, 1]) - h(W[:, 0] - .1, W[:, 1]), 0 * y, h(W[:, 0], W[:, 1] + .1) - h(W[:, 0], W[:, 1] - .1)], 1) / .2; N /= np.linalg.norm(N, axis=1)[:, None]
         s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint(L, W) if callable(tint) else tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch); return ch
+    def cells(s, b, cell, big, to_xz):
+        """Rectangles that cover a box. At the Colosseum they hang from one grid for the whole place: two sheets that meet on a slope then share the points of their edge, and no crack opens."""
+        x0, y0, x1, y1 = b
+        if not big: X, Y = (np.linspace(p, q, max(1, round((q - p) / cell)) + 1) for p, q in ((x0, x1), (y0, y1))); k = (1, 1)
+        else: X, Y = (np.arange(np.floor(p / cell + 1e-6), np.ceil(q / cell - 1e-6) + 1) * cell for p, q in ((x0, x1), (y0, y1))); k = tuple(max(1, round(v / cell)) for v in big)
+        if big: X, Y = (np.r_[p, Q[2:]] if len(Q) > 2 and Q[1] - p < .1 else Q for Q, p in ((X, x0), (Y, y0))); X, Y = (np.r_[Q[:-2], q] if len(Q) > 2 and q - Q[-2] < .1 else Q for Q, q in ((X, x1), (Y, y1)))      # no slivers
+        # they join on the grid too, not from the corner of each sheet
+        cut = lambda Q, m: sorted({0, len(Q) - 1, *(i for i in range(len(Q)) if round(Q[i] / cell) % m == 0)}) if m > 1 else list(range(len(Q)))
+        I, J = cut(X, k[0]), cut(Y, k[1])
+        for i0, i1 in zip(I, I[1:]):
+            for j0, j1 in zip(J, J[1:]):
+                if i1 - i0 > 1 or j1 - j0 > 1:
+                    gx, gy = (np.meshgrid(*(np.linspace(Q[a], Q[b], (b - a) * 3 + 1) for Q, a, b in ((X, i0, i1), (Y, j0, j1))))); u, v = ((q.ravel() - q.min()) / np.ptp(q) for q in (gx, gy)); W = to_xz(np.stack([gx.ravel(), gy.ravel()], 1)); h = s.p.y(W[:, 0], W[:, 1]); c = h.reshape(gx.shape)
+                    # level, or leaning as one table: what is lost is less than the thickness of the mortar
+                    if np.abs((c[0, 0] * (1 - u) + c[0, -1] * u) * (1 - v) + (c[-1, 0] * (1 - u) + c[-1, -1] * u) * v - h).max() < .002 and np.ptp(h) < .1: yield X[i0], Y[j0], X[i1], Y[j1]; continue
+                for i in range(i0, i1):
+                    for j in range(j0, j1): yield X[i], Y[j], X[i + 1], Y[j + 1]
     def inside(s, g):
         """What is inside the picture and outside the tunnels: there the ground is theirs."""
         g = g.difference(s.p.holes); return g if s.only is None else g.intersection(s.only)
@@ -100,7 +130,7 @@ class Ground:
                 s0, s1 = k * ROW, min(r.length, (k + 1) * ROW)
                 for q in s.local(r, s.lanes[r.id], s0, s1, -h, h):
                     row = len(s.rows); s.rows.append((r.id, k))
-                    s.emit(s.cell(r, k), r.surface, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, k / 255, r.width / 20, 0), cell=1.0)
+                    s.emit(s.cell(r, k), r.surface, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, k / 255, r.width / 20, 0), cell=1.0, big=(1, 12) if s.p.name == "colosseo" else None)
                 for sg, w in ((1, r.walkL), (-1, r.walkR)):
                     if not w: continue
                     w += 1.7 * any(np.linalg.norm(r.at((s0 + s1) / 2)[0] - B.p0) < ROW / 2 + 3 for B in p.bores)      # it opens before a tunnel, see `turns`
@@ -115,15 +145,25 @@ class Ground:
                 if q.area < 1: continue
                 s.squares.setdefault(surf, []).append(q)
                 if surf == "grass": s.lawn(q); continue
-                b = q.bounds; c = "_".join(str(int((v + o) // s.p.block)) for v, o in zip(q.centroid.coords[0], (s.p.shift, 0))); s.sheets.setdefault(surf, []).append((q, s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))))
+                b = q.bounds; c = "_".join(str(int((v + o) // s.p.block)) for v, o in zip(q.centroid.coords[0], (s.p.shift, 0))); s.sheets.setdefault(surf, []).append((q, s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, big=(8, 8) if s.p.name == "colosseo" else None, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))))
         s.covered = unary_union([taken, walk_all] + [q for v in s.squares.values() for q in v])
+    def steps(s, L, W):
+        """Where feet have passed the grass gives up, first in the middle."""
+        k = np.max([np.clip(1.25 - distance(l, points(W)) / (1.35 * h), 0, 1) for l, h in s.trod[0]], 0); return np.stack([k, 0 * k, 0 * k, 0 * k], 1)
     def lawn(s, g, tile=24.0):
         """A lawn is large and its light is soft: tiles, with few texels each."""
         x0, z0, x1, z1 = g.bounds
+        if s.p.name == "colosseo": x0, z0 = np.floor(x0 / tile) * tile, np.floor(z0 / tile) * tile      # tiles end on the grid of their cells
         for x in np.arange(x0, x1, tile):
             for z in np.arange(z0, z1, tile):
                 for q in polys(g.intersection(sbox(x, z, x + tile, z + tile))):
-                    if q.area > .02: s.emit(f"land{int(x // 120)}_{int(z // 120)}", "grass", q, lambda L: L, lambda L, W: W, q.bounds, lift=-.004, dens=2.5, cell=1.5)
+                    if q.area <= .02: continue
+                    ch = s.emit(f"land{int(x // 120)}_{int(z // 120)}", "grass", q, lambda L: L, lambda L, W: W, q.bounds, lift=-.004, dens=2.5, cell=1.5, big=(9, 9) if s.p.name == "colosseo" else None)
+                    if ch is None: continue
+                    lawn = s.b.items[(f"land{int(x // 120)}_{int(z // 120)}", "grass")][-1]; lawn = lawn[0], lawn[2]
+                    # a trodden path is a sheet of its own on the lawn, with cells as small as a step and the light of what it lies on: a phone does without it (chunks called farb, see level.ts)
+                    for t in polys(q.intersection(s.trod[1])) if s.trod else []:
+                        if t.area > .02: s.emit(f"farbland{int(x // 120)}_{int(z // 120)}", "grass", t, lambda L: L, lambda L, W: W, q.bounds, lift=.02, dens=2.5, cell=.75, big=(.75, .75), mask=s.steps, chart=ch + LENT if ch >= 0 else -1, on=lawn)
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""
         rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk")
@@ -160,12 +200,13 @@ class Ground:
         Q = np.array(Q); s.b.add(chunk, stone, P, N, [t for j in range(4) for t in ((j * 2, j * 2 + 1, j * 2 + 3), (j * 2, j * 2 + 3, j * 2 + 2))], Q + uv, T, M, np.stack([Q[:, 0], np.maximum(0, Q[:, 1] - buried)], 1), s.b.atlas.chart(2 * h, .26 - buried, 10) if s.b.atlas else -1)
     def underlay(s, cell=6.0):
         """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""
-        cell = 2.0 if s.p.name == "colosseo" else cell      # next to a bank six metres of flat earth come up through the cobbles
+        cell = 3.0 if s.p.name == "colosseo" else cell      # next to a bank six metres of flat earth come up through the cobbles
         P, F = [], []; soft = s.squares.get("grass"); near = (s.covered.difference(unary_union(soft).buffer(-1)) if soft else s.covered).buffer(.2 if s.p.name == "colosseo" else 1.5).difference(s.p.holes.buffer(.1)); x0, z0, x1, z1 = near.bounds; prepare(near)
-        for x in np.arange(x0, x1, cell):
-            for z in np.arange(z0, z1, cell):
-                for q in polys(near.intersection(sbox(x, z, x + cell, z + cell))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
-        P = np.array(P); s.b.add("under", "cement", np.stack([P[:, 0], s.p.y(P[:, 0], P[:, 1]) - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.27, .245, .21, .9), (0, 1, 0, 0))
+        for box in s.cells((x0, z0, x1, z1), cell, (12, 12) if s.p.name == "colosseo" else None, lambda L: L) if s.p.name == "colosseo" else ((x, z, x + cell, z + cell) for x in np.arange(x0, x1, cell) for z in np.arange(z0, z1, cell)):
+                for q in polys(near.intersection(sbox(*box))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
+        P = np.array(P); low = s.p.y(P[:, 0], P[:, 1])
+        if s.p.name == "colosseo": low = np.maximum(low - .7, np.min([s.p.y(P[:, 0] + a, P[:, 1] + b) for a in (-2.2, 0, 2.2) for b in (-2.2, 0, 2.2)], 0))      # as low as the lowest ground around, or on a bank it comes up between two points
+        s.b.add("under", "cement", np.stack([P[:, 0], low - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.27, .245, .21, .9), (0, 1, 0, 0))
     def skirts(s):
         """Where a pavement ends without a kerb its thickness shows: at the head of a street, along a lawn."""
         walk = s.p.areas.get("sidewalk")
@@ -191,20 +232,24 @@ class Ground:
                     g = rng.uniform(.52, .6); L = np.linalg.norm(U); s.b.panel(f"b{int((m[0] + s.p.shift) // s.p.block)}_{int(m[1] // s.p.block)}", "kerb", A - UP * (k + .06), U, UP, [0, L], [0, .07, k + .06], tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=8, sunk=.07)
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
-        x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
+        x0, z0, x1, z1 = s.p.d["bounds"]; bank = s.p.name == "colosseo"; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.3 if bank else -0.02)))
         free = free.difference(unary_union([Polygon(b["poly"]).buffer(-.45) for b in s.p.d["buildings"] if b.get("solid", True) and not b.get("pilotis") and not b.get("portico")]))  # nobody sees the earth under a house, and a room may want its floor there
         close = s.covered.buffer(1.5); prepare(close)      # what lies by the road is seen from two metres, and there the light of a kerb or a gate is as fine as on the asphalt
+        # on a bank two sheets with cells of different size do not meet: the far one goes on for a metre under the near one, and the near one under the road
+        lap, low = (1.0, (-.02, -.045)) if bank else (.04, (0, 0))
         for i in range(int(np.ceil((x1 - x0) / tile))):
             for j in range(int(np.ceil((z1 - z0) / tile))):
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
-                for q, d in [(q, 0) for q in polys(g.intersection(close))] + [(q, 9) for q in polys(g.difference(close.buffer(-.04)))]:
+                for q, d in [(q, 0) for q in polys(g.intersection(close))] + [(q, 9) for q in polys((free.intersection(sbox(*b).buffer(.06, join_style=2)) if bank else g).difference(close.buffer(-lap)))]:
                     if q.area < 0.02: continue
-                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
+                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 or bank else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else None, **(s.worn(q) if s.worn else {})}); k += 1
 
+FINE, WIDE = .08, .22      # metres on the two sides of a line in which its distance is told: cracks and paint, edges of the patches
 def _paint_road(job):
-    """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""
+    """One road, in road coordinates. Tone: repaving, wheel polish, drips. Everything with an edge is kept as a distance, so that the shader cuts it
+    sharp at any zoom: patches (their edge, and the tone inside), cracks (how near, and on which side: a ridge between two texels would come out in dashes), paint."""
     from scipy.ndimage import gaussian_filter, zoom
-    length, width, seed, (W, H), marks, wear = job; px = W / ROW; n = int(np.ceil(length / ROW)); w, hw, py = W * n, width / 2, H / width; rng = np.random.default_rng(seed)
+    length, width, seed, (W, H), marks, wear, shade = job; px = W / ROW; n = int(np.ceil(length / ROW)); w, hw, py = W * n, width / 2, H / width; rng = np.random.default_rng(seed)
     def noise(sx, sy, o, cols):
         a = np.zeros((H, cols), np.float32); amp = 1.0; L = cols / px
         for k in range(o):
@@ -213,69 +258,93 @@ def _paint_road(job):
     # noise is drawn once on a stretch and slid around: cheap, and nobody can tell
     stretch = min(w, 4 * W); big = noise(6, 3, 3, w); mid = noise(1.2, .8, 3, stretch); fine = noise(.35, .25, 2, stretch); slow = noise(8, 60, 2, w)[:1]; wob = noise(1.5, 50, 2, w)[:1]
     def cut(a, i0, i1): o = int(rng.integers(0, max(1, a.shape[1] - (i1 - i0)))) if i1 - i0 < a.shape[1] else 0; return a[:, np.arange(o, o + i1 - i0) % a.shape[1]]
-    T = 0.5 + 0.030 * big + 0.020 * mid[:, np.arange(w) % stretch]; C = np.zeros((H, w), np.float32); y = ((np.arange(H) + 0.5) / py - hw)[:, None]
+    T = 0.5 + 0.034 * big + 0.022 * mid[:, np.arange(w) % stretch]; y = ((np.arange(H) + 0.5) / py - hw)[:, None]; C = np.zeros((H, w), np.float32); V = np.ones((H, w), np.float32); F = np.full((H, w), -9, np.float32); P = np.full((H, w), .5, np.float32)
     # wheels polish two lines per lane, the middle of the lane keeps the oil
-    for c, a, k in ((-hw * .72, .05, .25), (-hw * .24, .05, .25), (hw * .24, .05, .25), (hw * .72, .05, .25), (-hw * .48, -.055, .2), (hw * .48, -.055, .2)): T += a * np.exp(-((y - c - wob * .05) / k) ** 2) * (0.7 + 0.3 * slow)
-    # cracks are kept as a distance (1 on the line, 0 at REACH texels): the shader cuts a sharp edge out of it at any zoom
-    REACH = 3.5; near = np.array([(i, j) for i in range(-4, 5) for j in range(-4, 5)])
-    def crack(x0, y0, dx, dy, l, wd=0.012, a=0.9, turn=0.35):
+    for c, a, k in ((-hw * .72, .062, .25), (-hw * .24, .062, .25), (hw * .24, .062, .25), (hw * .72, .062, .25), (-hw * .48, -.07, .2), (hw * .48, -.07, .2)): T += a * np.exp(-((y - c - wob * .05) / k) ** 2) * (0.7 + 0.3 * slow)
+    rx, ry = int(np.ceil(FINE * px)) + 1, int(np.ceil(FINE * py)) + 1; near = np.array([(i, j) for i in range(-rx, rx + 1) for j in range(-ry, ry + 1)])
+    def crack(x0, y0, dx, dy, l, wd=0.012, turn=0.35, deep=0):
         m = max(2, int(l / .02)); aim = np.arctan2(dy, dx); e = rng.normal(size=m) * turn * .35; g = np.empty(m); v = 0.0
         for i in range(m): v = v * .94 + e[i]; g[i] = v
-        X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; t = np.linspace(0, 1, m)
-        half = (wd / 2 * (1 + .6 * np.interp(t, np.linspace(0, 1, max(3, int(l / .25))), rng.normal(size=max(3, int(l / .25))))) - .010 * (1 - np.clip(np.minimum(t, 1 - t) * l / .3, 0, 1)) - .008 * (1 - a)) * px
-        fx, fy = X * px - .5, (Y + hw) * py - .5; ix, iy = np.round(fx).astype(int), np.round(fy).astype(int); gx, gy = ix[:, None] + near[:, 0], iy[:, None] + near[:, 1]
-        d = 1 - np.maximum(np.hypot(gx - fx[:, None], gy - fy[:, None]) - half[:, None], -.8) / REACH; k = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < H) & (d > 0); np.maximum.at(C, (gy[k], gx[k]), np.minimum(d[k], 1.2))
-        for i in np.nonzero(rng.random(m) < .0025)[0]:
-            if l > .4: t_ = aim + g[i] + rng.choice([-1, 1]) * 1.1; crack(X[i], Y[i], np.cos(t_), np.sin(t_), min(1.5, (l - i * .02) * .5), wd * .7, a * .8, turn)
-    def patch(s0, s1, a, b, tone, skew=0.0):
-        i0, i1 = max(0, int((s0 - 1) * px)), min(w, int((s1 + 1) * px))
-        if i1 - i0 < 4: return
-        X = ((np.arange(i0, i1) + .5) / px)[None]; e, f = cut(fine, i0, i1), cut(mid, i0, i1); m = np.minimum(np.minimum(X - s0 - skew * y, s1 + skew * y - X), np.minimum(y - a, b - y)) + e * .012; k = np.clip(m * 90 + .5, 0, 1); S = np.s_[:, i0:i1]
-        T[S] = T[S] * (1 - k) + k * (tone + .018 * f); C[S] = np.maximum(C[S] * (1 - k), np.clip(1 - (np.abs(m) * px + .9 - .7 * np.clip(f, -1, 1.4)) / REACH, 0, 1))
-    L, s0, U = length, 0.0, rng.uniform
+        X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; t = np.linspace(0, 1, m); q = max(3, int(l / .3))
+        half = wd / 2 * np.interp(t, np.linspace(0, 1, q), rng.uniform(.35, 1.25, q)) * np.clip(np.minimum(t, 1 - t) * l / .25, .15, 1)
+        ix, iy = np.round(X * px - .5).astype(int), np.round((Y + hw) * py - .5).astype(int); gx, gy = ix[:, None] + near[:, 0], iy[:, None] + near[:, 1]; ox, oy = (gx + .5) / px - X[:, None], (gy + .5) / py - hw - Y[:, None]
+        far = np.maximum(np.hypot(ox, oy) - half[:, None], 0) / FINE; side = np.where(np.cos(aim + g)[:, None] * oy - np.sin(aim + g)[:, None] * ox >= 0, 1, -1); k = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < H) & (far < 1); k[k] &= 1 - far[k] > C[gy[k], gx[k]]
+        o = np.argsort(-far[k], kind="stable"); gx, gy, far, side = (a[k][o] for a in (gx, gy, far, side)); C[gy, gx] = 1 - far; V[gy, gx] = side * far      # the nearest is written last, and stays
+        if deep < 3:
+            for i in np.nonzero(rng.random(m) < .003)[0]:
+                if l > .4: t_ = aim + g[i] + rng.choice([-1, 1]) * rng.uniform(.6, 1.3); crack(X[i], Y[i], np.cos(t_), np.sin(t_), min(1.5, (l - i * .02) * .5), wd * .7, turn, deep + 1)
+    def patch(pts, tone, over=False):
+        """A piece of asphalt laid later, from the corners of the cut. Never over another one: where they would cross, no patch."""
+        pts = np.asarray(pts, float); i0, i1 = max(0, int((pts[:, 0].min() - .5) * px)), min(w, int((pts[:, 0].max() + .5) * px))
+        if i1 - i0 < 6: return None
+        X = ((np.arange(i0, i1) + .5) / px)[None]; d = np.full((H, i1 - i0), 9.0); inside = np.zeros((H, i1 - i0), bool)
+        for a, b in zip(pts, np.roll(pts, -1, 0)):
+            e = b - a; t = np.clip(((X - a[0]) * e[0] + (y - a[1]) * e[1]) / max(1e-9, e @ e), 0, 1); d = np.minimum(d, np.hypot(X - a[0] - t * e[0], y - a[1] - t * e[1]))
+            if e[1]: inside ^= ((a[1] > y) != (b[1] > y)) & (X < a[0] + (y - a[1]) / e[1] * e[0])
+        d = np.where(inside, d, -d); S = np.s_[:, i0:i1]; zone = d > -WIDE - .1
+        if (F[S][zone] > -WIDE - .1).any(): return None
+        F[S] = np.where(zone, d, F[S]); P[S] = np.where(zone, tone + .02 * cut(mid, i0, i1), P[S]); C[S] = np.where(d > 0, 0, C[S]); return S, d
+    L, s0, U = length, 0.0, rng.uniform; new = []
     while s0 < L:      # repaving in long pieces, one half older than the other
-        l = U(18, 60); d = rng.normal(0, .035); T[:, int(s0 * px):int(min(L, s0 + l) * px)] += np.where(y > .1, d, -d * .6)
-        if s0 > 0: crack(s0, -hw, 0, 1, width, .018, .8, .1)
+        l = U(18, 60); d = rng.normal(0, .045); T[:, int(s0 * px):int(min(L, s0 + l) * px)] += np.where(y > .1, d, -d * .6)
+        if s0 > 0: crack(s0, -hw, 0, 1, width, .012, .1)
         s0 += l
-    for s0 in np.arange(0, L, 9): (rng.random() < .8 * wear) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .02, .85, .12)
-    for _ in range(int(L / 7 * wear)): s0 = U(0, L); l = rng.choice([U(.6, 1.8), U(2, 7)]); a = U(-hw, hw - .6); patch(s0, s0 + l, a, a + U(.6, 1.9), .5 + rng.choice([-.17, -.12, -.08, .06, .09]) + rng.normal(0, .02), U(-.06, .06))
-    for _ in range(int(L / 45)): s0 = U(4, L - 4); patch(s0, s0 + U(.45, .7), -hw, hw, .5 + rng.choice([-.15, -.1, .05]), U(-.15, .15))      # pipes across the road
-    for _ in range(max(1, int(L / 130))): s0 = U(0, L * .7); a = U(-hw * .6, hw * .4); patch(s0, s0 + U(25, 50), a, a + U(.4, .55), .5 + rng.choice([-.11, -.07]))    # a trench along it
-    for _ in range(int(L / 4 * wear)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .011, .75)
+    for s0 in np.arange(0, L, 9): (rng.random() < .8 * wear) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .012, .12)
+    for _ in range(int(L / 4 * wear)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .008)
     for _ in range(int(L / 16 * wear)):       # crocodile skin
         cx, cy = U(0, L), rng.choice([-1, 1]) * hw * U(.45, .95)
-        for _ in range(26): crack(cx + rng.normal() * .5, cy + rng.normal() * .28, rng.normal(), rng.normal(), U(.2, .7), .009, .7, .5)
+        for _ in range(26): crack(cx + rng.normal() * .5, cy + rng.normal() * .28, rng.normal(), rng.normal(), U(.2, .7), .007, .5)
+    # who dug here: a crew for the gas, with a saw; one for the water, in a hurry; and the rain, that needs nobody
+    fresh = lambda: .5 + rng.choice([-.19, -.15, -.12, -.09, .07, .1], p=[.2, .25, .2, .1, .15, .1]) + rng.normal(0, .015); quad = lambda s0, s1, a, b, k=0.0, r=.03: [(s + k * v + rng.normal(0, r), v + rng.normal(0, r)) for s, v in ((s0, a), (s1, a), (s1, b), (s0, b))]
+    for _ in range(int(L / 45)): s0 = U(4, L - 4); new.append(patch(quad(s0, s0 + U(.5, .85), -hw - .3, hw + .3, U(-.15, .15), .02), fresh()))      # pipes across the road
+    for _ in range(max(1, int(L / 130))): s0 = U(0, L * .7); a = U(-hw * .6, hw * .4); new.append(patch(quad(s0, s0 + U(18, 40), a, a + U(.45, .6), 0, .04), fresh()))    # a trench along it
+    for _ in range(int(L / 24 * max(.6, wear))):      # a whole corner of the lane, from the kerb inwards: many short sides, none of them square
+        s0, l, d, sg = U(0, L), U(2.6, 7), U(1.1, min(2.6, hw * 1.1)), rng.choice([-1, 1]); q = np.sort(U(0, l, rng.integers(2, 5))); new.append(patch([(s0 - .1, sg * (hw + .4)), *((s0 + k, sg * (hw - d * U(.62, 1.05))) for k in (0, *q, l)), (s0 + l + U(-.3, .5), sg * (hw + .4))], fresh()))
+    for _ in range(int(L / 8 * wear)): s0 = U(0, L); l = rng.choice([U(.6, 1.8), U(2, 6)]); a = U(-hw, hw - .6); new.append(patch(quad(s0, s0 + l, a, a + U(.6, 1.7), U(-.06, .06)), fresh()))
+    for _ in range(int(L / 9 * wear)): c, r = (U(0, L), U(-hw, hw)), U(.13, .42); t = np.arange(11) / 11 * 2 * np.pi; k = r * (1 + .28 * np.interp(np.arange(11), np.arange(0, 12, 2.2), rng.normal(size=6))); new.append(patch(np.stack([c[0] + np.cos(t) * k * 1.25, c[1] + np.sin(t) * k], 1), .5 + rng.choice([-.2, -.16, -.1])))
     for _ in range(int(L / 5)):        # oil
         cx, cy, q = U(0, L), rng.normal(0, .3) + rng.choice([-1, 1]) * hw * .48, U(.03, .16); i0, i1 = max(0, int((cx - .6) * px)), min(w, int((cx + .6) * px)); X = ((np.arange(i0, i1) + .5) / px)[None]; T[:, i0:i1] -= .13 * np.exp(-(((X - cx) ** 2 + (y - cy) ** 2) / q ** 2) ** 1.4)
-    T += np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10      # dust along the edges
-    T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .16
-    return np.clip(T, 0, 1), np.clip(C, 0, 1), _marks(np.zeros_like(C), marks, px, hw, y, cut, fine, mid)
+    dust = np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10; T += dust; P += dust * .6      # along the edges
+    T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .13; M = _marks(np.zeros_like(C), marks, px, hw, y)
+    for q in new:      # who digs through a zebra does not paint it again
+        if q and rng.random() < .6: M[q[0]] = np.minimum(M[q[0]], np.clip(.5 - q[1] / (2 * FINE), 0, 1))
+    return [np.clip(a, 0, 1) for a in (T + shade, .5 + F / (2 * WIDE), P + shade * .5, C, .5 + V / 2, M)]
 
-def _marks(M, marks, px, hw, y, cut, fine, mid):
+def _marks(M, marks, px, hw, y):
     """White paint: crossings, centre lines, stop lines. The wear is left to the shader, which knows the stones."""
     w = M.shape[1]
     for kind, s0, s1, a, b in marks:
         i0, i1 = max(0, int((s0 - .2) * px)), min(w, int((s1 + .2) * px))
         if i1 - i0 < 2: continue
-        X = ((np.arange(i0, i1) + .5) / px)[None]; e = cut(fine, i0, i1) * .008; bar = lambda u0, u1, v0, v1: np.clip(np.minimum(np.minimum(X - u0, u1 - X), np.minimum(y - v0, v1 - y)) * px + .5 + e * px, 0, 1); q = np.zeros((M.shape[0], i1 - i0), np.float32)
+        X = ((np.arange(i0, i1) + .5) / px)[None]; bar = lambda u0, u1, v0, v1: np.clip(.5 + np.minimum(np.minimum(X - u0, u1 - X), np.minimum(y - v0, v1 - y)) / (2 * FINE), 0, 1); q = np.zeros((M.shape[0], i1 - i0), np.float32)
         if kind == "zebra":
             for v in np.arange(a + .25, b - .4, 1.0): q = np.maximum(q, bar(s0, s1, v, v + .5))
         elif kind == "dash":
             for u in np.arange(s0, s1 - 3, 7.5): q = np.maximum(q, bar(u, u + 3, a, b))
         else: q = bar(s0, s1, a, b)
-        M[:, i0:i1] = np.maximum(M[:, i0:i1], q * (.62 + .13 * np.clip(cut(mid, i0, i1), -2, 2)))
-    return np.clip(M, 0, 1)
+        M[:, i0:i1] = np.maximum(M[:, i0:i1], q)
+    return M
 
 def marks_of(plan, road):
     r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for n, z in plan.d["zones"].items() if n != "piano" and isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]      # that one is made of keys: src/play/keyboard.ts
-    m += bays(plan, road)
+    m += bays(plan, road) + [("zebra", d, d + 3.5, -r.width / 2 + .1, r.width / 2 - .1) for d in CROSSINGS.get((plan.name, road), ())]
     if plan.lines.get(road) == "centre": m.append(("dash", 2, r.length, -.06, .06))
     return m
-# how long since the last repaving: the edge of the city waits longest
-WEAR = {"martes": .55, "minerva": .22, "colosseo": .5}
+# where people cross, in metres along the road
+CROSSINGS = {("sanlorenzo", "arrivo"): (54.5,), ("martes", "viale"): (82,), ("minerva", "viale"): (103.2,)}
+# how long since the last repaving: the edge of the city waits longest. And how far from the common grey: laid yesterday, or bleached by ten summers
+WEAR = {"martes": .85, "minerva": .5, "colosseo": .5}
+SHADE = {"sanlorenzo": -.085, "minerva": .03}
 def painting(plan, rows, seed=1, res=(1024, 216)):
-    """(tone, crack, white paint) of every strip of road in `rows`, 0..1 with 0.5 as untouched asphalt. One process per road."""
+    """(tone, edge of the patches, tone inside them; nearness of a crack, side of it, white paint) of every strip of road in `rows`, all 0..1. 0.5 is untouched asphalt, or a line. One process per road."""
     from concurrent.futures import ProcessPoolExecutor
-    ids = list(dict.fromkeys(r for r, _ in rows)); jobs = [(plan.roads[i].length, plan.roads[i].width, seed * 97 + sum(map(ord, i)), res, marks_of(plan, i), WEAR.get(plan.name, 1.0)) for i in ids]
+    ids = list(dict.fromkeys(r for r, _ in rows)); jobs = [(plan.roads[i].length, plan.roads[i].width, seed * 97 + sum(map(ord, i)), res, marks_of(plan, i), WEAR.get(plan.name, 1.0), SHADE.get(plan.name, 0)) for i in ids]
     with ProcessPoolExecutor(min(3, len(jobs))) as ex: full = dict(zip(ids, ex.map(_paint_road, jobs)))
     W = res[0]; return [tuple(a[:, k * W:(k + 1) * W] for a in full[r]) for r, k in rows]
+def sheet_cols(n): return 4 if n > 12 else 2
+def save_road(strips, out):
+    """The strips side by side in two pictures. `road.png`: tone, edge and tone of the patches, all of them slow, at half the size. `marks.png`: cracks and paint."""
+    from PIL import Image
+    cols = sheet_cols(len(strips)); R = -(-len(strips) // cols); sheet = np.zeros((R * 224, cols * 1024, 6), np.float32); sheet[..., [0, 2]] = .5; sheet[..., 4] = 1
+    for i, maps in enumerate(strips): r, c = divmod(i, cols); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = np.pad(np.dstack(maps), ((4, 4), (0, 0), (0, 0)), mode="edge")
+    half = sheet[..., :3].reshape(R * 112, 2, cols * 512, 2, 3).mean((1, 3)); byte = lambda a: Image.fromarray((a * 255 + .5).astype("u1")); byte(half).save(out / "road.png"); byte(np.ascontiguousarray(sheet[..., [3, 4, 4, 5]])).save(out / "marks.png")

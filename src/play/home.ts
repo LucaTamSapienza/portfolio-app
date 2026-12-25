@@ -14,6 +14,8 @@ import { shades } from "./crowd.ts";
 const ORDER: Piece[] = ["board", "cooler", "memory", "graphics", "disk", "power"], ON_BOARD = new Set<Piece>(["cooler", "memory", "graphics"]);
 /** Half open for whoever is still far away, all the way up for whoever comes closer. */
 const AJAR = 0.4, CLOSE = 13;
+/** Nobody parks in the road when there is a yard in front of the door: metres to the left of his lane, and how many it takes to turn in behind the last fence. */
+const YARD: [number, number] = [4.6, 9];
 
 /** What the monitor says, one line after the other. */
 class Terminal {
@@ -83,7 +85,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     indoors(g, place, null); g.rig.play(eye("cam_door"), 1.5); await c.wait(1.25); bathe(lulu, null); dark.removeFromParent(); inside = 0; g.air.mood = null; g.rider.mount(); g.rig.snap(g.rider.subject());
   };
   return {
-    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }), aside: true }],
+    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }), aside: true, berth: YARD }],
     /** Lulù follows whatever moves on the bench. */
     compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
     update(dt) {

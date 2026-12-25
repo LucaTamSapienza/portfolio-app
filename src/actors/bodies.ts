@@ -54,7 +54,7 @@ function whirl(wheel: Mesh) {
   const P: number[] = [], N: number[] = [], T: number[] = [], J: number[] = [], n = 48; for (let i = 0; i <= n; i++) for (const r of [HUB, RIM]) { const a = (i / n) * Math.PI * 2; P.push(0.012, Math.sin(a) * r, Math.cos(a) * r); N.push(1, 0, 0); T.push(i / n, r === RIM ? 1 : 0); if (i < n && r === RIM) { const o = i * 2; J.push(o, o + 1, o + 3, o, o + 3, o + 2); } }
   const d = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)).setAttribute("uv", new BufferAttribute(new Float32Array(T), 2)); d.setIndex(J);
   const blur = new Mesh(arrange(d), clear({ map: veil(), rough: 0.5, specular: 0.6 }, "wheel_veil")), look = blur.material.userData.look; blur.name = `${wheel.name}_veil`; blur.receiveShadow = true; blur.visible = false; wheel.add(still, blur);
-  return (k: number) => { still.visible = k < 0.6; blur.visible = k > 0.02; look.opacity = k; wheel.userData.fast = still.userData.fast = 2.6 * k; };
+  return (k: number, angle: number) => { still.visible = k < 0.6; blur.visible = k > 0.02; look.opacity = k; blur.rotation.x = -angle; wheel.userData.fast = still.userData.fast = 2.6 * k; };
 }
 
 /** `plain`: the far model, whose tail lamp is one flat lens. It wears its row of lights outside. */
@@ -72,7 +72,7 @@ export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ
     straight() { steer.quaternion.copy(qs); front.position.copy(pf); root.updateMatrixWorld(true); },
     pose(b, dt) {
       steer.quaternion.copy(qs).multiply(q.setFromAxisAngle(Y, b.steerAngle)); front.position.copy(pf); front.position.y += b.fork / RAKE; front.quaternion.copy(qf).multiply(q.setFromAxisAngle(X, b.wheelF));
-      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; const quick = smooth(2.6, 6, Math.abs(b.speed)); for (const w of wheels) w(quick); if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
+      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; const quick = smooth(2.6, 6, Math.abs(b.speed)); wheels.forEach((w, i) => w(quick, i ? b.wheelR : b.wheelF)); if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
       const on = b.engineOn ? 1 : 0; level.brake = damp(level.brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); for (const k of ["tail", "head", "dash"] as const) level[k] = damp(level[k], on, 12, dt); for (const [g, c, k] of wired) g.copy(c).multiplyScalar(level[k]); if (lens) lens[0].addScaledVector(stop, level.brake);
     },
   };

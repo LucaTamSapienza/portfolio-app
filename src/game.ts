@@ -34,10 +34,12 @@ import { Hud } from "./ui/hud.ts";
 /** How much of the veil the words at the top need over a sky this bright: enough for five to one, and next to nothing at night, where one lit window is all it takes.
  *  The brightness on screen is the upper edge of what `node tools/eyes/thumb.mjs gauge` measured in the five places. */
 const veilFor = (light: number) => { const x = Math.log2(Math.max(light, 1e-4)), shown = Math.min(0.3 + (x + 4.7) * 0.137, 0.72 + (x + 1.6) * 0.024); const veil = clamp((shown - 0.41) / (shown - 0.055) / 0.7, 0, 1); return Math.max(veil, Math.min(0.73, 0.2 + veil * 0.9)); };
+/** He stops where he rides. */
+const ALONG: [number, number] = [0, 19];
 /** What the bars are told when a finger leaves the glass. */
 const LET_GO: Controls = { throttle: -0.26, steer: 0, brake: false, soft: true };
 /** Somewhere you can stop and do something. `s` is its distance along the route. */
-export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string; /** The very thing these words are about: they hang over it, or under it. */ on?: () => About; /** It stands beside the road: whoever slows down here gets to see it. */ aside?: boolean; /** The day ends here: if nobody says anything he does it by himself. */ last?: boolean; /** He was here, and went on. */ passed?: boolean }
+export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string; /** The very thing these words are about: they hang over it, or under it. */ on?: () => About; /** It stands beside the road: whoever slows down here gets to see it. */ aside?: boolean; /** And what it is about is upstairs: radians the eye looks up while he waits. */ high?: number; /** The day ends here: if nobody says anything he does it by himself. */ last?: boolean; /** He was here, and went on. */ passed?: boolean; /** How far beside his lane he stops and in how many metres he gets there, once it has been looked at. */ berth?: [number, number] }
 export interface About { x: number; y: number; z: number; under?: boolean }
 export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): void; compass?: () => { x: number; y: number; z: number } | null }
 export type PlayMaker = (g: Game, p: Place) => Play;
@@ -62,7 +64,7 @@ export class Game {
   /** What the words on screen are talking about. */
   private about: Spot | null = null;
   /** Asked for from far away: he goes there, stops, and does it. */
-  private bound: Spot | null = null; private agreed = false;
+  private bound: Spot | null = null; private agreed = false; /** Seconds in which a hasty second tap means nothing. */ private hasty = 0;
   /** Seconds without moving, and whether anybody has moved yet. */
   private still = 0; private gone = false; private sky: [number, number] = [0.6, 0.6];
   plays: Partial<Record<PlaceName, PlayMaker[]>> = {};
@@ -107,13 +109,13 @@ export class Game {
   }
 
   /** What was asked for from the road: the scooter goes there and stops by itself, whatever is still pressed. */
-  private act = () => { const s = this.near; if (!s || this.scene) return; if (!s.link && !this.reached(s)) { this.bound = s; this.auto = this.led = true; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
+  private act = () => { const s = this.near; if (!s || this.scene) return; if (!s.link && !this.reached(s)) { this.bound = s; this.auto = this.led = true; this.hasty = 1.2; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
   /** Close and slow enough to get off here. */
   private reached(s: Spot, slack = 0) { const b = this.rider.bike, r = this.rider; return r.mode !== "ride" || (Math.abs(b.speed) < 3.2 && Math.hypot(s.x - b.x, s.z - b.z) < s.r + slack); }
   /** A phone answers in the hand, where it can. */
   buzz(ms: number) { if (this.input.touch) try { navigator.vibrate?.(ms); } catch { /* no motor */ } }
   /** He rides, or whoever is looking does. */
-  private swap = () => { if (this.scene) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; if (!this.auto && this.near && this.reached(this.near)) this.near.passed = true; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
+  private swap = () => { if (this.scene) return; if (this.bound && this.auto && (this.hasty > 0 || Math.abs(this.rider.bike.speed) < 0.6)) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; if (!this.auto && this.near && this.reached(this.near)) this.near.passed = true; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
   /** Whoever lets him ride and does not answer is not left in front of a door for ever. */
   private wait(dt: number) {
     const s = this.near; this.patience = s && !s.link && this.alone && !this.auto && !this.scene && this.rider.mode === "ride" && !this.input.dragging && this.reached(s) ? this.patience + dt : 0;
@@ -173,7 +175,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
+    this.hasty -= dt; this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
   }
 
   /** Whatever goes wrong with a cat or a book, the ride goes on: the mistake is told aside, once the picture is drawn. */
@@ -185,7 +187,7 @@ export class Game {
     let c: Controls = { throttle: 0, steer: 0, brake: false };
     if (r.mode === "ride") {
       if (this.scene) c = { throttle: b.speed > 0.3 ? -0.55 : 0, steer: 0, brake: false };
-      else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; this.pilot.stopAt = this.bound?.s ?? this.stop(); c = this.pilot.drive(b, w.route, dt); if (this.pilot.stopAt - this.ride.s < 0.8 && Math.abs(b.speed) < 0.2) { this.auto = false; const s = this.bound; this.bound = null; if (s && this.reached(s, 6)) void this.perform(s); } }
+      else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; const to = this.bound ?? this.stop(), left = (to?.s ?? Infinity) - this.ride.s, [out, sweep] = to?.aside ? this.berth(to) : ALONG, waits = out > 2 && left < sweep + 14 && left > sweep - 2 && this.coming.some((o) => { const u = (o.x - b.x) * Math.sin(b.yaw) + (o.z - b.z) * Math.cos(b.yaw); return u > -3 && u < 36; }); /* a yard across the other lane: whoever comes the other way goes first */ this.pilot.stopAt = (to?.s ?? Infinity) - (waits ? sweep : 0); this.pilot.berth = waits ? 0 : out; this.pilot.sweep = sweep; c = this.pilot.drive(b, w.route, dt); if (left < 0.8 && Math.abs(b.speed) < 0.2) { this.auto = false; const s = this.bound; this.bound = null; if (s && this.reached(s, 6)) void this.perform(s); } }
       // a finger that lets go slows down, and he keeps to his side of the road
       else if (i.touch && !keys && b.speed > 0.6) c = this.hands.guide(b, LET_GO, w, this.ride.s, dt, this.coming);
       else c = this.hands.guide(b, i, w, this.ride.s, dt, this.coming);
@@ -202,13 +204,22 @@ export class Game {
     const g = this.gaze; this.rider.lead(dt, g.x, g.z, this.journey.world);
   }
   /** Next thing worth stopping for when the scooter rides by itself. */
-  private stop() { let m = Infinity; for (const p of this.playing) for (const s of p.spots) if (!s.done && !s.passed && !s.quiet && s.s > this.ride.s - 0.5 && s.s < m) m = s.s; return m; }
+  private stop() { let m: Spot | null = null; for (const p of this.playing) for (const s of p.spots) if (!s.done && !s.passed && !s.quiet && s.s > this.ride.s - 0.5 && s.s < (m?.s ?? Infinity)) m = s; return m; }
+  /** Room at the kerb in front of a door: as far to the right as he gets without touching what is parked there, on the way in and on the way out. */
+  private berth(s: Spot) {
+    if (s.berth) return s.berth; const { route, walls, ground } = this.journey.world, own = route.at(s.s), road = ground.surface(own.x, own.z);
+    const free = (b: number, sweep: number) => { for (let f = -20; f <= 9; f++) { const a = route.at(s.s + f), o = f < 0 ? Autopilot.pull(b, sweep, -f) : b * smooth(10, 1, f), x = a.x + Math.cos(a.yaw) * o, z = a.z - Math.sin(a.yaw) * o; if (walls.hit(x, z, 0.62) || ground.surface(x + Math.cos(a.yaw) * Math.sign(b) * 0.4, z - Math.sin(a.yaw) * Math.sign(b) * 0.4) !== road) return false; } return true; };
+    // a long easy curve if there is one, or a short one round the last car
+    let best: [number, number] = [0, 19]; for (const sweep of [19, 13, 9]) { let b = 0; while (b > -1.8 && free(b - 0.2, sweep)) b -= 0.2; if (b < best[0] - 0.3) best = [b, sweep]; } return (s.berth = best);
+  }
   private look() {
     const r = this.rider, x = r.mode === "ride" ? r.bike.x : r.x, z = r.mode === "ride" ? r.bike.z : r.z, v = r.mode === "ride" ? Math.abs(r.bike.speed) : 0; let best: Spot | null = null, bd = Infinity;
     if (!this.scene) for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r && d < bd && (v < 3.2 || s.link) && !(s.done && (s.quiet || this.input.touch || this.alone) && !s.link)) { best = s; bd = d; } }
     // Whoever is on the move hears of the next thing in time to think about it, and does not have to brake: he says yes, and the scooter takes him there.
     // Told only to who was already slow, half of the visitors crossed the whole of Rome without knowing there was anything to do
     if (!this.scene && !best && r.mode === "ride" && !this.journey.passage) for (const p of this.playing) for (const s of p.spots) { const d = s.s - this.ride.s; if (s.label && s.r > 0 && !s.done && !s.passed && !s.link && d > 2 && d < Math.max(34, 12 + v * 3) * (s.quiet ? 0.6 : 1) && d < bd) { best = s; bd = d; } }
+    // on the way to what he said yes to, nothing else calls him
+    if (this.bound && this.auto && !this.scene) best = this.bound;
     const yes = !!best && best === this.bound; if (best !== this.near || yes !== this.agreed) { this.near = best; this.agreed = yes; if (best) { this.about = best; this.hud.hint(this.input.touch || yes ? "" : "E", best.label, yes && "yes"); } else if (!this.scene) this.hud.hint(null); }
     // the compass: the next thing to do, or the road ahead
     const own = this.playing.map((p) => p.compass?.()).find(Boolean); if (own) this.gaze.set(own.x, own.y, own.z);
@@ -218,7 +229,7 @@ export class Game {
   /** What there is to do is often at one's elbow, out of the picture: while he slows down for it the eye goes round, and finds it. */
   private turnTo() {
     const r = this.rider, v = Math.abs(r.bike.speed); this.rig.toward = null; if (this.scene || r.mode !== "ride" || this.journey.passage || v > 8) return;
-    for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - r.bike.x, s.z - r.bike.z); if (s.aside && !s.done && s.on && d < s.r + 9) { const o = s.on(); this.rig.toward = { x: o.x, z: o.z, k: smooth(s.r + 9, s.r, d) * smooth(8, 2.5, v) }; return; } }
+    for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - r.bike.x, s.z - r.bike.z); if (s.aside && !s.done && s.on && d < s.r + 9) { const o = s.on(); this.rig.toward = { x: o.x, z: o.z, k: smooth(s.r + 9, s.r, d) * smooth(8, 2.5, v), up: s.high }; return; } }
   }
   private pose(dt: number) {
     const s = this.rider.subject(), j = this.journey, w = j.world, from = j.place?.open[0] ?? 0, alone = this.auto && !this.scene && this.rider.mode === "ride"; this.rig.riding = !alone;
@@ -233,7 +244,12 @@ export class Game {
     if (this.soft) { k.veil.value.copy(u.haze.value).lerp(u.gold.value, 0.18); k.thick.value = u.thick.value; } else { k.veil.value.copy(u.horizon.value); k.thick.value = 1 / u.air.value; }
   }
   /** Words about a thing hang over that thing: a door, a cat, a name on the wall. A thumb wants them at the bottom, where it is. */
-  private point() { const o = this.about?.on?.(); if (this.about) this.hud.pin(o && !this.input.touch ? this.pinned.set(o.x, o.y, o.z).project(this.rig.camera) : null, o?.under); }
+  private point() {
+    if (!this.about) return; const o = this.about.on?.(), c = this.rig.camera; let at = o && !this.input.touch ? this.pinned.set(o.x, o.y, o.z).project(c) : null;
+    // never over his back: what is hidden behind him has its words at the bottom until it comes out
+    if (at && !this.scene && this.rider.mode === "ride") { const s = this.rider.subject(), far = Math.hypot(c.position.x - s.x, c.position.z - s.z), top = this.back.set(s.x, s.y + 1.85, s.z).project(c), half = 0.46 / (Math.max(far, 0.5) * Math.tan((c.fov * Math.PI) / 360) * c.aspect); if (Math.abs(at.x - top.x) < half && at.y < top.y) at = null; }
+    this.hud.pin(at, o?.under);
+  }
   private readonly pinned = new Vector3();
   /** The headlight goes where the bars point. */
   private beam() { this.air.beam.set(this.rider.bike.engineOn ? this.rider.body.lamp : null, 5200 * lerp(0.2, this.air.hour.power > 0 ? 0.05 + 0.12 * this.air.cloud : 1, smooth(0.4, 1, this.journey.open))); } // under the lamps of a tunnel nobody sees his own

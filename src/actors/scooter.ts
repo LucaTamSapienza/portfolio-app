@@ -163,12 +163,16 @@ export class Autopilot {
   s = 0; cruise = 11.5;
   /** Distance where it should come to rest, or Infinity. */
   stopAt = Infinity;
-  reset() { this.s = 0; this.stopAt = Infinity; }
+  /** How far beside his lane he comes to rest, positive to his left: at a door nobody stops in the middle of the street. */
+  berth = 0; /** Metres he takes to get there. */ sweep = 19;
+  reset() { this.s = 0; this.stopAt = Infinity; this.berth = 0; }
+  /** Where he is across the lane when `left` metres are missing. */
+  static pull(berth: number, sweep: number, left: number) { return left < sweep ? berth * smooth(sweep, sweep * 0.15, left) : 0; }
   drive(sc: Scooter, route: Route, dt: number): Controls {
     const near = this.s > 0 ? this.s : undefined, p = route.project(sc.x, sc.z, near, 40);
     this.s = p.s;
-    const v = Math.max(0, sc.speed), look = 3 + v * 0.42, t = route.at(p.s + look);
-    const off = wrap(Math.atan2(t.x - sc.x, t.z - sc.z) - sc.yaw), curve = (2 * Math.sin(off)) / look;
+    const v = Math.max(0, sc.speed), look = 3 + v * 0.42, t = route.at(p.s + look), aside = Autopilot.pull(this.berth, this.sweep, this.stopAt - p.s - look);
+    const off = wrap(Math.atan2(t.x + Math.cos(t.yaw) * aside - sc.x, t.z - Math.sin(t.yaw) * aside - sc.z) - sc.yaw), curve = (2 * Math.sin(off)) / look;
     let vmax = this.cruise;
     for (let d = 3; d < 34; d += 3) {
       const a = route.at(p.s + d), b = route.at(p.s + d + 5), k = Math.abs(wrap(b.yaw - a.yaw)) / 5;

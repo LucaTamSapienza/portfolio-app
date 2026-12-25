@@ -10,7 +10,9 @@ import { wrapText } from "./kit.ts";
 /** Metres: one page, the block of paper on one side, how far the boards stick out. */
 export const PAGE = { w: 0.215, h: 0.29 }; const BLOCK = 0.017, EDGE = 0.005, BOARD = 0.0032, BENDS = 15, LEAVES = 4;
 /** The sheet: two pages side by side above, a strip for everything else below. */
-const PW = 1024, PH = Math.round((PW * PAGE.h) / PAGE.w), STRIP = 128, SW = PW * 2, SH = PH + STRIP;
+const PW = 1024, PH = Math.round((PW * PAGE.h) / PAGE.w), STRIP = 512, SW = PW * 2, SH = PH + STRIP;
+/** Where the strip has a page of small print, for the leaves that are only passing by: left, top, width, height. */
+const SMALL = [900, PH + 4, 372, 504] as const;
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif", INK = "#2a211a", RED = "#8e2f22";
 const roman = (n: number) => { let s = ""; for (const [v, r] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]] as const) while (n >= v) { s += r; n -= v; } return s; };
 
@@ -39,6 +41,7 @@ export function print(f: Fact, scale: number): CanvasTexture {
   const near = x.createRadialGradient(SW * 0.86, PH * 1.05, PH * 0.15, SW * 0.86, PH * 1.05, SW * 1.02); near.addColorStop(0, "rgb(255 226 170 / .2)"); near.addColorStop(0.3, "rgb(255 226 170 / 0)"); near.addColorStop(0.42, "rgb(38 34 52 / 0)"); near.addColorStop(1, "rgb(38 34 52 / .42)"); x.fillStyle = near; x.fillRect(0, 0, SW, PH);
   // the strip: edges of many sheets, headband, a page full of lines too small to read
   for (let i = 0; i < 512; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 256; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(512 + i, PH, 16, STRIP); }
+  { const [X, Y, W, H] = SMALL; for (let i = 0; i < 27; i++) { const y = Y + H * (0.1 + i * 0.031), end = i % 8 === 7 ? 0.35 + rnd() * 0.4 : 1; x.fillStyle = "rgb(42 33 26 / .62)"; let c = X + W * 0.14; const stop = X + W * (0.14 + 0.72 * end); while (c < stop) { const l = Math.min(7 + rnd() * 26, stop - c); x.fillRect(c, y, l, 4.2); c += l + 5; } } }
   const tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
 /** A capital that stands on the third line and reaches the top of the first. */
@@ -88,6 +91,8 @@ export class Book {
         const [x, z] = line[i]; if (i) run += Math.hypot(x - line[i - 1][0], z - line[i - 1][1]); const a = line[Math.max(0, i - 1)], b = line[Math.min(BENDS - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, U = side > 0 ? 0.5 + (run / len) * 0.4995 : 0.5 - (run / len) * 0.4995;
         rows.push([put(A, x, -H, z, nx, nz, U, V(PH - 1)), put(A, x, H, z, nx, nz, U, V(1))]); if (i) side > 0 ? A.quad(rows[i - 1][0], rows[i][0], rows[i - 1][1], rows[i][1]) : A.quad(rows[i][0], rows[i - 1][0], rows[i][1], rows[i - 1][1]);
       }
+      // until the last leaf has landed the title is on its back, and what lies on the left is one more page of small print
+      if (side < 0) { const q = turn < 1 ? 1 : 0, was: number[] = []; line.forEach(([x, z], i) => { const u = i / (BENDS - 1), U = (SMALL[0] + (1 - u) * SMALL[2]) / SW, r = [put(A, x * q, -H * q, (z + 0.0003) * q, 0, 1, U, V(SMALL[1] + SMALL[3])), put(A, x * q, H * q, (z + 0.0003) * q, 0, 1, U, V(SMALL[1]))]; if (i) A.quad(r[0], was[0], r[1], was[1]); was[0] = r[0]; was[1] = r[1]; }); }
       // the three edges of the block, made of many sheets
       const e = (k: number) => (4 + k * 480) / SW, f0 = line[BENDS - 1], a0 = [put(A, f0[0], -H, f0[1], 1, 0, e(0), V(PH + 4)), put(A, f0[0], H, f0[1], 1, 0, e(0), V(SH - 4)), put(A, f0[0] - 0.002, -H, 0.0004, 1, 0, e(0.3), V(PH + 4)), put(A, f0[0] - 0.002, H, 0.0004, 1, 0, e(0.3), V(SH - 4))]; A.quad(a0[0], a0[2], a0[1], a0[3]);
       for (const y of [-H, H]) for (let i = 0; i < BENDS - 1; i += 2) { const [x1, z1] = line[i], [x2, z2] = line[Math.min(BENDS - 1, i + 2)], q = [x1, z1, x2, z2], d = (x: number, z: number, v: number) => A.dot((x * c0 - z * s0) * side, y, x * s0 + z * c0, 0, Math.sign(y), 0, e(z / (BLOCK * 3.2)), v), k = [d(q[0], q[1], V(PH + 4)), d(q[2], q[3], V(PH + 40)), d(q[0], 0.0004, V(PH + 4)), d(q[2], 0.0004, V(PH + 40))]; A.quad(k[0], k[1], k[2], k[3]); }
@@ -104,9 +109,9 @@ export class Book {
     for (let l = 0; l < LEAVES; l++) {
       const k = clamp(turn * (1 + (LEAVES - 1) * 0.42) - l * 0.42, 0, 1), a = smooth(0, 1, k) * Math.PI, hide = k <= 0 || k >= 1, lag = Math.sin(a) * 1.1, N = 7; let x = 0.001, z = 0.009; const row: number[][] = [], back: number[][] = [];
       for (let i = 0; i < N; i++) {
-        const u = i / (N - 1), t = a - lag * (u * u - 0.25) * 0.85, dx = Math.cos(t), dz = Math.sin(t); if (i) { x += (dx * w * 0.97) / (N - 1); z += (Math.max(dz, z < 0.012 ? 0 : -1) * w * 0.97) / (N - 1); } const q = hide ? 0 : 1, uf = 0.5 + u * 0.499, ub = 0.5 - u * 0.499;
+        const u = i / (N - 1), t = a - lag * (u * u - 0.25) * 0.85, dx = Math.cos(t), dz = Math.sin(t); if (i) { x += (dx * w * 0.97) / (N - 1); z += (Math.max(dz, z < 0.012 ? 0 : -1) * w * 0.97) / (N - 1); } const q = hide ? 0 : 1, last = l === LEAVES - 1, uf = (SMALL[0] + u * SMALL[2]) / SW, ub = last ? 0.5 - u * 0.499 : (SMALL[0] + SMALL[2] - u * SMALL[2]) / SW, v0 = V(SMALL[1] + SMALL[3]), v1 = V(SMALL[1]), w0 = last ? V(PH - 1) : v0, w1 = last ? V(1) : v1;
         // two faces, each a hair on its own side of the sheet: with the back always underneath, a leaf past the middle showed its front from behind, words in the mirror and all
-        const px = x * q, pz = (z + Math.abs(x) * s0) * q, ex = -dz * 0.0005 * q, ez = dx * 0.0005 * q; row.push([A.dot(px + ex, -H * q, pz + ez, -dz, 0, dx, uf, V(PH - 1)), A.dot(px + ex, H * q, pz + ez, -dz, 0, dx, uf, V(1))]); back.push([A.dot(px - ex, -H * q, pz - ez, dz, 0, -dx, ub, V(PH - 1)), A.dot(px - ex, H * q, pz - ez, dz, 0, -dx, ub, V(1))]);
+        const px = x * q, pz = (z + Math.abs(x) * s0) * q, ex = -dz * 0.0005 * q, ez = dx * 0.0005 * q; row.push([A.dot(px + ex, -H * q, pz + ez, -dz, 0, dx, uf, v0), A.dot(px + ex, H * q, pz + ez, -dz, 0, dx, uf, v1)]); back.push([A.dot(px - ex, -H * q, pz - ez, dz, 0, -dx, ub, w0), A.dot(px - ex, H * q, pz - ez, dz, 0, -dx, ub, w1)]);
         if (i) { A.quad(row[i - 1][0], row[i][0], row[i - 1][1], row[i][1]); A.quad(back[i][0], back[i - 1][0], back[i][1], back[i - 1][1]); }
       }
     }

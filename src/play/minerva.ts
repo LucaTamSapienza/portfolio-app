@@ -23,7 +23,7 @@ const WIDE = { stand: [-0.46, 90.25], rim: [-0.3, 0.47, 91.42], look: [1.95, 2.6
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
   const sky: Soft = light ? softAt(light, X, 6, Z) : softly(); if (light) { tintOf(sky, 3, 0.86, 0.56, 0.31); /* from below the lamps of the square: a cover is red, green or ochre, and has to be seen to be */ sky.y = 3; sky.low = 0; sky.high = 14; }
-  const flock = new Flock(phone ? 34 : 50, bindings(), sky); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
+  const flock = new Flock(phone ? 20 : 28, bindings(), sky); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
   // by the light of the lamps under her chin and of the page itself
   const lamp = softly(); [[0.42, 0.40, 0.42], [0.42, 0.40, 0.42], [0.46, 0.46, 0.54], [0.60, 0.40, 0.22], [0.50, 0.40, 0.30], [0.62, 0.54, 0.44]].forEach((c, i) => { tintOf(lamp, i, c[0], c[1], c[2]); tintOf(lamp, i + 6, c[0], c[1], c[2]); });
   const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
@@ -37,7 +37,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     books.forEach((b, i) => {
       if (b.away) return; const me = i === front, k = me ? 0 : q++, d = me ? 0.92 : 1.2 + k * 0.12, H = 2 * d * Math.tan(fov / 2), W = H * a, hp = me ? (tall ? Math.min(0.385 * H, (0.84 * W * PAGE.h) / PAGE.w) : Math.min(0.47 * H, (0.435 * W * PAGE.h) / wide)) : tall ? Math.min(0.11 * H, (0.31 * W * PAGE.h) / wide) : Math.min(0.17 * H, (0.17 * W * PAGE.h) / wide), s = hp / PAGE.h; b.big = s;
       const x = me ? (tall ? -(PAGE.w * s) / 2 : -0.235 * W) : tall ? (k ? 0.32 : -0.32) * W : (k ? -0.345 : -0.125) * W, y = me ? (tall ? (foot - 0.5) * H + hp * 0.54 : Math.max(-0.02 * H, (foot - 0.5) * H + hp * 0.54)) : tall ? (foot - 0.5) * H + 0.475 * H : (k ? 0.315 : 0.335) * H;
-      b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.16 : 0.14)); if (!tall) b.look.multiply(tilt.setFromAxisAngle(UP, me ? 0.13 : 0.1));
+      b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.19 : 0.2)); if (!tall) b.look.multiply(tilt.setFromAxisAngle(UP, me ? 0.2 : k ? 0.42 : 0.34)); /* held in the air, not hung on the glass */
     });
   };
   const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; g.sound.hit("paper", 0.5); mark(); };
@@ -45,7 +45,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
     q = q.trim(); if (!q) return; g.hud.hush(); field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
-    if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
+    if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer. Try one of these."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
       g.sound.note([64, 67, 71][i], 0.35, i * 0.3 + 1.4); const li = document.createElement("li"), p = document.createElement("span"), a = document.createElement(x.url ? "a" : "span"); p.className = "sr"; p.textContent = `${x.title}. ${x.text} Source: `; a.textContent = x.source; a.className = "source"; if (a instanceof HTMLAnchorElement) { a.href = x.url!; if (!x.url!.startsWith("mailto")) a.target = "_blank"; a.rel = "noopener"; }
@@ -84,7 +84,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   flock.perches.push(...([[-2.3, 0.47, 91.5, 2.7], [-1.25, WATER + 0.02, 94.6, -2.4, 1], [2.9, WATER + 0.02, 95.6, 2.2, 1], [-3.7, WATER + 0.02, 96.2, 0.6, 1], [-4.4, 0.47, 91.5, 3.4], [4.6, 0.47, 91.5, -2.9], [0.9, WATER + 0.02, 97.2, 1.2, 1]] as const).map(([x, y, z, yaw, wet]) => ({ at: new Vector3(x, y, z), yaw, wet: !!wet })));
   const at = m.z - 4, SWOOP = 5.2, spear = new Vector3(); let met = false, swoop = 0;
   return {
-    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva", act, on: () => ({ x: X, y: 1.5, z: Z - 5.6 }) }],
+    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva", act, on: () => ({ x: X, y: 0.75, z: Z - 9.4, under: true }) }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
     dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; she?.dispose(); },
@@ -95,7 +95,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       // around the point of the spear, a little to the outside, so that the name on the building stays free. Once, when you
       // come into the square, they leave it to have a look at you
       const R = flock.roost, e = c.distanceTo(R.at) + 6; if (!met && !on && g.rider.mode === "ride" && d < 64 && d > 48 && Math.abs(away) < 0.6) { met = true; swoop = SWOOP; g.sound.hit("paper", 0.7); } swoop = Math.max(0, swoop - dt); const over = Math.sin(Math.PI * smooth(0, 1, 1 - swoop / SWOOP)) ** 0.8 * (swoop > 0 ? 1 : 0), far = smooth(16, 60, e);
-      if (on) spear.set(X - 5.4, 9.7, Z + 8); /* the sky between the crest and the spear */ else spear.set(X - TIP.x - 3.8, WATER + TIP.y + 0.4, Z - TIP.z); R.at.copy(spear).lerp(spot.set(s.x + Math.sin(s.yaw) * 15 - 5.4, 3.7, s.z + Math.cos(s.yaw) * 15), over); R.wide = damp(R.wide, on ? 2.9 : lerp(3.6, 4.6, far), 1, dt); R.tall = R.wide * 0.55; R.pace = lerp(6.6, 5.2, near) + over * 8.5; flock.grown = damp(flock.grown, on ? 1.4 : lerp(1.15, 1.9, far), 2, dt); flock.bird = far * (1 - over * 0.6); flock.tight = lerp(0.15, 0.4, near); flock.swirl = 0.5 * (1 - over * 0.8); flock.calm = on; flock.fence = on ? X - 2.6 : swoop > 0 ? X - 1.6 : X - 5; flock.shun.set(X, WATER + 3.2, Z); flock.update(dt);
+      if (on) spear.set(X - 5.4, 9.7, Z + 8); /* the sky between the crest and the spear */ else spear.set(X - TIP.x - 3.8, WATER + TIP.y + 0.4, Z - TIP.z); R.at.copy(spear).lerp(spot.set(s.x + Math.sin(s.yaw) * 15 - 5.4, 7.2, s.z + Math.cos(s.yaw) * 15), over); R.wide = damp(R.wide, on ? 3.3 : lerp(4.4, 5.6, far), 1, dt); R.tall = R.wide * 0.55; R.pace = lerp(6.6, 5.2, near) + over * 8.5; flock.grown = damp(flock.grown, on ? 1.4 : lerp(1.15, 1.9, far), 2, dt); flock.bird = far * 0.55 * (1 - over * 0.6); flock.tight = lerp(0.15, 0.4, near); flock.swirl = 0.5 * (1 - over * 0.8); flock.calm = on; flock.fence = on ? X - 2.6 : swoop > 0 ? X - 1.6 : X - 5; flock.shun.set(X, WATER + 3.2, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
       if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (books.length) arrange();

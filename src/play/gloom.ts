@@ -84,13 +84,13 @@ export class Spouts {
     // whatever a drop did when it left the pipe it goes on doing while it falls: bends and gaps travel down with the water, and stretch
     const when = time.add(20).add(k.mul(50)).sub(down.mul(2 / 9.81).sqrt()).toVar(); let dry: N = float(1);
     for (const [j, [a, b, c]] of [[9, 23, 13], [7.3, 19, 17], [11.7, 29, 11]].entries()) {
-      const at = sin(when.mul(a).add(j * 2.1)).mul(0.5).add(sin(when.mul(b).add(j)).mul(0.28)).mul(f.mul(0.13).add(0.012)), thin = mix(0.008, 0.0036, f), w = max(thin, pixel), whole = smoothstep(f.mul(1.05).sub(0.4), f.mul(1.05).sub(0.1), slow(when.mul(c).add(j * 97)));
+      const at = sin(when.mul(a).add(j * 2.1)).mul(0.5).add(sin(when.mul(b).add(j)).mul(0.28)).mul(f.mul(0.13).add(0.012)), thin = mix(0.008, 0.0036, f), w = max(thin, pixel), whole = smoothstep(f.mul(0.5).add(0.18), f.mul(0.5).add(0.42), slow(when.mul(c * 1.9).add(j * 97)));
       dry = dry.mul(exp(X.sub(at).div(w).pow(2).negate()).mul(thin.div(w)).mul(whole).mul(0.5).oneMinus());
     }
     // where it lands: beads thrown up on their own arcs, over a breath of spray
     const e = vec2(across.mul(0.5), f.mul(0.5)); let burst: N = exp(vec2(e.x.div(0.2), e.y.sub(0.03).div(0.055)).length().pow(2).negate()).mul(0.13);
     for (let j = 0; j < 7; j++) { const life = time.mul(2.6 + (j % 3) * 0.5).add(k.mul(9)).add(j * 0.37), n = floor(life), t = fract(life), d = hash(n.add(j * 131)), u = hash(n.add(j * 57 + 900)), c = vec2(d.sub(0.5).mul(0.86).mul(t), t.mul(t.oneMinus()).mul(u.mul(0.9).add(0.35)).add(0.012)); burst = burst.add(exp(e.sub(c).dot(e.sub(c)).mul(-9000)).mul(t.oneMinus()).mul(0.55)); }
-    m.colorNode = varying((R.air as N).mul(1.05).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), burst.min(0.6).mul(0.8), dry.oneMinus().mul(0.62)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
+    m.colorNode = varying((R.air as N).mul(1.05).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), burst.min(0.6).mul(0.8), dry.oneMinus().mul(smoothstep(0, 0.05, f)).mul(0.27)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
     this.mesh = new Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.renderOrder = 4; (wall ? stage.over : place.root).add(this.mesh); if (this.some) void stage.prepare(this.mesh).catch(() => {});
   }
   update(rain: number) { this.mesh.visible = this.some && rain > 0.35; this.power.value = smooth(0.35, 0.8, rain); }
