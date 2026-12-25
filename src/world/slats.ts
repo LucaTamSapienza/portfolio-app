@@ -1,0 +1,28 @@
+// The sun of a room, as it comes in through three windows with their blinds half shut. The room has its stripes already, painted by
+// Cycles; whoever walks into it has to wear the same ones, or he is a cut-out in front of a photograph.
+import { Matrix4, Vector3 } from "three/webgpu";
+import * as TSL from "three/tsl";
+
+const { Fn, abs, float, fract, positionWorld, smoothstep, uniform, vec4 } = TSL as any;
+type N = any;
+/** The same numbers as in tools/blender/sets/office.py and lamps.py: the way the light travels, then middle, half width and half the height of
+ *  a slat as the sun sees it, for each window; the sill and the top; metres between two slats, and from the top to the first one. */
+const WAY = [-0.33, -0.044, 1] as const, PANES = [[3, 1.25, 0.0176], [0, 1.25, 0.0162], [-3, 1.25, 0.0218]] as const, SILL = 0.42, HEAD = 2.7, PITCH = 0.0805, FIRST = 0.085, PLANE = -0.045;
+/** Half a disc of the sun, in metres for every metre from the slats. */
+const SOFT = 0.0015;
+
+/** 0 in the street, 1 while the picture is taken inside. */
+export const within = uniform(0) as N;
+const into = uniform(new Matrix4()) as N;
+/** How much of the sun gets through the blinds and reaches this point, 0 to 1. */
+export const stripes = Fn(() => {
+  const p = into.mul(vec4(positionWorld, 1)).xyz.toVar(), k = p.z.sub(PLANE).toVar(), x = p.x.sub(k.mul(WAY[0])).toVar(), y = p.y.sub(k.mul(WAY[1])).toVar(), w = k.max(0).mul(SOFT).add(0.0012).toVar(), sum = float(0).toVar();
+  const gap = abs(fract(float(HEAD - FIRST).sub(y).div(PITCH).add(0.5)).sub(0.5)).mul(PITCH).toVar(), open = smoothstep(w.negate(), w, y.sub(SILL + 0.06)).mul(smoothstep(w.negate(), w, float(HEAD - 0.085).sub(y)));
+  // a post in the middle of each window, a frame around it
+  for (const [c, half, slat] of PANES) { const d = abs(x.sub(c)); sum.addAssign(smoothstep(w.negate(), w, float(half - 0.06).sub(d)).mul(smoothstep(w.negate(), w, d.sub(0.04))).mul(smoothstep(w.negate(), w, gap.sub(slat)))); }
+  return sum.mul(open).mul(smoothstep(0, 0.1, k));
+});
+/** The room that has the sun in it now, as its place in the world, or null. Gives back where that sun stands. */
+export function letIn(room: Matrix4 | null, toward = new Vector3()): Vector3 {
+  within.value = room ? 1 : 0; if (room) { into.value.copy(room).invert(); toward.set(-WAY[0], -WAY[1], -WAY[2]).transformDirection(room); } return toward;
+}

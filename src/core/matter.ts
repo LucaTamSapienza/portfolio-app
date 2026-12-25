@@ -39,7 +39,7 @@ class Around extends LightingNode {
   }
 }
 
-const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]);
+const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]), kept = property("float", "SunKept") as N;
 /** How wet whatever stands in the street is, and how hard it rains on it, 0 to 1. */
 export const weather = { wet: uniform(0) as N, rain: uniform(0) as N };
 /** What years and rain do to the lacquer of one point: how the ray that bounces off it leans, how much lacquer is left. */
@@ -104,7 +104,7 @@ function nodes() {
     const base = c.rgb.mul(tint).mul(colour.rgb).mul(w.b.mul(thread.mul(2)).add(thread.oneMinus())).toVar(), up = negateOnBackSide(normalViewGeometry).toVar(), [T, S] = frame(atN, up), [t, s] = frame(a, up); // painted with v going up, glTF counts it down
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)).add(far.mul(0.3)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0))); // `userData.mist`, 0 to 1: wet glass too far away to count the drops only mirrors softly
-    if (old) age(base, rough, up);
+    if (old) age(base, rough, up); kept.assign(1);
     const edge = clamp(dot(up, positionViewDirection), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
     return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)).mul(colour.a)); // the fourth colour of a vertex is how much of it there is: `arrange` fills it, only who writes it by hand uses it
   });
@@ -146,7 +146,10 @@ function age(base: N, rough: N, up: N) {
   }); void up;
 }
 
+/** A painted light knows nothing of whoever walks in front of the lamp: here is where he is taken into account. */
+class Painted extends PhysicalLightingModel { indirect(b: any) { b.context.irradiance.mulAssign(kept); (super.indirect as any)(b); } }
 class Solid extends MeshStandardNodeMaterial {
+  setupLightingModel(): any { return new Painted(); }
   setupEnvironment(): any { return world!.around(); }
   setupSpecular() { const s = nodes().specular; specularColor.assign(vec3(0.04).mul(s)); specularColorBlended.assign(mix(vec3(0.04).mul(s), diffuseColor.rgb, metalness)); specularF90.assign(mix(min(s, 1), 1, metalness)); }
 }

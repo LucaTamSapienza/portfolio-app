@@ -1,11 +1,12 @@
 // The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
-import { Color, DirectionalLight, Group, HemisphereLight, PointLight, Vector2, Vector3, type Scene, type Texture } from "three/webgpu";
+import { Color, DirectionalLight, Group, HemisphereLight, Matrix4, PointLight, Vector2, Vector3, type Scene, type Texture } from "three/webgpu";
 import { Fn, If, asin, atan, cameraPosition, exp, float, fog, mix, mx_fractal_noise_float, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, time, uniform, vec2, vec3 } from "three/tsl";
 import { pixel } from "../core/family.ts";
 import { clamp, damp, lerp } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
 import { Beam } from "./beam.ts";
 import { DISC } from "./penumbra.ts";
+import { letIn } from "./slats.ts";
 import { SunShadow } from "./sun.ts";
 import type { Layout } from "./layout.ts";
 import { stars, type Level } from "./level.ts";
@@ -68,8 +69,8 @@ export interface Hour {
   shade?: [number, number, number];
 }
 export const HOURS: Record<PlaceName, Hour> = {
-  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.15, film: [1.5, 1.02, 1.3], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.45, mist: 0.03, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.6, 0.55, 0.5] },
-  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.16, film: [1.38, 1.08, 1.21], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.72, 1.39, 0.92], wet: [1.04, 0.95, 0.76] },
+  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.15, film: [1.5, 1.02, 1.3], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.45, mist: 0.03, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.68, 0.56, 0.43] },
+  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.14, film: [1.38, 1.08, 1.21], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.72, 1.39, 0.92], wet: [1.04, 0.95, 0.76] },
   martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.168, film: [1.5, 1.02, 1.33], white: [0.94, 1.03, 1.08], side: 1, veil: 0.22, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [60, 40, 22, 0.02], dusk: [0.5, 0.45], skim: 0.8, mist: 0.022, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [0.8, 0.98, 0.86] },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.045, key: 0.145, damp: 0.7, film: [1.5, 1.22, 1.3], white: [1.02, 1, 0.95], dye: [0.8, 1.5, 2.7], wet: [0.36, 0.48, 0.52], cold: 0.75, veil: 0.55 },
   colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.13, key: 0.031, amber: 1, damp: 0.72, cold: 0.6, dome: 0.37, veil: 0.55, film: [1.2, 0.97, 1.27] },
@@ -117,6 +118,11 @@ export class Air {
   flash = 0;
   /** A room has its own film and its own light meter. Null outside. */
   mood: { film?: Film; key?: number } | null = null; private film = [1, 1, 1];
+  /** A room with a sun of its own, as its place in the world, how strong that sun is and its colour. Null: the street has its own back. */
+  let(room: { at: Matrix4; power: number; colour: readonly [number, number, number] } | null) {
+    this.guest = room; const t = letIn(room?.at ?? null, this.ahead); this.shadow.room(room ? t : null); this.sun.position.copy(room ? t : this.toSun); this.sun.updateMatrixWorld(true);
+  }
+  private guest: { power: number; colour: readonly [number, number, number] } | null = null; private readonly ahead = new Vector3();
   hour: Hour = HOURS.borgata; private open = 1; private fine = false; private place: Level | null = null; private exposure = 1; private power = 1; private rig = new Group();
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
@@ -153,7 +159,7 @@ export class Air {
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...(h.light ?? s.color)); } const d = h.disc ?? [0, 0, 0], a = h.aura ?? [0, 0, 0, 0.03]; u.disc.value.setRGB(d[0], d[1], d[2]); u.aura.value.setRGB(a[0], a[1], a[2]); u.wide.value = a[3]; u.dusk.value.set(...(h.dusk ?? [1, 1])); }
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
     this.sun.position.copy(this.toSun); this.sun.updateMatrixWorld(true); // the shadows know where it is, the light itself has to be told: left alone it falls from straight above
-    const [x0, z0, x1, z1] = plan.bounds; this.shadow.disc = this.hour.mist ?? DISC; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
+    this.shadow.disc = this.hour.mist ?? DISC; this.shadow.aim(this.toSun, plan.bounds, plan.name === "colosseo" ? 52 : 34, 420);
     this.stage.look.bloom.value = h.bloom; (this.stage.look.white.value as any).set(...(h.white ?? [1, 1, 1])); (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.front = null; this.haste = 1; this.thin = u.thick.value;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
@@ -164,7 +170,8 @@ export class Air {
     const f = this.film, want = this.mood?.film ?? h.film ?? [1, 1]; for (const i of [0, 1, 2]) f[i] = damp(f[i], lerp(1, want[i] ?? 1, this.open), 3, dt); this.stage.look.paper.value = f[2]; this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open * lerp(h.glass ?? 1, 1, this.cloud) : 0;
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.front.value = this.front ?? this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
     this.stage.sunward.copy(this.seen); this.stage.shafts = this.place?.info.sun && !this.u.inside.value ? (h.shafts ?? 0) * this.open * (1 - this.cloud) : 0;
-    if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim?.copy(this.gloss).multiplyScalar(lerp(1, 0.16, this.cloud)); } if (!this.u.inside.value) this.shadow.follow(p);
+    if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim?.copy(this.gloss).multiplyScalar(lerp(1, 0.16, this.cloud)); } 
+    if (this.guest) { this.sun.intensity = this.guest.power; this.sun.color.setRGB(...this.guest.colour); this.shadow.moving = 5; } if (!this.u.inside.value) this.shadow.follow(p);
   }
   /** How much light there is around, 0 to 1: pupils care. */
   get brightness() { return lerp(this.open * (this.hour.power > 0 ? Math.min(1, 0.25 + this.hour.power * 0.09) * (1 - this.cloud * 0.45) : 0.08) + (1 - this.open) * 0.22, 0.2, clamp((this.lamp - 1) / 0.36, 0, 1)); }
