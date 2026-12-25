@@ -8,8 +8,8 @@ export const TEXTURES = [
   { on: /^levels\/.*\/marks\.ktx2$/, desk: ["half", "full"], phone: ["eighth", "half"] },
   { on: /^levels\/.*\/road\.ktx2$/, desk: ["full", "full"], phone: ["half", "half"] },
   { on: /^tex\/sky_/, desk: ["full", "full"], phone: ["half", "half"] },
-  // the road is two metres from the eye: it leaves sharp
-  { on: /^tex\/(asphalt|sampietrini)_[cn]\.ktx2$/, desk: ["full", "full"], phone: ["quarter", "half"] },
+  // the road is the first thing that gets sharp: see the order in src/core/pack.ts
+  { on: /^tex\/(asphalt|sampietrini)_[cn]\.ktx2$/, desk: ["half", "full"], phone: ["quarter", "half"] },
   { on: /^tex\/macro\.ktx2$/, desk: ["full", "full"], phone: ["half", "half"] },
   // the clothes for walking are in the bag until he gets off
   { on: /^actors\/luca\w*\/walk_/, desk: ["mini", "full"], phone: ["mini", "half"] },
@@ -17,6 +17,7 @@ export const TEXTURES = [
   { on: /^actors\/luca\w*\/(skin|eye|sneaker)/, desk: ["half", "full"], phone: ["quarter", "half"] },
   { on: /^actors\//, desk: ["half", "full"], phone: ["quarter", "half"] },
   { on: /^(colosseum|minerva|mural|sets)\//, desk: ["full", "full"], phone: ["half", "half"] },
+  { on: /^(tex\/leaves|props\/leaf_c)\.ktx2$/, desk: ["half", "full"], phone: ["eighth", "half"] },
   // bumps are the last thing anybody misses
   { on: /^(tex|props)\/.*(_n|normal|orm)\.ktx2$/, desk: ["half", "full"], phone: ["eighth", "half"] },
   // the first seconds on a phone are ridden on a stamp a quarter of the side; before the first bend the good one is there
@@ -37,5 +38,7 @@ export const STREET = { on: /^levels\/.*\/still\.glb$/, drop: /^farb/ };
 export const PICTURES = /^(vehicles|actors|tex\/fabric)\/.*\.webp$/;
 /** Loaded by the page itself, one time only: no light version first. The same list is in src/core/pack.ts. */
 export const LONE = /^tex\/fabric\/|\.png$/;
+/** The light of the air, a colour every metre: one part in a hundred is enough. */
+export const AIR = /^levels\/.*\/probes\.bin$/;
 /** Tables of numbers, one row per thing. `drop`: the kinds that a phone does not draw (see `light` in src/world/level.ts), sent as empty rows. Places of windows, pipes and lamps: x y z yaw and three sizes as floats, a colour, six colours of light. */
 export const TABLES = [{ on: /^levels\/.*\/instances\.bin$/, row: 56, floats: [2048, 2048, 2048, 8192, 4096, 4096, 4096], lights: [8, 14], drop: /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/ }];

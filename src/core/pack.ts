@@ -30,6 +30,7 @@ class Pack {
   readonly asked: { path: string; riding: boolean }[] = []; riding = false;
   /** Bytes that were announced and that have arrived: how full the bar is. */
   due = 0; here = 0; onArrival: ((share: number) => void) | null = null;
+  private urgent = 0;
   private early = new Map<string, Promise<ArrayBuffer>>(); private queue: (() => Promise<unknown> | unknown)[] = []; private open = false;
 
   private parcel(path: string, final: boolean): Parcel | null { const i = files?.[path]; return i ? i.v[i.p[(this.small ? 2 : 0) + (final ? 1 : 0)]] : null; }
@@ -52,6 +53,11 @@ class Pack {
     this.note(path);
     const k = this.parcel(path, final)?.[0], e = k && this.early.get(k); if (e) { this.early.delete(k); return e; } return this.bring(path, final, !this.riding);
   }
+  /** Tools that every texture waits for, sent for before anybody asks. */
+  private held = new Map<string, Promise<Response>>();
+  hold(...urls: string[]) { for (const u of urls) this.held.set(new URL(u, location.href).href, wire(u, { priority: "high" } as RequestInit)); }
+  taken(url: string) { const k = new URL(url, location.href).href, p = this.held.get(k); this.held.delete(k); return p; }
+
   /** Sends for everything a place will ask for before the ride, all together: nobody waits for the one before. When somebody is already riding it is
    *  the place at the other end of the tunnel, and what was used once is left out: the browser has it. */
   ahead(place: string) {
@@ -64,12 +70,12 @@ class Pack {
   /** Nothing left to bring. */
   get quiet() { return this.riding && !this.open && !this.queue.length; }
   /** Work for when somebody is already riding: one thing at a time, with room to breathe in between. */
-  later(job: () => Promise<unknown> | unknown) { this.queue.push(job); if (this.riding) void this.run(); }
+  later(job: () => Promise<unknown> | unknown, first = false) { if (first) this.queue.splice(this.urgent++, 0, job); else this.queue.push(job); if (this.riding) void this.run(); }
   /** The ride has begun. */
   start() { this.riding = true; this.early.clear(); void this.run(); }
   private async run() {
     if (this.open) return; this.open = true;
-    for (let j = this.queue.shift(); j; j = this.queue.shift()) { try { await j(); } catch (e) { console.warn("later:", e); } await new Promise((r) => setTimeout(r, 60)); }
+    for (let j = this.queue.shift(); j; j = this.queue.shift()) { this.urgent = Math.max(0, this.urgent - 1); try { await j(); } catch (e) { console.warn("later:", e); } await new Promise((r) => setTimeout(r, 60)); }
     this.open = false;
   }
 }
@@ -80,7 +86,7 @@ DefaultLoadingManager.setURLModifier((url) => { const p = pathOf(url); return p 
 
 /** Anybody who fetches something of the game gets it unpacked. */
 if (wire) globalThis.fetch = async (input, init) => {
-  const path = pathOf(typeof input === "string" ? input : input instanceof URL ? input.href : input.url); if (path === null) return wire(input, init);
+  const path = pathOf(typeof input === "string" ? input : input instanceof URL ? input.href : input.url); if (path === null) return pack.taken(typeof input === "string" ? input : input instanceof URL ? input.href : input.url) ?? wire(input, init);
   const type = MIME[path.slice(path.lastIndexOf(".") + 1)] ?? "application/octet-stream", there = pack.has(path);
   if (there === false) return new Response(null, { status: 404 }); if (init?.method === "HEAD") return there ? new Response(null, { headers: { "Content-Type": type } }) : wire(input, init);
   try { return new Response(await pack.get(path, pack.riding || !TWICE.test(path)), { headers: { "Content-Type": type } }); } catch (e) { console.warn("pack:", e); return new Response(null, { status: 404 }); }

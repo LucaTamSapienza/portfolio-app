@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import sharp from "sharp";
 import { close, lean, needed, only, open, squeeze, street, strip } from "./glb.mjs";
 import { mini, shrink, softer } from "./ktx.mjs";
-import { BODIES, LONE, PICTURES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
+import { AIR, BODIES, LONE, PICTURES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
 
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("="))), from = opt.from ?? ".lavoro/assets", to = opt.to ?? "public/assets", LIMIT = 25e6;
 const asked = JSON.parse(readFileSync(opt.asked ?? new URL("./asked.json", import.meta.url), "utf8")), sha = (b) => createHash("sha256").update(b).digest("hex");
@@ -45,8 +45,8 @@ async function table(path, src, t) {
   await versions(path, { full: { b: full, pack: true, row: t.row }, light: { b: columns(), pack: true, row: t.row } }, ["full", "full", "light", "light"]);
 }
 async function picture(path, src) {
-  if (!PICTURES.test(path)) return single(path, src, false); const half = await kept("webp-half", src, async () => { const { width } = await sharp(src).metadata(); return sharp(src).resize({ width: Math.max(256, width >> 1), withoutEnlargement: true }).webp({ quality: 84, smartSubsample: true }).toBuffer(); });
-  await versions(path, { full: { b: src }, half: { b: half.length < src.length ? half : src } }, [LONE.test(path) ? "full" : "half", "full", "half", "half"]);
+  if (!PICTURES.test(path)) return single(path, src, false); const { width } = await sharp(src).metadata(), at = async (k) => { const b = await kept(`webp${k}`, src, () => sharp(src).resize({ width: Math.max(128, width / k), withoutEnlargement: true }).webp({ quality: 84, smartSubsample: true }).toBuffer()); return { b: b.length < src.length ? b : src }; }, lone = LONE.test(path);
+  await versions(path, { full: { b: src }, half: await at(2), quarter: await at(4) }, [lone ? "full" : "half", "full", lone ? "half" : "quarter", "half"]);
 }
 async function model(path, src) {
   if (STREET.on.test(path)) return versions(path, { full: { b: await kept("street1", src, () => street(src)), pack: true }, light: { b: await kept(`street1${STREET.drop}`, src, () => street(src, STREET.drop)), pack: true } }, ["full", "full", "light", "light"]);
@@ -57,7 +57,7 @@ async function model(path, src) {
   for (const [name, p] of parts) await single(name, close(p, needed(p.json)), true); for (const t of pictures) await one(join(dirname(path), t.name), t.data);
 }
 async function one(path, src = readFileSync(join(from, path))) {
-  const ext = extname(path), before = src.length; if (ext === ".ktx2") await texture(path, src); else if (ext === ".glb") await model(path, src); else if (ext === ".webp") await picture(path, src); else if (TABLES.some((t) => t.on.test(path))) await table(path, src, TABLES.find((t) => t.on.test(path))); else await single(path, src, ext === ".json" || ext === ".bin"); (kinds[path.split("/")[0]] ??= [0, 0])[0] += before;
+  const ext = extname(path), before = src.length; if (ext === ".ktx2") await texture(path, src); else if (ext === ".glb") await model(path, src); else if (ext === ".webp") await picture(path, src); else if (AIR.test(path)) { const b = Buffer.from(src); for (let i = 0; i < b.length; i += 4) b.writeUInt32LE((b.readUInt32LE(i) & 0xfff3f9fc) >>> 0, i); await single(path, b, true); } else if (TABLES.some((t) => t.on.test(path))) await table(path, src, TABLES.find((t) => t.on.test(path))); else await single(path, src, ext === ".json" || ext === ".bin"); (kinds[path.split("/")[0]] ??= [0, 0])[0] += before;
 }
 
 const list = Object.keys(asked.files).filter((f) => { if (existsSync(join(from, f))) return true; console.log("missing:", f); return false; }), todo = [...list], crew = Math.max(2, Math.min(5, availableParallelism() >> 1));

@@ -3,12 +3,12 @@ import type { Texture, WebGPURenderer } from "three/webgpu";
 import { GLTFLoader, type GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { pack } from "./pack.ts";
-import { Textures } from "./textures.ts";
+import { DECODER, Textures } from "./textures.ts";
 
 export class Assets {
   readonly ktx2: Textures; private gltf: GLTFLoader; private models = new Map<string, Promise<GLTF | null>>();
   constructor(renderer: WebGPURenderer, readonly base = "/assets/") {
-    this.ktx2 = new Textures().setTranscoderPath("/app/basis-2.1.0/").detectSupport(renderer);
+    this.ktx2 = new Textures().setTranscoderPath(DECODER).detectSupport(renderer);
     this.gltf = new GLTFLoader().setKTX2Loader(this.ktx2).setMeshoptDecoder(MeshoptDecoder);
   }
   /** True when the file is really there: a dev server answers every address with the page itself. */
