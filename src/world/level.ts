@@ -53,7 +53,7 @@ export class Probes {
   readonly ground = uniform(0);
 }
 /** Too small to be missed seventy metres away. */
-const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch)/;
+const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch|litter)/;
 /** Single leaves with an outline of their own, over the cards of a hedge: only for whoever stands next to it. */
 const SKIN = /^(skin_|hedge\d.?end$|yard_(pebbles|grass))/, NEXT = 8;
 

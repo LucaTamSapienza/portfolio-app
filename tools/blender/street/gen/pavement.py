@@ -65,6 +65,22 @@ def lived(S):
         for i in range(m + 1):
             for e in (-1, 1): p = q + t * (i / m - .5) * l + n * e * (w / 2 + (rng.uniform(-jag, jag) if jag else 0)); P.append(v3(p[0], top(p) + lift, p[1])); L.append((i / m * l, (e + 1) / 2 * w))
         F = [f for i in range(m) for a in [2 * i] for f in ((a, a + 1, a + 3), (a, a + 3, a + 2))]; P = np.array(P); c = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if c[1] > 0 else [f[::-1] for f in F]; bag.add("patch", mat, P, UP, F, P[:, [0, 2]], tint, mask, L, bag.atlas.chart(l + .01, w + 2 * jag + .01, 8))
+    def mend(q, t, w, l, tone):
+        """A trench filled again. The saw went straight, the asphalt around it broke away: no side is a line, no corner is square. Whoever closed it ran a brush of
+        bitumen along the joint, and the joint is what one sees. A phone gets the plain sheet, with the corners cut."""
+        n = np.array([t[1], -t[0]]); a, b = l / 2, w / 2; k = rng.uniform(.04, .16, 8); C = np.array([(-a + k[0], -b), (a - k[1], -b), (a, -b + k[2]), (a, b - k[3]), (a - k[4], b), (-a + k[5], b), (-a, b - k[6]), (-a, -b + k[7])]); C[:, 1] += C[:, 0] * rng.normal(0, .035)
+        at = lambda Q: q + Q[:, :1] * t + Q[:, 1:] * n; lift = lambda Q, h: np.array([v3(p[0], top(p) + h, p[1]) for p in at(Q)]); L = lambda Q: Q + [a + .2, b + .25]; ch = bag.atlas.chart(l + .4, w + .5, 8)
+        def fan(name, Q, h, tint):
+            from .ground import earclip
+            m = max(2, round(l / .45)); V, F = earclip(Polygon(Q).buffer(0)) if m < 3 else (None, None); parts_ = [Polygon(Q).buffer(0)] if m < 3 else [g for i in range(m) for g in [Polygon(Q).buffer(0).intersection(Polygon([(-a - .2 + (l + .4) * i / m, -b - 1), (-a - .2 + (l + .4) * (i + 1) / m, -b - 1), (-a - .2 + (l + .4) * (i + 1) / m, b + 1), (-a - .2 + (l + .4) * i / m, b + 1)]))] if g.area > .001]
+            for g in (z for p in parts_ for z in getattr(p, "geoms", [p]) if z.geom_type == "Polygon" and z.area > .0008):
+                V, F = earclip(g); V = np.asarray(V, float); F = np.asarray(F); P = lift(V, h); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F); bag.add(name, "cement", P, UP, F, P[:, [0, 2]], tint, (0, .5, 0, 0), L(V), ch)
+        fan("lite_patch", C, .006, (*tone, .7))
+        d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([C, C[:1]]), axis=0).T))]; m = int(d[-1] / .085); s_ = np.linspace(0, d[-1], m, endpoint=False); loop = np.vstack([C, C[:1]]); Q = np.stack([np.interp(s_, d, loop[:, 0]), np.interp(s_, d, loop[:, 1])], 1); out = Q / np.maximum(1e-6, np.linalg.norm(Q / [a, b], axis=1))[:, None] / [a, b]; out /= np.linalg.norm(out, axis=1)[:, None]
+        slow = np.interp(np.arange(m), np.arange(0, m + 6, 5), rng.normal(0, 1, len(np.arange(0, m + 6, 5)))); slow[-3:] = slow[-3:] * [.7, .4, .2] + slow[0] * np.array([.3, .6, .8]); Q = Q + out * (slow * .022 + rng.normal(0, .007, m))[:, None]; fan("rich_patch", Q, .006, (*tone, .7))
+        if rng.random() < .8:      # the brush: as wide as a hand, thinner where it ran dry
+            wd = np.clip(.026 + .013 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .003, m), .007, .06); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0095), lift(B, .0095)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
+            bag.add("rich_patch", "cement", P, UP, F, P[:, [0, 2]], (.135, .133, .132, .8), (0, .2, 0, 0), L(np.vstack([A, B])), ch)
     def crack(q, a, l):
         P = []; p = np.array(q, float)
         for _ in range(int(l / .11)):
@@ -88,14 +104,45 @@ def lived(S):
             if w < 1: continue
             spot = lambda d, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0]
             for d in np.arange(rng.uniform(4, 9), r.length - 3, 11.0):      # the gas, the water, the telephone: each dug on its own
-                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.24, .29, .38]) * rng.uniform(.9, 1.1)
-                if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: sheet(q, frame(q)[3], min(m, w - .5), l, "cement", (k, k * .93, k * .95, .7), .006, (0, .5, 0, 0), .018)
+                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.30, .36, .45]) * rng.uniform(.92, 1.08)
+                if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: mend(q, frame(q)[3], min(m, w - .5), l, (k, k * .985, k * .955))
             for d in np.arange(rng.uniform(6, 14), r.length - 3, 23.0):
                 q = spot(d + rng.uniform(-4, 4), rng.uniform(.3, .7)); t = frame(q)[3]; big = rng.random() < .4
                 if on(q, .35) and not near(q, 1.8): S.lay(1 if big else 3, *q, float(np.arctan2(*t)), *((.72, .72) if big else (.30, .30)), lift=top(q) - float(plan.y(*q)) + .012)
             for d in np.arange(rng.uniform(2, 6), r.length - 3, 7.5): q = spot(d + rng.uniform(-3, 3), rng.uniform(.2, .9)); on(q, .1) and crack(q, rng.uniform(0, 6.28), rng.uniform(.8, 3.2))
             for d in np.arange(rng.uniform(2, 5), r.length - 3, 6.0):      # leaves against the foot of the wall
                 q = spot(d + rng.uniform(-2, 2), .90); on(q, .05) and S.lay(int(rng.choice([4, 5])), *q, float(np.arctan2(*frame(q)[3])) + np.pi / 2, .9, .7, lift=top(q) - float(plan.y(*q)) + .010)
+    leavings(S, spot_=lambda r, d, sg, w, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0], on=on, top=top, frame=frame, near=near)
+def butts(seed):
+    """What people drop while they wait: cigarette ends, and chewing gum that has been there since the lira."""
+    def b(p):
+        rng = np.random.default_rng(700 + seed); add = lambda P, F, c, r=.95: p.b.add(p.n, "prop", P, UP, F, np.asarray(P)[:, [0, 2]], (*c, .5), (r, 0, 0, 0))
+        for _ in range(8):
+            c, a, l = v3(rng.normal(0, .34), 0, rng.normal(0, .13)), rng.uniform(0, 6.28), rng.uniform(.018, .04); d = v3(np.cos(a), 0, np.sin(a)); n = v3(-d[2], 0, d[0]) * .004
+            for x0, x1, col in ((0, .02, (.70, .46, .24)), (.02, .02 + l, (.80, .78, .73))):
+                A, B = c + d * x0, c + d * x1; P = [A - n, B - n, B + UP * .0078, A + UP * .0078, A + n, B + n]; add(P, [(0, 2, 1), (0, 3, 2), (3, 4, 5), (3, 5, 2), (0, 1, 2), (0, 2, 3), (3, 5, 4), (3, 2, 5)], np.array(col) * rng.uniform(.75, 1.05))
+        for _ in range(9):
+            c, r = v3(rng.normal(0, .5), .0012, rng.normal(0, .42)), rng.uniform(.010, .021); a = np.arange(7) / 7 * 6.283; P = [c + v3(np.cos(t) * r * k, 0, np.sin(t) * r * k) for t, k in zip(a, rng.uniform(.75, 1.15, 7))]; add(P + [c + UP * .001], [(i, 7, (i + 1) % 7) for i in range(7)] + [((i + 1) % 7, 7, i) for i in range(7)], (np.array((.20, .195, .19)) if rng.random() < .7 else np.array((.50, .48, .46))) * rng.uniform(.8, 1.1), .8)
+    return b
+def paper(seed):
+    """A receipt, a leaflet, a paper napkin: folded once, walked on twice."""
+    def b(p):
+        rng = np.random.default_rng(800 + seed); w, h, col = ((.08, .19, (.80, .79, .75)), (.148, .21, (.72, .64, .42)), (.16, .16, (.82, .81, .78)))[seed % 3]; n = 5; u, v = np.meshgrid(np.linspace(-.5, .5, n), np.linspace(-.5, .5, n)); u, v = u.ravel(), v.ravel(); fold = rng.uniform(-.2, .2); y = .003 + .022 * np.abs(v - fold) * (v > fold) + .010 * rng.random(n * n) + .02 * np.maximum(0, u * v * 4 - .4); k = 1 - .10 * (np.abs(u) * 2) ** 3 * rng.random(n * n); P = np.stack([u * w * k, y, v * h * k], 1); F = [t for j in range(n - 1) for i in range(n - 1) for q in [j * n + i] for t in ((q, q + n, q + 1), (q + 1, q + n, q + n + 1))]
+        T = [(*(np.array(col) * rng.uniform(.82, 1.02)), .5) for _ in P]; g = np.gradient(y.reshape(n, n)); N = np.stack([-g[1].ravel() / (w / 4), np.ones(n * n), -g[0].ravel() / (h / 4)], 1); N /= np.linalg.norm(N, axis=1)[:, None]; p.b.add(p.n, "prop", P, N, F + [f[::-1] for f in F], P[:, [0, 2]], T, (.92, 0, 0, .1))
+    return b
+def leavings(S, spot_, on, top, frame, near):
+    """Ends of cigarettes where people stop, paper where the wind stops, needles and leaves against the foot of the wall and in the gutter. Only a computer counts them (`litter…` in spare.ts)."""
+    rng = np.random.default_rng(2002); plan = S.plan; put = lambda n, b, q, y=None: S.parts.place(n, b, v3(q[0], (top(q) if y is None else y) + .001, q[1]), rng.uniform(0, 6.28), 1, "#ffffff", rng.random())
+    for r in plan.roads.values():
+        for sg, w in ((1, r.walkL), (-1, r.walkR)):
+            if w < 1: continue
+            for d in np.arange(rng.uniform(1, 4), r.length - 2, 4.6): q = spot_(r, d + rng.uniform(-1.8, 1.8), sg, w, rng.choice([.12, .85, .5], p=[.4, .3, .3])); v = int(rng.integers(3)); on(q, .1) and put(f"litter_butts{v}", butts(v), q)
+            for d in np.arange(rng.uniform(3, 9), r.length - 2, 12.0): q = spot_(r, d + rng.uniform(-4, 4), sg, w, rng.choice([.10, .92, .6], p=[.4, .4, .2])); v = int(rng.integers(3)); on(q, .08) and put(f"litter_paper{v}", paper(v), q)
+            S.desk = "rich_"
+            for d in np.arange(rng.uniform(1, 2), r.length - 2, 1.7):      # in long drifts, not one by one: where there is one there is the next
+                if np.sin(d * .31 + sg) + .6 * np.sin(d * .13) < -.15: continue
+                q = spot_(r, d + rng.uniform(-.4, .4), sg, w, .93); k = rng.choice(["needles", "drift", "pine"], p=[.45, .35, .2]); on(q, .03) and S.lay(k, *q, float(np.arctan2(*frame(q)[3])) + (np.pi / 2 if sg > 0 else -np.pi / 2), rng.uniform(.9, 1.5), rng.uniform(.35, .7), lift=top(q) - float(plan.y(*q)) + .008 + rng.random() * .003)
+            S.desk = ""
 def drain(p):
     """A metre of the iron grating that keeps the rain of the hill out of the tunnel."""
     p.quad((-.5, .002, .17), v3(1, 0, 0), v3(0, 0, -1), 1, .34, tint=(.02, .02, .022), own=0, rough=.95)
