@@ -272,15 +272,21 @@ def soft_points():
     E = {o.name: o for o in S.objects if o.type == "EMPTY"}; out = []
     for n in sorted(k for k in E if k.startswith(("stand_", "sit_", "soft_"))): p = CI @ E[n].matrix_world.translation; out.append((n, [p.x, 0, p.z], (max(.6, p.y + .12), 1.8)))
     return out
-def shut(o, light, w, h):
-    """The outside of the up-and-over door is seen only while it is down: its light is taken there, the inside keeps that of the open door."""
-    was = o.matrix_world.copy(); o.matrix_world = pose((0, 1.16, .1)); bpy.context.view_layer.update(); v = shine([o], w, h); me = o.data; me.calc_loop_triangles()
-    n = arr(me.polygons, "normal", 3) @ np.array((CI @ o.matrix_world).to_3x3()).T; tri = arr(me.loop_triangles, "loops", 3, "i4"); out = n[arr(me.loop_triangles, "polygon_index", 1, "i4")][:, 2] < -.3; uv = arr(me.uv_layers["light"].uv, "vector", 2)[tri[out]] * (w, h); uv[..., 1] = h - uv[..., 1]; mask = np.zeros((h, w), bool)
+def outside(o, w, h):
+    """Texels of the light sheet that belong to the outside of the door, with the door down."""
+    was = o.matrix_world.copy(); o.matrix_world = pose((0, 1.16, .1)); bpy.context.view_layer.update(); me = o.data; me.calc_loop_triangles()
+    n = arr(me.polygons, "normal", 3) @ np.array((CI @ o.matrix_world).to_3x3()).T; o.matrix_world = was; bpy.context.view_layer.update(); tri = arr(me.loop_triangles, "loops", 3, "i4"); out = n[arr(me.loop_triangles, "polygon_index", 1, "i4")][:, 2] < -.3
+    uv = arr(me.uv_layers["light"].uv, "vector", 2)[tri[out]] * (w, h); uv[..., 1] = h - uv[..., 1]; mask = np.zeros((h, w), bool)
     for t in uv:
         lo, hi = np.floor(t.min(0) - 1).astype(int).clip(0), np.ceil(t.max(0) + 1).astype(int); x, y = np.meshgrid(np.arange(lo[0], min(hi[0], w)) + .5, np.arange(lo[1], min(hi[1], h)) + .5); a, b, c = t; d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
         if abs(d) < 1e-9 or not x.size: continue
         e = lambda p, q: ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / d; mask[lo[1]:lo[1] + x.shape[0], lo[0]:lo[0] + x.shape[1]] |= (e(a, b) > -.02) & (e(b, c) > -.02) & (e(c, a) > -.02)
-    mask &= v[..., 3] > .5; light[mask] = v[mask]; print("INFO door shut", int(out.sum()), "faces", int(mask.sum()), "texels", float(v[mask][:, :3].mean()) if mask.any() else None); o.matrix_world = was; bpy.context.view_layer.update(); return light
+    return mask
+STREET = .3      # the lamp that plays the sky is made for the room: on the wall outside there is about a third of it
+def shut(o, light, w, h):
+    """The outside of the up-and-over door is seen only while it is down: its light is taken there, the inside keeps that of the open door."""
+    mask = outside(o, w, h); was = o.matrix_world.copy(); o.matrix_world = pose((0, 1.16, .1)); bpy.context.view_layer.update(); v = shine([o], w, h); o.matrix_world = was; bpy.context.view_layer.update()
+    mask &= v[..., 3] > .5; light[mask] = v[mask] * (STREET, STREET, STREET, 1); print("INFO door shut", int(mask.sum()), "texels", float(light[mask][:, :3].mean()) if mask.any() else None); return light
 def small(which, spp):
     look.cycles(spp, False); lamp_only(which); P = pieces(); wires = [o for o in MESH() if o.name == "cables"]; lit = [o for o in P + wires + [o for o in MESH() if o.get("node")] if "light" in o.data.uv_layers]; t = time.time(); out = {}
     if P:

@@ -27,7 +27,7 @@ if (from === "build") {
 }
 if (from !== "pack") {
   wipe(/_(colour|orm|normal)_\d\.npy$|^light_.*\.npy$|^small_.*\.npz$/); const one = blend("_one"), n = draft ? "24" : "128", bake = (label, ...a) => gpu(label, one, "atlas.py", ...a);
-  await Promise.all([...["room", "hero"].map((g) => bake(`maps ${g}`, "bake", g, "colour,orm,normal", g === "room" ? "3" : "4", "0/1")), ...["bulb", "day", "screen"].map((k) => bake(`light ${k}`, "light", k, n, "0")), bake("light of the small things", "small", "bulb,day,screen", draft ? "16" : "64")]);
+  await Promise.all([...["room", "hero"].map((g) => bake(`maps ${g}`, "bake", g, "colour,orm,normal", g === "room" ? "3" : "4", "0/1")), ...["bulb", "day", "screen"].map((k) => bake(`light ${k}`, "light", k, n, "0")), ...["bulb", "day,screen"].map((k) => bake(`small things ${k}`, "small", k, draft ? "16" : "64"))]);
   await Promise.all([run("maps together", py, join(here, "join.py"), work, "room", "hero"), cpu("light together", one, "atlas.py", "clean")]);
 }
 await run("sheets", py, join(here, "sheets.py"), work); await run("pack", "node", join(here, "pack.mjs"), room);

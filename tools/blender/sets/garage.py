@@ -20,7 +20,7 @@ def slab(name):
         def stain(x, z, rad, seed): d = s.n("ShaderNodeVectorMath", operation="DISTANCE"); s.L.new(w, d.inputs[0]); d.inputs[1].default_value = (x, -z, 0); return s.ramp(s.math("ADD", s.math("DIVIDE", d.outputs["Value"], rad), s.math("MULTIPLY", s.math("SUBTRACT", s.noise(4 + seed, 6, .6, w), .5), 1.7)), 1.0, .62)
         oil = 0.0
         for i, (x, z, q) in enumerate(((.30, 1.75, .62), (-.45, 2.35, .40), (.75, 2.95, .20), (-1.0, 1.15, .30), (.05, 3.35, .15), (1.05, .8, .34), (-.10, 1.05, .16), (-.75, 3.0, .12))): v = stain(x, z, q, i); oil = v if i == 0 else s.math("MAXIMUM", oil, v)
-        c = s.mix(s.math("MULTIPLY", s.ramp(big, .4, .7), .35), c, lin("#5a5348")); halo = s.ramp(oil, .0, .35); c = s.mix(s.math("MULTIPLY", halo, .45), c, lin("#3a3226")); c = s.mix(s.math("MULTIPLY", oil, .88), c, lin("#100e0b")); return c, s.math("SUBTRACT", s.math("MAXIMUM", s.math("MULTIPLY", r, .95), .42), s.math("MULTIPLY", oil, .34), True)
+        c = s.mix(s.math("MULTIPLY", s.ramp(big, .4, .7), .35), c, lin("#5a5348")); halo = s.ramp(oil, .0, .35); c = s.mix(s.math("MULTIPLY", halo, .45), c, lin("#3a3226")); c = s.mix(s.math("MULTIPLY", oil, .88), c, lin("#100e0b")); return c, s.math("SUBTRACT", s.math("MAXIMUM", s.math("MULTIPLY", r, .95), .58), s.math("MULTIPLY", oil, .13), True)
     return surface(name, "garage_floor", 2.6, gain=.92, world=True, extra=more, bump=.012, dirt=.8, dust=.14, reach=.16)
 
 def used(s, c, r):
