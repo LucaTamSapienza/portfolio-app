@@ -32,7 +32,7 @@ const KINDS: Record<string, Kind> = {
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
 /** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
-export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { film, beads } = patina(); l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; l.weave = film; l.normal = beads; l.bump = 0; l.gloss = 2.6; l.peak = 1.6; (m as { specularIntensity: number }).specularIntensity = 0.1; }
+export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { film, beads } = patina(); l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; l.weave = film; l.normal = beads; l.bump = 0; l.gloss = 1.6; l.peak = 1.6; (m as { specularIntensity: number }).specularIntensity = 0.1; }
 /** How faded, how dirty, a number of its own, where its wheels are. Two cars in five have a roof that has seen too much sun. */
 export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.35 + 0.65 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
@@ -138,6 +138,8 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
       // each wheel on its own bit of road
       const [w, l, axle] = kind.size, s = Math.sin(yaw), c = Math.cos(yaw), h = (a: number, b: number) => ground.height(x + c * a + s * b, z - s * a + c * b), hf = (h(-w * 0.8, axle / 2) + h(w * 0.8, axle / 2)) / 2, hr = (h(-w * 0.8, -axle / 2) + h(w * 0.8, -axle / 2)) / 2, hl = (h(w * 0.8, axle / 2) + h(w * 0.8, -axle / 2)) / 2, hd = (h(-w * 0.8, axle / 2) + h(-w * 0.8, -axle / 2)) / 2, tilt = k === "scooters" ? 0 : Math.atan2(hl - hd, w * 1.6), pitch = -Math.atan2(hf - hr, axle), y = (hf + hr) / 2;
       q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k === "scooters" || k === "cover" ? undefined : TYRES[k] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
+      // tired springs, a boot nobody empties: up to two centimetres lower behind, one on the side of whoever drives. No two cars in a row have the same line under the windows
+      else if (k !== "scooters" && k !== "cover") { const sag = rnd(x * 5.3 + z * 0.7) ** 2 * 0.022, side = rnd(x * 2.1 + z * 6.1) ** 2 * 0.01; pos.y -= (sag + side) / 2; q.multiply(turn.setFromEuler(new Euler(-sag / axle, 0, side / w / 1.6, "YXZ"))); }
       list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle), seed: rnd(x * 1.9 + z * 2.3), soft: light ? softAt(light, x, y, z) : undefined, x, z, far });
     };
     for (const p of props) {

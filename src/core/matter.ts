@@ -47,8 +47,8 @@ const lean = property("vec3", "MatterLean") as N, coatLeft = property("float", "
 /** The street in the side of a car. Sky above, the ground below, and between them a line that runs along the whole body: that line is what tells steel from cardboard, and a small cube alone blurs it. */
 class AroundCar extends Around {
   protected coated(dir: N, r: N): N {
-    const gloss = number("gloss", 1), d = dir.add(lean).normalize().toVar(), c = this.look(d, r).toVar(), on = clamp(gloss.sub(1), 0, 1), edge = clearcoatNormalView.dot(positionViewDirection).clamp().oneMinus().pow(4);
-    c.mulAssign(mix(float(1), mix(float(0.28), 1.15, smoothstep(float(-0.03).sub(r), float(0.035).add(r), d.y)), on)); c.mulAssign(mix(gloss, mix(float(1), 0.5, on), edge)); const l = luminance(c), cap = float(2.2); return mix(c, c.mul(cap.div(max(l, cap))), on);
+    const gloss = number("gloss", 1), d = dir.add(lean).normalize().toVar(), c = this.look(d, r).toVar(), on = clamp(gloss.sub(1).mul(4), 0, 1), edge = clearcoatNormalView.dot(positionViewDirection).clamp().oneMinus().pow(4);
+    c.mulAssign(mix(float(1), mix(float(0.28), 1.15, smoothstep(float(-0.03).sub(r), float(0.035).add(r), d.y)), on)); c.mulAssign(mix(gloss, mix(float(1), 0.36, on), edge)); const l = luminance(c), cap = float(2.2); return mix(c, c.mul(cap.div(max(l, cap))), on);
   }
 }
 const scratched = property("float", "MatterScratched") as N, swirl = slot((l: Look) => l.weave, GREY);
@@ -130,12 +130,12 @@ function age(base: N, rough: N, up: N) {
     const tile = swirl, beads = slot((l: Look) => l.normal, FLAT), big = tile.sample(q.mul(0.55)).toVar(), fine = tile.sample(q.mul(3.7)).toVar(), run = tile.sample(vec2(q.x.mul(2.6), q.y.mul(0.11))).g.toVar(), wet = weather.wet.clamp(0, 1).toVar();
     // what wheels throw at it and the road leaves on it, what falls from trees, what the last shower drew on its way down
     const wheel = length(vec2(P.z.abs().sub(wear.w).add(P.z.sign().mul(0.13)), P.y.sub(0.3))), low = smoothstep(0.62, 0.17, P.y.add(big.r.sub(0.5).mul(0.28))), spray = smoothstep(0.62, 0.33, wheel.add(fine.g.sub(0.5).mul(0.22))).mul(0.7), spots = smoothstep(0.62, 0.78, fine.g).mul(smoothstep(0.95, 0.2, P.y)).mul(0.35);
-    const dirt = clamp(max(low.mul(fine.r.mul(0.5).add(0.4)), spray.mul(side)).add(spots.mul(low.add(0.25))).add(smoothstep(0.52, 0.8, run).mul(side).mul(0.15)).add(top.mul(big.g.mul(0.36).add(0.04))).mul(wear.y).mul(wet.mul(0.55).oneMinus()), 0, 0.72).toVar();
+    const dirt = clamp(max(low.mul(fine.r.mul(0.5).add(0.4)), spray.mul(side)).add(spots.mul(low.add(0.25))).add(smoothstep(0.52, 0.8, run).mul(side).mul(0.15)).add(top.mul(big.g.mul(0.36).add(0.04))).mul(wear.y).mul(wet.mul(0.82).oneMinus()), 0, 0.72).toVar();
     // the sun eats lacquer from above, in patches
-    const eaten = clamp(top.mul(wear.x).mul(smoothstep(0.25, 0.65, big.r.add(fine.r.mul(0.2))).mul(0.6).add(0.4)), 0, 1).mul(wet.mul(0.7).oneMinus()).toVar(), l = luminance(base).toVar();
+    const eaten = clamp(top.mul(wear.x).mul(smoothstep(0.25, 0.65, big.r.add(fine.r.mul(0.2))).mul(0.6).add(0.4)), 0, 1).mul(wet.mul(0.85).oneMinus()).toVar(), l = luminance(base).toVar();
     base.assign(mix(base, mix(base, vec3(l), 0.35).mul(0.9).add(0.055), eaten)); base.mulAssign(mix(float(1), 0.8, wet)); base.assign(mix(base, vec3(0.215, 0.205, 0.19).mul(fine.r.mul(0.5).add(0.75)).mul(mix(float(1), 0.5, wet)), dirt));
     // sheet steel is never flat: what it mirrors bends a little, more where somebody has leaned on it
-    const wave = big.ba.sub(0.5).mul(0.075).add(fine.ba.sub(0.5).mul(0.02)).toVar(), dull = max(eaten.mul(0.34), dirt.mul(0.14)).mul(wet.mul(0.8).oneMinus());
+    const wave = big.ba.sub(0.5).mul(0.045).add(fine.ba.sub(0.5).mul(0.02)).toVar(), dull = max(eaten.mul(0.34), dirt.mul(0.14)).mul(wet.mul(0.8).oneMinus());
     // two dents of a car park on each car, never at the same height, and one bumper in three that came from another car
     const s0 = P.x.sign().mul(0.37).add(wear.z).toVar(), dent = (k: number, size: number) => { const c = vec2(sin(s0.mul(41 + k * 17)).mul(wear.w), sin(s0.mul(23 + k * 29)).mul(0.17).add(0.62)), e = vec2(P.z, P.y).sub(c).div(vec2(size * 1.5, size)); return e.mul(e.dot(e).negate().exp()).mul(side); }, hit = dent(0, 0.11).mul(0.34).add(dent(1, 0.07).mul(0.42)).toVar();
     base.mulAssign(mix(vec3(1), vec3(1.16, 1.13, 1.08), smoothstep(0, 0.02, P.z.abs().sub(wear.w).sub(0.36)).mul(smoothstep(0.575, 0.565, P.y)).mul(wear.z.greaterThan(0.66).select(1, 0))));
