@@ -363,18 +363,26 @@ class TAAUNode extends Node {
 			const maxColor = mean.add( variance );
 
 			// Ours: read between four pixels, the old picture loses a little edge every frame, and after thirty of them a face that rides
-			// along is a smudge. Five reads with a curve that overshoots (Catmull-Rom) keep it sharp. Lamps are squeezed first, or they
-			// would dig a dark ring around themselves.
+			// along is a smudge. A curve that overshoots (Catmull-Rom, sixteen pixels in four loads and four reads) keeps it sharp. Lamps are
+			// squeezed first, or they would dig a dark ring around themselves. And the result never leaves the range of the four pixels
+			// around the point: what the memory adds to itself comes back a frame later, and a railing against the sky grew white as neon.
 
 			const historySize = vec2( historyNode.size() ).toConst();
 			const place = historyUV.mul( historySize ).toConst(), corner = place.sub( 0.5 ).floor().add( 0.5 ).toConst(), f = place.sub( corner ).toConst();
 			const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst(), w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) ).toConst();
-			const w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst(), w12 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).add( w2 ).toConst();
+			const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).toConst(), w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst(), w12 = w1.add( w2 ).toConst();
 			const p0 = corner.sub( 1 ).div( historySize ).toConst(), p3 = corner.add( 2 ).div( historySize ).toConst(), p12 = corner.add( w2.div( w12 ) ).div( historySize ).toConst();
 			const squeeze = ( c ) => c.div( c.r.max( c.g ).max( c.b ).add( 1 ) );
-			const remembered = vec3( 0 ).toVar(), all = float( 0 ).toVar();
+			const remembered = vec3( 0 ).toVar(), all = float( 0 ).toVar(), least = vec3( 1 ).toVar(), most = vec3( 0 ).toVar();
 
-			for ( const [ x, y, wx, wy ] of [ [ p12.x, p0.y, w12.x, w0.y ], [ p0.x, p12.y, w0.x, w12.y ], [ p12.x, p12.y, w12.x, w12.y ], [ p3.x, p12.y, w3.x, w12.y ], [ p12.x, p3.y, w12.x, w3.y ] ] ) {
+			for ( const [ x, y, wx, wy ] of [ [ 0, 0, w1.x, w1.y ], [ 1, 0, w2.x, w1.y ], [ 0, 1, w1.x, w2.y ], [ 1, 1, w2.x, w2.y ] ] ) {
+
+				const c = squeeze( safeHalfFloat( historyNode.load( ivec2( corner ).add( ivec2( x, y ) ).clamp( ivec2( 0 ), ivec2( historySize ).sub( 1 ) ) ) ).rgb.toConst() ).toConst(), w = wx.mul( wy ).toConst();
+				remembered.addAssign( c.mul( w ) ); all.addAssign( w ); least.assign( least.min( c ) ); most.assign( most.max( c ) );
+
+			}
+
+			for ( const [ x, y, wx, wy ] of [ [ p12.x, p0.y, w12.x, w0.y ], [ p0.x, p12.y, w0.x, w12.y ], [ p3.x, p12.y, w3.x, w12.y ], [ p12.x, p3.y, w12.x, w3.y ] ] ) {
 
 				const w = wx.mul( wy ).toConst();
 				remembered.addAssign( squeeze( safeHalfFloat( historyNode.sample( vec2( x, y ) ) ).rgb.toConst() ).mul( w ) );
@@ -382,7 +390,7 @@ class TAAUNode extends Node {
 
 			}
 
-			remembered.assign( remembered.div( all ).max( 0 ) );
+			remembered.assign( remembered.div( all ).clamp( least, most ) );
 			const historyColor = vec4( remembered.rgb.div( remembered.r.max( remembered.g ).max( remembered.b ).min( 0.9995 ).oneMinus() ), 1 ).toConst();
 			const known = hasValidHistory.select( historyNode.sample( historyUV ).a, 0 ).toConst();
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
