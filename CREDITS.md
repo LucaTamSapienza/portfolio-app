@@ -33,7 +33,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | umhlanga_sunrise | sky of `borgata`, the land and the lamp posts painted out | Greg Zaal | CC0 | https://polyhaven.com/a/umhlanga_sunrise |
 | kloofendal_43d_clear_puresky | sky of `sanlorenzo` | Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_43d_clear_puresky |
 | the_sky_is_on_fire | sky of `martes`, the buildings on the horizon painted out | Greg Zaal, Rico Cilliers | CC0 | https://polyhaven.com/a/the_sky_is_on_fire |
-| qwantani_dusk_2_puresky | sky of `minerva` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_dusk_2_puresky |
+| overcast_soil_puresky | clouds of `minerva`, graded to the hour after sunset | Jarod Guest, Sergej Majboroda | CC0 | https://polyhaven.com/a/overcast_soil_puresky |
 | qwantani_night_puresky | sky of `colosseo` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_night_puresky |
 | Sphynx Cat, Rigged & Animated (10 Anims) | Lulù: skeleton, skin weights as a start, and the clips idle, walk, trot, run and jump, moved onto a new body | Animal Animator | CC BY 4.0 | https://sketchfab.com/3d-models/sphynx-cat-rigged-animated-10-anims-0b86bde7a8b64fd7a459035b339a790f and https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/ |
 | Curious Cat 3d model free | Lulù: starting volume of head and body, reshaped, remeshed and repainted | iRahulRajput | CC BY 4.0 | https://sketchfab.com/3d-models/curious-cat-3d-model-free-c1465490a7c74d48b599e1d68ff990ef |
