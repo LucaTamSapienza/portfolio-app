@@ -65,12 +65,11 @@ export class Stage {
     }
     // light that comes through the arches and the pines: what glows, smeared away from the sun. Drawn small, because it is soft, and smoothed when it is used
     if (t.bloom) {
-      const depth = p.getTextureNode("depth"), air = (at: N) => t.temporal ? perspectiveDepthToViewZ(depth.sample(at).r, p._cameraNear, p._cameraFar).div(GATHER).exp().oneMinus() : float(0.55);
       const smear = Fn(() => {
         const R = L.rays as N, sum = vec3(0).toVar(); If(R.z.greaterThan(0.001), () => {
-          const to = R.xy.sub(uv()).mul(0.94).toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar(), s = float(0.25).div(this.sheetSize).toVar();
+          const to = R.xy.sub(uv()).mul(0.94).toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar();
           Loop(RAYS, ({ i }: N) => { const k = float(i).add(n).div(RAYS).toVar(), c = this.glow.sample(uv().add(to.mul(k))).level(float(1)).rgb.toVar(), l = luminance(c).toVar(); sum.addAssign(mix(vec3(L.pour).mul(l), c, 0.25).mul(smoothstep(R.w, R.w.mul(2.4), l)).mul(k.mul(0.8).add(0.2))); });
-          sum.mulAssign(R.z.div(RAYS).mul(air(uv().add(vec2(-1, -1).mul(s))).add(air(uv().add(vec2(1, -1).mul(s)))).add(air(uv().add(vec2(-1, 1).mul(s)))).add(air(uv().add(vec2(1, 1).mul(s)))).mul(0.25)));
+          sum.mulAssign(R.z.div(RAYS));
         }); return vec4(sum, 1);
       });
       this.beams = rtt(smear(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
@@ -79,7 +78,12 @@ export class Stage {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
-      if (t.bloom) col = col.add(smoothly(this.beams, uv(), sheet, 0).mul(L.exposure));
+      if (t.bloom) {
+        const beams = smoothly(this.beams, uv(), sheet, 0).mul(L.exposure).toVar(); if (!t.temporal) beams.mulAssign(0.55);
+        // four looks at how far things are, between one pixel of the scene and the next: edges stay clean and do not shiver
+        else { const depth = p.getTextureNode("depth"), d = float(0.6).div(vec2(textureSize(textureLoad(depth)))).toVar(), air = (x: number, y: number) => perspectiveDepthToViewZ(depth.sample(uv().add(vec2(x, y).mul(d))).r, p._cameraNear, p._cameraFar).div(GATHER).exp().oneMinus(); beams.mulAssign(air(-0.4, -1).add(air(1, -0.4)).add(air(0.4, 1)).add(air(-1, 0.4)).mul(0.25)); }
+        col = col.add(beams);
+      }
       col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);
       col = renderOutput(vec4(film(col, L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
       // and a last touch that every place shares
