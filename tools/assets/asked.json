@@ -657,21 +657,24 @@
    "phone"
   ],
   "vehicles/ape.glb": [
-   "desk"
+   "desk",
+   "phone"
   ],
   "vehicles/ape_lod1.glb": [
    "desk",
    "phone"
   ],
   "vehicles/car_city.glb": [
-   "desk"
+   "desk",
+   "phone"
   ],
   "vehicles/car_city_lod1.glb": [
    "desk",
    "phone"
   ],
   "vehicles/car_hatch.glb": [
-   "desk"
+   "desk",
+   "phone"
   ],
   "vehicles/car_hatch_lod1.glb": [
    "desk",
