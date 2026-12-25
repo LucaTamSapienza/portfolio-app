@@ -171,7 +171,7 @@ def kiosk(S, x, z, yaw):
     for k in range(5): b.box((-1.12 + k * .56, .50, d / 2 - .06), (.44, .56, .02), D, .5, bevel=.008, faces="udlrf")
     b.box((0, .92, d / 2 + .06), (w - .1, .05, .5), "#8f8d84", .5, .3, faces="udlrf", bevel=.008)      # the counter
     def curtain(c, U, ww, y0, y1, W):      # roller shutter, slat by slat
-        n = int((y1 - y0) / .085)
+        n = int((y1 - y0) / .085); b.box((c[0] - W[0] * .016, (y0 + y1) / 2, c[1] - W[2] * .016), (ww, y1 - y0, .004), np.array(hexrgb(D)) * .55, .8, faces="fb", dens=3, rot=(U, (0, 1, 0), W))      # slats hook into each other: no daylight between them
         for k in range(n): y = y1 - (k + .5) * (y1 - y0) / n; b.box((c[0], y, c[1]), (ww, (y1 - y0) / n - .006, .022), np.array(hexrgb(G)) * rng.uniform(.9, 1.08), .5, .1, .8, bevel=.007, faces="fud", rot=(U, (0, 1, 0), W), dens=5)
     curtain((0, d / 2 - .08), (1, 0, 0), w - .2, 1.72, 2.55, (0, 0, 1)); [curtain((s * (w / 2 - .06), 0), (0, 0, -s), d - .2, .14, 2.55, (s, 0, 0)) for s in (-1, 1)]
     b.box((0, 1.4, -.2), (w - .22, 1.1, .02), "#1d1b18", .9, faces="f"); shelf = ["#b8443a", "#3c5f8f", "#d9c98a", "#e3ded2", "#5b8a6a", "#c98a3a", "#8a4a6a", "#cfcac0"]

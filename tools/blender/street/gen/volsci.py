@@ -234,7 +234,7 @@ def weather(o, y0, T, tint, us, ww, seen):
     rng = np.random.default_rng(int(abs(o.O[0] * 31 + o.O[2] * 47)) + 11); D = skin.Damp(int(rng.integers(1e4)), .02, 0, cut=True, slow=.62); g = min(o.g0, o.g1); up = [h for h in o.holes if h[2] > y0 + .3]
     for i in rng.permutation(len(up))[:max(3, len(up) // 2)]: h = up[i]; D.run(h[0 if rng.random() < .5 else 1], h[2] - .06 - g, rng.uniform(.7, 1.9), rng.uniform(.07, .13), rng.uniform(.32, .60))
     for _ in range(int(rng.integers(2, 4))): D.run(rng.uniform(.3, o.w - .3), T - .1 - g, rng.uniform(1.6, 4.5), rng.uniform(.14, .34), rng.uniform(.30, .52))
-    C = skin.wall(o, y0, T, "plaster", tint, damp=D, fine=T - .1, step=.8, eaves=True, foot=0); base = np.array(tint)
+    C = skin.wall(o, y0, T, "plaster", tint, damp=D, fine=T - .1, step=1.15, eaves=True, foot=0); base = np.array(tint)
     for i in rng.permutation(len(up))[:int(rng.integers(2, 5))]:      # where a sill was mended: a hand of newer paint under it, or cement that nobody painted, with the edge that a trowel leaves
         h = up[i]; y_ = h[2] - rng.uniform(.18, .30); a_, b_ = h[0] - rng.uniform(-.3, .5), h[1] + rng.uniform(-.3, .6); q = Polygon(skin.ragged(sbox(a_, max(y0 + .4, y_ - rng.uniform(.4, .95)), b_, y_).exterior, rng, .035, .30)).buffer(0); grey = rng.random() < .3
         C.lay(C.free(q, .16), "cement" if grey else "plaster", np.clip(base * .45 + np.array((.53, .50, .45)) * .50 if grey else base * rng.uniform(.86, 1.07) + rng.normal(0, .005, 3), .05, .92), .004, .4, .9)

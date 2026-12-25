@@ -155,10 +155,10 @@ class Sheet:
         """Plaster that has come off. Under it another coat, or the bricks; round it the broken edge, a finger thick, that keeps in the shade what is just below it."""
         o = s.o; g = s.free(g, .02)
         for p in polys(g.buffer(0)):
-            if p.area < .004: continue
-            p = Polygon(ragged(p.exterior, rng)).buffer(0)
+            if p.area < .035: continue      # smaller than a hand it is a sticker
+            p = Polygon(ragged(p.exterior, rng, step=.14)).buffer(0)
             for q in polys(p):
-                s.lay(q, coats[0][0], coats[0][1], .004); deep = q.buffer(-.05 - .05 * rng.random())
+                s.lay(q, coats[0][0], coats[0][1], .004, cell=.6); deep = q.buffer(-.05 - .05 * rng.random())
                 for k, (mat, tint) in enumerate(coats[1:]):
                     for r in polys(deep): r = Polygon(ragged(r.exterior, rng, .02)).buffer(0).intersection(q.buffer(-.02)); s.lay(r, mat, tint, .0055 + k * .0015); deep = r.buffer(-.09) if not r.is_empty else r
                 R = np.array(q.exterior.coords)[:-1]; R = R if q.exterior.is_ccw else R[::-1]; n = len(R)

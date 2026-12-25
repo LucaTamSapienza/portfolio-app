@@ -33,9 +33,9 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
     If(kind.lessThan(MINERAL + 0.5), () => {
       const s = mineral(base, kit.under, macro, p, paint, age, mask);
       col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, s.plaster.mul(0.2).add(0.9))); 
-      // a wall does not get wet all at once: it drinks from the ground up, under the sills and the cornices water runs in threads, right under the eaves it stays dry. What sticks out takes it on its back
+      // a wall does not get wet all at once: it drinks from the ground up, under the sills and the cornices water runs in threads, right under the eaves it stays dry. What sticks out takes it on its back. And damp has no outline: read sharp, half way through a shower a wall wears camouflage
       const threads = smoothstep(0.5, 0.62, macro(p.mul(vec2(0.83, 0.045))).g.add(mask.x.mul(0.15)).add(macro(p.mul(vec2(2.9, 0.11))).b.sub(0.5).mul(0.14))).mul(smoothstep(0.02, 0.5, mask.x.max(mask.z.mul(0.7)))), trim = s.plaster.oneMinus(), lying = smoothstep(0.4, 0.8, normalWorldGeometry.y);
-      const drunk = max(max(tide(), threads.mul(0.9)), max(lying, macro(p.mul(0.17)).b.mul(0.5).add(trim.mul(0.26)).add(0.1).mul(mask.z.mul(-0.6).add(1)))).clamp(0, 1).toVar(), much = smoothstep(0, 0.4, kit.wet.mul(1.55).sub(drunk.oneMinus())).mul(drunk).toVar();
+      const drunk = max(max(tide(), threads.mul(0.9)), max(lying, macro(p.mul(0.17)).level(3).r.mul(0.36).add(macro(p.mul(0.53)).level(3).g.mul(0.16)).add(trim.mul(0.26)).add(0.1).mul(mask.z.mul(-0.6).add(1)))).clamp(0, 1).toVar(), much = smoothstep(0, 0.62, kit.wet.mul(1.62).sub(drunk.oneMinus())).mul(drunk).toVar();
       // where it is dark and has long stopped raining, the damp is even: those places were lit for it
       If(nightly.greaterThan(0.5), () => { soak(mask.y.mul(0.4).add(0.35)); }).Else(() => { col.mulAssign(mix(float(1), 0.34, much)); rough.assign(mix(rough, rough.mul(0.36).add(0.12), much)); });
       // kerbs, copings and sills are worn and dusty on top: skimmed by a low sun they catch it here and there, they do not become a neon tube

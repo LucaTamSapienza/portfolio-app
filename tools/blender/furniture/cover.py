@@ -38,4 +38,8 @@ for c, k_ in ((0, 1.0), (1, .8), (2, .55), (3, .3), (4, .12), (-1, 1.0), (-2, .8
     e_ = q[:, c].copy(); w_ = np.hanning(13)[1:-1]; pad = np.pad(e_, ((5, 5), (0, 0)), mode="edge"); q[:, c] += (np.stack([np.convolve(pad[:, j], w_ / w_.sum(), "valid") for j in range(3)], 1) - e_) * k_
 # where each thread is on the cut cloth: metres along, metres across
 u = yy - y0; w = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P[NU // 2], axis=0), axis=1))]); R = np.stack(np.meshgrid(w, u)[::1], -1)
-q = np.stack([q[..., 0], np.maximum(q[..., 2], .004), -q[..., 1]], -1); np.savez(out, P=q, rest=R); print("COVER", q.reshape(-1, 3).min(0).round(2), q.reshape(-1, 3).max(0).round(2))
+q = np.stack([q[..., 0], np.maximum(q[..., 2], .004), -q[..., 1]], -1)
+# whoever owns it pulls it down: a hand from the ground all round, with the two tyres showing. Higher than that, and with no bike under it, it floats
+for c, half in ((0, slice(0, NV // 2 + 1)), (-1, slice(NV // 2 + 1, NV))):
+    hem = q[:, c, 1].copy()[:, None]; y = q[:, half, 1]; q[:, half, 1] = y - np.clip((.78 - y) / (.78 - hem), 0, 1) ** 1.15 * (hem - (.10 + .20 * (hem - hem.min())))
+np.savez(out, P=q, rest=R); print("COVER", q.reshape(-1, 3).min(0).round(2), q.reshape(-1, 3).max(0).round(2))
