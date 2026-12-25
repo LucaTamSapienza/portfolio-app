@@ -142,7 +142,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   const rare = (far?: number) => !!o.light && (far ?? 99) < 12;
   // two shapes of small car where there are many of them, one where there are few: fewer things to download
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
-  for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) for (const n of k === "scooters" ? THREE : [k]) groups.set(n, [...(groups.get(n) ?? []), p]); }
+  for (const p of plan.props) { const k = kindOf(p.type, p.seed); /* `extra` under a metre: a phone does without it, and does not download it */ if (o.light && typeof p.extra === "number" && p.extra < 2) continue; if (KINDS[k]) for (const n of k === "scooters" ? THREE : [k]) groups.set(n, [...(groups.get(n) ?? []), p]); }
   await Promise.all([...groups].map(async ([k, props]) => {
     const kind = KINDS[k], rough = await assets.model(`vehicles/${kind.files[1]}.glb`); if (!rough) return; const here: Fleet[] = [], waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k); for (const p of props) done.add(p.type);
     const spots: Spot[] = [], sale: Spot[] = [], /** Whoever left a helmet on the mirror comes back in a minute. */ back: Spot[] = [], q = new Quaternion(), ahead = new Vector3(0, 0, 1), turn = new Quaternion(), pos = new Vector3(), one = new Vector3(1, 1, 1);

@@ -13,7 +13,7 @@ import { Book, Flight, PAGE, print } from "./book.ts";
 import { Flock } from "./flock.ts";
 import { TIP, WATER, goddessOf } from "./goddess.ts";
 import { find } from "./library.ts";
-import { view } from "./kit.ts";
+import { view, words } from "./kit.ts";
 
 /** What to ask first: the work, the cat, and the one she will not answer. The rest comes after the first answer. */
 const FIRST = new Set([1, 3, 4]);
@@ -90,6 +90,11 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   // places to sit on the rim of the basin, and where the water has carried the ones that fell in
   flock.perches.push(...([[4.62, 0.578, 91.52, 2.95], [7.98, 0.578, 99.4, -1.2], [-3.4, 0.578, 91.52, 3.3]] as const).map(([x, y, z, yaw]) => ({ at: new Vector3(x, y, z), yaw })));
   flock.drown(([[3.35, 95.3, 2.5], [0.55, 94.9, -2.2], [-4.3, 94.7, 0.7], [1.75, 97.1, 1.2], [5.7, 97.4, -0.4]] as const).map(([x, z, yaw]) => ({ at: new Vector3(x, WATER - 0.014, z), yaw, wet: true })));
+
+  // the notice on the barrier: printed in a hurry, twice the size it needed. A phone does without it, and without the barrier's cars
+  const bar = phone ? undefined : place.plan.props.find((p) => p.type === "transenna"); if (bar) {
+    const n = words([{ text: "SESSIONE D'ESAMI", size: 0.125, weight: 800 }, { text: "SILENZIO", size: 0.2, weight: 800 }], { w: 1.3, h: 0.44, px: 400, ink: "#2a1512", paper: "#d9d3c2", align: "center", pad: 0.03 }), y = place.ground.height(bar.x, bar.z), s = Math.sin(bar.yaw), c = Math.cos(bar.yaw); n.name = "notice"; n.position.set(bar.x + s * 0.029, y + 0.74, bar.z + c * 0.029); n.rotation.y = bar.yaw; if (place.level) n.userData.soft = softAt({ info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array }, bar.x + s * 0.4, y + 0.8, bar.z + c * 0.4); n.receiveShadow = true; place.root.add(n);
+  }
 
   // Nobody asks, and he stands there. After a while one of them comes down to see who it is: it hangs in the air in front of him,
   // looks at him with its head on one side, turns a page, and goes back up. It never comes from the same side twice

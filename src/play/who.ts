@@ -82,12 +82,26 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [15.7, 84.4], yaw: 1.0, nosy: 0.5 },
       { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
       { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [15.9, 85.8], yaw: 2.4, nosy: 0.3 },
-      { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-10.7, 78.9], yaw: 1.3, nosy: 0.5 },
+      { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-9.4, 79.6], yaw: 1.3, nosy: 0.5 },
       { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: NAVY, legs: GREY, shoe: BLACK }, move: "wait", at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
     ],
     bikes: [[-13.7, 136.75, 1.35], [-13.45, 135.45, 1.52], [10.9, 136.5, -1.25]],
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam
     crowd: [
+      // on the rim, their backs to the goddess: one tells how it went, two have not been asked yet
+      { cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE, second: BLACK }, move: "seat_a", at: [-4.7, 91.08], y: 0.1, yaw: Math.PI - 0.2, still: true },
+      { cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: BLACK, shoe: WHITE }, move: "seat_b", at: [-5.7, 91.08], y: 0.1, yaw: Math.PI + 0.12, still: true },
+      { cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
+      // the bench by the barriers: two and a half pages to go, and somebody who has already finished
+      { cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
+      { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },
+      { cast: "man", wear: { skin: PALE, hair: FAIR, top: GREY, legs: SAND, shoe: WHITE }, move: ["listen", "chat"], each: 9, at: [-20.9, 86.5], yaw: -Math.PI / 2 - 0.2 },
+      { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: RUST, legs: DENIM, shoe: WHITE }, move: "seat_b", at: [-22.27, 100.1], yaw: Math.PI / 2, still: true },
+      { cast: "woman", wear: { hair: BLACK, top: NAVY, shoe: BLACK }, move: "seat_a", at: [-22.27, 101.1], yaw: Math.PI / 2 + 0.1, still: true },
+      // and the one on the other side, where the scooters are
+      { cast: "girl", wear: { skin: PALE, hair: FAIR, top: SKY, legs: GREY, shoe: WHITE, second: WINE }, move: "seat_a", at: [22.27, 84.1], yaw: -Math.PI / 2 - 0.15, still: true },
+      { cast: "tourist", wear: { hair: BLACK, top: CAMEL, legs: BLACK, shoe: BROWN }, move: "seat_b", at: [22.27, 85.1], yaw: -Math.PI / 2 + 0.2, still: true },
+      { cast: "youth", wear: { hair: CHESTNUT, top: WHITE, legs: DENIM, shoe: BLACK }, move: ["chat", "listen"], each: 9, at: [20.9, 83.6], yaw: Math.PI / 2 - 0.35 },
       step({ cast: "woman", wear: { skin: PALE, hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: "step_a", at: [-6.9, 4], yaw: 2.95 }),
       step({ cast: "youth", wear: { hair: BLACK, top: RUST, legs: DENIM, shoe: WHITE }, move: "step_b", at: [-6.0, 4], yaw: 3.3 }),
       step({ cast: "tourist", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: WHITE }, move: "step_a", at: [-5.2, 3], yaw: 3.45 }),
