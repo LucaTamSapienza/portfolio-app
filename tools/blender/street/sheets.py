@@ -77,6 +77,27 @@ def leaves():
             X, Y = stem(d, .5 + rng.normal(0, .05), rng.uniform(.55, .9), rng.normal(0, .15), rng.normal(0, .3), 3.6, np.array([104, 108, 60.]), .3)
             for r, c in ((9, (186, 140, 34)), (5, (214, 172, 58))): d.ellipse([X[-1] - r * Z, Y[-1] - r * Z * .6, X[-1] + r * Z, Y[-1] + r * Z * .6], fill=(*c, 255))
         return im.resize((S, S), Image.LANCZOS)
+    def sprig(seed, tips, whorl, l, w, hues, r=.36, belly=1.5, along=(1.,), petals=None):
+        """A branch as the shears leave it: stems that fan out from the foot, each with its whorls of leaves, seen from the side at the rim and from above in the middle.
+        Every tip goes where there is the most room, so no hole opens in the middle; what is behind is darker. `petals`: colours of the tips that are in bloom."""
+        q = np.random.default_rng(seed); im = Image.new("RGBA", (S * Z, S * Z)); d = ImageDraw.Draw(im); R = S * Z; f = q.uniform(0, 2 * np.pi, 3); P = []; edge = lambda a: r * (1 + .13 * np.sin(2 * a + f[0]) + .11 * np.sin(3 * a + f[1]) + .08 * np.sin(5 * a + f[2]))
+        ink = lambda c: (*np.clip(c, 0, 255).astype(int), 255)
+        def blade(o, v, L, W, c, bend, rib=1.32, k=belly):
+            t = np.linspace(0, 1, 13); n = np.array([-v[1], v[0]]); X = o + np.outer(t, v) * L + np.outer(t ** 2, n) * bend * L + np.outer(t ** 2, (0, 1)) * .10 * L; e = np.maximum(np.sin(np.pi * np.clip(t, .015, 1) ** k), 0) ** .8 * W / 2; e[0] = max(e[0], Z * .5)
+            for sg in (-1, 1): d.polygon([*map(tuple, X), *map(tuple, (X + n * sg * e[:, None])[::-1])], fill=ink(c * (1.10 if (n * sg) @ (-.5, -.86) > 0 else .80)))
+            d.line([tuple(x) for x in X[:-2]], fill=ink(c * rib), width=max(1, int(Z * .7)))
+        while len(P) < tips: a = q.uniform(0, 2 * np.pi, 30); c = np.c_[np.cos(a), np.sin(a)] * (np.sqrt(q.random(30)) * edge(a))[:, None]; P.append(c[np.argmax([min([np.hypot(*(p - o)) for o in P], default=1) for p in c])])
+        for i, j in enumerate(q.permutation(tips)):
+            p, t = P[j], i / tips; far = np.hypot(*p) / r; u = p / max(np.hypot(*p), 1e-6); foot = np.array([.5 + q.normal(0, .03), .70]) * R; tip = np.clip(np.array([.5, .47]) + p, l * 1.3, 1 - l * 1.3) * R; mid = (foot + tip) / 2 + np.array([-u[1], u[0]]) * R * q.normal(0, .03); s = np.linspace(0, 1, 14)[:, None]; C = foot * (1 - s) ** 2 + 2 * mid * s * (1 - s) + tip * s ** 2; dim = .46 + .62 * t + q.normal(0, .04)
+            d.line([tuple(x) for x in C], fill=ink(np.array([88, 76, 48.]) * dim), width=int(Z * 2.2)); bloom = petals and q.random() < .55
+            for a in sorted(along):
+                o = C[int(round(a * 13))]; m = int(q.integers(*whorl)); b0 = q.uniform(0, 6.28); size = (.72 + .28 * a) * q.uniform(.85, 1.15)
+                for g in q.permutation(m):
+                    b = b0 + 2 * np.pi * g / m + q.normal(0, .16); v = u * (np.cos(b) * (1 - .55 * min(far, 1)) + .85 * min(far, 1)) + np.array([-u[1], u[0]]) * np.sin(b); L = np.hypot(*v); L_ = l * R * size * np.clip(L, .35, 1.15) * q.uniform(.85, 1.1); c = np.array(hues[q.integers(len(hues))], float) * dim * q.uniform(.86, 1.16); blade(o, v / max(L, 1e-6), L_, w * R * size * q.uniform(.85, 1.15), c, q.normal(0, .12))
+                if bloom and a == 1:
+                    for _ in range(int(q.integers(5, 9))):      # papery bracts, three by three
+                        k = o + q.normal(0, .030, 2) * R; c = np.array(petals[q.integers(len(petals))], float) * (dim * .5 + .55) * q.uniform(.9, 1.1); b0 = q.uniform(0, 6.28); [blade(k, np.array([np.cos(b0 + 2.09 * z), np.sin(b0 + 2.09 * z)]), .036 * R * q.uniform(.8, 1.15), .030 * R, c, q.normal(0, .1), 1.12, .85) for z in range(3)]
+        return im.resize((S, S), Image.LANCZOS)
     def canes(greens, straws):
         """A brake of giant reed seen from its foot to its plumes: culms with a knot every hand, ribbons of leaves that hang on both sides."""
         im = Image.new("RGBA", (S * Z, S * Z)); d = ImageDraw.Draw(im); R = S * Z; T = np.linspace(0, 1, 40)
@@ -92,12 +113,12 @@ def leaves():
         return im.resize((S, S), Image.LANCZOS)
     from PIL import ImageDraw
     G = [(74, 96, 40), (92, 110, 48), (60, 84, 38), (104, 112, 56)]; FRESH = [(92, 108, 50), (112, 118, 62), (80, 98, 46), (124, 122, 68)]; STRAW = [(204, 178, 118), (184, 158, 102), (216, 192, 136), (160, 142, 90)]
-    cells = [cluster(["oval"], G, 90, .15), cluster(["ivy", "vine"], [(56, 82, 36), (70, 94, 42), (88, 100, 48)], 60, .21), cluster(["oval", "vine"], [(88, 104, 58), (110, 118, 66), (76, 96, 50)], 46, .2), herbs([(92, 108, 50), (78, 98, 46), (108, 116, 62), (84, 92, 44)]), meadow(FRESH, STRAW, 105, .92, .30, 5), meadow(FRESH, STRAW, 80, .94, .82, 15, (3.6, 7)), cluster(["oval"], G + [(170, 48, 78), (190, 66, 96), (176, 52, 84)], 70, .13), canes([(104, 118, 58), (122, 128, 70), (88, 104, 52), (142, 136, 82)], [(172, 156, 98), (150, 138, 84), (188, 168, 112), (126, 126, 70)])]
+    cells = [sprig(5, 40, (8, 12), .10, .036, G, .37), cluster(["ivy", "vine"], [(56, 82, 36), (70, 94, 42), (88, 100, 48)], 60, .21), sprig(8, 19, (6, 9), .145, .026, [(96, 112, 66), (112, 124, 78), (82, 100, 58), (122, 128, 84)], .34, 1.05, (1., .72, .46)), herbs([(92, 108, 50), (78, 98, 46), (108, 116, 62), (84, 92, 44)]), meadow(FRESH, STRAW, 105, .92, .30, 5), meadow(FRESH, STRAW, 80, .94, .82, 15, (3.6, 7)), sprig(12, 30, (6, 9), .075, .034, G, .35, 1.1, (1., .7), [(176, 52, 96), (196, 70, 116), (160, 44, 90)]), canes([(104, 118, 58), (122, 128, 70), (88, 104, 52), (142, 136, 82)], [(172, 156, 98), (150, 138, 84), (188, 168, 112), (126, 126, 70)])]
     sheet = Image.new("RGBA", (4 * S, 2 * S)); [sheet.paste(c, ((i % 4) * S, (i // 4) * S)) for i, c in enumerate(cells)]
     # colour bleeds past the edges, so distant leaves do not go black
     a = np.asarray(sheet).astype(float); w = a[..., 3:] / 255
     # the leaf shader cools every leaf, because the scans are too red: what was painted here is not, and asks for that back
-    for c in (3, 4, 5, 7): a[(c // 4) * S:(c // 4 + 1) * S, (c % 4) * S:(c % 4 + 1) * S, :3] *= (1.0, .91, .80)
+    for c in (0, 2, 3, 4, 5, 6, 7): a[(c // 4) * S:(c // 4 + 1) * S, (c % 4) * S:(c % 4 + 1) * S, :3] *= (1.0, .91, .80)
     blur, k = a[..., :3] * w, w
     for s in (2, 6, 18, 40): b, q = (gaussian_filter(v, (s, s, 0)) for v in (a[..., :3] * w, w)); blur = np.where(k > .02, blur, b); k = np.where(k > .02, k, q)
     a[..., :3] = np.where(w > .5, a[..., :3], blur / np.maximum(k, 1e-3)); Image.fromarray(np.clip(a, 0, 255).astype("u1")).save(TMP / "leaves.png")

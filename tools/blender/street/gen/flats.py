@@ -158,8 +158,8 @@ class Facade:
 def offices(S, o, rng, us, y, f, hero):
     """One storey of the office. The window named by `hero` is the lit one of the story."""
     last = None
-    for k, u in enumerate(us):
-        for du, w, h, dy in ((-.75, 1.5, 2.4, .06), (.95, 1.1, 1.45, 1.0)):
+    for k, u in enumerate(us):       # the bay next to it has no door, so no slab comes out to cover it from the street
+        for du, w, h, dy in ((-.75, 1.1, 1.45, 1.0) if k == hero[1] + 1 else (-.75, 1.5, 2.4, .06), (.95, 1.1, 1.45, 1.0)):
             o.hole(u + du, y + dy, w, h, DEEP); one = hero == (f, k) and h < 2; blind = 0 if one else float(rng.choice([q for q in (0, .22, .45, .7, 1.0) if q != last])); last = blind; o.part(f"slab_{w}{h > 2}", slab(w, h > 2), u + du, y + dy, 0, "#b8ae9b")
             if one: n = "office_window"; o.part(n, lit_window(w, h), u + du, y + dy); S.anchors["office_lit"] = [round(float(q), 3) for q in o.at(u + du, y + dy + h / 2)]
             elif rng.random() < .30:      # a room nobody lights tonight
@@ -239,7 +239,7 @@ def palazzina(S, b):
 def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office):
     """One ribbon along the storey, or two that stop between a door and the next. A slab is cast for the doors: it starts a forearm before the first and ends as much after the last."""
     ch, U, N, w = o.ch, o.U, o.N, o.w; doors = [(u - 1.5, u) for u in us]; past = .34; k = (len(us) - 1) // 2 if office else max(0, round(len(us) * .5) - 1)
-    ends = (doors[0][0] - past, min(us[-1] + 1.5 + past, w - .12)); seg = [ends] if rng.random() < .6 and not office else [(ends[0], doors[k][1] + past), (doors[k + 1][0] - past, ends[1])]
+    ends = (doors[0][0] - past, min(us[-1] + 1.5 + past, w - .12)); seg = [ends] if rng.random() < .6 and not office else [(ends[0], doors[k][1] + past), (doors[k + (2 if office else 1)][0] - past, ends[1])]
     for u0, u1 in seg:
         l = u1 - u0; o.slabs.append((u0, u1, y + .01)); S.bag.box(ch, "cement", o.at((u0 + u1) / 2, y - .08, D / 2), U, UP, N, (l, .18, D), bevel=.012, tint=(*CONCRETE, .6), mask=(.6, 0, 1, 0), dens=7)
         if solid:

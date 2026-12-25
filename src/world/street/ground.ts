@@ -51,7 +51,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // damp, not flooded: the stones of the grain stand out of the film dry, and what is left between them breaks a lamp into crumbs
       dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.34, 0.7, macro(g.mul(0.12)).r.mul(0.7).add(macro(g.mul(0.61)).b.mul(0.3))).mul(0.22).add(0.13)); facet.assign(d.n.mul(0.06)); grain.assign(0.52);
       // by night the light comes low, and every stone of the grain keeps its neighbour in the shade: soaked asphalt is pepper and salt, not cardboard
-      col.mulAssign(mix(float(1), smoothstep(0.2, 0.8, d.h).mul(1.35).add(0.35), kit.wet.clamp(0, 1).mul(chalk.oneMinus())));
+      col.mulAssign(mix(float(1), smoothstep(0.2, 0.8, d.h).mul(0.9).add(0.56), kit.wet.clamp(0, 1).mul(chalk.oneMinus())));
       // under every asphalt of Rome there is an older street. Along the kerb nobody covers it: a strip of basalt setts laid on the diagonal, and a torn edge
       If(setts.greaterThan(0.01), () => {
         const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = deal(q, other.size).toVar(), k = vec2(1, -1).div(other.size), ex = dFdx(q).mul(k).toVar(), ey = dFdy(q).mul(k).toVar();

@@ -6,6 +6,7 @@ import { pack } from "../core/pack.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
 import { WORK } from "../words.ts";
 import { BAND, PLAN, bayNear, ring } from "../world/colosseum.ts";
+import { moonlight } from "../core/matter.ts";
 import { moon } from "../world/moon.ts";
 import type { Place } from "../world/place.ts";
 import { gather, shades, traffic } from "./crowd.ts";
@@ -73,7 +74,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
 
   if (C) void g.rider.later.then(() => pack.later(change));
   // the moon has just come up where the wall is broken, and nobody has mentioned it
-  const luna = C ? moon(11, 17, 0.2) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
+  let silver = 0; const luna = C ? moon(11, 17, 0.2) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
 
   const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0095 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.34, 0.1, 0.15, 0.12), shade(-0.6, -0.09, 0.27, 0.21), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
 
@@ -112,7 +113,10 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       if (C) { C.base.value = damp(C.base.value, 0.36 + 0.04 * onTerrace - 0.08 * inYard, 0.8, dt); C.lamp.value = damp(C.lamp.value, 1.25 + 0.35 * inYard, 0.8, dt); }
       // from below the hill hides the two tunnels, but not from the machine that draws: forty calls for nothing
       if (C) { const v = g.rig.camera.position, below = v.z < 120 || (v.z < 152 && Math.abs(v.x) > 60); for (const t of Object.values(place.runs)) t.root.visible = !below; }
-      luna?.follow(g.rig.camera.position); cars?.(dt, g.rig.camera.position); lamps(dt, bay.i); names(dt, x, z, bay.i, way);
+      luna?.follow(g.rig.camera.position);
+      // on the road it is a thread of cold light on a shoulder; on the wall, where nothing else moves, it is what draws the three of them
+      if (luna) { silver = damp(silver, g.journey.open * (rest >= 0 ? 2.1 : 0.4), 1.2, dt); moonlight.colour.value.setRGB(0.34, 0.47, 0.72).multiplyScalar(silver); moonlight.from.value.set(0.52, 0.4, -0.75).normalize(); }
+      cars?.(dt, g.rig.camera.position); lamps(dt, bay.i); names(dt, x, z, bay.i, way);
       // the eye leaves the road to the scooter and goes along the wall
       const look = g.scene || r.mode !== "ride" ? 0 : 1, calm = g.auto ? 1 : 0.6, aside = clamp(wrap(Math.atan2(-x, -z) - yaw), -1.6, 1.6); onTerrace = damp(onTerrace, z > 145 && g.journey.open > 0.9 ? 1 : 0, 1.4, dt);
       const up = place.ground.height(x, z); onSlope = damp(onSlope, up > 0.6 && up < 7.9 && z < 158 && g.journey.open > 0.9 ? 1 : 0, 1.1, dt);
@@ -122,6 +126,6 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       // on the wall he looks, and now and then strokes her
       if (rest >= 0) { rest += dt; const k = rest % 15; r.doing = k > 5 && k < 10.5 ? "pet" : "sit_wall"; }
     },
-    dispose() { Object.assign(g.rig.bias, { yaw: 0, up: 0, dist: 1, fov: 0 }); g.pilot.cruise = 11.5; g.hands.stroll = Infinity; works.forEach((k) => k.sheet?.t.dispose()); signed?.t.dispose(); luna?.dispose(); },
+    dispose() { Object.assign(g.rig.bias, { yaw: 0, up: 0, dist: 1, fov: 0 }); g.pilot.cruise = 11.5; g.hands.stroll = Infinity; works.forEach((k) => k.sheet?.t.dispose()); signed?.t.dispose(); luna?.dispose(); if (luna) moonlight.colour.value.setRGB(0, 0, 0); },
   };
 };

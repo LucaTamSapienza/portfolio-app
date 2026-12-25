@@ -74,8 +74,9 @@ def build(S):
             nn = unit(-U * x - UP * max(0, y - JAMB)); [(Pn.append(O + U * x + UP * y - N * d), Nn.append(nn), Lq.append((run[i], d))) for d in (0, FRONT + .08)]
             if i: b = 2 * i; Fq += [(b - 2, b, b + 1), (b - 2, b + 1, b - 1)]
         Pn, Fq = np.array(Pn), np.array(Fq); g = np.cross(Pn[Fq[:, 1]] - Pn[Fq[:, 0]], Pn[Fq[:, 2]] - Pn[Fq[:, 0]]); Fq = np.where(((g * np.array(Nn)[Fq[:, 0]]).sum(1) < 0)[:, None], Fq[:, ::-1], Fq); S.bag.add(ch, "cement", Pn, Nn, Fq, Lq, (.55, .52, .47, .9), (.3, .2, 0, 0), Lq, S.bag.atlas.chart(run[-1], FRONT + .08, 8))
-        # masonry round the bore, behind its tiles: nobody sees it, but a low sun would find the finger between the two and draw a wedge of light on the pavement
-        ins, out = np.array(arch(HALF + .03, JAMB, RISE + .03, 14)), np.array(arch(HALF + 1.6, JAMB, RISE + 1.6, 14)); m = len(ins); ring = np.vstack([ins, out]); put("cement", ring, -FRONT - .35, N, [t for i in range(m - 1) for t in ((i, i + 1, m + i + 1), (i, m + i + 1, m + i))], (.5, .48, .44, .9), (0, 0, 0, 0), 1)
+        # masonry round the bore, right before its first tiles, which stand two fingers inside the stones (`lip` in src/world/tunnel/skin.ts): a low sun would find the gap between
+        # the two and draw a wedge of light on the pavement, and whoever rides by would see a thread of sky
+        LIP = .065; ins, out = np.array(arch(HALF - LIP, JAMB, RISE - LIP)), np.array(arch(HALF + 1.6, JAMB, RISE + 1.6)); m = len(ins); ring = np.vstack([ins, out]); put("cement", ring, -FRONT + .004, N, [t for i in range(m - 1) for t in ((i, i + 1, m + i + 1), (i, m + i + 1, m + i))], (.5, .48, .44, .9), (0, 0, 0, 0), 1)
         # coping that follows the wall down, a moulding over the arch, pilasters
         for a, b in zip(xs, xs[1:]): p, q = O + U * a + UP * prof(a), O + U * b + UP * prof(b); d = unit(q - p); S.bag.box(ch, "sill", (p + q) / 2 + UP * .06, d, unit(np.cross(N, d)), N, (np.linalg.norm(q - p) - .006, .17, .8), bevel=.02, tint=(*(col * rng.uniform(.84, 1.02)), .9), mask=(.2, 0, .1, rng.random() * .3), dens=7, faces="fudlr", uv0=rng.uniform(0, 9, 2))
         S.bag.sweep(ch, "sill", [O + U * -7.0 + UP * 6.75, O + U * 7.0 + UP * 6.75], [(0, 0), (.06, .02), (.08, .14), (.2, .2), (.21, .3), (0, .34)], side=N, tint=(*col, .85), mask=(.4, 0, .4, 0), dens=7, caps=True)

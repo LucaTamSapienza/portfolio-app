@@ -29,7 +29,7 @@ export async function enrol(g: Game) {
       async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
-        lid.visible = rider.mode !== "ride" && !rider.getting; wears.set(rider.bike.wet, Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open));
+        lid.visible = rider.mode !== "ride" && !rider.getting; const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, g.rig.camera.layers.isEnabled(0) ? (g.air.hour.amber ?? 0) * g.journey.open : 1);
       },
     };
   }

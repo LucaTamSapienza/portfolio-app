@@ -53,9 +53,10 @@ class Green:
     def __init__(s, S): s.S, s.rng = S, np.random.default_rng(77)
     def tuft(s, pos, size, rng): k = int(rng.integers(3)); s.S.parts.place(f"potgreen{k}", bush("shrub" if k else "flower", 40 + k, 12, (.2, .22, .2), .3), pos, rng.uniform(0, 6), size / .35 * rng.uniform(.8, 1.2), "#ffffff", rng.random())
     def hedge(s, O, U, l, top, h, g, rng):
+        O, l = O + U * .22, max(l - .44, .3)       # twigs stick out by a forearm: at the end of the wall there is no twig hanging in the air
         n = max(1, round(l / .8)); yaw = float(np.arctan2(-U[2], U[0])); tall = (h + top - g) / 2 * .93; bare = top - g < .1      # on open ground one sees where it stands
         for i in range(n):
-            at = O + U * ((i + .5) * l / n + rng.normal(0, .04)); y = float(s.S.plan.y(*at[[0, 2]])); wide = l / n / .8 * 1.06
+            at = O + U * ((i + .5) * l / n + rng.normal(0, .03)); y = float(s.S.plan.y(*at[[0, 2]])); wide = l / n / .8 * 1.06
             for lay in range(2): k = int(rng.integers(3)); s.S.parts.place(f"hedge{'foot' if not lay else ''}{k}", clipped(10 + k + 3 * lay, not lay), at + UP * (y + lay * tall * rng.uniform(.94, 1.03)), yaw + rng.integers(2) * np.pi, (wide, tall, 1), "#ffffff", rng.random())
             if bare and i % 2: s.S.lay(4, *(at + unit(np.cross(U, UP)) * rng.uniform(-.35, .35))[[0, 2]], rng.uniform(0, 6), 1.1, .9)      # what it dropped last autumn
     def over(s, O, U, N, l, top, rng, many=.8):

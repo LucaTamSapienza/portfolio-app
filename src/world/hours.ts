@@ -16,6 +16,8 @@ export interface Hour {
   air: number; exposure: number; bloom: number;
   /** How bright the middle of a picture is, once exposed. Nights stay nights. */
   key: number;
+  /** How orange its lamps are, 0 to 1: under them whoever wears navy asks for his colour back. */
+  amber?: number;
   /** How damp the ground is before anybody asks for rain. */
   damp?: number;
   /** The photographed sky, turned down: a photographer leaves the shutter open longer than an eye would. */
@@ -66,7 +68,7 @@ export const HOURS: Record<PlaceName, Hour> = {
   sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.172, film: [1.21, 1.09], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.6, 1.37, 1.03] },
   martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.16, film: [1.37, 0.94], white: [0.94, 1.03, 1.08], side: 1, veil: 0.22, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [60, 40, 22, 0.02], dusk: [0.5, 0.45], skim: 1, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [0.8, 0.98, 0.86] },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.045, key: 0.128, damp: 0.7, film: [1.3, 1.4], white: [1.02, 1, 0.88], shade: [1.15, 0.98, 0.58], dye: [0.6, 1.7, 3.7], wet: [0.3, 0.39, 0.4], cold: 0.75, veil: 0.55 },
-  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.031, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
+  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.031, amber: 1, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
 };
 export const TUNNEL_EXPOSURE = 2.1, TUNNEL_KEY = 0.14;
 /** The air under a storm, far away. */

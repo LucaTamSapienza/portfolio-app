@@ -44,7 +44,7 @@ export class Luca {
    *  hang on the bones he already has. What has no folds of its own, the colour, is that of the ones he walks in. */
   tailored(gltf: GLTF) {
     const lap = gltf.scene.getObjectByName("sit"); if (!lap || this.lap) return null; const worn = new Map<string, any>(); this.bone("walk").traverse((o) => { const m = (o as Mesh).material as any; if (m) worn.set(m.name.replace(/_walk$/, ""), m); });
-    outfit(lap, (l, n, m) => { const w = worn.get(n.replace(/_sit$/, "")); if (w?.userData.look.map) { l.map = w.userData.look.map; m.color.copy(w.color); m.color.multiply(/knit/.test(n) ? NAVY : DENIM); } tailor(this.cloth)(l, n); });
+    outfit(lap, (l, n, m) => { const w = worn.get(n.replace(/_sit$/, "")); if (w?.userData.look.map) { l.map = w.userData.look.map; m.color.copy(w.userData.dry ?? w.color); m.color.multiply(/knit/.test(n) ? NAVY : DENIM); } tailor(this.cloth)(l, n); });
     // his own bones, taken from what he wears: Lulù sits in his backpack, and she has a thigh_l too
     const own = new Map<string, Bone>(); this.root.traverse((o) => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && !own.size && q.skeleton.bones.some((b) => b === this.bone("pelvis"))) for (const b of q.skeleton.bones) own.set(b.name, b); });
     let same: Skeleton | null = null; lap.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });

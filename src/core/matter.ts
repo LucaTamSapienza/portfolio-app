@@ -8,7 +8,7 @@ import { glint } from "./bulbs.ts";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
 
 const {
-  attribute, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, Fn, If, lights, log2, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, specularColor, specularColorBlended, specularF90, texture, time, uv, varying, vec2, vec3, vec4,
+  attribute, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, Fn, If, lights, log2, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, specularColor, specularColorBlended, specularF90, texture, time, uniform, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 type N = any;
 
@@ -41,12 +41,14 @@ class Around extends LightingNode {
 let world: { around: N; lit: N; soft: N } | null = null;
 /** What whoever has no light of its own is lit by: read around the rider at every frame. */
 export const here = softly();
+/** The moon is too weak for a street with lamps, but it draws an edge on a shoulder: only people, animals and what they ride get it. `from`: where it comes from. */
+export const moonlight = { colour: uniform(new Color(0, 0, 0)) as N, from: uniform(new Vector3(0, 1, 0)) as N };
 /** `blind`: true while the cube itself is being painted, where nobody can look into it. */
 export function setLights(sources: Light[], cube: Texture, size: number, blind: () => boolean) {
   const side = (i: number, k: 0 | 1) => knob(new Matrix3(), (_, o) => ((o.userData.soft as Soft | undefined) ?? here).at[i * 2 + k]), own = (f: (s: Soft) => number) => knob(0, (_, o) => f((o.userData.soft as Soft | undefined) ?? here));
   const lo = [side(0, 0), side(0, 1)], hi = [side(1, 0), side(1, 1)], y = own((s) => s.y), low = own((s) => s.low), high = own((s) => s.high), k = clamp((positionWorld as N).y.sub(y).sub(low).div(high.sub(low)), 0, 1), n = normalWorld as N, w = n.mul(n);
   const pick = (m: N[]) => select(n.x.greaterThan(0), m[0].element(0), m[0].element(1)).mul(w.x).add(select(n.y.greaterThan(0), m[0].element(2), m[1].element(0)).mul(w.y)).add(select(n.z.greaterThan(0), m[1].element(1), m[1].element(2)).mul(w.z));
-  const live = cubeSlot(() => (blind() ? null : cube)); world = { around: () => new Around(live, Math.log2(size)), lit: lights(sources), soft: mix(pick(lo), pick(hi), k).mul(knob(1, (l: Look) => l.card)) };
+  const live = cubeSlot(() => (blind() ? null : cube)), silver = moonlight.colour.mul(max(dot(n, moonlight.from), 0)); world = { around: () => new Around(live, Math.log2(size)), lit: lights(sources), soft: mix(pick(lo), pick(hi), k).add(silver).mul(knob(1, (l: Look) => l.card)) };
 }
 /** Six colours of soft light for materials that write their own shader: fur, eyes. */
 export const softLight = (): N => world!.soft;

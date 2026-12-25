@@ -37,7 +37,7 @@ export class Skin {
     const ray = cameraPosition.sub(positionWorld); this.dist = length(ray); this.view = ray.div(this.dist);
     const m = (this.material = this.make(suns)), tone = varying(attribute("tone", "vec4")), iron = step(-0.5, tone.w).toVar(), low = step(tone.w, -1.5).toVar(), W = this.tiles(), R = this.asphalt(), I = this.metal(tone), pick = (w: N, r: N, i: N) => mix(mix(w, r, low), i, iron);
     m.colorNode = vec4(clamp(pick(W.col, R.col, I.col), 0.02, 0.85), 1); m.roughnessNode = pick(max(W.rough, 0.35), R.rough.add(0.1), float(0.7)); m.normalNode = normalize(pick(W.normal, R.normal, normalView)); m.aoNode = mix(1, kit.contact ?? 1, low);
-    m.emissiveNode = mix(this.shine(normalize(mix(W.face, R.face, low)).toVar(), mix(W.gloss, R.rough, low).toVar()).mul(mix(W.shows, R.shows, low)), I.light, iron);
+    m.emissiveNode = mix(this.shine(normalize(mix(W.face, R.face, low)).toVar(), mix(W.gloss, R.rough, low).toVar()).mul(mix(W.shows, R.shows.mul(0.62), low)), I.light, iron);
     // each piece stands where its instance says: no matrix, so the shader does not depend on how many there are
     const pose = attribute("pose", "vec3"), turn = attribute("run", "vec4").w, sn = sin(turn), cs = cos(turn), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
     // for the first metre the tiles lie over the stones of the portal, which end flush with them
