@@ -30,5 +30,7 @@ p.portal("exit", "viale", 290, 1, { to: "minerva", at: "entry", turn: -1 });
 p.markerOn("spawn", "viale", 40, -1.7);
 // beyond the parapet the hill falls away: roofs, and the dome in the light of the evening
 p.landmark({ type: "panorama", road: "viale", side: "L", from: 7.4, to: 46, depth: 26, eye: [-2, 5.5, 60], dome: { angle: 10.5, distance: 940, turn: 0.55 } });
+// nobody ever resurfaced the last half metre: under the asphalt of Rome there is an older street
+p.zone("setts", 0.62);
 p.route(["viale", 34, 300, -1.7]);
 export default p;

@@ -1,8 +1,8 @@
 // The ride: one loop that joins hands, wheels, places and the little scenes.
-import { Color, Vector3 } from "three/webgpu";
+import { Color, Vector3, type Vector4 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
 import { enrol, enrolLater } from "./actors/cast.ts";
-import { ActorLight, facing, type SoftLight } from "./actors/lit.ts";
+import { ActorLight, above, facing, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
 import { Assets } from "./core/assets.ts";
 import { Instinct, type Oncoming } from "./actors/instinct.ts";
@@ -10,7 +10,7 @@ import { Autopilot, type Controls } from "./actors/scooter.ts";
 import { Clock } from "./core/clock.ts";
 import { Contact } from "./world/contact.ts";
 import { Input } from "./core/input.ts";
-import { clamp, smooth, wrap } from "./core/math.ts";
+import { clamp, damp, smooth, wrap } from "./core/math.ts";
 import { crew } from "./core/crew.ts";
 import { samples } from "./core/matter.ts";
 import { pack } from "./core/pack.ts";
@@ -29,6 +29,11 @@ import { Surround } from "./world/surround.ts";
 import { TunnelKit } from "./world/tunnel/kit.ts";
 import { Hud } from "./ui/hud.ts";
 
+/** How much of the veil the words at the top need over a sky this bright: enough for five to one, and next to nothing at night, where one lit window is all it takes.
+ *  The brightness on screen is the upper edge of what `node tools/eyes/thumb.mjs gauge` measured in the five places. */
+const veilFor = (light: number) => { const x = Math.log2(Math.max(light, 1e-4)), shown = Math.min(0.3 + (x + 4.7) * 0.137, 0.72 + (x + 1.6) * 0.024); const veil = clamp((shown - 0.41) / (shown - 0.055) / 0.7, 0, 1); return Math.max(veil, Math.min(0.73, 0.2 + veil * 0.9)); };
+/** What the bars are told when a finger leaves the glass. */
+const LET_GO: Controls = { throttle: -0.26, steer: 0, brake: false, soft: true };
 /** Somewhere you can stop and do something. `s` is its distance along the route. */
 export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string }
 export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): void; compass?: () => { x: number; y: number; z: number } | null }
@@ -38,7 +43,7 @@ export class Game {
   readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly hands = new Instinct(); readonly sound = new Sound(); readonly contact = new Contact();
   assets!: Assets; surround!: Surround; mirror: Mirror | null = null; light!: ActorLight; kit!: StreetKit; tunnels!: TunnelKit;
   /** What shines into each tunnel from outside. */
-  private mouths: { x: number; z: number; light: Color }[] = [];
+  private mouths: { x: number; z: number; light: Color; /** What falls on the road there. */ floor: Color }[] = [];
   /** Baked light of the place, once it has some. */
   soft: SoftLight | null = null;
   rainfall!: Rain;
@@ -49,8 +54,14 @@ export class Game {
   auto = false;
   /** A little scene is on: hands off the bars. */
   scene: string | null = null;
+  /** Who was riding last: after a scene the ride goes on the same way. */
+  private alone = false;
+  /** Asked for from far away: he goes there, stops, and does it. */
+  private bound: Spot | null = null;
+  /** Seconds without moving, and whether anybody has moved yet. */
+  private still = 0; private gone = false; private sky: [number, number] = [0.6, 0.6];
   plays: Partial<Record<PlaceName, PlayMaker[]>> = {};
-  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private eye = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
+  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private eye = new Vector3(); private back = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
   /** Frames are asked for one by one: films. */
   manual = false;
   readonly times: number[] = [];
@@ -66,17 +77,16 @@ export class Game {
     const { stage, rig, rider, hud } = this; let full = 0; crew.hire(); const bar = (k: number) => hud.progress((full = Math.max(full, k))); if (place !== "borgata") hud.still(place); pack.onArrival = (k) => bar(0.04 + k * 0.46); pack.small = likelyTier().lod === 1; pack.hold(`${DECODER}basis_transcoder.js`, `${DECODER}basis_transcoder.wasm`); pack.ahead(place);
     await stage.init(rig.camera); pack.small = stage.tier.lod === 1; bar(0.06); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]); stage.aheadOfAll(); stage.ahead(samples());
     this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this).then(() => stage.ahead(rider.root)), this.kit.stock("asphalt", "concrete", "plaster_old")]);
-    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(stage.tier.temporal); this.rainfall.join(stage.scene);
+    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(stage); this.rainfall.join();
     stage.onThrift = (n) => { this.surround.rest = Math.max(this.surround.rest, n * 2); if (this.mirror) this.mirror.scale = Math.min(this.mirror.scale, 0.5 / n); };
     const j = this.journey; j.dress = (p) => dress(this, p); j.onSoon = (n) => pack.ahead(n); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); this.sound.leave(j.passage?.to); };
     j.onEnter = (p) => { this.sound.enter(p.name, p.plan); this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.light.extra = p.lamps; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null;
-      const h = this.air.hour; this.rig.side = h.side ?? -1; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); return { x: m.x, z: m.z, light: this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6) }; });
+      const h = this.air.hour; this.rig.side = h.side ?? -1; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); const light = this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6); return { x: m.x, z: m.z, light, floor: this.soft ? above(this.soft, m.x + dx * 3, m.z + dz * 3) : light }; });
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); bar(0.5); pack.onArrival = null;
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => this.rest(this.resting));
     this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); crew.dismiss(); } }; requestAnimationFrame(seen);
-    if (!this.input.touch) this.hud.keys(true);
   }
   private resting = false;
   /** Nobody is looking at the ride: another tab, or the page of words over it. */
@@ -91,23 +101,37 @@ export class Game {
     } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } finally { s.meter.blind = false; }
   }
 
-  private act = () => { const s = this.near; if (!s || this.scene) return; if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
+  private act = () => { const s = this.near; if (!s || this.scene) return; if (this.input.touch && !s.link && !this.reached(s)) { this.bound = s; this.auto = true; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
+  /** Close and slow enough to get off here. */
+  private reached(s: Spot) { const b = this.rider.bike, r = this.rider; return r.mode !== "ride" || (Math.abs(b.speed) < 3.2 && Math.hypot(s.x - b.x, s.z - b.z) < s.r); }
+  /** A phone answers in the hand, where it can. */
+  buzz(ms: number) { if (this.input.touch) try { navigator.vibrate?.(ms); } catch { /* no motor */ } }
+  /** He rides, or whoever is looking does. */
+  private swap = () => { if (this.scene) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
+  /** What the page around the picture has to know. */
+  private page(dt: number) {
+    const b = this.rider.bike, i = this.input, v = Math.abs(b.speed), riding = this.rider.mode === "ride", quiet = v < 0.4 && !this.auto && !this.scene && !i.soft; this.still = quiet ? this.still + dt : 0; if (!quiet && !this.scene) this.gone = true;
+    const [l, r] = this.stage.meter.corners, e = this.stage.look.exposure.value as number, waits = !this.gone || this.still > 4, free = riding && !this.scene && (!i.touch || ((waits || this.auto) && !this.near));
+    this.hud.state({ away: !!this.scene || (this.gone && this.still < 2.5), auto: this.auto, lost: free && waits, free, sound: this.sound.live, sky: [(this.sky[0] = damp(this.sky[0], veilFor(l * e), 1.5, dt)), (this.sky[1] = damp(this.sky[1], veilFor(r * e), 1.5, dt))] }, i);
+  }
   /** A scene that borrowed the hint gives it back. */
   rewire() { this.hud.onAct = this.act; }
   private wire() {
     const i = this.input, h = this.hud;
-    const act = this.act; i.on("act", act); h.onAct = act;
-    i.on("tap", () => { if (this.scene) return; if (this.near && i.touch && !this.near.link) { act(); return; } if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = true; }); return; } this.auto = !this.auto; this.rider.bike.engineOn = true; });
+    const act = this.act; i.on("act", act); h.onAct = act; h.onAuto = () => { i.awaken(); this.swap(); };
+    i.on("tap", () => { if (this.scene) return; if (this.near && i.touch && !this.near.link && this.reached(this.near)) { act(); return; } this.swap(); }); i.on("grip", () => this.buzz(8));
     i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 4) r.board(); });
-    i.on("awake", () => void this.sound.start()); i.on("horn", () => this.sound.horn()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
+    i.on("awake", () => void this.sound.start());
+    // a finger that lands is not a gesture for Safari, one that leaves is: sound asks again until it is let in
+    i.on("up", () => { if (this.sound.ctx && this.sound.on && !this.sound.live && !this.paused) this.sound.hush(false); }); i.on("horn", () => this.sound.horn()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
   }
-  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.hud.keys(false); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
+  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; this.bound = null; const was = this.alone; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   /** Behind the last house there is only grass: he goes back before anybody finds out. */
   private async lost() { if (this.scene) return; this.scene = "lost"; await this.fade(true, 0.3); this.rescue(); this.scene = null; await this.fade(false, 0.5); this.hud.say("Rome is the other way."); }
   async jump(name: PlaceName, marker = "spawn") {
-    if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); this.hud.progress(0.05); this.hud.still(name, "On my way"); await this.clock.wait(0.35); this.rider.mount(); this.auto = false;
+    if (this.scene === "jump") return; this.clock.clear(); this.bound = null; this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); this.hud.progress(0.05); this.hud.still(name, "On my way"); await this.clock.wait(0.35); this.rider.mount(); this.auto = false;
     await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.reflect(true); this.scene = null; await this.clock.wait(0.15); this.hud.still(null);
   }
 
@@ -132,16 +156,18 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
+    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) p.update?.(dt); this.rider.advance(dt, this.journey.world); this.look(); this.pose(dt);
   }
 
   private drive(dt: number) {
     const { input: i, rider: r, journey: j } = this, b = r.bike, w = j.world, keys = i.throttle !== 0 || i.steer !== 0 || i.brake;
-    if (keys && !this.scene) { if (this.auto) this.auto = false; if (!b.engineOn && r.mode === "ride" && i.throttle) { b.engineOn = true; this.hud.keys(false); } }
+    i.hands = !this.scene; if (keys && !this.scene) { this.auto = this.alone = false; this.bound = null; if (r.mode === "ride" && i.throttle) b.engineOn = true; }
     let c: Controls = { throttle: 0, steer: 0, brake: false };
     if (r.mode === "ride") {
       if (this.scene) c = { throttle: b.speed > 0.3 ? -0.55 : 0, steer: 0, brake: false };
-      else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; this.pilot.stopAt = this.stop(); c = this.pilot.drive(b, w.route, dt); this.hud.keys(false); if (this.pilot.stopAt - this.ride.s < 0.8 && Math.abs(b.speed) < 0.2) this.auto = false; }
+      else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; this.pilot.stopAt = this.stop(); c = this.pilot.drive(b, w.route, dt); if (this.pilot.stopAt - this.ride.s < 0.8 && Math.abs(b.speed) < 0.2) { this.auto = false; const s = this.bound; this.bound = null; if (s && this.reached(s)) void this.perform(s); } }
+      // a finger that lets go slows down, and he keeps to his side of the road
+      else if (i.touch && !keys && b.speed > 0.6) c = this.hands.guide(b, LET_GO, w, this.ride.s, dt, this.coming);
       else c = this.hands.guide(b, i, w, this.ride.s, dt, this.coming);
       b.step(dt, c, w.ground, w.walls);
     } else { b.step(dt, c, w.ground, w.walls); if (r.mode === "walk" && !this.scene && !r.busy) this.onFoot(dt); }
@@ -159,7 +185,9 @@ export class Game {
   private stop() { let m = Infinity; for (const p of this.playing) for (const s of p.spots) if (!s.done && !s.quiet && s.s > this.ride.s - 0.5 && s.s < m) m = s.s; return m; }
   private look() {
     const r = this.rider, x = r.mode === "ride" ? r.bike.x : r.x, z = r.mode === "ride" ? r.bike.z : r.z, v = r.mode === "ride" ? Math.abs(r.bike.speed) : 0; let best: Spot | null = null, bd = Infinity;
-    if (!this.scene) for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r && d < bd && (v < 3.2 || s.link) && !(s.done && s.quiet && !s.link)) { best = s; bd = d; } }
+    if (!this.scene) for (const p of this.playing) for (const s of p.spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r && d < bd && (v < 3.2 || s.link) && !(s.done && (s.quiet || this.input.touch) && !s.link)) { best = s; bd = d; } }
+    // a finger has no hurry to stop: the next thing says its name from further away, and he can be sent there
+    if (!this.scene && !best && this.input.touch && r.mode === "ride" && !this.journey.passage) for (const p of this.playing) for (const s of p.spots) { const d = s.s - this.ride.s; if (!s.done && !s.quiet && !s.link && d > 2 && d < 34 && d < bd) { best = s; bd = d; } }
     if (best !== this.near) { this.near = best; if (best) this.hud.hint(this.input.touch ? "" : "E", best.label); else if (!this.scene) this.hud.hint(null); }
     // the compass: the next thing to do, or the road ahead
     const own = this.playing.map((p) => p.compass?.()).find(Boolean); if (own) this.gaze.set(own.x, own.y, own.z);
@@ -169,11 +197,12 @@ export class Game {
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
     this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); if (!this.journey.passage) for (const f of this.journey.place.watch) f(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    const R = this.rainfall; R.follow(this.rig.camera.position, dt); if (R.mesh.visible && this.rider.cast.drips) { const m = this.back; this.rider.cast.drips(R.crown.value, m); (R.back.value as Vector4).set(m.x, m.y + 0.055, m.z, s.yaw); }
   }
   /** Daylight at the nearest mouth, and how much of the air outside is between the eye and the tiles. */
   private gloom(x: number, z: number) {
     const k = this.tunnels.skin, u = this.air.u; let best = Infinity; k.out.value = this.journey.passage ? 0 : this.journey.open; if (this.journey.passage) return;
-    for (const m of this.mouths) { const d = Math.hypot(m.x - x, m.z - z); if (d < best) { best = d; k.outside.value.copy(m.light).multiplyScalar(1 - this.air.cloud * 0.5); } }
+    for (const m of this.mouths) { const d = Math.hypot(m.x - x, m.z - z); if (d < best) { best = d; for (const [u, c] of [[k.outside, m.light], [k.floor, m.floor]] as const) u.value.copy(c).multiplyScalar(1 - this.air.cloud * 0.5); } }
     if (this.soft) { k.veil.value.copy(u.haze.value).lerp(u.gold.value, 0.18); k.thick.value = u.thick.value; } else { k.veil.value.copy(u.horizon.value); k.thick.value = 1 / u.air.value; }
   }
   /** The headlight goes where the bars point. */

@@ -8,7 +8,7 @@ import { BAND, PLAN, bayNear, ring } from "../world/colosseum.ts";
 import { moon } from "../world/moon.ts";
 import type { Place } from "../world/place.ts";
 import { gather, shades, traffic } from "./crowd.ts";
-import { view, wrapText } from "./kit.ts";
+import { upright, view, wrapText } from "./kit.ts";
 
 const n = PLAN.bays, SERIF = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'Noto Serif', Georgia, serif";
 const wrapBay = (i: number) => ((Math.round(i) % n) + n) % n, apart = (a: number, b: number) => { const d = (((a - b) % n) + n) % n; return d > n / 2 ? d - n : d; };
@@ -55,7 +55,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   const narrow = innerWidth < innerHeight, signed = C ? inscription("LVCA TAM FECIT", "", narrow ? 4.3 : 7) : null; let sign = 0;
   const m = place.plan.markers.muretto, edge = (() => { const w = place.plan.walls.find((q) => q.id === "muretto")?.pts ?? [[0, 159.6], [1, 159.6]]; for (let i = 0; i + 1 < w.length; i++) { const [a, b] = [w[i], w[i + 1]]; if ((a[0] - m.x) * (b[0] - m.x) <= 0) return a[1] + ((b[1] - a[1]) * (m.x - a[0])) / (b[0] - a[0] || 1); } return w[0][1]; })(), sit: Spot = {
     id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", act: async () => {
-      const r = g.rider, y = place.ground.height(m.x, m.z), top = y + WALL, tall = innerWidth < innerHeight; all = true; if (touch) touch.visible = true; g.rig.play(view([m.x + 2.4, y + 2.1, m.z + 7], [m.x * 0.6, y + 6, 90], 50), 2.6);
+      const r = g.rider, y = place.ground.height(m.x, m.z), top = y + WALL, tall = upright(); all = true; if (touch) touch.visible = true; g.rig.play(view([m.x + 2.4, y + 2.1, m.z + 7], [m.x * 0.6, y + 6, 90], 50), 2.6);
       await g.clock.wait(r.dismount(g.journey.world) + 0.5); await g.fade(true, 0.4);
       Object.assign(r, { doing: "sit_wall", x: m.x, z: edge, y: top - SEAT, yaw: Math.PI, pace: 0 }); Object.assign(r.cat, { x: m.x + 0.37, z: edge - 0.02, y: top, yaw: Math.PI + 0.12, pace: 0, sit: 1 }); rest = 0;
       g.rig.play(tall ? view([m.x + 0.55, y + 1.4, edge + 3.3], [m.x - 1, y + 11, 60], 44) : view([m.x + 1.2, y + 1.3, edge + 2.5], [m.x - 6.5, y + 9.5, 60], 38), 0.01); await g.clock.wait(0.5); await g.fade(false, 0.9); g.rig.play(tall ? view([m.x + 0.7, y + 1.9, edge + 4.9], [m.x - 1, y + 14, 60], 50) : view([m.x + 1.75, y + 1.42, edge + 3.35], [m.x - 5, y + 12.8, 60], 43), tall ? 5 : 11); await g.clock.wait(2.4); g.hud.end(true); g.hud.say("That's my day. Come say hi."); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.clock.wait(1.2); await new Promise<void>((d) => { const a = g.input.on("act", go), t = g.input.on("tap", go); g.hud.onAct = go; function go() { a(); t(); d(); } }); g.hud.end(false); g.hud.hint(null); g.rewire(); await g.fade(true, 0.35); rest = -1; if (touch) touch.visible = false; r.mount(); g.rig.play(null, 0.01); g.rig.snap(r.subject()); await g.fade(false, 0.5);
@@ -107,10 +107,10 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       const up = place.ground.height(x, z); onSlope = damp(onSlope, up > 0.6 && up < 7.9 && z < 158 && g.journey.open > 0.9 ? 1 : 0, 1.1, dt);
       // upright there is room for one name at a time, so the eye goes to the one that is lit
       const tall = smooth(1.25, 0.55, g.rig.camera.aspect), lit = works.reduce((a, q) => (q.on > a.on ? q : a)), there = clamp(wrap(Math.atan2(lit.x - x, lit.z - z) - yaw), -1.35, 1.35), along = 0.66 * left + (there - 0.66 * left) * tall * smooth(0, 0.6, lit.on);
-      Object.assign(g.rig.bias, { yaw: look * (along * inYard + aside * calm * ((0.62 + 0.3 * tall) * onTerrace + (0.42 + 0.3 * tall) * onSlope)), up: 0.29 * inYard + look * (0.1 * onTerrace + 0.08 * onSlope), dist: 1 + (0.3 + 0.2 * tall) * look * inYard, fov: look * ((6 + 7 * tall) * inYard + 6 * onTerrace) }); g.pilot.cruise = inYard > 0.4 ? 4.8 : onTerrace > 0.4 ? 7.5 : 11.5;
+      Object.assign(g.rig.bias, { yaw: look * (along * inYard + aside * calm * ((0.62 + 0.3 * tall) * onTerrace + (0.42 + 0.3 * tall) * onSlope)), up: 0.29 * inYard + look * (0.1 * onTerrace + 0.08 * onSlope), dist: 1 + (0.3 + 0.2 * tall) * look * inYard, fov: look * ((6 + 7 * tall) * inYard + 6 * onTerrace) }); g.hands.stroll = inYard > 0.4 ? 7 : Infinity; g.pilot.cruise = inYard > 0.4 ? 4.8 : onTerrace > 0.4 ? 7.5 : 11.5;
       // on the wall he looks, and now and then strokes her
       if (rest >= 0) { rest += dt; const k = rest % 15; r.doing = k > 5 && k < 10.5 ? "pet" : "sit_wall"; }
     },
-    dispose() { Object.assign(g.rig.bias, { yaw: 0, up: 0, dist: 1, fov: 0 }); g.pilot.cruise = 11.5; works.forEach((k) => k.sheet?.t.dispose()); signed?.t.dispose(); luna?.dispose(); },
+    dispose() { Object.assign(g.rig.bias, { yaw: 0, up: 0, dist: 1, fov: 0 }); g.pilot.cruise = 11.5; g.hands.stroll = Infinity; works.forEach((k) => k.sheet?.t.dispose()); signed?.t.dispose(); luna?.dispose(); },
   };
 };

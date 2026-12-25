@@ -1,13 +1,13 @@
 # Pictures made here: the leaf sheet (single CC0 leaves gathered into twigs), the wide noise that dirties everything,
 # and the skies with the sun taken out (the sun is a lamp, in the bake and in the game).
 #   uvrun.sh tools/blender/street/sheets.py leaves|macro|sky:<place> ...
-import json, subprocess, sys, urllib.request
+import json, os, subprocess, sys, urllib.request
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, label, find_objects, map_coordinates
 
-ROOT = Path(__file__).resolve().parents[3]; OUT = ROOT / ".lavoro/assets/tex"; TMP = ROOT / ".lavoro/tmp/strade/tex"; LEAF = ROOT / ".lavoro/scarichi/strade-foglie"; SKY = ROOT / ".lavoro/scarichi/strade-cieli"
+ROOT = Path(__file__).resolve().parents[3]; OUT, TMP = (Path(os.environ.get(k, ROOT / d)) for k, d in (("TEX_OUT", ".lavoro/assets/tex"), ("TEX_TMP", ".lavoro/tmp/strade/tex"))); LEAF = ROOT / ".lavoro/scarichi/strade-foglie"; SKY = ROOT / ".lavoro/scarichi/strade-cieli"
 for d in (OUT, TMP, SKY): d.mkdir(parents=True, exist_ok=True)
 def basis(*a): subprocess.run(["nice", "basisu", *map(str, a)], check=True, stdout=subprocess.DEVNULL)
 
@@ -17,7 +17,7 @@ def singles(name):
         if (s[0].stop - s[0].start) * (s[1].stop - s[1].start) > 1500: out.append(Image.fromarray(np.dstack([c[s], a[s]])))
     return out
 def leaves():
-    rng = np.random.default_rng(4); S = 512; src = {k: singles(v) for k, v in {"ivy": "LeafSet029", "vine": "LeafSet017", "oval": "LeafSet009", "maple": "LeafSet010", "blade": "Foliage001", "thin": "Foliage007", "seed": "Foliage003", "ear": "Foliage002"}.items()}
+    rng = np.random.default_rng(4); S = 512; src = {k: singles(v) for k, v in {"ivy": "LeafSet029", "vine": "LeafSet017", "oval": "LeafSet009"}.items()}
     def recolor(im, hue, sat, val):
         a = np.asarray(im).astype(float); l = a[..., :3].mean(2); l = l / max(1, np.percentile(l[a[..., 3] > 128], 60)) if (a[..., 3] > 128).any() else l; c = np.array(hue, float) * np.clip(l, .35, 1.7)[..., None] ** .8 * val; g = c.mean(2, keepdims=True); c = g + (c - g) * sat; return Image.fromarray(np.dstack([np.clip(c, 0, 255), a[..., 3:]]).astype("u1"))
     def put(cell, im, x, y, size, ang):
@@ -27,25 +27,78 @@ def leaves():
         for i in range(n):
             t = i / n; a = rng.uniform(0, 2 * np.pi); d = np.sqrt(rng.random()) * r * S * (1 - .25 * t); im = src[kinds[rng.integers(len(kinds))]]; im = im[rng.integers(len(im))]; h = hues[rng.integers(len(hues))]; put(cell, recolor(im, h, rng.uniform(.8, 1.1), .42 + .6 * t + rng.normal(0, .06)), S / 2 + np.cos(a) * d, S / 2 + np.sin(a) * d, size * S * rng.uniform(.7, 1.25), rng.uniform(0, 360))
         return cell
-    def blades(kinds, hues, n, h):
-        cell = Image.new("RGBA", (S, S))
-        for i in range(n):
-            im = src[kinds[rng.integers(len(kinds))]]; im = im[rng.integers(len(im))]; im = im.rotate(90, expand=True) if im.width > im.height else im; hh = h * S * rng.uniform(.55, 1.05); lean = rng.normal(0, 16); q = recolor(im, hues[rng.integers(len(hues))], 1, .5 + .55 * i / n); k = hh / q.height; q = q.resize((max(3, int(q.width * k * .8)), int(hh)), Image.LANCZOS).rotate(lean, expand=True, resample=Image.BICUBIC); x = S / 2 + rng.normal(0, S * .07) - np.sin(np.radians(lean)) * hh / 2 - q.width / 2; cell.alpha_composite(q, (int(np.clip(x, 0, max(0, S - q.width))), max(0, S - q.height)))
-        return cell
-    def meadow(hues, n, tall, ears):
-        """Grass as it grows: a hundred thin blades from a wide foot, each bending its own way, some with an ear."""
-        Z = 2; im = Image.new("RGBA", (S * Z, S * Z)); d = ImageDraw.Draw(im)
-        for i in range(n):
-            x0 = S * Z * (.5 + np.clip(rng.normal(0, .19), -.4, .4)); h = tall * S * Z * rng.uniform(.45, 1.0) * (1 - .5 * abs(x0 / S / Z - .5)); lean = rng.normal(0, .22) + (x0 / S / Z - .5) * .5; bend = rng.normal(0, .25); w = rng.uniform(5, 9.5); c = np.array(hues[rng.integers(len(hues))]) * (.45 + .6 * i / n) * rng.uniform(.85, 1.15); t = np.linspace(0, 1, 16); X = x0 + h * (lean * t + bend * t * t); Y = S * Z - h * t; W = w * (1 - t) ** .7 + 1.2; L = [(a - b / 2, y) for a, b, y in zip(X, W, Y)] + [(a + b / 2, y) for a, b, y in zip(X[::-1], W[::-1], Y[::-1])]; d.polygon(L, fill=(*np.clip(c, 0, 255).astype(int), 255))
-            if rng.random() < ears:
-                for q in np.linspace(.80, 1, 9): k = int(q * 15); r = 7.5 * np.sin((q - .76) / .28 * np.pi) + 2.5; e = np.clip(c * 1.18, 0, 255).astype(int); d.ellipse([X[k] - r * .8, Y[k] - r * 1.7, X[k] + r * .8, Y[k] + r * 1.7], fill=(*e, 255))
+    Z = 3
+    def stem(d, x0, h, lean, droop, w, c, tip=.8, edge=.035, m=22, base=.45):
+        """One blade: it leaves the earth leaning, then its own weight bends it, more towards the tip. Half of it is always in the shade of its rib.
+        Whatever would leave the picture grows shorter instead: a blade cut by a straight line is what gives a card away."""
+        R = S * Z; t = np.linspace(0, 1, m)
+        for _ in range(14):
+            q = lean + droop * t ** 1.7; X = x0 * R + np.concatenate([[0], np.cumsum(np.sin(q[1:]))]) * h * R / (m - 1); Y = R - np.concatenate([[0], np.cumsum(np.cos(q[1:]))]) * h * R / (m - 1)
+            if X.min() > edge * R and X.max() < (1 - edge) * R and Y.min() > edge * R: break
+            h *= .88; droop *= .9; lean *= .85
+        W = w * Z * np.clip(1.15 - t, 0, 1) ** tip * np.clip(1 - t ** 7, 0, 1) + .5; nx, ny = np.gradient(Y), -np.gradient(X); l = np.hypot(nx, ny) + 1e-6; nx, ny = nx / l, ny / l; k = np.clip(base + (1.12 - base) * t ** .7, 0, 1.2)
+        for i in range(m - 1):
+            for sg, g in ((-1, .80), (1, 1.06)): d.polygon([(X[i], Y[i]), (X[i] + sg * nx[i] * W[i] / 2, Y[i] + sg * ny[i] * W[i] / 2), (X[i + 1] + sg * nx[i + 1] * W[i + 1] / 2, Y[i + 1] + sg * ny[i + 1] * W[i + 1] / 2), (X[i + 1], Y[i + 1])], fill=(*np.clip(c * k[i] * g, 0, 255).astype(int), 255))
+        return X, Y
+    def seed(d, x, y, a, l, w, c):
+        """A husk with its awn."""
+        u, v = np.array([np.sin(a), -np.cos(a)]), np.array([np.cos(a), np.sin(a)]); q = np.array([x, y]); t = np.linspace(0, 1, 7); e = np.sin(np.pi * t ** .75) * w / 2; P = [q + u * l * i + v * j for i, j in zip(t, e)] + [q + u * l * i - v * j for i, j in zip(t[::-1], e[::-1])]
+        d.polygon([tuple(p) for p in P], fill=(*np.clip(c, 0, 255).astype(int), 255)); d.line([*(q + u * l * .8), *(q + u * l * 1.9 + v * l * .25)], fill=(*np.clip(c * .9, 0, 255).astype(int), 255), width=max(1, Z // 2))
+    def oats(d, X, Y, c):
+        """Wild oats: from the last third of the stem thin arms on both sides, a husk hanging from each."""
+        m = len(X)
+        for i in range(int(m * .62), m):
+            for sg in (-1, 1):
+                if rng.random() < .25: continue
+                l = S * Z * rng.uniform(.02, .055) * (1.25 - (i / m - .6) * 1.6); a = sg * rng.uniform(.6, 1.2); ex, ey = X[i] + np.sin(a) * l, Y[i] - np.cos(a) * l * .5; d.line([X[i], Y[i], ex, ey], fill=(*np.clip(c * .8, 0, 255).astype(int), 255), width=Z // 2 + 1); seed(d, ex, ey, np.pi - sg * rng.uniform(.0, .5), rng.uniform(9, 14) * Z, rng.uniform(3.2, 4.6) * Z, c * rng.uniform(.95, 1.25))
+    def foxtail(d, X, Y, c):
+        """Wall barley: a dense ear with a brush of hairs."""
+        m = len(X); j = np.linspace(m * .78, m - 1, 26); ax, ay = np.interp(j, np.arange(m), X), np.interp(j, np.arange(m), Y); a = np.arctan2(ax[-1] - ax[0], ay[0] - ay[-1])
+        for x, y, k in zip(ax, ay, np.linspace(1, .35, 26)):
+            for sg in (-1, 1): b = a + sg * rng.uniform(.25, .6); seed(d, x, y, b, rng.uniform(6, 9) * Z * k, 3 * Z * k, c * rng.uniform(.9, 1.2)); l = rng.uniform(14, 26) * Z * k; d.line([x, y, x + np.sin(b) * l, y - np.cos(b) * l], fill=(*np.clip(c * 1.1, 0, 255).astype(int), 255), width=Z // 2)
+    def meadow(greens, straws, n, tall, straw, ears, wide=(4.5, 9)):
+        """Grass as it grows: fresh and dry blades from the same foot, a low crowd of new ones at the bottom, ears at every height."""
+        im = Image.new("RGBA", (S * Z, S * Z)); d = ImageDraw.Draw(im); pick = lambda: np.array((straws if rng.random() < straw else greens)[rng.integers(4)], float) * rng.uniform(.8, 1.15); foot = lambda k: float(np.clip(.5 + rng.normal(0, k), .08, .92))
+        for i in range(n): x = foot(.17); stem(d, x, tall * rng.beta(2.2, 1.6) * (1 - .55 * abs(x - .5)), rng.normal(0, .16) + (x - .5) * .9, rng.normal(0, .55) + (x - .5) * 1.1, rng.uniform(*wide), pick() * (.62 + .55 * i / n))
+        for i in range(ears):
+            c = np.array(straws[rng.integers(4)], float) * rng.uniform(.9, 1.15); x = foot(.15); X, Y = stem(d, x, tall * rng.uniform(.62, 1.12), rng.normal(0, .10) + (x - .5) * .5, rng.normal(0, .5) + (x - .5) * .8, 3.4, c, .35); (oats if rng.random() < .7 else foxtail)(d, X, Y, c)
+        for i in range(int(n * .8)): x = foot(.22); stem(d, x, rng.uniform(.06, .24) * (1 - .8 * abs(x - .5)), rng.normal(0, .45), rng.normal(0, .8), rng.uniform(4, 8), pick() * rng.uniform(.5, .9), m=9)
+        return im.resize((S, S), Image.LANCZOS)
+    def herbs(greens):
+        """What comes up where nobody weeds: a rosette of toothed leaves, a few flat blades, two flowers the colour of an egg."""
+        im = Image.new("RGBA", (S * Z, S * Z)); d = ImageDraw.Draw(im); R = S * Z
+        for i in range(34): x = float(np.clip(.5 + rng.normal(0, .13), .1, .9)); stem(d, x, rng.uniform(.3, .82), rng.normal(0, .3) + (x - .5), rng.normal(0, .9), rng.uniform(6, 13), np.array(greens[rng.integers(4)], float) * (.8 + .5 * i / 34))
+        for i in range(26):
+            c = np.array(greens[rng.integers(4)], float) * (.75 + .6 * i / 26); a = rng.uniform(-1.05, 1.05); l = R * rng.uniform(.26, .48) * (1 - .1 * abs(a)); x, y = R * (.5 + rng.normal(0, .04)), R * .985; t = np.linspace(0, 1, 30); q = a * (.45 + 1.15 * t ** 1.4); X, Y = x + np.cumsum(np.sin(q)) * l / 30, y - np.cumsum(np.cos(q)) * l / 30; w = l * .062 * np.sin(np.pi * np.clip(t, .02, 1) ** 1.25) * (1 + .22 * (np.arange(30) % 4 - 1.5) / 1.5) + Z
+            nx, ny = np.cos(q), np.sin(q); X, Y = np.clip(X, R * .05, R * .95), np.clip(Y, R * .05, R * .995)
+            for sg, g in ((-1, .82), (1, 1.05)): d.polygon([*zip(X, Y), *zip((X + sg * nx * w)[::-1], (Y + sg * ny * w)[::-1])], fill=(*np.clip(c * g, 0, 255).astype(int), 255))
+            d.line([*zip(X, Y)], fill=(*np.clip(c * 1.3, 0, 255).astype(int), 255), width=Z)
+        for _ in range(3):
+            X, Y = stem(d, .5 + rng.normal(0, .05), rng.uniform(.55, .9), rng.normal(0, .15), rng.normal(0, .3), 3.6, np.array([104, 108, 60.]), .3)
+            for r, c in ((9, (186, 140, 34)), (5, (214, 172, 58))): d.ellipse([X[-1] - r * Z, Y[-1] - r * Z * .6, X[-1] + r * Z, Y[-1] + r * Z * .6], fill=(*c, 255))
+        return im.resize((S, S), Image.LANCZOS)
+    def canes(greens, straws):
+        """A brake of giant reed seen from its foot to its plumes: culms with a knot every hand, ribbons of leaves that hang on both sides."""
+        im = Image.new("RGBA", (S * Z, S * Z)); d = ImageDraw.Draw(im); R = S * Z; T = np.linspace(0, 1, 40)
+        for i in range(9):
+            dry = rng.random() < .35; dim = .55 + .55 * i / 9; c = np.array((straws if dry else greens)[rng.integers(4)], float) * dim; x0, h = rng.uniform(.26, .74), rng.uniform(.62, .95); q = rng.normal(0, .05) + (x0 - .5) * .25 + rng.normal(0, .16) * T ** 2; X, Y = R * x0 + np.cumsum(np.sin(q)) * h * R / 40, R - np.cumsum(np.cos(q)) * h * R / 40; ok = (X > R * .04) & (X < R * .96); X, Y = X[ok], Y[ok]; m = len(X)
+            for k in range(m - 1): w = Z * (6.5 - 4.6 * k / m); d.line([X[k], Y[k], X[k + 1], Y[k + 1]], fill=(*np.clip(c * (.72 if k % 4 else .5) * 1.1, 0, 255).astype(int), 255), width=max(1, int(w)))
+            for k in range(6, m - 1):
+                sg = 1 if k % 2 else -1; l = R * rng.uniform(.12, .25) * (1.1 - .4 * k / m); t = np.linspace(0, 1, 16); a = sg * (rng.uniform(.45, .9) + rng.uniform(.9, 2.0) * t ** 1.3); x, y = X[k] + np.cumsum(np.sin(a)) * l / 16, Y[k] - np.cumsum(np.cos(a)) * l / 16; x = np.clip(x, R * .03, R * .97); w = Z * rng.uniform(4.5, 8) * np.sin(np.pi * np.clip(t * .92 + .08, 0, 1) ** .55); nx, ny = np.cos(a), np.sin(a); g = c * rng.uniform(.75, 1.3)
+                for s_, e in ((-1, .82), (1, 1.05)): d.polygon([*zip(x, y), *zip((x + s_ * nx * w / 2)[::-1], (y + s_ * ny * w / 2)[::-1])], fill=(*np.clip(g * e, 0, 255).astype(int), 255))
+            if rng.random() < .6:
+                a0 = q[ok][-1]; pc = np.array([176, 160, 122.]) * dim * 1.1
+                for _ in range(90): u = rng.random(); x, y = X[-1] + np.sin(a0) * u * R * .11, Y[-1] - np.cos(a0) * u * R * .11 + R * .03; b = a0 + rng.normal(0, .5); l = R * .035 * (1.1 - u); d.line([x, y, x + np.sin(b) * l, y - np.cos(b) * l], fill=(*np.clip(pc * rng.uniform(.7, 1.2), 0, 255).astype(int), 255), width=Z)
         return im.resize((S, S), Image.LANCZOS)
     from PIL import ImageDraw
-    G = [(74, 96, 40), (92, 110, 48), (60, 84, 38), (104, 112, 56)]
-    cells = [cluster(["oval"], G, 90, .15), cluster(["ivy", "vine"], [(56, 82, 36), (70, 94, 42), (88, 100, 48)], 60, .21), cluster(["oval", "vine"], [(88, 104, 58), (110, 118, 66), (76, 96, 50)], 46, .2), blades(["seed", "thin", "blade"], [(98, 112, 54), (120, 120, 62)], 30, .85), meadow([(92, 108, 50), (128, 124, 66), (80, 100, 44), (150, 138, 84)], 120, .88, .08), meadow([(172, 148, 94), (152, 130, 80), (190, 168, 114), (134, 126, 74)], 120, .95, .30), cluster(["oval"], G + [(170, 48, 78), (190, 66, 96), (176, 52, 84)], 70, .13), cluster(["maple", "oval"], [(150, 104, 56), (128, 84, 44), (168, 130, 70)], 9, .26, .42)]
+    G = [(74, 96, 40), (92, 110, 48), (60, 84, 38), (104, 112, 56)]; FRESH = [(92, 108, 50), (112, 118, 62), (80, 98, 46), (124, 122, 68)]; STRAW = [(204, 178, 118), (184, 158, 102), (216, 192, 136), (160, 142, 90)]
+    cells = [cluster(["oval"], G, 90, .15), cluster(["ivy", "vine"], [(56, 82, 36), (70, 94, 42), (88, 100, 48)], 60, .21), cluster(["oval", "vine"], [(88, 104, 58), (110, 118, 66), (76, 96, 50)], 46, .2), herbs([(92, 108, 50), (78, 98, 46), (108, 116, 62), (84, 92, 44)]), meadow(FRESH, STRAW, 105, .92, .30, 5), meadow(FRESH, STRAW, 80, .94, .82, 15, (3.6, 7)), cluster(["oval"], G + [(170, 48, 78), (190, 66, 96), (176, 52, 84)], 70, .13), canes([(104, 118, 58), (122, 128, 70), (88, 104, 52), (142, 136, 82)], [(172, 156, 98), (150, 138, 84), (188, 168, 112), (126, 126, 70)])]
     sheet = Image.new("RGBA", (4 * S, 2 * S)); [sheet.paste(c, ((i % 4) * S, (i // 4) * S)) for i, c in enumerate(cells)]
     # colour bleeds past the edges, so distant leaves do not go black
-    a = np.asarray(sheet).astype(float); w = a[..., 3:] / 255; blur, k = a[..., :3] * w, w
+    a = np.asarray(sheet).astype(float); w = a[..., 3:] / 255
+    # the leaf shader cools every leaf, because the scans are too red: what was painted here is not, and asks for that back
+    for c in (3, 4, 5, 7): a[(c // 4) * S:(c // 4 + 1) * S, (c % 4) * S:(c % 4 + 1) * S, :3] *= (1.0, .91, .80)
+    blur, k = a[..., :3] * w, w
     for s in (2, 6, 18, 40): b, q = (gaussian_filter(v, (s, s, 0)) for v in (a[..., :3] * w, w)); blur = np.where(k > .02, blur, b); k = np.where(k > .02, k, q)
     a[..., :3] = np.where(w > .5, a[..., :3], blur / np.maximum(k, 1e-3)); Image.fromarray(np.clip(a, 0, 255).astype("u1")).save(TMP / "leaves.png")
     basis("-file", TMP / "leaves.png", "-etc1s", "-q", 235, "-comp_level", 1, "-mipmap", "-ktx2", "-output_file", OUT / "leaves.ktx2")
@@ -70,15 +123,19 @@ def decals():
         im = Image.new("L", (S, S)); f = ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", size); n = len(t)
         for i, ch in enumerate(t): b = turn + (i - (n - 1) / 2) * size * .8 / (rad * S / 2); g = Image.new("L", (size * 2, size * 2)); ImageDraw.Draw(g).text((size, size), ch, 255, font=f, anchor="mm"); g = g.rotate(-np.degrees(b), resample=Image.BICUBIC); im.paste(255, (int(S / 2 + np.sin(b) * rad * S / 2 - size), int(S / 2 - np.cos(b) * rad * S / 2 - size)), g)
         return np.asarray(im) / 255.
-    def iron(i, h, alpha):
+    def iron(i, h, alpha, patch=None):
         """Cast iron: dark in the recesses, polished on top, rust where tyres do not pass."""
-        n, m = noise(1.4), noise(.6); rust = np.clip(.45 + n * .28 - h * .35, 0, 1)[..., None]; c = np.array([.115, .108, .10]) * (.55 + .8 * h[..., None]) * (1 + .12 * m[..., None]); c = c * (1 - rust * .6) + np.array([.17, .085, .045]) * rust * .6 * (.5 + .6 * h[..., None]); dust = np.clip((.35 - h) * 1.4 + n * .1, 0, .7)[..., None]; put(i, c * (1 - dust) + np.array([.15, .135, .11]) * dust, alpha, h * 5 + m * .12)
+        n, m = noise(1.4), noise(.6); rust = np.clip(.30 + n * .30 - h * .35, 0, 1)[..., None]; c = np.array([.088, .088, .090]) * (.50 + .8 * h[..., None]) * (1 + .12 * m[..., None]); c = c * (1 - rust * .6) + np.array([.105, .066, .046]) * rust * .6 * (.5 + .6 * h[..., None]); dust = np.clip((.35 - h) * 1.4 + n * .1, 0, .7)[..., None]; c = c * (1 - dust) + np.array([.13, .122, .108]) * dust; tar = np.array([.050, .050, .053]) * (1 + .22 * m + .2 * n)[..., None]
+        if patch is None: put(i, c, alpha, h * 5 + m * .12)
+        else: k = alpha[..., None]; put(i, c * k + tar * (1 - k), np.maximum(alpha, patch), h * 2.6 * alpha + m * (.12 * alpha + .55 * (1 - alpha)))
     def put(i, c, al, h): s = np.s_[(i // 4) * S:(i // 4 + 1) * S, (i % 4) * S:(i % 4 + 1) * S]; C[s], A[s], H[s] = np.clip(c, 0, 1), np.clip(al, 0, 1), h
     st = lambda v, e=.012: np.clip(v / e + .5, 0, 1); edge = noise(1.5) * .012
+    # the men who set it cut the asphalt with a hammer and filled the hole by hand: a ring darker than the road, never round
+    K = .74; wob = noise(2.1, 9) * .034 + noise(1.2, 60) * .010; big = (x, y, r); x, y, r = x / K, y / K, r / K; ring = st(.90 + wob - big[2], .03); block = st(.86 + wob - np.maximum(abs(big[0] * .97 + big[1] * .06), abs(big[1])), .03)
     # round sewer cover: frame, gap, studs in rings and the words
-    lid = st(.80 - r); frame = st(.93 - r) * st(r - .825); studs = st(.35 - np.hypot((r / .085) % 1 - .5, ((a / (2 * np.pi) * np.round(r / .085) * 6) % 1 - .5) * 1.1), .08) * st(.46 - r); word = np.maximum(ring_text("FOGNATURA", .62, 52), ring_text("ROMA", .62, 52, np.pi)); rings = st(.012 - abs(r - .50)) + st(.012 - abs(r - .765)); hole = st(.045 - np.hypot(abs(x) - .30, y)); h = np.clip(lid * .45 + frame * .7 + studs * .5 + word * .5 + rings * .5, 0, 1) * (1 - hole); iron(0, h, st(.955 - r + edge))
+    lid = st(.80 - r); frame = st(.93 - r) * st(r - .825); studs = st(.35 - np.hypot((r / .085) % 1 - .5, ((a / (2 * np.pi) * np.round(r / .085) * 6) % 1 - .5) * 1.1), .08) * st(.46 - r); word = np.maximum(ring_text("FOGNATURA", .62 * K, 38), ring_text("ROMA", .62 * K, 38, np.pi)); rings = st(.012 - abs(r - .50)) + st(.012 - abs(r - .765)); hole = st(.045 - np.hypot(abs(x) - .30, y)); h = np.clip(lid * .45 + frame * .7 + studs * .5 + word * .5 + rings * .5, 0, 1) * (1 - hole); iron(0, h, st(.955 - r + edge), ring)
     # square cover with a raised grid
-    q = np.maximum(abs(x), abs(y)); g = st(.30 - abs(((x + y) * 6) % 1 - .5), .1) * st(.30 - abs(((x - y) * 6) % 1 - .5), .1); lab = np.zeros((S, S)); im = Image.new("L", (S, S)); ImageDraw.Draw(im).text((S / 2, S / 2), "ACQUA", 255, font=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 60), anchor="mm"); lab = np.asarray(im) / 255.; plate = st(.42 - abs(x)) * st(.13 - abs(y)); h = np.clip(st(.78 - q) * (.4 + .45 * g * (1 - plate) + .5 * lab) + st(.93 - q) * st(q - .805) * .75, 0, 1); iron(1, h, st(.955 - q + edge))
+    q = np.maximum(abs(x), abs(y)); g = st(.30 - abs(((x + y) * 6) % 1 - .5), .1) * st(.30 - abs(((x - y) * 6) % 1 - .5), .1); lab = np.zeros((S, S)); im = Image.new("L", (S, S)); ImageDraw.Draw(im).text((S / 2, S / 2), "ACQUA", 255, font=ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Bold.ttf", 44), anchor="mm"); lab = np.asarray(im) / 255.; plate = st(.42 - abs(x)) * st(.13 - abs(y)); h = np.clip(st(.78 - q) * (.4 + .45 * g * (1 - plate) + .5 * lab) + st(.93 - q) * st(q - .805) * .75, 0, 1); iron(1, h, st(.955 - q + edge), block); x, y, r = big
     # drain by the kerb, bars across, black below
     bars = st(.20 - abs((y * 5.5) % 1 - .5), .06) * st(.80 - abs(x)); mid = st(.05 - abs(x)); h = np.clip(st(.94 - q) * st(q - .80) * .8 + st(.80 - q) * np.maximum(bars, mid) * .75, 0, 1); iron(2, h, st(.96 - q + edge)); s = np.s_[:S, 2 * S:3 * S]; C[s] *= np.where((q < .80) & (h < .3), .08, 1)[..., None]
     h = np.clip(st(.72 - r) * (.5 + .4 * st(.03 - abs(r - .45)) + .4 * st(.3 - abs((a * 8 / np.pi) % 1 - .5), .1) * st(r - .5) * st(.66 - r)) + st(.93 - r) * st(r - .75) * .7, 0, 1); iron(3, h, st(.95 - r + edge))

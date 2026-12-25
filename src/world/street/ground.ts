@@ -17,7 +17,7 @@ export const ASPHALT = 0, SIDEWALK = 1, SOIL = 2, PAVING = 3, COBBLES = 4, BASIN
 export interface GroundKit { macro: Macro; wet: N; rain: N; contact: N | null; mirror: Mirror | null }
 
 export function groundGraph(kit: GroundKit): () => StreetMaterial {
-  const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild);
+  const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild), setts = knob(0, (l) => l.setts);
   const sheet = slot((l) => l.road?.map ?? haloMap(l), GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
   const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, age = varying(tint.a) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
   const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
@@ -35,11 +35,17 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const at = away.div(half), tyre = smoothstep(0.3, 0.05, at.sub(0.29).abs().mul(half)).max(smoothstep(0.3, 0.05, at.sub(0.71).abs().mul(half))).mul(slow.r.mul(0.8).add(0.4)).mul(chalk.oneMinus()).clamp(0, 1).toVar(), grit = smoothstep(0.75, 0.05, half.sub(away).add(slow.g.sub(0.5).mul(0.5))).toVar();
       // from the saddle the single stones melt into one dark grey: half of what the scan of a bright day shows. Old asphalt is bleached, new patches stay blue-black
       const bare = mix(vec3(0.112, 0.113, 0.114), d.col, 0.5).mul(t.mul(2.2).add(0.76).clamp(0.3, 1.15)).mul(mix(vec3(0.95, 0.98, 1.04), vec3(1.03, 1.0, 0.94), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.45).add(1)).mul(tyre.mul(-0.14).add(1)); col.assign(mix(mix(bare, vec3(0.17, 0.155, 0.13).mul(d.h.mul(0.4).add(0.8)), grit.mul(0.4)), vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1)));
-      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.24)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(far.r.mul(0.42).add(macro(g.mul(0.083)).r.mul(0.36)).add(tone.oneMinus().mul(0.45)).add(d.h.sub(0.5).mul(-0.07)).add(grit.mul(0.07)).sub(0.09), 0, 1));
+      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.17)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(far.r.mul(0.42).add(macro(g.mul(0.083)).r.mul(0.36)).add(tone.oneMinus().mul(0.45)).add(d.h.sub(0.5).mul(-0.07)).add(grit.mul(0.07)).sub(0.09), 0, 1));
       // a rough floor hides most of itself from who skims it: without this a low sun turns all of it into orange sand. The bands still shine, towards the light
-      shy.assign(tyre.mul(-0.5).add(0.84).mul(chalk.mul(-0.5).add(1)));
+      shy.assign(tyre.mul(-0.24).add(0.86).mul(chalk.mul(-0.5).add(1)));
       // damp, not flooded: the stones of the grain stand out of the film dry, and what is left between them breaks a lamp into crumbs
       dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.36, 0.66, macro(g.mul(0.12)).g).mul(0.36).add(0.07)); facet.assign(d.n.mul(0.06));
+      // under every asphalt of Rome there is an older street. Along the kerb nobody covers it: a strip of basalt setts laid on the diagonal, and a torn edge
+      If(setts.greaterThan(0.01), () => {
+        const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = q.mul(vec2(1, -1)).div(other.size).toVar();
+        const c = texture(other.c, e).toVar(), n = texture(other.n, e).ra.mul(2).sub(1), stone = smoothstep(0.28, 0.6, c.a).toVar(), b = macro(g.mul(0.19)), worn = c.rgb.mul(vec3(0.99, 1, 1.02)).mul(b.r.mul(0.5).add(0.55)), dirt = vec3(0.075, 0.064, 0.05).mul(b.g.mul(0.5).add(0.7));
+        col.assign(mix(col, mix(dirt, worn, stone.mul(grit.mul(-0.25).add(1))), old).mul(smoothstep(0.07, 0, rim.add(0.03).abs()).mul(-0.42).add(1))); rough.assign(mix(rough, clamp(float(0.9).sub(stone.mul(0.3)), 0.35, 1), old)); normal.assign(normalize(mix(normal, bump(n, q, 1.1), old))); shy.assign(mix(shy, stone.mul(-0.35).add(0.9), old));
+      });
     }).ElseIf(kind.lessThan(SIDEWALK + 0.5), () => {
       const d = lay(base, g, macro), a = macro(g.mul(0.05)), b = macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
       col.assign(d.col.mul(gain).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8))));
@@ -47,11 +53,11 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       rough.assign(clamp(d.rough.add(0.1), 0.4, 1)); normal.assign(bump(d.n, g, 0.9)); low.assign(a.r.add(d.h.sub(0.5).mul(-0.06))); dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.4)); gloss.assign(b.g.mul(0.3).add(0.04)); facet.assign(d.n.mul(0.05)); still.assign(smoothstep(0.95, 0.7, mask.y));
     }).ElseIf(kind.lessThan(SOIL + 0.5), () => {
       // gravel and trodden earth; where it is wild, dry grass over it, greener here and there
-      const a = macro(g.mul(0.037)), b = macro(g.mul(0.21)), d = lay(base, g, macro), e = lay(other, g.mul(mix(float(1.7), float(1), wild)), macro), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)));
-      const dry = smoothstep(0.38, 0.62, macro(g.mul(0.013)).g.mul(0.75).add(b.g.mul(0.25))).mul(wild); col.assign(mix(d.col.mul(mix(float(0.9), float(0.6), wild)), e.col.mul(mix(vec3(0.85), vec3(0.5, 0.58, 0.34), wild)), k).mul(b.b.mul(0.25).add(0.8)).mul(mix(vec3(1), vec3(1.42, 1.06, 0.72), dry)).mul(macro(g.mul(0.09)).b.mul(0.5).add(0.72)));
+      const a = macro(g.mul(0.037)), b = macro(g.mul(0.21)), d = lay(base, g, macro), e = lay(other, g.mul(mix(float(1.7), float(1), wild)), macro), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)).sub(mask.x.mul(0.9))); // the mask is where feet have passed, the tint is whose field it is. Only grass goes to straw: bare earth would turn to brick
+      const dry = smoothstep(0.38, 0.62, macro(g.mul(0.013)).g.mul(0.75).add(b.g.mul(0.25))).mul(wild); col.assign(mix(d.col.mul(mix(float(0.9), float(0.6), wild)), e.col.mul(mix(vec3(0.85), vec3(0.5, 0.58, 0.34), wild)), k).mul(b.b.mul(0.25).add(0.8)).mul(mix(vec3(1), vec3(1.42, 1.06, 0.72), dry.mul(k))).mul(macro(g.mul(0.09)).b.mul(0.5).add(0.72)).mul(paint));
       rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r.mul(0.62)); // earth drinks: puddles here and there, never a lake
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
-      const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9)); { const b = macro(g.mul(0.17)); dull.assign(smoothstep(0.4, 0.7, b.b).mul(0.7)); gloss.assign(b.g.mul(0.36).add(0.08)); facet.assign(s.nrm.mul(0.05)); }
+      const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9)); { const b = macro(g.mul(0.17)); col.mulAssign(kit.wet.mul(-0.4).add(1)); dull.assign(smoothstep(0.35, 0.75, b.b).mul(0.6)); gloss.assign(b.g.mul(0.5).add(0.18)); /* stone drinks more than asphalt: it goes dark, and its polish carries every lamp down to your feet */ facet.assign(s.nrm.mul(0.05)); }
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
       // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
       const k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);

@@ -10,6 +10,8 @@ const W = 32, H = 18;
 export class Meter {
   /** Middle brightness of the picture before exposure. Null until something has been read. */
   level: number | null = null;
+  /** How bright the picture is behind the words in the two corners at the top, before exposure: left, right. */
+  readonly corners: [number, number] = [0, 0];
   private target = new RenderTarget(W, H, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter }); private quad: QuadMesh; private mat = new NodeMaterial(); private wait = 0; private busy = false; private gain = 1; private fresh = true; private up = false;
   constructor() { this.quad = new QuadMesh(this.mat); }
   /** Sixteen taps for every pixel of the stamp, averaged as film would: in stops. */
@@ -25,7 +27,9 @@ export class Meter {
     if (this.busy || this.wait-- > 0) return; this.wait = 6; this.busy = true; this.up = !(r.backend as any).isWebGPUBackend; const t = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.target); this.quad.render(r); r.setRenderTarget(t); r.setMRT(m); if (this.blind) { this.busy = false; this.wait = 0; return; }
     void (r.readRenderTargetPixelsAsync(this.target, 0, 0, W, H) as Promise<Uint16Array>).then((px) => {
       // the rider and the road ahead count more, lamps and black corners do not count at all
-      const v: [number, number][] = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = DataUtils.fromHalfFloat(px[(y * W + x) * 4]), a = (x + 0.5) / W - 0.5, b = ((this.up ? H - 1 - y : y) + 0.5) / H - 0.62; v.push([s, Math.exp(-(a * a * 5 + b * b * 9))]); }
+      const v: [number, number][] = [], top: [number[], number[]] = [[], []]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = DataUtils.fromHalfFloat(px[(y * W + x) * 4]), a = (x + 0.5) / W - 0.5, b = ((this.up ? H - 1 - y : y) + 0.5) / H - 0.62; if (b + 0.62 < 0.25 && Math.abs(a) > 0.08) top[a < 0 ? 0 : 1].push(s); v.push([s, Math.exp(-(a * a * 5 + b * b * 9))]); }
+      // not the middle: a pale sky between two black trees is what makes words disappear, and so does a single lamp
+      for (const k of [0, 1] as const) { const t = top[k].sort((a, b) => a - b); const at = (q: number) => 2 ** t[Math.floor(t.length * q)]; this.corners[k] = Math.max(at(0.9), at(0.97) * 0.9); }
       v.sort((a, b) => a[0] - b[0]); const all = v.reduce((s, q) => s + q[1], 0); let seen = 0, sum = 0, w = 0; for (const [s, k] of v) { seen += k; if (seen > all * 0.08 && seen < all * 0.86) { sum += s * k; w += k; } }
       this.level = 2 ** (sum / Math.max(w, 1e-6));
     }, () => {}).finally(() => { this.busy = false; });

@@ -5,14 +5,16 @@ p.sky({ hdri: "blue_hour", sunToward: [-0.6, 0.8], sunElevation: -6, time: "blue
 p.square("pool", "water", [[7.5, 92], [7.5, 124], [-7.5, 124], [-7.5, 92]], 0);
 p.square("plaza", "travertine", [[27, 74], [27, 146], [-27, 146], [-27, 74]], 0);
 p.road("viale", { width: 9, walkL: 3, walkR: 3, surface: "asphalt", pts: [[0, -34], [0, 0], [0, 40], [0, 75]] });
-p.road("uscita", { width: 7, walkL: 2, walkR: 2, surface: "asphalt", pts: [[26, 110], [60, 110], [100, 110], [134, 110]] });
+p.road("uscita", { width: 7, walkL: 2.5, walkR: 2.5, surface: "asphalt", pts: [[26, 110], [60, 110], [100, 110], [134, 110]] });
 p.building({ id: "rettorato", style: "rettorato", floors: 4, color: "travertine", poly: [[27, 147], [-27, 147], [-27, 163], [27, 163]], seed: 1 });
 p.out.colliders.boxes.push([0, 142.2, 15.6, 5, 0]); // its steps
-p.building({ id: "west", style: "rationalist", floors: 3, color: "brick", poly: [[-28, 74], [-28, 146], [-42, 146], [-42, 74]], seed: 2 });
-p.building({ id: "east_a", style: "rationalist", floors: 3, color: "brick", poly: [[28, 146], [28, 116], [42, 116], [42, 146]], seed: 3 });
-p.building({ id: "east_b", style: "rationalist", floors: 3, color: "brick", poly: [[28, 104], [28, 74], [42, 74], [42, 104]], seed: 4 });
-p.building({ id: "lettere", style: "rationalist", floors: 3, color: "travertine", poly: [[9, 14], [9, 62], [24, 62], [24, 14]], seed: 5 });
-p.building({ id: "legge", style: "rationalist", floors: 3, color: "travertine", poly: [[-9, 62], [-9, 14], [-24, 14], [-24, 62]], seed: 6 });
+// nobody gets stuck in a corner: a wheel that ends up there slides out
+for (const s of [1, -1]) for (const [x, z] of [[16.2, 146.7], [27.7, 146.7], [27.6, 74]]) p.out.colliders.boxes.push([s * x, z, 1, 1, Math.PI / 4]);
+p.building({ id: "west", style: "rationalist", deep: true, floors: 3, color: "brick", poly: [[-28, 74], [-28, 146], [-42, 146], [-42, 74]], seed: 2 });
+p.building({ id: "east_a", style: "rationalist", deep: true, floors: 3, color: "brick", poly: [[28, 146], [28, 116], [42, 116], [42, 146]], seed: 3 });
+p.building({ id: "east_b", style: "rationalist", deep: true, floors: 3, color: "brick", poly: [[28, 104], [28, 74], [42, 74], [42, 104]], seed: 4 });
+p.building({ id: "lettere", style: "rationalist", deep: true, floors: 3, color: "travertine", poly: [[9, 14], [9, 62], [24, 62], [24, 14]], seed: 5 });
+p.building({ id: "legge", style: "rationalist", deep: true, floors: 3, color: "travertine", poly: [[-9, 62], [-9, 14], [-24, 14], [-24, 62]], seed: 6 });
 p.wall({ pts: [[7.6, -34], [7.6, 13]], h: 4, style: "railway" }).wall({ pts: [[-7.6, -34], [-7.6, 13]], h: 4, style: "railway" });
 p.wall({ pts: [[9, 62], [10, 73.8], [27.4, 73.8]], h: 1.2, style: "hedge" }).wall({ pts: [[-9, 62], [-10, 73.8], [-27.4, 73.8]], h: 1.2, style: "hedge" });
 p.wall({ pts: [[42, 104.2], [118, 104.2]], h: 3, style: "garden" }).wall({ pts: [[42, 115.8], [118, 115.8]], h: 3, style: "garden" });
@@ -21,6 +23,8 @@ p.line("pine", "viale", "L", 50, 100, 14, 1.8, { r: 0.45 }).line("pine", "viale"
 [[20, 82], [20, 138], [-20, 82], [-20, 138], [13, 88], [-13, 88], [13, 128], [-13, 128]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
 // a light every fourteen metres, once on this side and once on that
 [[6.4, 9], [-6.4, 23], [6.4, 37], [-6.4, 51], [6.4, 65]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
+// one car in three bays, one scooter, three bicycles that have been here since the last exam
+p.prop("car_hatch_grey", 3.45, 33.9, 0, { box: [0.9, 2.05] }); p.prop("scooters_one", 3.7, 45.5, 0, { box: [1.0, 0.8] }); p.prop("bikes", -12.4, 78.2, 0.12, { box: [1.4, 1.1] });
 p.prop("minerva", 0, 100.5, Math.PI, { r: 2 });
 p.marker("ask", 0, 86, 0);
 p.portal("entry", "viale", 34, -1, { to: "martes", at: "exit" });

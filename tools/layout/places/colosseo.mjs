@@ -48,7 +48,7 @@ const Y = [...east.map((_, i) => crest("salita_e", END + ((L1 - 13 - END) * i) /
 const holds = [p.offsetLine("salita_o", "L", 14, L0 - 26, 0.1), p.offsetLine("salita_e", "L", 26, L1 - 16, 0.1)], inside = (x, z) => { const poly = [...rim, [-104, 40], [0, 0], [104, 40]]; let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i][1] > z !== poly[j][1] > z && x < ((poly[j][0] - poly[i][0]) * (z - poly[i][1])) / (poly[j][1] - poly[i][1]) + poly[i][0]) c = !c; return c; };
 /** Below the parapet a bank of grass comes down to a wall at its foot, 1.6 metres high. */
 const TOE = 1.5, foot = (y) => 2.2 + Math.max(0, y - TOE) * 1.45, ease = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
-p.relief((x, z, y) => {
+p.mould((x, z, y) => {
   if (off(x, z) < 38) return y; // the square stays flat
   if (inside(x, z)) { const [d, h] = away(rim, x, z), f = foot(h), low = Math.min(TOE, h * 0.6); return d < 1.9 ? Math.min(h, y) : d < f ? mix(h, low, ease(Math.min(1, (d - 1.9) / Math.max(0.1, f - 1.9))) * 0.5 + ((d - 1.9) / Math.max(0.1, f - 1.9)) * 0.5) : d < f + 1.4 ? low : 0; }
   // behind the high wall the hill goes on up, with its pines

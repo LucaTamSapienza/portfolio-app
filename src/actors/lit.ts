@@ -33,6 +33,8 @@ function sample({ info: p, data }: SoftLight, x: number, z: number, out: Color[]
 }
 /** The light of a place at a point, for whoever stays there. */
 export function softAt(soft: SoftLight, x: number, y: number, z: number): Soft { const s = softly(), c = twelve(); sample(soft, x, z, c); c.forEach((q, i) => tintOf(s, i, q.r, q.g, q.b)); s.y = y; [s.low, s.high] = soft.info.heights; return s; }
+/** The same for somebody who lies on the ground and looks up. */
+export const above = (soft: SoftLight, x: number, z: number) => { const c = twelve(); sample(soft, x, z, c); return c[2].clone().multiplyScalar(1 / Math.PI); };
 /** Average colour seen by somebody at a point who looks towards (dx, dz). */
 export function facing(soft: SoftLight, x: number, z: number, dx: number, dz: number) {
   const c = twelve(); sample(soft, x, z, c); const a = c[dx > 0 ? 0 : 1], b = c[dz > 0 ? 4 : 5], l = dx * dx + dz * dz || 1;

@@ -195,7 +195,7 @@ def palazzina(S, b):
 
 def rationalist(S, b):
     """The university of the thirties: travertine or brick, tall windows in a grid that never moves, no ornament at all."""
-    rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .755, .655)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .755, .655); age = .72; port = b.get("portico"); ww = 1.5
+    rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .755, .655)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .755, .655); age = .72; port = b.get("portico"); deep = b.get("deep"); ww = 1.5
     for i, a, U, w, N, kind, by in W:
         front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 6 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; nb = max(2, round(w / 3.4)); us = [(k + .5) * w / nb for k in range(nb)]; mid = nb // 2; P = 3 * H - .6 if n > 3 else 2 * H - .6
         if kind == "party":
@@ -207,7 +207,10 @@ def rationalist(S, b):
             for k, u in enumerate(us):
                 if k in bays and y < fl + P: continue
                 if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "glass"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "flat"), u, fl, 0, "#cfc6b2"); continue
-                hg = 2.75 if f else 2.2; o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.part("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
+                hg = 2.75 if f else 2.2
+                if deep:      # walls half a metre thick: the glass is far back, the sill is a slab, the blinds stop where somebody left them
+                    o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); o.part(f"wr_d{hg}_{v}", K.window(ww, hg, f"grid:{v}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.part("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
+                o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.part("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
         if bays:        # tall portico: the wall goes back, square pillars stay in front
             x0, x1 = us[bays[0]] - w / nb / 2, us[bays[-1]] + w / nb / 2; o.holes.append((x0, x1, y0 - 1, fl + P, 0.01)); d = 4.6; r = Wall(S, ch, a + U[[0, 2]] * x0 - N[[0, 2]] * d, U, x1 - x0, N, trav, age, o.uvo, 5); m = (x1 - x0) / 5
             for k in range(5): r.hole((k + .5) * m, fl, 1.9, 3.4, .3); r.part("door_por", K.door(1.9, 3.4, "glass"), (k + .5) * m, fl, 0, "#5b4a34"); r.hole((k + .5) * m, fl + 4.3, 1.9, P - 5.4, .3); r.part("glass_por", K.window(1.9, P - 5.4, "grid"), (k + .5) * m, fl + 4.3, 0, "#6f6a5c")

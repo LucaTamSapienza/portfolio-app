@@ -16,7 +16,7 @@ const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
   sanlorenzo: (p) => ({ x: p.plan.markers.panda.x, z: p.plan.markers.panda.z, r: 0.45, lo: 1.15, hi: 1.8 }),
   // the bonnet of a car that has just been parked, which is warm
   martes: () => ({ x: -5.45, z: 53.8, r: 0.55, lo: 0.6, hi: 1.1 }),
-  minerva: () => ({ x: 1.95, z: 91.42, r: 0, lo: 0, hi: 0, y: 0.47, yaw: Math.PI - 0.35 }),
+  minerva: () => ({ x: 1.95, z: 91.58, r: 0, lo: 0, hi: 0, y: 0.478, yaw: Math.PI - 0.35 }),
   colosseo: (p) => { const m = p.plan.markers.muretto; return { x: m.x + 0.78, z: m.z - 3.15, r: 0.4, lo: 0.4, hi: 1.2, yaw: Math.PI - 0.1 }; },
 };
 /** What is said the first, second, third time. The first one is just a cat. */

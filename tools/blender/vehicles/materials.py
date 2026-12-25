@@ -46,10 +46,11 @@ TABLE = {
     "wood":           ((.42, .29, .17), 0, .85, {}),
     "fruit_orange":   ((.78, .27, .03), 0, .45, {}),
     "fruit_green":    ((.22, .36, .06), 0, .40, {}),
+    "glass_smoke":    ((.030, .036, .038), 0, .03, dict(alpha=.62)),      # a rear window: dust, reflections, a dark cabin behind it
     "glass_side":     ((.10, .13, .13), 0, .03, dict(alpha=.30)),
-    "trim_dark":      ((.045, .045, .047), 0, .70, {}),
-    "trim_light":     ((.36, .35, .33), 0, .85, {}),
-    "cloth":          ((.075, .078, .085), 0, .92, {}),
+    "trim_dark":      ((.028, .028, .030), 0, .70, {}),
+    "trim_light":     ((.17, .165, .155), 0, .85, {}),
+    "cloth":          ((.045, .047, .052), 0, .92, {}),
     "underbody":      ((.022, .021, .020), 0, .90, {}),
     "lens_red":       ((.40, .012, .014), 0, .12, {}),
     "lens_orange":    ((.62, .16, .012), 0, .12, {}),
@@ -91,7 +92,7 @@ def apply(gloss_paint=None):
 
 def slim(chunks, lod):
     """Fewer materials for the far levels: lenses become opaque, small lamps are just coloured, clear glass goes."""
-    swap = {"glass_red": "light_tail" if lod == 1 else "lens_red", "glass_orange": "lens_orange", "light_brake": None, "light_tail": None, "glass_clear": None, "glass_dash": None, "emissive_dash": "glass_dark", "dash_marks": None, "needle": None, "mirror": "chrome", "reflector": "lamp_white"}
+    swap = {"glass_red": "light_tail" if lod == 1 else "lens_red", "glass_orange": "lens_orange", "light_brake": None, "light_tail": None, "glass_clear": None, "glass_smoke": "glass_side" if lod == 1 else "glass_dark", "glass_dash": None, "emissive_dash": "glass_dark", "dash_marks": None, "needle": None, "mirror": "chrome", "reflector": "lamp_white"}
     if lod == 2:
         swap["glass_side"] = "glass_dark"
     screens = any(c.mat == "glass_side" for c in chunks); res = []

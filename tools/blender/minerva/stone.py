@@ -1,7 +1,18 @@
 # What the bakes share: the high head in its stone, the low one that receives, how a picture is taken off it.
 import bpy, numpy as np
-def ready(W, size, samples, gpu=False):
-    bpy.ops.wm.open_mainfile(filepath=f"{W}/high.blend"); S = bpy.context.scene; high = bpy.data.objects["high"]
+def metal(W):
+    """Crest, shield and spear, as one thing that throws shadows and takes light."""
+    d = np.load(f"{W}/bronze.npz"); keep = ~np.isin(d["names"], ["rim"]); me = bpy.data.meshes.new("bronze"); me.from_pydata(d["P"].tolist(), [], d["I"][keep].tolist()); uv = me.uv_layers.new(name="uv"); uv.data.foreach_set("uv", d["U"][d["I"][keep].ravel()].ravel()); me.shade_smooth(); me.normals_split_custom_set_from_vertices(d["N"].tolist())
+    o = bpy.data.objects.new("bronze", me); bpy.context.scene.collection.objects.link(o); m = bpy.data.materials.new("bronze"); m.use_nodes = True; m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (.12, .13, .10, 1); m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1; me.materials.append(m); return o
+def sheet(size, *meshes):
+    """A picture that every material of these meshes is ready to receive."""
+    img = bpy.data.images.new("sheet", size, size, float_buffer=True, alpha=False); img.colorspace_settings.name = "Non-Color"
+    for me in meshes:
+        if not me.materials: m = bpy.data.materials.new("target"); m.use_nodes = True; me.materials.append(m)
+        t = me.materials[0].node_tree.nodes; n = t.new("ShaderNodeTexImage"); n.image = img; t.active = n
+    return img
+def ready(W, size, samples, gpu=False, bronze=False):
+    bpy.ops.wm.open_mainfile(filepath=f"{W}/high.blend"); S = bpy.context.scene; bpy.ops.object.select_all(action="DESELECT"); parts = [bpy.data.objects[k] for k in ("head", "body", "hand")]; [o.select_set(True) for o in parts]; high = bpy.context.view_layer.objects.active = parts[0]; bpy.ops.object.join(); high.name = "high"; high.data.materials.clear()
     d = np.load(f"{W}/unfolded.npz"); P, I, U = d["P"], d["I"], d["U"]; me = bpy.data.meshes.new("low"); me.from_pydata(P.tolist(), [], I.tolist()); uv = me.uv_layers.new(name="uv"); uv.data.foreach_set("uv", U[I.ravel()].ravel()); me.shade_smooth()
     low = bpy.data.objects.new("low", me); S.collection.objects.link(low); L = np.load(f"{W}/low.npz")
     # split along the seams of the sheet, but lit as one surface
@@ -9,7 +20,7 @@ def ready(W, size, samples, gpu=False):
     S.render.engine = "CYCLES"; C = S.cycles; C.samples = samples; C.use_denoising = False; C.device = "CPU"
     if gpu:
         p = bpy.context.preferences.addons["cycles"].preferences; p.compute_device_type = "METAL"; p.get_devices(); [setattr(x, "use", True) for x in p.devices]; C.device = "GPU"
-    img = bpy.data.images.new("sheet", size, size, float_buffer=True, alpha=False); img.colorspace_settings.name = "Non-Color"; m = bpy.data.materials.new("target"); m.use_nodes = True; t = m.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; m.node_tree.nodes.active = t; me.materials.append(m)
+    img = sheet(size, me)
     high.data.materials.append(marble()); B = S.render.bake; B.use_selected_to_active = True; B.cage_extrusion = 0.04; B.max_ray_distance = 0.09; B.margin = 0; B.use_clear = True
     bpy.ops.object.select_all(action="DESELECT"); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low; return S, high, low, img
 def grab(img, file):

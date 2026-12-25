@@ -5,7 +5,7 @@
 //   node tools/eyes/run.mjs tries borgata:0 a "" b "g.stage.look.bloom.value=.1"   one view, changed on the fly
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
-// Options: --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
+// Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -38,7 +38,10 @@ try {
     let here = null;
     for (const spec of rest.length ? rest : ["borgata:40"]) {
       const [p, s = "", yaw = "", far = ""] = spec.split(":"); if (p !== here) { const ms = await open(p); here = p; report({ place: p, readyMs: ms, MB: +(bytes / 1e6).toFixed(2) }); }
-      await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]); await page.waitForTimeout(+(opt.wait ?? 700));
+      await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]);
+      // --ride: the same place, but passing by at speed instead of standing with a foot on the ground
+      if (opt.ride) await page.evaluate(async ([s, yaw]) => { const g = window.roma; g.manual = true; g.stand(Math.max(0, +s - 12)); g.auto = true; g.rider.bike.engineOn = true; g.simulate(2.6); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 16; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s || 0, yaw]);
+      await page.waitForTimeout(opt.ride ? 60 : +(opt.wait ?? 700));
       const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, light: st.light, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }
   } else if (cmd === "look") {
@@ -61,7 +64,7 @@ try {
     const dir = opt.to ?? ".lavoro/assets/stills"; mkdirSync(dir, { recursive: true }); const { writeFileSync } = await import("node:fs");
     for (const p of rest.length ? rest : ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) for (const tall of [false, true]) {
       await page.setViewportSize(tall ? { width: 640, height: 1387 } : { width: 1920, height: 1080 }); await open(p);
-      await page.addStyleTag({ content: "#who, #ways, #keys, #say, #hint, #wait, #still { display: none !important; }" }); await page.waitForTimeout(2600);
+      await page.addStyleTag({ content: "#who, #ways, #shade, #guide, #grip, #say, #hint, #wait, #still { display: none !important; }" }); await page.waitForTimeout(2600);
       const png = (await page.screenshot({ type: "png", scale: "css" })).toString("base64");
       const webp = await page.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); return c.toDataURL("image/webp", 0.82).split(",")[1]; }, png);
       const f = `${dir}/${p}${tall ? "-tall" : ""}.webp`; writeFileSync(f, Buffer.from(webp, "base64")); report({ file: f, KB: Math.round((webp.length * 0.75) / 1000) });

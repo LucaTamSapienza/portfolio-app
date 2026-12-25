@@ -17,7 +17,7 @@ export interface LevelInfo {
   /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
-export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[] }
+export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[]; /** Metres of old cobbles left bare along the kerbs of its asphalt. */ setts?: number }
 /** A pine beyond the edge of the plan. */
 export interface FarPine { x: number; y: number; z: number; yaw: number; scale: number }
 
@@ -82,7 +82,8 @@ function settle(m: Mesh, worn = false) {
     nor[i * 4] = Math.round(a.normal.getX(i) * 127); nor[i * 4 + 1] = Math.round(a.normal.getY(i) * 127); nor[i * 4 + 2] = Math.round(a.normal.getZ(i) * 127); uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
     for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
   }
-  if (worn) for (let i = 0; i < n * 4; i += 4) if (msk[i + 1] > 250 && Math.abs(nor[i + 1]) < 90) { const x = nor[i], y = nor[i + 1] + 127 * 2.6, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
+  // and the round edge of its top would draw an orange line around every stone
+  if (worn) for (let i = 0; i < n * 4; i += 4) { const lean = msk[i + 1] > 250 ? (Math.abs(nor[i + 1]) < 90 ? 2.6 : 0) : nor[i + 1] < 122 ? 2.2 : 0; if (!lean) continue; const x = nor[i], y = nor[i + 1] + 127 * lean, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
   m.geometry.dispose(); return assemble(pos, nor, uvs, spot, col, msk, idx);
 }
 
@@ -115,8 +116,8 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
-  await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));
-  const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet))); return m; };
+  await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat(ctx.setts ? "sampietrini" : [])));
+  const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet, ctx.setts))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
   for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(m.name)); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
@@ -170,5 +171,5 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, look(x, z, reach = ctx.light ? 60 : 240) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, look(x, z, reach = ctx.light ? 60 : 200) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

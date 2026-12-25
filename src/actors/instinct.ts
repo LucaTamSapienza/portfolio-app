@@ -18,6 +18,8 @@ const FLAT = { height: () => 0, surface: () => "asphalt" } as unknown as Ground;
 export class Instinct {
   /** Seconds since the bars were last touched. */
   private loose = 1; private bend = 0; private ease = 0; private age = 1; private top = 16; private limit = 1;
+  /** Metres per second a finger may ask for: where there is something to read he takes his time. Keys do as they like. */
+  stroll = Infinity;
   /** How much he is helping right now, 0 to 1. */
   help = 0;
   reset() { this.loose = 1; this.bend = 0; this.ease = 0; this.age = 1; this.help = 0; }
@@ -28,7 +30,9 @@ export class Instinct {
     let steer = c.steer;
 
     // free hands: back to the lane, whichever way it is being ridden
-    if (!steer) steer = this.lane(sc, route, s, 5 + v * 0.8) * smooth(0.05, 0.7, this.loose) * smooth(1.4, 3.6, v);
+    if (!steer) steer = this.lane(sc, route, s, 5 + v * 0.8) * (c.soft ? 1 : smooth(0.05, 0.7, this.loose)) * smooth(1.4, 3.6, v);
+    // a finger on a glass cannot feel the middle of the bars: it says how far from the lane, the lane does the rest
+    else if (c.soft) steer = clamp(steer + this.lane(sc, route, s, 5 + v * 0.8) * (1 - Math.min(1, Math.abs(steer) * 1.7)) * smooth(1.4, 3.6, v), -1, 1);
     // off the road, with nothing ahead but grass: the road pulls
     const out = w.wild?.(sc.x, sc.z) ?? 0;
     if (out > 2) { const q = route.project(sc.x, sc.z, s, 60), t = route.at(q.s + 8), off = wrap(Math.atan2(t.x - sc.x, t.z - sc.z) - sc.yaw); steer = lerp(steer, clamp(off * 1.6, -1, 1), smooth(2, 5, out)); }
@@ -46,7 +50,7 @@ export class Instinct {
       // how fast this road can be taken: he leaves the throttle before the bend, not in it
       let top = lerp(this.paved || v < 3.6 ? 15.5 : 6.5, 3.4, smooth(1.5, 6, out)); if (on) for (let d = 2; d < 40; d += 4) { const a = route.at(p.s + way * d), b = route.at(p.s + way * (d + 5)), k = Math.abs(wrap(b.yaw - a.yaw)) / 5, corner = 5.2 / Math.max(k, 0.018); top = Math.min(top, Math.sqrt(corner + 2 * 3.4 * Math.max(0, d - 3))); } this.top = top;
     }
-    let throttle = c.throttle; if (throttle > 0) throttle = Math.min(throttle, clamp((this.top - v) * 0.8, -0.7, 1)); if (this.ease) throttle = lerp(throttle, -0.9, this.ease);
+    let throttle = c.throttle; if (throttle > 0) throttle = Math.min(throttle, clamp(((c.soft ? Math.min(this.top, this.stroll) : this.top) - v) * 0.8, -0.7, 1)); if (this.ease) throttle = lerp(throttle, -0.9, this.ease);
     return { throttle, steer: clamp(steer + this.bend, -1, 1), brake: false, quick: this.bend ? QUICK : 1 };
   }
   /** Riding on the road, and fast enough to stay off the pavement. */
