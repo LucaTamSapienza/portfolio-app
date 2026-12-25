@@ -67,7 +67,8 @@ def lived(S):
         F = [f for i in range(m) for a in [2 * i] for f in ((a, a + 1, a + 3), (a, a + 3, a + 2))]; P = np.array(P); c = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if c[1] > 0 else [f[::-1] for f in F]; bag.add("patch", mat, P, UP, F, P[:, [0, 2]], tint, mask, L, bag.atlas.chart(l + .01, w + 2 * jag + .01, 8))
     def mend(q, t, w, l, tone):
         """A trench filled again. The saw went straight, the asphalt around it broke away: no side is a line, no corner is square. Whoever closed it ran a brush of
-        bitumen along the joint, and the joint is what one sees. A phone gets a plain sheet of four corners."""
+        bitumen along the joint, and the joint is what one sees. A phone gets a plain sheet of four corners. They go block by block: a packed piece has 16 thousand steps
+        from end to end, and in one as long as the street the seven millimetres between the patch and the brush are less than a step."""
         n = np.array([t[1], -t[0]]); a, b = l / 2, w / 2; k = rng.uniform(.04, .16, 8); C = np.array([(-a + k[0], -b), (a - k[1], -b), (a, -b + k[2]), (a, b - k[3]), (a - k[4], b), (-a + k[5], b), (-a, b - k[6]), (-a, -b + k[7])]); C[:, 1] += C[:, 0] * rng.normal(0, .035)
         at = lambda Q: q + Q[:, :1] * t + Q[:, 1:] * n; lift = lambda Q, h: np.array([v3(p[0], top(p) + h, p[1]) for p in at(Q)]); L = lambda Q: Q + [a + .2, b + .25]; ch = bag.atlas.chart(l + .4, w + .5, 8)
         def fan(name, Q, h, tint):
@@ -77,10 +78,10 @@ def lived(S):
                 V, F = earclip(g); V = np.asarray(V, float); F = np.asarray(F); P = lift(V, h); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F); bag.add(name, "cement", P, UP, F, P[:, [0, 2]], tint, (0, .5, 0, 0), L(V), ch)
         fan("lite_patch", C[[0, 1, 4, 5]], .006, (*tone, .7))
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([C, C[:1]]), axis=0).T))]; m = int(d[-1] / .085); s_ = np.linspace(0, d[-1], m, endpoint=False); loop = np.vstack([C, C[:1]]); Q = np.stack([np.interp(s_, d, loop[:, 0]), np.interp(s_, d, loop[:, 1])], 1); out = Q / np.maximum(1e-6, np.linalg.norm(Q / [a, b], axis=1))[:, None] / [a, b]; out /= np.linalg.norm(out, axis=1)[:, None]
-        slow = np.interp(np.arange(m), np.arange(0, m + 6, 5), rng.normal(0, 1, len(np.arange(0, m + 6, 5)))); slow[-3:] = slow[-3:] * [.7, .4, .2] + slow[0] * np.array([.3, .6, .8]); Q = Q + out * (slow * .022 + rng.normal(0, .007, m))[:, None]; fan("rich_patch", Q, .006, (*tone, .7))
-        if rng.random() < .8:      # the brush: as wide as a hand, thinner where it ran dry
-            wd = np.clip(.034 + .015 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .004, m), .008, .075); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0095), lift(B, .0095)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
-            bag.add("rich_patch", "cement", P, UP, F, P[:, [0, 2]], (.085, .084, .084, .8), (0, .2, 0, 0), L(np.vstack([A, B])), ch)
+        slow = np.interp(np.arange(m), np.arange(0, m + 6, 5), rng.normal(0, 1, len(np.arange(0, m + 6, 5)))); slow[-3:] = slow[-3:] * [.7, .4, .2] + slow[0] * np.array([.3, .6, .8]); Q = Q + out * (slow * .022 + rng.normal(0, .007, m))[:, None]; own = f"rich_{S.chunk([q])}patch"; fan(own, Q, .006, (*tone, .7))
+        if rng.random() < .65:      # the brush: three fingers wide, thinner where it ran dry. Wider than this it is the outline of a drawing
+            wd = np.clip(.016 + .007 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .002, m), .004, .034); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0135), lift(B, .0135)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
+            bag.add(own, "cement", P, UP, F, P[:, [0, 2]], (.125, .123, .12, .8), (0, .2, 0, 0), L(np.vstack([A, B])), ch)
     def crack(q, a, l):
         P = []; p = np.array(q, float)
         for _ in range(int(l / .11)):
@@ -104,7 +105,7 @@ def lived(S):
             if w < 1: continue
             spot = lambda d, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0]
             for d in np.arange(rng.uniform(4, 9), r.length - 3, 11.0):      # the gas, the water, the telephone: each dug on its own
-                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.44, .50, .58]) * rng.uniform(.92, 1.08)
+                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.42, .465, .51]) * rng.uniform(.92, 1.08)
                 if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: mend(q, frame(q)[3], min(m, w - .5), l, (k, k * .985, k * .955))
             for d in np.arange(rng.uniform(6, 14), r.length - 3, 23.0):
                 q = spot(d + rng.uniform(-4, 4), rng.uniform(.3, .7)); t = frame(q)[3]; big = rng.random() < .4
@@ -141,6 +142,9 @@ def leavings(S, spot_, on, top, frame, near):
                 if np.sin(d * .31 + sg) + .6 * np.sin(d * .13) < -.15: continue
                 q = spot_(r, d + rng.uniform(-.4, .4), sg, w, .93); k = rng.choice(["needles", "drift", "pine"], p=[.45, .35, .2]); on(q, .03) and S.lay(k, *q, float(np.arctan2(*frame(q)[3])) + (np.pi / 2 if sg > 0 else -np.pi / 2), rng.uniform(.9, 1.5), rng.uniform(.35, .7), lift=top(q) - float(plan.y(*q)) + .008 + rng.random() * .003)
             S.desk = ""
+    for (c, _), parts in S.bag.items.items():      # 14 bits from end to end is what `pack.mjs` keeps: the brush lies seven millimetres over its patch, and has to stay there
+        P = np.vstack([x[0] for x in parts]); step = float(np.ptp(P, axis=0).max()) / 2 ** 14
+        if c.startswith("rich_") and c.endswith("patch") and step > .0045: raise SystemExit(f"pavement: {c} is {step * 2 ** 14:.0f} m long, packed it moves by {step * 1000:.0f} mm and its layers become one")
 def drain(p):
     """A metre of the iron grating that keeps the rain of the hill out of the tunnel."""
     p.quad((-.5, .002, .17), v3(1, 0, 0), v3(0, 0, -1), 1, .34, tint=(.02, .02, .022), own=0, rough=.95)
