@@ -14,7 +14,7 @@ interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: nu
 type RGB = [number, number, number];
 const KINDS: Kind[] = [
   { test: /^knit/, hem: [0.16, 0.6], fibres: [0.032, 0.07], dark: 0.66, rough: 0.8, specular: 0.55, day: [0.52, 0.61, 0.76], night: [1.55, 0.8], low: [1.4, 1.35], eye: 0.38, grey: 0.6, noon: 1.5, room: 0.7 },
-  { test: /^denim/, hem: [0.12, 0.5], fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.95, 0.7], low: [1.25, 1], eye: 0.34, grey: 0.68, noon: 1.25, room: 0.6, indoors: [0.82, 1, 1.4] },
+  { test: /^denim/, hem: [0.08, 0.5], fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.95, 0.7], low: [1.25, 1], eye: 0.34, grey: 0.68, noon: 1.25, room: 0.6, indoors: [0.82, 1, 1.4] },
   { test: /^(backpack_fabric|strap)/, hem: [0.15, 0.8], fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4], indoors: [0.6, 0.85, 1.36] },
   { test: /^(plastic|lining|zip|reflective)/, hem: [0.12, 0.6], fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
   // the scooter under him: black plastic between floodlit walls takes their colour, and the eye still calls it black
