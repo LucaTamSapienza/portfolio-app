@@ -25,6 +25,8 @@ p.line("pine", "viale", "L", 50, 100, 14, 1.8, { r: 0.45 }).line("pine", "viale"
 [[6.4, 9], [-6.4, 23], [6.4, 37], [-6.4, 51], [6.4, 65]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
 // one car in three bays, one scooter, three bicycles that have been here since the last exam
 p.prop("car_hatch_grey", 3.45, 33.9, 0, { box: [0.9, 2.05] }); p.prop("scooters_one", 3.7, 45.5, 0, { box: [1.0, 0.8] }); p.prop("bikes", -12.4, 78.2, 0.12, { box: [1.4, 1.1] });
+// and whoever has a lesson at seven leaves his scooter where the hedge ends
+p.prop("scooters", 14.6, 75.6, Math.PI / 2, { box: [1, 1.3] }); p.prop("scooters", 18.4, 75.7, Math.PI / 2, { box: [1, 1.3] });
 p.prop("minerva", 0, 100.5, Math.PI, { r: 2 });
 p.marker("ask", 0, 86, 0);
 p.portal("entry", "viale", 34, -1, { to: "martes", at: "exit" });
