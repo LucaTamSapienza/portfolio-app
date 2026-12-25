@@ -54,6 +54,8 @@ export class Probes {
 const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch)/;
 /** Single leaves with an outline of their own, over the cards of a hedge: only for whoever stands next to it. */
 const SKIN = /^(skin_|hedge\d.?end$|yard_(pebbles|grass))/, NEXT = 8;
+/** A wall aged brick by brick is worth its triangles to whoever rides past it. When it has this many, its plain twin stands in for it from this far (metres). */
+const HEAVY = 40_000, PAST = 120;
 
 /** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
 export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
@@ -130,10 +132,15 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
   const small: Mesh[] = [], minute = new Set<Mesh>(); // hidden from far away
   // the same wall comes twice, aged for a computer (`rich_…`) and plain for a phone (`lite_…`): whichever stays joins the block it belongs to, for no call more
-  const blocks = new Map<string, { n: string; name: string; g: BufferGeometry[] }>();
-  for (const m of S) { if (ctx.light ? /^(farb|rich)/.test(m.name) : m.name.startsWith("lite")) continue; const n = matOf(m), name = m.name.replace(/^(rich|lite)_/, ""), k = `${name}|${n}`; let b = blocks.get(k); if (!b) blocks.set(k, (b = { n, name, g: [] })); b.g.push(settle(m, n === "kerb")); }
+  const blocks = new Map<string, { n: string; name: string; g: BufferGeometry[]; way?: "near" | "past" }>(), weight = new Map<string, number>(), near: Mesh[] = [], past: Mesh[] = [];
+  if (!ctx.light) for (const m of S) if (m.name.startsWith("rich")) { const name = split(m)[0].replace(/^rich_/, ""); weight.set(name, (weight.get(name) ?? 0) + m.geometry.index!.count / 3); }
+  for (const m of S) {
+    const own = /^(rich|lite)_/.exec(m.name)?.[1], twin = !!own && (weight.get(split(m)[0].replace(/^(rich|lite)_/, "")) ?? 0) > HEAVY, way = twin ? (own === "rich" ? "near" : "past") : undefined;
+    if (ctx.light ? /^(farb|rich)/.test(m.name) : own === "lite" && !twin) continue;
+    const n = matOf(m), name = m.name.replace(/^(rich|lite)_/, ""), k = `${name}|${n}|${way ?? ""}`; let b = blocks.get(k); if (!b) blocks.set(k, (b = { n, name, g: [], way })); b.g.push(settle(m, n === "kerb"));
+  }
   // a wire ten metres up is thinner than the sun: its shadow would be a row of dots, the real one is not there at all
-  for (const { n, name, g } of blocks.values()) { const o = add(g.length > 1 ? mergeGeometries(g) : g[0], n, name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(name)); if (g.length > 1) { o.geometry.computeBoundingSphere(); g.forEach((q) => q.dispose()); } if (name.startsWith("farbr")) small.push(o); }
+  for (const { n, name, g, way } of blocks.values()) { const o = add(g.length > 1 ? mergeGeometries(g) : g[0], n, name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(name)); if (g.length > 1) { o.geometry.computeBoundingSphere(); g.forEach((q) => q.dispose()); } if (name.startsWith("farbr")) small.push(o); if (way) (way === "near" ? near : past).push(o); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
@@ -185,5 +192,6 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, where: (i) => ({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3] }), look(x, z, reach = ctx.light ? 60 : 200) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (m.name.startsWith("pieces:skin") ? NEXT : minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, where: (i) => ({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3] }), look(x, z, reach = ctx.light ? 60 : 200) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (m.name.startsWith("pieces:skin") ? NEXT : minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); }
+    if (near.length) { const by = near.some((m) => { const c = m.geometry.boundingSphere!; return Math.hypot(c.center.x - x, c.center.z - z) - c.radius < PAST; }); for (const m of near) m.visible = by; for (const m of past) m.visible = !by; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }
