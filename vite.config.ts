@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
+import { text } from "./tools/page/text.ts";
 
 // While an asset is still being worked on it lives in .lavoro/assets, outside git.
 // In development that folder wins over public/assets, so heavy files are committed only once, when final.
@@ -39,7 +40,7 @@ function basis(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [workingAssets(), basis()],
+  plugins: [workingAssets(), basis(), text()],
   build: {
     target: "es2023",
     assetsDir: "app", // /assets is for the world, /app for the code

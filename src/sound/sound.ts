@@ -33,12 +33,14 @@ export class Sound {
   async start(ctx?: BaseAudioContext) {
     if (this.ctx) return; try {
       const c = (this.ctx = ctx ?? new AudioContext({ latencyHint: "interactive" })), m = (this.m = new Mixer(c)); m.out.gain.value = this.on ? 1 : 0; this.engine = new Engine(m); this.foley = new Foley(m); this.air = new Air(m); this.piano = new Piano(m); if (this.place) this.air.enter(this.place.name, this.place.plan);
-      if (!ctx) { const live = c as AudioContext, wake = () => void (document.hidden ? live.suspend() : live.resume()).catch(() => {}); if (live.state === "suspended") wake(); document.addEventListener("visibilitychange", wake); /* the game stops when nobody looks, and so does its engine */ }
+      if (!ctx && c.state === "suspended") this.hush(false);
       await Promise.all([this.engine.start(), m.load("ride")]); const r = m.raw("ride"); if (r) { const b = r.buffer, k = b.sampleRate / BANK.engine.rate, e = BANK.clips.engine as unknown as [string, number, number], a = Math.max(0, Math.floor((r.from + e[1]) * b.sampleRate)); this.engine.feed(b.getChannelData(0).subarray(a, a + Math.ceil(e[2] * b.sampleRate)), BANK.engine.marks.flat(), k, 0); }
       this.ready = true; await this.air.fetch(); await m.load("hands"); await m.build(); await m.load("piano");
     } catch { this.m = this.ready ? this.m : null; /* silence is better than an error */ }
   }
   mute(off: boolean) { this.on = !off; if (this.m) this.m.out.gain.setTargetAtTime(off ? 0 : 1, this.m.ctx.currentTime, 0.08); const c = this.ctx; if (c && !off && c.state !== "running" && "resume" in c) void (c as AudioContext).resume().catch(() => {}); }
+  /** The game stops when nobody looks, and so does its engine. */
+  hush(on: boolean) { const c = this.ctx; if (c && "suspend" in c) void ((on ? (c as AudioContext).suspend() : (c as AudioContext).resume()) as Promise<void>).catch(() => {}); }
   enter(name: string, plan: Layout) { this.place = { name, plan }; this.air?.enter(name, plan); if (this.ready) void this.air.fetch(); }
   /** Into the tunnel. The next place is fetched while nobody can see the sky. */
   leave(next?: string) { this.air?.leave(); this.foley?.quiet(); if (next && this.m) void this.air.fetch(next); }
