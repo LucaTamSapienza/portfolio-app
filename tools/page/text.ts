@@ -12,7 +12,7 @@ const contacts = (cls: string) => `<ul class="${cls}">${CONTACTS.map((c) => `<li
 
 export function textVersion() {
   const stops = DAY.map((d, i) => {
-    const works = i === DAY.length - 1 ? `<dl>${WORK.map((w) => `<div><dt>${link(w.url, w.name)}</dt><dd>${plain(w.line)}</dd></div>`).join("")}</dl>` : "";
+    const works = i === DAY.length - 1 ? `<dl id="work">${WORK.map((w) => `<div><dt>${link(w.url, w.name)}</dt><dd>${plain(w.line)}</dd></div>`).join("")}</dl>` : "";
     return `<section class="${d.hour.toLowerCase()}"><h2>${plain(d.hour)} <small>${plain(d.place)}</small></h2><div>${d.lines.map((l) => `<p>${rich(l)}</p>`).join("")}${works}</div></section>`;
   });
   return `<header><h1>Luca Tam</h1><p>AI Engineer, Rome</p>${contacts("short")}<p class="sorry">Your browser can't draw the ride, but it can read.</p><p class="opening">${plain(OPENING)}</p></header>

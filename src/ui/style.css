@@ -25,9 +25,10 @@ a, button { touch-action: manipulation; }
 /* no 3D at all, or no scripts: nothing pretends to be on its way */
 .no-3d #wait, .no-3d #guide, .no-3d #shade, .no-3d #to-colosseum, .no-3d #to-sound { display: none; }
 @media (scripting: none) { #wait, #ways { display: none; } }
-/* the grey glass a photographer slides in front of a bright sky, as dark as the sky is bright. It goes from side to side: two dark corners look like smoke */
-#shade { --l: .8; --r: .8; position: fixed; inset: 0 0 auto; height: 300px; pointer-events: none; z-index: 2; }
-#shade::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(16 12 18 / .6), rgb(16 12 18 / .5) 18%, rgb(16 12 18 / .34) 40%, rgb(16 12 18 / .16) 66%, rgb(16 12 18 / .05) 84%, transparent); opacity: max(var(--l), var(--r)); transition: opacity .8s; }
+/* a lens that loses a little light in the two corners with words in them, as much as the sky there is bright. The middle of the sky stays as it is: a dark band from side to side turned noon into slate */
+#shade { --l: .8; --r: .8; --dusk: rgb(16 12 18 / .68), rgb(16 12 18 / .56) 22%, rgb(16 12 18 / .34) 45%, rgb(16 12 18 / .14) 68%, rgb(16 12 18 / .04) 86%, transparent; position: fixed; inset: 0 0 auto; height: 270px; pointer-events: none; z-index: 2; }
+#shade::before, #shade::after { content: ""; position: absolute; inset: 0 auto 0 0; width: min(50vw, 640px); background: radial-gradient(100% 100% at 0 0, var(--dusk)); opacity: var(--l); transition: opacity .8s; }
+#shade::after { inset: 0 0 0 auto; background: radial-gradient(100% 100% at 100% 0, var(--dusk)); opacity: var(--r); }
 #who, #ways { position: fixed; top: calc(var(--gap) + env(safe-area-inset-top)); text-shadow: 0 0 1px rgb(16 12 18 / .7), 0 0 4px rgb(16 12 18 / .55), 0 1px 12px rgb(16 12 18 / .6); z-index: 3; }
 #who { left: var(--gap); }
 #who h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
@@ -40,10 +41,10 @@ a, button { color: inherit; font: inherit; }
 #who a:hover, #ways a:hover { border-color: currentColor; }
 #ways { right: max(18px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #ways button { background: none; border: 0; padding: 0; cursor: pointer; text-shadow: inherit; }
-#ways #to-colosseum { font-weight: 600; margin: -8px -5px 3px 0; padding: 7px 12px 7px 17px; border: 1px solid rgb(255 247 234 / .38); border-radius: 999px; background: rgb(18 16 20 / .5); transition: background .2s; }
+#ways #to-colosseum { font-weight: 600; margin: -8px -5px 3px 0; padding: 7px 12px 7px 17px; border: 1px solid rgb(255 247 234 / .38); border-radius: 999px; background: rgb(18 16 20 / .6); transition: background .2s; }
 #ways #to-colosseum:hover { background: rgb(18 16 20 / .82); }
 /* there may be anything behind them: a sky, a pine, forty books */
-@media (pointer: fine) { #ways #to-text, #ways #to-sound { border: 0; border-radius: 999px; padding: 4px 11px; margin-right: -5px; background: rgb(18 16 20 / .36); transition: background .2s; } #ways #to-text:hover, #ways #to-sound:hover { background: rgb(18 16 20 / .72); } }
+@media (pointer: fine) { #ways #to-text, #ways #to-sound { border: 0; border-radius: 999px; padding: 4px 11px; margin-right: -5px; background: rgb(18 16 20 / .56); transition: background .2s; } #ways #to-text:hover, #ways #to-sound:hover { background: rgb(18 16 20 / .84); } }
 #to-sound { display: inline-flex; align-items: center; gap: 6px; }
 #to-sound svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #to-sound[aria-pressed="false"] .loud, #to-sound[aria-pressed="true"] .mute { display: none; }
@@ -56,6 +57,9 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #hint.on { opacity: 1; pointer-events: auto; }
 #hint kbd { margin: 0 .5em 0 0; }
 #hint.told { pointer-events: none; }
+/* somebody said yes: he is going there */
+#hint.yes { background: rgb(255 247 234 / .94); color: #1b161a; border-color: transparent; }
+#hint.on.hop { opacity: 0; transition: opacity .14s; }
 /* hung over the thing it talks about, by a thread */
 #hint.pin { left: 0; top: 0; bottom: auto; font-size: 17px; white-space: nowrap; padding: 9px 20px 9px 12px; background: rgb(18 16 20 / .72); transform: translate(var(--x), calc(var(--y) - 30px)) translate(-50%, -100%); }
 #hint.pin::before { content: ""; position: absolute; left: calc(50% + var(--lean, 0px)); top: 100%; width: 1.5px; height: 30px; margin-left: -.75px; background: linear-gradient(rgb(255 247 234 / .3), rgb(255 247 234 / .9)); }
@@ -70,7 +74,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #guide .thumb { display: none; }
 #guide .keys { display: flex; align-items: baseline; white-space: nowrap; background: rgb(18 16 20 / .5); border-radius: 999px; padding: 9px 16px; opacity: 0; transition: opacity .18s; }
 #guide .keys kbd { margin: 0 .3em 0 0; }
-.lost #guide .keys { opacity: 1; transition-duration: .5s; }
+.lost #guide .keys, .free.auto #guide .keys { opacity: 1; transition-duration: .5s; }
 #auto { background: rgb(18 16 20 / .66); border: 1px solid rgb(255 247 234 / .3); border-radius: 999px; padding: 10px 18px; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s, background .2s; }
 #auto:hover { background: rgb(18 16 20 / .86); }
 .free #auto { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s .28s, background .2s; }
@@ -90,8 +94,9 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 #ask .answer:empty { display: none; }
 #ask .answer { text-align: center; }
 #ask .answer p { margin: 0 0 4px; font: 500 clamp(19px, 2vw, 25px)/1.25 var(--serif); }
-#ask ol { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; font-size: 14px; }
-#ask li { display: flex; align-items: baseline; gap: 7px; opacity: .72; transition: opacity .25s; }
+#ask ol { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 0 20px; margin: 0 auto; width: fit-content; max-width: 100%; padding: 3px 18px 4px; border-radius: 22px; background: rgb(18 16 20 / .56); font-size: 14px; }
+#ask ol:empty { display: none; }
+#ask li { display: flex; align-items: baseline; gap: 7px; opacity: .86; transition: opacity .25s; }
 #ask li.on, #ask li:hover, #ask li:focus-within { opacity: 1; }
 #ask li button { background: none; border: 0; padding: 3px 0; cursor: pointer; text-shadow: inherit; font: 600 15px/1.2 var(--serif); }
 #ask li:only-child button { cursor: default; }
@@ -138,8 +143,8 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 /* a phone upright: who and where first, then one line that leaves the picture alone. Words are at the top, a hand covers the bottom */
 @media (max-width: 640px) {
   :root { --gap: max(16px, env(safe-area-inset-left)); --head: calc(8px + env(safe-area-inset-top)); }
-  #shade { height: calc(300px + env(safe-area-inset-top)); }
-  #shade::before { background: linear-gradient(rgb(16 12 18 / .8), rgb(16 12 18 / .7) 52%, rgb(16 12 18 / .3) 78%, transparent); }
+  #shade { height: calc(300px + env(safe-area-inset-top)); } #shade::after { content: none; }
+  #shade::before { width: 100%; opacity: max(var(--l), var(--r)); background: linear-gradient(rgb(16 12 18 / .8), rgb(16 12 18 / .7) 52%, rgb(16 12 18 / .3) 78%, transparent); }
   #who { top: var(--head); }
   #who h1 { font-size: 30px; } #me { display: block; min-height: 44px; line-height: 44px; transform-origin: 0 50%; transition: transform .45s ease; }
   #who p { margin: -4px 0 0; font-size: 17px; }
@@ -162,8 +167,8 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 /* a phone on its side: little height, so everything stays in the corners */
 @media (max-height: 480px) and (min-width: 641px) {
   :root { --head: calc(6px + env(safe-area-inset-top)); --gap: max(16px, env(safe-area-inset-left)); }
-  #shade { height: 210px; }
-  #shade::before { background: linear-gradient(rgb(16 12 18 / .82), rgb(16 12 18 / .8) 46%, rgb(16 12 18 / .4) 72%, transparent);  }
+  #shade { height: 210px; } #shade::after { content: none; }
+  #shade::before { width: 100%; opacity: max(var(--l), var(--r)); background: linear-gradient(rgb(16 12 18 / .82), rgb(16 12 18 / .8) 46%, rgb(16 12 18 / .4) 72%, transparent);  }
   .away #shade { height: 120px; }
   #who, #ways { top: var(--head); }
   #me { display: block; min-height: 44px; line-height: 44px; transform-origin: 0 50%; transition: transform .45s ease; } #who p { margin: -6px 0 0; }

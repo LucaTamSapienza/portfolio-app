@@ -4,12 +4,12 @@ import { pack } from "../core/pack.ts";
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
 /** What the page has to know of the ride. */
-export interface Ride { /** Wheels are turning, or a scene is on. */ away: boolean; auto: boolean; /** Somebody may need to be told how. */ lost: boolean; /** The button that rides alone makes sense now. */ free: boolean; sound: boolean; /** Light behind the two corners at the top, 0 to 1. */ sky: readonly [number, number] }
+export interface Ride { /** Wheels are turning, or a scene is on. */ away: boolean; auto: boolean; /** Somebody may need to be told how. */ lost: boolean; /** The button that rides alone makes sense now. */ free: boolean; sound: boolean; /** The work is all around him already: the button that leads to it becomes a list. */ there: boolean; /** Light behind the two corners at the top, 0 to 1. */ sky: readonly [number, number] }
 
 export class Hud {
   private line = $("#say"); private key = $("#hint"); private dark = $("#veil"); private left = 0; private rest = 0; private queue: { text: string; hold: number }[] = [];
   private body = document.body.classList; private me = $<HTMLButtonElement>("#me"); private ride = $<HTMLButtonElement>("#auto"); private noise = $("#to-sound"); private ring = $("#grip"); private shade = $("#shade"); private out = $<HTMLButtonElement>("#leave"); private small = matchMedia("(max-width: 640px), (max-height: 480px)");
-  private was = ""; private sky = [-1, -1]; private open = false; private over = false;
+  private was = ""; private sky = [-1, -1]; private t = 0; private hop = 0; private born = 0; private work = $("#to-colosseum span"); private open = false; private over = false;
   onAct: (() => void) | null = null; onAuto: (() => void) | null = null;
   constructor() {
     this.key.addEventListener("click", (e) => { e.stopPropagation(); this.onAct?.(); }); this.ride.addEventListener("click", () => this.onAuto?.());
@@ -18,11 +18,11 @@ export class Hud {
   /** Asked at every step, writes only what has changed. */
   state(r: Ride, input: Input) {
     if (!r.away) this.open = false; // standing still everything is open already
-    const id = [r.away, r.auto, r.lost, r.free, r.sound, this.open, this.over, input.touch, this.small.matches].join();
+    const id = [r.away, r.auto, r.lost, r.free, r.sound, r.there, this.open, this.over, input.touch, this.small.matches].join();
     if (id !== this.was) {
       this.was = id; const b = this.body, shut = r.away && !this.open && !this.over && this.small.matches; b.toggle("touch", input.touch); b.toggle("away", shut); b.toggle("auto", r.auto); b.toggle("lost", r.lost); b.toggle("free", r.free);
-      this.me.disabled = !r.away || !this.small.matches; this.me.setAttribute("aria-expanded", String(!shut)); this.ride.querySelector("span")!.textContent = r.auto ? "Take the handlebars" : "Ride for me";
-      this.noise.setAttribute("aria-pressed", String(r.sound)); this.noise.querySelector("span")!.textContent = r.sound ? "Sound on" : "Sound off";
+      this.me.disabled = !r.away || !this.small.matches; this.me.setAttribute("aria-expanded", String(!shut)); this.ride.querySelector("span")!.textContent = r.auto ? "Let me ride" : "Ride for me"; this.work.textContent = r.there ? " as a list" : ", at the Colosseum";
+      this.noise.setAttribute("aria-pressed", String(r.sound)); this.noise.querySelector("span")!.textContent = r.sound ? "Turn sound off" : "Turn sound on";
     }
     for (const k of [0, 1]) if (Math.abs(r.sky[k] - this.sky[k]) > 0.02) { this.sky[k] = r.sky[k]; this.shade.style.setProperty(k ? "--r" : "--l", r.sky[k].toFixed(2)); }
     const f = input.thumb, on = !!f?.on; this.ring.classList.toggle("on", on); if (!f || !on) return;
@@ -35,17 +35,18 @@ export class Hud {
     if (this.left > 0 || this.rest > 0) return; const q = this.queue.shift(); if (!q) return; this.left = q.hold; this.line.innerHTML = ""; q.text.split("\n").forEach((t, i) => { if (i) this.line.append(document.createElement("br")); this.line.append(t); }); this.line.classList.add("on"); this.body.add("saying");
   }
   /** Sentences last in game time, so a film and a slow phone read the same. */
-  update(dt: number) { if (this.left > 0 && (this.left -= dt) <= 0) { this.line.classList.remove("on"); this.body.remove("saying"); this.rest = 0.42; } else if (this.rest > 0 && (this.rest -= dt) <= 0) this.next(); }
+  update(dt: number) { this.t += dt; if (this.left > 0 && (this.left -= dt) <= 0) { this.line.classList.remove("on"); this.body.remove("saying"); this.rest = 0.42; } else if (this.rest > 0 && (this.rest -= dt) <= 0) this.next(); }
   /** The way out of a scene, for whoever has no Escape key. */
   leave(out: (() => void) | null) { this.out.classList.toggle("on", !!out); this.out.tabIndex = out ? 0 : -1; this.out.onclick = out; }
   /** Hangs the hint over a point of the picture (-1 to 1, as the camera gives it), or puts it back at the bottom when the point is out of sight. */
   pin(p: { x: number; y: number; z: number } | null, low = false) {
-    const c = this.key.classList, held = c.contains("pin"), w = innerWidth, h = innerHeight, x = p ? (p.x * 0.5 + 0.5) * w : 0, y = p ? (0.5 - p.y * 0.5) * h : 0, out = held ? -40 : 30, on = !!p && p.z < 1 && x > out && x < w - out && y > out && y < h - out; c.toggle("pin", on); c.toggle("low", on && low); if (!on) return;
+    const c = this.key.classList, held = c.contains("pin"), w = innerWidth, h = innerHeight, x = p ? (p.x * 0.5 + 0.5) * w : 0, y = p ? (0.5 - p.y * 0.5) * h : 0, out = held ? -40 : 30, on = !!p && p.z < 1 && x > out && x < w - out && y > out && y < h - out; if (on !== held && c.contains("on") && this.t - this.born > 0.12) { if (!this.hop) { this.hop = this.t + 0.16; c.add("hop"); } if (this.t < this.hop) return; } // words do not jump from the bottom of the picture onto a door: they go out here and come up there
+    if (this.hop) { this.hop = 0; c.remove("hop"); } c.toggle("pin", on); c.toggle("low", on && low); if (!on) return;
     // it stays inside the picture, clear of the name and of what is said at the bottom
-    const half = this.key.offsetWidth / 2 + 14; this.key.style.setProperty("--x", `${Math.min(w - half, Math.max(half, x)).toFixed(1)}px`); this.key.style.setProperty("--y", `${Math.min(h - 150, Math.max(210, y)).toFixed(1)}px`); this.key.style.setProperty("--lean", `${(x - Math.min(w - half, Math.max(half, x))).toFixed(1)}px`);
+    const half = this.key.offsetWidth / 2 + 14; this.key.style.setProperty("--x", `${Math.min(w - half, Math.max(half, x)).toFixed(1)}px`); this.key.style.setProperty("--y", `${Math.min(h - (low ? 236 : 176), Math.max(210, y)).toFixed(1)}px`); this.key.style.setProperty("--lean", `${(x - Math.min(w - half, Math.max(half, x))).toFixed(1)}px`);
   }
-  /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. */
-  hint(key: string | null, text = "", told = false) { const on = key !== null, id = `${key}|${text}`; this.key.classList.toggle("told", told); if (this.key.dataset.id === id) return; this.key.dataset.id = id; if (on) this.key.classList.remove("pin", "low"); this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. `yes`: somebody has said yes, and he is on his way there. */
+  hint(key: string | null, text = "", told: boolean | "yes" = false) { const on = key !== null, id = `${key}|${text}`, c = this.key.classList; c.toggle("told", !!told); c.toggle("yes", told === "yes"); if (this.key.dataset.id === id) return; if (on && !this.key.dataset.id?.endsWith(`|${text}`)) { c.remove("pin", "low", "hop"); this.hop = 0; this.born = this.t; } this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
   /** The last frame: the contacts, large. */
   end(on: boolean) { if (!on) this.hush(); this.over = on; this.body.toggle("ending", on); }
   /** How far the engine is, 0 to 1. */

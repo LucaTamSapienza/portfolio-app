@@ -63,7 +63,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   // the clothes he sits in come along by themselves during the ride, and at the latest behind the black
   let changing: Promise<void> | null = null, changed = false; const change = () => (changing ??= (g.rider.cast.lounge?.() ?? Promise.resolve()).catch(() => {}).then(() => { changed = true; }));
   const m = place.plan.markers.muretto, edge = (() => { const w = place.plan.walls.find((q) => q.id === "muretto")?.pts ?? [[0, 159.6], [1, 159.6]]; for (let i = 0; i + 1 < w.length; i++) { const [a, b] = [w[i], w[i + 1]]; if ((a[0] - m.x) * (b[0] - m.x) <= 0) return a[1] + ((b[1] - a[1]) * (m.x - a[0])) / (b[0] - a[0] || 1); } return w[0][1]; })(), sit: Spot = {
-    id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + WALL + 0.05, z: edge }), act: async () => {
+    id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", last: true, on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + WALL + 0.05, z: edge }), act: async () => {
       void change(); const r = g.rider, y = place.ground.height(m.x, m.z), top = y + WALL, tall = upright(); all = true; if (touch) touch.visible = true; g.rig.play(view([m.x + 2.4, y + 2.1, m.z + 7], [m.x * 0.6, y + 6, 90], 50), 2.6);
       await g.clock.wait(r.dismount(g.journey.world) + 0.5); await g.fade(true, 0.4); await g.clock.until(() => changed, 2.5);
       Object.assign(r, { doing: "sit_wall", x: m.x, z: edge, y: top - SEAT - 0.01, yaw: Math.PI, pace: 0 }); Object.assign(r.cat, { x: m.x + HER, z: edge - 0.02, y: top - 0.012, yaw: Math.PI, pace: 0, sit: 1 }); rest = 0;
