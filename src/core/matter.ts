@@ -7,7 +7,7 @@ import * as TSL from "three/tsl";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
 
 const {
-  Fn, If, attribute, cameraViewMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, lights, log2, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, specularColor, specularColorBlended, specularF90, texture, time, uv, varying, vec2, vec3, vec4,
+  attribute, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, Fn, If, lights, log2, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, specularColor, specularColorBlended, specularF90, texture, time, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 type N = any;
 
@@ -31,7 +31,7 @@ class Around extends LightingNode {
   constructor(readonly cube: N, readonly mips: number) { super(); }
   private see(dir: N, r: N): N { return cubeTexture(this.cube, dir, max(float(this.mips - 1).add(log2(max(r, 0.004)).mul(1.2)), 0)).rgb; }
   setup(b: any): any {
-    const ray = (r: N, n: N) => r.pow(4).mix(positionViewDirection.negate().reflect(n), n).normalize().transformDirection(cameraViewMatrix); b.context.radiance.addAssign(this.see(ray(roughness, normalView), roughness));
+    const ray = (r: N, n: N) => r.pow(4).mix(positionViewDirection.negate().reflect(n), n).normalize().transformDirection(cameraWorldMatrix); b.context.radiance.addAssign(this.see(ray(roughness, normalView), roughness));
     const coat = b.context.lightingModel.clearcoatRadiance; if (coat) coat.addAssign(this.see(ray(clearcoatRoughness, clearcoatNormalView), clearcoatRoughness)); return undefined;
   }
 }
