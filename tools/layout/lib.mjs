@@ -100,6 +100,7 @@ export class Place {
 
   road(id, o) {
     const c = curve(o.pts, o.closed);
+    if (o.profile) c.pts.forEach((q, i) => { q[2] = o.profile(i * c.step, q[2], c.length); }); // heights drawn by hand over the same line
     this.curves[id] = c;
     const w = o.width ?? 5, wl = o.walkL ?? 0, wr = o.walkR ?? 0;
     this._roads[id] = { surface: o.surface ?? "asphalt", poly: ribbon(c, w / 2, w / 2), w, wl, wr };

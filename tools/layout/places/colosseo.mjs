@@ -10,9 +10,14 @@ const angle = (() => { const n = 7200, s = [0]; for (let i = 1; i <= n; i++) { c
 /** What is left of the outer wall, first and last bay. The cut has to fall inside the picture you sit in front of, with the lower ring behind it. */
 const TALL = [12, 41];
 
+/** How far from the ring the parapets begin. */
+const END = 45;
+// a ramp that climbs while it is still open on the square folds the cobbles like a wet blanket. It stays level with the square until
+// its parapet begins, and only from there it goes up: `d` metres from the ring, `was` the height of the long slope it joins further on
+const climb = (d, was) => { const k = Math.max(0, d - END), line = 0.084 * (k < 10 ? (k * k) / 20 : k - 5), a = Math.max(0, Math.min(1, 0.5 + (was - line) / 1.2)); return k === 0 ? 0 : Math.max(0, was + (line - was) * a - 0.6 * a * (1 - a) * Math.min(1, k / 30)); };
 p.road("anello", { width: 9, surface: "sampietrini", walkL: 0, walkR: 0, pts: ring(168, 12, 15, 0) });
-p.road("salita_o", { width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[-44, 163, 8.2], [-72, 156, 7.6], [-101, 137, 5.6], [-119, 106, 3], [-120, 70, 0.9], [-113, 40, 0.1], [...E(162, 15), 0]] });
-p.road("salita_e", { width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[...E(18, 15), 0], [116, 42, 0.1], [124, 72, 0.9], [121, 108, 3], [103, 138, 5.6], [76, 156, 7.6], [46, 163, 8.2]] });
+p.road("salita_o", { profile: (s, y, L) => climb(L - s, y), width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[-44, 163, 8.2], [-72, 156, 7.6], [-101, 137, 5.6], [-119, 106, 3], [-120, 70, 0.9], [-113, 40, 0.1], [...E(162, 15), 0]] });
+p.road("salita_e", { profile: climb, width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[...E(18, 15), 0], [116, 42, 0.1], [124, 72, 0.9], [121, 108, 3], [103, 138, 5.6], [76, 156, 7.6], [46, 163, 8.2]] });
 p.road("terrazza", { width: 7.5, surface: "sampietrini", walkL: 0, walkR: 0, pts: [[46, 163, 8.2], [0, 166, 8.4], [-44, 163, 8.2]] });
 p.road("arrivo", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[30, 240, 9], [30, 206, 9], [27, 186, 8.7], [18, 172, 8.45], [2, 166, 8.4]] });
 p.road("uscita", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[-2, 166, 8.4], [-20, 172, 8.45], [-29, 186, 8.7], [-32, 206, 9], [-32, 240, 9]] });
@@ -34,8 +39,7 @@ oval.forEach((a, i) => p.segment(a, oval[(i + 1) % oval.length]));
 p.out.colosseum = { a: A, b: B, arches: 80, height: 48.5, outerFrom: Math.round(angle(TALL[0]) * 10) / 10, outerTo: Math.round(angle(TALL[1]) * 10) / 10 };
 
 // towards the monument a low parapet all the way, so that going down is a tracking shot; towards the hill the high wall that holds it
-/** How far from the ring the parapets stop: corners are cut there. */
-const END = 45, L0 = p.curves.salita_o.length, L1 = p.curves.salita_e.length, west = p.offsetLine("salita_o", "R", 13, L0 - END, 0.5), east = p.offsetLine("salita_e", "R", END, L1 - 13, 0.5), brow = [[46, 156.7], [26, 158.6], [0, 159.6], [-26, 158.6], [-46, 156.7]];
+const L0 = p.curves.salita_o.length, L1 = p.curves.salita_e.length, west = p.offsetLine("salita_o", "R", 13, L0 - END, 0.5), east = p.offsetLine("salita_e", "R", END, L1 - 13, 0.5), brow = [[46, 156.7], [26, 158.6], [0, 159.6], [-26, 158.6], [-46, 156.7]];
 p.wall({ id: "muretto", pts: brow, h: 0.75, thick: 0.5, style: "travertine" });
 p.wall({ pts: [brow.at(-1), ...west], h: 0.8, thick: 0.42, style: "travertine" }).wall({ pts: [...east, brow[0]], h: 0.8, thick: 0.42, style: "travertine" });
 // cobbles go on under the parapets, or a line of nothing shows between the road and the wall
