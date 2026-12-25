@@ -1,42 +1,37 @@
 // A murmuration of books. Each one follows its seven nearest neighbours, as starlings do, and all of them circle a roost
-// that never stops moving. They flap their pages: a few beats, then a glide. One mesh, written again at every frame.
-import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type Texture } from "three/webgpu";
+// that never stops moving. They flap their covers: a few beats, then a glide. One mesh with a skeleton of eight bones a
+// book: it is drawn by the shader people already wear, and it knows where every page was a frame ago, or the picture
+// rebuilt over time would eat them against the sky.
+import { Bone, BufferAttribute, BufferGeometry, Matrix4, Skeleton, SkinnedMesh, Vector3, type Texture } from "three/webgpu";
 import { arrange, solid, type Soft } from "../core/matter.ts";
 import { clamp, damp, lerp, smooth } from "../core/math.ts";
-import { COVERS, coverAt, sheet } from "./bindery.ts";
+import { COVERS, coverAt, sheet, type Patch } from "./bindery.ts";
 
-/** Sections across a book from one edge of the cover to the other, sheets of paper that lift off the block. */
-const RIBS = 6, LEAVES = 2, POINTS = RIBS * 2 * 2 + LEAVES * 2 * 3, TRIS = (RIBS - 1) * 2 * 2 + LEAVES * 2 * 2;
+/** Half a book, open: width of a cover, half its height, half its spine, half its paper. Metres. */
+const W = 0.235, L = 0.165, SPINE = 0.02, BLOCK = 0.026, RIBS = 4;
+/** Of every book: a hinge and a fold on each side, four sheets that lift off the block. */
+const BONES = 8, SHEETS = 4;
 export interface Roost { /** Middle of the cloud, how wide it is, how fast they go. */ at: Vector3; wide: number; tall: number; pace: number }
 
+/** Bones nobody has to walk through: the flock writes where they are. */
+class Wings extends Skeleton { write: (m: Float32Array) => void = () => {}; constructor(n: number) { const b = new Bone(), i = new Matrix4(); super(Array(n).fill(b), Array(n).fill(i)); } update() { this.write(this.boneMatrices as Float32Array); if (this.boneTexture) this.boneTexture.needsUpdate = true; } }
+
 export class Flock {
-  readonly mesh: Mesh; readonly roost: Roost = { at: new Vector3(0, 20, 100), wide: 11, tall: 5, pace: 7.5 };
+  readonly mesh: SkinnedMesh; readonly roost: Roost = { at: new Vector3(0, 20, 100), wide: 11, tall: 5, pace: 7.5 };
   /** Something large in the way: they go round it. */
   readonly shun = new Vector3(0, -99, 0);
   /** 0 a loose cloud, 1 a tight one. A question squeezes it, an empty answer throws it open. */
   tight = 0; private squeeze = 0; private burst = 0; private t = 0;
   private p: Float32Array; private v: Float32Array; private up: Float32Array; private size: Float32Array; private beat: Float32Array; private phase: Float32Array; private rate: Float32Array; private near: Int16Array; private kind: Uint8Array; private gone: Float32Array;
-  private pos: BufferAttribute; private nor: BufferAttribute; private turn = 0; private heart = new Vector3(); private flee = new Vector3(); private scare = 0; private nextScare = 6;
+  private turn = 0; private heart = new Vector3(); private flee = new Vector3(); private scare = 0; private nextScare = 6;
   constructor(readonly count: number, map: Texture, readonly soft: Soft) {
     const n = count; this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.up = new Float32Array(n * 3); this.size = new Float32Array(n); this.beat = new Float32Array(n); this.phase = new Float32Array(n); this.rate = new Float32Array(n); this.near = new Int16Array(n * 7); this.kind = new Uint8Array(n); this.gone = new Float32Array(n);
-    let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, g = new BufferGeometry(), uv = new Float32Array(n * POINTS * 2), idx = new Uint16Array(n * TRIS * 3);
+    let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, shape = new Shape();
     for (let i = 0; i < n; i++) {
       const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 9; this.p.set([Math.cos(a) * r, 20 + (rnd() - 0.5) * 6, 100 + Math.sin(a) * r], i * 3); this.v.set([-Math.sin(a) * 6, 0, Math.cos(a) * 6], i * 3); this.up[i * 3 + 1] = 1;
-      this.size[i] = lerp(0.8, 1.5, rnd() ** 1.6); this.phase[i] = rnd() * 6.283; this.rate[i] = lerp(5.4, 3.1, (this.size[i] - 0.8) / 0.7); this.kind[i] = Math.floor(rnd() * COVERS); for (let k = 0; k < 7; k++) this.near[i * 7 + k] = Math.floor(rnd() * n);
-      this.lay(i, uv, idx);
+      this.size[i] = lerp(0.8, 1.5, rnd() ** 1.6); this.phase[i] = rnd() * 6.283; this.rate[i] = lerp(5.4, 3.1, (this.size[i] - 0.8) / 0.7); this.kind[i] = Math.floor(rnd() * COVERS); for (let k = 0; k < 7; k++) this.near[i * 7 + k] = Math.floor(rnd() * n); shape.book(i * BONES, coverAt(this.kind[i]), lerp(0.75, 1.25, rnd()));
     }
-    g.setAttribute("position", (this.pos = new BufferAttribute(new Float32Array(n * POINTS * 3), 3))); g.setAttribute("normal", new BufferAttribute(new Float32Array(n * POINTS * 3), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setIndex(new BufferAttribute(idx, 1)); arrange(g);
-    this.nor = g.attributes.normal as BufferAttribute; this.pos.setUsage(35048); this.nor.setUsage(35048); g.boundingSphere = new Sphere(new Vector3(0, 12, 100), 60);
-    this.mesh = new Mesh(g, solid({ map, rough: 0.78, specular: 0.5 }, "books")); this.mesh.castShadow = false; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.userData.soft = soft; this.mesh.name = "flock"; for (let i = 0; i < 90; i++) this.step(1 / 30); this.write();
-  }
-  /** Which part of the sheet every point shows, and which points make a triangle. The same for all: only covers differ. */
-  private lay(i: number, uv: Float32Array, idx: Uint16Array) {
-    const c = coverAt(this.kind[i]), w = sheet; let o = i * POINTS, k = i * TRIS * 3; const quad = (a: number, b: number, d: number, e: number) => { idx[k++] = a; idx[k++] = b; idx[k++] = d; idx[k++] = d; idx[k++] = b; idx[k++] = e; };
-    // cover, seen from below; the block of pages, seen from above
-    for (const face of [c, w.page]) { for (let r = 0; r < RIBS; r++) for (const z of [0, 1]) { const u = r / (RIBS - 1); uv[o * 2] = lerp(face.x0, face.x1, u); uv[o * 2 + 1] = lerp(face.y0, face.y1, z); o++; } const b = o - RIBS * 2; for (let r = 0; r < RIBS - 1; r++) face === c ? quad(b + r * 2, b + r * 2 + 1, b + r * 2 + 2, b + r * 2 + 3) : quad(b + r * 2, b + r * 2 + 2, b + r * 2 + 1, b + r * 2 + 3); }
-    for (let l = 0; l < LEAVES * 2; l++) { const b = o; for (let r = 0; r < 3; r++) { uv[o * 2] = lerp(w.leaf.x0, w.leaf.x1, r / 2); uv[o * 2 + 1] = w.leaf.y0; o++; } void b; }
-    // each loose leaf is a triangle pair hung from the spine
-    for (let l = 0; l < LEAVES * 2; l++) { const b = i * POINTS + RIBS * 4 + l * 3; idx[k++] = b; idx[k++] = b + 1; idx[k++] = b + 2; idx[k++] = b; idx[k++] = b + 2; idx[k++] = b + 1; }
+    const bones = new Wings(n * BONES), o = (this.mesh = new SkinnedMesh(shape.done(), solid({ map, rough: 0.78, specular: 0.5 }, "books"))); bones.write = (m) => this.write(m); o.bindMode = "detached"; o.bind(bones, new Matrix4()); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.userData.soft = soft; o.name = "flock"; for (let i = 0; i < 90; i++) this.step(1 / 30);
   }
   /** Throws them open, as when a hawk goes through. */
   scatter() { this.burst = 1; }
@@ -48,7 +43,7 @@ export class Flock {
   }
   give(i: number, at: Vector3, v: Vector3) { this.gone[i] = 0; at.toArray(this.p, i * 3); v.toArray(this.v, i * 3); }
 
-  update(dt: number) { for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 60) this.step(Math.min(left, 1 / 60)); this.write(); }
+  update(dt: number) { for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 60) this.step(Math.min(left, 1 / 60)); }
   private step(dt: number) {
     const { p, v, near, count: n, roost: R } = this; this.t += dt; const t = this.t; this.squeeze = damp(this.squeeze, 0, 0.55, dt); this.burst = damp(this.burst, 0, 0.8, dt);
     const tight = clamp(this.tight + this.squeeze * 0.55, 0, 1), W = R.wide * lerp(1, 0.62, tight) * (1 + this.burst * 1.4), H = R.tall * lerp(1, 0.75, tight) * (1 + this.burst), pace = R.pace * (1 + this.burst * 0.7 + this.squeeze * 0.25);
@@ -82,18 +77,43 @@ export class Flock {
     for (let k = 0; k < 7; k++) near[i * 7 + k] = id[k];
   }
   /** Every book, bent as it beats: the covers row, the paper follows a moment later. */
-  private write() {
-    const P = this.pos.array as Float32Array, N = this.nor.array as Int16Array, { p, v, up } = this; let o = 0;
+  private write(M: Float32Array) {
+    const { p, v, up } = this;
     for (let i = 0; i < this.count; i++) {
-      const q = i * 3, hide = this.gone[i] ? 0 : 1, s = this.size[i] * hide, W = 0.235 * s, L = 0.165 * s, a = Math.sin(this.phase[i]), b = this.beat[i], root = 0.2 + a * 0.85 * b, tip = 0.12 + Math.sin(this.phase[i] - 0.95) * 0.75 * b, sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
+      const q = i * 3, s = this.gone[i] ? 0 : this.size[i], ph = this.phase[i], b = this.beat[i], a = Math.sin(ph), root = 0.2 + a * 0.85 * b, fold = root + (Math.sin(ph - 0.95) - a) * 0.3 * b, sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
       const fx = v[q] * sl, fy = v[q + 1] * sl, fz = v[q + 2] * sl; let rx = up[q + 1] * fz - up[q + 2] * fy, ry = up[q + 2] * fx - up[q] * fz, rz = up[q] * fy - up[q + 1] * fx; const rl = 1 / (Math.hypot(rx, ry, rz) || 1); rx *= rl; ry *= rl; rz *= rl; const ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx, px = p[q], py = p[q + 1] - a * b * 0.05 * s, pz = p[q + 2];
-      const put = (x: number, y: number, z: number, nx: number, ny: number) => { P[o * 3] = px + rx * x + ux * y + fx * z; P[o * 3 + 1] = py + ry * x + uy * y + fy * z; P[o * 3 + 2] = pz + rz * x + uz * y + fz * z; N[o * 4] = (rx * nx + ux * ny) * 32767; N[o * 4 + 1] = (ry * nx + uy * ny) * 32767; N[o * 4 + 2] = (rz * nx + uz * ny) * 32767; o++; };
-      for (const face of [0, 1]) for (let r = 0; r < RIBS; r++) {
-        const side = r < RIBS / 2 ? -1 : 1, k = side < 0 ? RIBS / 2 - 1 - r : r - RIBS / 2, u = k / (RIBS / 2 - 1), ang = lerp(root, (root + tip) * 0.5, u), c = Math.cos(ang), y = Math.sin(ang), spine = 0.022 * s, thick = face ? 0.034 * s * (1 - u * 0.25) : 0, x = (spine + W * u * c - thick * y) * side, h = W * u * y + thick * c;
-        for (const z of [-1, 1]) put(x, h, z * (face ? L * 0.95 : L), face ? -y * side : y * side, face ? c : -c);
-      }
-      for (let l = 0; l < LEAVES * 2; l++) { const side = l % 2 ? 1 : -1, lag = 0.55 + Math.floor(l / 2) * 0.55, ang = 0.55 + 0.3 * Math.floor(l / 2) + Math.sin(this.phase[i] - lag * 1.6) * 0.8 * b, c = Math.cos(ang), y = Math.sin(ang), w = W * 0.93; put(0.01 * s * side, 0.03 * s, 0, -y * side, c); put((w * c) * side, w * y + 0.03 * s, L * 0.9, -y * side, c); put((w * c) * side, w * y + 0.03 * s, -L * 0.9, -y * side, c); }
+      // a bone turns around the spine by `ang` and stands at (x, y) from it; paper and boards are drawn lying flat
+      let o = i * BONES * 16; const put = (ang: number, x: number, y: number) => {
+        const c = Math.cos(ang) * s, k = Math.sin(ang) * s, X = x * s, Y = y * s; M[o] = rx * c + ux * k; M[o + 1] = ry * c + uy * k; M[o + 2] = rz * c + uz * k; M[o + 3] = 0; M[o + 4] = ux * c - rx * k; M[o + 5] = uy * c - ry * k; M[o + 6] = uz * c - rz * k; M[o + 7] = 0; M[o + 8] = fx * s; M[o + 9] = fy * s; M[o + 10] = fz * s; M[o + 11] = 0; M[o + 12] = px + rx * X + ux * Y; M[o + 13] = py + ry * X + uy * Y; M[o + 14] = pz + rz * X + uz * Y; M[o + 15] = 1; o += 16;
+      };
+      for (const side of [-1, 1]) { put(root * side, SPINE * side, 0); put(fold * side, (SPINE + W * 0.5 * Math.cos(root)) * side, W * 0.5 * Math.sin(root)); }
+      for (let l = 0; l < SHEETS; l++) { const side = l % 2 ? 1 : -1, far = l >> 1; put(Math.max(root + 0.05, 0.42 + 0.5 * far + Math.sin(ph - 0.9 - far * 0.8) * 0.8 * b) * side, 0.004 * side, BLOCK * 0.9); }
     }
-    this.pos.needsUpdate = true; this.nor.needsUpdate = true;
   }
+}
+
+/** Gathers the points of all the books, each tied to the bones that carry it. */
+class Shape {
+  private p: number[] = []; private n: number[] = []; private u: number[] = []; private b: number[] = []; private w: number[] = []; private i: number[] = [];
+  private dot(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, a: number, b = a, k = 0) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.u.push(u, v); this.b.push(a, b, 0, 0); this.w.push(1 - k, k, 0, 0); return this.p.length / 3 - 1; }
+  private quad(a: number, b: number, c: number, d: number) { this.i.push(a, b, c, c, b, d); }
+  /** `thick`: how many pages, more or less. */
+  book(b0: number, c: Patch, thick: number) {
+    const pg = sheet.page, lf = sheet.leaf, edge = { x: lerp(lf.x0, lf.x1, 0.04), y: lerp(lf.y0, lf.y1, 0.03) }, T = BLOCK * thick;
+    for (const side of [-1, 1]) {
+      const hinge = b0 + (side < 0 ? 0 : 2), fold = hinge + 1;
+      // where a point at distance x from the spine hangs: on the hinge, on the fold, half and half in between
+      const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) => { const k = smooth(0.36, 0.64, x / W); return k < 0.5 ? this.dot(x * side, y, z, nx * side, ny, nz, u, v, hinge, hinge, 0) : this.dot((x - W * 0.5) * side, y, z, nx * side, ny, nz, u, v, fold, fold, 0); };
+      const strip = (x0: number, x1: number, y: (k: number) => number, z: number, ny: number, f: Patch) => { let was: number[] | null = null; for (let r = 0; r < RIBS; r++) { const k = r / (RIBS - 1), x = lerp(x0, x1, k), u = lerp(f.x0, f.x1, 0.5 + side * lerp(0.03, 0.5, x / W)), now = [put(x, y(k), -z, 0, ny, 0, u, f.y0), put(x, y(k), z, 0, ny, 0, u, f.y1)]; if (was) this.quad(was[0], was[1], now[0], now[1]); was = now; } };
+      const top = (k: number) => 0.004 + T * (1 - 0.3 * k * k) * Math.min(1, 0.55 + k * 3); strip(0, W, () => 0, L, -1, c); strip(0, W * 0.95, top, L * 0.95, 1, pg);
+      // the edges of the pages: in front, at the head and at the foot
+      const X = W * 0.95, Z = L * 0.95, e = [put(X, 0.002, -Z, 1, 0, 0, edge.x, edge.y), put(X, 0.002, Z, 1, 0, 0, edge.x, edge.y), put(X, top(1), -Z, 1, 0, 0, edge.x, edge.y), put(X, top(1), Z, 1, 0, 0, edge.x, edge.y)]; this.quad(e[0], e[1], e[2], e[3]);
+      for (const z of [-Z, Z]) { let was: number[] | null = null; for (let r = 0; r < RIBS; r++) { const k = r / (RIBS - 1), now = [put(X * k, 0.002, z, 0, 0, Math.sign(z), edge.x, edge.y), put(X * k, top(k), z, 0, 0, Math.sign(z), edge.x, edge.y)]; if (was) this.quad(was[0], was[1], now[0], now[1]); was = now; } }
+    }
+    // the back of the book, between the two hinges
+    const s = [-1, 1].flatMap((q) => [-L, L].map((z) => this.dot(0, 0, z, 0, -1, 0, lerp(c.x0, c.x1, 0.5 + q * 0.035), z < 0 ? c.y0 : c.y1, b0 + (q < 0 ? 0 : 2)))); this.quad(s[0], s[1], s[2], s[3]);
+    // loose sheets, curled by the wind
+    for (let l = 0; l < SHEETS; l++) { const q = l % 2 ? 1 : -1, bone = b0 + 4 + l; let was: number[] | null = null; for (let r = 0; r < 4; r++) { const k = r / 3, x = W * 0.92 * k, y = 0.075 * Math.sin(k * 2.6) * (l < 2 ? 1 : 0.7), nx = -0.7 * Math.cos(k * 2.6), now = [-1, 1].map((z) => this.dot(x * q, y, z * L * 0.93, nx * q * 0.7, 0.8, 0, lerp(lf.x0, lf.x1, 0.06 + 0.9 * k), z < 0 ? lf.y0 : lf.y1, bone)); if (was) this.quad(was[0], was[1], now[0], now[1]); was = now; } }
+  }
+  done() { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(this.n), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(this.u), 2)); g.setAttribute("skinIndex", new BufferAttribute(new Uint16Array(this.b), 4)); g.setAttribute("skinWeight", new BufferAttribute(new Float32Array(this.w), 4)); g.setIndex(this.i); return arrange(g); }
 }
