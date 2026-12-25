@@ -57,7 +57,7 @@ class Scene:
             if r.surface not in ("asphalt", "sampietrini"): continue
             hw = r.width / 2
             def ok(q): return s.near(q) and contains_xy(s.g.paved, *q) and not s.plan.holes.buffer(1.2).contains(Point(*q))
-            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), 1.0, 1.0)
+            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), .9, .9)      # 64 centimetres of iron, and the tar around it
             for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.lay(3, *q, rng.uniform(0, 3), .24, .24)
             for d in np.arange(rng.uniform(5, 15), r.length, 31):
                 for sg in (1, -1): q = r.at(d, sg * (hw - .27))[0]; t = r.at(d + .5, sg * (hw - .27))[0] - q; ok(q) and s.lay(2, *q, float(np.arctan2(t[0], t[1])), .48, .48)

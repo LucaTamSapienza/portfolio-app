@@ -57,6 +57,8 @@ export class Rain {
   /** Before the first cloud, so that the first drop does not stop the ride. */
   ready() { return this.stage.prepare(this.mesh).catch(() => {}); }
   set(v: number) { this.power.value = v; this.mesh.visible = v > 0.004; }
+  /** The way the eye goes, metres per second. */
+  get pan(): Vector3 { return this.flow.value as Vector3; }
   /** Call it when the eye has moved. A jump is not a speed. */
   follow(eye: Vector3, dt: number) { this.v.copy(eye).sub(this.was).divideScalar(Math.max(dt, 1e-3)); this.was.copy(eye); if (this.v.length() > 25) return; (this.flow.value as Vector3).lerp(this.v, 1 - Math.exp(-dt * 14)); }
 }

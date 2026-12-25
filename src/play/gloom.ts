@@ -1,15 +1,16 @@
 // The dark of a summer storm. The light that Cycles left on the street was measured under a clear sky: here it goes down and
 // turns to lead, the lamps on the walls come on one after the other as they do when their eye sees no sun, and far behind
 // the roofs a bolt splits the air.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix3, Mesh, MeshBasicNodeMaterial, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, Matrix3, Mesh, MeshBasicNodeMaterial, RGBAFormat, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { arrange, clear, type Look, type Soft } from "../core/matter.ts";
-import { clamp, rng, smooth } from "../core/math.ts";
+import { softAt } from "../actors/lit.ts";
+import { clamp, noise1, rng, smooth } from "../core/math.ts";
 import type { Game } from "../game.ts";
 import { HaloSheet } from "../world/halo.ts";
 import type { Place } from "../world/place.ts";
 
-const { attribute, cameraPosition, exp, float, floor, fract, hash, max, mix, positionGeometry, positionView, select, sin, smoothstep, time, uniform, uniformArray, varying, vec2, vec3 } = TSL as any;
+const { attribute, cameraPosition, cameraProjectionMatrix, exp, float, floor, fract, hash, max, mix, positionGeometry, positionView, screenSize, select, smoothstep, time, uniform, uniformArray, varying, vec2, vec3 } = TSL as any;
 type N = any;
 /** What is left of the light of the day under the thickest cloud, colour by colour. */
 const LEAD = [0.35, 0.405, 0.475] as const, WARM = new Color(1, 0.56, 0.22);
@@ -65,34 +66,50 @@ export class Bolt {
   set(k: number) { this.mesh.visible = k > 0.02; this.look.shine = 34 * k; this.look.opacity = Math.min(1, k * 2.5); }
 }
 
-/** Where a gutter has been broken for years the roof comes down in one place: two or three threads of water that waver together, thin
- *  out, break into beads on the way, and make a small commotion where they land. Too quick to have a past: drawn clean, like the drops. */
+/** Where a gutter has been broken for years the roof comes down in one place: a thread of water that wavers, tears and closes again, a dust of
+ *  tiny splashes where it lands, and a dark tongue that runs from there to the kerb. Too quick to have a past: the water is drawn clean, like the drops. */
 export class Spouts {
-  readonly mesh: Mesh; private power = uniform(0); private some = false;
-  constructor(readonly g: Game, place: Place, rows = 16) {
-    const r = rng(41), seen: number[] = [], P: number[] = [], F: number[] = [], K: number[] = [], idx: number[] = [], { stage, rainfall: R } = g, wall = stage.wall;
-    const strip = (n: number, x: number, y: number, z: number, top: number, k: number, lands: number) => { const o = K.length; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { P.push(e, i / n, lands); F.push(x, y, z, top); K.push(k); if (e > 0 && i < n) { const a = o + i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } };
+  readonly mesh: Mesh; private tongue: Mesh | null = null; private power = uniform(0); private some = false;
+  constructor(readonly g: Game, place: Place, rows = 28, dust = 34) {
+    const r = rng(41), seen: number[] = [], P: number[] = [], F: number[] = [], K: number[] = [], idx: number[] = [], feet: { x: number; z: number; side: number; k: number }[] = [], { stage, rainfall: R } = g, wall = stage.wall;
+    const strip = (n: number, x: number, y: number, z: number, top: number, k: number, kind: number) => { const o = K.length; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { P.push(e, i / n, kind); F.push(x, y, z, top); K.push(k); if (e > 0 && i < n) { const a = o + i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } };
     for (const b of place.plan.buildings as { poly: [number, number][]; floors: number }[]) for (const [x, z] of b.poly) {
-      if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, X = x + (r() - 0.5) * 1.4, Z = z + side * 0.42, y = place.ground.height(X, Z), k = r(); strip(rows, X, y, Z, b.floors * 3.5 + 0.8, k, 0); strip(1, X, y, Z, 0, k, 1);
+      if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, X = x + (r() - 0.5) * 1.4, Z = z + side * 0.42, y = place.ground.height(X, Z), k = r(); strip(rows, X, y, Z, b.floors * 3.5 + 0.8, k, 0); feet.push({ x: X, z: Z, side, k });
+      for (let j = 0; j < dust; j++) strip(1, X, y, Z, r(), r(), 1);
     }
     this.some = K.length > 0; if (!this.some) strip(1, 0, -99, 0, 1, 0, 0);
     const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); geo.setAttribute("foot", new BufferAttribute(new Float32Array(F), 4)); geo.setAttribute("seed", new BufferAttribute(new Float32Array(K), 1)); geo.setIndex(idx);
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: !wall, side: DoubleSide }), p = positionGeometry as N, foot = attribute("foot", "vec4") as N, seed = attribute("seed", "float") as N, lands = p.z.greaterThan(0.5) as N, to = cameraPosition.sub(foot.xyz) as N, flat = vec3(to.z, 0, to.x.negate()).normalize() as N, wide = mix(0.045, 0.2, p.y) as N, fall = p.y.mul(foot.w) as N;
-    m.positionNode = foot.xyz.add(flat.mul(p.x.mul(select(lands, 0.5, wide)))).add(vec3(0, select(lands, p.y.mul(0.5), foot.w.sub(fall)), 0));
-    const f = varying(p.y) as N, X = varying(p.x.mul(wide)) as N, across = varying(p.x) as N, k = varying(seed) as N, down = varying(fall) as N, kind = varying(p.z) as N, pixel = varying(to.length().mul(0.0011)) as N;
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: !wall, side: DoubleSide }), p = positionGeometry as N, foot = attribute("foot", "vec4") as N, seed = attribute("seed", "float") as N, lands = p.z.greaterThan(0.5) as N, to = cameraPosition.sub(foot.xyz) as N, flat = vec3(to.z, 0, to.x.negate()).normalize() as N, pixel = to.length().mul(2).div(cameraProjectionMatrix.element(1).y.mul(screenSize.y)).toVar() as N, wide = max(mix(0.03, 0.1, p.y), pixel.mul(3)).toVar() as N, fall = p.y.mul(foot.w) as N;
+    // a splash is a crumb of water on its way up or down, drawn as the line it makes while the shutter is open: never a ball. Each has its own arc, and a new one every time
+    const life = time.mul(seed.mul(1.7).add(2.4)).add(foot.w.mul(29)) as N, n = floor(life), t = fract(life).toVar() as N, a = hash(n.mul(17).add(seed.mul(9973))).mul(6.283).toVar() as N, b = hash(n.mul(31).add(foot.w.mul(7919))).toVar() as N, up = b.mul(1.5).add(0.45).toVar() as N, out = hash(n.mul(53).add(seed.mul(3571))).mul(0.75).add(0.12).toVar() as N, air = up.mul(2 / 9.81).toVar() as N, s = t.mul(air).toVar() as N;
+    const v = vec3(a.cos().mul(out), up.sub(s.mul(9.81)), a.sin().mul(out)).toVar() as N, at = vec3(a.cos().mul(out).mul(s), up.mul(s).sub(s.mul(s).mul(4.9)).add(0.006), a.sin().mul(out).mul(s)) as N, crumb = max(b.mul(0.0011).add(0.0008), pixel.mul(0.8)) as N, across_ = v.cross(to).normalize() as N;
+    m.positionNode = foot.xyz.add(select(lands, at.add(v.mul(p.y.sub(0.5)).mul(1 / 70)).add(across_.mul(p.x).mul(crumb)), flat.mul(p.x.mul(wide)).add(vec3(0, foot.w.sub(fall), 0))));
+    const f = varying(p.y) as N, X = varying(p.x.mul(wide)) as N, across = varying(p.x) as N, k = varying(seed) as N, down = varying(fall) as N, kind = varying(p.z) as N, px = varying(pixel) as N, faint = varying(t.oneMinus().mul(b.mul(0.0011).add(0.0008).div(crumb).sqrt())) as N;
     const slow = (x: N) => { const i = floor(x), q = fract(x); return mix(hash(i), hash(i.add(1)), q.mul(q).mul(float(3).sub(q.mul(2)))); };
     // whatever a drop did when it left the pipe it goes on doing while it falls: bends and gaps travel down with the water, and stretch
     const when = time.add(20).add(k.mul(50)).sub(down.mul(2 / 9.81).sqrt()).toVar(); let dry: N = float(1);
-    for (const [j, [a, b, c]] of [[9, 23, 13], [7.3, 19, 17], [11.7, 29, 11]].entries()) {
-      const at = sin(when.mul(a).add(j * 2.1)).mul(0.5).add(sin(when.mul(b).add(j)).mul(0.28)).mul(f.mul(0.13).add(0.012)), thin = mix(0.008, 0.0036, f), w = max(thin, pixel), whole = smoothstep(f.mul(0.5).add(0.18), f.mul(0.5).add(0.42), slow(when.mul(c * 1.9).add(j * 97)));
-      dry = dry.mul(exp(X.sub(at).div(w).pow(2).negate()).mul(thin.div(w)).mul(whole).mul(0.5).oneMinus());
+    for (const [j, [a, b, c, share]] of [[9, 23, 13, 1], [7.3, 19, 27, 0.6], [11.7, 29, 41, 0.45]].entries()) {
+      const at = slow(when.mul(a).add(j * 31)).sub(0.5).mul(f.mul(0.055).add(0.008)).add(slow(when.mul(b).add(j * 7)).sub(0.5).mul(f.mul(0.035).add(0.004))), thick = mix(0.0055, 0.0028, f).mul(slow(when.mul(c).add(j * 13)).mul(1.3).add(0.35)).toVar(), w = max(thick, px.mul(0.75)), whole = smoothstep(f.mul(0.42).add(0.12), f.mul(0.42).add(0.5), slow(when.mul(c * 2.3).add(j * 97)));
+      dry = dry.mul(exp(X.sub(at).div(w).pow(2).negate()).mul(thick.div(w).sqrt()).mul(whole).mul(share).mul(0.62).oneMinus());
     }
-    // where it lands: beads thrown up on their own arcs, over a breath of spray
-    const e = vec2(across.mul(0.5), f.mul(0.5)); let burst: N = exp(vec2(e.x.div(0.2), e.y.sub(0.03).div(0.055)).length().pow(2).negate()).mul(0.13);
-    for (let j = 0; j < 7; j++) { const life = time.mul(2.6 + (j % 3) * 0.5).add(k.mul(9)).add(j * 0.37), n = floor(life), t = fract(life), d = hash(n.add(j * 131)), u = hash(n.add(j * 57 + 900)), c = vec2(d.sub(0.5).mul(0.86).mul(t), t.mul(t.oneMinus()).mul(u.mul(0.9).add(0.35)).add(0.012)); burst = burst.add(exp(e.sub(c).dot(e.sub(c)).mul(-9000)).mul(t.oneMinus()).mul(0.55)); }
-    m.colorNode = varying((R.air as N).mul(1.05).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), burst.min(0.6).mul(0.8), dry.oneMinus().mul(smoothstep(0, 0.05, f)).mul(0.27)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
+    const along = f.mul(2).sub(1), line = exp(across.mul(across).mul(-3.2)).mul(along.mul(along).oneMinus()).mul(faint).mul(0.42);
+    m.colorNode = varying((R.air as N).mul(0.95).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), line, dry.oneMinus().mul(smoothstep(0, 0.05, f)).mul(0.36)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
     this.mesh = new Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.renderOrder = 4; (wall ? stage.over : place.root).add(this.mesh); if (this.some) void stage.prepare(this.mesh).catch(() => {});
+    if (feet.length) { this.tongue = run(feet, place); this.tongue.visible = false; if (g.soft) this.tongue.userData.soft = softAt(g.soft, 75, 1, 182); place.root.add(this.tongue); }
   }
-  update(rain: number) { this.mesh.visible = this.some && rain > 0.35; this.power.value = smooth(0.35, 0.8, rain); }
-  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); }
+  update(rain: number) { this.mesh.visible = this.some && rain > 0.35; this.power.value = smooth(0.35, 0.8, rain); if (this.tongue) { this.tongue.visible = this.mesh.visible; ((this.tongue.material as MeshStandardNodeMaterial).userData.look as Look).opacity = this.power.value as number; } }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); if (this.tongue) { this.tongue.removeFromParent(); this.tongue.geometry.dispose(); const m = this.tongue.material as MeshStandardNodeMaterial; m.userData.look.map?.dispose(); m.dispose(); } }
+}
+
+/** Water on its way to the kerb: a dark tongue that wanders, splits round what stands higher and drops over the edge. It lies on the pavement as the pavement lies. */
+function run(feet: { x: number; z: number; side: number; k: number }[], place: Place): Mesh {
+  const NX = 64, NY = 128, px = new Uint8Array(NX * NY * 4), LONG = 1.72, WIDE = 0.62, N = 9, M = 4;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const v = (j + 0.5) / NY, u = ((i + 0.5) / NX) * 2 - 1, bend = (noise1(v * 3.1 + 7) - 0.5) * 0.7 * smooth(0, 0.3, v), half = 0.34 * smooth(-0.06, 0.1, v) * (1 - 0.45 * smooth(0.1, 0.45, v)) + (noise1(v * 11 + 3) - 0.5) * 0.2 + 0.06, d = Math.abs(u - bend) - half, fork = Math.abs(u - bend - 0.42 * smooth(0.45, 0.8, v)) - 0.1 * smooth(0.45, 0.6, v), o = (j * NX + i) * 4;
+    px[o + 3] = 200 * Math.max(smooth(0.09, -0.07, d + (noise1(i * 0.31 + j * 0.27) - 0.5) * 0.1), 0.85 * smooth(0.06, -0.04, fork)) * smooth(1, 0.7, Math.abs(u)) * smooth(0, 0.05, v) * smooth(1, 0.985, v);
+  }
+  const map = new DataTexture(px, NX, NY, RGBAFormat); map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true; const pos: number[] = [], uvs: number[] = [], nor: number[] = [], idx: number[] = [];
+  for (const q of feet) { const o = pos.length / 3; for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) { const v = j / N, u = (i / M) * 2 - 1, x = q.x + (u * WIDE) / 2 + (q.k - 0.5) * 0.5 * v, z = q.z - q.side * 0.16 + q.side * v * LONG; pos.push(x, place.ground.height(x, z) + 0.006, z); nor.push(0, 1, 0); uvs.push(q.k > 0.5 ? i / M : 1 - i / M, v); if (i && j) { const a = o + j * (M + 1) + i; idx.push(a, a - 1, a - M - 1, a - 1, a - M - 2, a - M - 1); } } }
+  const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); geo.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2)); geo.setIndex(idx);
+  const o = new Mesh(arrange(geo), clear({ map, lit: 0, specular: 0.12, rough: 0.4 }, "stain")); o.name = "tongues"; o.receiveShadow = true; o.renderOrder = 1; o.userData.unseen = true; return o;
 }
