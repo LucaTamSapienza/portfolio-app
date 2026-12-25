@@ -55,15 +55,18 @@ def build(S):
         on = lambda m: np.array([np.interp(m, seg, A[:, 0]), np.interp(m, seg, A[:, 1])])
         def ray(m):      # where the ring is at `m` metres, and which way a joint points there
             d = on(min(m + .15, seg[-1])) - on(max(m - .15, 0)); r = np.array([d[1], -d[0]]) / np.linalg.norm(d); return on(m), r if r @ (on(m) - [0, 1.0]) > 0 else -r
+        wet = rng.choice([-1, 1]) * rng.uniform(1.4, 2.8)
+        def tear(V):      # water found one way down from the coping, and goes over stones and joints alike: that is all the stones have in common
+            V = np.asarray(V, float); return 1 - .30 * np.exp(-((V[:, 0] - wet - .06 * np.sin(V[:, 1] * 3)) / .42) ** 2) * np.clip((V[:, 1] - 2.2) / 3, .15, 1)
         def put(mat, V, z, n_, F, tint, mask, dens=9, q=None):
-            V = np.asarray(V, float); P = O + V[:, :1] * U + V[:, 1:2] * UP + np.broadcast_to(np.asarray(z, float), len(V))[:, None] * N; F = np.array(F); g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); n_ = np.broadcast_to(n_, P.shape); F = np.where(((g * n_[F[:, 0]]).sum(1) < 0)[:, None], F[:, ::-1], F); q = V[:, :2] if q is None else np.asarray(q, float); q = q - q.min(0); S.bag.add(ch, mat, P, n_, F, q + rng.uniform(0, 9, 2), tint, mask, q, S.bag.atlas.chart(*(q.max(0) + .01), dens))
-        def deep(a, b, z0, z1, n_, T, M): l = np.linalg.norm(b - a); put("sill", [a, b, b, a], [z0, z0, z1, z1], unit(n_), [(0, 1, 2), (0, 2, 3)], T, M, 9, [(0, z0), (l, z0), (l, z1), (0, z1)])      # a side that runs into the wall: unrolled, not looked at from the front
+            V = np.asarray(V, float); P = O + V[:, :1] * U + V[:, 1:2] * UP + np.broadcast_to(np.asarray(z, float), len(V))[:, None] * N; F = np.array(F); g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); n_ = np.broadcast_to(n_, P.shape); F = np.where(((g * n_[F[:, 0]]).sum(1) < 0)[:, None], F[:, ::-1], F); uv = V[:, :2] + 7 if q is None else None; q = V[:, :2] if q is None else np.asarray(q, float); q = q - q.min(0); T = np.tile(np.asarray(tint, float), (len(V), 1)); T[:, :3] *= tear(V)[:, None]; S.bag.add(ch, mat, P, n_, F, q + rng.uniform(0, 9, 2) if uv is None else uv, T, mask, q, S.bag.atlas.chart(*(q.max(0) + .01), dens))
+        def deep(a, b, z0, z1, n_, T, M): l = np.linalg.norm(b - a); put("cement", [a, b, b, a], [z0, z0, z1, z1], unit(n_), [(0, 1, 2), (0, 2, 3)], T, M, 9, [(0, z0), (l, z0), (l, z1), (0, z1)])      # a side that runs into the wall: unrolled, not looked at from the front
         flat = lambda v: U * v[0] + UP * v[1]; joints = [ray(seg[-1] * i / k) for i in range(k + 1)]
         tall = [.84 if i == k // 2 else (.74 if i % 2 else .52) if min(joints[i][0][1], joints[i + 1][0][1]) < JAMB - .1 else .60 for i in range(k)]; R = [q for i in range(k) for h in [min(tall[max(0, i - 1):i + 2]) - .02] for p, r in joints[i:i + 2] for q in (p - r * .02, p + r * h)]; put("cement", R, Z1 - .022, N, [t for i in range(k) for t in ((4 * i, 4 * i + 1, 4 * i + 3), (4 * i, 4 * i + 3, 4 * i + 2))], (.30, .275, .24, .9), (.3, .3, 0, 0), 5)      # the mortar
         for i in range(k):
-            (p0, r0), (p1, r1) = joints[i], joints[i + 1]; key = i == k // 2; jamb = min(p0[1], p1[1]) < JAMB - .1; hh = tall[i]; c = col * rng.uniform(.88, 1.04); wear = 1 if not jamb else .72 + .28 * min(1, p0[1] / 1.4); side = unit(np.append(p1 - p0, 0))[:2] * .005; z1 = Z1 + (.07 if key else rng.uniform(0, .010))
-            Q = np.array([p0 - r0 * .03 + side, p1 - r1 * .03 - side, p1 + r1 * hh - side, p0 + r0 * hh + side]); M = (.25, max(0, 1 - p0[1] / 1.1), 0, rng.random() * .2); T = (*(c * wear), .85); mid = Q.mean(0); e = .022; I = Q + (mid - Q) * (e / np.maximum(np.linalg.norm(mid - Q, axis=1), .01) * 1.35)[:, None]; H_ = Q + (I - Q) * .3
-            put("sill", np.vstack([I, H_]), [z1] * 4 + [z1 - .3 * e] * 4, np.array([N] * 4 + [unit(N + flat(h - m_) * .9 / .4) for h, m_ in zip(H_, [mid] * 4)]), [(0, 1, 2), (0, 2, 3)] + [t for a_ in range(4) for b_ in [(a_ + 1) % 4] for t in ((a_, a_ + 4, b_ + 4), (a_, b_ + 4, b_))], T, M)
+            (p0, r0), (p1, r1) = joints[i], joints[i + 1]; key = i == k // 2; jamb = min(p0[1], p1[1]) < JAMB - .1; hh = tall[i]; c = col * .92 * rng.uniform(.92, 1.08); wear = 1 if not jamb else .72 + .28 * min(1, p0[1] / 1.4); side = unit(np.append(p1 - p0, 0))[:2] * .005; z1 = Z1 + (.07 if key else rng.uniform(0, .010))
+            Q = np.array([p0 - r0 * .03 + side, p1 - r1 * .03 - side, p1 + r1 * hh - side, p0 + r0 * hh + side]); M = (.25, max(0, 1 - p0[1] / 1.1), 0, rng.random() * .2); T = (*(c * wear), .35); mid = Q.mean(0); e = .022; I = Q + (mid - Q) * (e / np.maximum(np.linalg.norm(mid - Q, axis=1), .01) * 1.35)[:, None]; H_ = Q + (I - Q) * .3
+            put("cement", np.vstack([I, H_]), [z1] * 4 + [z1 - .3 * e] * 4, np.array([N] * 4 + [unit(N + flat(h - m_) * .9 / .4) for h, m_ in zip(H_, [mid] * 4)]), [(0, 1, 2), (0, 2, 3)] + [t for a_ in range(4) for b_ in [(a_ + 1) % 4] for t in ((a_, a_ + 4, b_ + 4), (a_, b_ + 4, b_))], T, M)
             for a_, b_, n_ in ((Q[0], Q[1], -flat(r0 + r1)), (Q[3], Q[2], flat(r0 + r1))): deep(a_, b_, z1 - .3 * e, Z0, n_, T, M)
             if jamb or key:      # longer than its neighbours: its two beds show
                 for a_, b_, n_ in ((Q[0], Q[3], -flat(p1 - p0)), (Q[1], Q[2], flat(p1 - p0))): deep(a_, b_, z1 - .3 * e, 0, n_, T, M)
@@ -80,12 +83,13 @@ def build(S):
         # coping that follows the wall down, a moulding over the arch, pilasters
         for a, b in zip(xs, xs[1:]): p, q = O + U * a + UP * prof(a), O + U * b + UP * prof(b); d = unit(q - p); S.bag.box(ch, "sill", (p + q) / 2 + UP * .06, d, unit(np.cross(N, d)), N, (np.linalg.norm(q - p) - .006, .17, .8), bevel=.02, tint=(*(col * rng.uniform(.84, 1.02)), .9), mask=(.2, 0, .1, rng.random() * .3), dens=7, faces="fudlr", uv0=rng.uniform(0, 9, 2))
         S.bag.sweep(ch, "sill", [O + U * -7.0 + UP * 6.75, O + U * 7.0 + UP * 6.75], [(0, 0), (.06, .02), (.08, .14), (.2, .2), (.21, .3), (0, .34)], side=N, tint=(*col, .85), mask=(.4, 0, .4, 0), dens=7, caps=True)
-        for x in (-6.3, 6.3): S.bag.box(ch, "sill", O + U * x + UP * 3.2 + N * .1, U, UP, N, (.95, 7.4, .3), bevel=.02, tint=(*(col * .97), .85), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x, 0))
+        for x in (-6.3, 6.3): S.bag.box(ch, "cement", O + U * x + UP * 3.2 + N * .1, U, UP, N, (.95, 7.4, .3), bevel=.02, tint=(*(col * .88), .4), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x + 7, 7))
         o = type("o", (), {})(); o.S, o.U, o.N = S, U, N; o.at = lambda u, y, q=0.0: O + U * u + UP * (y - B.y) + N * q; w = 9.0
         for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, [], rng, 1.4)
-        # fence on the edge, ivy over it, the bank behind
+        # an iron railing where somebody could fall on the road, the green that comes over the wall, and the hill the road goes under
+        for a in np.arange(-7.2, 7.1, 2.4): S.parts.place("mouthrail", K.rail(2.4, 1.05, .13), O + U * (a if U @ np.cross(UP, N) > 0 else a + 2.4) + UP * (float(prof(a + 1.2)) + .13) - N * .22, float(np.arctan2(N[0], N[2])), 1, IRON[1], rng.random())
         for a in np.arange(-reach[-1] + .5, reach[1] - .6, 2.4):
-            y = float(prof(a)); S.parts.place("netpost1.4", K.netpost(1.4), O + U * a + UP * y - N * .7, float(np.arctan2(N[0], N[2])), 1, "#5b6158", rng.random()); y2 = float(prof(min(a + 2.4, reach[1]))); p, q = O + U * a - N * .7, O + U * (a + 2.4) - N * .7; Q = [p + UP * y, q + UP * y2, q + UP * (y2 + 1.4), p + UP * (y + 1.4)]; S.bag.add(ch, "net", Q, N, [(0, 1, 2), (0, 2, 3)], [(0, 0), (2.4, 0), (2.4, 1.4), (0, 1.4)], (*hexrgb("#5b6158"), .5))
+            y, y2 = float(prof(a)), float(prof(min(a + 2.4, reach[1])))
             if rng.random() < .75: S.over(O + U * a + UP * 0, U, N, 2.2, (y + y2) / 2 + .12, rng, .85)
         bank(S, B, reach, prof, ch, rng)
 
@@ -126,13 +130,42 @@ def weather(S, ch, mat, tint, O, U, N, face, prof, chart, corner, reach):
         x, y, a, b = rng.choice([-1, 1]) * rng.uniform(9, max(9.1, min(reach.values()) - 2)), rng.uniform(.8, 2.6), rng.uniform(.5, 1.3), rng.uniform(.4, .9)
         if float(prof(abs(x) + a)) > y + b + .3: k = rng.uniform(.80, 1.16); lay(np.array([x, x + a * .5, x + a]), np.array([y, y + b]), lambda a_, b_: np.full((len(a_), 1), k), .0045)
 
+# what the road goes under. Metres of earth over the wall, and what stands on it
+OVER = {"borgata": (4.6, "road"), "sanlorenzo": (2.4, "railway"), "martes": (3.6, "street"), "minerva": (3.4, "park"), "colosseo": (4.8, "park")}
+def mast(p):
+    """What holds the wire over a railway: a post of steel, an arm, two insulators."""
+    T = dict(tint=K.col("#6d706c"), own=0, rough=.7, metal=.2); p.box((0, 3.6, 0), (.22, 7.2, .16), faces="lrfbu", **T); p.tube([(0, 6.7, 0), (2.7, 6.9, 0)], .035, 5, **T); p.tube([(0, 5.6, 0), (2.5, 6.0, 0)], .03, 5, **T); p.tube([(0, 7.1, 0), (1.5, 6.82, 0)], .012, 4, **T); [p.lathe([(.03, y), (.07, y + .05), (.03, y + .1), (.07, y + .15), (.03, y + .2)], 7, c=(x, 0, 0), tint=K.col("#5a3a2a"), own=0, rough=.3) for x, y in ((.45, 6.62), (.45, 5.6))]
+def guard(p):
+    """Two metres of guard rail: a steel ribbon with two waves on a short post."""
+    prof = [(-.155, 0), (-.12, .045), (-.06, .045), (0, 0), (.06, .045), (.12, .045), (.155, 0)]; T = dict(own=1, rough=.55, metal=.3, grime=.5)
+    for (a, za), (b, zb) in zip(prof, prof[1:]):
+        for sg in (1, -1): p.quad((-1 * sg, .62 + a, .06 + za), K.X * sg, v3(0, b - a, zb - za), 2, float(np.hypot(b - a, zb - za)), **T)
+    p.box((0, .35, 0), (.10, .85, .10), faces="lrfb", **T)
+def lamppost(p):
+    T = dict(tint=K.col("#4a4d4a"), own=0, rough=.6); p.tube([(0, -.2, 0), (0, 6.2, 0)], .06, 7, **T); p.tube([(0, 6.2, 0), (0, 6.75, .5), (0, 6.85, 1.3)], .035, 5, **T); p.box((0, 6.83, 1.55), (.2, .09, .55), faces="lrfbud", **T)
 def bank(S, B, reach, prof, ch, rng):
-    D = np.concatenate([[-FRONT + .3], np.arange(3, B.length + 26, 4.0)]); E = np.linspace(-1, 1, 25); P, L = [], []
+    from .far import pine
+    R, kind = OVER[S.plan.name]; D = np.array([-FRONT + .3, 1.2, 3, 5, 7.5, 10, 13, 16, 20, *np.arange(24, B.length + 26, 5.0)]); E = np.linspace(-1, 1, 25)
+    def hill(d, e):
+        """A point of it, `d` metres in and `e` from one side to the other. It climbs behind the wall as a cutting does, goes down again at the sides and at the far end."""
+        fade = 1 - np.clip((d - B.length + 4) / 28, 0, 1) ** 2 if d > B.length - 4 else 1; wide = 1 + min(1, max(0, d) / 25) * .35; lat = e * (reach[1] if e < 0 else reach[-1]) * wide; p, _ = B.at(min(d, B.length - .01), lat); f = B.at(B.length - .01)[1]; p = p + np.array([np.sin(f), np.cos(f)]) * max(0, d - B.length + .01); g = float(S.plan.y(*p)) if S.plan_inside(p) else B.y; h = float(prof(np.clip(abs(lat) / wide, 0, 17.99)))
+        up = np.clip((d - .4) / 13, 0, 1); up = R * up * up * (3 - 2 * up) * np.clip((1 - abs(e)) / .42, 0, 1) ** 1.2 * (1 - .55 * np.clip((d - 26) / 40, 0, 1)); top = B.y + h - .12 + up + (np.sin(p[0] * .31 + p[1] * .17) * .35 + np.sin(p[0] * .9 - p[1] * .7) * .12) * min(1, max(0, d) / 6); edge = min(1, (1 - abs(e)) / .12); return v3(p[0], g - .5 + (max(top, g + .1) - g + .5) * fade * edge if abs(e) > .88 or fade < 1 else top, p[1])
+    P, L = [], []
     for d in D:
-        fade = 1 - np.clip((d - B.length + 4) / 28, 0, 1) ** 2 if d > B.length - 4 else 1
-        for e in E:
-            lat = e * (reach[1] if e < 0 else reach[-1]) * (1 + min(1, max(0, d) / 25) * .35); p, _ = B.at(min(d, B.length - .01), lat); p = p + (np.array([np.sin(B.at(B.length - .01)[1]), np.cos(B.at(B.length - .01)[1])]) * max(0, d - B.length + .01)); g = float(S.plan.y(*p)) if S.plan_inside(p) else B.y; h = float(prof(np.clip(abs(lat) / (1 + min(1, max(0, d) / 25) * .35), 0, 17.99))); top = B.y + h - .12 + (np.sin(p[0] * .31 + p[1] * .17) * .35 + np.sin(p[0] * .9 - p[1] * .7) * .12) * min(1, max(0, d) / 6); edge = min(1, (1 - abs(e)) / .12); P.append(v3(p[0], g - .5 + (max(top, g + .1) - g + .5) * fade * edge if abs(e) > .88 or fade < 1 else top, p[1])); L.append((d - D[0], (e + 1) * 17))
+        for e in E: P.append(hill(d, e)); L.append((d - D[0], (e + 1) * 17))
     P, L = np.array(P), np.array(L); k = len(E); F = np.array([t for i in range(len(D) - 1) for j in range(k - 1) for t in ((i * k + j, i * k + j + 1, (i + 1) * k + j + 1), (i * k + j, (i + 1) * k + j + 1, (i + 1) * k + j))]); g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); F = np.where((g[:, 1] < 0)[:, None], F[:, ::-1], F); Nn = np.zeros_like(P); g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); [np.add.at(Nn, F[:, i], g) for i in range(3)]; Nn /= np.linalg.norm(Nn, axis=1)[:, None]
-    S.bag.add(ch, "land", P, Nn, F, P[:, [0, 2]], (1, 1, 1, .5), (0, 0, 0, 0), L, S.bag.atlas.chart(D[-1] - D[0], 34, 1.5))
-    for _ in range(260):       # rough grass and brambles on it
-        i = min(int(abs(rng.normal(0, .22)) * (len(D) - 1)), len(D) - 2); j = rng.integers(1, k - 1); q = P[i * k + j] * (1 - (t := rng.random())) + P[(i + 1) * k + j] * t; S.G.rough(q, rng)
+    S.bag.add(ch, "land", P, Nn, F, P[:, [0, 2]], (1.0, .95, .80, .5), (0, 0, 0, 0), L, S.bag.atlas.chart(D[-1] - D[0], 34, 1.5))
+    def lie(x, z):      # height of the sheet that is really there, not of the hill it stands for
+        T = P[F]; a, b, c = T[:, 0], T[:, 1], T[:, 2]; D_ = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2]); D_ = np.where(np.abs(D_) < 1e-9, 1e-9, D_); u = ((b[:, 2] - c[:, 2]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (z - c[:, 2])) / D_; v = ((c[:, 2] - a[:, 2]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (z - c[:, 2])) / D_; m = (u > -1e-6) & (v > -1e-6) & (u + v < 1 + 1e-6); return float((u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1])[m].max()) if m.any() else None
+    for _ in range(230):       # high grass and brambles, thick where the eye finds the edge of the hill against the sky
+        i = min(int(abs(rng.normal(0, .3)) * 12), len(D) - 2); j = rng.integers(1, k - 1); q = P[i * k + j] * (1 - (t := rng.random())) + P[(i + 1) * k + j] * t; S.G.rough(q, rng, 1.25)
+    f = np.array([np.sin(B.yaw0), np.cos(B.yaw0)]); yaw = float(np.arctan2(-f[0], -f[1])); side = np.array([f[1], -f[0]])
+    def stand(d, l, name, build, sc=1, color="#ffffff", turn=0.0, sink=.06):
+        q = B.p0 + f * d + side * l; y = lie(*q)
+        if y is not None: S.parts.place(name, build, v3(q[0], y - sink, q[1]), yaw + turn, sc, color, rng.random())
+        return y
+    tree = lambda d, l, v, w=1.0: stand(d, l, f"farpine{v}", pine(v), (w, w, w), sink=.25, turn=rng.uniform(0, 6))
+    if kind == "road": [stand(12.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; tree(17, -6.5, 0, 1.05); tree(20, 5.0, 1, .92)
+    elif kind == "railway": [stand(9, l, "mast", mast, turn=np.pi * (l > 0), sink=.3) for l in (-7.5, 7.5)]; [stand(6.0, l, "guardrail", guard, color="#777b78", sink=.12) for l in np.arange(-9, 9.1, 2)]
+    elif kind == "street": [stand(9.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, .95); tree(19, 9.0, 0, .85)
+    else: tree(12, -7.0, 0, .95); tree(16, 1.5, 1, 1.05); tree(13, 8.5, 0, .85)

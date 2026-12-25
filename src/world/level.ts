@@ -55,7 +55,7 @@ const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottl
 /** Single leaves with an outline of their own, over the cards of a hedge: only for whoever stands next to it. */
 const SKIN = /^(skin_|hedge\d.?end$|yard_(pebbles|grass))/, NEXT = 8;
 /** A wall aged brick by brick is worth its triangles to whoever rides past it. When it has this many, its plain twin stands in for it from this far (metres). */
-const HEAVY = 40_000, PAST = 120;
+const HEAVY = 40_000, PAST = 190;
 
 /** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
 export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
