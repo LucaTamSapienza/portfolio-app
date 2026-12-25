@@ -16,14 +16,14 @@ class Piece {
     for (const [a, b, o] of [[x, y, z], [y, z, x], [z, y, x.clone().negate()], [z, x, y], [x, z, y.clone().negate()]] as const) { const n = o.clone().normalize(), k = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => this.add(at.clone().add(o).addScaledVector(a, i).addScaledVector(b, j), n, c)); this.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
   }
   /** Into the geometry that is there, whatever numbers it is written in. */
-  into(m: Mesh, from: Object3D) {
+  into(m: Mesh, from: Object3D): number {
     const g = m.geometry as BufferGeometry, n = g.attributes.position.count, k = this.c.length; M.copy(m.matrixWorld).invert().multiply(from.matrixWorld);
     for (const [name, was] of Object.entries(g.attributes) as [string, BufferAttribute][]) {
       const z = name === "position" || name === "normal" ? 3 : was.itemSize, o = new BufferAttribute(new Float32Array((n + k) * z), z); for (let i = 0; i < n; i++) for (let c = 0; c < z; c++) o.setComponent(i, c, was.getComponent(i, c));
       for (let i = 0; i < k; i++) { if (name === "position") { V.fromArray(this.p, i * 3).applyMatrix4(M); o.setXYZ(n + i, V.x, V.y, V.z); } else if (name === "normal") { V.fromArray(this.n, i * 3).transformDirection(M); o.setXYZ(n + i, V.x, V.y, V.z); } else for (let c = 0; c < z; c++) o.setComponent(n + i, c, name === "color" ? (c < 3 ? this.c[i] : 1) : 0); }
       g.setAttribute(name, o);
     }
-    const I = g.index!.array, all = new Uint32Array(I.length + this.idx.length); all.set(I); this.idx.forEach((v, i) => (all[I.length + i] = v + n)); g.setIndex(new BufferAttribute(all, 1)); g.computeBoundingBox(); g.computeBoundingSphere();
+    const I = g.index!.array, all = new Uint32Array(I.length + this.idx.length); all.set(I); this.idx.forEach((v, i) => (all[I.length + i] = v + n)); g.setIndex(new BufferAttribute(all, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); return n;
   }
 }
 
@@ -61,9 +61,10 @@ export function flap(bag: Object3D, nest: Object3D, rich: boolean) {
 }
 
 /** Where the lower half of each shoulder strap comes home. The band he wears stops flat against the bag: here it goes through a buckle and under a wing of
-    webbing sewn into the seam, the way it does on any backpack. Same frame as the bag, mirrored for the other side. */
-export function wings(bag: Object3D, rich: boolean) {
-  bag.updateWorldMatrix(true, true); let web: Mesh | null = null, hard: Mesh | null = null, shell: Mesh | null = null; bag.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; const k = (m.material as Material).name; if (k === "strap") web ??= m; else if (k === "plastic") hard ??= m; else if (k === "backpack_fabric") shell ??= m; }); if (!web || !hard || !shell) return;
+    webbing sewn into the seam, the way it does on any backpack. Same frame as the bag, mirrored for the other side. What comes back folds them away: a bag that
+    stands on a wall by itself has no band to hold them out. */
+export function wings(bag: Object3D, rich: boolean): (worn: boolean) => void {
+  bag.updateWorldMatrix(true, true); let web: Mesh | null = null, hard: Mesh | null = null, shell: Mesh | null = null; bag.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; const k = (m.material as Material).name; if (k === "strap") web ??= m; else if (k === "plastic") hard ??= m; else if (k === "backpack_fabric") shell ??= m; }); if (!web || !hard || !shell) return () => {};
   const tab = new Piece(), clip = new Piece(), ray = new Raycaster(), D = new Vector3(), n = rich ? 9 : 3;
   for (const s of [1, -1]) {
     const inwards = D.set(-s, 0, 0).transformDirection(bag.matrixWorld).clone(), skin = (y: number, z: number) => { ray.set(V.set(s * 0.4, y, z).applyMatrix4(bag.matrixWorld), inwards); const h = ray.intersectObject(shell!, false)[0]; return h ? 0.4 - h.distance : 0; };
@@ -78,5 +79,6 @@ export function wings(bag: Object3D, rich: boolean) {
     brick(tab, s * 0.1555, -0.362, 0.006, 0.0022, 0.0125, 0.0035, 0.9);
     if (rich) { for (const e of [-1, 1]) bar(-0.3595 + e * 0.0155, 0.019, 0.0026, 0.0135); for (const [z, o] of [[0.0075, 0], [0.019, 0.0014], [0.0305, 0]]) bar(-0.3595, z, 0.0155, 0.0021, o); } else bar(-0.3595, 0.019, 0.017, 0.0125);
   }
-  tab.into(web, bag); clip.into(hard, bag);
+  const sets = ([[tab, web], [clip, hard]] as [Piece, Mesh][]).map(([q, m]) => { const first = q.into(m, bag), P = m.geometry.attributes.position as BufferAttribute, out = P.array.slice(first * 3), away = out.slice(), M = m.matrixWorld.clone().invert().multiply(bag.matrixWorld); for (let i = 0; i < q.c.length; i++) V.fromArray(q.p, i * 3).setZ(Math.min(V.z, -0.052)).setX(Math.sign(V.x) * Math.min(Math.abs(V.x), q === tab ? 1 : 0.12)).applyMatrix4(M).toArray(away, i * 3); return { P, first, out, away }; });
+  return (worn) => { for (const { P, first, out, away } of sets) { P.array.set(worn ? out : away, first * 3); P.needsUpdate = true; } };
 }

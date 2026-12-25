@@ -38,7 +38,7 @@ function row(root: Object3D, [n, half, y, drop]: Row): Look | null {
     return Array.from({ length: W + 1 }, (_, i) => {
       const u = (i / W) * 2 - 1, x = u * w; let hot = 0; for (const [a, b] of lamps) hot += Math.exp(-((x - a) ** 2 + (h - b) ** 2) / 0.00009);
       const rim = smooth(0, 0.16, 1 - Math.abs(u)) * smooth(0, 0.14, v) * smooth(0, 0.08, 1 - v), prism = 0.72 + 0.28 * ((i + j) % 2), seam = i === W / 2 ? 0.35 : 1, z = at(x * 0.995, h) ?? -0.87;
-      return put(x, h, z - 0.0012, (0.012 + rim * (0.028 * prism + 0.13 * Math.min(1, hot)) * seam));
+      return put(x, h, z - 0.0012, 0.006 + rim * (0.02 * prism * (0.35 + 0.65 * v) + 0.12 * Math.min(1, hot)) * seam);
     });
   });
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = ids[j][i], b = ids[j][i + 1], c = ids[j + 1][i], d = ids[j + 1][i + 1]; I.push(a, c, b, b, c, d); }
