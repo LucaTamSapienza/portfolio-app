@@ -58,7 +58,7 @@ slub = blur(rng.standard_normal((1, w)), (0, 1.1)); t += .022 * slub / slub.std(
 t += .05 * inside; t -= .20 * np.exp(-(fold / 3.2) ** 2); t += .13 * np.exp(-((fold - 7) / 3.5) ** 2) * (.6 + .4 * np.sin(A * 2 * np.pi / 21))   # a valley, and next to it the ridge that rubs, puckered
 t += .16 * np.exp(-((h - 3 - Y) / 5) ** 2)                               # the hem is worn at its edge
 t = np.clip(t, 0, 1)[..., None]
-deep, worn = np.array([.031, .040, .064]), np.array([.165, .205, .268])
+deep, worn = np.array([.027, .039, .071]), np.array([.156, .205, .286])
 out = deep * (worn / deep) ** t
 dirt = (np.clip(Y - 800, 0, 110) / 110) ** 2 * .16; out = out * (1 - dirt[..., None]) + np.array([.030, .026, .020]) * dirt[..., None]
 out = out * (1 - .30 * np.exp(-((D - 1.8) / 1.1) ** 2)[..., None])      # the thread sinks a little

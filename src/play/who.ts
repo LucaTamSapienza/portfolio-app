@@ -93,11 +93,11 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { close: true, cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: BLACK, shoe: WHITE }, move: "perch_b", at: [-5.7, 91.08], y: 0, yaw: Math.PI + 0.12, still: true },
       { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
       // the bench by the barriers: two and a half pages to go, and somebody who has already finished
-      { cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
-      { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },
+      { close: true, cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
+      { close: true, cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },
       { cast: "man", wear: { skin: PALE, hair: FAIR, top: GREY, legs: SAND, shoe: WHITE }, move: ["listen", "chat"], each: 9, at: [-20.9, 86.5], yaw: -Math.PI / 2 - 0.2 },
-      { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: RUST, legs: DENIM, shoe: WHITE }, move: "seat_b", at: [-22.27, 100.1], yaw: Math.PI / 2, still: true },
-      { cast: "woman", wear: { hair: BLACK, top: NAVY, shoe: BLACK }, move: "seat_a", at: [-22.27, 101.1], yaw: Math.PI / 2 + 0.1, still: true },
+      { close: true, cast: "youth", wear: { skin: DARKER, hair: BLACK, top: RUST, legs: DENIM, shoe: WHITE }, move: "seat_b", at: [-22.27, 100.1], yaw: Math.PI / 2, still: true },
+      { close: true, cast: "woman", wear: { hair: BLACK, top: NAVY, shoe: BLACK }, move: "seat_a", at: [-22.27, 101.1], yaw: Math.PI / 2 + 0.1, still: true },
       // and the one on the other side, where the scooters are
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: SKY, legs: GREY, shoe: WHITE, second: WINE }, move: "seat_a", at: [22.27, 84.1], yaw: -Math.PI / 2 - 0.15, still: true },
       { cast: "tourist", wear: { hair: BLACK, top: CAMEL, legs: BLACK, shoe: BROWN }, move: "seat_b", at: [22.27, 85.1], yaw: -Math.PI / 2 + 0.2, still: true },

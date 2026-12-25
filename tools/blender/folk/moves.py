@@ -159,7 +159,7 @@ if __name__ == "__main__":
     def idle(name, h, feet):        # both hands flat on the edge, shoulders up by the ears: looking at whoever goes by
         def f(t):
             c = breathe(sit(h, feet=feet, open_=.10, lean=0), t); c.bend("pelvis", -5); c.bend("spine_01", 7); c.bend("spine_02", 9); c.bend("spine_03", 5); c.bend("neck_01", -4); c.bend("head", -7 + 3 * math.sin(tau * t), -15 + 14 * math.sin(tau * t + 1))
-            for s, sg in (("l", 1), ("r", -1)): c.bend("clavicle_" + s, roll=-7 * sg); c.hand(s, (sg * .255, .055, h - .052), (sg * .55, -.8, -.12), (0, 0, -1), (sg * .35, 1, 0)); c.fingers(s, -.12)
+            for s, sg in (("l", 1), ("r", -1)): c.bend("clavicle_" + s, roll=-7 * sg); c.hand(s, (sg * .25, .165, h - .052), (sg * .55, -.8, -.12), (0, 0, -1), (sg * .35, 1, 0)); c.fingers(s, -.12)
             return c
         loop(name, 9, 8, f)
     telling("seat_a", .535, -.44); idle("seat_b", .535, -.50)      # on a bench

@@ -73,10 +73,10 @@ export class Lulu {
   /** Colour of the undercoat, for a cat with another coat. */
   tint(r: number, g: number, b: number) { (this.fur.uniforms.root.value as any).setRGB(r, g, b); }
   /** 1 in the open, less in a room: how much of the sun goes through her coat, and how much of what surrounds the street she sees. */
-  through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); }
-  /** An eye that knows her sees the same cat everywhere: it takes back half of what an orange sun does to her, and finds her in the shade,
+  through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); if (this.collar) ((this.collar.strap.material as any).userData.look as { specular: number }).specular = k < 1 ? 0 : 0.3; }
+  /** An eye that knows her sees the same cat everywhere: it takes back most of what an orange sun does to her, and finds her in the shade,
    *  where a black coat on a black piano is a hole. `sun`: its colour. `sky`: how much more of the light around her fur gets. */
-  known(sun: Color, sky: number) { const l = 0.2126 * sun.r + 0.7152 * sun.g + 0.0722 * sun.b || 1, u = this.fur.uniforms, k = (v: number) => Math.min(1.7, Math.max(0.6, (Math.max(v, 1e-3) / l) ** -0.5)), c = u.sun.value.setRGB(k(sun.r), k(sun.g), k(sun.b)); c.multiplyScalar(1 / (0.2126 * c.r * sun.r / l + 0.7152 * c.g * sun.g / l + 0.0722 * c.b * sun.b / l)); u.sky.value.setRGB(0.95 * sky, sky, 1.06 * sky); }
+  known(sun: Color, sky: number) { const l = 0.2126 * sun.r + 0.7152 * sun.g + 0.0722 * sun.b || 1, u = this.fur.uniforms, k = (v: number) => Math.min(2.8, Math.max(0.45, (Math.max(v, 1e-3) / l) ** -0.78)), c = u.sun.value.setRGB(k(sun.r), k(sun.g), k(sun.b)); c.multiplyScalar(1 / (0.2126 * c.r * sun.r / l + 0.7152 * c.g * sun.g / l + 0.0722 * c.b * sun.b / l)); u.sky.value.setRGB(0.95 * sky, sky, 1.06 * sky); }
   /** 0 in full sun, 1 in the dark. */
   pupil(v: number) { this.eye.pupil = v; if (this.lids) this.lids.weight = 0.36 - 0.24 * v; }
   /** Air against the coat, in world space. */

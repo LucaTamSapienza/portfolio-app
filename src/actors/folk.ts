@@ -176,7 +176,7 @@ export class Person {
 const NONE = new Float32Array(0);
 
 /** The bones a shadow follows: toes, ankle, knee, hip. And the trunk: bone, metres above it, half width from the front and from the side, how high it is for the edge. */
-const LIMBS = [[13, 12, 11, 10], [21, 20, 19, 18]], PAWS = [[8, 8, 7, 6], [14, 14, 13, 12]], THICK = [0.075, 0.07, 0.085, 0.12], PAW = [0.04, 0.04, 0.05, 0.07], SPOTS = 4, ROWS = 14, ENDS = [3, 7];
+const LIMBS = [[13, 12, 11, 10], [21, 20, 19, 18]], PAWS = [[8, 8, 7, 6], [14, 14, 13, 12]], THICK = [0.075, 0.07, 0.085, 0.12], PAW = [0.04, 0.04, 0.05, 0.07], SPOTS = 4, LEG = 7, BUST = 11, ROWS = LEG * 2 + BUST, ENDS = [LEG - 1, LEG * 2 - 1];
 const TRUNK: [bone: number, up: number, broad: number, deep: number, at: number][] = [[0, -0.07, 0.19, 0.14, 0.44], [0, 0.03, 0.2, 0.15, 0.5], [3, 0, 0.23, 0.15, 0.7], [4, -0.02, 0.17, 0.11, 0.8], [5, 0.06, 0.115, 0.125, 0.92], [5, 0.22, 0.08, 0.09, 1]];
 
 /** What they leave on the ground, all of them in two calls: the dark under the shoes, and the long shadow of a low sun. */
@@ -209,13 +209,19 @@ export class Traces {
   private cast(k: number, p: Person) {
     const [dx, dz, far] = this.sun, slope = far / 1.68, q = this.long.geometry.attributes.position as BufferAttribute, U = this.long.geometry.attributes.uv as BufferAttribute, J = this.joint, legs = p.twoLegged ? LIMBS : PAWS; let o = k * ROWS * 2;
     legs.forEach((bones, i) => bones.forEach((b, r) => p.joint(b, J[i * 4 + r]))); for (const i of [0, 4]) J[i].y = Math.max(p.y, J[i].y - 0.03 * p.size);
-    const row = (at: Vector3, left: number, right: number, u0: number, u1: number, v: number) => { const t = Math.max(0, at.y - p.y) * slope, x = at.x + dx * t, z = at.z + dz * t, h = Math.max(this.ground.height(x, z), p.y - 0.4) + 0.017; q.setXYZ(o, x - dz * right, h, z + dx * right); U.setXY(o++, u1, v); q.setXYZ(o, x - dz * left, h, z + dx * left); U.setXY(o++, u0, v); };
-    const thick = p.twoLegged ? THICK : PAW, side = (a: Vector3) => -dz * a.x + dx * a.z;
-    for (const i of [0, 4]) for (let r = 0; r < 4; r++) { const a = J[i + r], gap = side(J[4 - i + r]) - side(a), w = thick[r] * p.size, cut = gap / 2, first = i === 0; let l = -w, m = w; if (gap > 0 || (gap === 0 && first)) m = Math.max(-w, Math.min(w, cut)); else l = Math.min(w, Math.max(-w, cut)); row(a, l, m, (l + w) / (2 * w), (m + w) / (2 * w), r === 3 ? 0.5 : (r / 3) * 0.44); }
+    const row = (at: Vector3, left: number, right: number, u0: number, u1: number, v: number) => { const t = Math.max(0, at.y - p.y) * slope, x = at.x + dx * t, z = at.z + dz * t, h = Math.max(this.ground.height(x, z), p.y - 0.4) + 0.021; q.setXYZ(o, x - dz * right, h, z + dx * right); U.setXY(o++, u1, v); q.setXYZ(o, x - dz * left, h, z + dx * left); U.setXY(o++, u0, v); };
+    // a pavement is not flat: between one joint and the next there is one more point, or half the shadow would run under it
+    const thick = p.twoLegged ? THICK : PAW, side = (a: Vector3) => -dz * a.x + dx * a.z, half = <T>(r: number, f: (i: number) => T, mid: (a: T, b: T) => T) => (r % 2 ? mid(f((r - 1) / 2), f((r + 1) / 2)) : f(r / 2)), even = (a: number, b: number) => (a + b) / 2;
+    for (const i of [0, 4]) for (let r = 0; r < LEG; r++) {
+      const at = (o: number, v: Vector3) => { const k = r >> 1; v.copy(J[o + k]); if (r % 2) v.add(J[o + k + 1]).multiplyScalar(0.5); return v; }, a = at(i, this.v), gap = side(at(4 - i, this.w)) - side(a), w = half(r, (k) => thick[k], even) * p.size, cut = Math.max(-w, Math.min(w, gap / 2)), first = gap > 0 || (gap === 0 && i === 0), l = first ? -w : cut, m = first ? cut : w;
+      row(a, l, m, (l + w) / (2 * w), (m + w) / (2 * w), r === LEG - 1 ? 0.5 : (r / (LEG - 1)) * 0.44);
+    }
     // seen from the side a trunk is half as wide as from the front
-    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), face = Math.abs(c * dz - s * dx), v = this.v; if (p.twoLegged) for (const [bone, up, broad, deep, at] of TRUNK) { p.joint(bone, v); v.y += up * p.size; const w = (deep + (broad - deep) * face) * p.size; row(v, -w, w, 0, 1, at); }
-    else TRUNK.forEach(([, , , , at], r) => { const f = [0.02, 0.3, 0.6, 0.85, 1, 1.05][r], a = J[3], b = J[7]; v.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2); v.y = p.y + (0.3 + 0.3 * f) * p.size; const w = (0.1 + 0.32 * (1 - face)) * p.size * (r > 3 ? 0.55 : 1); row(v, -w, w, 0, 1, at); });
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), face = Math.abs(c * dz - s * dx), v = this.v, B = this.bust;
+    TRUNK.forEach(([bone, up, broad, deep], r) => { if (p.twoLegged) { p.joint(bone, B[r]); B[r].y += up * p.size; this.wide[r] = (deep + (broad - deep) * face) * p.size; } else { const f = [0.02, 0.3, 0.6, 0.85, 1, 1.05][r], a = J[3], b = J[7]; B[r].set((a.x + b.x) / 2, p.y + (0.3 + 0.3 * f) * p.size, (a.z + b.z) / 2); this.wide[r] = (0.1 + 0.32 * (1 - face)) * p.size * (r > 3 ? 0.55 : 1); } });
+    for (let r = 0; r < BUST; r++) { const k = r >> 1; v.copy(B[k]); if (r % 2) v.add(B[k + 1]).multiplyScalar(0.5); const w = half(r, (i) => this.wide[i], even); row(v, -w, w, 0, 1, half(r, (i) => TRUNK[i][4], even)); }
   }
+  private w = v3(0, 0, 0); private bust = Array.from({ length: 6 }, () => v3(0, 0, 0)); private wide = [0, 0, 0, 0, 0, 0];
   end() { const a = this.feet.geometry.attributes.position as BufferAttribute, b = this.long.geometry.attributes.position as BufferAttribute; for (let i = this.f * 4; i < this.most * SPOTS * 4; i++) a.setY(i, -50); const rows = this.wet ? 10 : ROWS * 2; for (let i = this.n * rows; i < this.most * rows; i++) b.setY(i, -50); a.needsUpdate = true; if (this.long.visible) { b.needsUpdate = true; if (!this.wet) this.long.geometry.attributes.uv.needsUpdate = true; } }
 }
 
