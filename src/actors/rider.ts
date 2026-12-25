@@ -22,6 +22,10 @@ export interface Cast {
   /** Starts getting off or on, and says how long it takes. 0 when there is nothing to show. */
   step(kind: "mount" | "dismount"): number;
   pose(r: Rider, dt: number): void;
+  /** One of his clips from a chosen second, for scenes that hold him halfway through a gesture. */
+  act?(clip: string, o?: { from?: number; speed?: number }): number;
+  /** The point between his two palms, in the world. */
+  palms?(out: Vector3): Vector3;
 }
 /** Nobody yet: the ride starts when the real ones are here. */
 const nobody = (): Cast => { const luca = new Group(), lulu = new Group(), nest = new Group(); luca.add(nest); return { luca, lulu, nest, tuck: new Vector3(), lift: 0, look() {}, dress() {}, step: () => 0, pose() {} }; };
@@ -74,7 +78,7 @@ export class Rider {
   board(then?: () => void) { if (this.mode !== "walk" || this.transit) return; this.doing = null; this.transit = { kind: "to", t: 0, dur: 3, then }; }
   get toBike() { return Math.hypot(this.x - this.bike.x, this.z - this.bike.z); }
   /** Lulù out of the backpack, next to him. */
-  private drop(now: boolean) {
+  drop(now: boolean) {
     const c = this.cat, s = Math.sin(this.yaw), k = Math.cos(this.yaw), l = this.cast.lulu; l.updateWorldMatrix(true, false); const from = new Vector3().setFromMatrixPosition(l.matrixWorld);
     Object.assign(c, { x: this.x + k * 0.55 + s * 0.35, z: this.z - s * 0.55 + k * 0.35, y: this.y, yaw: this.yaw + 0.5, pace: 0, sit: 0, out: true }); this.root.parent?.add(l); asMoving(l); this.leap = now ? null : { t: 0, up: false, from, yaw: this.yaw + Math.PI };
   }

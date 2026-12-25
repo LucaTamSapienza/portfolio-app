@@ -88,7 +88,7 @@ export class Game {
     i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 4) r.board(); });
     i.on("awake", () => void this.sound.start()); i.on("horn", () => this.sound.horn()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
   }
-  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
+  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.hud.keys(false); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   async jump(name: PlaceName, marker = "spawn") {
