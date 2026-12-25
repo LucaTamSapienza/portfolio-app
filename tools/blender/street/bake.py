@@ -32,7 +32,7 @@ def join(parts):
 solid, clear = material("solid"), material("leaves", .5); target, loose, extra, leafy = [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
 for m in meta["meshes"]:
     k = m["key"]; A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
-    if m["mat"] == "net": continue
+    if m["mat"] == "net" or m["chunk"].startswith("needles"): continue      # as thin as a carpet: its baked shade would show as a black rim
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
         if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].startswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
