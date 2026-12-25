@@ -4,6 +4,7 @@ import { furniture } from "./furniture.ts";
 import { greybox } from "./greybox.ts";
 import { kerbside } from "./kerbside.ts";
 import { loadLevel } from "./level.ts";
+import { monument } from "./monument.ts";
 import type { Place } from "./place.ts";
 import { stains } from "./stains.ts";
 import { loadTrees } from "./trees.ts";
@@ -14,6 +15,7 @@ export async function dress(g: Game, p: Place) {
   if (finished) {
     const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods }); l.covers.forEach((c) => skip.add(c)); p.level = l; p.root.add(l.root);
   }
+  if (!grey && p.plan.colosseum && (await monument(g, p))) skip.add("colosseum");
   if (!grey) {
     const all = await Promise.all([kerbside(p, g.assets), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
     for (const k of all) if (k) { k.kinds.forEach((n) => skip.add(n)); p.root.add(k.root); p.watch.push((x, z) => k.update(x, z)); }

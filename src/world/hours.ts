@@ -23,7 +23,7 @@ export const HOURS: Record<PlaceName, Hour> = {
   sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.2 },
   martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.2, key: 0.2 },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.26, key: 0.07 },
-  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.34, key: 0.05, damp: 0.34 },
+  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.05, damp: 0.72 },
 };
 export const TUNNEL_EXPOSURE = 2.1, TUNNEL_KEY = 0.14;
 
@@ -70,7 +70,7 @@ export class Air {
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
     this.fine = !!level; u.photo.value = level ? 1 : 0; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
     // the air was measured on the sky it hangs in front of: by night it is blue and nearly black
-    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away; u.haze.value.setRGB(a.away[0] * 0.9, a.away[1] * 0.9, a.away[2] * 0.9); u.gold.value.setRGB(g[0] * 0.9, g[1] * 0.9, g[2] * 0.9); u.thick.value = a.density; }
+    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away; u.haze.value.setRGB(a.away[0] * 0.9, a.away[1] * 0.9, a.away[2] * 0.9); u.gold.value.setRGB(g[0] * 0.9, g[1] * 0.9, g[2] * 0.9); u.thick.value = a.density * (level.info.night ? 0.55 : 1); }
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } }
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
     this.stage.look.bloom.value = h.bloom; this.cloud = 0;

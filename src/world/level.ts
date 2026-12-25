@@ -46,7 +46,7 @@ export class Probes {
   /** Height of the ground under a point; the engine sets it for the rider, flat places leave it alone. */
   readonly ground = uniform(0);
 }
-export interface Level { root: Group; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
+export interface Level { root: Group; /** What its materials read their light from. */ light: Light; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
   /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. */ wallLight(name: string, p?: N): N;
   /** The eye opens in a dark street and closes in the open: exposure for somebody at x, z looking along `yaw`. Follow it over a second or so. */ exposure(x: number, z: number, yaw?: number): number; dispose(): void }
 /** The few stars that a city leaves in its sky, to be added to the dome of a place where `info.skyE` is under 0.1. `d` is the direction looked at. */
@@ -147,7 +147,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o);
   }
   P.forEach((m) => m.geometry.dispose());
-  return { root, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld) {
+  return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld) {
     const S = info.walls![name], first = S[0], A = uniformArray(S.map(({ map: [a, b], width }) => new Vector4(a[0], a[1], (b[0] - a[0]) / width, (b[1] - a[1]) / width))), B = uniformArray(S.map(({ map: [a, , c], height, ground, slope }) => new Vector4((c[0] - a[0]) / (height + 0.5), (c[1] - a[1]) / (height + 0.5), ground, slope)));
     const s = p.x.sub(first.o[0]).mul(first.u[0]).add(p.z.sub(first.o[2]).mul(first.u[2])), i = clamp(floor(s.div(first.width)), 0, S.length - 1).toInt(), a = A.element(i), b = B.element(i), u = clamp(s.sub(i.toFloat().mul(first.width)), 0, first.width), v = p.y.sub(b.z).sub(b.w.mul(u)).add(0.5);
     return texture(lightmap, a.xy.add(a.zw.mul(u)).add(b.xy.mul(v))).rgb;
