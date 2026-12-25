@@ -30,8 +30,8 @@ function pictures(aniso: number) {
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const o = j * NX + i, k = o * 4, x = (i / NX) * LONG, z = (j / NZ) * DEEP, top = h[o], rust = clamp(cloud(x, z, 5) * 0.75 + cloud(x, z, 17) * 0.5 - 0.42 + smooth(0.05, 0, Math.min(z, DEEP - z)) * 0.35, 0, 1), grit = 0.86 + noise(i, j) * 0.28;
     // wheels polish the bars and leave the rust along the edges; what falls between them stays there
-    const iron = [0.092, 0.088, 0.083], red = [0.135, 0.074, 0.04]; for (let c = 0; c < 3; c++) map[k + c] = srgb((0.02 + (iron[c] + (red[c] - iron[c]) * rust * 0.75 - 0.02) * top) * grit);
-    map[k + 3] = 255; orm[k] = 255 * (0.12 + 0.88 * top); orm[k + 1] = 255 * clamp(0.95 - 0.42 * top * (1 - rust) + (noise(j, i) - 0.5) * 0.08, 0, 1); orm[k + 2] = 255 * top * (1 - rust) * 0.75; orm[k + 3] = 255;
+    const iron = [0.15, 0.146, 0.14], red = [0.17, 0.105, 0.065]; for (let c = 0; c < 3; c++) map[k + c] = srgb((0.034 + (iron[c] + (red[c] - iron[c]) * rust * 0.75 - 0.034) * top) * grit);
+    map[k + 3] = 255; orm[k] = 255 * (0.3 + 0.7 * top); orm[k + 1] = 255 * clamp(0.95 - 0.42 * top * (1 - rust) + (noise(j, i) - 0.5) * 0.08, 0, 1); orm[k + 2] = 255 * top * (1 - rust) * 0.3; orm[k + 3] = 255;
     const a = h[j * NX + ((i + 1) % NX)] - h[j * NX + ((i + NX - 1) % NX)], b = h[Math.min(NZ - 1, j + 1) * NX + i] - h[Math.max(0, j - 1) * NX + i], l = Math.hypot(a, b, 1.4); nor[k] = 127.5 - (127.5 * a) / l; nor[k + 1] = 127.5 + (127.5 * b) / l; nor[k + 2] = 127.5 + (127.5 * 1.4) / l; nor[k + 3] = 255;
   }
   const tex = (px: Uint8Array) => { const t = new DataTexture(px, NX, NZ, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; t.userData.shared = true; return t; };

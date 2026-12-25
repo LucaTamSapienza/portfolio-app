@@ -51,7 +51,7 @@ export class Skin {
   }
   private make(suns: Light[]) {
     const m = new TunnelMaterial(); m.name = "tunnel"; m.metalness = 0; m.lightsNode = lights(suns); m.userData.shared = true;
-    m.lightMapNode = this.glow.sample(vec2(this.st.x.div(MODULE), this.st.y.div(ROUND))).r.mul(this.lamp).mul(row(this.depth)).add(this.day(this.depth).mul(mix(this.outside, this.floor, step(varying(attribute("tone", "vec4").w), -1.5))).mul(Math.PI));
+    m.lightMapNode = this.glow.sample(vec2(this.st.x.div(MODULE), this.st.y.div(ROUND))).r.mul(this.lamp).mul(row(this.depth)).add(this.day(this.depth).mul(mix(this.outside, this.floor.mul(/* under the arch the road still sees most of its sky */ mix(1.65, 1, smoothstep(0, 6, this.depth))), step(varying(attribute("tone", "vec4").w), -1.5))).mul(Math.PI));
     m.air = (o) => {
       // outside air only counts for the stretch before the mouth, inside there is smoke lit by the lamps
       const inside = min(this.dist, this.depth.max(0)), away = this.dist.sub(inside).mul(this.out), a = exp(away.mul(this.thick).negate()), s = exp(mix(this.dist, inside, this.out).div(-170));
@@ -87,12 +87,12 @@ export class Skin {
     const slow = kit.macro(q.mul(vec2(0.031, 0.09))).toVar(), mid = kit.macro(q.mul(vec2(0.17, 0.23))).toVar(), run = kit.macro(q.mul(vec2(0.61, 0.043))).toVar();
     // tiles, twenty by ten, laid like bricks
     const row = floor(h.div(0.1)), c = vec2(along.div(0.2).add(mod(row, 2).mul(0.5)), h.div(0.1)).toVar(), id = floor(c).add(vec2(0, side.sign().mul(61))).toVar(), f = fract(c), w = fwidth(c).toVar(), hash = (k: number) => fract(sin(dot(id, vec2(12.9898 + k, 78.233 + k * 3.1))).mul(43758.5453)), r1 = hash(0).toVar(), r2 = hash(1.7), r3 = hash(4.1);
-    const line = (v: N, half: number, w: N) => clamp(float(half).add(w.mul(0.5)).sub(min(v, v.oneMinus())).div(w.max(1e-4)), 0, 1).mul(min(float(half * 2).div(w.max(1e-4)), 1)), joint = max(line(f.x, 0.013, w.x), line(f.y, 0.026, w.y)).toVar(), clear = smoothstep(1.1, 0.35, w.y).toVar();
+    const line = (v: N, half: number, w: N) => clamp(float(half).add(w.mul(0.5)).sub(min(v, v.oneMinus())).div(w.max(1e-4)), 0, 1).mul(min(float(half * 2).div(w.max(1e-4)), 1).pow(0.72)), joint = max(line(f.x, 0.013, w.x), line(f.y, 0.026, w.y)).toVar(), clear = smoothstep(1.1, 0.35, w.y).toVar();
     const tiled = step(STEP, h).mul(step(h, 3.0)), band = step(2.7, h).mul(step(h, 2.9)), newer = step(0.985, r2);
     // where they have come off. A wall loses them in patches, and at the edge of a patch they are broken in two, never picked out one by one like squares on a screen
     const weak = (t: N) => min(kit.macro(t.mul(vec2(0.037, 0.019))).b, kit.macro(t.mul(vec2(0.0031, 0.0067)).add(0.4)).r.add(0.12)), core = weak(id).mul(0.34).add(r3.mul(0.085)).toVar(), torn = mid.b.sub(0.5).mul(0.07).add(kit.macro(q.mul(vec2(1.9, 2.3))).g.sub(0.5).mul(0.045)).toVar(), lost = (t: N) => { const v = weak(t).mul(0.66).add(core).add(torn).toVar(), e = fwidth(v).mul(0.8).max(0.0015); return smoothstep(float(0.868).sub(e), float(0.868).add(e), v); };
     const gone = lost(c).mul(tiled).mul(band.oneMinus()).toVar(), lip = gone.mul(lost(c.add(vec2(0.02, 0.13))).oneMinus()).mul(clear).toVar();
-    const cream = mix(vec3(0.62, 0.585, 0.49), vec3(0.7, 0.68, 0.61), newer), glaze = mix(cream, vec3(0.045, 0.13, 0.085), band).mul(r1.sub(0.5).mul(0.16).mul(clear).add(1)).mul(slow.r.sub(0.5).mul(0.25).add(1));
+    const cream = mix(vec3(0.62, 0.585, 0.49), vec3(0.7, 0.68, 0.61), newer), glaze = mix(cream, vec3(0.045, 0.13, 0.085), band).mul(r1.sub(0.5).mul(0.11).mul(clear).add(1)).mul(slow.r.sub(0.5).mul(0.25).add(1));
     // dirt: splashes from the road, soot that climbs, water that comes through the joints of the vault
     const foot = smoothstep(1.6, 0.15, h.add(mid.r.sub(0.5).mul(0.9)).add(run.r.sub(0.5).mul(0.35))), soot = smoothstep(1.6, 3.4, h.add(slow.g.sub(0.5).mul(1.6))), ring = along.sub(floor(along.div(3).add(0.5)).mul(3)).abs(), leak = smoothstep(0.55, 0.8, kit.macro(vec2(floor(along.div(3).add(0.5)).mul(0.137), side.sign().mul(0.31).add(0.5))).g).mul(smoothstep(0.5, 0, ring.add(run.b.sub(0.5).mul(0.7)).add(h.sub(3).max(0).mul(0.02)))).toVar(), streak = smoothstep(0.5, 0.78, run.g.mul(0.75).add(mid.g.mul(0.3))).mul(smoothstep(0.3, 2.6, h));
     const film = clamp(foot.mul(0.85).add(soot.mul(0.38)).add(streak.mul(0.4)).add(leak.mul(0.55)).add(0.08), 0, 1).toVar();
@@ -105,17 +105,19 @@ export class Skin {
     const low = step(h, STEP), high = step(3.0, h);
     const rough = mix(mix(mix(float(0.16), 0.55, film), 0.85, max(joint, gone)), 1, max(high, low)).toVar();
     // no two tiles lie in the same plane, and that is why the reflections shiver as you pass
-    const n = normalWorld as N, T = this.ahead, B = cross(n, T), wave = mid.rg.sub(0.5).mul(0.035), tilt = vec2(r1, r2).sub(0.5).mul(0.05).mul(clear).add(wave).mul(tiled).toVar(), N1 = normalize(n.add(T.mul(tilt.x)).add(B.mul(tilt.y))).toVar();
+    const n = normalWorld as N, T = this.ahead, B = cross(n, T), wave = mid.rg.sub(0.5).mul(0.035), tilt = vec2(r1, r2).sub(0.5).mul(0.011).mul(clear).add(wave.mul(0.8)).mul(tiled).toVar(), N1 = normalize(n.add(T.mul(tilt.x)).add(B.mul(tilt.y))).toVar();
     return { col: mix(mix(tile, vault, high), curb, low), rough, normal: mix(this.toView(N1), kit.bump(mix(stone.n, old.n, high), vec2(along, h), 1), max(high, low)), face: N1, gloss: rough.add(clear.oneMinus().mul(0.08)), shows: tiled.mul(joint.oneMinus()).mul(gone.oneMinus()).mul(film.mul(-0.55).add(1)) };
   }
 
   private asphalt() {
     const { kit, along, side } = this, g = vec2(side, along).toVar(), d = kit.surface("asphalt", g), slow = kit.macro(g.mul(vec2(0.11, 0.023))).toVar(), mid = kit.macro(g.mul(vec2(0.31, 0.13))).toVar();
     const lane = side.abs().sub(1.97).abs().toVar(), track = smoothstep(0.42, 0.12, lane.sub(0.74).abs().add(slow.r.sub(0.5).mul(0.2))).toVar(), oil = exp(lane.div(0.32).pow(2).negate()).mul(smoothstep(0.3, 0.75, mid.r.mul(0.6).add(slow.g.mul(0.5)))), dust = smoothstep(3.3, 3.95, side.abs().add(mid.g.sub(0.5).mul(0.5)));
-    const w = fwidth(side).max(0.002), stripe = (c: number, half: number) => smoothstep(float(half).add(w), float(half).sub(w), side.abs().sub(c).abs()), dash = step(mod(along, 7.5), 3), worn = smoothstep(0.32, 0.62, mid.b.mul(0.7).add(d.h.mul(0.5))), paint = max(stripe(0, 0.06).mul(dash), stripe(3.66, 0.055)).mul(worn).toVar();
+    const w = fwidth(side).max(0.002), stripe = (c: number, half: number) => smoothstep(float(half).add(w), float(half).sub(w), side.abs().sub(c).abs()), dash = step(mod(along, 7.5), 3), worn = smoothstep(0.32, 0.62, mid.b.mul(0.7).add(d.h.mul(0.5))), paint = max(stripe(0, 0.06).mul(dash), stripe(3.66, 0.055)).mul(worn).mul(smoothstep(1.5, 8, this.depth.add(mid.r.mul(2)))).toVar(); // nobody paints a line right up to a grating
     // a seam where the two lanes were laid, a patch now and then, iron grates by the kerb
     const patch = smoothstep(0.62, 0.64, kit.macro(vec2(floor(along.div(6)).mul(0.173), sign(side).mul(0.21))).b).mul(step(0.7, lane.mul(-1).add(1.6))), seam = smoothstep(0.025, 0.0, side.abs().sub(0.13).abs()).mul(0.6), grate = step(3.62, side.abs()).mul(step(mod(along, 12).sub(1).abs(), 0.32)).mul(step(side.abs(), 3.92)), slot = grate.mul(step(0.45, fract(along.mul(16))));
     let col: N = d.col.mul(slow.r.sub(0.5).mul(0.5).add(1)).mul(track.mul(-0.16).add(1)).mul(oil.mul(-0.5).add(1)).mul(patch.mul(-0.3).add(1)).mul(seam.mul(-0.5).add(1)); col = mix(col, vec3(0.16, 0.14, 0.11), dust.mul(0.55)); col = mix(col, vec3(0.5, 0.49, 0.45), paint.mul(0.85)); col = mix(col, vec3(0.03), slot);
+    // the road does not change at the arch: the asphalt of the street goes in for a few metres, and ends torn where the one of the tunnel was laid against it
+    const same = smoothstep(7.5, 3, this.depth.add(mid.g.sub(0.5).mul(3)).add(slow.g.sub(0.5).mul(2))).toVar(); col = mix(col, mix(vec3(0.112, 0.113, 0.114), d.col, 0.5).mul(slow.r.sub(0.5).mul(0.45).add(0.8)).mul(track.mul(-0.16).add(1)), same);
     // water finds its way in: long damp tongues, almost a mirror where they are deepest
     const own = smoothstep(0.56, 0.86, slow.b.mul(0.8).add(mid.r.mul(0.3)).add(track.mul(0.05)).add(d.h.sub(0.5).mul(-0.25))).mul(dust.mul(-0.5).add(1)).toVar();
     // rain stops under the arch, with a torn edge; wheels carry it further, two dark tracks that dry as they go
