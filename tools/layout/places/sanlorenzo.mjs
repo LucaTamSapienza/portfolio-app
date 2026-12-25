@@ -42,7 +42,7 @@ p.line("lamp_wall", "scalo", "L", 40, 128, 29, 2.1, {});
 p.line("bollard", "scalo", "R", 24, 130, 6, 0.35, { r: 0.12 });
 p.prop("panda_sale", 7.2, 43, 0.12, { box: [0.8, 1.75] });
 p.prop("nasone", 12, 57.4, 0, { r: 0.25 }).prop("dumpster", 18, 9.2, 1.57, { box: [0.8, 0.6] }).prop("dumpster", 21, 9.4, 1.57, { box: [0.8, 0.6] });
-p.prop("tree_plane", 12, 22, 0, { r: 0.3 }).prop("tree_plane", 21, 22, 1, { r: 0.3 }).prop("tree_plane", 12, 34, 2, { r: 0.3 }).prop("tree_plane", 21, 35, 3, { r: 0.3 });
+p.prop("tree_plane", 11.4, 12.6, 0, { r: 0.3 }).prop("tree_plane", 24.6, 14.2, 1, { r: 0.3 }).prop("tree_plane", 12, 34, 2, { r: 0.3 }).prop("tree_plane", 21, 35, 3, { r: 0.3 });
 p.prop("traffic_light", 5.4, 177.2, 0, { r: 0.12 });
 
 p.zone("cloud", { from: [0, 150], to: [30, 183] });

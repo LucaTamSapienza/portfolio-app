@@ -1,5 +1,5 @@
 // What Luca wears, up close: the weave comes from small tiles laid in metres, the folds from the baked maps.
-import { Color, DoubleSide, MeshStandardNodeMaterial, RepeatWrapping, TextureLoader, type Mesh, type Object3D, type Texture } from "three/webgpu";
+import { Color, DoubleSide, Mesh, MeshStandardNodeMaterial, RepeatWrapping, TextureLoader, type BufferAttribute, type Object3D, type SkinnedMesh, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { underSky, type Look } from "../../core/matter.ts";
 
@@ -38,12 +38,32 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
-/** Hair keeps a shader of its own: locks cut out of a texture, all of them shining like the skull under them. */
+/** Hair keeps a shader of its own: locks cut out of a texture, all of them shining like the skull under them. It follows
+ *  the head and nothing else, so it hangs from it instead of being bent bone by bone. */
 export function hairdresser(o: Object3D) {
-  let m: MeshStandardNodeMaterial | null = null;
-  o.traverse((c) => {
-    const q = c as Mesh, s = q.material as any; if (!q.isMesh || !/^hair/.test(s?.name)) return;
+  let m: MeshStandardNodeMaterial | null = null; const locks: SkinnedMesh[] = []; o.traverse((c) => { const q = c as SkinnedMesh; if (q.isSkinnedMesh && /^hair/.test((q.material as any)?.name)) locks.push(q); });
+  for (const q of locks) {
+    const s = q.material as any, g = q.geometry, w = g.attributes.skinWeight, k = [w.getX(0), w.getY(0), w.getZ(0), w.getW(0)], j = g.attributes.skinIndex, i = [j.getX(0), j.getY(0), j.getZ(0), j.getW(0)][k.indexOf(Math.max(...k))];
     if (!m) { m = underSky(new MeshStandardNodeMaterial({ map: s.map, color: s.color, roughness: 0.62, alphaTest: 0.55, side: DoubleSide, shadowSide: DoubleSide })); m.name = "hair"; m.alphaToCoverage = true; (m as any).normalNode = normalView.mul(faceDirection); m.userData.look = {}; }
-    q.material = m;
-  });
+    g.deleteAttribute("skinIndex"); g.deleteAttribute("skinWeight"); const h = new Mesh(g, m); h.name = q.name; h.matrixAutoUpdate = false; h.matrix.multiplyMatrices(q.skeleton.boneInverses[i], q.bindMatrix); q.removeFromParent(); q.skeleton.bones[i].add(h);
+  }
+}
+
+/** Cloth that fell on a bent knee balloons when the leg goes straight: another fall brings it back to the leg. Written here
+ *  and not by the graphics card, which would want a shader for every mesh that changes shape. */
+export class Fold {
+  private at: Float32Array; private by: Float32Array; private n: Int16Array; private nby: Float32Array | null; private now = 0;
+  private constructor(private pos: BufferAttribute, private nor: BufferAttribute, by: BufferAttribute, nby?: BufferAttribute) {
+    const list = (a: BufferAttribute) => { const o = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { o[i * 3] = a.getX(i); o[i * 3 + 1] = a.getY(i); o[i * 3 + 2] = a.getZ(i); } return o; };
+    this.at = new Float32Array(pos.array); this.by = list(by); this.n = new Int16Array(nor.array as Int16Array); this.nby = nby ? list(nby) : null;
+  }
+  /** Takes the changing shapes of a dressed model in its own hands. */
+  static take(o: Object3D) {
+    const out: Fold[] = []; o.traverse((c) => { const m = c as Mesh, g = m.geometry; if (!m.isMesh || !g.morphAttributes.position?.length) return; out.push(new Fold(g.attributes.position as BufferAttribute, g.attributes.normal as BufferAttribute, g.morphAttributes.position[0] as BufferAttribute, g.morphAttributes.normal?.[0] as BufferAttribute | undefined)); g.morphAttributes = {}; m.updateMorphTargets(); }); return out;
+  }
+  /** 0 as it fell, 1 all the way to the other shape. */
+  set(k: number) {
+    if (Math.abs(k - this.now) < 0.004) return; this.now = k; const p = this.pos.array as Float32Array, { at, by, n, nby } = this; for (let i = 0; i < p.length; i++) p[i] = at[i] + by[i] * k; this.pos.needsUpdate = true;
+    if (nby) { const q = this.nor.array as Int16Array; for (let i = 0, j = 0; j < nby.length; i += 4, j += 3) for (let c = 0; c < 3; c++) q[i + c] = Math.max(-32767, Math.min(32767, n[i + c] + nby[j + c] * k * 32767)); this.nor.needsUpdate = true; }
+  }
 }

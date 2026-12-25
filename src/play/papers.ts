@@ -61,21 +61,21 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   const fly = (s: Sheet, h: number, gust: number, floor: number) => {
     const b = g.rider.bike, speed = Math.abs(b.speed), sx = Math.sin(b.yaw), sz = Math.cos(b.yaw), dx = s.at.x - b.x, dz = s.at.z - b.z, along = dx * sx + dz * sz, side = dx * sz - dz * sx, up = s.at.y - floor;
     // the wind comes down the street in gusts, slower near the ground; behind the scooter the air follows it
-    const place_ = noise1(s.at.x * 0.21 - t * 0.9) - 0.5, low = 0.35 + 0.65 * smooth(0, 1.4, up); wind.set((gust + place_ * 2.6) * low, (noise1(t * 0.8 + s.at.x * 0.33 + 40) - 0.45) * 1.5 * low, (noise1(t * 0.7 + s.at.x * 0.17 + 90) - 0.5) * 2.4 * low);
+    const place_ = noise1(s.at.x * 0.21 - t * 0.9) - 0.5, low = 0.35 + 0.65 * smooth(0, 1.4, up); wind.set((gust + place_ * 2.6) * low, (noise1(t * 0.8 + s.at.x * 0.33 + 40) - 0.36) * 2.6 * low, (noise1(t * 0.7 + s.at.x * 0.17 + 90) - 0.5) * 2.4 * low);
     const wake = speed > 1.5 && up < 2.2 ? smooth(1.7, 0.25, Math.abs(side)) * smooth(-4.5, -0.4, along) * smooth(1.6, 0.3, along) : 0; if (wake > 0) { const push = Math.sign(side || 1) * smooth(-1.2, 0.8, along) * speed * 0.5; wind.x += (sx * speed * 0.62 + sz * push) * wake; wind.z += (sz * speed * 0.62 - sx * push) * wake; wind.y += speed * 0.3 * wake; }
     n.set(0, 0, 1).applyQuaternion(s.q); air.copy(wind).sub(s.v); const heavy = 1 + s.soak * 0.9;
 
     if (s.down > 0) {
-      s.down += h; const blow = Math.hypot(wind.x, wind.z), hold = 1.0 + s.k * 1.7 + s.soak * 9, pressed = speed > 0.5 && Math.abs(along) < 0.9 && Math.abs(side) < 0.22;
+      s.down += h; const blow = Math.hypot(wind.x, wind.z), hold = 0.8 + s.k * 1.5 + s.soak * 7, pressed = speed > 0.5 && Math.abs(along) < 0.9 && Math.abs(side) < 0.22;
       // flat on the ground, face up or face down, dragged a little when the wind is almost enough
       n.y >= 0 ? turn.set(-n.z, 0, n.x) : turn.set(n.z, 0, -n.x); const a = Math.min(1, h * (6 + s.soak * 8)), l = turn.length(); if (l > 1e-4) s.q.premultiply(spin.setFromAxisAngle(turn.divideScalar(l), Math.asin(Math.min(1, l)) * a)).normalize();
       if (pressed) { s.worn = Math.min(0.0065, s.worn + h * 0.09); s.v.x += sx * speed * h * 1.6; s.v.z += sz * speed * h * 1.6; s.lift *= 1 - Math.min(1, h * 30); s.soak = Math.max(s.soak, wet * 0.8); }
-      else if (blow > hold && s.down > 0.25) { s.down = 0; s.v.set(wind.x * 0.35, 0.5 + blow * 0.16, wind.z * 0.35); s.w.set((s.k - 0.5) * 9, (s.k * 7 % 1 - 0.5) * 5, -3 - s.k * 5); return; }
+      else if (blow > hold && s.down > 0.25) { s.down = 0; s.v.set(wind.x * 0.4, 0.9 + blow * (0.3 + s.k * 0.45), wind.z * 0.4); s.w.set((s.k - 0.5) * 9, (s.k * 7 % 1 - 0.5) * 5, -3 - s.k * 5); return; }
       else { const slide = smooth(hold * 0.62, hold, blow) * (1 - s.soak); s.v.x = damp(s.v.x, wind.x * 0.3 * slide, 9, h); s.v.z = damp(s.v.z, wind.z * 0.3 * slide, 9, h); }
       const drag = Math.exp(-h * (4 + s.soak * 14)); s.v.x *= drag; s.v.z *= drag; s.v.y = 0; s.at.x += s.v.x * h; s.at.z += s.v.z * h; s.at.y = floor;
       // one corner is never quite stuck: it trembles, and slaps when a gust comes
       const free = s.k > 0.42 ? 1 : 0.18, beat = 0.55 + 0.45 * Math.sin(t * (17 + s.k * 14) + s.k * 60) * smooth(0.6, 2.4, blow), want = pressed ? 0 : free * (0.006 + 0.021 * smooth(0.5, 3.2, blow) * beat) * (1 - s.soak * 0.45); s.lift = damp(s.lift, want, 26, h);
-      const curl = s.soak > 0.5 ? 0.05 : 0.1 + s.k * 0.12; s.bend[0] = damp(s.bend[0], curl * (n.y > 0 ? 1 : -1), 6, h); s.bend[1] = damp(s.bend[1], 0, 6, h); s.bend[2] = damp(s.bend[2], (s.k - 0.5) * 0.08, 6, h); s.soak = Math.min(1, s.soak + h * g.rain * (0.045 + s.k * 0.07)); return;
+      const curl = s.soak > 0.5 ? 0.05 : 0.1 + s.k * 0.12; s.bend[0] = damp(s.bend[0], curl * (n.y > 0 ? 1 : -1), 6, h); s.bend[1] = damp(s.bend[1], 0, 6, h); s.bend[2] = damp(s.bend[2], (s.k - 0.5) * 0.08, 6, h); s.soak = Math.min(1, s.soak + h * g.rain * (0.018 + s.k * 0.05)); return;
     }
     // in the air: the face is held, the edge slips, and the pressure sits ahead of the middle, so the sheet keeps turning
     const vn = air.dot(n), held = (FACE * Math.abs(vn)) / heavy, slip = (EDGE * air.length()) / heavy + 0.08, kn = 1 - Math.exp(-held * h), kt = 1 - Math.exp(-slip * h); air.addScaledVector(n, -vn); s.v.addScaledVector(n, vn * kn).addScaledVector(air, kt); s.v.y -= 9.81 * h;
@@ -96,7 +96,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
         const y = place.ground.height(s.at.x, s.at.z), floor = y + 0.004 + (i % 11) * 0.0007, was = s.down; for (let k = 0; k < steps; k++) fly(s, h, gust, floor); if (was > 0 && s.down === 0) thrown++;
         if (s.at.z < Z[0] || s.at.z > Z[1]) { s.v.z *= -0.3; s.at.z = clamp(s.at.z, Z[0], Z[1]); }
         // whoever is left behind comes back from above, dry, further on: the street never runs out of them
-        if (s.at.x > rain.to - 3 || s.at.x < b.x - 24) { s.at.set(clamp(b.x + 16 + s.k * 30 + r() * 12, rain.from + 4, rain.to - 8), y + 2.6 + r() * 8, 178.6 + r() * 6.8); if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0; s.worn = 0.0005; s.lift = 0; } }
+        if (s.at.x > rain.to - 3 || s.at.x < b.x - (b.speed > 3 ? 9 : 24)) { s.at.set(clamp(b.x + 16 + s.k * 30 + r() * 12, rain.from + 4, rain.to - 8), y + 2.6 + r() * 8, 178.6 + r() * 6.8); if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0; s.worn = 0.0005; s.lift = 0; } }
         n.set(0, 0, 1).applyQuaternion(s.q); paper.turn(i, s, n.x * (eye.x - s.at.x) + n.y * (eye.y - s.at.y) + n.z * (eye.z - s.at.z) < 0); paper.write(i, s, floor);
       }); paper.flush(); rustle -= dt; if (thrown && rustle < 0) { g.sound.hit("paper", 0.5); rustle = 0.5; }
     },

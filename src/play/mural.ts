@@ -36,8 +36,8 @@ export async function hang(g: Game, place: Place) {
     const at = vec2(uv().x, uv().y.oneMinus()), p = vec2((positionWorld as N).z.negate(), (positionWorld as N).y).toVar(), z_ = (positionWorld as N).z, when = texture(order, at).rgb.toVar(), a = macro(p.mul(0.37)).toVar(), b = macro(p.mul(2.1)).toVar(), wall = g.kit.surface("plaster_old", p), skin = texture(paint.relief, p.mul(2)).ra.mul(2).sub(1).toVar();
     // a loaded brush does not arrive everywhere at once
     const now = (brush as N).sub(z_).div(SPAN).add(b.b.sub(0.5).mul(0.035)).toVar(), set = (dry as N).sub(z_).div(SPAN), ground = smoothstep(0, 0.018, now.sub(when.r)), last = smoothstep(0, 0.014, now.sub(when.g)).toVar();
-    // the high grains of the plaster wear first
-    const cover = smoothstep(0.3, 0.7, when.b.add(b.b.sub(0.5).mul(0.3)).sub(smoothstep(0.78, 1.02, wall.h.mul(0.6).add(a.b.mul(0.5))).mul(0.5))).toVar(), col = mix(texture(under, at).rgb, texture(art, at).rgb, last).toVar();
+    // the high grains of the plaster wear first, and more where there is only one coat: figures and letters have two or three
+    const thin = mix(0.17, 0.46, smoothstep(0.02, 0.1, when.g.sub(when.r)).oneMinus()), cover = smoothstep(0.3, 0.7, when.b.add(b.b.sub(0.5).mul(0.26)).sub(smoothstep(0.84, 1.06, wall.h.mul(0.66).add(a.b.mul(0.46))).mul(thin))).toVar(), col = mix(texture(under, at).rgb, texture(art, at).rgb, last).toVar();
     // two years of sun and rain: chalky in places, streaks under the coping, dust at the foot
     const run = macro(p.mul(vec2(0.52, 0.05))).g, high = p.y.sub(FOOT).div(TALL), streak = smoothstep(0.45, 0.8, run.add(high.mul(0.3)).add(a.r.mul(0.1))).mul(smoothstep(0.45, 1, high)), foot = smoothstep(0.35, 0.9, a.r.mul(0.5).add(float(1).sub(high.mul(5)).max(0).mul(0.6)));
     const old = within(set.sub(when.g).mul(1.4), 0, 1).toVar(), tone = a.r.sub(0.5).mul(0.2).add(1).mul(wall.h.sub(0.5).mul(0.16).add(1)); col.mulAssign(tone); col.assign(mix(col, mix(col, vec3(0.42, 0.39, 0.34), 0.13), smoothstep(0.35, 0.75, a.g).mul(old))); col.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.56), streak.mul(0.45))); col.assign(mix(col, vec3(0.3, 0.27, 0.22), foot.mul(0.32)));

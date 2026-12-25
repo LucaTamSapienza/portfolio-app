@@ -10,7 +10,7 @@ export class Surround {
   blind = false;
   private cam: CubeCamera; private face = 0; private wait = 0; private sheet: RenderTarget | null = null; private to = new Vector3();
   /** `rest` frames go by between one side and the next. */
-  constructor(readonly stage: Stage, readonly size = 128, readonly rest = 0) {
+  constructor(readonly stage: Stage, readonly size = 128, public rest = 0) {
     this.target = new CubeRenderTarget(size, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
     this.cam = new CubeCamera(0.15, 400, this.target); this.cam.layers.set(STATIC); if (stage.webgpu) { this.sheet = stage.sheet(size, size); stage.renderer.initRenderTarget(this.target); }
   }

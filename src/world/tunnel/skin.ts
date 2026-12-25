@@ -1,5 +1,6 @@
 // What a Roman road tunnel looks like from a scooter: glazed tiles that nobody washes, a band of green, soot above,
 // polished tracks in the asphalt. Every lamp is mirrored by formula in tiles and road, so nothing has to be rendered twice.
+// Walls, road and iron share one shader: the fourth number of `tone` says which one a point belongs to.
 import { Color, DoubleSide, MeshStandardNodeMaterial, type Light } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { HALF, MODULE, RADIUS } from "../bore.ts";
@@ -7,7 +8,7 @@ import type { StreetKit } from "../materials.ts";
 import { LAMP_POWER, glowMap } from "./glow.ts";
 import { LAMP_LONG, LAMP_S, LAMP_WIDE, LAMP_Y, LINING, ROUND, SPRING, STEP } from "./shape.ts";
 
-const { attribute, cameraPosition, clamp, cos, cross, dot, exp, float, floor, fract, fwidth, length, lights, max, min, mix, mod, normalLocal, normalWorld, normalize, positionLocal, positionWorld, pow, reflect, select, sign, sin, smoothstep, sqrt, step, tanh, texture, uniform, uv, varying, vec2, vec3, vec4, cameraViewMatrix } = TSL as any;
+const { Fn, attribute, cameraPosition, clamp, cos, cross, dot, exp, float, floor, fract, fwidth, length, lights, max, min, mix, mod, normalLocal, normalView, normalWorld, normalize, positionLocal, positionPrevious, positionWorld, pow, reflect, select, sign, sin, smoothstep, sqrt, step, tanh, texture, uniform, uv, varying, vec2, vec3, vec4, cameraViewMatrix } = TSL as any;
 type N = any;
 /** Light of a lamp seen directly, and how bright it is drawn: nobody needs the real thing to burn the picture. */
 const FACE = LAMP_POWER / (LAMP_LONG * LAMP_WIDE), DRAWN = 26;
@@ -20,7 +21,7 @@ class TunnelMaterial extends MeshStandardNodeMaterial {
 }
 
 export class Skin {
-  readonly walls: TunnelMaterial; readonly road: TunnelMaterial; readonly iron: TunnelMaterial;
+  readonly material: TunnelMaterial;
   /** Colour of the open air seen from the mouth, and 1 when the eye is out there. */
   readonly outside = uniform(new Color(0.4, 0.45, 0.5)); readonly out = uniform(1); readonly veil = uniform(new Color(0.5, 0.55, 0.6)); readonly thick = uniform(0.0014);
   private glow = texture(glowMap()) as N;
@@ -34,13 +35,18 @@ export class Skin {
     this.along = run.x.add(run.y.mul(st.x)); this.side = run.y.mul(at.x); this.depth = run.z.add(st.x);
     this.ahead = vec3(sin(yaw), 0, cos(yaw)); this.left = vec3(cos(yaw), 0, sin(yaw).negate());
     const ray = cameraPosition.sub(positionWorld); this.dist = length(ray); this.view = ray.div(this.dist);
-    this.walls = this.make("tunnel_wall", suns); this.road = this.make("tunnel_road", suns); this.iron = this.make("tunnel_iron", suns);
-    this.tiles(this.walls); this.asphalt(this.road); this.metal(this.iron); 
+    const m = (this.material = this.make(suns)), tone = varying(attribute("tone", "vec4")), iron = step(-0.5, tone.w).toVar(), low = step(tone.w, -1.5).toVar(), W = this.tiles(), R = this.asphalt(), I = this.metal(tone), pick = (w: N, r: N, i: N) => mix(mix(w, r, low), i, iron);
+    m.colorNode = vec4(clamp(pick(W.col, R.col, I.col), 0.02, 0.85), 1); m.roughnessNode = pick(max(W.rough, 0.35), R.rough.add(0.1), float(0.7)); m.normalNode = normalize(pick(W.normal, R.normal, normalView)); m.aoNode = mix(1, kit.contact ?? 1, low);
+    m.emissiveNode = mix(this.shine(normalize(mix(W.face, R.face, low)).toVar(), mix(W.gloss, R.rough, low).toVar()).mul(mix(W.shows, R.shows, low)), I.light, iron);
+    // each piece stands where its instance says: no matrix, so the shader does not depend on how many there are
+    const pose = attribute("pose", "vec3"), turn = attribute("run", "vec4").w, sn = sin(turn), cs = cos(turn), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
+    const stand = (behind: number) => Fn((_: any, b: any) => { const n = spin(normalLocal).toVar(), at = spin(positionLocal).mul(pose.z).add(vec3(pose.x, 0, pose.y)).sub(n.mul(behind)).toVar(); normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(at); return at; })();
+    m.positionNode = stand(0);
     // only seen from inside, but the sun must not get in: the shell that stops it stands well behind the tiles
-    this.walls.shadowSide = DoubleSide; (this.walls as any).castShadowPositionNode = positionLocal.sub(normalLocal.mul(0.6));
+    m.shadowSide = DoubleSide; (m as any).castShadowPositionNode = stand(0.6);
   }
-  private make(name: string, suns: Light[]) {
-    const m = new TunnelMaterial(); m.name = name; m.metalness = 0; m.lightsNode = lights(suns); m.userData.shared = true;
+  private make(suns: Light[]) {
+    const m = new TunnelMaterial(); m.name = "tunnel"; m.metalness = 0; m.lightsNode = lights(suns); m.userData.shared = true;
     m.lightMapNode = this.glow.sample(vec2(this.st.x.div(MODULE), this.st.y.div(ROUND))).r.mul(this.lamp).add(this.day(this.depth).mul(this.outside).mul(Math.PI));
     m.air = (o) => {
       // outside air only counts for the stretch before the mouth, inside there is smoke lit by the lamps
@@ -72,7 +78,7 @@ export class Skin {
   }
   private toView(n: N): N { return cameraViewMatrix.transformDirection(n); }
 
-  private tiles(m: TunnelMaterial) {
+  private tiles() {
     const { kit, along, side } = this, p = this.st.y, h = min(p, float(LINING).sub(p)).toVar(), q = vec2(along, h.add(side.sign().mul(7.3))).toVar();
     const slow = kit.macro(q.mul(vec2(0.031, 0.09))).toVar(), mid = kit.macro(q.mul(vec2(0.17, 0.23))).toVar(), run = kit.macro(q.mul(vec2(0.61, 0.043))).toVar();
     // tiles, twenty by ten, laid like bricks
@@ -88,15 +94,13 @@ export class Skin {
     const old = kit.surface("plaster_old", vec2(along, h)), seam = smoothstep(0.035, 0.0, ring).mul(0.7), salt = leak.mul(smoothstep(0.45, 0.75, mid.b)), vault = vec3(0.3, 0.275, 0.235).mul(old.col.div(0.42)).mul(mix(0.95, 0.36, smoothstep(3.0, 7.2, h.add(slow.r.sub(0.5).mul(3.5))))).mul(mid.r.sub(0.5).mul(0.5).add(1)).mul(streak.mul(-0.4).add(1)).mul(seam.mul(-0.6).add(1)).add(vec3(0.16, 0.15, 0.13).mul(salt));
     const stone = kit.surface("concrete", vec2(along, h)), curb = vec3(0.3, 0.285, 0.25).mul(stone.col.div(vec3(0.42))).mul(mix(1, 0.4, mid.r)).mul(line(fract(along), 0.006, fwidth(along)).mul(-0.45).add(1));
     const low = step(h, STEP), high = step(3.0, h);
-    m.colorNode = vec4(clamp(mix(mix(tile, vault, high), curb, low), 0.02, 0.85), 1);
-    const rough = mix(mix(mix(float(0.16), 0.55, film), 0.85, max(joint, gone)), 1, max(high, low)).toVar(); m.roughnessNode = max(rough, 0.35);
+    const rough = mix(mix(mix(float(0.16), 0.55, film), 0.85, max(joint, gone)), 1, max(high, low)).toVar();
     // no two tiles lie in the same plane, and that is why the reflections shiver as you pass
     const n = normalWorld as N, T = this.ahead, B = cross(n, T), wave = mid.rg.sub(0.5).mul(0.035), tilt = vec2(r1, r2).sub(0.5).mul(0.05).mul(clear).add(wave).mul(tiled).toVar(), N1 = normalize(n.add(T.mul(tilt.x)).add(B.mul(tilt.y))).toVar();
-    m.normalNode = mix(this.toView(N1), kit.bump(mix(stone.n, old.n, high), vec2(along, h), 1), max(high, low));
-    m.emissiveNode = this.shine(N1, rough.add(clear.oneMinus().mul(0.08))).mul(tiled).mul(joint.oneMinus()).mul(gone.oneMinus()).mul(film.mul(-0.55).add(1));
+    return { col: mix(mix(tile, vault, high), curb, low), rough, normal: mix(this.toView(N1), kit.bump(mix(stone.n, old.n, high), vec2(along, h), 1), max(high, low)), face: N1, gloss: rough.add(clear.oneMinus().mul(0.08)), shows: tiled.mul(joint.oneMinus()).mul(gone.oneMinus()).mul(film.mul(-0.55).add(1)) };
   }
 
-  private asphalt(m: TunnelMaterial) {
+  private asphalt() {
     const { kit, along, side } = this, g = vec2(side, along).toVar(), d = kit.surface("asphalt", g), slow = kit.macro(g.mul(vec2(0.11, 0.023))).toVar(), mid = kit.macro(g.mul(vec2(0.31, 0.13))).toVar();
     const lane = side.abs().sub(1.97).abs().toVar(), track = smoothstep(0.42, 0.12, lane.sub(0.74).abs().add(slow.r.sub(0.5).mul(0.2))).toVar(), oil = exp(lane.div(0.32).pow(2).negate()).mul(smoothstep(0.3, 0.75, mid.r.mul(0.6).add(slow.g.mul(0.5)))), dust = smoothstep(3.3, 3.95, side.abs().add(mid.g.sub(0.5).mul(0.5)));
     const w = fwidth(side).max(0.002), stripe = (c: number, half: number) => smoothstep(float(half).add(w), float(half).sub(w), side.abs().sub(c).abs()), dash = step(mod(along, 7.5), 3), worn = smoothstep(0.32, 0.62, mid.b.mul(0.7).add(d.h.mul(0.5))), paint = max(stripe(0, 0.06).mul(dash), stripe(3.66, 0.055)).mul(worn).toVar();
@@ -105,15 +109,13 @@ export class Skin {
     let col: N = d.col.mul(slow.r.sub(0.5).mul(0.5).add(1)).mul(track.mul(-0.16).add(1)).mul(oil.mul(-0.5).add(1)).mul(patch.mul(-0.3).add(1)).mul(seam.mul(-0.5).add(1)); col = mix(col, vec3(0.16, 0.14, 0.11), dust.mul(0.55)); col = mix(col, vec3(0.5, 0.49, 0.45), paint.mul(0.85)); col = mix(col, vec3(0.03), slot);
     // water finds its way in: long damp tongues, almost a mirror where they are deepest
     const damp = smoothstep(0.56, 0.86, slow.b.mul(0.8).add(mid.r.mul(0.3)).add(track.mul(0.05)).add(d.h.sub(0.5).mul(-0.25))).mul(dust.mul(-0.5).add(1)).toVar(); col = col.mul(damp.mul(-0.45).add(1));
-    m.colorNode = vec4(clamp(col, 0.02, 0.85), 1);
-    const rough = clamp(d.rough.mul(0.62).sub(track.mul(0.13)).sub(oil.mul(0.1)).add(dust.mul(0.25)).add(mid.r.sub(0.5).mul(0.16)).add(paint.mul(0.08)), 0.3, 0.95).mul(damp.mul(-0.72).add(1)).toVar(); m.roughnessNode = rough.add(0.1);
-    const near = smoothstep(26, 5, this.dist), bump = kit.bump(d.n, vec2(g.x, g.y.negate()), 0.75); m.normalNode = bump;
+    const rough = clamp(d.rough.mul(0.62).sub(track.mul(0.13)).sub(oil.mul(0.1)).add(dust.mul(0.25)).add(mid.r.sub(0.5).mul(0.16)).add(paint.mul(0.08)), 0.3, 0.95).mul(damp.mul(-0.72).add(1)).toVar();
+    const near = smoothstep(26, 5, this.dist), bump = kit.bump(d.n, vec2(g.x, g.y.negate()), 0.75);
     const wave = d.n.mul(near).mul(damp.mul(-0.13).add(0.16)).add(mid.rg.sub(0.5).mul(0.02)), N1 = normalize(vec3(0, 1, 0).add(this.left.mul(wave.x)).add(this.ahead.mul(wave.y)));
-    m.aoNode = kit.contact; m.emissiveNode = this.shine(N1, rough).mul(slot.oneMinus()).mul(dust.mul(-0.6).add(1)).mul(kit.contact ?? 1);
+    return { col, rough, normal: bump, face: N1, shows: slot.oneMinus().mul(dust.mul(-0.6).add(1)).mul(kit.contact ?? 1) };
   }
-  private metal(m: TunnelMaterial) {
-    const tone = varying(attribute("tone", "vec4")), dirt = this.kit.macro(vec2(this.along.mul(0.4), this.st.y)); m.colorNode = vec4(tone.rgb.mul(dirt.r.mul(0.6).add(0.5)).max(0.02), 1); m.roughnessNode = float(0.7);
+  private metal(tone: N) {
     // the glass is brighter in the middle, where the tube is
-    m.emissiveNode = this.lamp.mul(tone.w).mul(mix(1, 0.55, smoothstep(0.0, LAMP_WIDE / 2, this.at.x.abs()))).mul(DRAWN);
+    const dirt = this.kit.macro(vec2(this.along.mul(0.4), this.st.y)); return { col: tone.rgb.mul(dirt.r.mul(0.6).add(0.5)), light: this.lamp.mul(tone.w.max(0)).mul(mix(1, 0.55, smoothstep(0.0, LAMP_WIDE / 2, this.at.x.abs()))).mul(DRAWN) };
   }
 }

@@ -1,42 +1,40 @@
-import { AdditiveBlending, type Texture } from "three";
-import { MeshStandardNodeMaterial } from "three/webgpu";
-import { Fn, cameraPosition, dot, float, length, mix, modelWorldMatrix, normalize, positionWorld, pow, smoothstep, specularColor, specularColorBlended, specularF90, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+// Lulù's eyes: an iris with a live pupil, drawn here and given to the common shader. A shader of their own would cost a
+// third of a second of waiting to whoever comes with Safari.
+import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, SRGBColorSpace, Vector3, type BufferGeometry, type Texture } from "three/webgpu";
+import { lerp, smooth } from "../../core/math.ts";
+import { solid } from "../../core/matter.ts";
 
 /** The iris reaches this fraction of the polar map (see tools/blender/lulu/iris.py). */
-const IRIS = 0.531;
+const IRIS = 0.531, N = 192;
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
-/** Iris with a live pupil. `pupil` 0 is the slit of full sun, 1 the round black well of the night. */
-export function eyeMaterial(map: Texture) {
-  const pupil = uniform(0.35), glow = uniform(0);
-  // matt on purpose: every reflection belongs to the cornea, or the pupil turns grey
-  const m = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
-  m.setupSpecular = () => { specularColor.assign(vec3(0)); specularColorBlended.assign(vec3(0)); specularF90.assign(0); };
-  m.name = "eye";
-  const p = uv().sub(0.5).mul(2).div(IRIS).toVar() as any; // 1 at the edge of the iris
-  // a cat's pupil closes sideways and keeps most of its height
-  const half = vec2(mix(0.055, 0.8, pupil), mix(0.7, 0.84, pupil));
-  // two arcs meeting in points when it is a slit, a circle when it is open
-  const q = p.abs().div(half);
-  const shape = mix(q.x.add(q.y.mul(q.y)), length(q), smoothstep(0.35, 0.8, pupil));
-  const hole = smoothstep(0.92, 1.06, shape);
-  // the cornea is a lens: it gathers light on the iris, so an eye is always brighter than the fur around it
-  const map3 = (texture(map, uv()) as any).rgb;
-  // the upper lid and its fur keep the top of the iris in the shade
-  const rim = smoothstep(1.0, 0.82, length(p)).mul(0.6).add(0.4).mul(smoothstep(0.95, 0.1, p.y).mul(0.55).add(0.45));
-  m.colorNode = Fn(() => {
-    const inIris = smoothstep(1.02, 0.98, length(p));
-    return vec4((mix as any)(map3, (pow as any)(map3, vec3(1.3)).mul(2).min(0.8).mul(hole.mul(0.985).add(0.015)).mul(rim), inIris), 1);
-  })() as any;
-  // the mirror behind a cat's retina answers a light that comes from the camera
-  const facing = dot(normalize(cameraPosition.sub(positionWorld)), normalize(modelWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz)).max(0).pow(6);
-  m.emissiveNode = vec3(0.32, 0.75, 0.38).mul(float(1).sub(hole)).mul(glow).mul(facing) as any;
-  return { material: m, pupil, glow };
+export class Eye {
+  readonly material; private px = new Uint8Array(N * N * 4); private map: DataTexture; private iris: [number, number, number, number, number, number, number][] = []; private now = -1;
+  constructor(map: Texture) {
+    const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(map.image as CanvasImageSource, 0, 0, N, N); const src = g.getImageData(0, 0, N, N).data;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const o = (j * N + i) * 4, x = ((i + 0.5) / N - 0.5) * 2 / IRIS, y = ((j + 0.5) / N - 0.5) * 2 / IRIS, r = Math.hypot(x, y); this.px.set([src[o], src[o + 1], src[o + 2], 255], o); if (r > 1.02) continue;
+      // the cornea is a lens: it gathers light on the iris, so an eye is always brighter than the fur around it. The upper lid keeps the top in the shade
+      const rim = (smooth(1, 0.82, r) * 0.6 + 0.4) * (smooth(0.95, 0.1, y) * 0.55 + 0.45), k = smooth(1.02, 0.98, r), [a, b, d] = [0, 1, 2].map((n) => { const v = lin(src[o + n] / 255); return lerp(v, Math.min(v ** 1.3 * 2, 0.8) * rim, k); }); this.iris.push([o, x, y, a, b, d, k]);
+    }
+    this.map = new DataTexture(this.px, N, N, RGBAFormat); this.map.colorSpace = SRGBColorSpace; this.map.magFilter = LinearFilter; this.map.minFilter = LinearMipmapLinearFilter; this.map.generateMipmaps = true; this.map.anisotropy = 4;
+    this.material = solid({ map: this.map, rough: 0.05, specular: 1 }, "eye"); this.pupil = 0.35;
+  }
+  /** 0 is the slit of full sun, 1 the round black well of the night. */
+  set pupil(v: number) {
+    if (Math.abs(v - this.now) < 0.03) return; this.now = v;
+    // a cat's pupil closes sideways and keeps most of its height: two arcs that meet in points when it is a slit, a circle when it is open
+    const w = lerp(0.055, 0.8, v), h = lerp(0.7, 0.84, v), round = smooth(0.35, 0.8, v);
+    for (const [o, x, y, r, g, b, k] of this.iris) { const a = Math.abs(x) / w, c = Math.abs(y) / h, hole = smooth(0.92, 1.06, lerp(a + c * c, Math.hypot(a, c), round)), d = lerp(1, hole * 0.985 + 0.015, k); this.px[o] = srgb(r * d) * 255 + 0.5; this.px[o + 1] = srgb(g * d) * 255 + 0.5; this.px[o + 2] = srgb(b * d) * 255 + 0.5; }
+    this.map.needsUpdate = true;
+  }
 }
 
-/** Only the reflections of the cornea: added on top of the iris, so it never greys it. */
-export function corneaMaterial() {
-  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.03, metalness: 0, transparent: true, depthWrite: false });
-  m.blending = AdditiveBlending;
-  m.name = "cornea";
-  return m;
+/** What shines on an eye is the cornea, a smaller ball that sticks out of it: the iris reflects as if it were there. */
+export function bulge(g: BufferGeometry) {
+  const p = g.attributes.position as BufferAttribute, uv = g.attributes.uv as BufferAttribute, n = g.attributes.normal as BufferAttribute; g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new Vector3()), axis = new Vector3(), v = new Vector3(), side = new Vector3(), at = (i: number) => Math.hypot(uv.getX(i) - 0.5, uv.getY(i) - 0.5) * 2 / IRIS;
+  let front = 0, edge = 0; for (let i = 1; i < p.count; i++) if (at(i) < at(front)) front = i; axis.fromBufferAttribute(p, front).sub(c); const R = axis.length(); axis.normalize();
+  const across = (i: number) => { v.fromBufferAttribute(p, i).sub(c); return side.copy(v).addScaledVector(axis, -v.dot(axis)).length(); }; for (let i = 0; i < p.count; i++) if (at(i) < 1) edge = Math.max(edge, across(i)); const small = Math.max(edge * 1.08, R * 0.62);
+  for (let i = 0; i < p.count; i++) { const k = smooth(1.12, 0.92, at(i)); if (k <= 0) continue; const r = across(i); v.copy(axis).multiplyScalar(Math.sqrt(Math.max(small * small - r * r, 0))).add(side).normalize(); const o = new Vector3().fromBufferAttribute(n, i).normalize().lerp(v, k).normalize(); n.setXYZ(i, o.x, o.y, o.z); }
+  n.needsUpdate = true;
 }

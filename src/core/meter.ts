@@ -17,10 +17,12 @@ export class Meter {
     let sum: N = float(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) sum = sum.add(log2(max(dot(t.sample(uv().add(vec2((i - 1.5) / 4 / W, (j - 1.5) / 4 / H))).rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4)));
     this.mat.fragmentNode = vec4(sum.div(16), 0, 0, 1); this.mat.needsUpdate = true;
   }
+  /** The stamp is drawn, nobody reads it: rehearsals. */
+  blind = false;
   /** After a cut the eye has already got used to the new light. */
   reset() { this.fresh = true; this.level = null; }
   read(r: WebGPURenderer) {
-    if (this.busy || this.wait-- > 0) return; this.wait = 6; this.busy = true; this.up = !(r.backend as any).isWebGPUBackend; const t = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.target); this.quad.render(r); r.setRenderTarget(t); r.setMRT(m);
+    if (this.busy || this.wait-- > 0) return; this.wait = 6; this.busy = true; this.up = !(r.backend as any).isWebGPUBackend; const t = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.target); this.quad.render(r); r.setRenderTarget(t); r.setMRT(m); if (this.blind) { this.busy = false; this.wait = 0; return; }
     void (r.readRenderTargetPixelsAsync(this.target, 0, 0, W, H) as Promise<Uint16Array>).then((px) => {
       // the rider and the road ahead count more, lamps and black corners do not count at all
       const v: [number, number][] = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = DataUtils.fromHalfFloat(px[(y * W + x) * 4]), a = (x + 0.5) / W - 0.5, b = ((this.up ? H - 1 - y : y) + 0.5) / H - 0.62; v.push([s, Math.exp(-(a * a * 5 + b * b * 9))]); }
