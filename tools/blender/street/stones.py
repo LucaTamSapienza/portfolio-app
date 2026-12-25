@@ -11,23 +11,36 @@ def normal(h, size):
     k = h.shape[0] / size / 2; gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; n = np.dstack([-gx, gy, np.ones_like(h)]); return n / np.linalg.norm(n, axis=2)[..., None] * .5 + .5
 
 def sampietrini(n, size):
-    """Leucitite cubes of 12 cm, in courses that a kneeling man kept straight by eye. Dark joints of sand and dirt,
-    heads worn round and smooth by a century of wheels."""
-    rng = np.random.default_rng(7); N = round(size / .12); c = size / N; P, info = [], []
-    bow = lambda x, r: np.sin(x / size * 2 * np.pi + r) * .010        # courses are never dead straight
+    """Leucitite cubes of 12 cm, in courses that a kneeling man kept straight by eye. Each was split by hand and sat down in the sand on its own:
+    no two are as wide, hardly one lies flat, and a century of wheels has worn the heads smooth and the edges round.
+    Four courses make a hand of cards, with a straight joint between two hands: the game deals them in any order (street/ground.ts)."""
+    rng = np.random.default_rng(7); N = round(size / .12); c = size / N; H = 4; P, info, last = [], [], None
+    tall = rng.uniform(.88, 1.12, (N // H, H)); tall = (tall * H / tall.sum(1, keepdims=True)).ravel() * c; y = np.cumsum(tall) - tall / 2
     for r in range(N):
-        off = .5 * (r % 2) + rng.normal(0, .05); wd = rng.uniform(.88, 1.12, N); wd *= N / wd.sum(); x = np.cumsum(wd) - wd / 2
-        for q in range(N): X = ((x[q] + off) * c) % size; P.append((X, (r + .5) * c + bow(X, 1.3) + rng.normal(0, .0025))); info.append((wd[q] * c / 2, c / 2 * rng.uniform(.93, 1.0), rng.normal(0, .045), rng.normal(), rng.normal(), rng.normal(0, 1, 2), rng.random()))
-    P = np.array(P); big = np.concatenate([P + [i * size, j * size] for i in (-1, 0, 1) for j in (-1, 0, 1)]); hw, hh, rot, tone, lift, tilt, wear = (np.array([q[k] for q in info]) for k in range(7))
-    g = (np.arange(n) + .5) * size / n; wob = np.dstack([noise(n, rng, 1.1, 12, 300), noise(n, rng, 1.1, 12, 300)]) * .0014; yy, xx = np.meshgrid(g, g, indexing="ij"); Q = np.dstack([xx, yy]) + wob; _, k = cKDTree(big).query(Q.reshape(-1, 2), k=4, workers=4)
-    best = np.full(n * n, 9.0); who = np.zeros(n * n, int); loc = np.zeros((n * n, 2))
-    for j in range(4):       # a pixel belongs to the stone it is deepest in
-        i = k[:, j] % len(P); d = Q.reshape(-1, 2) - big[k[:, j]]; cs, sn = np.cos(rot[i]), np.sin(rot[i]); u, v = d[:, 0] * cs + d[:, 1] * sn, -d[:, 0] * sn + d[:, 1] * cs; a, b = hw[i] - .0032, hh[i] - .0032; rad = .016; qx, qy = np.abs(u) - a + rad, np.abs(v) - b + rad; sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - rad; m = sd < best; best = np.where(m, sd, best); who = np.where(m, i, who); loc[m] = np.stack([u / a, v / b], 1)[m]
-    sd = best.reshape(n, n); w = who.reshape(n, n); u, v = loc[:, 0].reshape(n, n), loc[:, 1].reshape(n, n); fine, grit, mid = noise(n, rng, .6, 60), noise(n, rng, .2, 200), noise(n, rng, 1.6, 8, 200)
-    ins = np.clip(-sd / .015, 0, 1); dome = 1 - (1 - ins) ** 2.4; head = .012 * dome + .0016 * lift[w] + .0014 * (tilt[w, 0] * u + tilt[w, 1] * v) + .0011 * mid * (.4 + wear[w]) + .00025 * fine; joint = .0016 * mid + .0006 * grit - .001; st = np.clip(-sd / .0022 + .3, 0, 1); h = joint * (1 - st) + np.maximum(head, joint) * st
-    base = np.array([.098, .098, .103]) * (1 + .20 * tone[w])[..., None]; warm = np.clip(wear[w] - .80, 0, 1)[..., None] * 4; base = base * (1 - warm * .5) + np.array([.125, .105, .085]) * warm * .5; polish = np.clip(1.2 - np.hypot(u, v), 0, 1); col = base * (1 + .16 * fine + .10 * mid + .30 * polish)[..., None]
-    speck = np.clip(noise(n, rng, .1, 250) - 2.1, 0, 1)[..., None]; col = col + speck * .10; dirt = np.array([.050, .043, .034]) * (1 + .25 * grit)[..., None]; rim = np.clip(1 - ins * 1.6, 0, 1)[..., None] * .55
-    col = (col * (1 - rim) + dirt * rim) * st[..., None] + dirt * (1 - st[..., None]); rough = np.clip(.93 - st * (.34 * polish + .12 * ins) + .03 * fine, .3, 1); return np.clip(col, .02, .6).astype("f4"), normal(gaussian_filter(h, .6, mode="wrap"), size).astype("f4"), rough.astype("f4"), h.astype("f4")
+        # of many ways to cut a course, the one whose joints fall furthest from the joints of the course before
+        best = -1
+        for _ in range(60):
+            wd = np.clip(rng.normal(1, .13, N), .74, 1.32); wd *= N / wd.sum(); x = np.cumsum(wd) + rng.random(); far = 9 if last is None else np.abs((x[:, None] - last[None] + N / 2) % N - N / 2).min(1); score = np.minimum(far, .3).mean()
+            if score > best: best, keep = score, (wd, x)
+        wd, last = keep
+        for q in range(N): P.append((((last[q] - wd[q] / 2) * c) % size, y[r])); info.append((wd[q] * c / 2, tall[r] / 2, np.clip(rng.normal(0, .028), -.06, .06), *rng.normal(size=2), *np.clip(rng.standard_t(4, 2), -3, 3), rng.random(), *np.clip(rng.normal(0, .055, 2), -.12, .12), rng.random(), rng.integers(4), rng.uniform(.009, .021)))
+    P = np.array(P); big = np.concatenate([P + [i * size, j * size] for i in (-1, 0, 1) for j in (-1, 0, 1)]); hw, hh, rot, tone, lift, tu, tv, wear, ku, kv, luck, side, rad = np.array(info).T
+    g = (np.arange(n) + .5) * size / n; wob = np.dstack([noise(n, rng, 1.1, 14, 420), noise(n, rng, 1.1, 14, 420)]) * .0013; yy, xx = np.meshgrid(g, g, indexing="ij"); Q = (np.dstack([xx, yy]) + wob).reshape(-1, 2); _, k = cKDTree(big).query(Q, k=6, workers=4)
+    deep = np.full(n * n, 9.0); who = np.zeros(n * n, int); loc = np.zeros((n * n, 2))
+    for j in range(6):       # a pixel belongs to the stone it is deepest in
+        i = k[:, j] % len(P); d = Q - big[k[:, j]]; cs, sn = np.cos(rot[i]), np.sin(rot[i]); u, v = d[:, 0] * cs + d[:, 1] * sn, -d[:, 0] * sn + d[:, 1] * cs; U, V = u / hw[i], v / hh[i]
+        a, b = hw[i] * (1 + kv[i] * V) - .0036, hh[i] * (1 + ku[i] * U) - .0036; b = np.minimum(b, tall[i // N] / 2 - .0022); e = rad[i]; qx, qy = np.abs(u) - a + e, np.abs(v) - b + e; sd = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - e
+        m = sd < deep; deep[m], who[m], loc[m] = sd[m], i[m], np.stack([U, V], 1)[m]
+    sd, w = deep.reshape(n, n), who.reshape(n, n); U, V = np.clip(loc[:, 0], -1, 1).reshape(n, n), np.clip(loc[:, 1], -1, 1).reshape(n, n); fine, grit, mid, slow = noise(n, rng, .6, 60), noise(n, rng, .2, 200), noise(n, rng, 1.5, 24, 300), noise(n, rng, 1.8, 2, 40)
+    ins = np.clip(-sd / .011, 0, 1); round_ = 1 - (1 - ins) ** 2.3; su, sv = np.array([1, 1, -1, -1])[side.astype(int)], np.array([1, -1, 1, -1])[side.astype(int)]
+    broken = np.where(luck[w] < .22, np.clip((su[w] * U + sv[w] * V - 1.12 + .16 * mid) / .35, 0, 1), 0); pits = np.clip(noise(n, rng, .5, 90) - 1.7, 0, 1) * (wear[w] < .4)
+    head = .0098 * round_ + .0020 * (1 - U * U) * (1 - V * V) + .0014 * lift[w] + .0021 * (tu[w] * U + tv[w] * V) + .0006 * mid * (.4 + 1.6 * wear[w] ** 2) + .00012 * fine - .0055 * broken - .0014 * pits
+    joint = -.0026 + .0016 * slow + .0010 * mid + .0004 * grit; st = np.clip(-sd / .0022 + .3, 0, 1); h = joint * (1 - st) + np.maximum(head, joint) * st
+    base = np.array([.098, .098, .103]) * np.exp(.17 * tone[w])[..., None]; kin = rng.random(len(P))[w][..., None]; base = np.where(kin < .06, base * 1.32, np.where(kin < .18, base * [1.09, 1.0, .89], np.where(kin < .28, base * [.80, .81, .85], base)))
+    top = np.clip(1.15 - np.hypot(U, V), 0, 1); col = base * (1 + .13 * fine + .11 * mid + .09 * slow + .22 * top + .25 * broken)[..., None] * (1 - .35 * pits)[..., None]
+    speck = np.clip(noise(n, rng, .1, 250) - 2.1, 0, 1)[..., None]; col = col + speck * .09; dirt = np.array([.047, .041, .033]) * (1 + .22 * grit + .12 * slow)[..., None]; rim = np.clip(1 - ins * 1.5, 0, 1)[..., None] * .5
+    col = (col * (1 - rim) + dirt * rim) * st[..., None] + dirt * (1 - st[..., None]); rough = np.clip(.93 - st * (.34 * top + .12 * ins) + .03 * fine, .3, 1); print("stones", np.percentile(h, [.5, 5, 25, 50, 95, 99.5]).round(4))
+    return np.clip(col, .02, .6).astype("f4"), normal(gaussian_filter(h, .6, mode="wrap"), size).astype("f4"), rough.astype("f4"), h.astype("f4")
 
 def courses(n, size, rows, cols, gap, rad, rng, jit=.06, hand=.0012, vary=.0):
     """Blocks in straight courses: distance inside the block (metres, negative inside), number of the block, place in it."""
