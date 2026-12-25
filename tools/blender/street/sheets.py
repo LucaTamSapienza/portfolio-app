@@ -97,7 +97,7 @@ def leaves():
     # colour bleeds past the edges, so distant leaves do not go black
     a = np.asarray(sheet).astype(float); w = a[..., 3:] / 255
     # the leaf shader cools every leaf, because the scans are too red: what was painted here is not, and asks for that back
-    for c in (3, 4, 5, 7): a[(c // 4) * S:(c // 4 + 1) * S, (c % 4) * S:(c % 4 + 1) * S, :3] *= (1.0, .84, .66)
+    for c in (3, 4, 5, 7): a[(c // 4) * S:(c // 4 + 1) * S, (c % 4) * S:(c % 4 + 1) * S, :3] *= (1.0, .91, .80)
     blur, k = a[..., :3] * w, w
     for s in (2, 6, 18, 40): b, q = (gaussian_filter(v, (s, s, 0)) for v in (a[..., :3] * w, w)); blur = np.where(k > .02, blur, b); k = np.where(k > .02, k, q)
     a[..., :3] = np.where(w > .5, a[..., :3], blur / np.maximum(k, 1e-3)); Image.fromarray(np.clip(a, 0, 255).astype("u1")).save(TMP / "leaves.png")
