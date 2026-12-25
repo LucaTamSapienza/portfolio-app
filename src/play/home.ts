@@ -83,7 +83,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     indoors(g, place, null); g.rig.play(eye("cam_door"), 1.5); await c.wait(1.25); bathe(lulu, null); dark.removeFromParent(); inside = 0; g.air.mood = null; g.rider.mount(); g.rig.snap(g.rider.subject());
   };
   return {
-    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "Go in", act }],
+    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at 12", act }],
     /** Lulù follows whatever moves on the bench. */
     compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
     update(dt) {

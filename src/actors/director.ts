@@ -1,0 +1,57 @@
+// Who holds the camera when nobody holds the handlebars. The eye behind the rider is for riding; whoever just watches deserves a film: it
+// comes round to his side when there is something painted on a wall, goes down to the ground under an aqueduct, and is back behind
+// him before every bend. The moment somebody takes the bars it is only an eye again.
+import type { Colliders } from "../world/collide.ts";
+import type { Route } from "../world/layout.ts";
+import type { PlaceName } from "../world/place.ts";
+import { smooth } from "../core/math.ts";
+
+/** Metres of the ride under the open sky, below zero in the tunnel that leads there. `yaw`: how far round it goes, positive to look at what is on his left. `low`: metres down, `up`: radians the
+ *  picture looks higher, `side`: metres of road left in front of him, `lens`: degrees more or less. */
+interface Take { from: number; to: number; yaw: number; dist?: number; low?: number; up?: number; side?: number; lens?: number }
+export const TAKES: Record<PlaceName, Take[]> = {
+  borgata: [
+    { from: 22, to: 62, yaw: -0.5, dist: 1.02, low: 0.22, side: 0.35, lens: -4 },
+    { from: 132, to: 196, yaw: -0.78, dist: 1.06, low: 0.3, side: 0.6, lens: -6 },
+    { from: 232, to: 292, yaw: 0.52, dist: 1.04, low: 0.2, side: -0.3, lens: -4 },
+    { from: 316, to: 362, yaw: -0.3, dist: 1.12, low: 0.52, up: 0.13, side: 0.3, lens: 3 },
+  ],
+  sanlorenzo: [
+    { from: -118, to: -52, yaw: 0.55, dist: 0.98, low: 0.25, side: -0.35, lens: -4 },
+    { from: 10, to: 50, yaw: 0.5, dist: 1, low: 0.1, side: -0.3, lens: -3 },
+    { from: 58, to: 114, yaw: -0.86, dist: 0.87, low: 0.12, side: 0.5, lens: 1 },
+    { from: 206, to: 262, yaw: 0.46, dist: 1.04, low: 0.38, up: 0.03, side: -0.3, lens: -3 },
+    { from: 270, to: 316, yaw: -0.42, dist: 1, low: 0.3, side: 0.35, lens: -3 },
+  ],
+  martes: [
+    { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },
+    { from: 14, to: 58, yaw: -0.44, dist: 1.02, low: 0.2, side: 0.3, lens: -4 },
+    { from: 126, to: 168, yaw: -0.72, dist: 1.04, low: 0.24, side: 0.55, lens: -5 },
+    { from: 182, to: 236, yaw: 0.4, dist: 1.05, low: 0.34, side: -0.3, lens: -4 },
+  ],
+  minerva: [
+    { from: -118, to: -52, yaw: 0.55, dist: 0.98, low: 0.25, side: -0.35, lens: -4 },
+    { from: 8, to: 44, yaw: -0.4, dist: 1.06, low: 0.4, up: 0.04, side: 0.35, lens: -3 },
+    { from: 122, to: 176, yaw: 0.75, dist: 1.06, low: 0.3, side: -0.6, lens: -5 },
+  ],
+  colosseo: [
+    { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },
+  ],
+};
+/** Metres a take needs to begin and to end: always slower than the eye notices. */
+const EASE = 20, AHEAD = [0, 6, 13] as const, BACK = 3.75;
+
+export interface Look { yaw: number; side: number; dist: number; height: number; fov: number; up: number }
+const REST: Look = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
+
+export class Director {
+  /** What the camera should add to its own idea. */
+  readonly look: Look = { ...REST }; private alone = 0; private room = 1; private wait = 0;
+  update(dt: number, place: PlaceName | undefined, s: number, on: boolean, route: Route, open: number, walls: Colliders, tall: boolean) {
+    this.alone = on ? this.alone + dt : 0; const L = this.look; Object.assign(L, REST); if (this.alone < 1.2 || !place) return;
+    const t = TAKES[place].find((t) => s > t.from && s < t.to); if (!t) { this.room = 1; return; }
+    // what is parked round the corner of the frame is seen before the eye gets there
+    if ((this.wait -= dt) < 0) { this.wait = 0.2; this.room = AHEAD.every((f) => { const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * (t.dist ?? 1) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; }) ? 1 : 0; }
+    const w = smooth(t.from, t.from + EASE, s) * smooth(t.to, t.to - EASE, s) * this.room, k = tall ? 0.62 : 1; L.yaw = t.yaw * w * k; L.side = (t.side ?? 0) * w * k * k; L.dist = 1 + ((t.dist ?? 1) - 1) * w; L.height = -(t.low ?? 0) * w * k; L.fov = (t.lens ?? 0) * w; L.up = (t.up ?? 0) * w;
+  }
+}
