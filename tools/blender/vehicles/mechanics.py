@@ -11,6 +11,12 @@ AF, AR = A([0, .283, .667]), A([0, .300, -.667])
 
 
 def rolling(res, rim_mat="rim", style="y"):
+    q = Q[0]; Q[0] = max(q, .14) if LEVEL[0] == 2 else q                            # a wheel with corners is the first thing one sees
+    try: return _rolling(res, rim_mat, style)
+    finally: Q[0] = q
+
+
+def _rolling(res, rim_mat, style):
     res["wheel_front"] += xf(wheels.tyre(.283, .100, .214, 26) + wheels.rim(.214, .100, rim_mat, style=style, spread=15.5 if style == "y" else 12) + wheels.disc(.113, .046), None, AF)
     res["wheel_front"] += xf(both(lathe([(.044, .026), (.044, .045), (.030, .047)], "metal_dark", n=20)), None, AF)
     for i in range(5):
@@ -74,7 +80,7 @@ def controls(res, box_y=1.06):
         base = A([.196, 1.094, .243]); m = tube([base, base + [0, .030, 0]], lambda t: .0125 - .005 * t, "rubber", n=12, smooth=False)
         m += lathe([(.0145, -.002), (.0145, .006, .002), (.011, .007)], "rubber", axis="y", c=base, n=14)
         ctr = A([.308, 1.246, .212])
-        m += tube([base + [0, .02, 0], base + [.001, .062, 0], base + [.014, .088, -.003], base + [.066, .124, -.014], ctr + [-.040, -.026, .010]], .0056, "metal_dark", n=9)
+        m += tube([base + [0, .02, 0], base + [.001, .062, 0], base + [.014, .088, -.003], base + [.066, .124, -.014], ctr + [-.040, -.026, .010]], (.0056, .0062, .0085)[LEVEL[0]], "metal_dark", n=9)
         m += mirror_head(ctr)
         res[k] += m if s > 0 else [c.mirror() for c in m]
     # switches: left high/low, turn, horn; right starter and blank

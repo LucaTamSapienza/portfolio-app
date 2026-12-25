@@ -57,7 +57,7 @@ p.line("pine", "main", "L", 262, 366, 14, 3.2, { r: 0.5, jitter: 1.2 });
 p.line("lamp", "main", "R", 14, 360, 34, 0.55, { r: 0.12 });
 p.line("pole", "main", "L", 24, 170, 29, 0.2, { r: 0.14, skip: [3] });
 [[16, 40], [-12, 58], [20, 122], [-14, 104], [30, 60], [58, 90], [-22, 150], [24, 170]].forEach(([x, z], i) => p.prop(["pine", "cypress", "lemon", "oleander"][i % 4], x, z, i));
-p.line("car", "main", "R", 60, 160, 41, -1.05, { box: [0.85, 1.9], kinds: ["car_panda_white", "car_hatch_grey", "car_panda_green"] });
+for (const [kind, s, off, box] of [["car_panda_white", 58.6, -1.02, [0.85, 1.9]], ["car_hatch_grey", 97.3, -0.94, [0.92, 2.05]], ["car_panda_green", 141, -1.05, [0.85, 1.9]]]) p.line(kind, "main", "R", s, s, 9, off, { box });
 p.prop("dumpster", -6.2, 176, 0.35, { box: [0.6, 0.8] }).prop("dumpster", -7.2, 179.5, 0.35, { box: [0.6, 0.8] });
 p.prop("nasone", 6.9, 178, -2, { r: 0.25 });
 
@@ -79,4 +79,10 @@ p.route(["main", 10, 412]);
 p.wall({ road: "main", side: "L", from: 245.2, to: 268, set: 0.6, h: 2.1, style: "railing" });
 p.wall({ road: "main", side: "L", from: 241.4, to: 245.2, set: 0.6, h: 2.1, style: "gate" });
 p.line("pine", "main", "L", 286, 344, 15, 15, { r: 0.5, jitter: 1.6 });
+// it is early: everybody's car is still where he left it last night, never at the same distance from the next one, half on the pavement where that saves a mirror. Last, so that nothing before them changes its number
+const CAR = { panda: [0.85, 1.75], city: [0.88, 1.87], hatch: [0.92, 2.05], van: [1.05, 2.65], ape: [0.7, 1.45], cover: [0.95, 2.1] };
+for (const [kind, s, off] of [["car_city_blue", 63.3, -0.96], ["ape", 70.4, -0.86], ["car_city_wine", 92.2, -0.94], ["car_cover_grey", 103.6, -0.24], ["van_white", 109.7, -0.42], ["car_panda_wine", 115.2, -0.22], ["car_city_white", 145.6, -0.3],
+  ["car_panda_sand", 172.4, -0.26], ["ape", 176.9, -0.5], ["car_hatch_blue", 262.5, -0.34], ["car_city_any", 268.2, -0.26]]) p.line(kind, "main", "R", s, s, 9, off, { box: CAR[kind.replace("car_", "").split("_")[0]], extra: true });
+for (const s of [133.2, 166.8]) p.line("scooters_one", "main", "R", s, s, 9, -0.42, { box: [0.5, 0.9], extra: true });
+p.prop("chair", 8.72, 106.05, 0.5, { extra: true }).prop("chair", 8.5, 107.35, 2.3, { extra: true });
 export default p;

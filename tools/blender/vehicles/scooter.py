@@ -49,6 +49,8 @@ def assemble(name, lod=0, only=None):
     parts = importlib.import_module(name).build()
     if only:
         parts = {k: v for k, v in parts.items() if k in only}
+    if lod == 2:                                                                   # nobody ever rides this one: the leg is down for good
+        R, c = K.rot("x", math.degrees(-1.99)), PIVOT["stand_side"][0]; parts["stand_side"] = K.xf(K.xf(parts["stand_side"], t=[-v for v in c]), R, c)
     by = {}
     for g, ch in parts.items():
         n = NODES[g]
