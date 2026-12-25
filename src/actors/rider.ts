@@ -55,7 +55,7 @@ export class Rider {
   onLand: (() => void) | null = null;
   private transit: { kind: "off" | "to" | "on"; t: number; dur: number; then?: () => void } | null = null;
   /** What Lulù looks at, in world space. Null means whoever is playing. */
-  gaze: Vector3 | null = null; private head = { yaw: 0, pitch: 0 }; private t = 0; private glance = 0; private v = new Vector3(); private w = new Vector3();
+  gaze: Vector3 | null = null; private head = { yaw: 0, pitch: 0 }; private t = 0; private glance = 0; private who: Vector3 | null = null; private v = new Vector3(); private w = new Vector3();
   constructor() { this.body = noBody(); this.root.add(this.lean); this.lean.add(this.body.root); this.seat(); asMoving(this.root); }
   /** Hands are busy: he is getting on or off. */
   get busy() { return this.transit !== null; }
@@ -156,12 +156,12 @@ export class Rider {
     }
     c.pose(this, dt); this.watch(dt, eye);
   }
-  /** Lulù turns to whoever is watching, for so many seconds. */
-  glimpse(seconds: number) { this.glance = seconds; }
+  /** Lulù turns to whoever is watching, or to somebody in the room, for so many seconds. */
+  glimpse(seconds: number, who: Vector3 | null = null) { this.glance = seconds; this.who = who; }
   /** Lulù is the compass: she looks where the next thing is, and every so often at you. */
   private watch(dt: number, eye: Vector3) {
-    const p = this.cast.lulu; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? eye : this.gaze;
-    if (this.gaze) { this.glance -= dt; if (this.glance < -5.5) this.glance = 1.7; } else this.glance = 0;
+    const p = this.cast.lulu; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? (this.glance > 0 && this.who) || eye : this.gaze;
+    if (this.gaze) { this.glance -= dt; if (this.glance <= 0) this.who = null; if (this.glance < -5.5) this.glance = 1.7; } else this.glance = 0;
     this.v.copy(at); p.worldToLocal(this.v); this.v.y -= this.mode === "ride" ? 0.1 : 0.24; const y = Math.atan2(this.v.x, this.v.z), q = Math.atan2(this.v.y, Math.hypot(this.v.x, this.v.z));
     this.head.yaw = damp(this.head.yaw, clamp(y, -1.35, 1.35), 5, dt); this.head.pitch = damp(this.head.pitch, clamp(q, -0.5, 0.6), 5, dt); this.cast.look(this.head.yaw, this.head.pitch, Math.sin(this.t * 0.9) * 0.05);
   }

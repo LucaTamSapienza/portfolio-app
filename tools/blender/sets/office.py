@@ -131,10 +131,15 @@ def chair(m, at, rot, seat=0.0, tris=6500):
         for p in me.polygons: p.material_index = 0
         CACHE["chair"] = me
     return put(CACHE["chair"], at, (0, rot, 0), .5, name="chair")
-def drape(me, tris, wall=.075, frames=75):
+def drape(me, tris, wall=.075, frames=75, hem=.105):
     """Hangs a garment by its hood and lets it fall for real: cloth with a weight, against a wall. +y of the mesh is its back, z = 0 the hook.
     Pocket, cuffs and hem come as loose pieces: they are sewn to the nearest cloth first, or they would drop on the floor."""
-    S = bpy.context.scene; me = me.copy(); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002); bm.verts.ensure_lookup_table(); piece = {}; k = 0
+    S = bpy.context.scene; me = me.copy(); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002)
+    # the ribbing of the scan is in tatters, at the bottom and at the wrists: cut straight above it. A new one is sewn on once the cloth has fallen
+    low = min(v.co.z for v in bm.verts); wrist = min(v.co.z for v in bm.verts if abs(v.co.x) > .2); ends = []
+    for z, own in ((low + hem, lambda x: x < .2), (wrist + .085, lambda x: x > .2)):
+        F = [f for f in bm.faces if all(own(abs(v.co.x)) and v.co.z < z + .1 for v in f.verts)]; bmesh.ops.bisect_plane(bm, geom=[*{v for f in F for v in f.verts}, *{e for f in F for e in f.edges}, *F], dist=1e-5, plane_co=(0, 0, z), plane_no=(0, 0, -1), clear_outer=True); ends.append((z, own))
+    bm.verts.ensure_lookup_table(); piece = {}; k = 0
     for v in bm.verts:
         if v in piece: continue
         todo = [v]; piece[v] = k
@@ -151,6 +156,7 @@ def drape(me, tris, wall=.075, frames=75):
             if piece[v] == i and v.is_boundary: co, j, d = t.find(v.co); d < .035 and seams.append((v, base[j]))
     for a, b in seams:
         if bm.edges.get((a, b)) is None: bm.edges.new((a, b))
+    bm.verts.index_update(); cuts = {v.index for v in bm.verts if v.is_boundary and any(own(abs(v.co.x)) and abs(v.co.z - z) < 1e-4 for z, own in ends)}
     bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("drape", me); S.collection.objects.link(o); P = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", P); P = P.reshape(-1, 3)
     top = P[:, 2].max(); hold = np.where((np.abs(P[:, 0]) < .03) & (P[:, 2] > top - .035))[0]; o.vertex_groups.new(name="pin").add([int(i) for i in hold], 1, "ADD")
     bpy.ops.mesh.primitive_plane_add(size=4, location=(0, wall, 0), rotation=(q90, 0, 0)); w = bpy.context.object; w.modifiers.new("c", "COLLISION"); w.collision.thickness_outer = .004; w.collision.cloth_friction = 25
@@ -158,7 +164,16 @@ def drape(me, tris, wall=.075, frames=75):
     k = c.collision_settings; k.distance_min = .004; k.use_self_collision = True; k.self_distance_min = .003; k.collision_quality = 3; c.point_cache.frame_start, c.point_cache.frame_end = 1, frames; S.frame_start, S.frame_end = 1, frames
     for f in range(1, frames + 1): S.frame_set(f)
     out = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); S.frame_set(1); [bpy.data.objects.remove(x) for x in (o, w)]
-    bm = bmesh.new(); bm.from_mesh(out); bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES"); low = min(v.co.z for v in bm.verts); bm.to_mesh(out); bm.free(); out.name = me.name
+    bm = bmesh.new(); bm.from_mesh(out); bm.verts.ensure_lookup_table(); ring = {bm.verts[i] for i in cuts}; left = {e for v in ring for e in v.link_edges if e.is_boundary and e.other_vert(v) in ring}
+    while left:      # one band for every opening
+        loop, todo = set(), [left.pop()]
+        while todo: e = todo.pop(); loop.add(e); near = [q for v in e.verts for q in v.link_edges if q in left]; left.difference_update(near); todo += near
+        if sum(e.calc_length() for e in loop) < .12: continue
+        for i in range(4): V = {v for e in loop for v in e.verts}; to = {v: sum((e.other_vert(v).co for e in v.link_edges if e in loop), Vector()) / max(1, sum(e in loop for e in v.link_edges)) for v in V}; [setattr(v, "co", v.co.lerp(q, .5)) for v, q in to.items()]
+        for pull, down in ((.10, .008), (.03, .026), (0, .026), (.05, .006)):
+            new = bmesh.ops.extrude_edge_only(bm, edges=list(loop))["geom"]; loop = {g for g in new if isinstance(g, bmesh.types.BMEdge)}; V = [g for g in new if isinstance(g, bmesh.types.BMVert)]; mid = sum((v.co for v in V), Vector()) / len(V)
+            for v in V: v.co += Vector((mid.x - v.co.x, mid.y - v.co.y, 0)) * pull; v.co.z -= down
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES"); low = min(v.co.z for v in bm.verts); bm.to_mesh(out); bm.free(); out.name = me.name
     if low < -1.35: raise SystemExit(f"a piece of the {me.name} fell off the hook: {low:.2f}")
     o = bpy.data.objects.new("thin", out); S.collection.objects.link(o); n = sum(len(p.vertices) - 2 for p in out.polygons); d = o.modifiers.new("d", "DECIMATE"); d.ratio = min(1, tris / n); out = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); [setattr(p, "use_smooth", True) for p in out.polygons]; return out
 def garment(m, name, pick, mat, tris, drop=.5, wide=.21, hood=0, up=False):
