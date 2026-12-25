@@ -101,6 +101,8 @@ def ivyskin(seed):
 def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
         rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)], deep=.58 if dusk == 1. and cell in ("dry", "weed") else 0.)      # straw at midnight under a street lamp: pale by nature, it would be the brightest thing on the pavement
+        # a plant is dark where it leaves the ground, and stands in what it has dropped: without this it hovers
+        a0 = rng.uniform(0, 3); leaves(p, [(v3(-np.sin(a), 0, np.cos(a)) * -w * .30 + UP * (.010 + .004 * k), v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), .02, np.cos(a)), w * .75, w * .62, CELL["dry"], WHOLE, .92, UP) for k, a in enumerate((a0, a0 + 2.2))])
     return b
 
 # ---- ivy: four small things that cling, and a gardener that puts them where the stones are. All of them hang from their origin, wall behind at z = 0 ----
@@ -115,6 +117,7 @@ def cling(seed):
     """A hand of curtain, thick: dark against the wall, leaves like tiles over it."""
     def b(p):
         rng = np.random.default_rng(720 + seed); it = [(v3(0, -.30, .010), v3(1, 0, 0), UP, .22, .30, 1, BODY["ivy"], 1., v3(0, .2, 1))]
+        it.append((v3(.025, -.50, .016), v3(1, 0, 0), UP, .42, .52, 1, CURTAIN, 1., v3(0, .2, 1)))      # its shadow, a little lower than itself: no light map has room for a leaf
         for x, y, z in ((-.05, .05, .045), (.06, .01, .060), (0, -.05, .080)): t = rng.normal(0, .22); r = unit(v3(np.cos(t), np.sin(t), rng.normal(0, .25))) * rng.choice([-1, 1]); u = unit(v3(-np.sin(t), np.cos(t), -.16)); u = u if u[1] > 0 else -u; w = rng.uniform(.26, .33); h = w * rng.uniform(1.25, 1.5); it.append((v3(x, y, z) - u * h, r, u, w, h, 1, CURTAIN, 0., v3(rng.normal(0, .3), .45, 1)))
         leaves(p, it)
     return b
