@@ -82,7 +82,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
     const put = (x: number, z: number, yaw: number, roll: number, paint: Paint, list = spots) => {
       // each wheel on its own bit of road
       const [w, l, axle] = kind.size, s = Math.sin(yaw), c = Math.cos(yaw), h = (a: number, b: number) => ground.height(x + c * a + s * b, z - s * a + c * b), hf = (h(-w * 0.8, axle / 2) + h(w * 0.8, axle / 2)) / 2, hr = (h(-w * 0.8, -axle / 2) + h(w * 0.8, -axle / 2)) / 2, hl = (h(w * 0.8, axle / 2) + h(w * 0.8, -axle / 2)) / 2, hd = (h(-w * 0.8, axle / 2) + h(-w * 0.8, -axle / 2)) / 2, tilt = k === "scooters" ? 0 : Math.atan2(hl - hd, w * 1.6), pitch = -Math.atan2(hf - hr, axle), y = (hf + hr) / 2;
-      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y, z); under.push({ m: new Matrix4().compose(pos, q, one), w: w * (k === "scooters" ? 0.75 : 1), l }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
+      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w: w * (k === "scooters" ? 0.75 : 1), l }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
       list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), soft: light ? softAt(light, x, y, z) : undefined, x, z });
     };
     for (const p of props) {

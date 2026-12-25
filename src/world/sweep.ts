@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, Matrix4, Me
 /** Radius over distance under which a block is a speck. */
 const SPECK = 0.0075;
 /** Metres from which a block may be wrong by so many centimetres: less than a pixel. */
-const FAR = [[0, 0.004], [11, 0.009], [28, 0.023], [70, 0.06]] as const;
+const FAR = [[0, 0.004], [5, 0.006], [9, 0.011], [16, 0.02], [30, 0.036], [70, 0.085]] as const;
 /** `lists`: its triangles as they are, and the shorter lists for far away once they are ready. */
 interface Block { o: Mesh; ball: Sphere; lists: Uint32Array[]; at: number; n: number; /** Cut out of something larger: its edges must stay where they are. */ cut: boolean }
 /** Side of the squares, in metres. */

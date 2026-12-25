@@ -4,8 +4,10 @@ Everything here can be redistributed. What is not in this list was made for this
 
 | What | Where it is used | Author | Licence | Source |
 |---|---|---|---|---|
-| Three.js | engine | mrdoob and contributors | MIT | https://threejs.org |
-| Basis Universal 2.1.0 | texture decoder | Binomial LLC | Apache 2.0 | https://github.com/BinomialLLC/basis_universal |
+| Three.js | engine. `src/core/taau.ts` is its `TAAUNode`, with one change | mrdoob and contributors | MIT | https://threejs.org |
+| Basis Universal 2.1.0 | unpacks the textures in the browser | Binomial LLC | Apache 2.0 | https://github.com/BinomialLLC/basis_universal |
+| meshoptimizer | unpacks the shapes in the browser | Arseny Kapoulkine | MIT | https://github.com/zeux/meshoptimizer |
+| Keyboard Sonata in G minor, K. 30, "The Cat's Fugue" | the notes Lulù walks on, in front of the school | Domenico Scarlatti, published 1738 | public domain | https://imslp.org/wiki/Keyboard_Sonata_in_G_minor,_K.30_(Scarlatti,_Domenico) |
 | MakeHuman base mesh, rig and "young caucasian male" skin, through MPFB 2 | Luca's body, hands and head, reshaped and repainted | MakeHuman Community | CC0 1.0 | https://static.makehumancommunity.org/mpfb.html |
 | Universal Animation Library (Standard) | Luca's walk and jog, carried over to his body and calmed down | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalanimationlibrary.html |
 | Painted Plaster Wall | street surface `plaster` | Amal Kumar | CC0 | https://polyhaven.com/a/painted_plaster_wall |

@@ -43,8 +43,11 @@ export async function lean(b, loose = false) {
 /** Only the things of the scene that pass, and only their own points: some files keep the points of everything in one block. */
 export async function only(b, keep) {
   const doc = await (await reader()).readBinary(new Uint8Array(b)), scene = doc.getRoot().listScenes()[0], all = scene.listChildren().map((n) => n.getName()), gone = []; doc.setLogger(quiet);
-  for (const n of scene.listChildren()) if (!keep(n.getName(), all)) n.traverse((c) => gone.push(c)); for (const n of gone) n.dispose();
-  await doc.transform(prune({ keepAttributes: true, keepLeaves: true, keepSolidTextures: true, keepExtras: true })); pack(doc); return Buffer.from(await io.writeBinary(doc));
+  for (const n of scene.listChildren()) if (!keep(n.getName(), all)) n.traverse((c) => gone.push(c));
+  // a socket says where something goes, and that does not change with the distance
+  for (const n of gone) if (/^socket_/.test(n.getName())) { const at = n.getWorldMatrix(); n.getParentNode()?.removeChild(n); scene.addChild(n); n.setMatrix(at); } else n.setMesh(null);
+  for (const n of gone) if (!/^socket_/.test(n.getName())) n.dispose();
+  await doc.transform(prune({ keepAttributes: true, keepLeaves: true, keepSolidTextures: true, keepExtras: true }), reorder({ encoder: MeshoptEncoder, target: "size" })); pack(doc); return Buffer.from(await io.writeBinary(doc));
 }
 /** For the still part of a street, which the game keeps with normals of one byte: more would only travel. `drop`: what a phone leaves out. */
 export async function street(b, drop = null) {
