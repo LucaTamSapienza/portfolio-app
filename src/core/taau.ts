@@ -299,6 +299,8 @@ class TAAUNode extends Node {
 			const moment2 = vec4( 0 ).toVar();
 			const squeeze = ( c ) => c.div( c.r.max( c.g ).max( c.b ).add( 1 ) );
 			const plain = vec4( 0 ).toVar(), around = vec3( 0 ).toVar();
+			// Ours: the brightest of the nine and the one after it, with what the first was worth in the sums.
+			const top = float( - 1 ).toVar(), next = float( 0 ).toVar(), crumb = vec4( 0 ).toVar(), worth = vec2( 0 ).toVar();
 
 			// size the kernel in output pixels while the history is valid (FSR 2)
 
@@ -345,10 +347,18 @@ class TAAUNode extends Node {
 				moment1.addAssign( c );
 				const p = away.dot( away ).mul( - 0.36 ).add( 1 ).max( 0 ).pow2().toConst();
 				plain.addAssign( vec4( c.rgb, 1 ).mul( p ) );
+				const l = luminance( c.rgb ).toConst(), first = l.greaterThan( top ).toConst();
+				next.assign( first.select( top, l.max( next ) ).max( 0 ) ); crumb.assign( first.select( c, crumb ) ); worth.assign( first.select( vec2( w, p ), worth ) ); top.assign( first.select( l, top ) );
 				around.addAssign( squeeze( c.rgb ) );
 				moment2.addAssign( c.pow2() );
 
 			}
+
+			// Ours: a sliver of sunlit plastic along the rim of a mirror is thinner than a pixel. One pixel in five finds it, and never the
+			// same one: beads of light that run along whatever is close to the eye. Where something near ends, a single pixel brighter than
+			// all its neighbours is worth as much as the best of them.
+			const less = isEdge.and( isSky.not() ).and( motion.z.greaterThan( - 6 ) ).select( top.sub( next.mul( 1.25 ).add( 0.002 ) ).max( 0 ).div( top.max( 1e-4 ) ), 0 ).toConst(), gone = crumb.mul( less ).toConst();
+			sumColor.subAssign( gone.mul( worth.x ) ); plain.subAssign( vec4( gone.rgb.mul( worth.y ), 0 ) ); moment1.subAssign( gone ); moment2.subAssign( crumb.pow2().sub( crumb.sub( gone ).pow2() ) ); sampleMax.mulAssign( less.oneMinus() );
 
 			// Negative lobes can cancel the central lobe. Fall back to the closest
 			// sample for motion blending and bound ringing by the local color range.
