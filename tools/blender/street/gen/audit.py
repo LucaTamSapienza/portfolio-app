@@ -69,6 +69,8 @@ def seams(S, far=1.0, flush=.006):
     return M[~good]
 def check(S):
     if S.plan.name == "colosseo" and S.only is None:
+        up = np.concatenate([q[0][q[2]] for q in S.bag.items[("under", "cement")]]); mid = np.concatenate([up.mean(1), *(up[:, [i, j]].mean(1) for i, j in ((0, 1), (1, 2), (2, 0)))]); high = mid[mid[:, 1] - S.plan.y(mid[:, 0], mid[:, 2]) > -.02]; print(f"ground: the earth comes up through the paving in {len(high)} places")
+        if len(high): raise SystemExit(str(high[:20].round(2).tolist()))
         gaps = seams(S); print(f"ground: {len(gaps)} cracks")
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
     bad = faults(S.fronts); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")

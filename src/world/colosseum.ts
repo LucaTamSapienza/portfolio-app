@@ -109,7 +109,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
 
   const C = puts.length, place = new Float32Array(C * 3 * 4);
   puts.forEach((p, i) => {
-    const b = bays[wrap(p.bay)], d = p.inner ? PLAN.inset : 0, k = b.bend / (1 - b.bend * d), hall = p.piece[0] === "c", w = p.inner ? (W * (1 - b.bend * d)) / (hall ? W : 6) : 1;
+    const b = bays[wrap(p.bay)], d = p.inner ? PLAN.inset : 0, k = b.bend / (1 - b.bend * d), hall = p.piece[0] === "c", /* the wedges at the two ends go a hand into the pillar they lean on: side by side they left a slit, and the lamps inside showed through it */ w = p.inner ? (W * (1 - b.bend * d)) / (hall ? W : 6) : p.piece[0] === "w" || p.piece === "spur" ? 1.03 : 1;
     place.set([b.x - b.nx * d, b.z - b.nz * d, b.yaw, k], i * 4); place.set([wrap(p.bay), p.f, (p.mirror ? -1 : 1) * w, info.names.indexOf(p.piece)], (C + i) * 4); place.set([p.brick ?? 0, p.inner ? 1 : 0, p.piece[0] === "a" ? 1 : 0, /^s.x$/.test(p.piece) ? 1 : 0], (C * 2 + i) * 4);
   });
   const places = new DataTexture(place, C, 3, RGBAFormat, FloatType); places.minFilter = places.magFilter = NearestFilter; places.needsUpdate = true;

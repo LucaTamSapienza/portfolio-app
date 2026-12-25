@@ -52,7 +52,7 @@ def wall(S, w, seed):
                 at = lambda u, h, d: O + U3 * u + UP * (g0 + slope * u + h) + N3 * (off + n_ * d); L_ = lambda q: [(u + pad, h + .5) for u, h in q]
                 def out(u): t_ = np.clip((step * i + u) / L, 0, 1); return unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_
                 q = [(x0, -.5), (x1, -.5), (x1, H), (x0, H)]; turned = lambda F: F if n_ > 0 else [f[::-1] for f in F]
-                bag.add(ch, "cement", [at(u, h, -.013) for u, h in q], N3 * n_, turned([(0, 1, 2), (0, 2, 3)]), q, (.17, .155, .13, .95), (0, .6, 0, 0), L_(q), c + LENT)      # mortar, in the shade of the stones round it
+                bag.add(ch, "slab", [at(u, h, -.013) for u, h in q], N3 * n_, turned([(0, 1, 2), (0, 2, 3)]), q, (*tint, age), [(0, 1, 0, 0)] * 2 + [(.8, 0, .6, 0)] * 2, L_(q), c + LENT)      # what is behind the joints. A phone does without the blocks (chunks called farb, see level.ts) and draws this, as a wall
                 if w.get("id") and n_ > 0: S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 for j, (y0, y1) in enumerate(zip(ys, ys[1:])):
                     cuts = [x0]
@@ -65,7 +65,7 @@ def wall(S, w, seed):
                         F = [(0, 1, 2), (0, 2, 3), (3, 2, 4), (3, 4, 5), (6, 0, 3), (6, 3, 9), (3, 5, 9), (7, 2, 1), (7, 8, 2), (2, 8, 4), (9, 5, 4), (9, 4, 8)] + ([(6, 7, 1), (6, 1, 0)] if j else [])
                         tilt = U3 * rng.normal(0, .02) + UP * rng.normal(0, .02); side = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; NN = [unit(out(u) + tilt) for u, _ in I] + [unit(out(u) * .45 + U3 * sx + UP * sy * (.8 if j or sy > 0 else 0)) for (u, _), (sx, sy) in zip(Q, side)]
                         shift = rng.uniform(0, 9, 2); V_ = I + Q; dirt_ = lambda h: (.85 * max(0, 1 - (y1 - h) / .42), float(np.clip(1 - h / .34, 0, 1)), float(np.clip(1 - (H - h) / .22, 0, 1)) * .7, 0)
-                        bag.add(ch, "sill", [at(u, h, proud) for u, h in I] + [at(u, h, -.014) for u, h in Q], NN, turned(F), np.array(V_) + shift, [(*np.clip(tone, 0, 1), .95)] * 6 + [(*np.clip(tone * .6, 0, 1), .95)] * 4, [dirt_(h) for _, h in V_], L_(V_), c)
+                        bag.add("farb" + ch, "sill", [at(u, h, proud) for u, h in I] + [at(u, h, -.014) for u, h in Q], NN, turned(F), np.array(V_) + shift, [(*np.clip(tone, 0, 1), .95)] * 6 + [(*np.clip(tone * .6, 0, 1), .95)] * 4, [dirt_(h) for _, h in V_], L_(V_), c)
             laid = bends and mat == "slab"
             if laid: ashlar(th / 2, 1); (ashlar if w.get("id") else lambda off, n_: face(off, U3, n_, True))(-th / 2, -1)
             else: face(th / 2, U3, 1, True)
@@ -75,7 +75,7 @@ def wall(S, w, seed):
             w0, w1 = abs(K0) * (th / 2 + ov) * (M0 and i == 0), abs(K1) * (th / 2 + ov) * (M1 and i == k - 1)      # and the coping reaches the corner on the long side
             if laid:      # hands, elbows and the seats of trousers have rounded it; no two pieces are as long, and none lies quite straight
                 cuts = [-step / 2 - w0]
-                while step / 2 + w1 - cuts[-1] > 1.75: cuts.append(cuts[-1] + rng.uniform(.85, min(1.7, step / 2 + w1 - cuts[-1] - .85)))
+                while step / 2 + w1 - cuts[-1] > 2.3: cuts.append(cuts[-1] + rng.uniform(1.1, min(2.1, step / 2 + w1 - cuts[-1] - 1.1)))
                 for a_, b_ in zip(cuts, [*cuts[1:], step / 2 + w1]): round_ = rng.uniform(.014, .034); bag.box(ch, "sill", mid + along * (a_ + b_) / 2 + N3 * rng.normal(0, .004) + UP * (H + hc / 2 - .01 + rng.normal(0, .0035)), unit(along + UP * rng.normal(0, .002)), unit(np.cross(N3, along)), N3, (b_ - a_ - rng.uniform(.004, .010), hc, th + 2 * ov + rng.normal(0, .005)), bevel=round_, tint=(*np.clip(np.array(hexrgb(cope)) * rng.uniform(.82, 1.1) * np.array([1, rng.uniform(.98, 1.01), rng.uniform(.93, 1.02)]), 0, 1), .95), mask=(.55, .1, float(rng.uniform(.35, .85)), rng.random()), dens=8, faces="ufb", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
             for j in range(0 if laid else stones): t = (j + .5) / stones - .5; g0_, g1_ = w0 * (j == 0), w1 * (j == stones - 1); bag.box(ch, "sill" if mat != "slab" or bends else "slab", mid + along * (t * step + (g1_ - g0_) / 2) + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones + g0_ + g1_ - (.0005 if bends else .006), hc, th + 2 * ov), bevel=.007 if bends else .02, tint=(*(np.array(hexrgb(cope)) * (rng.uniform(.9, 1.1) if bends else rng.uniform(.86, 1.04))), .85 if bends else .8), mask=(.4, .2, float(rng.uniform(.25, .7)), rng.random()) if bends else (.2, 0, .2, rng.random()), dens=7, faces="ufb" if bends else "uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
             if bends and H > 2:      # higher than the eye one sees the coping from below

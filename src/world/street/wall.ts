@@ -11,7 +11,7 @@ import { rounded, upright } from "./thin.ts";
 const { Fn, If, abs, attribute, cameraPosition, clamp, cos, distance, dot, float, floor, fract, int, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, positionLocal, positionWorld, property, sin, smoothstep, step, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** How much the lamps of streets nobody rides warm the houses far away, in the dead of night. */
-export const knobs = { street: TSL.uniform(0.035) as any };
+export const knobs = { street: TSL.uniform(0.026) as any };
 /** Which part of the shader a wall uses. */
 export const MINERAL = 0, ROOF = 1, PROP = 2, PANE = 3, FAR = 4;
 
@@ -85,7 +85,7 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
     // four kinds of evening: a candle-coloured shade, a plain bulb, a white kitchen, and one in ten the blue of a television. A lamp never fills its window: it hangs on one side, and a curtain or the frame cuts it
     const sort = rnd(5).toVar(), dead = mix(mix(vec3(1, 0.3, 0.055), vec3(1, 0.46, 0.13), step(0.3, sort)), mix(vec3(1, 0.66, 0.32), vec3(0.42, 0.62, 1), step(0.9, sort)), step(0.62, sort)), hue = mix(mix(vec3(1, 0.46, 0.15), vec3(1, 0.7, 0.4), sort), dead, deep);
     const inside = mix(float(1), smoothstep(0.34, 0.0, abs(f.x.sub(rnd(11).mul(0.24).add(0.38))).add(abs(f.y.sub(cy).sub(0.12)).mul(0.5))).mul(0.85).add(0.15).mul(rail.mul(-0.8).add(1)), deep), up = smoothstep(2.2, 2.9, w.y).mul(deep).add(on.sub(deep));
-    const lit = hue.mul(hole.sub(blind).clamp(0, 1)).mul(inside).mul(up).mul(step(mix(float(0.66), float(0.87), deep), rnd(7))).mul(rnd(9).mul(mix(float(0.45), float(0.3), deep)).add(mix(float(0.12), float(0.06), deep)));
+    const lit = hue.mul(hole.sub(blind).clamp(0, 1)).mul(inside).mul(up).mul(step(mix(float(0.66), float(0.87), deep), rnd(7))).mul(rnd(9).mul(mix(float(0.45), float(0.55), deep)).add(mix(float(0.12), float(0.1), deep)));
     // the lamps of the streets down there are not drawn, what they do to a front is: it is brighter near the ground, one house stands by a lamp and the next in the dark
     const below = mod(mask.y.mul(32).sub(p.y), 32).mul(wall_), near = smoothstep(0.36, 0.66, macro(w.xz.mul(0.013)).g), street = k.mul(vec3(1, 0.56, 0.24)).mul(below.div(12).clamp(0, 1).pow(2.4).mul(near.mul(0.93).add(0.07)).mul(1.6).add(0.05).mul(wall_)).mul(knobs.street).mul(deep);
     glow.assign(lit.add(street).mul(on));

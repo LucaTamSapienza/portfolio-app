@@ -187,11 +187,13 @@ class Ground:
         Q = np.array(Q); s.b.add(chunk, stone, P, N, [t for j in range(4) for t in ((j * 2, j * 2 + 1, j * 2 + 3), (j * 2, j * 2 + 3, j * 2 + 2))], Q + uv, T, M, np.stack([Q[:, 0], np.maximum(0, Q[:, 1] - buried)], 1), s.b.atlas.chart(2 * h, .26 - buried, 10) if s.b.atlas else -1)
     def underlay(s, cell=6.0):
         """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""
-        cell = 2.0 if s.p.name == "colosseo" else cell      # next to a bank six metres of flat earth come up through the cobbles
+        cell = 3.0 if s.p.name == "colosseo" else cell      # next to a bank six metres of flat earth come up through the cobbles
         P, F = [], []; soft = s.squares.get("grass"); near = (s.covered.difference(unary_union(soft).buffer(-1)) if soft else s.covered).buffer(.2 if s.p.name == "colosseo" else 1.5).difference(s.p.holes.buffer(.1)); x0, z0, x1, z1 = near.bounds; prepare(near)
         for box in s.cells((x0, z0, x1, z1), cell, (12, 12) if s.p.name == "colosseo" else None, lambda L: L) if s.p.name == "colosseo" else ((x, z, x + cell, z + cell) for x in np.arange(x0, x1, cell) for z in np.arange(z0, z1, cell)):
                 for q in polys(near.intersection(sbox(*box))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
-        P = np.array(P); s.b.add("under", "cement", np.stack([P[:, 0], s.p.y(P[:, 0], P[:, 1]) - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.27, .245, .21, .9), (0, 1, 0, 0))
+        P = np.array(P); low = s.p.y(P[:, 0], P[:, 1])
+        if s.p.name == "colosseo": low = np.maximum(low - .7, np.min([s.p.y(P[:, 0] + a, P[:, 1] + b) for a in (-2.2, 0, 2.2) for b in (-2.2, 0, 2.2)], 0))      # as low as the lowest ground around, or on a bank it comes up between two points
+        s.b.add("under", "cement", np.stack([P[:, 0], low - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.27, .245, .21, .9), (0, 1, 0, 0))
     def skirts(s):
         """Where a pavement ends without a kerb its thickness shows: at the head of a street, along a lawn."""
         walk = s.p.areas.get("sidewalk")
@@ -227,7 +229,7 @@ class Ground:
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
                 for q, d in [(q, 0) for q in polys(g.intersection(close))] + [(q, 9) for q in polys((free.intersection(sbox(*b).buffer(.06, join_style=2)) if bank else g).difference(close.buffer(-lap)))]:
                     if q.area < 0.02: continue
-                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else None, **(s.worn(q) if s.worn else {})}); k += 1
+                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 or bank else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else None, **(s.worn(q) if s.worn else {})}); k += 1
 
 def _paint_road(job):
     """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""

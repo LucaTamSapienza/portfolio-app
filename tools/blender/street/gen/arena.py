@@ -27,8 +27,8 @@ def ruin(S, y):
         for u0, u1 in zip(cut, cut[1:]):
             q = a + (b - a) / L * (u0 + u1) / 2; k = foot + .25 + .07 * round(max(.14, high(q) + rng.normal(0, .035)) / .07); w = th + rng.normal(0, .008); c = rng.uniform(.9, 1.04)
             # facing of brick, a core of rubble that shows on top, and the new course that protects it
-            S.bag.box(S.chunk([q]), "brick", v3(q[0], (foot + k) / 2, q[1]), U, UP, W, (u1 - u0 + .004, k - foot, w), tint=(c * .74, c * .74, c * .72, .95), mask=(.6, .85, .5, 0), dens=7, faces="lrfb", uv0=(u0 + q[0], 0))
-            t = rng.uniform(.30, .42); S.bag.box(S.chunk([q]), "sill", v3(q[0], k + .012, q[1]), U, UP, W, (u1 - u0 + .004, .05, w + .012), tint=(t * 1.06, t * .96, t * .84, .95), mask=(.5, .5, .3, rng.random()), dens=6, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
+            S.bag.box("farb" + S.chunk([q]), "brick", v3(q[0], (foot + k) / 2, q[1]), U, UP, W, (u1 - u0 + .004, k - foot, w), tint=(c * .74, c * .74, c * .72, .95), mask=(.6, .85, .5, 0), dens=7, faces="lrfb", uv0=(u0 + q[0], 0))
+            t = rng.uniform(.30, .42); S.bag.box("farb" + S.chunk([q]), "sill", v3(q[0], k + .012, q[1]), U, UP, W, (u1 - u0 + .004, .05, w + .012), tint=(t * 1.06, t * .96, t * .84, .95), mask=(.5, .5, .3, rng.random()), dens=6, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
     lump = lambda q, base: base + .30 * np.sin(q[0] * .42 + 1.6 * np.sin(q[1] * .31)) + .16 * np.sin(q[1] * .9 + q[0] * .35) - .45 * max(0, np.sin(q[0] * .8 + q[1] * .55)) ** 6
     a0, a1 = np.radians(Z["from"]), np.radians(Z["to"]); gate = np.pi * 1.5
     for r, base, th in ((Z["inner"], .92, .6), (Z["outer"], .72, .75)):
@@ -42,7 +42,7 @@ def ruin(S, y):
     for _ in range(17):
         a, r = rng.uniform(a0 - .25, a1 + .25), rng.choice([rng.uniform(3, 8.6), rng.uniform(17, 23)]); q = at(r, a); w = rng.uniform(.45, 1.15); yaw = rng.uniform(0, 3); U = unit(v3(np.cos(yaw), rng.normal(0, .06), np.sin(yaw))); V = unit(UP - U * (UP @ U)); g = rng.uniform(.42, .60); h = rng.uniform(.3, .55)
         if y(q) > .9 or not contains_xy(S.g.covered, *q): continue
-        S.bag.box(S.chunk([q]), "sill", v3(q[0], y(q) + h * .36, q[1]), U, V, np.cross(U, V), (w, h, rng.uniform(.4, .7)), bevel=.035, tint=(g, g * .95, g * .85, .95), mask=(.4, .5, .3, rng.random()), dens=8, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
+        S.bag.box("farb" + S.chunk([q]), "sill", v3(q[0], y(q) + h * .36, q[1]), U, V, np.cross(U, V), (w, h, rng.uniform(.4, .7)), bevel=.035, tint=(g, g * .95, g * .85, .95), mask=(.4, .5, .3, rng.random()), dens=8, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
     for a, r, e in ((gate - .62, 4.6, 1.15), (gate + .55, 4.2, 1.25), (gate + .06, 24.0, .5)):      # sunk in the ground, turned to the wall
         q = at(r, a); yaw = float(np.arctan2(*(at(r + (1 if r < 9 else -1), a) - q))); S.lamps.append(["flood", float(q[0]), y(q) + .12, float(q[1]), yaw, e, 6.0, 74, 130])
 
