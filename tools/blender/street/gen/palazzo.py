@@ -56,9 +56,9 @@ def sides(S, b):
         a, e = poly[i], poly[(i + 1) % k]; U = e - a; w = np.linalg.norm(U); U = U / w; n = np.array([-U[1], U[0]]); m = (a + e) / 2
         if (m - c) @ n < 0: n = -n
         if np.cross(v3(U[0], 0, U[1]), UP) @ v3(n[0], 0, n[1]) < 0: a, e, U = e, a, -U
-        by = 0.0
-        for o in S.plan.d["buildings"]:
-            if o is not b and o["floors"] and Polygon(o["poly"]).contains(Point(m + n * .7)): by = max(by, o["y"] + .12 + HEIGHT.get(o["style"], lambda f: f * 3.2)(o["floors"]))
+        by = 0.0; ends = [Point(a + (e - a) * t + n * .7) for t in (.12, .5, .88)]
+        for o in S.plan.d["buildings"]:      # a neighbour that hides only a piece of this side does not hide it
+            if o is not b and o["floors"] and all(Polygon(o["poly"]).contains(t) for t in ends): by = max(by, o["y"] + .12 + HEIGHT.get(o["style"], lambda f: f * 3.2)(o["floors"]))
         d = min(abs(r.project(m[None])[1][0]) - r.width / 2 for r in roads); kind = "front" if i in b["fronts"] else "party" if by else "side" if d < 12 else "back"; out.append((i, a, v3(U[0], 0, U[1]), w, v3(n[0], 0, n[1]), kind, by))
     return poly, out
 HEIGHT = {"umbertino": lambda f: 4.7 + (f - 1) * 3.85, "palazzina": lambda f: f * 3.2 + .6, "rationalist": lambda f: f * 4.1, "rettorato": lambda f: 16.7}

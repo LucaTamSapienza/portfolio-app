@@ -37,7 +37,7 @@ export class Gloom {
   nearest(x: number, z: number, out: Vector4) { let best = 1e9; out.set(x, HIGH, z, 0); this.at.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - z) ** 2; if (d < best && this.lit[i] > 0.05) { best = d; out.set(p.x, HIGH, p.y, this.lit[i] * POWER); } }); return out; }
   /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. `flash`: a bolt lights the whole sky, so every shadow with it. */
   update(dt: number, dark: number, on: number, flash = 0) {
-    this.t += dt; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 1.5 * flash, 1 + (LEAD[1] - 1) * d + 1.75 * flash, 1 + (LEAD[2] - 1) * d + 2.2 * flash), now = d + flash; let sum = 0;
+    this.t += dt; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; let sum = 0;
     this.at.forEach((p, i) => { const k = clamp(on * 2.2 - i * 0.13, 0, 1), cold = k > 0 && k < 1 ? (Math.sin(this.t * 41 + i * 9) * Math.sin(this.t * 13 + i) > 0.1 ? 1 : 0.15) : 1; this.lit[i] = smooth(0, 1, k) * cold; this.on[i].z = this.lit[i]; sum += this.lit[i] * (i + 1); });
     if (this.lens) { const k = this.lit.reduce((a, b) => a + b, 0) / Math.max(1, this.lit.length); this.lens.emissive.copy(WARM); this.lens.emissiveIntensity = 26 * k; }
     if (this.halo && Math.abs(sum - this.drawn) > 1e-3) { this.drawn = sum; this.halo.draw(); }
@@ -59,7 +59,7 @@ export class Bolt {
     const seg = (u0: number, v0: number, u1: number, v1: number, w0: number, w1: number) => { if (n >= this.max) return; const L = Math.hypot(u1 - u0, v1 - v0) || 1, px = -(v1 - v0) / L, py = (u1 - u0) / L, o = n++ * 12; [[u0, v0, w0], [u0, v0, -w0], [u1, v1, w1], [u1, v1, -w1]].forEach(([u, v, w], k) => { const q = u + px * w; a[o + k * 3] = x + sx * q; a[o + k * 3 + 1] = v + py * w; a[o + k * 3 + 2] = z + sz * q; }); };
     const run = (u: number, v: number, end: number, lean: number, w: number, deep: number) => {
       const steps = Math.ceil((v - end) / 5); for (let i = 0; i < steps && n < this.max; i++) { const k = i / steps, nu = u + lean * 5 + (r() - 0.5) * 9, nv = v - 3 - r() * 4, W = w * (deep ? 1 - k * 0.85 : 1 - k * 0.3); seg(u, v, nu, nv, W, W * 0.96); if (deep < 2 && r() < (deep ? 0.08 : 0.17)) run(nu, nv, nv - (v - end) * (0.2 + r() * 0.35), (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.7), w * 0.42, deep + 1); u = nu; v = nv; if (v < end) break; }
-    }; run(0, top, foot, (r() - 0.5) * 0.4, 0.62, 0); this.pos.needsUpdate = true;
+    }; run(0, top, foot, (r() - 0.5) * 0.4, 0.85, 0); this.pos.needsUpdate = true;
   }
   set(k: number) { this.mesh.visible = k > 0.02; this.look.shine = 34 * k; this.look.opacity = Math.min(1, k * 2.5); }
 }
