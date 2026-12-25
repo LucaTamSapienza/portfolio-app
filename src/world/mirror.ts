@@ -5,7 +5,7 @@ import * as TSL from "three/tsl";
 import type { Stage } from "../core/stage.ts";
 import { DRY, MIRRORED, MOVING } from "./sun.ts";
 
-const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, min, mix, positionWorld, screenCoordinate, screenSize, screenUV, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, min, mix, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** The ground looks at one sheet with two pictures: the street upside down, and under it the same street smeared by a wet road. */
 const CUT = 0.8, TAPS = 60, REACH = 0.46;
@@ -22,9 +22,12 @@ export class Mirror {
     this.sheet = new RenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.map = texture(this.sheet.texture);
     // on a road that is only damp a lamp is not a spot but a streak that comes all the way to the feet of who looks: low light spreads up and down, hardly sideways.
     // Drawn here once with many looks, or every stone would have to look for the lamp by itself, and find it one time in ten
-    const m = new MeshBasicNodeMaterial(), src = texture(this.target.textures[0]), at = uv() as N, y = at.y.sub(CUT).div(1 - CUT), turn = interleavedGradientNoise(screenCoordinate.xy).toVar(), dice = turn.sub(0.5).mul(1 / TAPS); m.name = "smear"; let sum: N = vec3(0), all = 0;
-    for (let i = 0; i < TAPS; i++) { const k = (i + 0.5) / TAPS * 2 - 1, d = Math.sign(k) * Math.abs(k) ** 1.6, w = Math.exp(-Math.abs(d) * 3.4) * (0.35 + Math.abs(k) ** 0.6); all += w; sum = sum.add(min(src.sample(vec2(at.x.add(fract(turn.mul(5).add(i * 0.618)).sub(0.5).mul(0.004 + Math.abs(d) * 0.075)), clamp(y.add(dice.mul(3.2 * Math.abs(k) ** 0.6).add(d).mul(REACH)), 0.004, 0.996))).level(1.6 + Math.abs(d) * 2.6).rgb, vec3(14)).mul(w)); }
-    (m as any).fragmentNode = vec4(select(at.y.lessThan(CUT), src.sample(vec2(at.x, at.y.div(CUT))).level(0).rgb, sum.div(all)), 1); this.smear = new QuadMesh(m);
+    const m = new MeshBasicNodeMaterial(), src = texture(this.target.textures[0]), at = uv() as N; m.name = "smear";
+    const smeared = (): N => { const y = at.y.sub(CUT).div(1 - CUT), turn = interleavedGradientNoise(screenCoordinate.xy).toVar(), dice = turn.sub(0.5).mul(1 / TAPS); let sum: N = vec3(0), all = 0;
+      for (let i = 0; i < TAPS; i++) { const k = (i + 0.5) / TAPS * 2 - 1, d = Math.sign(k) * Math.abs(k) ** 1.6, w = Math.exp(-Math.abs(d) * 3.4) * (0.35 + Math.abs(k) ** 0.6); all += w; sum = sum.add(min(src.sample(vec2(at.x.add(fract(turn.mul(5).add(i * 0.618)).sub(0.5).mul(0.004 + Math.abs(d) * 0.075)), clamp(y.add(dice.mul(3.2 * Math.abs(k) ** 0.6).add(d).mul(REACH)), 0.004, 0.996))).level(1.6 + Math.abs(d) * 2.6).rgb, vec3(14)).mul(w)); }
+      return sum.div(all); };
+    // a real fork: four fifths of the sheet are a plain copy, and sixty looks for each of those pixels were thrown away
+    (m as any).fragmentNode = Fn(() => { const c = vec3(0).toVar(); If(at.y.lessThan(CUT), () => { c.assign(src.sample(vec2(at.x, at.y.div(CUT))).level(0).rgb); }).Else(() => { c.assign(smeared()); }); return vec4(c, 1); })(); this.smear = new QuadMesh(m);
   }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */

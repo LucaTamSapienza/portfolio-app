@@ -65,7 +65,7 @@ export class Stage {
     this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap; this.renderer.toneMapping = NoToneMapping; this.renderer.info.autoReset = false;
     await this.renderer.init(); twins(this.renderer.backend); crew.join((this.renderer.backend as N).device);
-    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.governor.room = this.tier.room; this.build(); this.resize();
+    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.governor.room = this.tier.room; this.governor.budget = this.tier.budget; this.build(); this.resize();
   }
 
   private build() {
@@ -153,7 +153,7 @@ export class Stage {
     await job;
   }
   resize() {
-    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, this.tier.maxDpr), t = this.tier;
+    const w = innerWidth, h = innerHeight, t = this.tier, dpr = Math.min(devicePixelRatio || 1, t.maxDpr, Math.max(1, Math.sqrt((t.pixels * 1e6) / (w * h))));
     // the canvas keeps the sharp size when frames are rebuilt over time, otherwise it is what is drawn
     const out = t.temporal ? dpr : Math.min(dpr, t.scale * this.factor * Math.max(1, dpr * 0.8));
     this.renderer.setPixelRatio(out); this.renderer.setSize(w, h, false);

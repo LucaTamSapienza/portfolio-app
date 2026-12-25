@@ -2,7 +2,7 @@
 // over the paint because they are really there.
 import { CubeCamera, CubeRenderTarget, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Vector3, type PerspectiveCamera, type RenderTarget } from "three/webgpu";
 import type { Stage } from "../core/stage.ts";
-import { BIG, STATIC } from "./sun.ts";
+import { BIG, CROWNS } from "./sun.ts";
 
 /** A place under a roof. Whoever looks from in there, or from its door, must not see the sky of the street in what shines. */
 export interface Indoors { /** Whether an eye there looks at this place. */ holds(eye: Vector3): boolean; /** Where to paint from. */ readonly heart: Vector3 }
@@ -16,7 +16,7 @@ export class Surround {
   /** `rest` frames go by between one side and the next. */
   constructor(readonly stage: Stage, readonly size = 128, public rest = 0) {
     this.target = new CubeRenderTarget(size, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
-    this.cam = new CubeCamera(0.15, 400, this.target); this.cam.layers.set(stage.tier.lod === 1 ? BIG : STATIC); if (stage.webgpu) { this.sheet = stage.sheet(size, size); stage.renderer.initRenderTarget(this.target); }
+    this.cam = new CubeCamera(0.15, 400, this.target); this.cam.layers.set(BIG); if (stage.tier.lod === 0) this.cam.layers.enable(CROWNS); if (stage.webgpu) { this.sheet = stage.sheet(size, size); stage.renderer.initRenderTarget(this.target); }
   }
   private room: Indoors | null = null; private rush = 0;
   /** The eye is in a room, or at its door. */

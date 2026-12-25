@@ -11,9 +11,13 @@ export const STATIC = 1, MOVING = 2, MIRRORED = 3;
 export const BIG = 4;
 /** The same without what is wet: a mirror that looks into itself shows nothing. */
 export const DRY = 5;
+/** Crowns of trees, for the paint of the scooter: it wants houses and pines, not door bells. */
+export const CROWNS = 7;
+/** Too small to be missed in a puddle: door bells, wires, and whatever stands so far away that it is drawn with a handful of triangles. A lamp is never one of them. */
+const speck = (o: any) => /^pieces:tiny/.test(o.name) || (o.parent?.name === "furniture" && /_lod1$/.test(o.name) && !/lamp|light/.test(o.name));
 const trinket = (o: any) => { if (!o.isMesh) return true; if (/^(pieces:|parked_|trees)/.test(o.name) || o.parent?.name === "furniture") return true; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius < 2.5; };
 const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
-const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (!wet(c)) c.layers.enable(MIRRORED); if (layer === STATIC && !trinket(c)) { c.layers.enable(BIG); if (!wet(c)) c.layers.enable(DRY); } });
+const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (/^trees/.test(c.name)) c.layers.enable(CROWNS); if (!wet(c) && !speck(c)) c.layers.enable(MIRRORED); if (layer === STATIC && !trinket(c)) { c.layers.enable(BIG); if (!wet(c)) c.layers.enable(DRY); } });
 export const asStatic = (o: Object3D) => join(o, STATIC);
 export const asMoving = (o: Object3D) => join(o, MOVING);
 

@@ -2,16 +2,18 @@
 export type TierName = "low" | "medium" | "high" | "ultra";
 export interface Tier {
   name: TierName;
-  /** Rendered pixels per CSS pixel before temporal upscaling, and the output cap. `room`: how much sharper than planned it may get when the machine has margin. */
-  scale: number; maxDpr: number; room: number;
+  /** Rendered pixels per CSS pixel before temporal upscaling, and the output cap. `room`: how much sharper than planned it may get when the machine has margin.
+   *  `pixels`: millions of them in the finished picture. What puts the frames together costs the same for every pixel, and on a large screen twice as dense as
+   *  the eye can tell that was half of the whole frame. */
+  scale: number; maxDpr: number; pixels: number; room: number; /** Milliseconds a frame may cost when the ride begins. A phone is asked for half of what it can do: it has to do it for ten minutes without getting hot. */ budget: number;
   temporal: boolean; ao: boolean; bloom: boolean; dof: boolean; shafts: boolean;
   shadow: number; dynShadow: number; cube: number; cubeRest: number; reflect: number; fur: number; lod: 0 | 1; crowd: number; aniso: number;
 }
 export const TIERS: Record<TierName, Tier> = {
-  low: { name: "low", scale: 0.85, maxDpr: 2, room: 1.4, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, cube: 32, cubeRest: 10, reflect: 0.2, fur: 4, lod: 1, crowd: 0.25, aniso: 2 },
-  medium: { name: "medium", scale: 0.85, maxDpr: 2, room: 1.4, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, cube: 64, cubeRest: 2, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
-  high: { name: "high", scale: 0.9, maxDpr: 2, room: 1, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.5, fur: 18, lod: 0, crowd: 1, aniso: 8 },
-  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, room: 1, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
+  low: { name: "low", scale: 0.85, maxDpr: 2, pixels: 2.4, room: 1.4, budget: 8, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, cube: 32, cubeRest: 10, reflect: 0.2, fur: 4, lod: 1, crowd: 0.25, aniso: 2 },
+  medium: { name: "medium", scale: 0.85, maxDpr: 2, pixels: 3.2, room: 1.4, budget: 8, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, cube: 64, cubeRest: 2, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
+  high: { name: "high", scale: 0.9, maxDpr: 2, pixels: 3.3, room: 1.25, budget: 12, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.4, fur: 18, lod: 0, crowd: 1, aniso: 8 },
+  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, pixels: 9, room: 1, budget: 12, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
 };
 
 export function guessTier(webgpu: boolean): TierName {
@@ -32,11 +34,11 @@ export const likelyTier = () => TIERS[guessTier("gpu" in navigator && !new URLSe
 export class Governor {
   private slow = 0; private fine = 0; private avg = 16; private hold = 3; private thrift = 0;
   /** Extra resolution factor. */
-  factor = 1; floor = 0.55; room = 1;
+  factor = 1; floor = 0.55; room = 1; budget = 12;
   /** Milliseconds of work in a frame, 0 while nobody knows. */
   cost = 0;
   /** Where to start from, given what a frame costs at the planned sharpness: well inside the budget, there is time to rise. */
-  begin(ms: number) { const k = Math.sqrt((this.room > 1 ? 8 : 12) / ms); this.factor = ms > 13 || this.room > 1 ? Math.min(this.room > 1 ? 1.1 : 1, Math.max(0.6, k)) : 1; return this.factor; }
+  begin(ms: number) { const k = Math.sqrt(this.budget / ms); this.factor = k > 1 ? Math.min(1.1, this.room, k) : k > 0.96 ? 1 : Math.max(0.6, k); return this.factor; }
   sample(ms: number, dt: number, target = 16.7): number | null {
     if (ms > 200) return null;
     this.avg += (ms - this.avg) * 0.05;

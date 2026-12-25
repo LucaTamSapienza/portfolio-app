@@ -6,7 +6,7 @@
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
 //   node tools/eyes/run.mjs reel borgata:0 30 --every=1.5 --skip       the ride alone, one picture every second and a half: how it is filmed
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
-// Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
+// Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --dense (pictures with every pixel of the screen)  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -30,7 +30,7 @@ page.on("response", async (r) => { try { const n = +(r.headers()["content-length
 const at = (p) => { const u = new URL(url); if (p) u.searchParams.set("at", p); if (opt.q) u.searchParams.set("q", opt.q); if (opt.webgl) u.searchParams.set("webgl", "1"); return u.href; };
 const open = async (p) => { const t0 = Date.now(); await page.goto(at(p), { waitUntil: "domcontentloaded" }); await page.waitForFunction(() => window.roma?.started || document.body.classList.contains("no-3d"), null, { timeout: 60000 }); if (await page.evaluate(() => !window.roma.started)) throw new Error("the game gave up"); await page.waitForTimeout(500); return Date.now() - t0; };
 const state = () => page.evaluate(() => window.roma.state);
-const shot = async (n) => { const f = `${out}/${name}${n}${phone ? "-phone" : ""}.jpg`; await page.screenshot({ path: f, type: "jpeg", quality: 88, scale: phone ? "device" : "css" }); return f; };
+const shot = async (n) => { const f = `${out}/${name}${n}${phone ? "-phone" : ""}.jpg`; await page.screenshot({ path: f, type: "jpeg", quality: 88, scale: phone || opt.dense ? "device" : "css" }); return f; };
 const stats = (ms) => { const a = [...ms].sort((x, y) => x - y), q = (k) => +(a[Math.floor(a.length * k)] ?? 0).toFixed(1); return { frames: a.length, fps: +(1000 / (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length))).toFixed(1), p50: q(0.5), p95: q(0.95), p99: q(0.99) }; };
 const report = (o) => console.log(JSON.stringify(o));
 
