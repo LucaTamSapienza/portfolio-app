@@ -16,10 +16,17 @@
   "actors/luca_lod1.glb": [
    "phone"
   ],
+  "actors/luca_sit.glb": [
+   "desk"
+  ],
+  "actors/luca_sit_lod1.glb": [
+   "phone"
+  ],
   "actors/lulu.glb": [
    "desk"
   ],
   "actors/lulu_lod1.glb": [
+   "desk",
    "phone"
   ],
   "colosseum/colosseum.json": [
@@ -238,27 +245,77 @@
    "desk",
    "phone"
   ],
-  "minerva/head.glb": [
+  "minerva/colossus.glb": [
    "desk",
    "phone"
   ],
-  "minerva/head.json": [
+  "minerva/colossus.json": [
    "desk",
    "phone"
   ],
-  "minerva/head_bake.ktx2": [
+  "minerva/colossus_bake.ktx2": [
    "desk",
    "phone"
   ],
-  "minerva/head_color.ktx2": [
+  "minerva/colossus_bronze_bake.ktx2": [
    "desk",
    "phone"
   ],
-  "minerva/head_normal.ktx2": [
+  "minerva/colossus_bronze_color.ktx2": [
    "desk",
    "phone"
   ],
-  "minerva/head_orm.ktx2": [
+  "minerva/colossus_bronze_fine.ktx2": [
+   "desk"
+  ],
+  "minerva/colossus_bronze_grain.ktx2": [
+   "desk"
+  ],
+  "minerva/colossus_bronze_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/colossus_bronze_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/colossus_color.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/colossus_far.glb": [
+   "desk",
+   "phone"
+  ],
+  "minerva/colossus_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/colossus_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/fist.glb": [
+   "desk",
+   "phone"
+  ],
+  "minerva/fist_bake.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/fist_color.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/fist_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/fist_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/students.glb": [
    "desk",
    "phone"
   ],
@@ -271,6 +328,18 @@
    "phone"
   ],
   "mural/art_3.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/giant.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/giant_eye.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/giant_order.ktx2": [
    "desk",
    "phone"
   ],
@@ -318,11 +387,31 @@
    "desk",
    "phone"
   ],
+  "props/car_cover.glb": [
+   "desk",
+   "phone"
+  ],
+  "props/chair.glb": [
+   "desk",
+   "phone"
+  ],
+  "props/folk.bin": [
+   "desk",
+   "phone"
+  ],
   "props/leaf_c.ktx2": [
    "desk",
    "phone"
   ],
   "props/leaf_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "props/neighbours.glb": [
+   "desk",
+   "phone"
+  ],
+  "props/shops.glb": [
    "desk",
    "phone"
   ],
@@ -532,11 +621,11 @@
    "desk",
    "phone"
   ],
-  "tex/decals_c.ktx2": [
+  "tex/cortina_c.ktx2": [
    "desk",
    "phone"
   ],
-  "tex/decals_n.ktx2": [
+  "tex/cortina_n.ktx2": [
    "desk",
    "phone"
   ],
@@ -592,6 +681,14 @@
    "desk",
    "phone"
   ],
+  "tex/nucleo_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/nucleo_n.ktx2": [
+   "desk",
+   "phone"
+  ],
   "tex/paint_c.ktx2": [
    "desk",
    "phone"
@@ -621,6 +718,14 @@
    "phone"
   ],
   "tex/sampietrini_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/signs_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/signs_n.ktx2": [
    "desk",
    "phone"
   ],
@@ -707,6 +812,20 @@
    "desk",
    "phone"
   ],
+  "vehicles/scooter_maxi.glb": [
+   "desk"
+  ],
+  "vehicles/scooter_maxi_lod1.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/scooter_old.glb": [
+   "desk"
+  ],
+  "vehicles/scooter_old_lod1.glb": [
+   "desk",
+   "phone"
+  ],
   "vehicles/scooter_tweet.glb": [
    "desk"
   ],
@@ -754,29 +873,38 @@
    "levels/borgata/road.ktx2",
    "levels/borgata/marks.ktx2",
    "tex/sky_borgata.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
-   "tex/dirt_c.ktx2",
-   "tex/dirt_n.ktx2",
    "tex/travertine_c.ktx2",
    "tex/travertine_n.ktx2",
    "tex/grass_c.ktx2",
    "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
    "tex/coppi_c.ktx2",
    "tex/coppi_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
-   "tex/tufo_c.ktx2",
-   "tex/tufo_n.ktx2",
    "tex/laterizio_c.ktx2",
    "tex/laterizio_n.ktx2",
+   "tex/cortina_c.ktx2",
+   "tex/cortina_n.ktx2",
+   "tex/nucleo_c.ktx2",
+   "tex/nucleo_n.ktx2",
    "vehicles/panda_lod1.glb",
    "vehicles/car_hatch_lod1.glb",
+   "vehicles/car_city_lod1.glb",
+   "vehicles/ape_lod1.glb",
+   "props/car_cover.glb",
+   "vehicles/van_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
+   "vehicles/scooter_lod2.glb",
    "props/street.glb"
   ],
   "borgata|phone": [
@@ -811,29 +939,38 @@
    "levels/borgata/road.ktx2",
    "levels/borgata/marks.ktx2",
    "tex/sky_borgata.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
-   "tex/dirt_c.ktx2",
-   "tex/dirt_n.ktx2",
    "tex/travertine_c.ktx2",
    "tex/travertine_n.ktx2",
    "tex/grass_c.ktx2",
    "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
    "tex/coppi_c.ktx2",
    "tex/coppi_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
-   "tex/tufo_c.ktx2",
-   "tex/tufo_n.ktx2",
    "tex/laterizio_c.ktx2",
    "tex/laterizio_n.ktx2",
+   "tex/cortina_c.ktx2",
+   "tex/cortina_n.ktx2",
+   "tex/nucleo_c.ktx2",
+   "tex/nucleo_n.ktx2",
    "vehicles/panda_lod1.glb",
    "vehicles/car_hatch_lod1.glb",
+   "vehicles/car_city_lod1.glb",
+   "vehicles/ape_lod1.glb",
+   "props/car_cover.glb",
+   "vehicles/van_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
+   "vehicles/scooter_lod2.glb",
    "props/street.glb"
   ],
   "colosseo|desk": [
@@ -868,25 +1005,29 @@
    "levels/colosseo/road.ktx2",
    "levels/colosseo/marks.ktx2",
    "tex/sky_colosseo.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/sampietrini_c.ktx2",
    "tex/sampietrini_n.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
-   "tex/travertine_c.ktx2",
-   "tex/travertine_n.ktx2",
    "tex/grass_c.ktx2",
    "tex/grass_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
    "tex/dirt_c.ktx2",
    "tex/dirt_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
+   "tex/cortina_c.ktx2",
+   "tex/cortina_n.ktx2",
    "tex/tufo_c.ktx2",
    "tex/tufo_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
    "colosseum/colosseum.json",
    "colosseum/pieces.bin",
    "colosseum/stone_c.ktx2",
@@ -901,6 +1042,11 @@
    "colosseum/light_b1.webp",
    "colosseum/light_b2.webp",
    "colosseum/light_b3.webp",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/panda_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
+   "vehicles/scooter_lod2.glb",
    "props/street.glb"
   ],
   "colosseo|phone": [
@@ -935,25 +1081,29 @@
    "levels/colosseo/road.ktx2",
    "levels/colosseo/marks.ktx2",
    "tex/sky_colosseo.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/sampietrini_c.ktx2",
    "tex/sampietrini_n.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
-   "tex/travertine_c.ktx2",
-   "tex/travertine_n.ktx2",
    "tex/grass_c.ktx2",
    "tex/grass_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
    "tex/dirt_c.ktx2",
    "tex/dirt_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
+   "tex/cortina_c.ktx2",
+   "tex/cortina_n.ktx2",
    "tex/tufo_c.ktx2",
    "tex/tufo_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
    "colosseum/colosseum.json",
    "colosseum/pieces.bin",
    "colosseum/stone_c.ktx2",
@@ -1002,8 +1152,8 @@
    "levels/martes/road.ktx2",
    "levels/martes/marks.ktx2",
    "tex/sky_martes.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
@@ -1013,14 +1163,18 @@
    "tex/grass_n.ktx2",
    "tex/dirt_c.ktx2",
    "tex/dirt_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
    "tex/laterizio_c.ktx2",
    "tex/laterizio_n.ktx2",
-   "tex/paint_c.ktx2",
-   "tex/paint_n.ktx2",
+   "tex/sampietrini_c.ktx2",
+   "tex/sampietrini_n.ktx2",
    "vehicles/car_hatch_lod1.glb",
    "vehicles/panda_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/car_city_lod1.glb",
    "props/street.glb"
@@ -1057,8 +1211,8 @@
    "levels/martes/road.ktx2",
    "levels/martes/marks.ktx2",
    "tex/sky_martes.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
@@ -1068,14 +1222,18 @@
    "tex/grass_n.ktx2",
    "tex/dirt_c.ktx2",
    "tex/dirt_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
    "tex/laterizio_c.ktx2",
    "tex/laterizio_n.ktx2",
-   "tex/paint_c.ktx2",
-   "tex/paint_n.ktx2",
+   "tex/sampietrini_c.ktx2",
+   "tex/sampietrini_n.ktx2",
    "vehicles/car_hatch_lod1.glb",
    "vehicles/panda_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/car_city_lod1.glb",
    "props/street.glb"
@@ -1112,8 +1270,8 @@
    "levels/minerva/road.ktx2",
    "levels/minerva/marks.ktx2",
    "tex/sky_minerva.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
@@ -1129,13 +1287,29 @@
    "tex/laterizio_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
+   "vehicles/scooter_lod2.glb",
+   "vehicles/panda_lod1.glb",
    "props/street.glb",
-   "minerva/head.glb",
-   "minerva/head.json",
-   "minerva/head_color.ktx2",
-   "minerva/head_bake.ktx2",
-   "minerva/head_orm.ktx2",
-   "minerva/head_normal.ktx2"
+   "minerva/colossus.glb",
+   "minerva/colossus_far.glb",
+   "minerva/colossus.json",
+   "minerva/colossus_color.ktx2",
+   "minerva/colossus_bake.ktx2",
+   "minerva/colossus_orm.ktx2",
+   "minerva/colossus_normal.ktx2",
+   "minerva/colossus_bronze_color.ktx2",
+   "minerva/colossus_bronze_bake.ktx2",
+   "minerva/colossus_bronze_orm.ktx2",
+   "minerva/colossus_bronze_normal.ktx2",
+   "minerva/fist.glb",
+   "minerva/fist_color.ktx2",
+   "minerva/fist_bake.ktx2",
+   "minerva/fist_orm.ktx2",
+   "minerva/fist_normal.ktx2",
+   "minerva/students.glb"
   ],
   "minerva|phone": [
    "vehicles/contact.png",
@@ -1169,8 +1343,8 @@
    "levels/minerva/road.ktx2",
    "levels/minerva/marks.ktx2",
    "tex/sky_minerva.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/asphalt_new_c.ktx2",
    "tex/asphalt_new_n.ktx2",
@@ -1186,13 +1360,28 @@
    "tex/laterizio_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
+   "vehicles/scooter_lod2.glb",
    "props/street.glb",
-   "minerva/head.glb",
-   "minerva/head.json",
-   "minerva/head_color.ktx2",
-   "minerva/head_bake.ktx2",
-   "minerva/head_orm.ktx2",
-   "minerva/head_normal.ktx2"
+   "minerva/colossus.glb",
+   "minerva/colossus_far.glb",
+   "minerva/colossus.json",
+   "minerva/colossus_color.ktx2",
+   "minerva/colossus_bake.ktx2",
+   "minerva/colossus_orm.ktx2",
+   "minerva/colossus_normal.ktx2",
+   "minerva/colossus_bronze_color.ktx2",
+   "minerva/colossus_bronze_bake.ktx2",
+   "minerva/colossus_bronze_orm.ktx2",
+   "minerva/colossus_bronze_normal.ktx2",
+   "minerva/fist.glb",
+   "minerva/fist_color.ktx2",
+   "minerva/fist_bake.ktx2",
+   "minerva/fist_orm.ktx2",
+   "minerva/fist_normal.ktx2",
+   "minerva/students.glb"
   ],
   "sanlorenzo|desk": [
    "vehicles/contact.png",
@@ -1226,25 +1415,27 @@
    "levels/sanlorenzo/road.ktx2",
    "levels/sanlorenzo/marks.ktx2",
    "tex/sky_sanlorenzo.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/sampietrini_c.ktx2",
    "tex/sampietrini_n.ktx2",
-   "tex/asphalt_new_c.ktx2",
-   "tex/asphalt_new_n.ktx2",
-   "tex/travertine_c.ktx2",
-   "tex/travertine_n.ktx2",
-   "tex/plaster_c.ktx2",
-   "tex/plaster_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
    "tex/laterizio_c.ktx2",
    "tex/laterizio_n.ktx2",
    "tex/grass_c.ktx2",
    "tex/grass_n.ktx2",
    "tex/dirt_c.ktx2",
    "tex/dirt_n.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
    "mural/art_1.ktx2",
    "mural/art_2.ktx2",
    "mural/art_3.ktx2",
@@ -1255,15 +1446,22 @@
    "mural/order_2.ktx2",
    "mural/order_3.ktx2",
    "mural/relief.ktx2",
+   "mural/giant.ktx2",
+   "mural/giant_order.ktx2",
+   "mural/giant_eye.ktx2",
    "vehicles/car_hatch_lod1.glb",
    "vehicles/car_city_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/panda_lod1.glb",
    "vehicles/van_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/street.glb",
    "mural/papers.ktx2",
-   "mural/papers_orm.ktx2"
+   "mural/papers_orm.ktx2",
+   "props/shops.glb",
+   "props/neighbours.glb"
   ],
   "sanlorenzo|phone": [
    "vehicles/contact.png",
@@ -1297,25 +1495,27 @@
    "levels/sanlorenzo/road.ktx2",
    "levels/sanlorenzo/marks.ktx2",
    "tex/sky_sanlorenzo.ktx2",
-   "tex/decals_c.ktx2",
-   "tex/decals_n.ktx2",
+   "tex/signs_c.ktx2",
+   "tex/signs_n.ktx2",
    "tex/leaves.ktx2",
    "tex/sampietrini_c.ktx2",
    "tex/sampietrini_n.ktx2",
-   "tex/asphalt_new_c.ktx2",
-   "tex/asphalt_new_n.ktx2",
-   "tex/travertine_c.ktx2",
-   "tex/travertine_n.ktx2",
-   "tex/plaster_c.ktx2",
-   "tex/plaster_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
    "tex/laterizio_c.ktx2",
    "tex/laterizio_n.ktx2",
    "tex/grass_c.ktx2",
    "tex/grass_n.ktx2",
    "tex/dirt_c.ktx2",
    "tex/dirt_n.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
    "mural/art_1.ktx2",
    "mural/art_2.ktx2",
    "mural/art_3.ktx2",
@@ -1326,15 +1526,22 @@
    "mural/order_2.ktx2",
    "mural/order_3.ktx2",
    "mural/relief.ktx2",
+   "mural/giant.ktx2",
+   "mural/giant_order.ktx2",
+   "mural/giant_eye.ktx2",
    "vehicles/car_hatch_lod1.glb",
    "vehicles/car_city_lod1.glb",
+   "vehicles/scooter_old_lod1.glb",
+   "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/panda_lod1.glb",
    "vehicles/van_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/street.glb",
    "mural/papers.ktx2",
-   "mural/papers_orm.ktx2"
+   "mural/papers_orm.ktx2",
+   "props/shops.glb",
+   "props/neighbours.glb"
   ]
  }
 }

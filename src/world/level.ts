@@ -66,8 +66,8 @@ export interface Level { root: Group; behind?: Behind[]; /** What its materials 
 /** The few stars that a city leaves in its sky, to be added to the dome of a place where `info.skyE` is under 0.1. `d` is the direction looked at. */
 export function stars(d: N): N {
   const q = d.mul(125), cell = floor(q), rnd = (k: number) => fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719)).add(k)).mul(43758.5453)), at = normalize(cell.add(vec3(rnd(1), rnd(2), rnd(3)).mul(0.6).add(0.2)));
-  // never thinner than a pixel, or they blink as the head turns: a wider star is a fainter one
-  const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.46), 0.0006), size = rnd(4).pow(7).mul(1.7).add(0.07), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
+  // never thinner than a pixel, or they blink as the head turns: a wider star is a fainter one. And none so bright that it draws a line across the sky while the head turns
+  const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.46), 0.0006), size = rnd(4).pow(7).mul(0.75).add(0.07), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
   return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(mix(float(0.9905), float(0.9981), moonrise.up), rnd(6))).mul(smoothstep(0.1, 0.5, d.y)).mul(smoothstep(0.86, 0.96, dot(d, moonrise.at)).mul(moonrise.up).oneMinus());
 }
 /** Which way a low sun stands, and how low: 0 from twenty degrees up, 1 under nine. */
