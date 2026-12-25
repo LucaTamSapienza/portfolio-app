@@ -1,0 +1,132 @@
+// Somebody else is awake. A three-wheeler full of oranges at dawn, people driving home at sunset: they keep to their side,
+// brake if you are in the way, and answer the horn.
+import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, Matrix4, Mesh, PlaneGeometry, Quaternion, RGBAFormat, SphereGeometry, Vector3, type Material, type Object3D } from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { softAt } from "../actors/lit.ts";
+import { arrange, clear, outfit, solid, type Soft } from "../core/matter.ts";
+import { approach, clamp, damp, rng, smooth } from "../core/math.ts";
+import type { Game, Play, PlayMaker } from "../game.ts";
+import type { Oncoming } from "../actors/instinct.ts";
+import type { Passer as Voice } from "../sound/passer.ts";
+import type { Route } from "../world/layout.ts";
+import { otherLane } from "../world/oncoming.ts";
+import type { Place } from "../world/place.ts";
+import { stains } from "../world/stains.ts";
+import { asMoving } from "../world/sun.ts";
+
+interface Kind { file: string; voice: "ape" | "car"; /** Half width, half length, between the axles, wheel. */ w: number; l: number; axle: number; r: number; lamps: [number, number, number][] }
+const KINDS = {
+  ape: { file: "ape", voice: "ape", w: 0.64, l: 1.4, axle: 1.66, r: 0.22, lamps: [[0, 0.72, 1.4]] },
+  city: { file: "car_city", voice: "car", w: 0.8, l: 1.82, axle: 2.3, r: 0.29, lamps: [[0.52, 0.68, 1.8], [-0.52, 0.68, 1.8]] },
+  hatch: { file: "car_hatch", voice: "car", w: 0.86, l: 2, axle: 2.5, r: 0.29, lamps: [[0.58, 0.68, 1.95], [-0.58, 0.68, 1.95]] },
+} satisfies Record<string, Kind>;
+interface Passing { kind: keyof typeof KINDS; paint: [number, number, number, number?, number?]; /** Distance of the rider that calls him, and how far ahead he turns up. */ at: number; ahead: number; speed: number; oranges?: boolean }
+const DAY: Partial<Record<Place["name"], Passing[]>> = {
+  borgata: [{ kind: "ape", paint: [0.094, 0.194, 0.137], at: 13, ahead: 122, speed: 8.4, oranges: true }],
+  martes: [{ kind: "hatch", paint: [0.3, 0.31, 0.32, 1, 1], at: 6, ahead: 150, speed: 11.5 }, { kind: "city", paint: [0.72, 0.69, 0.6], at: 128, ahead: 150, speed: 10.5 }],
+};
+const LIT = new Color(1, 0.86, 0.62);
+/** A soft round patch of light, and a soft long one of shade. */
+let glare: DataTexture | null = null, smear: DataTexture | null = null;
+const paint = (w: number, h: number, f: (u: number, v: number) => number, rgb: number) => { const px = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4; px[o] = px[o + 1] = px[o + 2] = rgb; px[o + 3] = 255 * clamp(f((i + 0.5) / w, (j + 0.5) / h), 0, 1); } const t = new DataTexture(px, w, h, RGBAFormat); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
+
+class Vehicle implements Oncoming {
+  readonly root = new Group(); x = 0; z = 0; vx = 0; vz = 0; r = 1.5; s = 0; v = 0; gone = false; private yaw = 0; private y = 0; private pull = 0.4; private wait = 0; private wheels: Object3D[] = []; private body: Object3D | null = null; private lamps: Mesh[] = []; private glow = new Vector3(); private shade: Mesh; private skins: Mesh[] = []; private voice: Voice | null = null; private lightAge = 9; private flash = 0; private pitch = 0; private t = 0; private horned = 0; onBump: (() => void) | null = null;
+  constructor(readonly g: Game, readonly place: Place, readonly lane: Route, readonly what: Passing, model: Object3D, start: number) {
+    const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
+    outfit(shape, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.05; l.metal = what.paint[3] ?? 1; l.rough = what.paint[4] ?? 1; } if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
+    const tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) this.wheels.push(o); if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") m.userData.tint = tint; } });
+    this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
+    glare ??= paint(48, 48, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.max(0, 1 - d) ** 3 * 0.55 + smooth(0.16, 0.05, d); }, 255); smear ??= paint(24, 48, (u, v) => { const soft = 0.12 + 0.3 * v; return smooth(0, soft, Math.min(u, 1 - u)) * smooth(1, 0.25, v) * smooth(0, 0.03, v) * 0.62; }, 0);
+    // lamps look at whoever is in front of them: a patch that always faces the eye
+    const flare = clear({ map: glare, lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 5 : 16) }, "flare"); for (const [x, y, z] of k.lamps) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.set(x, y, z + 0.03); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
+    // a low sun throws the shadow of a van across the whole road: drawn once, by hand
+    const g2 = new PlaneGeometry(1, 1, 1, 6); g2.rotateX(Math.PI / 2); g2.translate(0, 0, 0.5); this.shade = new Mesh(arrange(g2), clear({ map: smear, lit: 0, specular: 0 }, "stain")); this.shade.matrixAutoUpdate = false; this.shade.renderOrder = 1; this.shade.userData.unseen = true; this.shade.visible = place.plan.sky.sunElevation > 0;
+    this.move(0); this.voice = null;
+  }
+  /** Metres ahead of him and to his left, for a point on the ground. */
+  private local(x: number, z: number) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), dx = x - this.x, dz = z - this.z; return { u: dx * c - dz * s, v: dx * s + dz * c }; }
+  update(dt: number) {
+    const g = this.g, b = g.rider.bike, k: Kind = KINDS[this.what.kind], foot = g.rider.mode === "walk", px = foot ? g.rider.x : b.x, pz = foot ? g.rider.z : b.z, q = this.local(px, pz), blocked = Math.abs(q.u) < k.w + (foot ? 0.45 : 0.55) && q.v > 0 && q.v < k.l + 3 + this.v * this.v * 0.11; this.t += dt;
+    const want = blocked ? 0 : this.what.speed * (1 - 0.35 * smooth(16, 6, Math.abs(this.lane.length - this.s))), was = this.v; this.v = approach(this.v, want, dt * (blocked ? 7.5 : 1.7)); this.pull = damp(this.pull, this.v < want - 0.1 ? 1 : 0.35, 3, dt); this.pitch = damp(this.pitch, (this.v - was) / Math.max(dt, 1e-3) * -0.006, 6, dt);
+    this.wait = blocked && this.v < 1 ? this.wait + dt : 0; this.horned -= dt; if (blocked && this.horned <= 0 && (this.v > 2 || this.wait > 1.6)) { this.horned = 4.5; this.answer(this.v > 2 ? 2 : 1); }
+    this.s += this.v * dt; if (this.s > this.lane.length - k.l) { this.gone = true; return; } this.move(dt); this.push(q, k);
+    this.voice ??= g.sound.passer(k.voice); this.voice?.at(this.x, this.y + 0.7, this.z, this.v, this.pull, g.rain, dt);
+    const cam = g.rig.camera; this.flash = Math.max(0, this.flash - dt); const on = this.flash > 0 ? (Math.sin(this.flash * 26) > 0 ? 2.2 : 0.5) : 1; this.glow.set(30, 27, 21).multiplyScalar(on); const d = cam.position.distanceTo(this.root.position), front = smooth(0.1, 0.75, (Math.sin(this.yaw) * (cam.position.x - this.x) + Math.cos(this.yaw) * (cam.position.z - this.z)) / Math.max(d, 1));
+    const inv = this.root.quaternion.clone().invert().multiply(cam.quaternion); for (const m of this.lamps) { m.visible = front > 0.01; m.quaternion.copy(inv); m.scale.setScalar((0.5 + d * 0.022) * (0.4 + 0.6 * front) * (0.7 + 0.3 * on)); }
+    if ((this.lightAge += dt) > 0.12) { this.lightAge = 0; if (g.soft) { const soft: Soft = softAt(g.soft, this.x, this.y, this.z); for (const m of this.skins) m.userData.soft = soft; } }
+  }
+  private move(dt: number) {
+    const k: Kind = KINDS[this.what.kind], G = this.place.ground, a = this.lane.at(this.s + k.axle / 2), c = this.lane.at(this.s - k.axle / 2), yaw = Math.atan2(a.x - c.x, a.z - c.z), ya = G.height(a.x, a.z), yc = G.height(c.x, c.z); this.x = (a.x + c.x) / 2; this.z = (a.z + c.z) / 2; this.y = (ya + yc) / 2; this.yaw = yaw; this.vx = Math.sin(yaw) * this.v; this.vz = Math.cos(yaw) * this.v;
+    const o = this.root; o.position.set(this.x, this.y, this.z); o.rotation.set(-Math.atan2(ya - yc, k.axle), yaw, 0, "YXZ"); for (const w of this.wheels) w.rotation.x += (this.v * dt) / k.r;
+    if (this.body) { const n = this.v * 0.1; this.body.rotation.x = this.pitch + Math.sin(this.t * 13.1) * 0.0022 * n; this.body.rotation.z = Math.sin(this.t * 9.3 + 1) * 0.0032 * n; this.body.position.y = Math.sin(this.t * 17.7) * 0.0026 * n; }
+    if (this.shade.visible) { // away from the sun, over whatever the road does
+      const [sx, sz] = this.place.plan.sky.sunToward, l = Math.hypot(sx, sz), fx = -sx / l, fz = -sz / l, long = 9.5, wide = Math.abs(Math.cos(yaw) * fz - Math.sin(yaw) * -fx) * k.w * 2 + Math.abs(Math.sin(yaw) * fz + Math.cos(yaw) * -fx) * k.l * 2, y1 = G.height(this.x + fx * long, this.z + fz * long); this.shade.matrix.set(fz * wide, 0, fx * long, this.x, 0, 1, y1 - this.y, this.y + 0.02, -fx * wide, 0, fz * long, this.z, 0, 0, 0, 1); this.shade.matrixWorldNeedsUpdate = true;
+    }
+  }
+  get shadow() { return this.shade; }
+  /** Two bodies cannot share a place: the lighter one goes aside. */
+  private push(q: { u: number; v: number }, k: Kind) {
+    const b = this.g.rider.bike; if (this.g.rider.mode !== "ride" || Math.abs(q.u) > k.w + 0.34 || Math.abs(q.v) > k.l + 0.5) return; const side = Math.sign(q.u) || 1, out = k.w + 0.35 - Math.abs(q.u), c = Math.cos(this.yaw), s = Math.sin(this.yaw); b.x += c * side * out; b.z -= s * side * out; b.vx += c * side * 1.4; b.vz -= s * side * 1.4; b.vx *= 0.9; b.vz *= 0.9; b.impact = Math.max(b.impact, 0.25); this.v = Math.min(this.v, 2);
+  }
+  /** Horn and lights. */
+  answer(times = 1) { this.flash = 0.5; this.voice?.horn(times); }
+  leave() { this.voice?.rest(); this.root.removeFromParent(); this.shade.removeFromParent(); }
+}
+
+/** Oranges: some stay in the van, some decide to see the city. */
+class Oranges {
+  readonly heap: Mesh; readonly loose: { o: Group; v: Vector3; ball: Mesh; r: number; spin: Quaternion; still: number }[] = []; private skin = solid({ color: 0xe0660a, rough: 0.52, specular: 0.6 }, "orange"); private r = rng(77);
+  constructor(readonly g: Game, readonly place: Place) {
+    const r = this.r, one = new SphereGeometry(1, 10, 7), list: BufferGeometry[] = [], m = new Matrix4(), q = new Quaternion(), e = new Vector3();
+    // a heap that fills the back of the van: a layer, then what stays on a layer
+    for (let k = 0; k < 74; k++) { const up = k < 40 ? 0 : k < 64 ? 1 : 2, R = 0.043 + r() * 0.008; e.set((r() - 0.5) * (0.98 - up * 0.3), 0.72 + up * 0.066 + r() * 0.012, -0.34 - r() * (0.98 - up * 0.2) - up * 0.1); const s = one.clone().applyMatrix4(m.compose(e, q, new Vector3(R, R * 0.94, R))); const n = s.getAttribute("position").count, c = 0.82 + r() * 0.3; s.setAttribute("color", new BufferAttribute(new Float32Array(n * 3).fill(1).map((_, i) => (i % 3 === 1 ? c * (0.92 + r() * 0.0) : c)), 3)); list.push(s); }
+    this.heap = new Mesh(arrange(mergeGeometries(list)!), this.skin); this.heap.name = "oranges"; this.heap.receiveShadow = true; one.dispose();
+    const ball = arrange(new SphereGeometry(1, 16, 11)), under = stains([{ m: new Matrix4(), w: 0.02, l: 0.02 }]); for (let k = 0; k < 11; k++) { const o = new Group(), b = new Mesh(ball, this.skin), R = 0.043 + r() * 0.008; b.scale.set(R, R * 0.95, R); b.castShadow = b.receiveShadow = true; o.add(b); const s = under.clone(); s.scale.setScalar(0.13); s.name = "under"; o.add(s); o.visible = false; asMoving(b); this.loose.push({ o, v: new Vector3(), ball: b, r: R, spin: new Quaternion(), still: 0 }); }
+  }
+  /** A pothole. */
+  spill(x: number, y: number, z: number, vx: number, vz: number, yaw: number) {
+    const r = this.r, s = Math.sin(yaw), c = Math.cos(yaw); for (const f of this.loose) { const u = (r() - 0.5) * 0.9, w = -0.5 - r() * 0.8; f.o.position.set(x + c * u + s * w, y + 0.86, z - s * u + c * w); const side = (r() - 0.7) * 3.4; f.v.set(vx * (0.55 + r() * 0.3) + c * side, 1.7 + r() * 1.5, vz * (0.55 + r() * 0.3) - s * side); f.o.visible = true; f.still = 0; }
+  }
+  private tmp = new Vector3(); private turn = new Quaternion();
+  update(dt: number) {
+    const G = this.place.ground, W = this.place.walls, b = this.g.rider.bike;
+    for (const f of this.loose) {
+      if (!f.o.visible || f.still > 1) continue; const p = f.o.position, v = f.v, n = Math.max(1, Math.ceil(dt * 90)), h = dt / n;
+      for (let k = 0; k < n; k++) {
+        v.y -= 9.81 * h; p.addScaledVector(v, h); const y = G.height(p.x, p.z) + f.r;
+        if (p.y < y) { p.y = y; if (v.y < -0.6) { v.y *= -0.42; v.x *= 0.86; v.z *= 0.86; if (Math.abs(v.y) > 0.8) this.g.sound.hit("ball", 0.16); } else v.y = 0; const e = 0.5, gx = (G.height(p.x + e, p.z) - G.height(p.x - e, p.z)) / (2 * e), gz = (G.height(p.x, p.z + e) - G.height(p.x, p.z - e)) / (2 * e), l = Math.hypot(v.x, v.z), drag = Math.min(l, 0.13 * h * (1 + l * 0.35)); v.x += (-9.81 * 0.7 * gx - (l ? v.x / l : 0) * (drag / h)) * h; v.z += (-9.81 * 0.7 * gz - (l ? v.z / l : 0) * (drag / h)) * h; }
+        const w = W.hit(p.x, p.z, f.r + 0.02); if (w) { p.x += w.nx * w.depth; p.z += w.nz * w.depth; const d = v.x * w.nx + v.z * w.nz; if (d < 0) { v.x -= 1.4 * d * w.nx; v.z -= 1.4 * d * w.nz; } }
+        // a wheel sends them flying
+        const dx = p.x - b.x, dz = p.z - b.z, s = Math.sin(b.yaw), c = Math.cos(b.yaw), u = dx * c - dz * s, a = dx * s + dz * c; if (this.g.rider.mode === "ride" && Math.abs(u) < 0.13 && Math.abs(a) < 0.95 && p.y - y < 0.2 && Math.abs(b.speed) > 0.5) { const side = Math.sign(u) || 1; v.x = b.vx * 0.9 + c * side * 1.6; v.z = b.vz * 0.9 - s * side * 1.6; v.y = 1 + Math.abs(b.speed) * 0.12; p.x += c * side * 0.06; p.z -= s * side * 0.06; }
+      }
+      const l = Math.hypot(v.x, v.z); f.still = l < 0.03 && Math.abs(v.y) < 0.05 ? f.still + dt : 0; if (l > 1e-3) { this.turn.setFromAxisAngle(this.tmp.set(v.z / l, 0, -v.x / l), (l * dt) / f.r); f.ball.quaternion.premultiply(this.turn); }
+      const u = f.o.children[1], high = p.y - f.r - G.height(p.x, p.z); u.position.y = -f.r - high + 0.004; u.visible = high < 0.25;
+    }
+  }
+  /** The closest one that still rolls: a cat cannot look anywhere else. */
+  rolling(x: number, z: number) { let best: Vector3 | null = null, d = 14; for (const f of this.loose) { if (!f.o.visible || f.v.length() < 0.25) continue; const q = Math.hypot(f.o.position.x - x, f.o.position.z - z); if (q < d) { d = q; best = f.o.position; } } return best; }
+}
+
+export const traffic: PlayMaker = (g: Game, place: Place): Play => {
+  const list = (DAY[place.name] ?? []).map((w) => ({ w, done: false })), lane = otherLane(place), on: Vehicle[] = [], models = new Map<string, Object3D>(); let fruit: Oranges | null = null, spilled = false, off = false; if (!lane || !list.length) return { spots: [] };
+  // drawn once out of sight, so that nobody waits for a shader when he turns up
+  void g.rider.later.then(async () => { for (const { w } of list) { if (off || models.has(w.kind)) continue; const m = await g.assets.model(`vehicles/${KINDS[w.kind].file}.glb`); if (m) models.set(w.kind, m.scene); } if (!off && list.some((l) => l.w.oranges)) { fruit = new Oranges(g, place); const p = new Group(); p.add(fruit.heap, ...fruit.loose.map((f) => f.o)); fruit.loose.forEach((f) => (f.o.visible = true)); await g.stage.compile(p); fruit.loose.forEach((f) => { f.o.visible = false; place.root.add(f.o); }); } });
+  const horn = g.input.on("horn", () => { for (const v of on) { const d = Math.hypot(v.x - g.rider.bike.x, v.z - g.rider.bike.z); if (d < 70) void g.clock.wait(0.35).then(() => v.gone || v.answer(d < 25 ? 2 : 1)); } });
+  return {
+    spots: [],
+    compass: () => { const s = g.rider.subject(), o = fruit?.rolling(s.x, s.z); if (o) return o; for (const v of on) { const d = Math.hypot(v.x - s.x, v.z - s.z); if (d < 24) return { x: v.x, y: v.root.position.y + 0.9, z: v.z }; } return null; },
+    update(dt) {
+      const s = g.ride.s - place.open[0];
+      for (const l of list) if (!l.done && !g.scene && s > l.w.at && s < l.w.at + 62 && models.has(l.w.kind) && (!l.w.oranges || fruit)) {
+        l.done = true; const c = lane.project(g.rider.bike.x, g.rider.bike.z).s, v = new Vehicle(g, place, lane, l.w, models.get(l.w.kind)!, Math.max(3, c - l.w.ahead)); if (l.w.oranges) v.root.add(fruit!.heap); void g.stage.compile(v.root); place.root.add(v.root, v.shadow); on.push(v);
+      }
+      for (let i = on.length - 1; i >= 0; i--) {
+        const v = on[i], b = g.rider.bike; v.update(dt); if (v.what.oranges && !spilled) { const d = Math.hypot(v.x - b.x, v.z - b.z); if (d < 34 && v.v > 3) { spilled = true; g.sound.hit("crash", 0.25); fruit!.spill(v.x, v.root.position.y, v.z, v.vx, v.vz, v.root.rotation.y); } }
+        if (v.gone) { v.leave(); on.splice(i, 1); }
+      }
+      fruit?.update(dt); g.coming = on;
+    },
+    dispose() { off = true; horn(); on.forEach((v) => v.leave()); on.length = 0; g.coming = []; },
+  };
+};

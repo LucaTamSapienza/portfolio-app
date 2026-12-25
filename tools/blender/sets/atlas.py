@@ -15,11 +15,11 @@ import numpy as np
 from kit import *
 import look
 a = sys.argv[sys.argv.index("--") + 1:]; STEP = a[0]; T0 = time.time(); S = bpy.context.scene
-SIZE = dict(room=3072, hero=2048); LIGHT = dict(garage=(1152, 768), office=(1536, 1024)); FOCAL = 1080 / 2
+SIZE = dict(room=3072, hero=2048); LIGHT = dict(garage=(1024, 704), office=(1536, 1024)); FOCAL = 1080 / 2
 WORK = ROOT / ".lavoro/tmp/interni" / S["room"]; WORK.mkdir(parents=True, exist_ok=True)
 MESH = lambda: [o for o in S.objects if o.type == "MESH"]
 def arr(c, k, n, t="f4"): v = np.empty(len(c) * n, t); c.foreach_get(k, v); return v.reshape(-1, n) if n > 1 else v
-def sheet(g): return {("office", "hero"): 1024, ("office", "room"): 4096}.get((S["room"], g), SIZE[g])
+def sheet(g): return {("office", "hero"): 1024, ("office", "room"): 4096, ("garage", "room"): 2816}.get((S["room"], g), SIZE[g])
 def group(o): return o.get("atlas", "room")
 def moves(o): return o.name.startswith(("part_", "fan_")) or bool(o.get("node"))
 
@@ -99,7 +99,9 @@ def shelf(w, h, W, H, pad):
 def kept(me, seen):
     """Faces that go into the game: what an eye met, and one ring more."""
     pol = np.repeat(np.arange(len(me.polygons)), arr(me.polygons, "loop_total", 1, "i4")); vi = arr(me.loops, "vertex_index", 1, "i4"); touch = np.zeros(len(me.vertices), bool); touch[vi[seen[pol]]] = True; near = np.zeros(len(me.polygons), "i4"); np.add.at(near, pol, touch[vi]); return seen | (near >= 2)
-def whole(o): return o.name.startswith(("part_", "fan_")) and not o.name.startswith("part_board") or str(o.get("under", "")).startswith("part_") or bool(o.get("node"))
+def whole(o):
+    """What keeps all its faces: the things that move, and the shell, or a step to the side opens a hole in the floor."""
+    return bool(o.get("shell")) or o.name.startswith(("part_", "fan_")) and not o.name.startswith("part_board") or str(o.get("under", "")).startswith("part_") or bool(o.get("node"))
 def pack():
     Z = np.load(WORK / "seen.npz"); near, hits = Z["near"], Z["hits"]; room = S["room"]; first = {}
     if any("light" in o.data.uv_layers for o in MESH()): raise SystemExit("Error: laid out already, the copies no longer share a mesh. Start again from prep.")
@@ -123,14 +125,14 @@ def pack():
         k = np.where(use, k, 0); lo = np.full((n, 2), 1e9); hi = np.full((n, 2), -1e9); np.minimum.at(lo, li, uv); np.maximum.at(hi, li, uv); d.update(li=li, lo=lo, k=k, wh=(hi - lo) * k[:, None]); dens = np.zeros(n); per = []
         for o in d["users"]:
             f = o["first"]; ne, hi_ = near[f:f + len(isl)], hits[f:f + len(isl)]; best = np.zeros(n); np.maximum.at(best, isl, np.where(hi_ > 0, ne, 0)); per.append(best); dens = np.maximum(dens, best)
-        boost = d["users"][0].get("sharp", 1.0); d["dens"] = np.where(dens > 0, np.maximum(dens * boost, 60), 10); d["per"] = per
+        boost = d["users"][0].get("sharp", 1.0); d["dens"] = np.where(dens > 0, np.maximum(dens * boost, 60), d["users"][0].get("least", 10)); d["per"] = per
     fit = {}
     for g in ("room", "hero"):
         L = [(n, i) for n, d in data.items() if d["g"] == g for i in range(len(d["k"])) if d["k"][i] > 0]
         if not L: continue
         w = np.array([data[n]["wh"][i][0] * data[n]["dens"][i] for n, i in L]); h = np.array([data[n]["wh"][i][1] * data[n]["dens"][i] for n, i in L]); rot = h > w; w, h = np.where(rot, h, w), np.where(rot, w, h); sz = sheet(g); lo, hi = .05, 3.0; got = None
         for _ in range(9):
-            mid = (lo + hi) / 2; pad = np.where(h * mid < 6, 1.0, np.where(h * mid < 40, 1.6, 3.0)); q = shelf(np.ceil(w * mid), np.ceil(h * mid), sz, sz, pad) if (w * mid).max() < sz - 8 else None
+            mid = (lo + hi) / 2; pad = np.where(h * mid < 6, 1.0, np.where(h * mid < 40, 1.6, 4.0)); q = shelf(np.ceil(w * mid), np.ceil(h * mid), sz, sz, pad) if (w * mid).max() < sz - 8 else None
             if q: lo, got = mid, (mid, q)
             else: hi = mid
         s_, (x, y) = got; use = {}
@@ -192,7 +194,7 @@ def join(out):
     for o in MESH():
         me = o.data; fixed = not (moves(o) or o.get("under") or o.name in ("cables", "screen") or group(o) == "none")
         if me.users > 1: f, l = o["first"], o.get("lead"); me = o.data = me.copy()
-        n = len(me.vertices); q = me.attributes.new("own_co", "FLOAT_VECTOR", "POINT"); q.data.foreach_set("vector", arr(me.vertices, "co", 3).ravel()); q = me.attributes.new("own_chance", "FLOAT", "POINT"); q.data.foreach_set("value", np.full(n, R.random(), "f4")); f = o["first"]; q = me.attributes.new("seen", "INT", "FACE"); q.data.foreach_set("value", (hits[f:f + len(me.polygons)] > 0).astype("i4"))
+        n = len(me.vertices); q = me.attributes.new("own_co", "FLOAT_VECTOR", "POINT"); q.data.foreach_set("vector", arr(me.vertices, "co", 3).ravel()); q = me.attributes.new("own_chance", "FLOAT", "POINT"); q.data.foreach_set("value", np.full(n, R.random(), "f4")); f = o["first"]; q = me.attributes.new("seen", "INT", "FACE"); q.data.foreach_set("value", ((hits[f:f + len(me.polygons)] > 0) | whole(o)).astype("i4"))
         for a_ in ("face_id",):
             if a_ in me.attributes: me.attributes.remove(me.attributes[a_])
         if fixed: still["desk" if group(o) == "hero" else "boxed" if boxed(o) else "room"].append(o)
@@ -270,11 +272,26 @@ def soft_points():
     E = {o.name: o for o in S.objects if o.type == "EMPTY"}; out = []
     for n in sorted(k for k in E if k.startswith(("stand_", "sit_", "soft_"))): p = CI @ E[n].matrix_world.translation; out.append((n, [p.x, 0, p.z], (max(.6, p.y + .12), 1.8)))
     return out
+def outside(o, w, h):
+    """Texels of the light sheet that belong to the outside of the door, with the door down."""
+    was = o.matrix_world.copy(); o.matrix_world = pose((0, 1.16, .1)); bpy.context.view_layer.update(); me = o.data; me.calc_loop_triangles()
+    n = arr(me.polygons, "normal", 3) @ np.array((CI @ o.matrix_world).to_3x3()).T; o.matrix_world = was; bpy.context.view_layer.update(); tri = arr(me.loop_triangles, "loops", 3, "i4"); out = n[arr(me.loop_triangles, "polygon_index", 1, "i4")][:, 2] < -.3
+    uv = arr(me.uv_layers["light"].uv, "vector", 2)[tri[out]] * (w, h); uv[..., 1] = h - uv[..., 1]; mask = np.zeros((h, w), bool)
+    for t in uv:
+        lo, hi = np.floor(t.min(0) - 1).astype(int).clip(0), np.ceil(t.max(0) + 1).astype(int); x, y = np.meshgrid(np.arange(lo[0], min(hi[0], w)) + .5, np.arange(lo[1], min(hi[1], h)) + .5); a, b, c = t; d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(d) < 1e-9 or not x.size: continue
+        e = lambda p, q: ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) / d; mask[lo[1]:lo[1] + x.shape[0], lo[0]:lo[0] + x.shape[1]] |= (e(a, b) > -.02) & (e(b, c) > -.02) & (e(c, a) > -.02)
+    return mask
+STREET = .3      # the lamp that plays the sky is made for the room: on the wall outside there is about a third of it
+def shut(o, light, w, h):
+    """The outside of the up-and-over door is seen only while it is down: its light is taken there, the inside keeps that of the open door."""
+    mask = outside(o, w, h); was = o.matrix_world.copy(); o.matrix_world = pose((0, 1.16, .1)); bpy.context.view_layer.update(); v = shine([o], w, h); o.matrix_world = was; bpy.context.view_layer.update()
+    mask &= v[..., 3] > .5; light[mask] = v[mask] * (STREET, STREET, STREET, 1); print("INFO door shut", int(mask.sum()), "texels", float(light[mask][:, :3].mean()) if mask.any() else None); return light
 def small(which, spp):
     look.cycles(spp, False); lamp_only(which); P = pieces(); wires = [o for o in MESH() if o.name == "cables"]; lit = [o for o in P + wires + [o for o in MESH() if o.get("node")] if "light" in o.data.uv_layers]; t = time.time(); out = {}
     if P:
         late = ("part_cooler", "part_memory", "part_graphics"); first = [o for o in P if not (o.name.startswith(late) or str(o.get("under", "")).startswith(late))]; second = [o for o in P if o not in first]
-        out["all"] = shine(lit, SMALL, SMALL); only(second + wires, False); out["alone"] = shine([o for o in lit if o in first], SMALL, SMALL); only(second, True); rest(True); out["rest"] = shine([o for o in lit if o in P], SMALL, SMALL)
+        out["all"] = shine(lit, SMALL, SMALL); [shut(o, out["all"], SMALL, SMALL) for o in lit if o.name == "door"]; only(second + wires, False); out["alone"] = shine([o for o in lit if o in first], SMALL, SMALL); only(second, True); rest(True); out["rest"] = shine([o for o in lit if o in P], SMALL, SMALL)
         # the shade of each piece: the same sheet of air just over the bench, with the piece and without
         only(P, False); S.view_layers[0].update(); boxes = {}; q = pad(P); out["bare"] = shine([q], 384, 256)
         for i, n in enumerate(sorted({o.name for o in P if o.name.startswith("part_") and not o.get("under")})): mine = [o for o in P if o.name == n or str(o.get("under", "")) == n]; only(mine, True); v = shine([q], 384, 256); out["shade_" + n[5:]] = v[(i // 3) * 128:(i // 3) * 128 + 128, (i % 3) * 128:(i % 3) * 128 + 128]; only(mine, False)
@@ -331,7 +348,7 @@ def faces_out(o, all_=False):
 def geometry():
     out, meta = {}, dict(room=S["room"], meshes=[], nodes=[]); tot = {}
     for o in sorted(MESH(), key=lambda o: o.name):
-        q = faces_out(o, group(o) == "none" or whole(o));
+        q = faces_out(o, group(o) == "none" or (whole(o) and not o.get("still")));      # what was joined already knows which faces it keeps
         if not q: print("INFO nobody sees", o.name); continue
         lamp = any(m and m.name.startswith("light_") for m in o.data.materials); g = "none" if lamp else group(o); mats = [m.name.split(".")[0] if m else "solid" for m in o.data.materials] or ["solid"]; kinds = sorted(set(q["m"].tolist())) if g == "none" else [None]
         for j, k in enumerate(kinds):
@@ -353,6 +370,7 @@ elif STEP == "join": join(a[1])
 elif STEP == "bake":
     for i, w in enumerate(a[2].split(",")): i and bpy.ops.wm.revert_mainfile(); S = bpy.context.scene; bake(a[1], w, int(a[3]) if w != "normal" else 2, a[4], "draft" in a)
 elif STEP == "light": light(a[1], int(a[2]), int(a[3]))
-elif STEP == "small": small(a[1], int(a[2]))
+elif STEP == "small":
+    for i, w in enumerate(a[1].split(",")): i and bpy.ops.wm.revert_mainfile(); S = bpy.context.scene; small(w, int(a[2]))
 elif STEP == "clean": clean()
 elif STEP == "geometry": geometry()

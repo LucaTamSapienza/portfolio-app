@@ -167,14 +167,6 @@ def door(w, h, style, d=.2):
             for k in range(5): x = (k - 2) * w / 5.4; p.box((x, h / 2 + .2, z + .05), (.014, h - .5, .014), rough=.5, faces="lrf")
         p.box((0, .01, -.04), (w, .03, .3), tint=col("#b7b0a2"), rough=.7, own=0, bevel=.006)
     return b
-def garage(w, h):
-    def b(p):
-        n = int(w / .11)
-        for k in range(n): x = -w / 2 + (k + .5) * w / n; p.box((x, h / 2, -.12 + (.0 if k % 2 else .012)), (w / n - .004, h, .03), rough=.5, faces="lrf", grime=.4)
-        for y in (.05, h * .5, h - .05): p.box((0, y, -.09), (w, .07, .03), rough=.5)
-        p.box((.12, 1.0, -.07), (.03, .14, .03), tint=col("#2c2b28"), own=0, rough=.4)
-    return b
-
 # ---- on the street ----
 def gate(w, h, style):
     def b(p):
