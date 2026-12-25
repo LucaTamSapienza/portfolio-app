@@ -20,6 +20,19 @@ export function patina() {
   return (made = { film, beads });
 }
 
+let rainy: DataTexture | null = null;
+/** Rain on a window, 66 centimetres of it: a few fat drops, some middling, a dust of small ones that stays off the way of the threads. A thread wanders, thins, and hangs a heavy drop at its foot. */
+export function streaks() {
+  if (rainy) return rainy; const n = pack.small ? 128 : 512, r = rng(77);
+  return (rainy = sheet(n, (px) => {
+    for (let i = 0; i < px.length; i += 4) { px[i] = px[i + 1] = 128; px[i + 3] = 255; } const swept = new Uint8Array(n * n), at = (i: number, j: number) => ((j % n) + n) % n * n + (((i % n) + n) % n);
+    const lens = (x: number, y: number, R: number, long: number, force = 1) => { for (let j = Math.floor(y - R * long) - 1; j <= y + R * long + 1; j++) for (let i = Math.floor(x - R) - 1; i <= x + R + 1; i++) { const u = (i + 0.5 - x) / R, v = (j + 0.5 - y) / (R * long), m = smooth(1.05, 0.72, Math.hypot(u, v)) * force, o = at(i, j) * 4; if (m * 255 <= px[o + 2]) continue; px[o] = 128 + u * m * 118; px[o + 1] = 128 + v * m * 118; px[o + 2] = m * 255; } };
+    // the picture has its first row at the foot of the glass
+    for (let k = 0; k < 4; k++) { let x = (k + 0.2 + r() * 0.6) * n / 4, lean = 0; const top = r() * n, long = n * (0.45 + r() * 0.5), wide = n * (0.0045 + r() * 0.003); for (let s = 0; s < long; s++) { const t = s / long; lean = lean * 0.96 + (r() - 0.5) * 0.09; x += lean; const w = wide * (1.25 - 0.55 * t); if (r() < 0.985) for (let i = -Math.ceil(w); i <= w; i++) { const u = (i + 0.5) / w, m = smooth(1.05, 0.5, Math.abs(u)) * 0.75, o = at(Math.round(x) + i, Math.round(top + s)) * 4; if (m * 255 > px[o + 2]) { px[o] = 128 + u * m * 110; px[o + 2] = m * 255; } } for (let i = -Math.ceil(w * 3); i <= w * 3; i++) swept[at(Math.round(x) + i, Math.round(top + s))] = 1; if (s === 0) lens(x, top, wide * 2, 1.5); } }
+    for (const [many, R0, R1] of [[9, 0.011, 0.015], [34, 0.006, 0.009], [95, 0.0026, 0.0042]]) for (let k = 0; k < many; k++) { const x = r() * n, y = r() * n; if (swept[at(Math.round(x), Math.round(y))]) continue; lens(x, y, Math.max(0.9, (R0 + (R1 - R0) * r()) * n), 1 + r() * 0.3); }
+  }));
+}
+
 let cloth: DataTexture | null = null;
 /** Normals of thin cloth that has been folded in a boot for years: creases that cross, and none of them round. */
 export function crumple() {
