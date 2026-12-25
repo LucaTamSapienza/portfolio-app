@@ -3,10 +3,11 @@
 import { CanvasTexture, LinearMipmapLinearFilter, SRGBColorSpace } from "three/webgpu";
 
 export interface Patch { x0: number; y0: number; x1: number; y1: number }
-const SIZE = 1024, COLS = 4, ROWS = 4; export const COVERS = 14;
+const COLS = 4, ROWS = 4; export const COVERS = 14;
 /** Two covers and the spine between them, as a book lies open face down. */
 export const coverAt = (k: number): Patch => { const c = k % COLS, r = Math.floor(k / COLS), g = 0.004; return { x0: c / COLS + g, x1: (c + 1) / COLS - g, y0: 1 - (r + 1) / ROWS + g, y1: 1 - r / ROWS - g }; };
-export const sheet = { page: coverAt(14), leaf: (() => { const p = coverAt(15); return p; })() };
+/** Two printed pages, and the side of a few hundred sheets seen from the edge. */
+export const sheet = { page: coverAt(14), edge: coverAt(15) };
 
 /** Cloth, leather, card: colour, then the second colour of what is printed or stamped on it. */
 const BINDINGS: { kind: "cloth" | "leather" | "card" | "thesis"; base: string; ink: string; art: number }[] = [
@@ -41,14 +42,19 @@ export function bind(x: CanvasRenderingContext2D, k: number, X: number, Y: numbe
   x.restore();
 }
 /** Paper that nobody has bleached, with lines too small to be read. */
-function paper(x: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number, pages: number) {
-  x.fillStyle = "#e9dfc6"; x.fillRect(X, Y, W, H); const w = W / pages;
-  for (let k = 0; k < pages; k++) { const a = X + k * w + w * 0.13, b = w * 0.74; x.fillStyle = "rgb(58 46 36 / .5)"; for (let i = 0; i < 25; i++) { const y = Y + H * (0.1 + i * 0.032), end = i % 7 === 6 ? 0.4 + rnd() * 0.4 : 1; let c = a; while (c < a + b * end) { const l = Math.min(w * (0.02 + rnd() * 0.07), a + b * end - c); x.fillRect(c, y, l, H * 0.011); c += l + w * 0.014; } } }
-  if (pages === 2) { const g = x.createLinearGradient(X + W * 0.36, 0, X + W * 0.64, 0); g.addColorStop(0, "rgb(70 48 26 / 0)"); g.addColorStop(0.5, "rgb(60 40 22 / .75)"); g.addColorStop(1, "rgb(70 48 26 / 0)"); x.fillStyle = g; x.fillRect(X, Y, W, H); }
+function paper(x: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number) {
+  x.fillStyle = "#e9dfc6"; x.fillRect(X, Y, W, H); const w = W / 2;
+  for (let k = 0; k < 2; k++) { const a = X + k * w + w * 0.13, b = w * 0.74; x.fillStyle = "rgb(58 46 36 / .5)"; for (let i = 0; i < 25; i++) { const y = Y + H * (0.1 + i * 0.032), end = i % 7 === 6 ? 0.4 + rnd() * 0.4 : 1; let c = a; while (c < a + b * end) { const l = Math.min(w * (0.02 + rnd() * 0.07), a + b * end - c); x.fillRect(c, y, l, H * 0.011); c += l + w * 0.014; } } }
+  const g = x.createLinearGradient(X + W * 0.42, 0, X + W * 0.58, 0); g.addColorStop(0, "rgb(70 48 26 / 0)"); g.addColorStop(0.5, "rgb(60 40 22 / .6)"); g.addColorStop(1, "rgb(70 48 26 / 0)"); x.fillStyle = g; x.fillRect(X, Y, W, H);
+}
+/** The same paper from the side. Thumbs have been at the middle of it. */
+function edges(x: CanvasRenderingContext2D, X: number, Y: number, W: number, H: number) {
+  x.fillStyle = "#cdbf9f"; x.fillRect(X, Y, W, H); for (let y = 0; y < H; y += H / 90) { x.fillStyle = rnd() < 0.5 ? `rgb(92 72 46 / ${0.12 + rnd() * 0.3})` : `rgb(244 234 208 / ${0.1 + rnd() * 0.35})`; x.fillRect(X, Y + y, W, H / 130); }
 }
 let made: CanvasTexture | null = null;
-export function bindings(): CanvasTexture {
-  if (made) return made; const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = SIZE; const w = SIZE / COLS, h = SIZE / ROWS;
-  for (let k = 0; k < COVERS; k++) bind(x, k, (k % COLS) * w, Math.floor(k / COLS) * h, w, h); paper(x, 2 * w, 3 * h, w, h, 2); paper(x, 3 * w, 3 * h, w, h, 1);
-  const t = (made = new CanvasTexture(c)); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; t.minFilter = LinearMipmapLinearFilter; t.userData.shared = true; return t;
+/** `size`: pixels of the whole sheet. Whoever holds one of them close wants to see the cloth. */
+export function bindings(size = 1024): CanvasTexture {
+  if (made) return made; const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = size; const w = size / COLS, h = size / ROWS;
+  for (let k = 0; k < COVERS; k++) bind(x, k, (k % COLS) * w, Math.floor(k / COLS) * h, w, h); paper(x, 2 * w, 3 * h, w, h); edges(x, 3 * w, 3 * h, w, h);
+  const t = (made = new CanvasTexture(c)); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; t.userData.shared = true; return t;
 }
