@@ -31,9 +31,10 @@ function fuse(parts: { geo: BufferGeometry; bark: boolean; at: Matrix4 }[]): Buf
 
 /** A tuft is mostly holes and shade. With the sun behind you it is bright; against the sun you see the dark side of the needles and a little light coming through. */
 class Needles extends MeshSSSNodeMaterial {
+  /** How much of a lamp comes back: needles point everywhere and swallow most of a beam that hits them from the side. */ readonly catches = uniform(1) as N;
   setupLightingModel() {
     const m = super.setupLightingModel() as N, direct = m.direct.bind(m);
-    m.direct = (o: N, b: N) => direct({ ...o, lightColor: o.lightColor.mul(mix(float(1), float(0.3), smoothstep(-0.2, 0.9, positionViewDirection.dot(o.lightDirection).negate()))) }, b); return m;
+    m.direct = (o: N, b: N) => direct({ ...o, lightColor: o.lightColor.mul(this.catches).mul(mix(float(1), float(0.3), smoothstep(-0.2, 0.9, positionViewDirection.dot(o.lightDirection).negate()))) }, b); return m;
   }
 }
 
@@ -122,7 +123,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
   const still = varying(cameraViewMatrix.transformDirection(normalLocal)) as N;
 
   const dress = (probes: Probes | null, night: boolean): Material => {
-    const m = new Needles() as N, [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x);
+    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x);
     // old wood is grey, the limbs up in the light are pink
     const q = p.mul(vec2(1, BARK_V)), Bc = texture(barkC, q).rgb, Bn = texture(barkN, q), Bxy = Bn.xy.mul(2).sub(1), barkCol = Bc.mul(mix(vec3(0.94, 0.98, 1.02), vec3(1.16, 0.96, 0.82), tint.z)).mul(tint.x.mul(0.35).add(0.65)), barkN1 = face.add(t.mul(Bxy.x)).add(b.mul(Bxy.y.negate()));
     // sprays take the shape of the crown and only ruffle it; the flat pictures of whole trees carry their own shape
@@ -130,13 +131,13 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     const ruffle = face.add(t.mul(xy.x).add(b.mul(xy.y.negate())).mul(0.55)), flat = t.mul(xy.x).add(b.mul(xy.y.negate())).add(face.mul(out).mul(max(float(1).sub(xy.dot(xy)), 0.02).sqrt()));
     m.normalNode = mix(mix(ruffle, flat, whole), barkN1, wood).normalize();
     // no two trees are the same green, no two tufts either; what is deep inside is older and darker
-    const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade),
+    const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade).mul(uniform(night ? new Vector3(0.94, 0.78, 0.84) : new Vector3(1, 1, 1))), // under sodium lamps green is the first colour to go
       // needles are thinner than a pixel: let through as much light as they really do, every tuft with its own grain
       dust = interleavedGradientNoise(screenCoordinate.yx.add(frameNo.mul(3.137)).add(17)).add(tint.z.mul(7.31)).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0));
     // far away a tree is four pictures round a pole: only the one that faces the eye is there, two of them for a moment while they change. A picture on its own only hides when it is a line
     const eye = positionView.normalize(), tilt = eye.dot(cameraViewMatrix.transformDirection(vec3(0, 1, 0))), facing = face.dot(eye).abs(), edge = mix(float(1), mix(smoothstep(0.12, 0.4, facing), smoothstep(0.866, 0.913, facing.div(max(tilt.mul(tilt).oneMinus(), 0.05).sqrt())), step(0.5, tint.w)), whole);
     m.colorNode = vec4(mix(col, barkCol, wood), mix(a.mul(step(noise.add(0.618).fract(), edge)), 1, wood)); m.alphaTest = 0.5; m.side = DoubleSide; m.shadowSide = DoubleSide; m.roughnessNode = mix(float(0.62), Bn.z, wood); m.specularIntensityNode = mix(float(0.4), 1, wood);
-    m.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(1.25, 1.3, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)).mul(wood.oneMinus()); m.thicknessDistortionNode = float(0.25); m.thicknessAmbientNode = float(0.05); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = float(1.8);
+    m.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(1.25, 1.3, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)).mul(wood.oneMinus()); m.thicknessDistortionNode = float(0.25); m.thicknessAmbientNode = float(0.05); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = uniform(night ? 0.3 : 1.8); // the sun goes through a tuft; a headlight four metres away only turned it into a green lamp
     return m;
   };
 
