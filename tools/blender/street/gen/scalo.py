@@ -39,7 +39,7 @@ def railway(S, w, seed):
             face = sheet(o, 0, 0, g - .5, step, H + .5, D); arch = near and step > 5 and rng.random() < .8 and H < 5.5; full = sbox(0, g - .5, step, top)
             if arch:
                 c, hw, sp = step / 2, 2.05, g + 1.75 + rng.uniform(-.1, .1); rise = min(1.35, top - sp - .75); t = np.linspace(0, np.pi, 19); open_ = Polygon([(c - hw, g - .5), (c + hw, g - .5), *[(c + hw * np.cos(k), sp + rise * np.sin(k)) for k in t]]); full = full.difference(open_.buffer(.0)); d = rng.uniform(.10, .20)
-                kind = int(rng.integers(4)); mat, tint = (("tuff", (.62, .60, .56)), ("brick", (.80, .84, .80)), ("plaster", (.55, .52, .46)), ("tuff", (.70, .68, .62)))[kind]; D2 = skin.Damp(int(rng.integers(1e4)), rng.uniform(.8, 1.6), .8); fill = sheet(o, -d, c - hw, g - .5, 2 * hw, sp + rise - g + .5, D2); fill.o = Flat(S, ch, o.O, U3, step, N3, g0, g1, tint, .45, o.dens, (rng.uniform(0, 20), rng.uniform(0, 1))); fill.own(open_, mat, tint, .42)
+                kind = int(rng.integers(4)); mat, tint = (("tuff", (.58, .62, .54)), ("brick", (.80, .84, .80)), ("plaster", (.55, .52, .46)), ("tuff", (.66, .70, .60)))[kind]; D2 = skin.Damp(int(rng.integers(1e4)), rng.uniform(.8, 1.6), .8); fill = sheet(o, -d, c - hw, g - .5, 2 * hw, sp + rise - g + .5, D2); fill.o = Flat(S, ch, o.O, U3, step, N3, g0, g1, tint, .45, o.dens, (rng.uniform(0, 20), rng.uniform(0, 1))); fill.own(open_, mat, tint, .42)
                 ring = [(np.cos(k), np.sin(k)) for k in np.linspace(0, np.pi, 34)]      # two rows of bricks on edge, each its own red
                 for k, (A, B) in enumerate(zip(ring, ring[1:])):
                     e = .008; P = [(c + (hw + r) * x, sp + (rise + r) * y) for (x, y), r in ((A, 0), (A, .30), (B, .30), (B, 0))]; m = np.mean(P, 0); P = [tuple(m + (np.array(z) - m) * (1 - e * 4)) for z in P]; s = rng.uniform(.50, .84); P3 = [o.at(x, y, .018) for x, y in P]; S.bag.add(ch, "brick", P3, N3, [(0, 2, 1), (0, 3, 2)], [(0, 0), (.27, 0), (.27, .065), (0, .065)], (s, s * 1.02, s * 1.02, .5), (0, 0, 0, 0), [(x - 0, y - g + .5) for x, y in P], face.chart + skin.LENT)
@@ -48,7 +48,7 @@ def railway(S, w, seed):
                     t2 = B - A; l = np.linalg.norm(t2)
                     if l > .01: nn = np.array([t2[1], -t2[0]]) / l; nn = nn if nn @ (np.array([c, sp]) - (A + B) / 2) > 0 else -nn; P3 = [o.at(*A), o.at(*B), o.at(*B, -d), o.at(*A, -d)]; n3 = U3 * nn[0] + UP * nn[1]; F = [(0, 1, 2), (0, 2, 3)]; F = F if np.cross(P3[1] - P3[0], P3[2] - P3[0]) @ n3 > 0 else [f[::-1] for f in F]; S.bag.add(ch, "brick", P3, n3, F, [(0, 0), (l, 0), (l, d), (0, d)], (.5, .52, .52, .6), (0, 0, 0, 0), [(0, 0), (l, 0), (l, d), (0, d)], S.bag.atlas.chart(l, d, 5))
                 if kind == 2: fill.lie(rng, c, g, sp)
-                if rng.random() < .5: S.parts.place(f"grass{int(rng.integers(2))}", *(lambda gr: (gr.tuft("grass", 60, 4),))(__import__("gen.green", fromlist=["tuft"])), o.at(c + rng.uniform(-1.6, 1.6), g + rng.uniform(1.6, 2.6), -d + .03), rng.uniform(0, 6), rng.uniform(.5, .9), "#ffffff", rng.random())
+                if rng.random() < .5: S.parts.place(f"grass{int(rng.integers(2))}", *(lambda gr: (gr.tuft("grass", 60, 4),))(__import__("gen.green", fromlist=["tuft"])), o.at(c + rng.uniform(-1.6, 1.6), g + .02, -d + .05), rng.uniform(0, 6), rng.uniform(.5, .9), "#ffffff", rng.random())
             face.own(full, "brick", SOOT, .42)
             if near:
                 for _ in range(int(rng.integers(1, 3))):      # mortar somebody threw at it
@@ -83,7 +83,7 @@ def foot(S, O, U3, N3, step, g0, g1, uv0, seed):
     rng = np.random.default_rng(3300 + seed); ch = S.chunk([(O + U3 * step / 2)[[0, 2]]]); o = Flat(S, ch, O, U3, step, N3, g0, g1, (.50, .475, .43), .4, 7, uv0); D = skin.Damp(seed + 50, .55, .5, .8); y0, y1 = min(g0, g1) - .4, max(g0, g1) + .56; A = skin.wall(o, y0, y1, "cement", o.tint, damp=D, fine=y1, off=.07, foot=.1)
     S.bag.sweep(ch, "cement", [o.at(0, y1), o.at(step, y1)], [(.07, 0), (.055, .03), (0, .075)], side=N3, tint=(.44, .42, .38, .5), dens=6, uv0=uv0)
 
-def poured(S, ch, O, U, N, w, h, g, tint, damp, rng, dens=8, plank=.19):
+def poured(S, ch, O, U, N, w, h, g, tint, damp, rng, dens=8, plank=.25):
     """A face of concrete with the boards of its mould still on it: every plank a little in or out, a fin of cement where two met."""
     n = max(3, round(w / plank)); e = .012; us, off, nx = [], [], []
     d = rng.uniform(-.004, .004, n)

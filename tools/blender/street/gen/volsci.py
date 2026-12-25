@@ -1,6 +1,6 @@
 """San Lorenzo. The same blocks of 1890 as elsewhere, but lived in: the foot mended ten times, pipes and wires that arrived one by one,
 Roman shutters each left the way somebody likes it. What is close to the road is drawn from here; the rest of the block stays simple."""
-import numpy as np
+import numpy as np, shapely
 from shapely.geometry import Point, Polygon, box as sbox
 from shapely import affinity
 from .mesh import UP, v3, unit, hexrgb
@@ -87,10 +87,10 @@ def cabinet(k):
     """Meters. Every one of a different year, and none was asked if it looked good there."""
     def b(p):
         rng = np.random.default_rng(40 + k); x = 0.0
-        for j in range(1 + k % 3):
-            w, h = ((.42, .58), (.36, .50), (.52, .42))[(k + j) % 3]; c = ("#85837a", "#918c7e", "#6f7370")[(k + 2 * j) % 3]; y = h / 2 + rng.uniform(-.03, .03); T = dict(tint=col(c), own=0, rough=.55, grime=.95); p.box((x + w / 2, y, .035), (w, h, .09), bevel=.006, **T); p.box((x + w / 2, y, .083), (w - .05, h - .05, .012), bevel=.004, **T); p.box((x + w - .06, y, .093), (.022, .05, .014), tint=col("#2c2b29"), own=0)
+        for j in range(1 + k % 2):
+            w, h = ((.42, .58), (.36, .50), (.52, .42))[k % 3]; c = ("#85837a", "#918c7e", "#7b7c76")[(k + 2 * j) % 3]; y = h / 2 + rng.uniform(-.008, .008); T = dict(tint=col(c), own=0, rough=.55, grime=.95); p.box((x + w / 2, y, .035), (w, h, .09), bevel=.006, **T); p.box((x + w / 2, y, .083), (w - .05, h - .05, .012), bevel=.004, **T); p.box((x + w - .06, y, .093), (.022, .05, .014), tint=col("#2c2b29"), own=0)
             for q in range(4): p.box((x + w * .42, y - h * .30 - q * .022 + .05, .0905), (w * .4, .007, .004), tint=col("#33322f"), own=0, faces="fu")
-            x += w + rng.uniform(.03, .10)
+            x += w + .025
     return b
 def jbox(p):
     p.box((0, .08, .03), (.17, .13, .07), tint=col("#8d8f8b"), own=0, rough=.55, bevel=.006, grime=.8)
@@ -114,17 +114,29 @@ def soffit(w, h, state):
         s = p.b; keep = s.items.get((p.n, "glass"), []); base(p); s.items.pop((p.n, "glass"), None); p.quad((-w / 2, 0, -.62), X, Y, w, h * .6, tint=(.05, .047, .043, .5), rough=.9, own=0); p.quad((-w / 2, .0, -.62), X, Z, w, .4, tint=(.12, .11, .10, .5), rough=.9, own=0, N=Y)
     return b
 def mural(w, h):
-    """A shutter somebody painted one night and nobody has dared to repaint: a coffee pot, and its steam."""
+    """A shutter somebody painted one night and nobody has dared to repaint: a coffee pot, and its steam.
+    The paint is cut out slat by slat: colours on the corners of a grid would give the pot a staircase for an outline."""
     def b(p):
-        K.shop(w, h, "shut")(p); s = p.b; it = s.items[(p.n, "prop")]; big = max(range(len(it)), key=lambda i: len(it[i][0])); P0 = it.pop(big)[0]; z0 = -.26; r = .078; n = int((h - .34) / r); xs = np.linspace(-w / 2 + .03, w / 2 - .03, 58); ys = h - .34 - np.arange(2 * n + 1) * r / 2
-        A, B = np.meshgrid(xs, ys); z = z0 + .016 * np.where(np.arange(2 * n + 1) % 2, -1, 1)[:, None] * np.ones_like(A); P = np.stack([A, B, z], 2).reshape(-1, 3); m = len(xs); F = [t for j in range(2 * n) for i in range(m - 1) for t in ((j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1), (j * m + i, (j + 1) * m + i + 1, j * m + i + 1))]
-        N = np.array([unit(v3(0, .55 * (1 if j % 2 else -1) * (0 if j in (0, 2 * n) else 1), 1)) for j in range(2 * n + 1) for _ in xs]); a, b_ = P[:, 0], P[:, 1]; C = np.tile(np.array(hexrgb("#d59a8c")), (len(P), 1)); C[:] = C * (1 - .25 * skin.smooth(1.2, .1, b_)[:, None])
-        disc = Point(.0, 1.55).buffer(.92); lower, upper = Polygon([(-.40, .42), (.40, .42), (.27, 1.12), (-.27, 1.12)]), Polygon([(-.27, 1.18), (.27, 1.18), (.42, 1.86), (-.42, 1.86)]); lid = Polygon([(-.42, 1.90), (.42, 1.90), (.06, 2.08), (-.06, 2.08)]); knob = Point(0, 2.13).buffer(.07); spout = Polygon([(-.40, 1.86), (-.62, 1.86), (-.34, 1.45)]); hand = Polygon([(.36, 1.80), (.74, 1.78), (.66, 1.12), (.56, 1.12), (.60, 1.66), (.34, 1.66)]); belt = Polygon([(-.31, 1.08), (.31, 1.08), (.31, 1.20), (-.31, 1.20)])
-        steam = [skinline([(x + .10 * np.sin(k * 1.3 + x * 9), 2.18 + k * .07) for k in range(7)], .035) for x in (-.55, -.40)]
-        def paint(g, c, line=.028, edge="#2b2430"):
-            d = np.array([g.exterior.distance(Point(x, y)) * (1 if g.contains(Point(x, y)) else -1) for x, y in zip(a, b_)]); C[d > 0] = hexrgb(c); C[np.abs(d) < line] = hexrgb(edge)
-        paint(disc, "#e8c36a", .0); [paint(g, c) for g, c in ((hand, "#2b2430"), (lower, "#7fa3a6"), (upper, "#a9c4c2"), (spout, "#a9c4c2"), (belt, "#4f6f77"), (lid, "#7fa3a6"), (knob, "#2b2430"))]; [paint(g, "#f1e7d6", 0) for g in steam]; low = skin.noise(a * 3, b_ * 3, 4); C *= (.86 + .2 * low)[:, None]; C[(b_ < .35) & (low > .52)] = hexrgb("#8d8f8b")
-        p.b.add(p.n, "prop", P, N, F, P[:, :2], np.column_stack([np.clip(C, .02, .95), np.full(len(P), .5)]), (.55, .12, 0, .7))
+        K.shop(w, h, "shut")(p); s = p.b; it = s.items[(p.n, "prop")]; it.pop(max(range(len(it)), key=lambda i: len(it[i][0]))); top = h - .34; r = .078; n = int(top / r)
+        round_ = lambda g, k: g.buffer(-k).buffer(2 * k).buffer(-k); disc = Point(0, 1.55).buffer(.92, 24); lower, upper = Polygon([(-.40, .42), (.40, .42), (.27, 1.12), (-.27, 1.12)]), Polygon([(-.27, 1.18), (.27, 1.18), (.42, 1.86), (-.42, 1.86)]); lid = Polygon([(-.42, 1.90), (.42, 1.90), (.06, 2.08), (-.06, 2.08)]); knob = Point(0, 2.13).buffer(.07); spout = Polygon([(-.40, 1.86), (-.62, 1.86), (-.34, 1.45)]); hand = round_(Polygon([(.36, 1.80), (.74, 1.78), (.66, 1.12), (.56, 1.12), (.60, 1.66), (.34, 1.66)]), .03); belt = Polygon([(-.31, 1.08), (.31, 1.08), (.31, 1.20), (-.31, 1.20)])
+        steam = [skinline([(x + .10 * np.sin(k * 1.3 + x * 9), 2.18 + k * .07) for k in range(7)], .035) for x in (-.55, -.40)]; shine = [Polygon([(-.30, .52), (-.24, .52), (-.17, 1.04), (-.22, 1.04)]), Polygon([(-.20, 1.27), (-.15, 1.27), (-.24, 1.78), (-.30, 1.78)])]; ink = "#2b2430"; gone = skin.lost(-.3, .02, 1.5, .30, np.random.default_rng(3), 6).union(skin.lost(.65, .03, .8, .22, np.random.default_rng(5), 5))
+        layers = [(disc, "#e8c36a")]; [layers.extend([(g.boundary.buffer(.026).union(g), ink), (g.buffer(-.006), c)]) for g, c in ((hand, ink), (lower, "#7fa3a6"), (upper, "#a9c4c2"), (spout, "#a9c4c2"), (belt, "#4f6f77"), (lid, "#7fa3a6"), (knob, ink))]; layers += [(g, "#d5e2dc") for g in shine] + [(g, "#f1e7d6") for g in steam] + [(gone, "#8d8f8b")]
+        left = sbox(-w / 2 + .01, 0, w / 2 - .01, top); cut = []
+        for g, c in layers[::-1]: cut.append((left.intersection(g), c)); left = left.difference(g)
+        cut.append((left, "#d59a8c")); P, N, F, C = [], [], [], []
+        for j in range(2 * n + 1):
+            y1 = top - j * r / 2; y0 = max(0, y1 - r / 2); up = 1 if j % 2 else -1
+            if y1 <= 0: break
+            for g, c in cut:
+                q = g.intersection(sbox(-w, y0, w, y1))
+                if q.is_empty: continue
+                for t in shapely.constrained_delaunay_triangles(q).geoms:
+                    a = np.array(t.exterior.coords)[:3]
+                    if t.area < 1e-6: continue
+                    if (a[1][0] - a[0][0]) * (a[2][1] - a[0][1]) < (a[1][1] - a[0][1]) * (a[2][0] - a[0][0]): a = a[::-1]
+                    k = len(P); F.append((k, k + 1, k + 2))
+                    for x, y in a: v = (y1 - y) / (r / 2); P.append((x, y, -.26 + .016 * (2 * v - 1) * up * -1)); N.append(unit(v3(0, .55 * up, 1))); C.append(np.array(hexrgb(c)) * (.86 + .2 * float(skin.noise(np.array([x * 3]), np.array([y * 3]), 4)[0])) * (1 - .25 * float(skin.smooth(1.2, .1, np.array([y]))[0])))
+        P = np.array(P); s.add(p.n, "prop", P, np.array(N), F, P[:, :2], np.column_stack([np.clip(C, .02, .95), np.full(len(P), .5)]), (.55, .12, 0, .7))
     return b
 def skinline(pts, r):
     from shapely.geometry import LineString
@@ -188,6 +200,7 @@ def palace(S, b):
         if quoin:
             for x, sg in ((0, 1), (w, -1)):
                 for q in range(int((T - .7 - y1 - .2) / .46)): l = .62 if q % 2 else .4; o.box(x + sg * l / 2, y1 + .4 + q * .46, .012, l, .42, .05, col=stone, bevel=0, faces="fudlr", dens=4)
+        if front: S.bag.quad(ch, "plaster", o.at(w - .10, y0, -.03), U, UP, .22, T - y0, tint=(*np.clip(np.array(tint) * .7, 0, 1), .5), dens=2)      # two houses never quite touch: something has to be there
         life(S, o, b, A, B, D, rng, us, w / nb, doors, low, fl, pl, off, y1, T, n, H0, H, base, tint, close, front)
     top(S, ch, poly, T + .3, rng)
 
@@ -224,7 +237,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
         u = free[0]; g = o.g0 + (o.g1 - o.g0) * u / w; o.part("pipegas_foot", gasfoot, u, g + .1, off * .6); y = g + 2.7
         while y < T - 1.6: o.part("pipegas", gas(3.0), u, y, .0); y += 3.0
         k = int(rng.integers(6)); o.part(f"meter_k{k}", cabinet(k), u + .12, fl + rng.uniform(.62, .9), .0)
-    for u in free[1:3]: k = int(rng.integers(6)); rng.random() < .7 and o.part(f"meter_k{k}", cabinet(k), u - .3, fl + rng.uniform(.7, 1.15), .0); o.part("meter_box", jbox, u + .1, fl + rng.uniform(2.3, 2.7), 0)
+    for u in free[1:3 if front else 2]: k = int(rng.integers(6)) if front else 2 * int(rng.integers(2)); rng.random() < .5 and o.part(f"meter_k{k}", cabinet(k), u - .3, fl + rng.uniform(.7, 1.15), .0); o.part("meter_box", jbox, u + .1, fl + rng.uniform(2.3, 2.7), 0)
     for u in mid:
         if rng.random() < .16: o.part("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
     # mended, painted over, mended again
@@ -239,13 +252,19 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
     for _ in range(rng.poisson(w * (.34 if front else .5))):
         t = int(rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .05, .05, .09, .07])); q = rng.uniform(.6, 1.7) if t < 12 else rng.uniform(.5, .7); h = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .4, w - q / 2 - .4), fl + (rng.uniform(.75, 1.7) if t < 12 else rng.uniform(1.35, 1.7))
         if clear(u, q / 2, y - h / 2, h): B.tag(t, u, y, q, h, (pl, off))
+    # one name calls another: they crowd on the same piece of wall, at the height of an arm, and leave the next one clean
+    calls = [u for u in np.arange(.7, w - .6, .45) if clear(u, .35, fl + .9, .9)]; rng.shuffle(calls)
+    for u0 in calls[:2 if front else 1] if seen or front else ():
+        for _ in range(int(rng.integers(3, 6))):
+            q = rng.uniform(.35, .95); u, y = float(np.clip(u0 + rng.normal(0, .38), q / 2 + .1, w - q / 2 - .1)), fl + float(np.clip(rng.normal(1.35, .28), .7, 2.0))
+            if clear(u, q / 2 - .2, y - q * .4, q * .8): B.tag(int(rng.choice([8, 9, 10, 11, 10, 8])), u, y, q, q * .8, (pl, off))
     if S.night: return
 
 AWNING = {"forno": "#8f4a35", "bar": "#3d5c4a", "bici": None}
 def folk(S, name, at, yaw): S.anchors.setdefault("people", []).append([name, *(round(float(q), 3) for q in at), round(float(yaw), 4)])
 def opened(S, o, u, fl, kind, b, rng):
     """A shop that is open shows it: its name in relief, an awning, and half of its things out on the pavement."""
-    text = {"forno": "FORNO", "bar": "BAR", "bici": "BICICLETTE"}[kind]; back, ink = {"forno": ("#3a1f14", (.93, .84, .62, .5)), "bar": ("#23392f", (.83, .78, .66, .5)), "bici": ("#c4b897", (.10, .16, .24, .5))}[kind]; h = min(.34, 2.05 / letters.measure(text)); S.bag.box("signs", "prop", o.at(u, fl + 3.60, .055), o.U, UP, o.N, (2.5, .54, .07), bevel=.012, tint=(*hexrgb(back), .5), mask=(.5, 0, 0, .6), dens=9, faces="udlrf"); letters.write(S.bag, "signs", text, o.at(u, fl + 3.60, .06), o.U, o.N, h, deep=.035, tint=ink, mask=(.55, 0, 0, .3))
+    text = {"forno": "FORNO", "bar": "BAR", "bici": "BICICLETTE"}[kind]; back, ink = {"forno": ("#3a1f14", (.93, .84, .62, .5)), "bar": ("#23392f", (.83, .78, .66, .5)), "bici": ("#c4b897", (.10, .16, .24, .5))}[kind]; h = min(.34, 2.05 / letters.measure(text)); S.bag.box("signs", "prop", o.at(u, fl + 3.60, .055), o.U, UP, o.N, (2.5, .54, .07), bevel=.012, tint=(*hexrgb(back), .5), mask=(.5, 0, 0, .6), dens=9, faces="udlrf"); letters.write(S.bag, "signs", text, o.at(u, fl + 3.60, .06), o.U, o.N, h, deep=.035, tint=ink, mask=(.55, 0, 0, .3), dens=34)
     if AWNING[kind]: o.part("awning_deep", K.awning, u, fl + 3.12, .10, scale=(.84, .72, .78), color=AWNING[kind])
     g = lambda du, out: o.at(u + du, fl - .01, out); put = lambda n, bld, du, out, yaw=0.0, sc=1, c="#ffffff", dy=0.0: S.parts.place(n, bld, g(du, out) + UP * dy, o.yaw + yaw, sc, c, rng.random()); dry = b["id"].startswith("scalo")
     if kind == "forno":
@@ -257,6 +276,7 @@ def opened(S, o, u, fl, kind, b, rng):
             for sg in (-1, 1): put("cafechair", chair, du + sg * a, .92 + (.06 if k else -.02) * sg, -sg * np.pi / 2 + rng.normal(0, .05), c="#7a3b2c")
         if dry: folk(S, "teller", g(.95 - .64, .90), o.yaw + np.pi / 2); folk(S, "listener", g(.95 + .64, .96), o.yaw - np.pi / 2 + .25)
         put("easel", easel, 2.05, 1.35, -.2)
+        for du, out, sc in ((-1.36, .30, 1.7), (1.62, .28, 1.5)): put("pot", K.pot, du, out, rng.uniform(0, 6), sc); S.green(g(du, out) + UP * (.29 * sc + .22), .42 * sc / 1.6, rng)
     if kind == "bici":
         put("bike1", campus.bike(1), -1.75, .34, np.pi / 2 + .12, c="#2f5a6b"); put("bike0", campus.bike(0), 1.55, .38, np.pi / 2 - .1, c="#7c2c26"); put("tyre", K.tyre, 1.25, .75); put("tyre", K.tyre, 1.27, .74, dy=.09); put("crate", K.crate, .62, 1.30, .2)
         if dry: put("crate", K.crate, -.35, 1.0, .5); folk(S, "fixer", g(-.35, 1.0), o.yaw + .55)
@@ -272,10 +292,10 @@ def chair(p):
 def cards(p):
     """Boxes opened flat and left for a lorry that comes at night, or tomorrow."""
     rng = np.random.default_rng(6)
-    for k in range(5): w, h, a = rng.uniform(.45, .85), rng.uniform(.6, 1.0), .12 + k * .035; U, V = unit(v3(1, rng.normal(0, .05), 0)), unit(v3(0, np.cos(a), -np.sin(a))); W = np.cross(U, V); p.box(v3(rng.normal(0, .10), 0, .04 + .05 * k) + V * h / 2 + v3(0, 0, np.sin(a) * h * .5), (w, h, .012), tint=col(("#a07c50", "#96744a", "#b08a5a")[k % 3]), own=0, rough=.95, grime=.6, faces="udlrf", rot=(U, V, W))
+    for k in range(5): w, h, a = rng.uniform(.45, .85), rng.uniform(.6, 1.0), .12 + k * .035; U, V = unit(v3(1, rng.normal(0, .05), 0)), unit(v3(0, np.cos(a), -np.sin(a))); W = np.cross(U, V); p.box(v3(rng.normal(0, .10), 0, .04 + .05 * k) + V * h / 2 + v3(0, 0, np.sin(a) * h * .5), (w, h, .012), tint=col(("#8b7a62", "#80705a", "#988468")[k % 3]), own=0, rough=.95, grime=.6, faces="udlrf", rot=(U, V, W))
 def easel(p):
     """The board with what there is today. Nobody can read it from the saddle, and it has not changed since Monday."""
-    for s in (1, -1): V = unit(v3(0, 1, -s * .20)); W = np.cross(X * s, V); p.box(v3(0, .42, s * .10), (.50, .86, .025), tint=col("#6b4a2c"), own=0, rough=.7, rot=(X * s, V, W), faces="udlrf"); p.box(v3(0, .45, s * .10) + W * .014, (.42, .70, .006), tint=col("#23272a"), own=0, rough=.9, rot=(X * s, V, W), faces="f"); [p.box(v3(x, y, s * (.10 - .20 * (y - .42))) + W * .0185, (w, .022, .002), tint=col("#b9b7ad"), own=0, rough=.95, rot=(X * s, V, W), faces="f", grime=0) for x, y, w in ((0, .70, .24), (-.05, .59, .24), (-.06, .51, .22), (-.03, .43, .28), (-.07, .35, .20), (-.05, .27, .24))]
+    for s in (1, -1): V = unit(v3(0, 1, -s * .20)); W = np.cross(X * s, V); p.box(v3(0, .42, s * .10), (.50, .86, .025), tint=col("#6b4a2c"), own=0, rough=.7, rot=(X * s, V, W), faces="udlrf"); p.box(v3(0, .45, s * .10) + W * .014, (.42, .70, .006), tint=col("#23272a"), own=0, rough=.9, rot=(X * s, V, W), faces="f"); [p.box(v3(x, y, s * (.10 - .20 * (y - .45))) + W * .0185, (w, .022, .002), tint=col("#b9b7ad"), own=0, rough=.95, rot=(X * s, V, W), faces="f", grime=0) for x, y, w in ((0, .70, .24), (-.05, .59, .24), (-.06, .51, .22), (-.03, .43, .28), (-.07, .35, .20), (-.05, .27, .24))]
 def pole(kind):
     """Eight years of stickers on a post, and above them what one may not do here."""
     def b(p):
@@ -288,7 +308,7 @@ def pole(kind):
 def kerb(S):
     """What stands on the edge between who walks and who parks. Nothing in front of the painted wall: that is Luca's."""
     rng = np.random.default_rng(45); y = lambda x, z: float(S.plan.y(x, z)) + .115; put = lambda n, b, x, z, yaw=0.0, c="#ffffff", sc=1, dy=0.0: S.parts.place(n, b, v3(x, y(x, z) + dy, z), yaw, sc, c, rng.random())
-    put("pole_park", pole("park"), 4.38, 81.6, np.pi); put("pole_bare", pole("bare"), 4.42, 70.6, np.pi); put("bike2", campus.bike(2), 4.60, 70.5, .10, "#3d4b3f"); put("bike1", campus.bike(1), 4.28, 70.9, np.pi - .16, "#6d2f2a")
+    put("pole_park", pole("park"), 4.38, 81.6, np.pi); put("pole_bare", pole("bare"), 4.42, 67.6, np.pi); put("bike2", campus.bike(2), 4.60, 67.5, .10, "#3d4b3f"); put("bike1", campus.bike(1), 4.28, 67.9, np.pi - .16, "#6d2f2a")
     for x, z, c in ((5.9, 98.7, "#1f2021"), (5.85, 99.1, "#1f2021"), (4.6, 76.55, "#b7b5ac"), (4.75, 125.9, "#1f2021"), (4.62, 126.3, "#3b4a5a")): put("bag", K.bag, x, z, rng.uniform(0, 6), c, rng.uniform(1.5, 2.1))
     put("boards", cards, 6.02, 131.9, -np.pi / 2); put("boards", cards, 6.0, 91.9, -np.pi / 2)
     for r, lo, hi, sides_ in (("scalo", 22, 136, (1, -1)), ("volsci", 14, 140, (1, -1)), ("arrivo", 36, 74, (1, -1))):

@@ -47,7 +47,7 @@ def person(name, look, scale=1.0, wide=1.0, bare=False, apron=None, long=0, cap=
     V, F, _ = snap("body", 1900); b = bmesh.new(); vs = [b.verts.new(v) for v in V]; [b.faces.new([vs[i] for i in f]) for f in F if len(set(f)) == 3]; k = head + up * .06 + fwd * .10; face = [v for v in vs if np.linalg.norm(np.array(v.co) - k) < .085]
     for _ in range(4): bmesh.ops.smooth_vert(b, verts=face, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     b.normal_update(); V = np.array([v.co for v in vs]); N = np.array([v.normal for v in vs]); b.free(); q = V - head; h, f_, s_ = q @ up, q @ fwd, q @ side; hands = np.minimum(np.linalg.norm(V - np.array(B["hand_l"].head), axis=1), np.linalg.norm(V - np.array(B["hand_r"].head), axis=1)) < .24; near = (h > -.13) & (np.linalg.norm(q, axis=1) < .32); scalp = near & (h - .55 * np.maximum(f_, -.02) > (.055 if not bald else .5)) & (np.linalg.norm(q, axis=1) < .4); chin = near & (h < .018 + .25 * np.abs(s_)) & (h > -.045) & (f_ > .035) if beard is not None else np.zeros(len(V), bool)
-    V = V + N * np.where(scalp, .020 + .012 * rng.random(len(V)), 0)[:, None] + N * np.where(chin, .010, 0)[:, None]; C = np.where(scalp[:, None], hair, skin) * (1 + .05 * rng.normal(size=(len(V), 1))); C[chin] = np.array(beard) * .7 + skin * .3 if beard is not None else 0; brow = near & (np.abs(h - .075) < .012) & (f_ > .06) & (np.abs(np.abs(s_) - .032) < .024); eye = near & (np.abs(h - .052) < .012) & (f_ > .05) & (np.abs(np.abs(s_) - .032) < .016); C[brow] = hair * .6 + skin * .4; C[eye] = skin * .5
+    V = V + N * np.where(scalp, .020 + .012 * rng.random(len(V)), 0)[:, None] + N * np.where(chin, .010, 0)[:, None]; C = np.where(scalp[:, None], hair, skin) * (1 + .05 * rng.normal(size=(len(V), 1))); C[chin] = np.array(beard) * .7 + skin * .3 if beard is not None else 0; brow = near & (np.abs(h - .075) < .012) & (f_ > .06) & (np.abs(np.abs(s_) - .032) < .024); eye = near & (np.abs(h - .052) < .012) & (f_ > .05) & (np.abs(np.abs(s_) - .032) < .016); C[brow] = hair * .35 + skin * .35; C[eye] = skin * .30
     add(V, F[near[F].all(1)], C, True); add(V, F[(hands & ~near)[F].all(1)], C)
     # clothes
     V, F, M = snap("shoes", 420); add(V, F, shoe)
@@ -62,28 +62,28 @@ def person(name, look, scale=1.0, wide=1.0, bare=False, apron=None, long=0, cap=
     C = C * (1 + .06 * rng.normal(size=(len(V), 1))); add(V, F, C)
     if long: 
         V, F = blob(3); d = np.clip(-V[:, 2], 0, 1); w = np.c_[V[:, 0] * (.100 + .020 * d), V[:, 1] * (.086 - .02 * d) + .042 + .03 * d, V[:, 2] * np.where(V[:, 2] < 0, long, .118) + .07]; w += rng.normal(0, .003, w.shape); w[:, 0] *= 1 + .10 * np.sin(V[:, 0] * 14 + V[:, 2] * 3); add(head + w[:, :1] * side - w[:, 1:2] * fwd + w[:, 2:] * up, F, hair * (1 + .16 * rng.normal(size=(len(V), 1))), True)
-    if cap is not None: V, F = blob(3); V = V[:, :]; F = F[(V[F][:, :, 2] > -.05).all(1)]; w = V * [.099, .115, .098] + [0, .004, .098]; add(head + w[:, :1] * side - w[:, 1:2] * fwd + w[:, 2:] * up, F, cap, True)
+    if cap is not None: V, F = blob(3); V = V[:, :]; F = F[(V[F][:, :, 2] > -.05).all(1)]; w = V * [.108, .126, .108] + [0, .004, .098]; add(head + w[:, :1] * side - w[:, 1:2] * fwd + w[:, 2:] * up, F, cap, True)
     for v, f, c in extra: add(v, f, c)
     V, F, C = np.vstack(PV), np.vstack(PF), np.vstack(PC)
     if cut is not None: keep = (V[:, 2] > cut)[F].any(1); F = F[keep]
     base = pel * [1, 1, 0]; K = np.array([wide, wide, 1]) * scale; made.append((name, (V - base) * K, F, C, None)); made.append((name + "_head", (np.vstack(HV) - nb) * scale * [1 + (wide - 1) * .4, 1 + (wide - 1) * .4, 1], np.vstack(HF), np.vstack(HC), (nb - base) * K)); print(name, len(F) + len(made[-1][2]), "triangles", "head at", ((nb - base) * K).round(2))
-WHITE_, SKIN = (.70, .67, .60), [(.50, .33, .24), (.42, .27, .19), (.56, .39, .30), (.24, .13, .08), (.52, .35, .26)]
+WHITE_, SKIN = (.52, .49, .43), [(.33, .20, .135), (.27, .155, .10), (.36, .225, .16), (.15, .078, .048), (.33, .18, .115)]
 # the baker: up since three, arms folded, looking at the weather
 pose("idle", 40); turn("spine_01", "X", -3); turn("head", "X", 4); c = np.array(B["spine_03"].head); arm("l", c + [-.10, -.245, -.015], (.6, .1, -1)); arm("r", c + [.12, -.215, -.075], (-.6, .1, -1)); hand("l", (-.35, .25, .9), 0); hand("r", (.55, .35, .75), 0)
-person("baker", (SKIN[4], (.16, .15, .14), WHITE_, (.60, .58, .54), (.10, .09, .08)), .97, 1.12, bare=True, apron=(.62, .60, .55), belly=.075, cap=(.66, .64, .60), beard=np.array((.13, .11, .10)))
+person("baker", (SKIN[4], (.16, .15, .14), WHITE_, (.40, .39, .37), (.10, .09, .08)), .97, 1.12, bare=True, apron=(.47, .45, .40), belly=.075, cap=(.52, .50, .46), beard=np.array((.13, .11, .10)))
 # at the table: one tells a story, the other has heard it
 def seated(h, feet, lean): pose("sit_wall", 60); sink(h); turn("spine_01", "X", lean); [leg(s, (x, y, z), (.12 if s == "l" else -.12, -1, .6)) for s, (x, y, z) in zip("lr", feet)]
-seated(.53, ((.13, -.44, .09), (-.12, -.36, .09)), 10); turn("spine_03", "X", 8); turn("head", "X", -10); arm("l", (.20, -.40, .80), (.8, .1, -.8)); arm("r", (-.28, -.42, 1.02), (-.9, .2, -.6))
+seated(.53, ((.13, -.44, .09), (-.12, -.36, .09)), 10); turn("spine_03", "X", 8); turn("head", "X", -10); arm("l", (.20, -.40, .80), (.8, .1, -.8)); arm("r", (-.16, -.42, .79), (-.9, .1, -.7))
 person("teller", (SKIN[1], (.03, .025, .02), (.10, .17, .20), (.30, .26, .19), (.09, .06, .045)), .99, 1.03, bare=True, beard=np.array((.05, .04, .035)))
 seated(.53, ((.16, -.50, .09), (-.10, -.42, .09)), -8); turn("head", "X", 12); turn("head", "Z", 10); arm("l", (.10, -.36, .79), (.9, .1, -.6)); arm("r", (-.06, -.24, .72), (-.9, .2, -.5))
-person("listener", (SKIN[2], (.30, .28, .26), (.45, .12, .10), (.05, .06, .09), (.45, .42, .38)), .95, 1.0, long=.17)
+person("listener", (SKIN[2], (.075, .060, .050), (.33, .085, .07), (.05, .06, .09), (.20, .17, .14)), .95, 1.0, long=.17)
 # the woman on the second floor, elbows on the marble since the war or so it seems
 pose("idle", 90); [turn(f"spine_0{k}", "X", d) for k, d in ((1, 16), (2, 12), (3, 8))]; turn("head", "X", -14); turn("head", "Z", -16); c = np.array(B["spine_03"].head); SILL = c[2] - .30; arm("l", (-.07, c[1] - .40, SILL + .045), (.9, -.2, -.9)); arm("r", (.09, c[1] - .35, SILL + .085), (-.9, -.2, -.9)); hand("l", (-1, .1, .12), 175); hand("r", (1, .15, -.12), 175); print("SILL", SILL.round(3), "elbows", np.array(B["lowerarm_l"].head).round(2), np.array(B["pelvis"].head).round(2))
-person("window", (SKIN[4], (.44, .41, .37), (.34, .17, .27), (.10, .10, .14), (.1, .1, .1)), .95, 1.08, long=.10, belly=.03, bare=True, cut=.82)
+person("window", (SKIN[4], (.21, .19, .17), (.30, .14, .20), (.10, .10, .14), (.1, .1, .1)), .95, 1.08, long=.10, belly=.03, bare=True, cut=.82)
 # on an upturned crate in front of the workshop, with a wheel that will not stay straight
 seated(.40, ((.24, -.34, .09), (-.22, -.42, .09)), 16); [turn(f"spine_0{k}", "X", 9) for k in (2, 3)]; turn("head", "X", 10); arm("l", (.17, -.50, .60), (1, .1, -.4)); arm("r", (-.12, -.44, .46), (-1, .1, -.4)); Y, Z = np.array([0, 1., 0]), np.array([0, 0, 1.]); hub = np.array([.03, -.56, .345]); tilt = np.array([.12, 0, 1]); tilt /= np.linalg.norm(tilt)
 wheel = [(*ring(hub, Y, tilt, .322, .019, 24, 6), (.012, .012, .013)), (*ring(hub, Y, tilt, .300, .010, 24, 4), (.42, .42, .41)), (*rod(hub - [.06, 0, 0], hub + [.06, 0, 0], .02), (.3, .3, .3))] + [(*rod(hub, hub + (Y * np.cos(a) + tilt * np.sin(a)) * .295, .0028, 3), (.35, .35, .34)) for a in np.linspace(0, 2 * np.pi, 16, False)]
-person("fixer", (SKIN[3], (.012, .010, .010), (.055, .075, .12), (.055, .06, .07), (.30, .28, .24)), 1.0, .97, bare=True, extra=wheel, long=0, cap=(.30, .09, .05))
+person("fixer", (SKIN[3], (.012, .010, .010), (.055, .075, .12), (.055, .06, .07), (.13, .11, .09)), 1.0, .97, bare=True, extra=wheel, long=0, cap=(.30, .09, .05))
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 m = bpy.data.materials.new("cloth")
 for name, V, F, C, at in made:

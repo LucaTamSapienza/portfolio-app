@@ -18,7 +18,7 @@ def noise(x, y, seed=0, octaves=3):
         h = lambda a, b: np.modf(np.abs(np.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453))[0]; out += amp * ((h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g); tot += amp; amp *= .5
     return out / tot
 
-BRICKS = 1.45      # the photograph has larger bricks than the ones of 1890
+BRICKS, SMALL = 1.45, {"brick": 1.45, "tuff": 1.9}      # the photograph has larger bricks than the ones of 1890
 class Damp:
     """What water does to a wall. `tide`: how high it has climbed, in metres. Returns what the colour is multiplied by, point by point."""
     def __init__(s, seed, tide=.75, salt=.5, soot=.5): s.seed, s.tide, s.salt, s.soot = seed, tide, salt, soot; s.runs = []
@@ -116,7 +116,7 @@ class Sheet:
         if d is not None and damp: T[:, :3] = np.clip(T[:, :3] * d(V[:, 0], V[:, 1] - s.o.g0) ** (1 / 2.2), .02, 1)
         return T
     def put(s, mat, V, out, F, N, T, mask=(0, 0, 0, 0)):
-        o = s.o; out = np.broadcast_to(np.asarray(out, float), len(V)); o.S.bag.add(o.ch, mat, o.O + V[:, :1] * o.U + V[:, 1:2] * UP + (s.off + out)[:, None] * o.N, N, F, (V + o.uvo) * (BRICKS if mat == "brick" else 1), T, mask, np.stack([V[:, 0] - s.u0, V[:, 1] - s.y0], 1), s.chart + (0 if getattr(s, "first", False) else LENT))
+        o = s.o; out = np.broadcast_to(np.asarray(out, float), len(V)); o.S.bag.add(o.ch, mat, o.O + V[:, :1] * o.U + V[:, 1:2] * UP + (s.off + out)[:, None] * o.N, N, F, (V + o.uvo) * SMALL.get(mat, 1), T, mask, np.stack([V[:, 0] - s.u0, V[:, 1] - s.y0], 1), s.chart + (0 if getattr(s, "first", False) else LENT))
     def flake(s, g, rng, coats=(("cement", (.50, .46, .40)),), lip=.011, curl=.030):
         """Plaster that has come off. Under it another coat, or the bricks; round it a lip that lifts from the wall and catches the light."""
         o = s.o; g = s.free(g, .02)
@@ -144,9 +144,9 @@ def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
     P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
     S.bag.add(o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
-def ragged(ring, rng, amp=.02, step=.13):
+def ragged(ring, rng, amp=.024, step=.19):
     """A torn edge: short straight breaks, never a curve."""
-    C = np.array(LineString(ring.coords).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
+    C = np.array(LineString(ring.coords).simplify(.02).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
 def lost(u, y, w, h, rng, n=9):
     """The outline of a piece of plaster that fell: slabs that broke one next to the other, wider at the foot."""
     P = []

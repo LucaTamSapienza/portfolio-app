@@ -386,7 +386,7 @@ def build_car(c):
         return h * np.clip((P[..., 1] - y0 - .04) / .10, 0, 1) * np.clip(np.abs(P[..., 0]) / .25 - 1.2, 0, 1)
     plain = B; calm = (B.displaced(press) if L == 0 and lines_ else B).S; B = B.displaced(lambda P, u, v: (press(P, u, v) if L == 0 and lines_ else 0) + flare(P, u, v)); S = B.S; fz = B.side; one = lambda p: B.side([p])[0]; F1 = lambda p: B.front([p])[0]; R1 = lambda p: B.back([p])[0]
     flared = plain.displaced(flare).S; swell = np.vstack([plain.side([(zc + r * math.cos(t), R + r * math.sin(t)) for t in np.linspace(.12, math.pi - .12, 15 if L == 0 else 8)]) for zc in (zF, zR) for r in ((Ra + .022, Ra + .050, Ra + .085, Ra + .13) if L == 0 else (Ra + .05, Ra + .12))]) if L < 2 else None
-    k = dict(gap=c.get("gap", .002), r=c.get("edge", .001), depth=.022, a=7, hmax=.18, ds=.045, crease=True, flange_mat="black_hole", calm=calm, extra=swell); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
+    k = dict(gap=c.get("gap", .002) * (1.7 if L and "gap" in c else 1), r=c.get("edge", .001), depth=.022, a=7, hmax=.18, ds=.045, crease=True, flange_mat="black_hole", calm=calm, extra=swell); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
     def arc(zc, r, a0, a1, n=30): t = np.linspace(a0, a1, n); return np.stack([zc + r * np.cos(t), R + r * np.sin(t)], 1)
     foot = lambda y, r=Ra: math.asin((y - R) / r); HL, (zd1, zb), (Af, Bf, Cf, Df), (Ar, Br, Cr, Dr), yef, yrb, xt = c["hood"], c["doors"], c["lamp"], c["tail"], c["bumper_f"], c["bumper_r"], c["gate"]
     zq = c.get("rear_door"); hood = lambda z: float(lerp(HL, z)); zh = HL[0][0]
@@ -499,6 +499,7 @@ def build_car(c):
     # what is too thin to be cut out of the shell: the outline of a sliding door, its rail, a moulding round the wheels
     on = lambda pts, d: (lambda q_: S(q_[:, 0], q_[:, 1]) + S.frame(q_[:, 0], q_[:, 1])[1] * d)(fz(A(pts)))
     for pts, r_, mt, d_out in c.get("seams", ()) if L < 2 else ():
+        r_ = r_ if L == 0 else r_ * 1.8      # from fourteen metres away a joint of eight millimetres breaks into dashes
         res["black"] += both(tube(on(np.vstack([run(p_, q_, 10)[:-1] for p_, q_ in zip(pts, pts[1:])] + [A([pts[-1]])]), d_out), r_, mt, n=5, a=20, smooth=False))
     if c.get("arch_lip") and L < 2:
         for zc in (zF, zR): res["black"] += both(tube(on(arc(zc, Ra + .014, foot(y0 + .04), math.pi - foot(y0 + .04), 40), .004), .020, "plastic_black", n=8, ry=.55, smooth=False))
@@ -508,7 +509,7 @@ def build_car(c):
         zc, fn, u0, sg = (zF, B.front, 0, 1) if end == "front" else (zR, B.back, 1, -1); pf = plain.front if end == "front" else plain.back; e_ = lambda y: plain.side([(zc + sg * (math.sqrt(max(Ra ** 2 - (y - R) ** 2, 0)) + .036), y)])[0]; c0_ = lambda y: A([u0, pf([(1e-6, y)])[0][1]])
         res["black"] += both(panel(flared.displaced(lambda P, u, v: np.full(P.shape[:-1], (.008, .018, .024)[L])), chain(run(c0_(y1_), e_(y1_), 30), run(e_(y1_), e_(y2_), 3), run(e_(y2_), c0_(y2_), 30), run(c0_(y2_), c0_(y1_), 3)), mt, center=True, gap=0, r=.004, depth=.016, a=8, hmax=.14, ds=.06))
     if c.get("split"):                                            # vans open at the back like a wardrobe
-        ys_ = np.linspace(yrb + .01, yB - .004, 8); res["black"] += tube(S(*B.back([(1e-6, y) for y in ys_]).T) * [0, 1, 1], .003, "black_hole", n=4) + tube(S(*B.back([(1e-6, y) for y in np.linspace(yB - .004, yt, 10)]).T) * [0, 1, 1], .003, "black_hole", n=4)
+        ys_ = np.linspace(yrb + .01, yB - .004, 8); res["black"] += tube(S(*B.back([(1e-6, y) for y in ys_]).T) * [0, 1, 1], .003 if L == 0 else .0065, "black_hole", n=4) + tube(S(*B.back([(1e-6, y) for y in np.linspace(yB - .004, yt, 10)]).T) * [0, 1, 1], .003 if L == 0 else .0065, "black_hole", n=4)
 
     # inside
     inn = dict(gap=0, rim=False, a=26, hmax=.45, ds=.14); inv_ = lambda ch, mat: [Chunk(q.P, -q.N, q.F, q.UV, mat) for q in ch]; gi, gb = (g.displaced(lambda P, u, v, d=d: np.full(P.shape[:-1], -d)) for d in (.028, .060)); bi = S.displaced(lambda P, u, v: np.full(P.shape[:-1], -.045))

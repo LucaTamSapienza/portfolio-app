@@ -16,9 +16,14 @@ class Room(P):
     """The hole in the wall is W by H, its foot in the middle at the origin, the street towards +Z."""
     def __init__(s, name): super().__init__(Bag(), name); s.lamps = []; s.glow = []; s.panes = []
     def sheet(s, o, u, v, w, h, c, cell=.3): u, v = unit(u), unit(v); s.b.panel(s.n, "prop", v3(*o), u, v, np.linspace(0, w, max(2, round(w / cell) + 1)), np.linspace(0, h, max(2, round(h / cell) + 1)), tint=(*hexc(c), .5), lm=False)
-    def shell(s, wall, low, floor, wide=2.2, dado=1.35):
-        x0, x1 = -wide, wide; tiles = lambda o, u, n: [s.sheet(o, u, Y, n, dado, low), s.sheet(v3(*o) + Y * dado, u, Y, n, H - dado, wall)]; tiles((x0, 0, -D), X, 2 * wide); tiles((x0, 0, -.24), -Z, D - .24); tiles((x1, 0, -D), Z, D - .24); s.sheet((x0, FL, -.24), X, -Z, 2 * wide, D - .24, floor); s.sheet((x0, H, -D), X, Z, 2 * wide, D - .24, "#d8d2c4"); s.sheet((-W / 2, 0, -.24), -X, Y, wide - W / 2, H, wall); s.sheet((wide, 0, -.24), -X, Y, wide - W / 2, H, wall)
+    def shell(s, wall, low, floor, wide=1.46, dado=1.35):
+        x0, x1 = -wide, wide; tiles = lambda o, u, n: [s.tiled(o, u, n, dado, low), s.sheet(v3(*o) + Y * dado, u, Y, n, H - dado, wall)]; tiles((x0, 0, -D), X, 2 * wide); tiles((x0, 0, -.24), -Z, D - .24); tiles((x1, 0, -D), Z, D - .24); s.sheet((x0, FL, -.24), X, -Z, 2 * wide, D - .24, floor); s.sheet((x0, H, -D), X, Z, 2 * wide, D - .24, "#d8d2c4"); s.sheet((-W / 2, 0, -.24), -X, Y, wide - W / 2, H, wall); s.sheet((wide, 0, -.24), -X, Y, wide - W / 2, H, wall)
         s.quad((-W / 2, FL - .002, 0), X, -Z, W, .25, tint=hexc(floor))
+    def tiled(s, o, u, w, h, c, a=.20):
+        """Tiles by hand: no two took the glaze in the same way, and the joints have gone dark."""
+        s.sheet(o, u, Y, w, h, np.array(hexc(c)) * .62, .5); n = np.cross(unit(u), Y); nx, ny = max(1, round(w / a)), max(1, round(h / a)); x, y = w / nx, h / ny
+        for i in range(nx):
+            for j in range(ny): s.quad(v3(*o) + n * .004 + unit(u) * (i * x + .006) + Y * (j * y + .006), u, Y, x - .012, y - .012, tint=np.clip(np.array(hexc(c)) * rng.normal(1, .045), 0, 1))
     def lamp(s, x, y, z, c="#ffe2b0", r=.085, cord=True):
         s.lamps.append(v3(x, y - .03, z)); a = len(s.b.items.get((s.n, "prop"), [])); s.lathe([(0, -.10), (r * .8, -.07), (r, 0), (r * .7, .07), (0, .10)], 10, c=(x, y, z), tint=hexc(c)); s.glow.append(a)
         if cord: s.tube([(x, y + .08, z), (x, H, z)], .006, 4, tint=hexc("#2a2724")); s.lathe([(r * 1.7, .02), (r * .9, .13), (.02, .16)], 10, c=(x, y, z), tint=hexc("#3f5a50"))
@@ -56,13 +61,13 @@ def forno():
     r.box((-.44, .60, -.46), (1.42, .03, .52), tint=hexc("#c9c2b2"), faces="udf"); r.box((-.44, 1.16, -.52), (1.38, .02, .34), tint=hexc("#a8c0b8"), faces="udf"); [r.box((x, .89, -.52), (.02, .55, .02), tint=hexc("#b9b5aa")) for x in (-1.10, .22)]      # the sill, and a shelf of glass
     basket(r, (-.86, .615, -.44), .46, .34, .13); [loaf(r, (-.86 + a, .70 + b, -.44 + c), .30, .17, .12, y, 3) for a, b, c, y in ((-.08, 0, .06, .3), (.10, .0, -.02, 1.2), (-.02, .08, -.02, -.5))]; slab(r, (-.10, .625, -.42), .52, .24, (.82, .62, .34)); slab(r, (-.13, .655, -.45), .46, .22, (.78, .55, .26)); [loaf(r, (.12 - k * .10, .615, -.62), .10, .09, .065, k, 0, flour=.4) for k in range(3)]
     [loaf(r, (-.92 + k * .13, 1.17, -.50 + rng.uniform(-.03, .03)), .11, .10, .07, rng.uniform(0, 3), 1, flour=.35) for k in range(4)]; [r.lathe([(0, 0), (.055, 0), (.06, .09), (.05, .10), (0, .11)], 9, c=(-.20 + k * .15, 1.17, -.52), tint=c) for k, c in enumerate([(.55, .30, .13), (.80, .62, .33)])]
-    z = -2.05; r.box((-.35, .52, z), (2.6, .98, .60), tint=hexc("#cdc4b0"), faces="udlrf"); r.box((-.35, .30, z + .305), (2.5, .42, .02), tint=hexc("#8a5f3a"), bevel=.008); r.box((-.35, 1.035, z), (2.7, .05, .70), tint=hexc("#d9d5c9"), faces="udlrf")      # counter
-    for x, l, red in ((-1.15, .62, 0), (-.45, .60, .85), (.22, .50, 0)): r.box((x, 1.07, z + .02), (l + .06, .02, .40), tint=hexc("#4a4a48")); slab(r, (x, 1.08, z + .02), l, .34, red=red)
-    r.box((.72, 1.17, z), (.26, .24, .30), tint=hexc("#d8d6cf"), bevel=.02); r.box((.72, 1.33, z + .02), (.22, .10, .03), tint=hexc("#2c332f"))      # scales
-    for x in (-1.78, -.62, .54, 1.7): r.box((x, 1.5, -3.08), (.05, 2.2, .40), tint=hexc(wood), faces="lrf")
+    z = -2.05; r.box((-.42, .52, z), (2.0, .98, .60), tint=hexc("#cdc4b0"), faces="udlrf"); r.box((-.42, .30, z + .305), (1.9, .42, .02), tint=hexc("#8a5f3a"), bevel=.008); r.box((-.42, 1.035, z), (2.06, .05, .70), tint=hexc("#d9d5c9"), faces="udlrf")      # counter
+    for x, l, red in ((-1.12, .50, 0), (-.56, .50, .85), (-.04, .44, 0)): r.box((x, 1.07, z + .02), (l + .06, .02, .40), tint=hexc("#4a4a48")); slab(r, (x, 1.08, z + .02), l, .34, red=red)
+    r.box((.38, 1.17, z), (.26, .24, .30), tint=hexc("#d8d6cf"), bevel=.02); r.box((.38, 1.33, z + .02), (.22, .10, .03), tint=hexc("#2c332f"))      # scales
+    for x in (-1.40, -.46, .48, 1.42): r.box((x, 1.5, -3.08), (.05, 2.2, .40), tint=hexc(wood), faces="lrf")
     for y in (1.12, 1.52, 1.92, 2.32):      # bread stands in groups, and by noon half of it has gone
-        r.box((-.04, y, -3.08), (3.5, .03, .40), tint=hexc(wood), faces="udf"); r.box((-.04, y + .06, -2.89), (3.5, .025, .015), tint=hexc(wood))
-        for b0 in (-1.72, -.56, .60):
+        r.box((0, y, -3.08), (2.84, .03, .40), tint=hexc(wood), faces="udf"); r.box((0, y + .06, -2.89), (2.84, .025, .015), tint=hexc(wood))
+        for b0 in (-1.36, -.42, .52):
             kind = rng.integers(5)
             if kind == 0 and y > 1.2: continue
             m = int(rng.integers(2, 6)); s = b0 + rng.uniform(.03, .20)
@@ -71,10 +76,14 @@ def forno():
                 elif kind == 2: loaf(r, (s + .13 + k * .25, y + .015, -3.05), .24, .24, .14, rng.uniform(0, 3), 2, flour=.5)
                 elif kind == 3: k < 3 and [loaf(r, (s + .20 + k * .33, y + .015 + j * .08, -3.04), .30, .13, .09, rng.normal(0, .06), 4) for j in range(2 if k < 2 else 1)]
                 else: [loaf(r, (s + .06 + k * .13, y + .015 + j * .06, -3.0 - .06 * j), .11, .11, .07, rng.uniform(0, 3), 1, flour=.4, n=(7, 6)) for j in range(1 + (k % 2))]
-                if s + .3 + k * .25 > b0 + 1.0: break
-    r.box((1.55, .55, -1.2), (.50, 1.05, .9), tint=hexc("#a9aaa4"), bevel=.02); r.box((1.29, .55, -1.2), (.02, .9, .8), tint=hexc("#1f2a2c")); r.lamp(-.75, 2.18, -1.85); r.lamp(.45, 2.18, -1.85); r.lamps.append(v3(-.4, 2.4, -.75)); return r
+                if s + .3 + k * .25 > b0 + .84: break
+    r.box((1.20, .55, -1.2), (.50, 1.05, .9), tint=hexc("#a9aaa4"), bevel=.02); r.box((.94, .55, -1.2), (.02, .9, .8), tint=hexc("#1f2a2c")); board(r, 1.45, 1.62, -2.15, .95, .70, 9); r.sheet((1.45, 1.55, -1.45), Z, Y, .62, .8, "#7d6a4c"); r.lamp(-.75, 2.18, -1.85); r.lamp(.45, 2.18, -1.85); r.lamps.append(v3(-.4, 2.4, -.75)); return r
+def board(r, x, y, z, w, h, lines):
+    """Prices in chalk on a slate, on the wall to the right: from the saddle they are only lines, and they only have to be."""
+    r.box((x, y + h / 2, z), (.03, h + .07, w + .07), tint=hexc("#6b4a2e"), faces="udlf"); r.box((x - .018, y + h / 2, z), (.004, h, w), tint=hexc("#262b28"), faces="l")
+    for k in range(lines): q = y + h - .07 - k * (h - .1) / lines; l = rng.uniform(.30, .62) * w; r.box((x - .022, q, z - w / 2 + .06 + l / 2), (.002, .022, l), tint=hexc("#cfcbbd"), faces="l"); r.box((x - .022, q, z + w / 2 - .09), (.002, .022, .09), tint=hexc("#e2c98a"), faces="l")
 def bar():
-    r = Room("bar"); r.shell("#b98f5e", "#5a3f2c", "#6d5c4c"); al = "#8d7a55"; dx = -.36
+    r = Room("bar"); r.shell("#a98458", "#5a3f2c", "#6d5c4c"); al = "#8d7a55"; dx = -.36
     r.box((.41, .27, -.17), (1.48, .48, .08), tint=hexc("#5b3a2a"), faces="udf"); frame(r, dx, W / 2, .50, 2.62, al, t=.05); frame(r, -W / 2, dx, FL, 2.62, al, t=.05); r.pane(dx + .05, W / 2 - .05, .55, 2.57, -.17); leafdoor(r, -W / 2 + .05, -1, .72, 2.5, 80, al); r.box((.41, 1.05, -.30), (1.4, .035, .28), tint=hexc("#7c5636"))
     [r.lathe([(0, 0), (.03, 0), (.035, .06), (.036, .075), (0, .075)], 8, c=(x, 1.07, -.28), tint=hexc("#e6e1d4")) for x in (.05, .16)]; r.box((.75, 1.075, -.29), (.30, .012, .21), tint=hexc("#cfc8b4"))      # yesterday's paper
     x, z0, z1 = .95, -2.9, -.85; r.box((x, .55, (z0 + z1) / 2), (.62, 1.04, z1 - z0), tint=hexc("#6e4a33"), faces="udlrf"); r.box((x - .02, 1.09, (z0 + z1) / 2), (.74, .05, z1 - z0 + .08), tint=hexc("#c9c4b8"), faces="udlrf"); r.box((x - .33, .18, (z0 + z1) / 2), (.05, .03, z1 - z0), tint=hexc("#a8976a"))
@@ -82,23 +91,29 @@ def bar():
     r.box((x, 1.24, -1.0), (.44, .30, .22), tint=hexc("#cfd3cf"), faces="udlrf"); [loaf(r, (x - .1 + .11 * k, 1.12, -.93), .12, .07, .05, .3 * k, 0, (.70, .42, .16), (7, 5), .1) for k in range(3)]
     r.sheet((1.0 - .2, 1.35, -3.22), X, Y, 1.2, 1.35, "#54636a"); glassy = ["#2f5a3c", "#6d3a1c", "#b98a3a", "#7f8f92", "#5a1f22", "#c9c3a8", "#24403a"]
     for y in (1.38, 1.76, 2.14):
-        r.box((.55, y, -3.10), (2.9, .025, .24), tint=hexc("#7c5636"), faces="udf"); q = -.85
-        while q < 1.9:
+        r.box((.34, y, -3.10), (2.2, .025, .24), tint=hexc("#7c5636"), faces="udf"); q = -.70
+        while q < 1.34:
             c, k = glassy[rng.integers(7)], int(rng.integers(1, 5)); hh = rng.uniform(.19, .25)
             for j in range(k): r.lathe([(0, 0), (.034, 0), (.034, hh * .62), (.013, hh * .8), (.013, hh), (0, hh)], 7, c=(q, y + .013, -3.08 + rng.normal(0, .012)), tint=np.array(hexc(c)) * rng.uniform(.85, 1.1)); r.box((q, y + .013 + hh * .32, -3.044), (.045, hh * .26, .004), tint=hexc("#d9cfb4") if k % 2 else hexc("#a33a2e"), faces="f"); q += .078
             q += rng.uniform(.04, .28)
-    r.box((-1.55, .95, -2.7), (.70, 1.85, .60), tint=hexc("#b9b8b2"), bevel=.02); r.box((-1.19, 1.0, -2.7), (.02, 1.45, .48), tint=hexc("#27343a")); [r.box((-1.175, .5 + k * .33, -2.7 + j * .11), (.01, .20, .07), tint=hexc(glassy[(k * 3 + j) % 7])) for k in range(4) for j in (-1, 0, 1)]
+    for y in (1.62, 2.0):      # and the good ones along the counter, where the street can see them
+        r.box((1.34, y, -1.95), (.22, .025, 1.7), tint=hexc("#7c5636"), faces="udlb"); q = -2.72
+        while q < -1.2:
+            c, k = glassy[rng.integers(7)], int(rng.integers(1, 4)); hh = rng.uniform(.19, .26)
+            for j in range(k): r.lathe([(0, 0), (.034, 0), (.034, hh * .62), (.013, hh * .8), (.013, hh), (0, hh)], 7, c=(1.33 + rng.normal(0, .012), y + .013, q), tint=np.array(hexc(c)) * rng.uniform(.85, 1.1)); r.box((1.294, y + .013 + hh * .32, q), (.004, hh * .26, .045), tint=hexc("#d9cfb4") if k % 2 else hexc("#a33a2e"), faces="l"); q += .078
+            q += rng.uniform(.05, .26)
+    r.box((-1.10, .95, -2.7), (.70, 1.85, .60), tint=hexc("#b9b8b2"), bevel=.02); r.box((-.74, 1.0, -2.7), (.02, 1.45, .48), tint=hexc("#27343a")); [r.box((-.725, .5 + k * .33, -2.7 + j * .11), (.01, .20, .07), tint=hexc(glassy[(k * 3 + j) % 7])) for k in range(4) for j in (-1, 0, 1)]
     for zz in (-1.15, -1.75, -2.35): r.lathe([(.16, .72), (.165, .75), (0, .76)], 12, c=(.35, 0, zz), tint=hexc("#7a2f26")); r.tube([(.35, FL, zz), (.35, .74, zz)], .02, 6, tint=hexc("#8f8f8a")); r.lathe([(.17, .0), (.15, .02), (.02, .04)], 12, c=(.35, FL, zz), tint=hexc("#8f8f8a"))
-    r.box((-2.17, 1.75, -1.5), (.02, .62, .46), tint=hexc("#d8cfb8")); r.box((-2.155, 1.78, -1.5), (.01, .42, .36), tint=hexc("#4d6a78")); [r.lamp(.55, 2.12, zz, "#ffd79a", .075) for zz in (-1.2, -2.3)]; r.lamps.append(v3(-1.0, 2.3, -1.6)); return r
+    r.box((-1.445, 1.75, -1.5), (.02, .62, .46), tint=hexc("#d8cfb8")); r.box((-1.43, 1.78, -1.5), (.01, .42, .36), tint=hexc("#4d6a78")); [r.lamp(.55, 2.12, zz, "#ffd79a", .075) for zz in (-1.2, -2.3)]; r.lamps.append(v3(-1.0, 2.3, -1.6)); return r
 def bici():
-    r = Room("bici"); r.shell("#b9b7ac", "#8f9a95", "#5f5a53"); st = "#59635f"; frame(r, -W / 2, W / 2, 2.12, 2.62, st, t=.045); r.pane(-W / 2 + .05, W / 2 - .05, 2.17, 2.57, -.17); [r.box((x * (W / 2 - .025), 1.1, -.17), (.05, 2.1, .06), tint=hexc(st)) for x in (-1, 1)]      # wide open: a workshop is
-    r.box((.9, .45, -2.85), (2.4, .86, .62), tint=hexc("#5a4632"), faces="udlrf"); r.box((.9, .90, -2.85), (2.5, .05, .70), tint=hexc("#7a5f42")); r.sheet((-.3, 1.15, -3.27), X, Y, 2.4, 1.15, "#a98a5a", .4)
-    for k in range(26): x, y = -.15 + (k % 9) * .25 + rng.normal(0, .02), 1.35 + (k // 9) * .32; l = rng.uniform(.12, .24); r.box((x, y + .05, -3.24), (.022, l, .02), tint=hexc(["#a9aaa6", "#8f3a2c", "#3d5a78", "#a9aaa6"][k % 4])); k % 3 == 0 and r.box((x, y + .05 + l / 2, -3.24), (.06, .035, .02), tint=hexc("#9a9b97"))
-    for k in range(9): r.box((-.1 + k * .24 + rng.uniform(-.03, .03), .925 + .05, -2.80 + rng.uniform(-.15, .15)), (rng.uniform(.06, .2), .10, .12), tint=hexc(["#8a3b2f", "#c2a24a", "#3b4f5c", "#7f7a6e", "#2c2b29"][k % 5]), faces="udlrf")
+    r = Room("bici"); r.shell("#a5a294", "#6f7f7a", "#5f5a53", 1.62, 1.2); st = "#59635f"; frame(r, -W / 2, W / 2, 2.12, 2.62, st, t=.045); r.pane(-W / 2 + .05, W / 2 - .05, 2.17, 2.57, -.17); [r.box((x * (W / 2 - .025), 1.1, -.17), (.05, 2.1, .06), tint=hexc(st)) for x in (-1, 1)]      # wide open: a workshop is
+    r.box((.42, .45, -2.85), (2.2, .86, .62), tint=hexc("#5a4632"), faces="udlrf"); r.box((.42, .90, -2.85), (2.3, .05, .70), tint=hexc("#7a5f42")); r.sheet((-.6, 1.15, -3.27), X, Y, 2.1, 1.15, "#a98a5a", .4)
+    for k in range(26): x, y = -.46 + (k % 9) * .225 + rng.normal(0, .02), 1.35 + (k // 9) * .32; l = rng.uniform(.12, .24); r.box((x, y + .05, -3.24), (.022, l, .02), tint=hexc(["#a9aaa6", "#8f3a2c", "#3d5a78", "#a9aaa6"][k % 4])); k % 3 == 0 and r.box((x, y + .05 + l / 2, -3.24), (.06, .035, .02), tint=hexc("#9a9b97"))
+    for k in range(9): r.box((-.55 + k * .24 + rng.uniform(-.03, .03), .925 + .05, -2.80 + rng.uniform(-.15, .15)), (rng.uniform(.06, .2), .10, .12), tint=hexc(["#8a3b2f", "#c2a24a", "#3b4f5c", "#7f7a6e", "#2c2b29"][k % 5]), faces="udlrf")
     ring = lambda c, R, t, n=22, ax=(X, Y): [v3(*c) + v3(*ax[0]) * np.cos(a) * t + v3(*ax[1]) * np.sin(a) * t for a in np.linspace(0, 2 * np.pi, n + 1)]
-    for k in range(7): z = -.75 - k * .24; R = .335 if k % 3 else .30; r.tube(ring((-2.10 + .02 * (k % 2), 2.15 + .05 * (k % 2), z), 0, R, 20, (Z, Y)), .019, 5, tint=hexc("#1d1c1b"))      # tyres on a rail
-    for k in range(4): z = -.8 - k * .5; c = (2.12, 1.95, z); r.tube(ring(c, 0, .31, 20, (Z, Y)), .012, 5, tint=hexc("#a9a9a4")); [r.tube([v3(*c), v3(*c) + (Z * np.cos(a) + Y * np.sin(a)) * .3], .003, 3, tint=hexc("#8f8f8c")) for a in np.linspace(0, 2 * np.pi, 13)[:-1]]
-    for kind, c, yaw, lift, tint in ((0, (-1.35, 0, -2.3), .35, FL, "#8a2f28"), (1, (1.45, 0, -1.55), -.22, FL, "#2f5a6b"), (0, (.2, 0, -2.0), 1.3, 1.25, "#b0a03a"), (0, (-.6, 0, -1.3), 1.72, 1.45, "#3f6b4e")):
+    for k in range(7): z = -.75 - k * .24; R = .335 if k % 3 else .30; r.tube(ring((-1.50 + .02 * (k % 2), 2.15 + .05 * (k % 2), z), 0, R, 20, (Z, Y)), .019, 5, tint=hexc("#1d1c1b"))      # tyres on a rail
+    for k in range(4): z = -.8 - k * .5; c = (1.54, 1.95, z); r.tube(ring(c, 0, .31, 20, (Z, Y)), .012, 5, tint=hexc("#a9a9a4")); [r.tube([v3(*c), v3(*c) + (Z * np.cos(a) + Y * np.sin(a)) * .3], .003, 3, tint=hexc("#8f8f8c")) for a in np.linspace(0, 2 * np.pi, 13)[:-1]]
+    for kind, c, yaw, lift, tint in ((0, (-1.0, 0, -2.3), .35, FL, "#8a2f28"), (1, (1.12, 0, -1.55), -.12, FL, "#2f5a6b"), (0, (.2, 0, -2.0), 1.3, 1.25, "#b0a03a"), (0, (-.6, 0, -1.3), 1.72, 1.45, "#3f6b4e")):
         q = P(Bag(), "b"); bike(kind)(q); cs, sn = np.cos(yaw), np.sin(yaw); R = np.array([[cs, 0, sn], [0, 1, 0], [-sn, 0, cs]])
         for it in q.b.items[("b", "prop")]: own = it[5][:, 2:3]; r.b.add(r.n, "prop", it[0] @ R.T + v3(c[0], lift, c[2]), it[1] @ R.T, it[2], (0, 0), np.column_stack([it[4][:, :3] * (1 - own) + it[4][:, :3] * np.array(hexc(tint)) * own, np.full(len(it[0]), .5)]))
     for x, z in ((.2, -2.0), (-.6, -1.3)): r.tube([(x, 1.7, z), (x, H, z)], .008, 4, tint=hexc("#3a3835"))
