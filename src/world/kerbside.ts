@@ -37,7 +37,7 @@ const KINDS: Record<string, Kind> = {
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
 /** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
-export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { film, beads } = patina(); l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; l.weave = film; l.normal = beads; l.bump = 0; l.gloss = 1.6; l.peak = 1.6; (m as { specularIntensity: number }).specularIntensity = 0.1; }
+export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { film, beads } = patina(); l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; l.weave = film; l.normal = beads; l.bump = 0; l.gloss = 3; l.peak = 2.6; (m as { specularIntensity: number }).specularIntensity = 0.1; }
 /** How faded, how dirty, a number of its own, where its wheels are. Two cars in five have a roof that has seen too much sun. */
 export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.62 + 0.6 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
@@ -126,7 +126,7 @@ class Fleet {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
     if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) undercoat(l, x, metal, rough); else if (p.src.name === "atlas") l.specular = 0.5; /* from across the road the glass is painted on this one: with all its shine a low sun makes it as white as the door */
       // seats, a wheel and a shelf behind it: glass shows what is inside where one looks straight through, the street where one does not. Drops stand on it when it rains
-      if (p.src === PANE) { l.map = panes(); l.set = 0; l.normal = streaks(); l.setN = 1; l.specular = 0.9; Object.defineProperty(l, "bump", { get: () => 0.95 * weather.wet.value }); } else if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = /side/.test(p.src.name) ? 0.56 : 0.66; l.specular = 0.9; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
+      if (p.src === PANE) { l.map = panes(); l.set = 0; l.normal = streaks(); l.setN = 1; l.specular = 2.2; Object.defineProperty(l, "bump", { get: () => 0.95 * weather.wet.value }); } else if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = /side/.test(p.src.name) ? 0.56 : 0.66; l.specular = 2.2; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
   }
   private part({ geo, src }: Piece, s: Spot) { const m = new Mesh(geo, this.look({ geo, src }, s.paint)); m.name = `parked_${src.name}`; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !(m.material as Material).transparent; return m; }
   private park(m: Mesh, s: Spot) { m.matrix.copy(s.m); m.matrixWorldNeedsUpdate = true; if ((m.material as Material).name === "paint") { m.userData.tint = s.tint; m.userData.wear = s.wear; } m.userData.soft = s.soft; return m; }
