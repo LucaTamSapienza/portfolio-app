@@ -1,12 +1,12 @@
 // Everything that sleeps along the kerb: cars, vans, three-wheelers, scooters on their stands. One model for each kind,
 // painted many times, close ones in full detail. They reflect the street because they borrow the cube of whoever rides by.
-import { BufferGeometry, Color, Euler, Group, Matrix4, Mesh, Quaternion, Vector3, type Material, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, Euler, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Material, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { RESTING } from "../actors/bodies.ts";
 import { softAt, type SoftLight } from "../actors/lit.ts";
 import type { Assets } from "../core/assets.ts";
-import { arrange, matter, type Soft } from "../core/matter.ts";
+import { arrange, matter, type Look, type Soft } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
@@ -15,22 +15,56 @@ import type { Foot } from "./stains.ts";
 
 /** Colour over the neutral paint of the model, then how metallic and how rough compared with it. */
 type Paint = [number, number, number, number?, number?];
-interface Kind { files: [string, string]; /** Half width, half length, distance between the axles. */ size: [number, number, number]; close: number; far: number; paints: Record<string, Paint[]> }
-const PANDA: Record<string, Paint[]> = { white: [[0.8, 0.8, 0.76]], red: [[0.4, 0.03, 0.026]], green: [[0.05, 0.155, 0.095]], blue: [[0.05, 0.1, 0.23]], any: [[0.58, 0.5, 0.35], [0.8, 0.8, 0.76]], sale: [[0.306, 0.525, 0.7]] };
+interface Kind { files: [string, string]; /** A spot of the atlas that is smooth and pale: whoever wants to be glass or a lamp from afar borrows it. */ blank?: [number, number]; /** The same on the model for close up. */ pale?: [number, number]; /** Pale without being smooth, when the smooth spot has a colour. */ flat?: [number, number]; /** Where the atlas of the far model keeps the headlamps: baked shut they come out white as paper, and an unlit lamp is grey glass, darker at the top. */ lamps?: [number, number, number, number]; /** Half width, half length, distance between the axles. */ size: [number, number, number]; close: number; far: number; paints: Record<string, Paint[]> }
+const PANDA: Record<string, Paint[]> = { white: [[0.8, 0.8, 0.76]], red: [[0.4, 0.03, 0.026]], green: [[0.05, 0.155, 0.095]], blue: [[0.05, 0.1, 0.23]], wine: [[0.115, 0.018, 0.024]], sand: [[0.5, 0.43, 0.3]], any: [[0.58, 0.5, 0.35], [0.8, 0.8, 0.76]], sale: [[0.306, 0.525, 0.7]] };
 const KINDS: Record<string, Kind> = {
-  panda: { files: ["panda", "panda_lod1"], size: [0.76, 1.7, 2.16], close: 14, far: 260, paints: PANDA },
-  city: { files: ["car_city", "car_city_lod1"], size: [0.8, 1.82, 2.3], close: 14, far: 260, paints: { white: [[0.72, 0.69, 0.6]], red: [[0.42, 0.031, 0.026]], blue: [[0.11, 0.26, 0.3]], any: [[0.027, 0.027, 0.031], [0.72, 0.69, 0.6]] } },
-  hatch: { files: ["car_hatch", "car_hatch_lod1"], size: [0.86, 2.0, 2.5], close: 14, far: 260, paints: { grey: [[0.5, 0.51, 0.525], [0.106, 0.112, 0.125]], blue: [[0.037, 0.075, 0.2, 0.8]], white: [[0.8, 0.8, 0.78, 0, 1.1]], any: [[0.3, 0.31, 0.32], [0.03, 0.031, 0.035]] } },
-  van: { files: ["van", "van_lod1"], size: [1.0, 2.6, 3.1], close: 14, far: 300, paints: { white: [[0.82, 0.82, 0.8]], any: [[0.34, 0.35, 0.36]] } },
-  ape: { files: ["ape", "ape_lod1"], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.75, 0.74, 0.68]] } },
+  panda: { files: ["panda", "panda_lod1"], blank: [0.9341, 0.729], pale: [0.1624, 0.6921], lamps: [0.834, 0.207, 0.93, 0.242], size: [0.76, 1.7, 2.16], close: 15, far: 260, paints: PANDA },
+  city: { files: ["car_city", "car_city_lod1"], blank: [0.2769, 0.9019], pale: [0.7712, 0.8474], size: [0.8, 1.82, 2.3], close: 15, far: 260, paints: { white: [[0.72, 0.69, 0.6]], red: [[0.42, 0.031, 0.026]], blue: [[0.11, 0.26, 0.3]], wine: [[0.13, 0.02, 0.026]], any: [[0.027, 0.027, 0.031], [0.72, 0.69, 0.6]] } },
+  hatch: { files: ["car_hatch", "car_hatch_lod1"], blank: [0.7456, 0.145], flat: [0.5034, 0.1558], pale: [0.0623, 0.115], size: [0.86, 2.0, 2.5], close: 15, far: 260, paints: { grey: [[0.5, 0.51, 0.525], [0.106, 0.112, 0.125]], blue: [[0.037, 0.075, 0.2, 0.8]], white: [[0.8, 0.8, 0.78, 0, 1.1]], any: [[0.3, 0.31, 0.32], [0.03, 0.031, 0.035]] } },
+  van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 15, far: 300, paints: { white: [[0.82, 0.82, 0.8]], any: [[0.34, 0.35, 0.36]] } },
+  ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.75, 0.74, 0.68]] } },
+  // forty years old and still under a sheet every night
+  cover: { files: ["car_hatch_lod1", "car_hatch_lod1"], size: [0.9, 2.04, 2.5], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
   // this one leaves the factory painted: these are changes to its grey
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
+/** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
+export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; (m as { specularIntensity: number }).specularIntensity = 0.1; }
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
-const SLIM = [[11, 0.35], [28, 0.1]] as const;
+const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[22, 0.5], [42, 0.24], [75, 0.1]] as const, /** Metres beyond which paint and the rest are one thing. */ FOLD = 20;
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 interface Piece { geo: BufferGeometry; src: Material }
+/** The model that is also ridden keeps its leg up: parked, it needs another one, down to where the lean puts the ground. */
+function leg(o: Object3D) {
+  const at = [[0.113, 0.21, -0.02], [0.127, 0.17, 0.004], [0.139, 0.075, 0.04], [0.158, 0.03, 0.056], [0.162, 0.0205, 0.082]], P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = []; let atlas: Material | null = null; o.traverse((c) => { const m = (c as Mesh).material as Material; if (m?.name === "atlas") atlas ??= m; }); if (!atlas) return;
+  at.forEach(([x, y, z], j) => { const r = j > 2 ? 0.0125 : 0.0085; for (let i = 0; i < 6; i++) { const a = i * 1.0472, c = Math.cos(a), s = Math.sin(a); P.push(x + c * r, y + s * r * 0.35, z + s * r); N.push(c, 0.35 * s, s); U.push(0.0747, 0.1372); if (j) { const q = j * 6 + i, w = j * 6 + ((i + 1) % 6); I.push(q - 6, w - 6, q, w - 6, w, q); } } });
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(U), 2)); g.setIndex(I); o.add(new Mesh(g, atlas));
+}
+/** From across the road windows are dark mirrors and lamps are red plastic: painted on the body, they stop being two more things to draw. */
+function borrow(p: Piece[], [u, v]: [number, number], lamps?: [number, number, number, number]): Piece[] {
+  const atlas = p.find((q) => q.src.name === "atlas"), rest = p.filter((q) => /^(glass_|light_tail)/.test(q.src.name)); if (!atlas || !rest.length) return p;
+  const geo = mergeGeometries([atlas.geo, ...rest.map(({ geo, src }) => { const g = geo.clone(), c = src.name === "light_tail" ? [150, 5, 5] : [3, 4, 4], C = g.attributes.color, U = g.attributes.uv, W = g.attributes.uv1; for (let i = 0; i < C.count; i++) { C.setXYZW(i, c[0] / 255, c[1] / 255, c[2] / 255, 1); U.setXY(i, u, v); W.setXY(i, u, v); } return g; })])!;
+  if (lamps) { const [a, b, c, d] = lamps, C = geo.attributes.color, U = geo.attributes.uv, P = geo.attributes.position; for (let i = 0; i < C.count; i++) { const x = U.getX(i), y = U.getY(i), k = (y - b) / (d - b); if (x > a && x < c && k > 0 && k < 1 && P.getZ(i) > 1.5) C.setXYZW(i, 0.09 + 0.2 * k, 0.1 + 0.2 * k, 0.11 + 0.2 * k, 1); } }
+  geo.userData.arranged = true; geo.computeBoundingSphere(); return [{ geo, src: atlas.src }, ...p.filter((q) => q !== atlas && !rest.includes(q))];
+}
+/** Close up glass is glass again, but red, orange and dark ones are a single pane with its colours painted on. */
+const PANE = new MeshStandardMaterial({ name: "glass_mixed", transparent: true, opacity: 0.64, roughness: 0.04 }), PANES: Record<string, [number, number, number]> = { glass_red: [107, 2, 2], glass_orange: [178, 51, 3], glass_side: [3, 4, 4], glass_smoke: [3, 4, 4] };
+function glaze(p: Piece[], pale?: [number, number]): Piece[] {
+  const panes = p.filter((q) => PANES[q.src.name]), head = pale && p.find((q) => q.src.name === "light_head"), atlas = p.find((q) => q.src.name === "atlas"), out = p.filter((q) => !panes.includes(q) && !(head && (q === head || q === atlas))), mix = (list: BufferGeometry[]) => { const g = mergeGeometries(list)!; g.userData.arranged = true; g.computeBoundingSphere(); return g; }, dye = (g: BufferGeometry, [r, v, b]: [number, number, number], uv?: [number, number]) => { const c = g.clone(), C = c.attributes.color; for (let i = 0; i < C.count; i++) { C.setXYZW(i, r / 255, v / 255, b / 255, 1); if (uv) { c.attributes.uv.setXY(i, uv[0], uv[1]); c.attributes.uv1.setXY(i, uv[0], uv[1]); } } return c; };
+  if (head && atlas) out.unshift({ geo: mix([atlas.geo, dye(head.geo, [255, 255, 250], pale)]), src: atlas.src }); if (panes.length) out.push({ geo: mix(panes.map((q) => dye(q.geo, PANES[q.src.name]))), src: PANE }); return out;
+}
+/** A sheet over a car. Cloth falls straight from the widest thing above it: at every height, the outline of all there is from there up. */
+function drape(p: Piece[]): Piece[] {
+  const N = 56, R = 15, pts: number[] = []; let top = 0; for (const { geo } of p) { const a = geo.attributes.position; for (let i = 0; i < a.count; i += 2) { pts.push(a.getX(i), a.getY(i), a.getZ(i)); top = Math.max(top, a.getY(i)); } }
+  const D = Array.from({ length: N }, (_, i) => [Math.cos((i / N) * 6.2832), Math.sin((i / N) * 6.2832)]), pos: number[] = [], col: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= R; j++) {
+    const t = j / R, h = top * (1 - (1 - t) ** 1.5) * 0.985 + 0.015, y = Math.min(top, h) + 0.012, wide = D.map(() => 0); for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] >= h - 0.02) for (let k = 0; k < N; k++) wide[k] = Math.max(wide[k], pts[i] * D[k][0] + pts[i + 2] * D[k][1]);
+    for (let k = 0; k < N; k++) { let r = 9; for (let q = -N / 4 + 1; q < N / 4; q++) r = Math.min(r, wide[(k + q + N) % N] / Math.cos((q / N) * 6.2832)); const loose = 1 - t, fold = 0.017 * loose * (Math.sin(k * 1.35 + 1.4 * Math.sin(k * 0.6)) + 0.6 * Math.sin(k * 1.24 + t * 3)), hem = t < 0.04 ? -0.05 : 0; r = Math.max(0.04, r + 0.015 + fold + hem); pos.push(D[k][0] * r, y - 0.03 * loose * (0.5 + 0.5 * Math.sin(k * 0.7)) * (t < 0.1 ? 1 : 0), D[k][1] * r); const dirt = 0.62 + 0.38 * Math.min(1, t * 2.4), s = 0.96 + 0.06 * Math.sin(k * 3.1 + j); col.push(0.47 * dirt * s, 0.475 * dirt * s, 0.45 * dirt * s); }
+  }
+  for (let j = 0; j < R; j++) for (let k = 0; k < N; k++) { const a = j * N + k, b = j * N + ((k + 1) % N); idx.push(a, a + N, b, b, a + N, b + N); } const c = (R + 1) * N; pos.push(0, top + 0.02, -0.2); col.push(0.47, 0.475, 0.45); for (let k = 0; k < N; k++) idx.push(R * N + k, c, R * N + ((k + 1) % N));
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return [{ geo: arrange(g), src: new MeshStandardMaterial({ name: "sheet", roughness: 0.72 }) }];
+}
 /** One mesh per material, wheels and doors where the model has them. */
 function flatten(gltf: GLTF, change?: (o: Object3D) => void): Piece[] {
   const root = gltf.scene.clone(true), by = new Map<Material, BufferGeometry[]>(); change?.(root); root.updateMatrixWorld(true);
@@ -38,10 +72,10 @@ function flatten(gltf: GLTF, change?: (o: Object3D) => void): Piece[] {
   return [...by].map(([src, list]) => { const geo = list.length > 1 ? mergeGeometries(list)! : list[0]; geo.userData.arranged = true; geo.computeBoundingSphere(); return { geo, src }; });
 }
 
-interface Spot { m: Matrix4; paint: Paint; tint: Color; soft?: Soft; x: number; z: number }
+interface Spot { m: Matrix4; paint: Paint; tint: Color; soft?: Soft; x: number; z: number; /** Seen up to here, when it is less than the others. */ far?: number }
 class Fleet {
   readonly root = new Group(); private made = new Map<string, MeshStandardNodeMaterial>(); private rough: Mesh[][]; private fine: { at: number; parts: Mesh[]; pieces: Piece[] }[] = []; private was = ""; /** Close when their detail arrived: they keep the simple version until nobody looks, or somebody would see them change. */ private late = new Set<number>(); private x = 1e9; private z = 1e9;
-  constructor(readonly kind: Kind, rough: Piece[], readonly spots: Spot[]) {
+  constructor(readonly kind: Kind, rough: Piece[], readonly spots: Spot[], private at: readonly (readonly [number, number])[]) {
     this.rough = spots.map((s) => rough.map((p) => this.park(this.part(p, s), s)));
     this.root.add(...this.rough.flat()); this.full = rough.map((p) => p.geo);
   }
@@ -51,23 +85,34 @@ class Fleet {
     this.root.add(...this.fine.flatMap((f) => f.parts)); if (pack.riding) this.spots.forEach((s, i) => { if (Math.hypot(s.x - this.x, s.z - this.z) < this.kind.close + 1) this.late.add(i); }); this.was = "";
   }
   /** On phones: from across the road, a third of the triangles; from further away, a tenth. */
-  thin(slim: BufferGeometry[][]) { this.slim = slim; this.weigh(); }
-  dispose() { for (const g of [...this.full, ...(this.slim ?? []).flat()]) g.dispose(); }
-  private slim: BufferGeometry[][] | null = null; full: BufferGeometry[] = []; private thinned = new Map<number, number>();
-  private weigh() { if (!this.slim) return; this.spots.forEach((s, i) => { const d = Math.hypot(s.x - this.x, s.z - this.z), far = SLIM.filter(([at]) => d > at).length; if (far === (this.thinned.get(i) ?? 0)) return; this.thinned.set(i, far); this.rough[i].forEach((m, k) => { m.geometry = (far ? this.slim![far - 1] : this.full)[k]; }); }); }
+  thin(slim: BufferGeometry[][]) { const old = [...this.folded.values()]; this.slim = slim; this.folded.clear(); this.thinned.clear(); this.weigh(); for (const g of old) g?.dispose(); }
+  dispose() { for (const g of [...this.full, ...(this.slim ?? []).flat(), ...this.folded.values()]) g?.dispose(); }
+  private slim: BufferGeometry[][] | null = null; full: BufferGeometry[] = []; private thinned = new Map<number, number>(); private folded = new Map<string, BufferGeometry | null>();
+  /** From far away nobody sees the lacquer: with its colour written on the points, the bodywork is drawn together with the rest of the car. */
+  private fold(i: number, step: number): BufferGeometry | null {
+    const key = `${i}|${step}`; let g = this.folded.get(key); if (g !== undefined) return g; g = null; const k = this.kind, spot = k.flat ?? k.blank, names = this.rough[i].map((m) => (m.material as Material).name), a = names.indexOf("atlas"), p = names.indexOf("paint");
+    if (spot && a >= 0 && p >= 0) { const from = this.slim?.[step] ?? this.full, body = from[p].clone(), C = body.attributes.color, U = body.attributes.uv, W = body.attributes.uv1, t = this.spots[i].tint, c = (v: number, j: number) => Math.min(1, v * j * 1.2); for (let j = 0; j < C.count; j++) { C.setXYZW(j, c(t.r, C.getX(j)), c(t.g, C.getY(j)), c(t.b, C.getZ(j)), 1); U.setXY(j, spot[0], spot[1]); W.setXY(j, spot[0], spot[1]); } g = mergeGeometries([from[a], body])!; g.userData.arranged = true; g.computeBoundingSphere(); body.dispose(); }
+    this.folded.set(key, g); return g;
+  }
+  private weigh() {
+    this.spots.forEach((s, i) => {
+      const d = Math.hypot(s.x - this.x, s.z - this.z), far = this.at.filter(([at]) => d > at).length; if (far === this.thinned.get(i)) return; this.thinned.set(i, far); const one = far && this.at[far - 1][0] > FOLD ? this.fold(i, far - 1) : null;
+      this.rough[i].forEach((m, k) => { const n = (m.material as Material).name; m.geometry = one && n === "atlas" ? one : ((far && this.slim?.[far - 1]) || this.full)[k]; m.visible = !(one && n === "paint"); });
+    });
+  }
   private look(p: Piece, [, , , metal = 1, rough = 1]: Paint) {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
-    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough; }
+    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) undercoat(l, x, metal, rough);
       // from the street the window of a car is a dark mirror: seats are barely a guess behind it
-      if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
+      if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } if (p.src === PANE) l.specular = 2; }))); return m;
   }
   private part({ geo, src }: Piece, s: Spot) { const m = new Mesh(geo, this.look({ geo, src }, s.paint)); m.name = `parked_${src.name}`; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !(m.material as Material).transparent; return m; }
   private park(m: Mesh, s: Spot) { m.matrix.copy(s.m); m.matrixWorldNeedsUpdate = true; if ((m.material as Material).name === "paint") m.userData.tint = s.tint; m.userData.soft = s.soft; return m; }
   /** Close ones get their detail back. Shadows, puddles and paint always see the simple one. */
-  update(x: number, z: number) {
+  update(x: number, z: number, chosen?: Set<Spot>) {
     this.x = x; this.z = z; this.weigh(); for (const i of this.late) if (Math.hypot(this.spots[i].x - x, this.spots[i].z - z) > this.kind.close + 2) this.late.delete(i);
-    const d = this.spots.map((s, i) => [Math.hypot(s.x - x, s.z - z), i] as const).sort((a, b) => a[0] - b[0]), near = d.filter(([v, i]) => v < this.kind.close && !this.late.has(i)).slice(0, this.fine.length).map(([, i]) => i), key = `${near}|${d.filter(([v]) => v > this.kind.far).length}`;
-    if (key === this.was) return; this.was = key; for (const [v, i] of d) for (const m of this.rough[i]) if (v < this.kind.far && !near.includes(i)) m.layers.enable(0); else m.layers.disable(0);
+    const d = this.spots.map((s, i) => [Math.hypot(s.x - x, s.z - z), i] as const).sort((a, b) => a[0] - b[0]), near = d.filter(([v, i]) => v < this.kind.close && (!chosen || chosen.has(this.spots[i])) && !this.late.has(i)).slice(0, this.fine.length).map(([, i]) => i), key = `${near}|${d.filter(([v, i]) => v > (this.spots[i].far ?? this.kind.far)).length}`;
+    if (key === this.was) return; this.was = key; for (const [v, i] of d) for (const m of this.rough[i]) if (v < (this.spots[i].far ?? this.kind.far) && !near.includes(i)) m.layers.enable(0); else m.layers.disable(0);
     const idle = this.fine.filter((f) => !near.includes(f.at)); for (const f of idle) { f.at = -1; f.parts.forEach((m) => (m.visible = false)); }
     for (const i of near) if (!this.fine.some((f) => f.at === i)) { const f = idle.pop()!, s = this.spots[i]; f.at = i; f.parts.forEach((m, k) => { m.material = this.look(f.pieces[k], s.paint); this.park(m, s); m.visible = true; }); }
   }
@@ -80,27 +125,28 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
   for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) groups.set(k, [...(groups.get(k) ?? []), p]); }
   await Promise.all([...groups].map(async ([k, props]) => {
-    const kind = KINDS[k], rough = await assets.model(`vehicles/${kind.files[1]}.glb`); if (!rough) return; const waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k); for (const p of props) done.add(p.type);
+    const kind = KINDS[k], rough = await assets.model(`vehicles/${kind.files[1]}.glb`); if (!rough) return; const here: Fleet[] = [], waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k); for (const p of props) done.add(p.type);
     const spots: Spot[] = [], sale: Spot[] = [], q = new Quaternion(), ahead = new Vector3(0, 0, 1), turn = new Quaternion(), pos = new Vector3(), one = new Vector3(1, 1, 1);
-    const put = (x: number, z: number, yaw: number, roll: number, paint: Paint, list = spots) => {
+    const put = (x: number, z: number, yaw: number, roll: number, paint: Paint, list = spots, far?: number) => {
       // each wheel on its own bit of road
       const [w, l, axle] = kind.size, s = Math.sin(yaw), c = Math.cos(yaw), h = (a: number, b: number) => ground.height(x + c * a + s * b, z - s * a + c * b), hf = (h(-w * 0.8, axle / 2) + h(w * 0.8, axle / 2)) / 2, hr = (h(-w * 0.8, -axle / 2) + h(w * 0.8, -axle / 2)) / 2, hl = (h(w * 0.8, axle / 2) + h(w * 0.8, -axle / 2)) / 2, hd = (h(-w * 0.8, axle / 2) + h(-w * 0.8, -axle / 2)) / 2, tilt = k === "scooters" ? 0 : Math.atan2(hl - hd, w * 1.6), pitch = -Math.atan2(hf - hr, axle), y = (hf + hr) / 2;
-      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w: w * (k === "scooters" ? 0.75 : 1), l }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
-      list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), soft: light ? softAt(light, x, y, z) : undefined, x, z });
+      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w, l }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
+      list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), soft: light ? softAt(light, x, y, z) : undefined, x, z, far });
     };
     for (const p of props) {
-      const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
-      if (k === "scooters") for (const i of [-1, 0, 1]) { if (tone === "one" ? i !== 0 : i === 0 && r(9) < 0.4) continue; const a = i * 0.78 + (r(i + 4) - 0.5) * 0.16; put(p.x + s * a, p.z + c * a, p.yaw + 1.28 + (r(i + 7) - 0.5) * 0.24, -RESTING, list[Math.floor(r(i + 12) * list.length)]); }
+      const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), far = p.extra ? (o.light ? 24 : 80) : undefined, tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+      if (k === "scooters") for (const i of [-1, 0, 1]) { if (tone === "one" ? i !== 0 : i === 0 && r(9) < 0.4) continue; const a = i * 0.78 + (r(i + 4) - 0.5) * 0.16; put(p.x + s * a, p.z + c * a, p.yaw + 1.28 + (r(i + 7) - 0.5) * 0.24, -RESTING, list[Math.floor(r(i + 12) * list.length)], spots, far); }
       else if (tone === "sale") put(p.x, p.z, p.yaw, 0, list[0], sale);
-      else put(p.x + c * (r(1) - 0.5) * 0.12, p.z - s * (r(1) - 0.5) * 0.12, p.yaw + (r(2) - 0.5) * 0.045 + (r(3) < 0.3 ? Math.PI : 0), 0, list[Math.floor(r(5) * list.length)]);
+      else put(p.x + c * (r(1) - 0.5) * 0.12, p.z - s * (r(1) - 0.5) * 0.12, p.yaw + (r(2) - 0.5) * 0.045 + (r(3) < 0.3 ? Math.PI : 0), 0, list[Math.floor(r(5) * list.length)], spots, far);
     }
-    const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") o.getObjectByName("steer")?.rotateY(0.42); }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const lo = flatten(rough, change), f = new Fleet(kind, lo, list); fleets.push(f); waiting.push([f, change]); root.add(f.root); };
-    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); for (const l of [spots, sale]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
-    if (o.light) pack.later(async () => { if (gone) return; for (const [f] of waiting) { const g = await Promise.all(SLIM.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } });
-    else pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(flatten(fine, change)); });
+    const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = flatten(rough, change), lo = k === "cover" ? drape(made) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
+    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
+    const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } };
+    if (o.light) pack.later(async () => { if (!gone) await lighter(SLIM); });
+    else pack.later(async () => { if (!gone) await lighter(SLIM_FAR); }, true); if (!o.light) pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(glaze(flatten(fine, change), kind.pale)); });
   }));
   if (!fleets.length) return null; done.add("car").add("panda");
   // nearest first, so that whoever rides by reads them all before the first one comes back
   let n = 0; root.add(plates(signs.sort((a, b) => place.route.project(a.m.elements[12], a.m.elements[14]).s - place.route.project(b.m.elements[12], b.m.elements[14]).s).map((p) => ({ ...p, text: plateOf(p.kind, /^(van|ape|scooters)$/.test(p.kind) || p.text ? 0 : n++, !!p.text) }))));
-  let x0 = 1e9, z0 = 1e9; return { root, kinds: done, under, update(x, z) { if (Math.hypot(x - x0, z - z0) < 1) return; x0 = x; z0 = z; fleets.forEach((f) => f.update(x, z)); } };
+  let x0 = 1e9, z0 = 1e9, ax = 0, az = 0; return { root, kinds: done, under, update(x, z) { const went = Math.hypot(x - x0, z - z0); if (went < 1) return; ax = went < 9 ? (x - x0) / went : 0; az = went < 9 ? (z - z0) / went : 0; x0 = x; z0 = z; /* at most two cars at a time with every screw: the ones about to go by, not the ones that have */ const cars = fleets.filter((f) => f.kind.files[0] !== "scooter_lod1"), chosen = new Set(cars.flatMap((f) => f.spots).map((s) => [Math.hypot(s.x - x - ax * 5, s.z - z - az * 5), s] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, s]) => s)); fleets.forEach((f) => f.update(x, z, cars.includes(f) ? chosen : undefined)); } };
 }

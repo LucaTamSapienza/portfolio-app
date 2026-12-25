@@ -1,6 +1,6 @@
 // A bird you can look at from two metres: a back that bends, wings with a wrist, a tail that opens to brake.
 // Each one is shaped by the processor and moved by its own matrix, so that nothing smears when forty wings go off at once.
-import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, SRGBColorSpace, type MeshStandardNodeMaterial } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Sphere, Vector3, type MeshStandardNodeMaterial } from "three/webgpu";
 import { arrange, solid, softly, type Soft } from "../core/matter.ts";
 import { clamp, lerp, noise2, rng, smooth } from "../core/math.ts";
 
@@ -47,7 +47,7 @@ const coat = (k: Species) => { let m = coats.get(k); if (!m) { coats.set(k, (m =
 
 export class Bird {
   readonly mesh: Mesh; readonly soft: Soft = softly();
-  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12;
+  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12; /** How much the front edge stands above the back one, and how much broader the wing is drawn: seen from behind, or from far, a wing is a line. */ twist = 0; wide = 1;
   /** The tail as a fan: braking, turning. */ fan = 0; /** Neck pushed ahead while walking, metres. */ bob = 0; /** Steps, in turns. */ step = 0; stride = 0;
   private pos: Float32Array; private nor: Int16Array; private zy = new Float32Array(RINGS * 2);
   constructor(readonly kind: Species, readonly size = 1, tint = 0xffffff) {
@@ -57,7 +57,7 @@ export class Bird {
     for (const w of [0, 1]) { const o = BODY + w * WING; for (let s = 0; s < STATIONS; s++) for (let c = 0; c < CHORDS; c++) { uv.set([0.008 + 0.484 * (SPAN[s] / SPAN[4]), lerp(0.01, 0.99, ACROSS[c])], (o + s * CHORDS + c) * 2); if (s < STATIONS - 1 && c < CHORDS - 1) { const a = o + s * CHORDS + c; idx.push(a, a + CHORDS, a + 1, a + 1, a + CHORDS, a + CHORDS + 1); } } }
     for (const l of [0, 1]) { const o = BODY + WING * 2 + l * LEG; for (let k = 0; k < 3; k++) { const n = (k + 1) % 3; idx.push(o + k, o + n, o + 3 + k, o + 3 + k, o + n, o + 3 + n); } idx.push(o + 6, o + 7, o + 8); for (let k = 0; k < LEG; k++) uv.set([0.625, 0.19], (o + k) * 2); }
     const g = new BufferGeometry(), red = new Float32Array(COUNT * 3).fill(1); if (kind === "pigeon") for (let k = BODY + WING * 2; k < COUNT; k++) red.set([1, 0.42, 0.3], k * 3); g.setAttribute("position", new BufferAttribute(new Float32Array(COUNT * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(COUNT * 3), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setAttribute("color", new BufferAttribute(red, 3)); g.setIndex(idx);
-    arrange(g); this.pos = g.attributes.position.array as Float32Array; this.nor = g.attributes.normal.array as Int16Array; this.mesh = new Mesh(g, coat(kind)); this.mesh.name = kind; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.scale.setScalar(size); this.mesh.userData.soft = this.soft; this.mesh.userData.tint = new Color(tint); this.mesh.rotation.order = "YXZ"; this.shape();
+    arrange(g); this.pos = g.attributes.position.array as Float32Array; this.nor = g.attributes.normal.array as Int16Array; this.mesh = new Mesh(g, coat(kind)); this.mesh.name = kind; g.boundingSphere = new Sphere(new Vector3(0, 0.12, 0), 0.62); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.scale.setScalar(size); this.mesh.userData.soft = this.soft; this.mesh.userData.tint = new Color(tint); this.mesh.rotation.order = "YXZ"; this.shape();
   }
   /** Writes the bird down as it is now. */
   shape() {
@@ -69,6 +69,7 @@ export class Bird {
     }
     // down is quicker than up, and the hand always comes after the arm
     const turn = this.beat * Math.PI * 2, wave = (p: number) => Math.sin(p + 0.35 * Math.sin(p)), arm = this.held + this.reach * wave(turn), hand = arm + this.reach * 0.55 * wave(turn - 1.15) - 0.16 * this.reach, push = this.reach * Math.cos(turn), flat = this.open;
+    const drop = Math.sin(this.twist), back = Math.cos(this.twist);
     for (const w of [0, 1]) {
       const side = w ? -1 : 1, o = BODY + w * WING; let x = 0.03, y = zy[9] - 0.004;
       for (let s = 0; s < STATIONS; s++) {
@@ -76,7 +77,7 @@ export class Bird {
         const k = REST[s], i = Math.min(RINGS - 2, Math.floor(k)), f = k - i, cz = lerp(zy[i * 2], zy[i * 2 + 2], f), cy = lerp(zy[i * 2 + 1], zy[i * 2 + 3], f), cw = lerp(WIDE[i], WIDE[i + 1], f) * 1.1 + 0.002, ct = lerp(THICK[i], THICK[i + 1], f) * 1.1 + 0.003;
         for (let c = 0; c < CHORDS; c++) {
           const v = ACROSS[c], round = 0.012 * Math.sin(Math.PI * Math.min(1, v * 1.5)), give = -push * 0.028 * v * v, q = lerp(-0.35, 1.45, v), p = (o + s * CHORDS + c) * 3;
-          pos[p] = side * lerp(Math.cos(q) * cw, x - Math.sin(a) * (round + give), flat); pos[p + 1] = lerp(cy + Math.sin(q) * ct, y + Math.cos(a) * (round + give), flat); pos[p + 2] = lerp(cz - v * 0.012, 0.005 + FRONT[s] - v * CHORD[s], flat);
+          pos[p] = side * lerp(Math.cos(q) * cw, x - Math.sin(a) * (round + give), flat); pos[p + 1] = lerp(cy + Math.sin(q) * ct, y + Math.cos(a) * (round + give) + (0.4 - v) * CHORD[s] * this.wide * drop, flat); pos[p + 2] = lerp(cz - v * 0.012, 0.005 + FRONT[s] - v * CHORD[s] * this.wide * back, flat);
         }
       }
       for (let s = 0; s < STATIONS; s++) for (let c = 0; c < CHORDS; c++) {
