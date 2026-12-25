@@ -10,6 +10,8 @@ const paint = (name: string, w: number, h: number, rgb: number, f: (u: number, v
 };
 /** A round patch of light around a lamp. */
 export const glare = () => paint("glare", 48, 48, 255, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.max(0, 1 - d) ** 3 * 0.55 + smooth(0.16, 0.05, d); });
+/** What a headlight leaves on the road, from the car (v = 0) outwards: no edges anywhere. */
+export const pool = () => paint("pool", 32, 48, 255, (u, v) => { const x = (u - 0.5) * 2, w = 0.42 + 0.55 * v; return smooth(1, 0, Math.abs(x) / w) ** 1.5 * smooth(0, 0.3, v) * (1 - v) ** 1.4 * 1.5; });
 /** Shade that starts sharp at the feet (v = 0) and gets lost. */
 export const smear = () => paint("smear", 24, 48, 0, (u, v) => { const soft = 0.12 + 0.3 * v; return smooth(0, soft, Math.min(u, 1 - u)) * smooth(1, 0.25, v) * smooth(0, 0.03, v) * 0.62; });
 /** Sixteen ages of a puff of vapour, four by four: it opens, breaks and is gone. */

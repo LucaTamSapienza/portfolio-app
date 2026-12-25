@@ -27,7 +27,8 @@ export const cold: PlayMaker = (g: Game, place: Place): Play => {
       }
       // as bright as the haze behind it: gold against the sun, grey the other way, red behind a tail lamp
       const cam = g.rig.camera, u = g.air.u, toward = clamp(at.set(b.x - cam.position.x, b.y + 0.4 - cam.position.y, b.z - cam.position.z).normalize().dot(u.dir.value), 0, 1) ** 4, sun = g.air.hour.power > 0 ? 1 : 0; let r = 0, gr = 0, bl = 0; for (const m of here.at) for (let k = 0; k < 9; k += 3) { r += m.elements[k]; gr += m.elements[k + 1]; bl += m.elements[k + 2]; }
-      const k = 0.24 / 12, H = u.haze.value, G = u.gold.value, t = toward * sun, tail = b.engineOn && !sun ? (0.012 + b.braking * 0.05) * g.journey.open : 0; air.tail.set(tail, tail * 0.1, tail * 0.03); air.light.set(r * k + H.r * 0.2 + G.r * t * 0.55, gr * k + H.g * 0.2 + G.g * t * 0.55, bl * k + H.b * 0.2 + G.b * t * 0.55).multiplyScalar(g.journey.open); air.update(dt, cam);
+      const k = 0.24 / 12, H = u.haze.value, G = u.gold.value, t = toward * sun, tail = b.engineOn && !sun ? (0.012 + b.braking * 0.05) * g.journey.open : 0; air.tail.set(tail, tail * 0.1, tail * 0.03); air.light.set(r * k + H.r * 0.2 + G.r * t * 0.55, gr * k + H.g * 0.2 + G.g * t * 0.55, bl * k + H.b * 0.2 + G.b * t * 0.55).multiplyScalar(g.journey.open); // water in the air is white: it takes the light of a lamp but only half of its colour, or it would pass for sand
+      const L = air.light, grey = L.x * 0.21 + L.y * 0.72 + L.z * 0.07, pale = sun ? 0.15 : 0.6; L.set(L.x + (grey - L.x) * pale, L.y + (grey - L.y) * pale, L.z + (grey - L.z) * pale); air.update(dt, cam);
     },
     dispose() { air.dispose(); },
   };

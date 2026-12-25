@@ -17,7 +17,7 @@ export interface LevelInfo {
   /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
-export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[] }
+export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[]; /** Metres of old cobbles left bare along the kerbs of its asphalt. */ setts?: number }
 /** A pine beyond the edge of the plan. */
 export interface FarPine { x: number; y: number; z: number; yaw: number; scale: number }
 
@@ -115,8 +115,8 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
-  await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));
-  const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet))); return m; };
+  await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat(ctx.setts ? "sampietrini" : [])));
+  const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet, ctx.setts))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
   for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(m.name)); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }

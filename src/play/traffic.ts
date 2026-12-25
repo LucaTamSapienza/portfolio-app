@@ -7,7 +7,7 @@ import { arrange, clear, outfit, solid, type Soft } from "../core/matter.ts";
 import { approach, damp, rng, smooth } from "../core/math.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Oncoming } from "../actors/instinct.ts";
-import { glare, smear } from "../fx/patches.ts";
+import { glare, pool, smear } from "../fx/patches.ts";
 import type { Passer as Voice } from "../sound/passer.ts";
 import type { Route } from "../world/layout.ts";
 import { otherLane } from "../world/oncoming.ts";
@@ -38,6 +38,8 @@ class Vehicle implements Oncoming {
     plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "city" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye
     const flare = clear({ map: glare(), lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 5 : 16) }, "flare"); for (const [x, y, z] of k.lamps) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.set(x, y, z + 0.03); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
+    // and a little of what they throw reaches the road, even at sunset
+    const beam = new PlaneGeometry(1, 1); beam.rotateX(Math.PI / 2); beam.translate(0, 0, 0.5); const reach = clear({ map: pool(), lit: 0, specular: 0, opacity: 0.12, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(1.3) }, "flare"), cast = new Mesh(arrange(beam), reach); cast.position.set(0, 0.03, k.l + 0.35); cast.scale.set(k.w * 3.6, 1, 11); cast.userData.unseen = true; cast.renderOrder = 1; this.root.add(cast);
     // a low sun throws the shadow of a van across the whole road: drawn once, by hand
     const g2 = new PlaneGeometry(1, 1, 1, 6); g2.rotateX(Math.PI / 2); g2.translate(0, 0, 0.5); this.shade = new Mesh(arrange(g2), clear({ map: smear(), lit: 0, specular: 0 }, "stain")); this.shade.matrixAutoUpdate = false; this.shade.renderOrder = 1; this.shade.userData.unseen = true; this.shade.visible = place.plan.sky.sunElevation > 0;
     this.move(0); this.voice = null;
@@ -51,7 +53,7 @@ class Vehicle implements Oncoming {
     this.s += this.v * dt; if (this.s > this.lane.length - k.l) { this.gone = true; return; } this.move(dt); this.push(q, k);
     this.voice ??= g.sound.passer(k.voice); this.voice?.at(this.x, this.y + 0.7, this.z, this.v, this.pull, g.rain, dt);
     const cam = g.rig.camera; this.flash = Math.max(0, this.flash - dt); const on = this.flash > 0 ? (Math.sin(this.flash * 26) > 0 ? 2.2 : 0.5) : 1; this.glow.set(30, 27, 21).multiplyScalar(on); const d = cam.position.distanceTo(this.root.position), front = smooth(0.1, 0.75, (Math.sin(this.yaw) * (cam.position.x - this.x) + Math.cos(this.yaw) * (cam.position.z - this.z)) / Math.max(d, 1));
-    const inv = this.root.quaternion.clone().invert().multiply(cam.quaternion); for (const m of this.lamps) { m.visible = front > 0.01; m.quaternion.copy(inv); m.scale.setScalar((0.5 + d * 0.022) * (0.4 + 0.6 * front) * (0.7 + 0.3 * on)); }
+    const inv = this.root.quaternion.clone().invert().multiply(cam.quaternion); for (const m of this.lamps) { m.visible = front > 0.01; m.quaternion.copy(inv); m.scale.setScalar((0.24 + d * 0.0125) * (0.4 + 0.6 * front) * (0.7 + 0.3 * on)); }
     if ((this.lightAge += dt) > 0.12) { this.lightAge = 0; if (g.soft) { const soft: Soft = softAt(g.soft, this.x, this.y, this.z); for (const m of this.skins) m.userData.soft = soft; } }
   }
   private move(dt: number) {

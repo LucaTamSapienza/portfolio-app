@@ -47,10 +47,10 @@ export interface Hour {
 }
 export const HOURS: Record<PlaceName, Hour> = {
   borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.135, film: [1.33, 0.99], white: [0.88, 1, 1.22], cold: 1, veil: 0.44, disc: [30, 14, 3.2], shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.65, 0.37], shade: [1.2, 1.04, 0.84] },
-  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.165, film: [1.24, 1.04], white: [0.93, 1, 1.11], veil: 0.35, light: [1, 0.86, 0.68], shade: [1.5, 1.28, 0.96] },
+  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.138, film: [1.24, 1.04], white: [0.93, 1, 1.11], veil: 0.35, light: [1, 0.86, 0.68], shade: [1.5, 1.28, 0.96] },
   martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.13, film: [1.34, 1.02], white: [0.93, 1, 1.15], side: 1, veil: 0.22, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], shafts: 0.1, pour: [1.7, 0.95, 0.5], light: [1, 0.55, 0.27], shade: [1.08, 1, 0.83] },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.3, key: 0.05, damp: 0.7, film: [1.2, 1.16], white: [1, 1, 1.04], cold: 0.75, veil: 0.55 },
-  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.04, damp: 0.72, cold: 0.85, dome: 0.5, veil: 0.55 },
+  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.04, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
 };
 export const TUNNEL_EXPOSURE = 2.1, TUNNEL_KEY = 0.14;
 /** The air under a storm, far away. */
@@ -67,6 +67,8 @@ export class Air {
   readonly lamps = [0, 1, 2].map(() => new PointLight(0xffa04d, 0, 24, 2));
   /** The headlight of whatever is being ridden. */
   readonly beam = new Beam();
+  /** How much more light than the hour asks for the eye lets in: a storm at noon is dark, but the road has to be seen. */
+  lift = 1;
   readonly toSun = new Vector3(0, 1, 0);
   /** Where the eye finds it. */
   private readonly seen = new Vector3(0, 1, 0);
@@ -120,7 +122,7 @@ export class Air {
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3) {
     this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt); this.place.look(p.x, p.z); }
-    const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log(this.mood?.key ?? h.key), this.open)));
+    const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log((this.mood?.key ?? h.key) * this.lift), this.open)));
     const f = this.film, [k, c] = this.mood?.film ?? h.film ?? [1, 1]; f[0] = damp(f[0], lerp(1, k, this.open), 3, dt); f[1] = damp(f[1], lerp(1, c, this.open), 3, dt); this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open : 0;
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
     this.stage.sunward.copy(this.seen); this.stage.shafts = this.place?.info.sun && !this.u.inside.value ? (h.shafts ?? 0) * this.open * (1 - this.cloud) : 0;
