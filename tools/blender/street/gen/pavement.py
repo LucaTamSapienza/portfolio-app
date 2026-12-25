@@ -48,11 +48,11 @@ def collar(p): p.lathe([(.27, -.02), (.255, .035), (.20, .07), (.115, .085)], 12
 def needles(seed):
     """A drift of pine needles, brown and flat, combed one way by the water that left them there."""
     def b(p):
-        rng = np.random.default_rng(seed); n = 13; a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; r = .5 * rng.uniform(.6, 1.1, n); rim = np.stack([np.cos(a) * r, 0 * a + .003, np.sin(a) * r * .34], 1); mid = rim * [.5, 1, .5] + UP * .016; P = np.vstack([rim, mid, [[0, .024, 0]]]); F = []
+        rng = np.random.default_rng(seed); n = 13; a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; r = .5 * rng.uniform(.6, 1.1, n); rim = np.stack([np.cos(a) * r, 0 * a - .004, np.sin(a) * r * .34], 1); mid = rim * [.62, 1, .62] + UP * .008; P = np.vstack([rim, mid, [[0, .007, 0]]]); F = []
         for i in range(n): j = (i + 1) % n; F += [(i, n + i, n + j), (i, n + j, j), (n + i, 2 * n, n + j)]
         T = [(*(np.array((.33, .235, .165)) * rng.uniform(.7, 1.1)), .5) for _ in P]; p.b.add(p.n, "prop", P, UP, F, P[:, [0, 2]], T, (.97, 0, 0, .15))
         for _ in range(74):
-            c = v3(rng.normal(0, .27), 0, rng.normal(0, .10)); c[1] = .012 + .018 * np.exp(-(c[0] ** 2 + 6 * c[2] ** 2) * 9); d = unit(v3(1, rng.normal(0, .06), rng.normal(0, .55))) * rng.uniform(.05, .085); w = np.cross(unit(d), UP) * .0028; k = rng.uniform(.6, 1.25); p.b.add(p.n, "prop", [c - d - w, c - d + w, c + d], UP, [(0, 1, 2), (0, 2, 1)], (.3, .3), (.47 * k, .315 * k, .20 * k, .5), (.9, 0, 0, 0))
+            c = v3(rng.normal(0, .27), 0, rng.normal(0, .10)); c[1] = .005 + .006 * np.exp(-(c[0] ** 2 + 6 * c[2] ** 2) * 9); d = unit(v3(1, rng.normal(0, .06), rng.normal(0, .55))) * rng.uniform(.05, .085); w = np.cross(unit(d), UP) * .0028; k = rng.uniform(.6, 1.25); p.b.add(p.n, "prop", [c - d - w, c - d + w, c + d], UP, [(0, 1, 2), (0, 2, 1)], (.3, .3), (.47 * k, .315 * k, .20 * k, .5), (.9, 0, 0, 0))
     return b
 
 def lived(S):

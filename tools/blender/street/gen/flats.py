@@ -9,7 +9,7 @@ from .borgata import shade
 from .letters import write
 
 X, Y, Z = K.X, K.Y, K.Z
-TRAVERTINE, CONCRETE = (.80, .75, .65), (.66, .605, .59)
+TRAVERTINE, CONCRETE = (.80, .75, .65), (.68, .56, .55)
 H, D = 3.2, 1.35           # a storey, and how far a balcony comes out
 SHUT, PANE, CLOTH, DEEP = -.055, -.15, -.25, .30      # shutter, glass, curtain and end of the opening, from the face of the wall
 SHUTTERS = ["#5f7f74", "#7d8f7c", "#b7ab8f", "#8a6a4a", "#c7bfae", "#6d7f86"]
@@ -214,13 +214,13 @@ def palazzina(S, b):
         gy = fl + H - .3; low = (front or kind == "side") and not pil
         if low: o.skin(y0, gy, "slab", TRAVERTINE, cap=False)
         o.skin(gy if low or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
-        for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.70, .645, .625), mask=(.4, 0, .2, 0), dens=4)
+        for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.71, .595, .58), mask=(.4, 0, .2, 0), dens=4)
         if front: [balcony(S, o, fl + f * H, us, m, rng, solid, bal, age, iron, awn, office) for f in range(1, n)]
         if kind != "back":
             u = w - .18; y = o.g0 + .1
             while y < T - .4: l = min(3.0, T - .3 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#8a7a66"); y += l
             S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2], rng, .25)
-        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.70, .645, .625), mask=(.5, 0, .3, 0), dens=4)
+        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.71, .595, .58), mask=(.5, 0, .3, 0), dens=4)
     top(S, ch, poly, T + .1, rng); crown(S, ch, poly, T + .4, rng); c = poly.mean(0); ax = unit(v3(poly[1][0] - poly[0][0], 0, poly[1][1] - poly[0][1])); S.bag.box(ch, "plaster", v3(c[0], T + 1.6, c[1]), ax, UP, np.cross(ax, UP), (np.linalg.norm(poly[1] - poly[0]) * .55, 3.0, np.linalg.norm(poly[2] - poly[1]) * .5), tint=(*tint, .3), dens=2, faces="lrfbu")
 
 def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office):
