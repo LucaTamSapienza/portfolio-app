@@ -110,7 +110,7 @@ class Sheet:
         """The wall itself, when its outline is not a rectangle: this is what the light is measured on."""
         s.first = True; s.lay(g, mat, tint, 0, age, cell, (.1, foot, .1, 0)); s.first = False
     def lie(s, rng, c, g, sp):
-        for _ in range(3): s.flake(lost(c + rng.uniform(-1.3, 1.3), g + rng.uniform(.0, 1.4), rng.uniform(.6, 1.5), rng.uniform(.4, .9), rng, 7).intersection(sbox(c - 1.95, g, c + 1.95, sp)), rng, (("brick", (.62, .62, .60)),))
+        for _ in range(3): s.flake(lost(c + rng.uniform(-1.3, 1.3), g + rng.uniform(.0, 1.4), rng.uniform(.6, 1.5), rng.uniform(.4, .9), rng, 7).intersection(sbox(c - 1.95, g, c + 1.95, sp)), rng, (("brick", (.62, .62, .60)),), lip=.005)
     def shade(s, V, tint, age, damp=True):
         T = np.tile(np.append(np.asarray(tint, float)[:3], age), (len(V), 1)); d = s.damp
         if d is not None and damp: T[:, :3] = np.clip(T[:, :3] * d(V[:, 0], V[:, 1] - s.o.g0) ** (1 / 2.2), .02, 1)
@@ -144,13 +144,13 @@ def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
     P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
     S.bag.add(o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
-def ragged(ring, rng, amp=.019, step=.14):
+def ragged(ring, rng, amp=.022, step=.10):
     """A torn edge: short straight breaks, never a curve."""
     C = np.array(LineString(ring.coords).simplify(.012).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
 def lost(u, y, w, h, rng, n=9):
     """The outline of a piece of plaster that fell: slabs that broke one next to the other, wider at the foot."""
     P = []
     for _ in range(n):
-        t = rng.random() ** 1.6; c = (u + rng.normal(0, .30) * w * (1 - .55 * t), y + t * h); r = rng.uniform(.10, .26) * min(w, h) * (1.15 - .5 * t); a = np.sort(rng.uniform(0, 2 * np.pi, int(rng.integers(4, 7)))); q = Polygon([(c[0] + np.cos(k) * r * rng.uniform(.7, 1.4) * 1.25, c[1] + np.sin(k) * r * rng.uniform(.7, 1.2)) for k in a]).buffer(0)
+        t = rng.random() ** 1.6; c = (u + rng.normal(0, .30) * w * (1 - .55 * t), y + t * h); r = rng.uniform(.10, .26) * min(w, h) * (1.15 - .5 * t); a = np.sort(rng.uniform(0, 2 * np.pi, int(rng.integers(6, 10)))); q = Polygon([(c[0] + np.cos(k) * r * rng.uniform(.8, 1.25) * 1.6, c[1] + np.sin(k) * r * rng.uniform(.7, 1.2)) for k in a]).buffer(0)
         if not q.is_empty: P.append(q.buffer(.02, join_style="mitre"))
-    g = unary_union(P).buffer(-.05).buffer(.075, quad_segs=2).intersection(sbox(-99, y, 999, 99)); return unary_union([p for p in polys(g) if p.area > .035] or [max(polys(g), key=lambda p: p.area)] if not g.is_empty else [])      # crumbs look like confetti
+    g = unary_union(P).buffer(-.028).buffer(.05, quad_segs=1).intersection(sbox(-99, y, 999, 99)); return unary_union([p for p in polys(g) if p.area > .07] or [max(polys(g), key=lambda p: p.area)] if not g.is_empty else [])      # crumbs look like confetti

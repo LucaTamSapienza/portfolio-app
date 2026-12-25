@@ -55,7 +55,7 @@ p.prop("bin", 4.42, 76.1, -1.57, { r: 0.25 }).prop("chair", 2.9, 100.7, 2.9, { r
 p.prop("sign_no", 4.36, 63.2, 3.1, { r: 0.1 });
 
 // one street cannot see into the other: what is small there is not drawn from here
-p.zone("behind", [{ from: [-6, -60, 6, 165], hide: [44, 166, 300, 300] }, { from: [-6, 66, 6, 165], hide: [40, -100, 300, 300] }, { from: [34, 172, 300, 200], hide: [-60, -100, 30, 158] }]);
+p.zone("behind", [{ from: [-6, -60, 6, 165], hide: [44, 166, 300, 300] }, { from: [-6, 66, 6, 165], hide: [40, -100, 300, 300] }, { from: [34, 172, 300, 200], hide: [-60, -100, 30, 158] }, { from: [20, 172, 34, 200], hide: [-60, -100, 30, 130] }]);
 p.zone("rain", { road: "volsci", from: 12, to: 150 });
 p.marker("panda", 4.2, 43, 0);
 p.portal("entry", "arrivo", 34, -1, { to: "borgata", at: "exit" });

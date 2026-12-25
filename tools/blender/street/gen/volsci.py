@@ -241,7 +241,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
     for u in mid:
         if rng.random() < .16: o.part("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
     # mended, painted over, mended again
-    lum = float(np.mean(base)); under = [("cement", np.array((.50, .465, .41)) * rng.uniform(.85, 1.1)), ("brick", np.array((.86, .80, .74)))]; back = [("cement", np.array((.47, .44, .39)) * rng.uniform(.9, 1.1))]
+    lum = float(np.mean(base)); under = [("cement", np.array((.40, .375, .335)) * rng.uniform(.85, 1.1)), ("brick", np.array((.86, .80, .74)))]; back = [("cement", np.array((.47, .44, .39)) * rng.uniform(.9, 1.1))]
     for _ in range(int(rng.integers(1, 4))):      # the town hall paints over names, never with the right colour
         q, h = rng.uniform(.9, 2.6), rng.uniform(.7, 1.3); u = rng.uniform(.6, w - .6); g = B.free(sbox(u - q / 2, max(pl + .05, fl + .9), u + q / 2, fl + 1.0 + h), .26); B.lay(g, "plaster", np.clip(np.array(base) * rng.uniform(.88, 1.12) + rng.normal(0, .015, 3), 0, 1), .0035, age=.3, mask=(0, .1, 0, 0))
     spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; rng.shuffle(spots)
