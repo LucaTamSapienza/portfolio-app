@@ -9,6 +9,7 @@ import { loadLevel } from "./level.ts";
 import { monument } from "./monument.ts";
 import type { Place } from "./place.ts";
 import { stains } from "./stains.ts";
+import { Thrift } from "./thrift.ts";
 import { loadTrees } from "./trees.ts";
 
 export async function dress(g: Game, p: Place) {
@@ -19,10 +20,11 @@ export async function dress(g: Game, p: Place) {
   }
   if (!grey && p.plan.colosseum && (await monument(g, p))) skip.add("colosseum");
   if (!grey) {
-    const all = await Promise.all([kerbside(p, g.assets), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
+    const all = await Promise.all([kerbside(p, g.assets, { light: tier.lod === 1 }), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
     for (const k of all) if (k) { k.kinds.forEach((n) => skip.add(n)); p.root.add(k.root); p.watch.push((x, z) => k.update(x, z)); }
   }
   if (woods) { p.wind = woods.wind; const grove = woods.place(p.plan.props, p.ground, p.level?.probes ?? null, { beyond: p.level?.farPines, night: p.level?.info.night }); (grove.userData.kinds as Set<string>).forEach((n) => skip.add(n)); p.root.add(grove); p.watch.push((x, z) => woods.update(x, z, grove)); }
+  if (tier.lod === 1) { const t = new Thrift(p.root); p.watch.push((x, z) => t.update(x, z)); }
   if (!grey) await raise(g, p);
   p.root.add(greybox(p.plan, p.ground, skip, g.contact.node));
 }

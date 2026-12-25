@@ -3,6 +3,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshSSSNodeMaterial, RepeatWrapping, SRGBColorSpace, Sphere, Vector3, type Material, type Matrix4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Assets } from "../core/assets.ts";
+import { pack } from "../core/pack.ts";
 import type { Prop } from "./layout.ts";
 import type { FarPine, Probes } from "./level.ts";
 import { STATIC } from "./sun.ts";
@@ -39,8 +40,8 @@ class Needles extends MeshSSSNodeMaterial {
 /** All the copies of one model. Each carries where it stands and which way it looks, then its size, how much of it is
  *  drawn (see `keep`), how much wind it feels, its own shade of green. */
 class Stand {
-  readonly root = new Group(); private lods: (Mesh | null)[] = []; private was = ""; private x = 1e9; private z = 1e9;
-  constructor(readonly model: Model, readonly spots: Spot[], readonly scale: number, mat: Material, readonly light: boolean) {
+  readonly root = new Group(); private lods: (Mesh | null)[] = []; private was = ""; private x = 1e9; private z = 1e9; private born = 0;
+  constructor(readonly model: Model, readonly spots: Spot[], readonly scale: number, private mat: Material, readonly light: boolean) {
     this.lods = model.map((g) => { const m = g && this.batch(g, mat); if (m) { m.userData.unseen = true; this.root.add(m); } return m; });
     // what shadows, puddles and paint see is the middle version, standing still: leaves that swim would make the static shadows swim
     const own = spots.flatMap((s, i) => (s.far ? [] : [[i, 1] as [number, number]])); if (!own.length) return;
@@ -56,9 +57,11 @@ class Stand {
     g.boundingSphere!.setFromPoints(pts); g.boundingSphere!.radius += g.userData.reach * big + 0.5;
   }
   update(x: number, z: number) {
-    if (Math.hypot(x - this.x, z - this.z) < 0.2) return; this.x = x; this.z = z;
-    const sets: [number, number][][] = [[], [], []], only = !this.model[0];
-    this.spots.forEach((s, i) => { if (only) sets[2].push([i, 1]); else share(Math.hypot(s.x - x, s.z - z) / this.scale, this.light, s.far).forEach((k, l) => { if (k !== null) sets[l].push([i, k]); }); });
+    // the finest version comes when somebody is already riding, and dissolves into the one that was there
+    if (!this.lods[0] && this.model[0]) { const m = (this.lods[0] = this.batch(this.model[0], this.mat)); m.userData.unseen = true; this.root.add(m); this.born = performance.now(); }
+    const fresh = !this.lods[0] ? 0 : this.born ? Math.min(1, (performance.now() - this.born) / 2600) : 1; if (fresh === 1) this.born = 0; if (Math.hypot(x - this.x, z - this.z) < 0.2 && !this.born) return; this.x = x; this.z = z;
+    const sets: [number, number][][] = [[], [], []], only = !this.model[1];
+    this.spots.forEach((s, i) => { if (only) sets[2].push([i, 1]); else share(Math.hypot(s.x - x, s.z - z) / this.scale, this.light, s.far, fresh).forEach((k, l) => { if (k !== null) sets[l].push([i, k]); }); });
     const key = sets.map((s) => s.map(([i, k]) => `${i}:${k.toFixed(2)}`).join()).join("|"); if (key === this.was) return; this.was = key; sets.forEach((s, l) => { const m = this.lods[l]; if (m) this.fill(m, s); });
   }
 }
@@ -93,8 +96,8 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
   const base = `${assets.base}props/`, [gltf, leafC, leafN, barkC, barkN] = await Promise.all([assets.model("props/trees.glb"), ...["leaf_c", "leaf_n", "bark_c", "bark_n"].map((n) => assets.ktx2.loadAsync(`${base}${n}.ktx2`).catch(() => null))]) as [any, ...(Texture | null)[]];
   if (!gltf || !leafC || !leafN || !barkC || !barkN) return null;
   for (const t of [leafC, barkC]) t.colorSpace = SRGBColorSpace; for (const t of [barkC, barkN]) { t.wrapT = RepeatWrapping; t.anisotropy = 4; } for (const t of [leafC, leafN, barkC, barkN]) (t as any).userData = { shared: true };
-  const models = new Map<string, Model>(); gltf.scene.updateMatrixWorld(true);
-  for (const node of gltf.scene.children as Group[]) { const [, name, lod] = /^(.*)_lod(\d)$/.exec(node.name) ?? []; if (!name) continue; let l = models.get(name); if (!l) models.set(name, (l = [null, null, null])); const parts: Parameters<typeof fuse>[0] = []; node.traverse((c) => { const m = c as Mesh; if (m.isMesh) parts.push({ geo: m.geometry, bark: (m.material as Material).name === "bark", at: m.matrixWorld }); }); l[+lod] = fuse(parts); }
+  const models = new Map<string, Model>(), take = (scene: Group, some: (lod: number) => boolean) => { scene.updateMatrixWorld(true); for (const node of scene.children as Group[]) { const [, name, lod] = /^(.*)_lod(\d)$/.exec(node.name) ?? []; if (!name || !some(+lod)) continue; let l = models.get(name); if (!l) models.set(name, (l = [null, null, null])); const parts: Parameters<typeof fuse>[0] = []; node.traverse((c) => { const m = c as Mesh; if (m.isMesh) parts.push({ geo: m.geometry, bark: (m.material as Material).name === "bark", at: m.matrixWorld }); }); l[+lod] = fuse(parts); } };
+  take(gltf.scene, (l) => l > 0); if (!light) pack.later(async () => { const n = await assets.near("props/trees"); if (n) take(n.scene, (l) => l === 0); });
 
   const wind = uniform(1), now = uniform(0), before = uniform(0); now.onFrameUpdate((f: any) => { before.value = now.value; return f.time; });
   const place = attribute("place", "vec4") as N, info = attribute("info", "vec4") as N, own = varying(info) as N, floor = varying(place.y) as N, tint = varying(attribute("color", "vec4")) as N, q0 = uv() as N, wood = step(1.5, q0.x) as N, p = vec2(q0.x.sub(wood.mul(2)), q0.y) as N;

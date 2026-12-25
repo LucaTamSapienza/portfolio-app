@@ -18,6 +18,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #14110d; col
 #wait em { width: 34px; opacity: .75; filter: blur(1px); animation: run 1.5s ease-in-out infinite; }
 @keyframes run { from { transform: translateX(-40px); } to { transform: translateX(176px); } }
 @media (prefers-reduced-motion: reduce) { #still img { animation: none; } }
+/* no 3D at all, or no scripts: nothing pretends to be on its way */
+.no-3d #wait, .no-3d #keys, .no-3d #to-colosseum, .no-3d #to-sound { display: none; }
+@media (scripting: none) { #wait, #ways { display: none; } }
 #who, #ways { position: fixed; top: calc(var(--gap) + env(safe-area-inset-top)); text-shadow: 0 1px 12px rgb(0 0 0 / .45); z-index: 3; }
 #who { left: var(--gap); }
 #who h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }

@@ -48,7 +48,7 @@ export class Stage {
     this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap; this.renderer.toneMapping = NoToneMapping; this.renderer.info.autoReset = false;
     await this.renderer.init();
-    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.build(); this.resize();
+    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.governor.room = this.tier.room; this.build(); this.resize();
   }
 
   private build() {
@@ -109,9 +109,16 @@ export class Stage {
   }
   /** Feed with the time a frame took: sharpness follows, then the extras. The shaders never change under somebody's wheels. */
   govern(ms: number, dt: number) {
+    this.ask();
     const s = this.governor.sample(ms, dt); if (Math.abs(this.governor.factor - this.factor) > 0.01) this.sharpness(this.governor.factor);
     if (s) this.onThrift?.(s);
   }
+  /** Now and then, how long a frame really keeps the machine busy. */
+  private ask() {
+    const q = (this.renderer.backend as any).device?.queue, g = this.governor; if (!q || g.room <= 1 || this.asking || ++this.turn % 24) return;
+    this.asking = true; const t = performance.now(); queueMicrotask(() => void q.onSubmittedWorkDone().then(() => { const c = performance.now() - t; g.cost = g.cost ? g.cost + (c - g.cost) * 0.25 : c; this.asking = false; }, () => {}));
+  }
+  private asking = false; private turn = 0;
   sharpness(k: number) { this.factor = this.governor.factor = k; this.resize(); }
   render() { this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }

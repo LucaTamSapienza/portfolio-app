@@ -72,7 +72,7 @@ function settle(m: Mesh) {
   const a = m.geometry.attributes, n = a.position.count, e = m.matrixWorld.elements, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), spot = new Float32Array(n * 2).fill(-1), col = new Uint8Array(n * 4), msk = new Uint8Array(n * 4), idx = Uint32Array.from(m.geometry.index!.array);
   for (let i = 0; i < n; i++) {
     const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); pos[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-    nor[i * 4] = a.normal.getX(i) * 127; nor[i * 4 + 1] = a.normal.getY(i) * 127; nor[i * 4 + 2] = a.normal.getZ(i) * 127; uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
+    nor[i * 4] = Math.round(a.normal.getX(i) * 127); nor[i * 4 + 1] = Math.round(a.normal.getY(i) * 127); nor[i * 4 + 2] = Math.round(a.normal.getZ(i) * 127); uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
     for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
   }
   m.geometry.dispose(); return assemble(pos, nor, uvs, spot, col, msk, idx);

@@ -10,6 +10,8 @@ import { Clock } from "./core/clock.ts";
 import { Contact } from "./world/contact.ts";
 import { Input } from "./core/input.ts";
 import { clamp, smooth, wrap } from "./core/math.ts";
+import { pack } from "./core/pack.ts";
+import { likelyTier } from "./core/quality.ts";
 import { Stage } from "./core/stage.ts";
 import { Rain } from "./fx/rain.ts";
 import { Sound } from "./sound/sound.ts";
@@ -49,23 +51,25 @@ export class Game {
   manual = false;
   readonly times: number[] = [];
   readonly ticks = new Set<(dt: number) => void>();
+  /** For the test driver: what was asked for, and when. */
+  readonly pack = pack;
 
   constructor(canvas: HTMLCanvasElement) { this.stage = new Stage(canvas); this.input = new Input(canvas); }
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
-    const { stage, rig, rider, hud } = this; if (place !== "borgata") hud.still(place);
-    await stage.init(rig.camera); hud.progress(0.12); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]);
-    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]); hud.progress(0.34);
+    const { stage, rig, rider, hud } = this; let full = 0; const bar = (k: number) => hud.progress((full = Math.max(full, k))); if (place !== "borgata") hud.still(place); pack.onArrival = (k) => bar(0.04 + k * 0.46); pack.small = likelyTier().lod === 1; pack.ahead(place);
+    await stage.init(rig.camera); pack.small = stage.tier.lod === 1; bar(0.06); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]);
+    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]);
     this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     stage.onThrift = (n) => { this.surround.rest = Math.max(this.surround.rest, n * 2); if (this.mirror) this.mirror.scale = Math.min(this.mirror.scale, 0.5 / n); };
-    const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
+    const j = this.journey; j.dress = (p) => dress(this, p); j.onSoon = (n) => pack.ahead(n); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); this.sound.leave(j.passage?.to); };
     j.onEnter = (p) => { this.sound.enter(p.name, p.plan); this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.light.extra = p.lamps; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null;
       const h = this.air.hour; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); return { x: m.x, z: m.z, light: this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6) }; });
     };
-    await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); hud.progress(0.5);
+    await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); bar(0.5); pack.onArrival = null;
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
-    this.wire(); this.pose(1 / 60); await this.warm(); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else hud.still(null); }; requestAnimationFrame(seen);
+    this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); } }; requestAnimationFrame(seen);
     if (!this.input.touch) this.hud.keys(true);
   }
   /** Shaders are compiled before anybody sees the first frame. */
@@ -73,8 +77,8 @@ export class Game {
     const s = this.stage, all = () => { this.reflect(true); s.render(); }, one = () => { this.reflect(); s.render(); };
     try {
       await s.compile(s.scene, (k) => this.hud.progress(0.5 + k * 0.4), true); s.meter.blind = true; await s.rehearse(all); this.hud.progress(0.95); this.air.shadow.refresh(); this.air.shadow.follow(this.focus); all();
-      // sixty frames a second leave sixteen milliseconds: whoever cannot make it starts with a softer picture instead of a slow one
-      const ms = await s.measure(one); if (ms > 13) s.sharpness(Math.max(0.6, Math.sqrt(12 / ms))); console.debug(`${s.tier.name}: ${ms.toFixed(1)} ms`);
+      // sixty frames a second leave sixteen milliseconds: whoever cannot make it starts with a softer picture instead of a slow one, and phones stay well inside
+      const ms = await s.measure(one); if (ms) s.sharpness(s.governor.begin(ms)); console.debug(`${s.tier.name}: ${ms.toFixed(1)} ms`);
     } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } finally { s.meter.blind = false; }
   }
 

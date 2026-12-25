@@ -1,4 +1,5 @@
 // The few words on screen. Everything here is plain HTML, so it also works before, after and without the 3D.
+import { pack } from "../core/pack.ts";
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
 export class Hud {
@@ -23,7 +24,7 @@ export class Hud {
   /** A real frame of a place while the place itself gets ready, or null when it is there. Nobody ever looks at a black page. */
   still(place: string | null, words = "") {
     const s = $("#still"), w = $("#wait"); s.classList.toggle("on", !!place); w.classList.toggle("on", !!place); if (!place) return; if (words) w.firstElementChild!.textContent = words;
-    const img = s.querySelector("img")!, to = `/assets/stills/${place}.webp`; if (img.getAttribute("src") !== to) { s.querySelector("source")!.srcset = to.replace(".webp", "-tall.webp"); img.src = to; }
+    const img = s.querySelector("img")!, to = pack.url(`stills/${place}.webp`); if (img.getAttribute("src") !== to) { s.querySelector("source")!.srcset = pack.url(`stills/${place}-tall.webp`); img.src = to; }
   }
   veil(on: boolean, s = 0.42) { this.dark.style.transitionDuration = `${s}s`; this.dark.classList.toggle("on", on); }
 }

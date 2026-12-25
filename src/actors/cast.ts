@@ -2,6 +2,7 @@
 import { Box3, Group, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
 import { outfit } from "../core/matter.ts";
+import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
 import { realScooter } from "./bodies.ts";
 import { Luca } from "./luca/body.ts";
@@ -42,6 +43,6 @@ function rim(bag: Object3D, nest: Object3D): [Vector3, Vector3] {
 function resting(helmet: Object3D) { const c = helmet.clone(true), out = new Group(), box = new Box3(); c.position.set(0, 0, 0); c.quaternion.identity(); c.visible = true; c.updateMatrixWorld(true); box.setFromObject(c); const m = box.getCenter(new Vector3()); c.position.set(-m.x, -box.min.y, -m.z); out.add(c); return out; }
 
 /** What can arrive while the visitor is already riding. */
-export async function enrolLater(g: Game) {
-  const tweet = await g.assets.model("vehicles/scooter_tweet.glb"); if (tweet) g.rider.garage.tweet = () => realScooter(tweet); g.rider.arrived();
+export function enrolLater(g: Game) {
+  pack.later(async () => { const low = g.stage.tier.lod === 1 ? await g.assets.model("vehicles/scooter_tweet_lod1.glb") : null, tweet = low ?? (await g.assets.model("vehicles/scooter_tweet.glb")); if (tweet) g.rider.garage.tweet = () => realScooter(tweet); g.rider.arrived(); });
 }
