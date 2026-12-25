@@ -44,5 +44,7 @@ for (const [type, x, z, yaw] of [["car_hatch_blue", -25.6, 84.2, 0.03], ["car_pa
 // benches of the same stone as everything else, a bin that nobody empties before an exam, two barriers that nobody ever takes back
 p.prop("bench_stone", -22.6, 86, Math.PI / 2, { box: [1.05, 0.3] }).prop("bench_stone", -22.6, 100.6, Math.PI / 2, { box: [1.05, 0.3] }).prop("bench_stone", 22.6, 84.6, -Math.PI / 2, { box: [1.05, 0.3] });
 p.prop("bin", -22.5, 88.1, Math.PI / 2, { r: 0.24, full: true });
+// and the students, who come in threes: what stands here at seven in the evening goes home at eight
+for (const [type, x, z, yaw] of [["scooters", -25.3, 91.2, -Math.PI / 2], ["car_panda_white", -25.6, 114.6, 0.02], ["car_hatch_grey", -25.7, 120.9, Math.PI], ["car_panda_red", -25.6, 133.4, 0], ["scooters", 25.3, 92.4, Math.PI / 2], ["car_hatch_white", 25.6, 98.6, Math.PI - 0.03], ["car_hatch_blue", 25.6, 137.6, 0.03]]) p.prop(type, x, z, yaw, { box: type === "scooters" ? [1.3, 1] : [0.9, 2.05], extra: 1 });
 p.prop("transenna", -13.9, 84.6, Math.PI + 0.1, { box: [1.15, 0.2] }).prop("transenna", -16.0, 85.4, Math.PI - 0.62, { box: [1.15, 0.2] });
 export default p;

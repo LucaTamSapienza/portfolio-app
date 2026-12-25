@@ -10,7 +10,7 @@ from .green import hanging, tuft
 
 def barrier(p):
     """The steel barrier every city owns too many of: 2.3 metres, two flat feet, bars a hand apart."""
-    T = dict(tint=(.52, .53, .52), own=0, rough=.42, grime=.35); w, h = 1.1, 1.08
+    T = dict(tint=(.30, .305, .30), own=0, rough=.62, grime=.6); w, h = 1.1, 1.08      # zinc that has gone grey: as pale as new, under floodlights every bar was a white dash
     p.tube([(-w, .12, 0), (-w, h - .1, 0), (-w + .03, h - .03, 0), (-w + .1, h, 0), (w - .1, h, 0), (w - .03, h - .03, 0), (w, h - .1, 0), (w, .12, 0)], .019, 6, **T); p.tube([(-w, .2, 0), (w, .2, 0)], .016, 5, **T)
     for x in np.linspace(-w, w, 17)[1:-1]: p.tube([(x, .2, 0), (x, h, 0)], .0065, 4, **T)
     for x in (-w * .72, w * .72): p.box((x, .012, 0), (.05, .014, .62), **T); p.box((x, .11, 0), (.022, .2, .022), **T, faces="lrfb")

@@ -10,7 +10,7 @@ import type { FarPine, Probes } from "./level.ts";
 import { STATIC } from "./sun.ts";
 import { KINDS, modelOf, share } from "./woods.ts";
 
-const { Fn, attribute, cameraViewMatrix, cos, dFdx, dFdy, float, frontFacing, interleavedGradientNoise, max, mix, normalLocal, normalWorld, positionLocal, positionPrevious, positionView, positionViewDirection, positionWorld, screenCoordinate, sign, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, floor: steps, fract, mod, attribute, cameraViewMatrix, cos, dFdx, dFdy, float, frontFacing, interleavedGradientNoise, max, mix, normalLocal, normalWorld, positionLocal, positionPrevious, positionView, positionViewDirection, positionWorld, screenCoordinate, sign, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
 /** Bark repeats upwards: v is stored divided by this. */
@@ -18,7 +18,7 @@ const BARK_V = 32;
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 type Model = (BufferGeometry | null)[];
-interface Spot { x: number; y: number; z: number; yaw: number; scale: number; tone: number; /** Out of reach: no shadow, no reflection, never in full detail. */ far?: boolean }
+interface Spot { x: number; y: number; z: number; yaw: number; scale: number; tone: number; /** Out of reach: no shadow, no reflection, never in full detail. */ far?: boolean; /** What the wind of a hundred winters did to it, both in steps from 0 to 7: how far it leans, how wide its crown is (3 as it was modelled). */ lean?: number; wide?: number }
 /** Trunk and leaves of one version in one geometry. The trunk is told apart by its u, two units further on. */
 function fuse(parts: { geo: BufferGeometry; bark: boolean; at: Matrix4 }[]): BufferGeometry {
   const n = parts.reduce((t, p) => t + p.geo.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), col = new Uint8Array(n * 4), idx = new Uint32Array(parts.reduce((t, p) => t + p.geo.index!.count, 0)), v = new Vector3(); let o = 0, k = 0;
@@ -55,7 +55,7 @@ class Stand {
   }
   private fill(m: Mesh, who: [number, number][], wind = 1) {
     const g = m.geometry as InstancedBufferGeometry, place = g.attributes.place as InstancedBufferAttribute, info = g.attributes.info as InstancedBufferAttribute, pts: Vector3[] = []; g.instanceCount = who.length; m.visible = who.length > 0; if (!who.length) return; let big = 0;
-    who.forEach(([i, keep], q) => { const s = this.spots[i]; place.setXYZW(q, s.x, s.y, s.z, s.yaw); info.setXYZW(q, s.scale, keep, wind, s.tone); pts.push(new Vector3(s.x, s.y, s.z)); big = Math.max(big, s.scale); }); place.needsUpdate = info.needsUpdate = true;
+    who.forEach(([i, keep], q) => { const s = this.spots[i]; place.setXYZW(q, s.x, s.y, s.z, s.yaw); info.setXYZW(q, s.scale, keep, wind, s.tone * 0.98 + (s.lean ?? 0) + 8 * (s.wide ?? 3) + (s.far ? 64 : 0)); pts.push(new Vector3(s.x, s.y, s.z)); big = Math.max(big, s.scale); }); place.needsUpdate = info.needsUpdate = true;
     g.boundingSphere!.setFromPoints(pts); g.boundingSphere!.radius += g.userData.reach * big + 0.5;
   }
   update(x: number, z: number) {
@@ -104,11 +104,11 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
   take(gltf.scene, (l) => l > 0); if (!light) pack.later(async () => { const n = await assets.near("props/trees"); if (n) take(n.scene, (l) => l === 0); });
 
   const wind = uniform(1), now = uniform(0), before = uniform(0); now.onFrameUpdate((f: any) => { before.value = now.value; return f.time; });
-  const place = attribute("place", "vec4") as N, info = attribute("info", "vec4") as N, own = varying(info) as N, floor = varying(place.y) as N, tint = varying(attribute("color", "vec4")) as N, q0 = uv() as N, wood = step(1.5, q0.x) as N, p = vec2(q0.x.sub(wood.mul(2)), q0.y) as N;
+  const place = attribute("place", "vec4") as N, info = attribute("info", "vec4") as N, bent = Fn(() => { const k = steps(info.w); return vec4(fract(info.w), mod(k, 8), mod(steps(k.div(8)), 8).sub(3), step(63.5, k)); })() as N, own = varying(info) as N, self = varying(bent) as N, floor = varying(place.y) as N, tint = varying(attribute("color", "vec4")) as N, q0 = uv() as N, wood = step(1.5, q0.x) as N, p = vec2(q0.x.sub(wood.mul(2)), q0.y) as N;
   // a slow lean of the whole crown, a small shiver of each tuft
   const push = (q: N, t: N) => { const g = attribute("color", "vec4") as N, a = q.x.mul(0.13).add(q.z.mul(0.11)), slow = sin(t.mul(0.83).add(a)).mul(0.6).add(sin(t.mul(0.37).add(a.mul(1.7))).mul(0.4)).add(0.35), fast = sin(t.mul(3.7).add(g.z.mul(6.283)).add(q.x.mul(1.9))); return vec3(slow.mul(0.085), fast.mul(0.016), slow.mul(0.05).add(fast.mul(0.02))).mul(g.y).mul(info.z).mul(wind); };
   const swing = Fn((_: any, b: any) => {
-    const sn = sin(place.w), cs = cos(place.w), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn))), n = spin(normalLocal).toVar(), q = spin(positionLocal).mul(info.x).add(place.xyz).toVar();
+    const sn = sin(place.w), cs = cos(place.w), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn))), n = spin(normalLocal).toVar(), was = positionLocal, shape = bent.toVar(), up = smoothstep(2, 9, was.y), girth = shape.z.mul(0.085).mul(up).add(1), /* it leans from the foot and straightens under the crown, as they do */ lean = shape.y.mul(0.034).mul(was.y.sub(was.y.mul(was.y).mul(0.022))), q = spin(vec3(was.x.mul(girth).add(lean), was.y, was.z.mul(girth))).mul(info.x).add(place.xyz).toVar();
     normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(q.add(push(q, before))); return q.add(push(q, now));
   });
   const noise = interleavedGradientNoise(screenCoordinate.xy).add(luck).fract() as N;
@@ -132,12 +132,14 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     const ruffle = face.add(t.mul(xy.x).add(b.mul(xy.y.negate())).mul(0.55)), flat = t.mul(xy.x).add(b.mul(xy.y.negate())).add(face.mul(out).mul(max(float(1).sub(xy.dot(xy)), 0.02).sqrt()));
     m.normalNode = mix(mix(ruffle, flat, whole), barkN1, wood).normalize();
     // no two trees are the same green, no two tufts either; what is deep inside is older and darker
-    const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade).mul(uniform(night ? new Vector3(0.94, 0.78, 0.84) : new Vector3(1, 1, 1))), // under sodium lamps green is the first colour to go
+    const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), self.x).mul(mix(vec3(1), vec3(0.68, 0.76, 0.86), self.w)).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade).mul(uniform(night ? new Vector3(0.94, 0.78, 0.84) : new Vector3(1, 1, 1))), // under sodium lamps green is the first colour to go
       // needles are thinner than a pixel: let through as much light as they really do, every tuft with its own grain
-      dust = interleavedGradientNoise(screenCoordinate.yx.add(17)).add(tint.z.mul(7.31)).add(fate).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0));
+      dust = interleavedGradientNoise(screenCoordinate.yx.add(17)).add(tint.z.mul(7.31)).add(fate).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0).mul(whole.mul(-0.72).add(1)));
     // far away a tree is four pictures round a pole: only the one that faces the eye is there, two of them for a moment while they change. A picture on its own only hides when it is a line
     const eye = positionView.normalize(), tilt = eye.dot(cameraViewMatrix.transformDirection(vec3(0, 1, 0))), facing = face.dot(eye).abs(), edge = mix(float(1), mix(smoothstep(0.12, 0.4, facing), smoothstep(0.866, 0.913, facing.div(max(tilt.mul(tilt).oneMinus(), 0.05).sqrt())), step(0.5, tint.w)), whole);
-    m.colorNode = vec4(mix(col, barkCol, wood), mix(edged(a).mul(step(noise.add(0.618).fract(), edge)), 1, wood)); m.alphaTest = 0.5; m.alphaToCoverage = !grain; m.side = DoubleSide; m.shadowSide = DoubleSide; m.roughnessNode = mix(float(0.62), Bn.z, wood); m.specularIntensityNode = mix(float(0.4), 1, wood);
+    // A picture on its way out goes to pieces like a crown does, in gaps a hand or two metres wide with the sky in them. Pixel by pixel it was a printer's screen hung under every pine
+    const g = p.mul(260), gaps = sin(g.x.add(sin(g.y.mul(1.31)).mul(1.7))).mul(sin(g.y.mul(1.17).add(sin(g.x.mul(0.83)).mul(1.9)))).mul(0.62).add(sin(g.x.mul(2.9).add(g.y.mul(1.3))).mul(sin(g.y.mul(3.3).sub(g.x.mul(0.7)))).mul(0.38)).mul(0.5).add(0.5), gone = mix(noise.add(0.618).fract(), gaps.mul(0.86).add(noise.mul(0.14)), whole);
+    m.colorNode = vec4(mix(col, barkCol, wood), mix(edged(a).mul(step(gone, edge.mul(1.02))), 1, wood)); m.alphaTest = 0.5; m.alphaToCoverage = !grain; m.side = DoubleSide; m.shadowSide = DoubleSide; m.roughnessNode = mix(float(0.62), Bn.z, wood); m.specularIntensityNode = mix(float(0.4), 1, wood);
     m.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(0.98, 1.16, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)).mul(wood.oneMinus()); m.thicknessDistortionNode = float(0.25); m.thicknessAmbientNode = float(0.05); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = uniform(night ? 0.3 : 1.25); // the sun goes through a tuft; a headlight four metres away only turned it into a green lamp
     return m;
   };
@@ -151,7 +153,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
         const kind = KINDS[t.type]; if (!kind || !kind.models.every((m) => models.has(m))) continue; kinds.add(t.type); const name = modelOf(t.type, t.seed), y = ground.height(t.x, t.z) - 0.03, s = (t.scale ?? 1) * (0.93 + 0.14 * rnd(t.seed * 3.1));
         const l = by.get(name) ?? []; by.set(name, l); l.push({ x: t.x, y, z: t.z, yaw: t.yaw + (t.type === "pine_far" ? 0 : rnd(t.seed) * Math.PI * 2), scale: s, tone: rnd(t.seed * 5.7) });
       }
-      beyond.forEach((t, i) => { const name = KINDS.pine.models[Math.floor(rnd(i * 1.7) * 3)], l = by.get(name) ?? []; by.set(name, l); l.push({ x: t.x, y: t.y - 0.05, z: t.z, yaw: t.yaw, scale: t.scale, tone: rnd(i * 5.7), far: true }); });
+      beyond.forEach((t, i) => { const name = KINDS.pine.models[Math.floor(rnd(i * 1.7) * 3)], l = by.get(name) ?? []; by.set(name, l); l.push({ x: t.x, y: t.y - 0.05, z: t.z, yaw: t.yaw, scale: t.scale, tone: rnd(i * 5.7), far: true, lean: rnd(i * 2.3 + 0.4) < 0.4 ? 2 + Math.floor(rnd(i * 4.1) * 4) : Math.floor(rnd(i * 4.1) * 2), wide: Math.floor(rnd(i * 3.7 + 1) * 7) }); });
       const mine: Stand[] = []; for (const [name, spots] of by) { const kind = Object.values(KINDS).find((k) => k.models.includes(name))!, s = new Stand(models.get(name)!, spots, kind.tall / 14, mat, light); mine.push(s); root.add(s.root); }
       root.userData.kinds = kinds; stands.set(root, mine); all.add(root); mine.forEach((s) => s.update(1e6, 1e6)); return root;
     },

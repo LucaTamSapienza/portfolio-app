@@ -58,12 +58,17 @@ def clipped(seed, more=False, foot=True, top=True):
             for x in (-.3, .02, .33): x += rng.normal(0, .05); p.tube([v3(x, -.12, .17), v3(x + rng.normal(0, .06), .30, .19)], .012, 3, tint=(.15, .12, .09), own=0, rough=.95, grime=.3)
         # rows of a net, shaken: chance alone leaves holes, and a hole in a hedge is the first thing one sees
         spots = [(x, y, 1) for y in (.10, .32, .54, .76) for x in (-.36, -.12, .12, .36)] + [(x, y, -1) for y in (.2, .5, .78) for x in (-.3, .05, .38)] + ([(x, 1., z) for z in (-.5, .5) for x in (-.38, -.13, .12, .37)] if top else [(x, .97, 1) for x in (-.38, -.13, .12, .37)] + [(x, .98, -1) for x in (-.2, .2)])
+        # what one sees through where a branch has died: not the wall, the dark and the bare wood. One piece in two has such a place, each somewhere else
+        gap = [(-.16, .60, .23), None, (.20, .36, .19), None][seed]
         for i, (x, y, f) in enumerate(spots):
             if (i % 2 == 1) != more or (more and f == -1): continue      # behind, half as many: who rides sees the front
+            if gap and f == 1 and y < 1. and np.hypot(x + (.12 if int(y * 9) % 2 else 0) - gap[0], (y - gap[1]) * .9) < gap[2]: rng.normal(size=9); continue
             x += (.12 if int(y * 9) % 2 else 0) + rng.normal(0, .035); lid = y == 1.; s = size * rng.uniform(.82, 1.22)
             if lid: c, n = v3(x, .94 + rng.normal(0, .025), f * .28), v3(0, 1, f * .7)
             else: y += rng.normal(0, .03); c, n = v3(x, y, f * (.235 - .05 * max(0, y - .6)) + wave(x, y)), v3(0, .22, f)
             r, u = turned(n, rng, .30, .28); it.append((c - u * s / 2, r * rng.choice([-1, 1]), u, s, s, CELL["hedge"], WHOLE, float(np.clip(.38 - y, 0, .4)), look))
+        if gap and more:
+            for _ in range(7): a_ = v3(gap[0] + rng.normal(0, .07), gap[1] - .22 + rng.normal(0, .05), .17); b_ = v3(gap[0] + rng.normal(0, .17), gap[1] + rng.uniform(.02, .26), rng.uniform(.20, .27)); p.tube([a_, (a_ + b_) / 2 + v3(rng.normal(0, .025), 0, .015), b_], .0038, 3, tint=(.21, .165, .115), own=0, rough=.95, grime=.2)
         for _ in range(2 if top and more else 0):      # what grew since June
             x = rng.uniform(-.42, .42); r = unit(v3(1, 0, rng.normal(0, .7))); u = unit(v3(rng.normal(0, .3), 1, rng.normal(0, .3))); h = rng.uniform(.22, .32); it.append((v3(x, .80, rng.uniform(-.12, .12)), r, u, h * .8, h * rng.uniform(1., 1.25), CELL["hedge"], WHOLE, 0., look))
         leaves(p, it)
@@ -115,6 +120,12 @@ def joint(cell, seed, w=.34, h=.27):
     return b
 
 # ---- ivy: four small things that cling, and a gardener that puts them where the stones are. All of them hang from their origin, wall behind at z = 0 ----
+def hoop(hit=False):
+    """Two feet in the ground and a bow between them, knee high: what keeps cars off every flower bed of Rome."""
+    def b(p):
+        T = dict(tint=(.055, .115, .075), own=0, rough=.5, grime=.8); a = np.linspace(0, np.pi, 9); lean = .16 if hit else 0.
+        p.tube([v3(-.30, -.12, 0), *[v3(-.30 * np.cos(t), .24 + .20 * np.sin(t), lean * (.5 + .5 * np.sin(t)) * (1.6 if np.cos(t) > 0 else .7)) for t in a], v3(.30, -.12, 0)], .013, 6, **T)
+    return b
 def mat(seed):
     """What lies on a coping: leaves that look at the sky, one over the other, nothing seen through them."""
     def b(p):
@@ -427,6 +438,23 @@ class Green:
     def holds(s, solid, q, need=2):
         """Is there a wall behind this creeper, or a ledge under it?"""
         pos, yaw, sc = q[:3]; n, r = v3(np.sin(yaw), 0, np.cos(yaw)), v3(np.cos(yaw), 0, -np.sin(yaw)); return sum(bool(solid.cast(pos + r * x * sc[0] + UP * y * sc[1] + n * .5, -n, 1.0)) or bool(solid.cast(pos + r * x * sc[0] + UP * .3, -UP, .5)) for x, y in ((0, -.05), (-.3, -.1), (.3, -.1))) >= need
+    def lawn(s):
+        """The corner that the city calls a garden: grass that nobody waters, a path that everybody has cut across it, hoops of green iron along the pavement, some of them missing, some of them hit by a car."""
+        from shapely.geometry import LineString, Polygon
+        from shapely.ops import unary_union
+        S = s.S; Z = S.plan.d["zones"].get("lawn")
+        if not Z: return
+        rng = np.random.default_rng(417); y = lambda q: float(S.plan.y(*q)); way = LineString(Z["path"]).buffer(Z["half"]); area = Polygon(Z["poly"]).difference(unary_union([way, S.g.covered.buffer(.15), S.plan.holes.buffer(.4)] + [Polygon(b["poly"]).buffer(.4) for b in S.plan.d["buildings"]]))
+        n = s.sow(area, y, rng, 1.5, .55, .92); edge = way.buffer(.35).difference(way).intersection(Polygon(Z["poly"])); n += s.sow(edge, y, rng, 1.2, .2, .6)
+        for line in Z["hoops"]:
+            a, b = (np.array(q, float) for q in line); L = np.linalg.norm(b - a); U = (b - a) / L
+            for k in range(int(L / .62)):
+                if rng.random() < .13: continue
+                q = a + U * (k + .5) * .62; hit = rng.random() < .12; S.parts.place(f"yard_hoop{int(hit)}", hoop(hit), v3(q[0], y(q), q[1]), float(np.arctan2(-U[1], U[0])) + rng.normal(0, .03), (1, rng.uniform(.93, 1.04), 1), "#ffffff", rng.random())
+        P = np.asarray(Z["path"], float)
+        for _ in range(26):      # what was thrown from the path, never far from it
+            i = int(rng.integers(len(P) - 1)); q = P[i] + (P[i + 1] - P[i]) * rng.random() + rng.normal(0, 1.1, 2); S.lay(4, *q, rng.uniform(0, 6), rng.uniform(.3, .55), rng.uniform(.25, .45))
+        print(f"lawn: {n} clumps on {area.area:.0f} m2")
     def finish(s):
         """Last of all, when every stone is in its place."""
         at = np.array([q[0][[0, 2]] for q in s.tips] or np.zeros((0, 2)))

@@ -110,7 +110,7 @@ class Scene:
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.signs(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); s.yard and s.yard.stands and s.yard.check(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
+        s.cables(); s.signs(); s.G.wild(); s.G.lawn(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); s.yard and s.yard.stands and s.yard.check(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.G.finish(); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .19, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)

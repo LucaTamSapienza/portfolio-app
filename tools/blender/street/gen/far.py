@@ -48,7 +48,7 @@ def garden(S, cx, cz, U, W, w, d, base, rng):
     """At its feet: a few trees nobody planted, never against a door."""
     for _ in range(6): sg = rng.choice([-1, 1]); q = v3(cx, 0, cz) + (U * rng.uniform(-.7, .7) * w + W * sg * (d / 2 + rng.uniform(5, 10)) if rng.random() < .6 else W * rng.uniform(-.7, .7) * d + U * sg * (w / 2 + rng.uniform(5, 10))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.7), rng)
 def city(S, A, base):
-    odd = np.random.default_rng(1961); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
+    odd = np.random.default_rng(1961); green = np.random.default_rng(1962); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
     turn = rng.uniform(-.2, .2); cs, sn = np.cos(turn), np.sin(turn); reach = 230; n = 0
     for gx in np.arange(x0 - reach, x1 + reach, st):
         for gz in np.arange(z0 - reach, z1 + reach, st):
@@ -62,6 +62,9 @@ def city(S, A, base):
             a = turn + rng.choice([0, np.pi / 2]); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); c = v3(cx, 0, cz); foot = Polygon([(c + U * i * w / 2 + W * j * d / 2)[[0, 2]] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
             if keep.intersects(foot) or (S.only is not None and S.only.distance(foot) > 200): continue
             fl_ = int(rng.integers(A["floors"][0], A["floors"][1] + 1)); h = fl_ * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
+            if S.plan.name == "colosseo":      # half a stop below the monument, or they ask to be looked at as much as it does. And on this hill there is hardly a house without a pine in front of it
+                col = col * .72; to = unit(v3(-cx, 0, 40 - cz)); q = c + to * (max(w, d) / 2 + green.uniform(4, 8)) + np.cross(to, UP) * green.uniform(-.55, .55) * w
+                if green.random() < .62 and not keep.contains(Point(q[0], q[2])): k_ = green.uniform(.72, 1.25); S.parts.place(f"farpine{green.integers(2)}", pine(int(green.integers(2))), (q[0], ground_y(S, q[0], q[2], base), q[2]), green.uniform(0, 6), (k_, k_ * green.uniform(.94, 1.1), k_), "#ffffff", green.random())
             if A.get("open"):      # the few that whoever rides past looks at are built, not painted
                 line = np.concatenate([r.at(np.arange(0, r.length, 3.0)) for k, r in S.plan.roads.items() if k == "main"]); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
                 if gap[i] < SEEN and open_(S.plan, line[gap < SEEN + 25], (cx, cz)) >= 5: print(f"  built block at {cx:.0f} {cz:.0f}, {gap[i]:.0f} m from the road"); block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue

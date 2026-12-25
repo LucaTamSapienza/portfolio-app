@@ -39,5 +39,8 @@ export function mineral(base: Tile, under: Tile, macro: Macro, p: N, paint: N, a
       col.assign(min(col.mul(vec3(1.34, 1.265, 1.115)), vec3(0.84))); col.mulAssign(mix(vec3(1), vec3(0.3, 0.285, 0.262), soot.mul(0.86)));
     });
   });
+  // Holes and trowel marks are a few millimetres: once a pixel is wider than they are, the wall is flat. What the smaller copies of the picture still hold is not relief, it is the squares
+  // they were packed in, and a lamp right above a wall lights them up one by one
+  const px = pixels(p).toVar(), wide = max(px.x, px.y), worn = plaster.greaterThan(0.5).select(smoothstep(0.022, 0.006, wide), smoothstep(0.0085, 0.0022, wide)); nrm.mulAssign(mix(float(1), worn.mul(0.88).add(0.12), max(plaster, smoothstep(1.4, 1.6, joints)).clamp(0, 1)));
   return { col, rough, nrm, a, plaster };
 }

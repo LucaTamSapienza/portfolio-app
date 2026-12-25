@@ -107,8 +107,8 @@ const by = (type, deg, out, box = [0.9, 2.05], turn = 0) => { const [x, z] = E(d
 by("car_hatch_grey", 13.5, 10.4); by("car_panda_white", 17.4, 10.3, [0.82, 1.75]); by("car_hatch_blue", 21.3, 10.5, undefined, Math.PI);
 by("car_hatch_white", 156.5, 10.3); by("scooters", 160.2, 10.2, [1, 1.3], Math.PI / 2); by("car_panda_red", 164, 10.4, [0.82, 1.75], Math.PI);
 // two bicycles on the pavement where the day arrives, drawn by src/play/folk.ts. A car stood here, and it was the first thing one saw of the Colosseum
-for (const d of [46.5, 47.7]) { const q = along(p.curves.arrivo, d, 4.45); p.out.colliders.circles.push([Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100, 0.4]); }
-{ const posts = [[128, 143], [38, 50]].flatMap(([a, b]) => Array.from({ length: 8 }, (_, i) => E(a + ((b - a) * i) / 7, 7.4))); p.zone("posts", posts.map((q) => q.map((v) => Math.round(v * 100) / 100))); posts.forEach(([x, z]) => p.out.colliders.circles.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 0.14])); }
+for (const d of [45.6, 48.1]) { const q = along(p.curves.arrivo, d, 4.45); p.out.colliders.circles.push([Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100, 0.4]); }
+{ const posts = [[128, 143], [38, 50], [62, 74]].flatMap(([a, b]) => Array.from({ length: 8 }, (_, i) => E(a + ((b - a) * i) / 7, 7.4))); p.zone("posts", posts.map((q) => q.map((v) => Math.round(v * 100) / 100))); posts.forEach(([x, z]) => p.out.colliders.circles.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 0.14])); }
 { const [x, z] = E(117, 30.2), a = Math.atan2(-x, -z); p.zone("kiosk", [x, z, a].map((v) => Math.round(v * 1000) / 1000)); p.out.colliders.boxes.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 1.5, 1.2, Math.round(a * 1000) / 1000]); }
 
 // the people of src/play/crowd.ts: nobody rides through them
@@ -125,6 +125,8 @@ p.line("lamp_roman", "anello", "R", 10, 240, 24, 6.2, { r: 0.18 });
 p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 });
 // this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
 p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });
+// and one behind the first house: without it the side that looks at the hill was a black hole cut in the evening
+p.prop("lamp_roman", 51.5, 199, -1.6, { r: 0.18 });
 p.line("pine", "salita_o", "L", 24, 130, 15, 8, { jitter: 3 }).line("pine", "salita_e", "L", 40, L1 - 34, 15, 8, { jitter: 3 });
 // a few cypresses stand on the side of the hill, where the ramps end: between the road and the monument they were black walls that cut it in two
 for (const [x, z] of [[-133, 78], [-133.5, 84.5], [-132, 91.5]]) p.prop("cypress", x, z);

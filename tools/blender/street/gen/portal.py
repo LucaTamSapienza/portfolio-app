@@ -173,7 +173,7 @@ def bank(S, B, reach, prof, ch, rng):
         if y is not None: S.parts.place(name, build, v3(q[0], y - sink, q[1]), yaw + turn, sc, color, rng.random())
         return y
     tree = lambda d, l, v, w=1.0: stand(d, l, f"farpine{v}", pine(v), (w, w, w), sink=.25, turn=rng.uniform(0, 6))
-    if kind == "road": [stand(12.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; tree(17, -6.5, 0, 1.05); tree(20, 5.0, 1, .92)
+    if kind == "road": [stand(12.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; tree(16, -7.5, 0, 1.26); tree(23, 1.5, 1, .84); tree(18, 6.5, 1, .98)
     elif kind == "railway": [stand(9, l, "mast", mast, turn=np.pi * (l > 0), sink=.3) for l in (-7.5, 7.5)]; [stand(6.0, l, "guardrail", guard, color="#777b78", sink=.12) for l in np.arange(-9, 9.1, 2)]
-    elif kind == "street": [stand(9.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, .95); tree(19, 9.0, 0, .85)
-    else: tree(12, -7.6, 0, 1.0); tree(18, -3.4, 1, .76); tree(13, 8.2, 0, .88)      # two that grew up together and one on its own: evenly spaced they are three umbrellas
+    elif kind == "street": [stand(9.5, l, "guardrail", guard, color="#8d918f", sink=.12) for l in np.arange(-9, 9.1, 2)]; [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, 1.08); tree(21, 9.0, 0, .78)
+    else: tree(12, -7.6, 0, 1.18); tree(18, -3.4, 1, .72); tree(14, 8.2, 0, .92)      # two that grew up together and one on its own: evenly spaced they are three umbrellas
