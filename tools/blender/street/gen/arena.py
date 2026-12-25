@@ -26,8 +26,8 @@ def build(S):
     for a, b in Z["beds"]["spans"]:
         near, far = Z["beds"]["near"], Z["beds"]["far"]
         for line in (arc(a, b, near), arc(a, b, far), [ring(a, near), ring(a, far)], [ring(b, near), ring(b, far)]):
-            for q, t in along(line, .98):
-                g = rng.uniform(.62, .8); U = v3(t[0], 0, t[1]); W = unit(np.cross(U, UP)); S.bag.box(S.chunk([q]), "kerb", v3(q[0], y(q) - .02 + rng.uniform(-.006, .006), q[1]) + W * rng.uniform(-.008, .008), U, UP, W, (.974, .24, .17), bevel=.02, tint=(g, g * .965, g * .89, rng.random()), mask=(0, .5, 0, .4), dens=4, faces="ufblr", uv0=tuple(rng.uniform(0, 9, 2)))
+            for q, t in along(line, 1.5):
+                g = rng.uniform(.62, .8); U = v3(t[0], 0, t[1]); W = unit(np.cross(U, UP)); S.bag.box(S.chunk([q]), "kerb", v3(q[0], y(q) - .02 + rng.uniform(-.006, .006), q[1]) + W * rng.uniform(-.008, .008), U, UP, W, (1.49, .24, .17), bevel=.02, tint=(g, g * .965, g * .89, rng.random()), mask=(0, .5, 0, .4), dens=4, faces="ufb", uv0=tuple(rng.uniform(0, 9, 2)))
     # barriers: two bends that close the square, two short runs on the step of the monument
     for line in Z["barriers"]["lines"] + [[p.tolist() for p in arc(*r, 5.5)] for r in Z["barriers"].get("step", [])]:
         for q, t in along(line, 2.32):
@@ -40,7 +40,7 @@ def build(S):
             if not contains_xy(g, x, z): continue
             e = 1e-1; steep = abs(y((x + e, z)) - y((x - e, z))) / (2 * e) + abs(y((x, z + e)) - y((x, z - e))) / (2 * e); d = edge.distance(Point(x, z)); lump = np.sin(x * .31 + 1.7 * np.sin(z * .13)) + np.sin(z * .27 + 1.3 * np.sin(x * .19))
             if rng.random() > (.5 if steep > .2 else .5 if d < .5 else .05) * (.55 + .45 * lump): continue
-            k = "straw" if rng.random() < .3 + .25 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), "#ffffff", rng.random())
+            k = "straw" if rng.random() < .12 + .12 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), "#ffffff", rng.random())
     # capers root in the joints of tuff, halfway up, and hang from there
     roads = list(P.roads.values())
     for w in P.d["walls"]:

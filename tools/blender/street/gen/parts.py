@@ -127,7 +127,7 @@ def knobs(p):
             t = 2 * np.pi * j / n; o = v3(np.cos(t), np.sin(t), 0)
             for (r, z), (dr, dz) in zip(prof, d): Pp.append(v3(sx * .13, 1.12, .02) + o * r + v3(0, 0, z)); Nn.append(unit(o * dz - v3(0, 0, 1) * dr))
             if j: b = (j - 1) * k; F += [f for i in range(k - 1) for f in ((b + i, b + k + i + 1, b + i + 1), (b + i, b + k + i, b + k + i + 1))]
-        p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), (*q["tint"][:3], .5), (q["rough"], 1, 0, .1))
+        p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), (*q["tint"][:3], .5), (.24, .3, 0, .1))
 def portone(w, h):
     """The street door of a Roman block: two leaves of old wood, a glazed fanlight with iron bars, brass worn by hands."""
     def b(p):

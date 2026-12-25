@@ -33,7 +33,7 @@ const strike = (t: number, luck: number) => { if (t <= 0) return 0; const a = 0.
 /** How each lamp has aged: nothing at all where one is broken, always the same ones. Somebody chose them: never under a name, and
  *  where the wall is seen from the terrace the dark ones make it round. Storeys 0 to 2, then the row that washes the attic. */
 const BROKEN = [[13, 16, 22, 27, 33, 38], [14, 19, 25, 26, 32, 37], [13, 17, 18, 24, 29, 30, 36, 40], [14, 16, 19, 20, 23, 26, 29, 31, 34, 37, 39]], FORCE = [0.62, 1, 0.92, 0.62];
-const mood = (f: number, i: number) => { const h = Math.abs(Math.sin(i * 12.9898 + f * 78.233) * 43758.5453) % 1; if (i >= PLAN.from && i <= PLAN.to ? BROKEN[f].includes(i) : h > 0.7) return 0; return FORCE[f] * (0.62 + 0.62 * ((h * 7.13) % 1)); };
+const mood = (f: number, i: number) => { const h = Math.abs(Math.sin(i * 12.9898 + f * 78.233) * 43758.5453) % 1; if (i >= PLAN.from && i <= PLAN.to ? BROKEN[f].includes(i) : h > 0.7) return 0; return FORCE[f] * (0.36 + 0.94 * ((h * 7.13) % 1) ** 0.8); };
 /** Somebody is always at work in there: these are on before you arrive, and tell from far away what the rest will be like. */
 const AWAKE = [[20, 30], [15, 16, 21, 23, 28, 34], [15, 21, 27, 33], [17, 18, 24, 25, 30]];
 
@@ -52,13 +52,13 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   const light = (i: number) => { const b = wrapBay(i); if (since[b] >= 0) return; for (let f = 0; f < 3; f++) since[f * n + b] = 0; if (Math.abs(i - (lo + hi) / 2) < 40) g.sound.hit("switch", 0.16); };
   const spots: Spot[] = works.map((k) => ({ id: `work-${k.w.id}`, x: k.q.x, z: k.q.z, r: 9.5, s: k.s, label: "See it on GitHub", quiet: true, link: k.w.url, act: () => {} }));
   // who made all this, written the way emperors did
-  const signed = C ? inscription("LVCA TAM FECIT", "", 7) : null; let sign = 0;
+  const narrow = innerWidth < innerHeight, signed = C ? inscription("LVCA TAM FECIT", "", narrow ? 4.3 : 7) : null; let sign = 0;
   const m = place.plan.markers.muretto, edge = (() => { const w = place.plan.walls.find((q) => q.id === "muretto")?.pts ?? [[0, 159.6], [1, 159.6]]; for (let i = 0; i + 1 < w.length; i++) { const [a, b] = [w[i], w[i + 1]]; if ((a[0] - m.x) * (b[0] - m.x) <= 0) return a[1] + ((b[1] - a[1]) * (m.x - a[0])) / (b[0] - a[0] || 1); } return w[0][1]; })(), sit: Spot = {
     id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", act: async () => {
       const r = g.rider, y = place.ground.height(m.x, m.z), top = y + WALL, tall = innerWidth < innerHeight; all = true; if (touch) touch.visible = true; g.rig.play(view([m.x + 2.4, y + 2.1, m.z + 7], [m.x * 0.6, y + 6, 90], 50), 2.6);
       await g.clock.wait(r.dismount(g.journey.world) + 0.5); await g.fade(true, 0.4);
       Object.assign(r, { doing: "sit_wall", x: m.x, z: edge, y: top - SEAT, yaw: Math.PI, pace: 0 }); Object.assign(r.cat, { x: m.x + 0.37, z: edge - 0.02, y: top, yaw: Math.PI + 0.12, pace: 0, sit: 1 }); rest = 0;
-      g.rig.play(view([m.x + 1.2, y + 1.3, edge + 2.5], [m.x - 6.5, y + 9.5, 60], 38), 0.01); await g.clock.wait(0.5); await g.fade(false, 0.9); g.rig.play(tall ? view([m.x + 0.7, y + 1.9, edge + 4.9], [m.x + 3, y + 14, 60], 50) : view([m.x + 1.75, y + 1.42, edge + 3.35], [m.x - 5, y + 12.8, 60], 43), tall ? 5 : 11); await g.clock.wait(2.4); g.hud.end(true); g.hud.say("That's my day. Come say hi."); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.clock.wait(1.2); await new Promise<void>((d) => { const a = g.input.on("act", go), t = g.input.on("tap", go); g.hud.onAct = go; function go() { a(); t(); d(); } }); g.hud.end(false); g.hud.hint(null); g.rewire(); await g.fade(true, 0.35); rest = -1; if (touch) touch.visible = false; r.mount(); g.rig.play(null, 0.01); g.rig.snap(r.subject()); await g.fade(false, 0.5);
+      g.rig.play(tall ? view([m.x + 0.55, y + 1.4, edge + 3.3], [m.x - 1, y + 11, 60], 44) : view([m.x + 1.2, y + 1.3, edge + 2.5], [m.x - 6.5, y + 9.5, 60], 38), 0.01); await g.clock.wait(0.5); await g.fade(false, 0.9); g.rig.play(tall ? view([m.x + 0.7, y + 1.9, edge + 4.9], [m.x - 1, y + 14, 60], 50) : view([m.x + 1.75, y + 1.42, edge + 3.35], [m.x - 5, y + 12.8, 60], 43), tall ? 5 : 11); await g.clock.wait(2.4); g.hud.end(true); g.hud.say("That's my day. Come say hi."); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.clock.wait(1.2); await new Promise<void>((d) => { const a = g.input.on("act", go), t = g.input.on("tap", go); g.hud.onAct = go; function go() { a(); t(); d(); } }); g.hud.end(false); g.hud.hint(null); g.rewire(); await g.fade(true, 0.35); rest = -1; if (touch) touch.visible = false; r.mount(); g.rig.play(null, 0.01); g.rig.snap(r.subject()); await g.fade(false, 0.5);
     },
   };
   sit.s = place.route.project(m.x, m.z + 4, place.open[1] - 60, 60).s; spots.push(sit);
@@ -89,7 +89,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
     if (want && !k.shown) { k.shown = true; g.sound.note([57, 60, 64, 67, 69, 72, 76, 81][i], 0.42); } if (!k.seen && k.on > 0.6 && d < 24) { k.seen = true; if (works.every((q) => q.seen) && !told) { told = all = true; g.hud.say("That's the lot, for now."); } }
   });
     // two projectors for eight names: each serves whoever is nearest among its own. The last night belongs to the signature
-    sign = clamp(sign + (rest > 3.2 ? dt / 2.2 : -dt), 0, 1); if (C && signed && sign > 0) { C.projector.set(0, signed.t, 15.7, signed.width, 0); C.projector.value(0, 1.5 * smooth(0, 1, sign), 6 * (1 - smooth(0, 1, sign)) ** 2); C.projector.value(1, 0); }
+    sign = clamp(sign + (rest > 3.2 ? dt / 2.2 : -dt), 0, 1); if (C && signed && sign > 0) { C.projector.set(0, signed.t, narrow ? 14.4 : 15.7, signed.width, 0); C.projector.value(0, 1.5 * smooth(0, 1, sign), 6 * (1 - smooth(0, 1, sign)) ** 2); C.projector.value(1, 0); }
     else if (C) for (const slot of [0, 1] as const) { const k = works.reduce((a, q, i) => (i % 2 === slot && q.on > a.on ? q : a), works[slot]), focus = smooth(0, 1, k.on); if (k.on > 0) C.projector.set(slot, k.sheet!.t, k.bay, k.sheet!.width, 0); C.projector.value(slot, 1.7 * focus * (k.on < 1 ? 0.85 + 0.15 * Math.sin(k.on * 61) : 1), 6.5 * (1 - focus) ** 2); }
   };
   return {
@@ -97,11 +97,15 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
     update(dt) {
       const r = g.rider, b = r.bike, x = r.mode === "ride" ? b.x : r.x, z = r.mode === "ride" ? b.z : r.z, bay = bayNear(x, z), out = (x - bay.x) * bay.nx + (z - bay.z) * bay.nz, close = z > -8 && out < 32 ? 1 : 0; inYard = damp(inYard, close, 1.4, dt);
       const yaw = r.mode === "ride" ? b.yaw : r.yaw, left = -(Math.cos(yaw) * bay.nx - Math.sin(yaw) * bay.nz), way = Math.sin(wrap(yaw - bay.yaw)) > 0 ? -1 : 1; // bays are counted the other way round from the ride
+      // the more lamps are on, the less one sees of what the sky does to the stone
+      if (C) C.base.value = damp(C.base.value, 1 - 0.6 * smooth(0, 60, hi - lo) * (0.45 + 0.55 * onTerrace), 0.8, dt);
       luna?.follow(g.rig.camera.position); cars?.(dt, g.rig.camera.position); lamps(dt, bay.i); names(dt, x, z, bay.i, way);
       // the eye leaves the road to the scooter and goes along the wall
       const look = g.scene || r.mode !== "ride" ? 0 : 1, calm = g.auto ? 1 : 0.6, aside = clamp(wrap(Math.atan2(-x, -z) - yaw), -1.6, 1.6); onTerrace = damp(onTerrace, z > 145 && g.journey.open > 0.9 ? 1 : 0, 1.4, dt);
       const up = place.ground.height(x, z); onSlope = damp(onSlope, up > 0.6 && up < 7.9 && z < 158 && g.journey.open > 0.9 ? 1 : 0, 1.1, dt);
-      Object.assign(g.rig.bias, { yaw: look * (0.66 * left * inYard + aside * calm * (0.62 * onTerrace + 0.42 * onSlope)), up: 0.33 * inYard + look * (0.1 * onTerrace + 0.08 * onSlope), dist: 1 + 0.3 * look * inYard, fov: 6 * look * (inYard + onTerrace) }); g.pilot.cruise = inYard > 0.4 ? 4.8 : onTerrace > 0.4 ? 7.5 : 11.5;
+      // upright there is room for one name at a time, so the eye goes to the one that is lit
+      const tall = smooth(1.25, 0.55, g.rig.camera.aspect), lit = works.reduce((a, q) => (q.on > a.on ? q : a)), there = clamp(wrap(Math.atan2(lit.x - x, lit.z - z) - yaw), -1.35, 1.35), along = 0.66 * left + (there - 0.66 * left) * tall * smooth(0, 0.6, lit.on);
+      Object.assign(g.rig.bias, { yaw: look * (along * inYard + aside * calm * ((0.62 + 0.3 * tall) * onTerrace + (0.42 + 0.3 * tall) * onSlope)), up: 0.29 * inYard + look * (0.1 * onTerrace + 0.08 * onSlope), dist: 1 + (0.3 + 0.2 * tall) * look * inYard, fov: look * ((6 + 7 * tall) * inYard + 6 * onTerrace) }); g.pilot.cruise = inYard > 0.4 ? 4.8 : onTerrace > 0.4 ? 7.5 : 11.5;
       // on the wall he looks, and now and then strokes her
       if (rest >= 0) { rest += dt; const k = rest % 15; r.doing = k > 5 && k < 10.5 ? "pet" : "sit_wall"; }
     },
