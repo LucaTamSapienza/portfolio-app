@@ -12,6 +12,9 @@ rig = obj('rig')
 sk = fk.Skeleton(rig)
 only = (opt('only') or '').split(',') if opt('only') else None
 want = lambda n: only is None or n in only
+for a in list(bpy.data.actions):                         # a move made again takes the place of the old one
+    if only and a.name in only:
+        bpy.data.actions.remove(a)
 W = 2 * math.pi
 stand, ride = Ctl.of(fk.stand_pose(sk)), Ctl.of(fk.ride_pose(sk))
 hip = np.array((sk.head['thigh_l'] + sk.head['thigh_r']) / 2)
@@ -36,17 +39,34 @@ if want('ride'):
 
 # ---------------------------------------------------------------- standing
 if want('idle'):
+    # The weight is on the right leg: that hip goes out and up, the shoulders lean back over it, the left knee gives and its heel is light.
+    # The right hand holds the strap of the backpack where it leaves the shoulder, the other one hangs a little ahead.
     N = 210
+    ease_ = stand.copy()
+    ease_.foot('l', by=[.030, -.075, .012], yaw=17, pitch=7, toe=7, knee=[.30, -1, 0]).foot('r', by=[.012, .02, 0], yaw=-7)
+    ease_.move(x=-.044, y=.006, z=-.014).bend('pelvis', roll=5.5, yaw=5, pitch=2)
+    ease_.spine(roll=-9, yaw=-3, pitch=3).bend('clavicle_r', roll=-4).bend('clavicle_l', roll=2).bend('neck_01', roll=2, pitch=2).bend('head', roll=2.5, pitch=3)
+    ease_.hand('l', by=[-.006, -.030, .006], fingers=[-.10, -.34, -1], palm=[-1, .42, .0], elbow=[.42, 1, 0]).fingers('l', .26, .35)
+    for n, k in (('index', -5), ('ring', 5), ('pinky', 10)):   # no two fingers hang alike
+        ease_.bend(f'{n}_01_l', pitch=-k * .8)
+    def strap(c):
+        """The middle of the right strap on the chest, wherever the back has taken it."""
+        g, pos = c.pose().solve()
+        return pos['spine_03'] + g['spine_03'] @ (Vector((-.128, -.150, 1.405)) - STRAP)
+    g0, p0 = stand.pose().solve()
+    STRAP = p0['spine_03'].copy()
     def f(i):
         t = i / N
         b, w = math.sin(W * 3 * t), math.sin(W * t)
-        c = stand.copy()
-        c.move(x=.018 * w, z=.0015 * b - .003 * w * w)
-        c.bend('pelvis', roll=1.7 * w, yaw=.8 * w).spine(roll=-1.9 * w, pitch=-.8 * b)
+        c = ease_.copy()
+        c.move(x=.006 * w, z=.0015 * b)
+        c.bend('pelvis', roll=.8 * w, yaw=.8 * w).spine(roll=-1.0 * w, pitch=-.9 * b)
         c.bend('head', yaw=5 * math.sin(W * t + .9) + 2 * math.sin(W * 2 * t), pitch=1.4 * math.sin(W * t * 2 + 1))
         for sd, sg in (('l', 1), ('r', -1)):
             c.bend('clavicle_' + sd, roll=-sg * .8 * b)
-            c.hand(sd, by=[.016 * w + .002 * sg * b, .006 * math.sin(W * t + sg), .003 * b])
+        c.hand('l', by=[.006 * w, .006 * math.sin(W * t + 1), .003 * b])
+        at = strap(c)
+        c.hand('r', pos=[at.x - .062, at.y - .030, at.z - .058], fingers=[.72, -.22, .66], palm=[.35, .93, -.10], elbow=[-.62, .30, -1]).fingers('r', .62, .35)
         return c.pose()
     record(rig, 'idle', N, f, 3)
 

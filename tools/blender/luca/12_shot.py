@@ -48,13 +48,27 @@ hold(low, [-.200, -.275, 1.520], UP * .70 - FW * .66, UP * .78 + FW * .62)
 tall = stand.copy()
 tall.foot('l', by=[.03, .09, .045], yaw=12, pitch=26, toe=26).foot('r', by=[-.01, -.08, .045], yaw=0, pitch=26, toe=26)
 tall.move(y=-.055, z=.046).bend('pelvis', yaw=6).spine(pitch=-4).bend('head', pitch=-14, yaw=-3).bend('clavicle_r', roll=20).bend('clavicle_l', roll=-8)
-LEFT = [.115, -.335, 1.60]
-free = hold(tall.copy(), [-.185, -.440, 2.010], UP * .93 + FW * .30, FW * .95 - UP * .25, elbow=(-.25, -.6, -1), guide=.35, left=LEFT)
-end = tall.copy()      # the elbow is as high as the eyes and the hand hangs from the wrist, as if it were still in the basket
-# from behind a hand that points away is a stump: this one falls towards the middle, as wrists do
+LEFT, AWAY = [.150, -.355, 1.60], [.285, -.300, 1.375]       # the other hand while it still keeps the ball company, and once it has let go
 IN = np.array([1., 0, 0])
-end.hand('r', pos=[-.200, -.375, 1.955], fingers=n1(FW * .50 - UP * .46 + IN * .62), palm=n1(-FW * .52 - UP * .80 - IN * .15), elbow=(-.45, -.2, -1)).fingers('r', .08, .15)
-end.hand('l', pos=LEFT, fingers=[-.12, -.35, 1], palm=[-1, -.1, 0], elbow=[.7, -.2, -1]).fingers('l', .12, .1)
+
+
+def spread(c, s, k):
+    """Fingers apart, as they are when a ball has just rolled off them."""
+    f, a, n = fk.hand_axes(sk, s)
+    for name, deg in (('index', 7), ('middle', 1), ('ring', -6), ('pinky', -13)):
+        m = Matrix.Rotation(math.radians(deg * k * (1 if s == 'l' else -1)), 3, n)
+        c.r[f'{name}_01_{s}'] = act.q(Quaternion(c.r[f'{name}_01_{s}']).to_matrix() @ m)
+    return c
+
+
+free = hold(tall.copy(), [-.185, -.440, 2.010], UP * .93 + FW * .30, FW * .95 - UP * .25, elbow=(-.25, -.6, -1), guide=.55, left=LEFT)
+# The follow-through everybody has seen: the arm goes on straight, the wrist breaks forward over the rim and the fingers hang from it, open.
+# From behind that is the back of a hand that falls away; it leans a little inwards, as a right hand does, and the fingers read on both sides of the wrist.
+end = tall.copy()
+end.hand('r', pos=[-.205, -.400, 1.985], fingers=n1(FW * .74 - UP * .60 + IN * .40), palm=n1(-FW * .62 - UP * .78 + IN * .06), elbow=(-.60, -.1, -1)).fingers('r', .13, .10)
+spread(end, 'r', 1.3)
+end.hand('l', pos=AWAY, fingers=n1([.10, -.62, .78]), palm=n1([-.72, -.45, -.30]), elbow=[.8, .25, -1]).fingers('l', .16, .1)
+spread(end, 'l', .7)
 stay = end.copy().move(z=-.030, y=.015)
 for s in 'lr':
     stay.foot(s, by=[0, 0, -.045], yaw=12 if s == 'l' else 0)
@@ -85,7 +99,7 @@ if LOOK:
     for o in bpy.data.objects:
         if o.name in ('ride', 'helmet', 'visor', 'hair_nape') or o.name.endswith('_lod1'):
             o.hide_render = True
-    for frame in (0, 9, 14, 17, 21, 40):
+    for frame in ((0, 9, 14, 17, 21, 40) if opt('all') else (17, 26)):
         p = play(KEYS, frame).pose(); p.apply()
         g, pos = p.solve(); f, a, n = fk.hand_axes(sk, 'r')
         ball.location = pos['hand_r'] + g['hand_r'] @ (f * ALONG + n * OUT); ball.hide_render = frame > 17

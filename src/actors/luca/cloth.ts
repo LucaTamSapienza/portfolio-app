@@ -38,7 +38,7 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color
   // The folds of the knit are deeper than that, and a fold that shades its neighbour on so coarse a map is a stain.
   if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
   // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
-  if (kind === "knit") l.specular = 0.32; if (kind === "denim") l.specular = 0.3; if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
+  if (kind === "knit") l.specular = 0.32; if (kind === "denim") { l.specular = 0.16; l.rough = 1.14; l.bump = 0.8; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
@@ -57,6 +57,36 @@ export function wool(o: Object3D) {
     const m = c as Mesh, was = m.material as Material; if (!m.isMesh || !/^denim/.test(was.name)) return; m.geometry.computeBoundingBox(); if (m.geometry.boundingBox!.max.y < 1.3) return;
     let own = made.get(was); if (!own) { own = was.clone(); own.name = was.name.replace("denim", "knit"); made.set(was, own); } m.material = own;
   });
+}
+
+/** The sleeves were cut to the bone of the wrist, so any hand that bent came out of a sock. They end an inch earlier, and the last hand's breadth of them follows. */
+export function cuffs(o: Object3D) {
+  const [A, B, d, p] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()], joint = (m: SkinnedMesh, n: string, v: Vector3) => { const i = m.skeleton.bones.findIndex((b) => b.name === n); return i < 0 ? null : v.setFromMatrixPosition(M.copy(m.skeleton.boneInverses[i]).invert()); }, seen = new Set<unknown>();
+  o.traverse((c) => {
+    const m = c as SkinnedMesh; if (!m.isSkinnedMesh || !/^knit/.test((m.material as Material).name)) return; const at = m.geometry.attributes.position as BufferAttribute; if (seen.has(at)) return; seen.add(at);
+    for (const s of ["l", "r"]) { if (!joint(m, `lowerarm_${s}`, A) || !joint(m, `hand_${s}`, B)) continue; const l = d.subVectors(B, A).length(); d.divideScalar(l); for (let i = 0; i < at.count; i++) { const t = p.fromBufferAttribute(at, i).sub(A).dot(d) - l; if (t < -SLEEVE || p.addScaledVector(d, -t - l).length() > 0.075) continue; const k = (t + SLEEVE) * (SHORT / SLEEVE); at.setXYZ(i, at.getX(i) - d.x * k, at.getY(i) - d.y * k, at.getZ(i) - d.z * k); } } at.needsUpdate = true;
+  });
+}
+const M = new Matrix4(), SLEEVE = 0.12, SHORT = 0.026;
+
+/** The front of the sweater lies in his lap and belongs to it: hung on the thigh, it went down with the foot at every light and opened like a sheet of cardboard.
+ *  What the left thigh carried the pelvis carries, from where the cloth is while he sits: call it with the bones in that pose. */
+export function lap(o: Object3D) {
+  const was = new Matrix4(), now = new Matrix4(), one = new Matrix4(), v = new Vector3(), add = (to: Matrix4, m: Matrix4, w: number) => { for (let k = 0; k < 16; k++) to.elements[k] += m.elements[k] * w; };
+  o.traverse((c) => {
+    const m = c as SkinnedMesh; if (!m.isSkinnedMesh || !/^knit/.test((m.material as Material).name)) return; const { bones, boneInverses } = m.skeleton, leg = bones.findIndex((b) => b.name === "thigh_l"), hip = bones.findIndex((b) => b.name === "pelvis"); if (leg < 0 || hip < 0) return;
+    const { position: P, normal: N, skinIndex: J, skinWeight: W } = m.geometry.attributes as Record<string, BufferAttribute>;
+    for (let i = 0; i < P.count; i++) {
+      let moved = false; was.elements.fill(0); now.elements.fill(0); for (let k = 0; k < 4; k++) { const b = J.getComponent(i, k), w = W.getComponent(i, k); if (!w) continue; one.multiplyMatrices(bones[b].matrixWorld, boneInverses[b]); add(was, one, w); if (b === leg) { moved = true; J.setComponent(i, k, hip); one.multiplyMatrices(bones[hip].matrixWorld, boneInverses[hip]); } add(now, one, w); }
+      if (!moved) continue; now.invert().multiply(was); v.fromBufferAttribute(P, i).applyMatrix4(now); P.setXYZ(i, v.x, v.y, v.z); v.fromBufferAttribute(N, i).transformDirection(now); N.setXYZ(i, v.x, v.y, v.z);
+    }
+    P.needsUpdate = N.needsUpdate = J.needsUpdate = true;
+  });
+}
+
+/** The tab one pulls a sneaker on with stood three centimetres up his heel, and came through the denim as a white rag on the shin. It is folded down. */
+export function heels(o: Object3D) {
+  o.traverse((c) => { const m = c as Mesh; if (!m.isMesh || !/^sneaker/.test((m.material as Material).name)) return; const p = m.geometry.attributes.position as BufferAttribute; for (let i = 0; i < p.count; i++) { const up = p.getY(i) - 0.111; if (up > 0) p.setXYZ(i, p.getX(i), 0.111 + up * 0.12, p.getZ(i) + 0.55 * up * (p.getZ(i) < 0.0 ? 1 : 0)); } p.needsUpdate = true; });
 }
 
 /** The straps of the helmet share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
