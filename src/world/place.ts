@@ -27,6 +27,8 @@ export class Place extends PlaceMap {
   colosseum: Colosseum | null = null;
   /** Light of lamps that come and go, for whoever moves at a point: adds to twelve colours. */
   lamps: ((x: number, y: number, z: number, out: Color[]) => void) | null = null;
+  /** How hard the wind pulls at the trees: 0 still, 1 a breeze, 3 before a storm. */
+  wind: { value: number } | null = null;
   /** What has to be let go of with the place. */
   readonly leave: (() => void)[] = [];
   /** Whatever changes detail with the distance from the ride. */

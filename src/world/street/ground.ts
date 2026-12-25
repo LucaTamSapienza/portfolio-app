@@ -59,7 +59,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
       const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
       const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
-      col.assign(mix(mix(t.rgb.mul(1.24).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.13, 0.112, 0.085).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss));
+      col.assign(mix(mix(t.rgb.mul(vec3(0.97, 1.0, 1.04)).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.09, 0.08, 0.064).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss));
       // seen from far the joints melt into the colour, and so does their bump
       rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn, hit, smoothstep(14, 60, dist).mul(-0.45).add(1))); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
     }).Else(() => {

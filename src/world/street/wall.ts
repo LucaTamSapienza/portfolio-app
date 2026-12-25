@@ -6,7 +6,7 @@ import { StreetMaterial, isPiece, open, settle, soft, spot, texel } from "./ligh
 import { mineral } from "./mineral.ts";
 import { bump, dice, lay, pixels, type Macro, type Tile } from "./surface.ts";
 
-const { Fn, If, abs, attribute, clamp, dot, float, floor, fract, int, max, mix, mod, normalViewGeometry, positionWorld, property, sin, smoothstep, step, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, abs, attribute, cameraPosition, clamp, cos, dot, float, floor, fract, int, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, positionWorld, property, sin, smoothstep, step, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** Which part of the shader a wall uses. */
 export const MINERAL = 0, ROOF = 1, PROP = 2, PANE = 3, FAR = 4;
@@ -40,13 +40,25 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       // a dark room behind a pane that is never quite flat, a curtain in some of them
       const seed = fract(sin(spot.x.mul(12.9898)).mul(43758.5453)).toVar(), a = macro(p.mul(0.23).add(seed)).toVar(), fold = sin(p.x.mul(58).add(seed.mul(20)).add(a.r.mul(6))).mul(0.5).add(0.5), curtain = smoothstep(0.42, 0.44, seed).mul(smoothstep(0.02, 0.05, p.x.sub(seed.sub(0.6).mul(0.7)).abs())).toVar(), room = mix(vec3(0.022, 0.02, 0.018), vec3(0.06, 0.055, 0.048), a.g), down = fract(seed.mul(7.3)).mul(1.3).add(0.5), slat = fract(p.y.div(0.055)), veil = step(seed, 0.24).mul(smoothstep(-0.01, 0.01, p.y.sub(down)));
       col.assign(mix(room, vec3(0.42, 0.39, 0.33).mul(fold.mul(0.35).add(0.6)).mul(0.5), curtain).add(vec3(0.33, 0.32, 0.29).mul(slat.mul(0.45).add(0.55)).mul(veil)).mul(a.b.mul(0.15).add(0.9))); rough.assign(a.g.mul(0.1).add(0.05)); normal.assign(bump(a.rg.sub(0.5).mul(0.03), p));
-      // somebody is home: a lamp hangs near the ceiling, the curtain takes its colour
-      const lamp = vec3(0).toVar(), at = p.sub(vec2(seed.mul(0.7).add(0.2), 1.5)), pool = float(1).div(dot(at, at).mul(1.6).add(1)), far = macro(p.mul(vec2(0.31, 0.17)).add(seed.mul(3))); If(isPiece, () => { lamp.assign(texel(int(7))); });
-      glow.assign(lamp.mul(mix(pool.mul(far.r.mul(0.9).add(0.45)).mul(smoothstep(0.1, 0.9, p.y).mul(0.6).add(0.4)), fold.mul(0.3).add(0.6).mul(pool.mul(0.5).add(0.5)), curtain)));
+      // somebody is home: a lamp hangs from the ceiling, the curtain takes its colour. Without a curtain you see in, and the room moves as you pass
+      const lamp = vec3(0).toVar(), at = p.sub(vec2(seed.mul(0.7).add(0.2), 1.5)), pool = float(1).div(dot(at, at).mul(1.6).add(1)); If(isPiece, () => { lamp.assign(texel(int(7))); });
+      If(lamp.r.greaterThan(0.004), () => { const shop = step(mask.x, 0.055).toVar(); glow.assign(lamp.mul(mix(room_(shop, seed), vec3(fold.mul(0.3).add(0.6).mul(pool.mul(0.5).add(0.5)).mul(0.75)), curtain.mul(shop.oneMinus())))); });
     }).Else(() => { city(col); });
     settle(normal); If(kind.greaterThan(PANE - 0.5).and(kind.lessThan(PANE + 0.5)), () => { open.assign(max(open, 0.35)); });
     return vec4(col, 1);
   });
+
+  /** What is behind a lit pane, found by walking down the ray: ceiling, far wall, floor, and the lamp itself. Shops have shelves. */
+  const room_ = (shop: N, seed: N): N => {
+    const v = w.sub(cameraPosition).normalize().toVar(), n = normalWorldGeometry, ray = vec3(dot(v, vec3(n.z, 0, n.x.negate())), v.y, max(dot(v, n).negate(), 0.06)).toVar(), high = mix(float(2.2), float(2.95), shop), deep = mix(float(3.1), float(2.3), shop), foot = mix(float(-0.9), float(0.02), shop);
+    const wall = deep.div(ray.z).toVar(), flat = step(0, ray.y).mul(high.sub(foot)).add(foot).sub(p.y).div(ray.y.abs().max(1e-3).mul(step(0, ray.y).mul(2).sub(1))).toVar(), t = min(wall, flat).toVar(), hit = vec3(p, 0).add(ray.mul(t)).toVar(), back = step(wall, flat).toVar();
+    const bulb = vec3(seed.sub(0.5).mul(0.8), high.sub(0.42), deep.mul(0.45)).toVar(), to = bulb.sub(hit), near = float(1).div(dot(to, to).mul(0.5).add(0.72)), m = bulb.sub(vec3(p, 0)), along = dot(m, ray), off = dot(m, m).sub(along.mul(along)), seen = smoothstep(0.034, 0.012, off).mul(step(along, t));
+    const paper = mix(vec3(0.8, 0.68, 0.5), vec3(0.56, 0.66, 0.58), step(0.5, fract(seed.mul(11.3)))), frame = smoothstep(0.02, 0.0, max(abs(hit.x.add(seed.mul(1.6)).sub(0.5)).sub(0.32), abs(hit.y.sub(0.95)).sub(0.24))), cupboard = step(hit.x, seed.mul(1.4).sub(0.9)).mul(step(hit.y, 1.05));
+    // a shelf every forty centimetres, a jar or a box every twelve
+    const g = vec2(hit.x.div(0.125), hit.y.div(0.4)), c = floor(g), f = fract(g), r = dice(c, seed.mul(17)), s = dice(c, seed.mul(5).add(3)), jar = step(abs(f.x.sub(0.5)), r.mul(0.2).add(0.26)).mul(step(f.y, s.mul(0.5).add(0.3))).mul(step(0.12, f.y)), hue = cos(vec3(0, 1.9, 4.1).add(r.mul(6.3))).mul(0.3).add(0.5);
+    const shelves = mix(vec3(0.2, 0.13, 0.08), hue.mul(s.mul(0.5).add(0.55)), jar).mul(step(f.y, 0.1).mul(1.4).add(1)), far = mix(mix(mix(paper, vec3(0.12, 0.1, 0.08), frame.mul(0.8)), vec3(0.13, 0.08, 0.05), cupboard.mul(0.85)), shelves, shop), plane = mix(mix(vec3(0.2, 0.13, 0.08), vec3(0.4, 0.38, 0.35), shop), vec3(0.88, 0.84, 0.76), step(0, ray.y));
+    return mix(plane, far, back).mul(near).add(vec3(3.2, 2.9, 2.4).mul(seen));
+  };
 
   /** The city in the haze. Openings, shutters, sills, storey lines and stains, each fading into its average before it can flicker. */
   const city = (out: N) => {

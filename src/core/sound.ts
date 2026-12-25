@@ -56,6 +56,8 @@ export class Sound {
   }
   private tone(f: number, t: number, d: number, g: number, type: OscillatorType = "sine", to: AudioNode = this.bus) { const c = this.ctx!, o = c.createOscillator(), a = c.createGain(); o.type = type; o.frequency.value = f; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + 0.002); a.gain.exponentialRampToValueAtTime(1e-4, t + d); o.connect(a).connect(to); o.start(t); o.stop(t + d + 0.05); return o; }
   /** The bell on Lulù's collar. */
+  /** A bolt has just struck: its voice comes `delay` seconds later. */
+  thunder(_delay: number, _force = 1) {}
   bell(force = 0.5) { const c = this.ctx; if (!c || c.currentTime - this.lastBell < 0.07) return; const t = (this.lastBell = c.currentTime), k = 1 + (Math.random() - 0.5) * 0.02; for (const [f, d, g] of [[4186, 0.5, 0.02], [6930, 0.32, 0.013], [9730, 0.2, 0.008], [3010, 0.14, 0.006]]) this.tone(f * k, t, d, g * force); }
   /** One piano note, until the real piano is loaded. */
   note(midi: number, vel = 0.7, when = 0) { const c = this.ctx; if (!c) return; const t = c.currentTime + when, f = 440 * 2 ** ((midi - 69) / 12), g = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(f * (4 + vel * 6), t); lp.frequency.exponentialRampToValueAtTime(f * 1.6, t + 1.6); lp.connect(g).connect(this.bus); g.gain.value = 0.16 * vel; for (let n = 1; n <= 7; n++) this.tone(f * n * Math.sqrt(1 + 0.0004 * n * n), t, 2.6 / n ** 0.55, 0.6 / n ** 1.25, "sine", lp); const s = c.createBufferSource(); s.buffer = this.noise; const a = c.createGain(); a.gain.setValueAtTime(0.14, t); a.gain.exponentialRampToValueAtTime(1e-4, t + 0.035); s.connect(a).connect(g); s.start(t, 0.3, 0.05); }

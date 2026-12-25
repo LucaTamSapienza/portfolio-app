@@ -1,7 +1,8 @@
 // The renderer and what happens to a frame after it is drawn. Few passes, because each one is a shader somebody has to
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
-import { AgXToneMapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
+import { film } from "./film.ts";
 import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
@@ -34,7 +35,7 @@ export class Stage {
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), fadeColor: uniform(vec3(0)) as N };
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), contrast: uniform(1), colour: uniform(1), fadeColor: uniform(vec3(0)) as N };
   private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
   /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
   onThrift: ((level: number) => void) | null = null;
@@ -63,8 +64,8 @@ export class Stage {
       let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)); col = mix(col, vec3(L.fadeColor), L.fade);
-      col = renderOutput(vec4(col, 1), AgXToneMapping, SRGBColorSpace).rgb;
-      // AgX is flat by design: a little contrast and colour back, as a colourist would
+      col = renderOutput(vec4(film(col, L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
+      // and a last touch that every place shares
       const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006);
       const g = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1920)).add(time.fract().mul(4096))).sub(0.5);
       return vec4(col.add(g.mul(L.grain).mul(float(1).sub(l.mul(0.7)))).max(0), 1);

@@ -148,11 +148,11 @@ def read_hdr(p):
 def write_hdr(p, a):
     m = a.max(2); e = np.where(m > 1e-32, np.floor(np.log2(np.maximum(m, 1e-32))) + 1, -128); q = np.dstack([np.clip(a * np.exp2(8 - e)[..., None], 0, 255), e + 128]).astype("u1"); h, w = m.shape
     Path(p).write_bytes(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n" + f"-Y {h} +X {w}\n".encode() + q.tobytes())
-SKIES = {"borgata": ("quarry_01_puresky", 1.0), "sanlorenzo": ("kloofendal_38d_partly_cloudy_puresky", 1.0), "martes": ("qwantani_sunset_puresky", 1.0), "minerva": ("qwantani_dusk_2_puresky", .16), "colosseo": ("qwantani_night_puresky", 1.0)}
+SKIES = {"borgata": ("quarry_01_puresky", 1.0), "sanlorenzo": ("kloofendal_43d_clear_puresky", 1.0), "martes": ("qwantani_sunset_puresky", 1.0), "minerva": ("qwantani_dusk_2_puresky", .16), "colosseo": ("qwantani_night_puresky", 1.0)}
 def sky(place, w=2048):
     """Turns the picture so its sun stands where the plan says, takes the disc out and measures it."""
-    # a partly clouded picture clips its sun: a clear Roman afternoon has four times the light of its sky
-    name, gain = SKIES[place]; strong = {"sanlorenzo": np.array([1.95, 1.76, 1.45]), "martes": np.array([.82, 1.15, 4.6])}.get(place, 1.0); f = SKY / f"{name}.hdr"
+    # pictures of the sky keep less sun than there was: on a clear afternoon it gives five or six times the light of the sky, and it is warm
+    name, gain = SKIES[place]; strong = {"sanlorenzo": np.array([1.5, 1.33, 1.06]), "martes": np.array([.82, 1.15, 4.6])}.get(place, 1.0); f = SKY / f"{name}.hdr"
     if not f.exists(): f.write_bytes(urllib.request.urlopen(urllib.request.Request(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/{name}_2k.hdr", headers={"User-Agent": "asset-fetch/1.0"}), timeout=90).read())
     a = read_hdr(f) * np.array({"minerva": [.74, .86, 1.28]}.get(place, [1, 1, 1]), np.float32); h, w = a.shape[:2]; L = a @ np.array([.2126, .7152, .0722], np.float32); up = L.copy(); up[h // 2:] = 0; y, x = np.unravel_index(gaussian_filter(up, 2).argmax(), L.shape); el = 90 - (y + .5) / h * 180
     if place == "colosseo":      # a summer night over the Forum: deep blue above, colder and paler towards the west, the glow of the city only along the roofs. Stars are drawn by the game (`stars` in level.ts): a texel here is as wide as the moon

@@ -26,7 +26,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | Foliage003 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage003 |
 | Foliage007 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage007 |
 | quarry_01_puresky | sky of `borgata` | Jarod Guest, Sergej Majboroda | CC0 | https://polyhaven.com/a/quarry_01_puresky |
-| kloofendal_38d_partly_cloudy_puresky | sky of `sanlorenzo` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky |
+| kloofendal_43d_clear_puresky | sky of `sanlorenzo` | Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_43d_clear_puresky |
 | qwantani_sunset_puresky | sky of `martes` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_sunset_puresky |
 | qwantani_dusk_2_puresky | sky of `minerva` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_dusk_2_puresky |
 | qwantani_night_puresky | sky of `colosseo` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_night_puresky |

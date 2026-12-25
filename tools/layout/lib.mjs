@@ -194,6 +194,12 @@ export class Place {
       const s = Math.sin(yaw), c = Math.cos(yaw), k = (u, v) => [x + u * c + v * s, z - u * s + v * c], q = [k(-hx, -hz), k(hx, -hz), k(hx, hz), k(-hx, hz)];
       q.forEach((p, i) => walls.push([...p, ...q[(i + 1) % 4], 0, x, z]));
     }
+    // pavements are for people: the wheels keep off them, and inside a corner that means going round it
+    const kerbs = this.out.areas.filter((a) => a.surface === "sidewalk"), KERB = 0.85, within = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+    const offKerb = (p) => {
+      let best = 9, bx = 0, bz = 0; for (const a of kerbs) for (const r of [a.outer, ...a.holes]) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [ax, az] = r[j], dx = r[i][0] - ax, dz = r[i][1] - az, t = Math.max(0, Math.min(1, ((p[0] - ax) * dx + (p[1] - az) * dz) / (dx * dx + dz * dz || 1))), ox = p[0] - ax - dx * t, oz = p[1] - az - dz * t, d = Math.hypot(ox, oz); if (d < best) { best = d; bx = ox; bz = oz; } }
+      const on = kerbs.some((a) => within(a.outer, ...p) && !a.holes.some((h) => within(h, ...p))), lack = on ? KERB + best : KERB - best; if (lack <= 0 || best < 1e-6) return; const k = ((on ? -1 : 1) * lack * 0.35) / best; p[0] += bx * k; p[1] += bz * k;
+    };
     let pts = even(this.out.route, 1.5); const tight = 1 / 9;
     // corners open up first, so a scooter can take them without stopping
     const open = (times) => { for (let it = 0; it < times; it++) { let worst = 0; for (let i = 1; i < pts.length - 1; i++) { const [a, p, b] = [pts[i - 1], pts[i], pts[i + 1]], l = (Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(b[0] - p[0], b[1] - p[1])) / 2 || 1, t = Math.abs(turn(a, p, b)) / l; worst = Math.max(worst, t); if (t > tight * 0.8) for (let k = Math.max(1, i - 3); k <= Math.min(pts.length - 2, i + 3); k++) for (const c of [0, 1]) pts[k][c] += ((pts[k - 1][c] + pts[k + 1][c]) / 2 - pts[k][c]) * 0.5; } if (worst < tight) break; if (it % 40 === 39) pts = even(pts, 1.5); } pts = even(pts, 1.5); };
@@ -209,6 +215,7 @@ export class Place {
           if (w.length > 5 && (p[0] - w[5]) * ox + (p[1] - w[6]) * oz < 0) { ox = -ox; oz = -oz; }
           p[0] += (ox / d) * lack * 0.35; p[1] += (oz / d) * lack * 0.35;
         }
+        offKerb(p);
       }
       if (it < 235) for (let i = 1; i < pts.length - 1; i++) for (const c of [0, 1]) pts[i][c] += (home[i][c] - pts[i][c]) * 0.01 + ((pts[i - 1][c] + pts[i + 1][c]) / 2 - pts[i][c]) * 0.42;
     }
