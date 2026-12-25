@@ -5,6 +5,7 @@ import { enrol, enrolLater } from "./actors/cast.ts";
 import { ActorLight, facing, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
 import { Assets } from "./core/assets.ts";
+import { Instinct, type Oncoming } from "./actors/instinct.ts";
 import { Autopilot, type Controls } from "./actors/scooter.ts";
 import { Clock } from "./core/clock.ts";
 import { Contact } from "./world/contact.ts";
@@ -29,7 +30,7 @@ export interface Play { spots: Spot[]; update?(dt: number): void; dispose?(): vo
 export type PlayMaker = (g: Game, p: Place) => Play;
 
 export class Game {
-  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly sound = new Sound(); readonly contact = new Contact();
+  readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly hands = new Instinct(); readonly sound = new Sound(); readonly contact = new Contact();
   assets!: Assets; surround!: Surround; mirror: Mirror | null = null; light!: ActorLight; kit!: StreetKit; tunnels!: TunnelKit;
   /** What shines into each tunnel from outside. */
   private mouths: { x: number; z: number; light: Color }[] = [];
@@ -49,6 +50,8 @@ export class Game {
   manual = false;
   readonly times: number[] = [];
   readonly ticks = new Set<(dt: number) => void>();
+  /** Whoever comes the other way right now. */
+  coming: Oncoming[] = [];
 
   constructor(canvas: HTMLCanvasElement) { this.stage = new Stage(canvas); this.input = new Input(canvas); }
 
@@ -94,6 +97,8 @@ export class Game {
   async perform(s: Spot) { this.near = null; this.hud.hint(null); this.hud.keys(false); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
+  /** Behind the last house there is only grass: he goes back before anybody finds out. */
+  private async lost() { if (this.scene) return; this.scene = "lost"; await this.fade(true, 0.3); this.rescue(); this.scene = null; await this.fade(false, 0.5); this.hud.say("Rome is the other way."); }
   async jump(name: PlaceName, marker = "spawn") {
     if (this.scene === "jump") return; this.clock.clear(); this.scene = "jump"; this.rig.play(null, 0.01); this.hud.hush(); this.hud.progress(0.05); this.hud.still(name, "On my way"); await this.clock.wait(0.35); this.rider.mount(); this.auto = false;
     await this.journey.cut(name, marker, this.rider.bike); this.rider.bike.engineOn = true; this.rig.snap(this.rider.subject()); this.pose(1 / 60); this.reflect(true); this.scene = null; await this.clock.wait(0.15); this.hud.still(null);
@@ -130,13 +135,14 @@ export class Game {
     if (r.mode === "ride") {
       if (this.scene) c = { throttle: b.speed > 0.3 ? -0.55 : 0, steer: 0, brake: false };
       else if (this.auto) { b.engineOn = true; this.pilot.s = this.ride.s; this.pilot.stopAt = this.stop(); c = this.pilot.drive(b, w.route, dt); this.hud.keys(false); if (this.pilot.stopAt - this.ride.s < 0.8 && Math.abs(b.speed) < 0.2) this.auto = false; }
-      else c = i;
-      b.step(dt, c, w.ground, w.walls, w.route, this.ride.s);
+      else c = this.hands.guide(b, i, w, this.ride.s, dt, this.coming);
+      b.step(dt, c, w.ground, w.walls);
     } else { b.step(dt, c, w.ground, w.walls); if (r.mode === "walk" && !this.scene && !r.busy) this.onFoot(dt); }
     const p = w.route.project(b.x, b.z, this.ride.s > 0 ? this.ride.s : undefined, 45); this.ride.s = p.d < 30 ? p.s : w.route.project(b.x, b.z).s; this.ride.time += dt;
     const turn = j.update(b); if (turn) { this.rig.carry(turn.yaw, b.y); this.ride.s = j.world.route.project(b.x, b.z).s; }
     if (j.dawn && !this.scene) void this.jump("borgata");
-    this.stuck = r.mode === "ride" && !this.scene && c.throttle > 0.3 && Math.abs(b.speed) < 0.4 ? this.stuck + dt : 0; if (this.stuck > 2.2) this.rescue();
+    this.stuck = r.mode === "ride" && !this.scene && (this.auto ? c : i).throttle > 0.3 && Math.abs(b.speed) < 0.4 ? this.stuck + dt : 0; if (this.stuck > 2.2) this.rescue();
+    if (!this.scene && !turn && (j.world.wild?.(r.mode === "walk" ? r.x : b.x, r.mode === "walk" ? r.z : b.z) ?? 0) > 9) void this.lost();
   }
   private onFoot(dt: number) {
     const i = this.input, y = this.rig.heading, s = Math.sin(y), c = Math.cos(y), f = i.throttle, l = i.steer; this.rider.walk(dt, s * f + c * l, c * f - s * l, i.brake, this.journey.world);
