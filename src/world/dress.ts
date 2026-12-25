@@ -1,5 +1,6 @@
 // How a place gets its looks: the finished level when it is on disk, grey boxes for whatever is still missing.
 import type { Game } from "../game.ts";
+import { hang } from "../play/mural.ts";
 import { furniture } from "./furniture.ts";
 import { greybox } from "./greybox.ts";
 import { kerbside } from "./kerbside.ts";
@@ -13,7 +14,7 @@ export async function dress(g: Game, p: Place) {
   const skip = new Set(["home"]), grey = new URLSearchParams(location.search).has("grey"), tier = g.stage.tier;
   const finished = !grey && (await g.assets.has(`levels/${p.name}/level.json`)), woods = grey ? null : await loadTrees(g.assets, { light: tier.lod === 1, soft: tier.temporal });
   if (finished) {
-    const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods }); l.covers.forEach((c) => skip.add(c)); p.level = l; p.root.add(l.root);
+    const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods }); l.covers.forEach((c) => skip.add(c)); p.level = l; p.root.add(l.root); await hang(g, p);
   }
   if (!grey && p.plan.colosseum && (await monument(g, p))) skip.add("colosseum");
   if (!grey) {
