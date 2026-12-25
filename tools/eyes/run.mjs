@@ -4,25 +4,21 @@
 //   node tools/eyes/run.mjs scenes mural storm                        moments prepared in scenes.mjs
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
-// Options: --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --out=folder  --name=prefix  --fps=30
+// Options: --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
+import { serve } from "./server.mjs";
 
 const argv = process.argv.slice(2), opt = Object.fromEntries(argv.filter((a) => a.startsWith("--")).map((a) => { const [k, ...v] = a.slice(2).split("="); return [k, v.join("=") || true]; }));
 const [cmd = "shots", ...rest] = argv.filter((a) => !a.startsWith("--"));
 const phone = !!opt.phone, [W, H] = (opt.size ?? (phone ? "390x844" : "1512x945")).split("x").map(Number), dpr = +(opt.dpr ?? (phone ? 3 : 2)), out = opt.out ?? ".lavoro/foto/occhi", name = opt.name === true ? "" : opt.name ?? "";
 mkdirSync(out, { recursive: true });
 
-let server = null, url = opt.url;
-if (!url) {
-  const port = 5190 + Math.floor(Math.random() * 300); url = `http://localhost:${port}/`;
-  server = spawn("npx", ["vite", "--port", String(port), "--strictPort", "--logLevel", "error"], { stdio: ["ignore", "inherit", "inherit"] });
-  for (let i = 0; i < 80; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 150)); }
-}
+const server = await serve(opt), url = server.url;
 const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--use-angle=metal", "--autoplay-policy=no-user-gesture-required", "--disable-frame-rate-limit=false", "--mute-audio", "--hide-scrollbars"];
 const browser = await chromium.launch({ channel: "chrome", headless: !opt.head, args });
-const stop = async (code = 0) => { try { await browser.close(); } catch { /* gone */ } server?.kill(); process.exit(code); };
+const stop = async (code = 0) => { try { await browser.close(); } catch { /* gone */ } await server.close(); process.exit(code); };
 process.on("SIGINT", () => stop(1)); process.on("SIGTERM", () => stop(1));
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, ...(phone ? { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" } : {}) });
 const page = await ctx.newPage(), problems = []; let bytes = 0, files = 0; const heavy = [];
@@ -30,7 +26,7 @@ page.on("console", (m) => { if (["error", "warning"].includes(m.type())) problem
 page.on("pageerror", (e) => problems.push(`crash: ${e.stack?.slice(0, 900) ?? e}`));
 page.on("response", async (r) => { try { const n = +(r.headers()["content-length"] ?? 0) || (await r.body()).length; bytes += n; files++; heavy.push([n, new URL(r.url()).pathname]); } catch { /* streamed */ } });
 const at = (p) => { const u = new URL(url); if (p) u.searchParams.set("at", p); if (opt.q) u.searchParams.set("q", opt.q); if (opt.webgl) u.searchParams.set("webgl", "1"); return u.href; };
-const open = async (p) => { const t0 = Date.now(); await page.goto(at(p), { waitUntil: "domcontentloaded" }); await page.waitForFunction(() => window.roma?.started, null, { timeout: 60000 }); await page.waitForTimeout(500); return Date.now() - t0; };
+const open = async (p) => { const t0 = Date.now(); await page.goto(at(p), { waitUntil: "domcontentloaded" }); await page.waitForFunction(() => window.roma?.started || document.body.classList.contains("no-3d"), null, { timeout: 60000 }); if (await page.evaluate(() => !window.roma.started)) throw new Error("the game gave up"); await page.waitForTimeout(500); return Date.now() - t0; };
 const state = () => page.evaluate(() => window.roma.state);
 const shot = async (n) => { const f = `${out}/${name}${n}${phone ? "-phone" : ""}.jpg`; await page.screenshot({ path: f, type: "jpeg", quality: 88, scale: phone ? "device" : "css" }); return f; };
 const stats = (ms) => { const a = [...ms].sort((x, y) => x - y), q = (k) => +(a[Math.floor(a.length * k)] ?? 0).toFixed(1); return { frames: a.length, fps: +(1000 / (a.reduce((x, y) => x + y, 0) / Math.max(1, a.length))).toFixed(1), p50: q(0.5), p95: q(0.95), p99: q(0.99) }; };
