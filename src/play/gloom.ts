@@ -34,8 +34,8 @@ export class Gloom {
   private shine(x: number, y: number, z: number, put: (side: number, e: number) => void) {
     for (let i = 0; i < this.at.length; i++) { if (this.lit[i] < 0.01) continue; const dx = this.at[i].x - x, dy = HIGH - y, dz = this.at[i].y - z, r2 = dx * dx + dy * dy + dz * dz + 0.2; if (r2 > 600) continue; const k = (this.lit[i] * POWER) / (r2 * Math.sqrt(r2)); put(dx > 0 ? 0 : 1, Math.abs(dx) * k); put(2, Math.max(0, dy) * k); put(3, Math.max(0, dy) * k * 0.15); put(dz > 0 ? 4 : 5, Math.abs(dz) * k); }
   }
-  /** The nearest lamp that is on: rain is seen against it. */
-  nearest(x: number, z: number, out: Vector4) { let best = 1e9; out.set(x, HIGH, z, 0); this.at.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - z) ** 2; if (d < best && this.lit[i] > 0.05) { best = d; out.set(p.x, HIGH, p.y, this.lit[i] * POWER); } }); return out; }
+  /** The nearest lamps that are on, one for each of `out`: rain is seen against them. */
+  nearest(x: number, z: number, out: Vector4[]) { const near = this.at.map((p, i) => [(p.x - x) ** 2 + (p.y - z) ** 2, i]).filter(([, i]) => this.lit[i] > 0.05).sort((a, b) => a[0] - b[0]); out.forEach((o, k) => { const q = near[k]; if (q) o.set(this.at[q[1]].x, HIGH, this.at[q[1]].y, this.lit[q[1]] * POWER); else o.set(x, HIGH, z, 0); }); }
   /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. `flash`: a bolt lights the whole sky, so every shadow with it. */
   update(dt: number, dark: number, on: number, flash = 0) {
     this.t += dt; this.g.air.lift = 1 + 0.42 * dark; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; this.cast.copy(this.clear).multiply(s); let sum = 0;
