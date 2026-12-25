@@ -38,3 +38,61 @@ Everything here can be redistributed. What is not in this list was made for this
 | Bark Platanus | bark of the plane trees, repainted | Dimitrios Savva | CC0 | https://polyhaven.com/a/bark_platanus |
 | Chinese Cedar Bark | bark of cypress, lemon and oleander, recoloured | Charlotte Baglioni | CC0 | https://polyhaven.com/a/chinese_cedar_bark |
 | Minerva - MNAT 12259 | the head of Minerva in the basin: the shape of the marble, read from the scan, mended, remeshed and painted again | Museu Nacional Arqueològic de Tarragona | CC BY 4.0 | https://sketchfab.com/3d-models/minerva-mnat-12259-6f64ebafe92d4477bdddbedf75a3b676 |
+| Scops owl's call in night silence | sound: scops owl | darthbaul | CC0 1.0 | https://freesound.org/people/darthbaul/sounds/266898/ |
+| Fumbling around in toolbox | sound: side stand | GreekIrish | CC0 1.0 | https://freesound.org/people/GreekIrish/sounds/265311/ |
+| People Chating in an Italian Bar | sound: voices of the bars, layered and half of them backwards | bassimat | CC0 1.0 | https://freesound.org/people/bassimat/sounds/846891/ |
+| ambient_bar_fucsia_people_talking_tables_italian_restaurant_coffee_shop_bar_counter_soundsouth_italy | sound: voices of the bars, layered and half of them backwards | air.totem | CC0 1.0 | https://freesound.org/people/air.totem/sounds/745626/ |
+| Motorcycle - Benelli | sound: starter motor | Vrymaa | CC0 1.0 | https://freesound.org/people/Vrymaa/sounds/737778/ |
+| SPRAY CAN SHORT | sound: spray can | invasormunne | CC0 1.0 | https://freesound.org/people/invasormunne/sounds/635823/ |
+| Spray Paint Shake | sound: spray can, shaken | Tillion | CC0 1.0 | https://freesound.org/people/Tillion/sounds/580537/ |
+| a bus stop in Almaty city - bus arrive & depart - creaky brakes.WAV | sound: bus | gladkiy | CC0 1.0 | https://freesound.org/people/gladkiy/sounds/331520/ |
+| torx screwdriver.wav | sound: computer: screws | jimmyfisher | CC0 1.0 | https://freesound.org/people/jimmyfisher/sounds/410915/ |
+| Sounds_of_church_bells_in_Rome | sound: far bell | iscence | CC0 1.0 | https://freesound.org/people/iscence/sounds/711025/ |
+| basketball.wav | sound: rim | reedhos | CC0 1.0 | https://freesound.org/people/reedhos/sounds/244348/ |
+| Distant Dogs | sound: far dogs | IENBA | CC0 1.0 | https://freesound.org/people/IENBA/sounds/820267/ |
+| wiping_wet_paper.wav | sound: wet sheets under the wheels | scottemoil | CC0 1.0 | https://freesound.org/people/scottemoil/sounds/196398/ |
+| Paper Flutter .wav | sound: paper in the air, the flock of books | mickdow | CC0 1.0 | https://freesound.org/people/mickdow/sounds/320913/ |
+| closing helmet | sound: helmet, plastic knocks | alisonmartinez | CC0 1.0 | https://freesound.org/people/alisonmartinez/sounds/850604/ |
+| City streets from far away.wav | sound: avenue at sunset | BonnyOrbit | CC0 1.0 | https://freesound.org/people/BonnyOrbit/sounds/645851/ |
+| Cat Collar Bell Shakes Short | sound: Lulù's collar bell | loganzsound | CC0 1.0 | https://freesound.org/people/loganzsound/sounds/874633/ |
+| 02 Rome, Colosseum Fori, birds, crowd, bikes, steps, wind_Selection.wav | sound: air of San Lorenzo, recorded by the Fori | alesonica | CC0 1.0 | https://freesound.org/people/alesonica/sounds/341687/ |
+| Garage Ambience Loop | sound: air conditioner | loganzsound | CC0 1.0 | https://freesound.org/people/loganzsound/sounds/875938/ |
+| City Street Ambience Night [Florence - Italy] 01 | sound: air of the night | Skjor1 | CC0 1.0 | https://freesound.org/people/Skjor1/sounds/321774/ |
+| Water from a Fountain Splashing into the Basin - Recording close to the Fountain Tap | sound: nasone, pool water | bassimat | CC0 1.0 | https://freesound.org/people/bassimat/sounds/863058/ |
+| Fountain or water tap in monastery.wav | sound: nasone | BonnyOrbit | CC0 1.0 | https://freesound.org/people/BonnyOrbit/sounds/442539/ |
+| Freeway distant Ambience 405 West LA loop edlarez vsnr.wav | sound: the ring road, far away | visionear | CC0 1.0 | https://freesound.org/people/visionear/sounds/573322/ |
+| SND_CatPurring_Loop_01.wav | sound: Lulù purrs | megrez7274 | CC0 1.0 | https://freesound.org/people/megrez7274/sounds/508688/ |
+| Crickets At Night - Raw sound | sound: crickets | Defelozedd94 | CC0 1.0 | https://freesound.org/people/Defelozedd94/sounds/522299/ |
+| Crickets chirping at Night 002 | sound: crickets | Borgory | CC0 1.0 | https://freesound.org/people/Borgory/sounds/751469/ |
+| AMB_Ext_Rain_Gutter_001.wav | sound: gutter | conleec | CC0 1.0 | https://freesound.org/people/conleec/sounds/149235/ |
+| Single Blackbird at Dawn | sound: blackbird of the dawn | Kinoton | CC0 1.0 | https://freesound.org/people/Kinoton/sounds/346853/ |
+| cat meow short | sound: Lulù meows | skymary | CC0 1.0 | https://freesound.org/people/skymary/sounds/412017/ |
+| CatMeow_Small.wav | sound: Lulù meows | ZJ-Davis | CC0 1.0 | https://freesound.org/people/ZJ-Davis/sounds/618900/ |
+| Flipping book pages #1.MP3 | sound: a book opens | SoundsForHim | CC0 1.0 | https://freesound.org/people/SoundsForHim/sounds/399671/ |
+| basketball bounce.wav | sound: ball, thud | toddcircle | CC0 1.0 | https://freesound.org/people/toddcircle/sounds/451642/ |
+| FXSaSc Sparrows Close Chirp Exterior Birds.wav | sound: sparrows | Profispiesser | CC0 1.0 | https://freesound.org/people/Profispiesser/sounds/543827/ |
+| Walking on wet asphalt | sound: steps on wet ground | SpinOpel | CC0 1.0 | https://freesound.org/people/SpinOpel/sounds/835102/ |
+| footsteps-concrete-asphalt.wav | sound: steps on asphalt, far steps at Minerva | audioninja001 | CC0 1.0 | https://freesound.org/people/audioninja001/sounds/455056/ |
+| Footsteps grass.wav | sound: steps on grass | emilgasi | CC0 1.0 | https://freesound.org/people/emilgasi/sounds/685286/ |
+| Footsteps stone + sneaker | sound: steps on stone | xkeril | CC0 1.0 | https://freesound.org/people/xkeril/sounds/677069/ |
+| Computer Start Up | sound: computer: fans | VKProduktion | CC0 1.0 | https://freesound.org/people/VKProduktion/sounds/344974/ |
+| Paint Brush Motion.wav | sound: brush | StoneyWaters | CC0 1.0 | https://freesound.org/people/StoneyWaters/sounds/445458/ |
+| Dishes | sound: dishes | katfolker | CC0 1.0 | https://freesound.org/people/katfolker/sounds/426875/ |
+| Wind_pine.wav | sound: wind in the pines | sinewave1kHz | CC0 1.0 | https://freesound.org/people/sinewave1kHz/sounds/202989/ |
+| Thunder & rain - changing from light to heavy - falling concrete and roof, street noise | sound: drops, rain, far thunder | Sassaby | CC0 1.0 | https://freesound.org/people/Sassaby/sounds/756225/ |
+| 220607 Rain, heavy concrete street bright wash, Toronto 3pm | sound: rain | TRP | CC0 1.0 | https://freesound.org/people/TRP/sounds/717571/ |
+| Basketball Net Swish Sound.wav | sound: net | Hann90 | CC0 1.0 | https://freesound.org/people/Hann90/sounds/518048/ |
+| Roma_Rooftop_EarlyMorning_june2025_3 | sound: air of the dawn, over the roofs of Rome | nicotep | CC0 1.0 | https://freesound.org/people/nicotep/sounds/813722/ |
+| Isolated Swift Calls | sound: swifts | Kinoton | CC0 1.0 | https://freesound.org/people/Kinoton/sounds/478455/ |
+| RollerShutter_IT.wav | sound: a shutter goes up | uniuniversal | CC0 1.0 | https://freesound.org/people/uniuniversal/sounds/617980/ |
+| Satisfying Plastic Handle Unlock | sound: computer: clips | LordForklift | CC0 1.0 | https://freesound.org/people/LordForklift/sounds/448393/ |
+| Clip In.wav | sound: computer: memory | slappy13 | CC0 1.0 | https://freesound.org/people/slappy13/sounds/151778/ |
+| Plastic snap | sound: computer: board | redpanda69 | CC0 1.0 | https://freesound.org/people/redpanda69/sounds/686167/ |
+| Scooter.wav | sound: far scooters | suonidigenova | CC0 1.0 | https://freesound.org/people/suonidigenova/sounds/55035/ |
+| Scooter drive by .wav | sound: far scooters | nickpursehouse | CC0 1.0 | https://freesound.org/people/nickpursehouse/sounds/509522/ |
+| Single Cylinder Motorcycle | sound: every bang of the scooter's engine | richwise | CC0 1.0 | https://freesound.org/people/richwise/sounds/361407/ |
+| Eurasian Collared Dove | sound: doves | randomthoughts7 | CC0 1.0 | https://freesound.org/people/randomthoughts7/sounds/610563/ |
+| Train Passing Over Bridge | sound: train | bikesnbassboi | CC0 1.0 | https://freesound.org/people/bikesnbassboi/sounds/815799/ |
+| Thunder Clap OWB KY 441x16.wav | sound: thunder | Dave Welsh | CC0 1.0 | https://freesound.org/people/Dave%20Welsh/sounds/194364/ |
+| Click of a Motorcycle Helmet Visor | sound: visor | rylandbrooks | CC0 1.0 | https://freesound.org/people/rylandbrooks/sounds/328103/ |
+| Versilian Community Sample Library: Steinway B and Hohner Special 20 | sound: the piano of the crossing, and the reeds of the far barrel organ (the waltz was written for this site) | Versilian Studios and contributors | CC0 1.0 | https://github.com/sgossner/VCSL |
