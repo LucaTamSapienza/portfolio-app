@@ -82,8 +82,16 @@ def seams(S, far=1.0, flush=.006):
     i, t, h = heights(M[:, [0, 2]] + nrm * .002); good[i[np.abs(h - M[i, 1]) < flush]] = True
     i, t, h = heights(M[:, [0, 2]] - nrm * .05); good[i[(own[t] != own[T[i]]) & (np.abs(h - M[i, 1]) < far)]] = True
     return M[~good]
+def folds(S, most=.2):
+    """Cobbles lie flat or lean as a road does. Where two levels meet with no wall between them they would hang like a wet blanket: returns those places, and the steepest of all."""
+    import shapely
+    from shapely.geometry import LineString
+    A = S.plan.areas["sampietrini"].difference(shapely.unary_union([LineString(w["pts"]) for w in S.plan.d["walls"]]).buffer(1.2)).buffer(-.6); shapely.prepare(A); x0, z0, x1, z1 = A.bounds; X, Z = (q.ravel() for q in np.meshgrid(np.arange(x0, x1, .5), np.arange(z0, z1, .5))); k = shapely.contains_xy(A, X, Z); X, Z, e, y = X[k], Z[k], .75, S.plan.y
+    lean = np.hypot(y(X + e, Z) - y(X - e, Z), y(X, Z + e) - y(X, Z - e)) / (2 * e); return np.stack([X, Z, lean], 1)[lean > most], lean.max()
 def check(S):
     if S.plan.name == "colosseo" and S.only is None:
+        bad, most = folds(S); print(f"ground: the cobbles fold in {len(bad)} places, they lean {most:.0%} at most")
+        if len(bad): raise SystemExit(str(bad[:20].round(2).tolist()))
         up = np.concatenate([q[0][q[2]] for q in S.bag.items[("under", "cement")]]); mid = np.concatenate([up.mean(1), *(up[:, [i, j]].mean(1) for i, j in ((0, 1), (1, 2), (2, 0)))]); high = mid[mid[:, 1] - S.plan.y(mid[:, 0], mid[:, 2]) > -.02]; print(f"ground: the earth comes up through the paving in {len(high)} places")
         if len(high): raise SystemExit(str(high[:20].round(2).tolist()))
         # a trodden path lies on the lawn: where the lawn comes up through it one sees a green tooth in the earth
