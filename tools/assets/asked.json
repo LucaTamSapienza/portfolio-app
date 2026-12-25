@@ -330,6 +330,98 @@
    "desk",
    "phone"
   ],
+  "sets/garage/hero_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/hero_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/hero_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light_all.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light_alone.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light_rest.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/room_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/room_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/room_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/set.glb": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/set.json": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/shade.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/hero_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/hero_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/hero_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/light_all.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/room_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/room_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/room_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/set.glb": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/set.json": [
+   "desk",
+   "phone"
+  ],
   "sound/bed_a.m4a": [
    "desk",
    "phone"
@@ -351,14 +443,16 @@
    "phone"
   ],
   "sound/hands.m4a": [
-   "desk"
+   "desk",
+   "phone"
   ],
   "sound/night.m4a": [
    "desk",
    "phone"
   ],
   "sound/piano.m4a": [
-   "desk"
+   "desk",
+   "phone"
   ],
   "sound/ride.m4a": [
    "desk",
@@ -588,7 +682,8 @@
    "phone"
   ],
   "vehicles/panda.glb": [
-   "desk"
+   "desk",
+   "phone"
   ],
   "vehicles/panda_lod1.glb": [
    "desk",
@@ -621,10 +716,16 @@
  },
  "first": {
   "borgata|desk": [
+   "vehicles/contact.png",
    "vehicles/scooter.glb",
    "actors/lulu.glb",
    "actors/luca.glb",
    "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -663,16 +764,38 @@
    "tex/coppi_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
    "vehicles/panda_lod1.glb",
    "vehicles/car_hatch_lod1.glb",
    "props/street.glb",
-   "props/street_near.glb"
+   "sets/garage/set.json",
+   "sets/garage/set.glb",
+   "sets/garage/room_colour.ktx2",
+   "sets/garage/room_orm.ktx2",
+   "sets/garage/room_normal.ktx2",
+   "sets/garage/hero_colour.ktx2",
+   "sets/garage/hero_orm.ktx2",
+   "sets/garage/hero_normal.ktx2",
+   "sets/garage/light.ktx2",
+   "sets/garage/light_all.ktx2",
+   "sets/garage/light_alone.ktx2",
+   "sets/garage/light_rest.ktx2",
+   "sets/garage/shade.ktx2"
   ],
   "borgata|phone": [
+   "vehicles/contact.png",
    "vehicles/scooter_lod1.glb",
    "actors/lulu_lod1.glb",
    "actors/luca_lod1.glb",
    "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -711,15 +834,38 @@
    "tex/coppi_n.ktx2",
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
    "vehicles/panda_lod1.glb",
    "vehicles/car_hatch_lod1.glb",
-   "props/street.glb"
+   "props/street.glb",
+   "sets/garage/set.json",
+   "sets/garage/set.glb",
+   "sets/garage/room_colour.ktx2",
+   "sets/garage/room_orm.ktx2",
+   "sets/garage/room_normal.ktx2",
+   "sets/garage/hero_colour.ktx2",
+   "sets/garage/hero_orm.ktx2",
+   "sets/garage/hero_normal.ktx2",
+   "sets/garage/light.ktx2",
+   "sets/garage/light_all.ktx2",
+   "sets/garage/light_alone.ktx2",
+   "sets/garage/light_rest.ktx2",
+   "sets/garage/shade.ktx2"
   ],
   "colosseo|desk": [
+   "vehicles/contact.png",
    "vehicles/scooter.glb",
    "actors/lulu.glb",
    "actors/luca.glb",
    "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -774,14 +920,19 @@
    "colosseum/light_b1.webp",
    "colosseum/light_b2.webp",
    "colosseum/light_b3.webp",
-   "props/street.glb",
-   "props/street_near.glb"
+   "props/street.glb"
   ],
   "colosseo|phone": [
+   "vehicles/contact.png",
    "vehicles/scooter_lod1.glb",
    "actors/lulu_lod1.glb",
    "actors/luca_lod1.glb",
    "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -839,10 +990,16 @@
    "props/street.glb"
   ],
   "martes|desk": [
+   "vehicles/contact.png",
    "vehicles/scooter.glb",
    "actors/lulu.glb",
    "actors/luca.glb",
    "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -886,13 +1043,28 @@
    "vehicles/scooter_lod2.glb",
    "vehicles/car_city_lod1.glb",
    "props/street.glb",
-   "props/street_near.glb"
+   "sets/office/set.json",
+   "sets/office/set.glb",
+   "sets/office/room_colour.ktx2",
+   "sets/office/room_orm.ktx2",
+   "sets/office/room_normal.ktx2",
+   "sets/office/hero_colour.ktx2",
+   "sets/office/hero_orm.ktx2",
+   "sets/office/hero_normal.ktx2",
+   "sets/office/light.ktx2",
+   "sets/office/light_all.ktx2"
   ],
   "martes|phone": [
+   "vehicles/contact.png",
    "vehicles/scooter_lod1.glb",
    "actors/lulu_lod1.glb",
    "actors/luca_lod1.glb",
    "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -935,13 +1107,29 @@
    "vehicles/panda_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/car_city_lod1.glb",
-   "props/street.glb"
+   "props/street.glb",
+   "sets/office/set.json",
+   "sets/office/set.glb",
+   "sets/office/room_colour.ktx2",
+   "sets/office/room_orm.ktx2",
+   "sets/office/room_normal.ktx2",
+   "sets/office/hero_colour.ktx2",
+   "sets/office/hero_orm.ktx2",
+   "sets/office/hero_normal.ktx2",
+   "sets/office/light.ktx2",
+   "sets/office/light_all.ktx2"
   ],
   "minerva|desk": [
+   "vehicles/contact.png",
    "vehicles/scooter.glb",
    "actors/lulu.glb",
    "actors/luca.glb",
    "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -981,7 +1169,6 @@
    "tex/paint_c.ktx2",
    "tex/paint_n.ktx2",
    "props/street.glb",
-   "props/street_near.glb",
    "minerva/head.glb",
    "minerva/head.json",
    "minerva/head_color.ktx2",
@@ -990,10 +1177,16 @@
    "minerva/head_normal.ktx2"
   ],
   "minerva|phone": [
+   "vehicles/contact.png",
    "vehicles/scooter_lod1.glb",
    "actors/lulu_lod1.glb",
    "actors/luca_lod1.glb",
    "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -1041,10 +1234,16 @@
    "minerva/head_normal.ktx2"
   ],
   "sanlorenzo|desk": [
+   "vehicles/contact.png",
    "vehicles/scooter.glb",
    "actors/lulu.glb",
    "actors/luca.glb",
    "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",
@@ -1102,15 +1301,20 @@
    "vehicles/van_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/street.glb",
-   "props/street_near.glb",
    "mural/papers.ktx2",
    "mural/papers_orm.ktx2"
   ],
   "sanlorenzo|phone": [
+   "vehicles/contact.png",
    "vehicles/scooter_lod1.glb",
    "actors/lulu_lod1.glb",
    "actors/luca_lod1.glb",
    "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
    "tex/macro.ktx2",
    "tex/asphalt_c.ktx2",
    "tex/asphalt_n.ktx2",

@@ -25,8 +25,8 @@ const KINDS: Record<string, Kind> = {
   // this one leaves the factory painted: these are changes to its grey
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
-/** Metres beyond which a phone draws the slim version. */
-const SLIM = 17;
+/** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
+const SLIM = [[17, 0.35], [38, 0.1]] as const;
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 interface Piece { geo: BufferGeometry; src: Material }
@@ -49,11 +49,11 @@ class Fleet {
     const spots = this.spots; this.fine = Array.from({ length: Math.min(3, spots.length) }, () => ({ at: -1, pieces: fine, parts: fine.map((p) => { const m = this.part(p, spots[0]); m.userData.unseen = true; m.visible = false; return m; }) }));
     this.root.add(...this.fine.flatMap((f) => f.parts)); if (pack.riding) this.spots.forEach((s, i) => { if (Math.hypot(s.x - this.x, s.z - this.z) < this.kind.close + 1) this.late.add(i); }); this.was = "";
   }
-  /** On phones: from across the road, a third of the triangles. */
-  thin(slim: BufferGeometry[]) { this.slim = slim; this.weigh(); }
-  dispose() { for (const g of [...this.full, ...(this.slim ?? [])]) g.dispose(); }
-  private slim: BufferGeometry[] | null = null; full: BufferGeometry[] = []; private thinned = new Set<number>();
-  private weigh() { if (!this.slim) return; this.spots.forEach((s, i) => { const far = Math.hypot(s.x - this.x, s.z - this.z) > SLIM; if (far === this.thinned.has(i)) return; if (far) this.thinned.add(i); else this.thinned.delete(i); this.rough[i].forEach((m, k) => { m.geometry = (far ? this.slim! : this.full)[k]; }); }); }
+  /** On phones: from across the road, a third of the triangles; from further away, a tenth. */
+  thin(slim: BufferGeometry[][]) { this.slim = slim; this.weigh(); }
+  dispose() { for (const g of [...this.full, ...(this.slim ?? []).flat()]) g.dispose(); }
+  private slim: BufferGeometry[][] | null = null; full: BufferGeometry[] = []; private thinned = new Map<number, number>();
+  private weigh() { if (!this.slim) return; this.spots.forEach((s, i) => { const d = Math.hypot(s.x - this.x, s.z - this.z), far = SLIM.filter(([at]) => d > at).length; if (far === (this.thinned.get(i) ?? 0)) return; this.thinned.set(i, far); this.rough[i].forEach((m, k) => { m.geometry = (far ? this.slim![far - 1] : this.full)[k]; }); }); }
   private look(p: Piece, [, , , metal = 1, rough = 1]: Paint) {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
     if (!m) this.made.set(k, (m = matter(p.src, (l) => { if (paint) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough; } }))); return m;
@@ -93,7 +93,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
     }
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") o.getObjectByName("steer")?.rotateY(0.42); }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const lo = flatten(rough, change), f = new Fleet(kind, lo, list); fleets.push(f); waiting.push([f, change]); root.add(f.root); };
     add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m);
-    if (o.light) pack.later(async () => { if (gone) return; for (const [f] of waiting) { const g = await slim(f.full, 0.35); if (gone) g.forEach((x) => x.dispose()); else f.thin(g); } });
+    if (o.light) pack.later(async () => { if (gone) return; for (const [f] of waiting) { const g = await Promise.all(SLIM.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } });
     else pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(flatten(fine, change)); });
   }));
   if (!fleets.length) return null; done.add("car").add("panda");

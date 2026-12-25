@@ -5,6 +5,7 @@ import type { Part as Piece } from "../sound/foley.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, clear, solid } from "../core/matter.ts";
 import { approach, damp, smooth } from "../core/math.ts";
+import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
 import { bathe, block, prowl, under, view } from "./kit.ts";
 
@@ -40,7 +41,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   const shut = block(2.5, 2.4, 0.06, 0x5f6d64); shut.position.set(ax - sun * 0.12, ay + 1.2, az - side * 0.12); shut.rotation.y = facing; place.root.add(shut);
   const pool = spill(place, ax, az, facing); place.root.add(pool);
   let room: Room | null = null, been = false, turned = false, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
-  const ready = loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base }).then(async (r) => {
+  const ready = pack.soon(() => loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
     if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) r.nodes[p].userData.pick = p.slice(5);
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
   }).catch((e) => console.warn("garage:", e));

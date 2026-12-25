@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, Matrix4, Me
 /** Radius over distance under which a block is a speck. */
 const SPECK = 0.0075;
 /** Metres from which a block may be wrong by so many centimetres: less than a pixel. */
-const FAR = [[0, 0], [26, 0.02], [80, 0.09]] as const;
+const FAR = [[0, 0], [11, 0.009], [28, 0.023], [70, 0.06]] as const;
 /** `lists`: its triangles as they are, and the shorter lists for far away once they are ready. */
 interface Block { o: Mesh; ball: Sphere; lists: Uint32Array[]; at: number; n: number; /** Cut out of something larger: its edges must stay where they are. */ cut: boolean }
 /** Side of the squares, in metres. */
@@ -27,7 +27,7 @@ export class Sweep {
     for (let job = this.todo.shift(); job && !this.over; job = this.todo.shift()) {
       await new Promise((r) => setTimeout(r, 40)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 5), idx = b.lists[0].map((i) => i - b.at);
       for (let i = 0; i < n; i++) { const v = b.at + i; more[i * 5] = a.normal.getX(v); more[i * 5 + 1] = a.normal.getY(v); more[i * 5 + 2] = a.normal.getZ(v); more[i * 5 + 3] = a.spot ? a.spot.getX(v) : 0; more[i * 5 + 4] = a.spot && a.spot.getY(v) >= 0 ? a.spot.getY(v) : 0; }
-      for (let k = 1; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute"]); b.lists[k] = out.length < b.lists[k - 1].length * 0.85 ? out.map((i) => i + b.at) : b.lists[k - 1]; }
+      for (let k = 1; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); b.lists[k] = out.length < b.lists[k - 1].length * 0.85 ? out.map((i) => i + b.at) : b.lists[k - 1]; }
     }
   }
   private pile(list: Mesh[]): Heap {

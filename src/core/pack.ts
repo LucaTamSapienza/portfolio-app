@@ -71,6 +71,8 @@ class Pack {
   get quiet() { return this.riding && !this.open && !this.queue.length; }
   /** Work for when somebody is already riding: one thing at a time, with room to breathe in between. */
   later(job: () => Promise<unknown> | unknown, first = false) { if (first) this.queue.splice(this.urgent++, 0, job); else this.queue.push(job); if (this.riding) void this.run(); }
+  /** The same, for whoever needs what the work brings. */
+  soon<T>(job: () => Promise<T>) { return new Promise<T>((ok, no) => this.later(() => job().then(ok, no), true)); }
   /** The ride has begun. */
   start() { this.riding = true; this.early.clear(); void this.run(); }
   private async run() {
