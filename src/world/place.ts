@@ -53,6 +53,8 @@ export class Place extends PlaceMap {
     this.leave.forEach((f) => f()); this.root.removeFromParent(); Object.values(this.runs).forEach((r) => r.dispose()); this.level?.dispose();
     this.root.traverse((o: any) => {
       if (!o.isMesh || o.userData.shared) return; o.geometry?.dispose();
+      // pictures drawn by hand for this place only: soft stains, splashes, words. Those of the library stay
+      for (const m of [o.material].flat()) for (const v of Object.values(m?.userData?.look ?? {}) as any[]) if (v?.isTexture && (v.isDataTexture || v.isCanvasTexture) && v.image?.width > 1 && !v.userData.shared && !m.userData.shared) v.dispose();
       for (const m of [o.material].flat()) if (m && !m.userData?.shared) { for (const v of Object.values(m)) if ((v as any)?.isTexture && !(v as any).userData?.shared) (v as any).dispose(); m.dispose(); }
     });
   }
