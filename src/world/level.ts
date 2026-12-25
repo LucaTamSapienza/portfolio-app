@@ -67,14 +67,17 @@ function e5(r: number, g: number, b: number) {
 function assemble(pos: Float32Array, nor: Int8Array, uvs: Float32Array, spot: Float32Array, col: Uint8Array, msk: Uint8Array, idx: Uint32Array) {
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 4, true)); g.setAttribute("uv", new BufferAttribute(uvs, 2)); g.setAttribute("spot", new BufferAttribute(spot, 2)); g.setAttribute("color", new BufferAttribute(col, 4, true)); g.setAttribute("_mask", new BufferAttribute(msk, 4, true)); g.setIndex(new BufferAttribute(idx, 1)); g.computeBoundingSphere(); return g;
 }
-/** A piece of the merged street, unpacked where it stands. */
-function settle(m: Mesh) {
+/** A piece of the merged street, unpacked where it stands.
+ *  `worn`: a kerb is a rounded, dirty edge. Taken as a flat face it would catch a sun four degrees high at full strength and
+ *  run along the whole bend like a neon tube, fifteen times brighter than the road it belongs to: its side leans to the sky. */
+function settle(m: Mesh, worn = false) {
   const a = m.geometry.attributes, n = a.position.count, e = m.matrixWorld.elements, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), spot = new Float32Array(n * 2).fill(-1), col = new Uint8Array(n * 4), msk = new Uint8Array(n * 4), idx = Uint32Array.from(m.geometry.index!.array);
   for (let i = 0; i < n; i++) {
     const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); pos[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
     nor[i * 4] = a.normal.getX(i) * 127; nor[i * 4 + 1] = a.normal.getY(i) * 127; nor[i * 4 + 2] = a.normal.getZ(i) * 127; uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
     for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
   }
+  if (worn) for (let i = 0; i < n * 4; i += 4) if (msk[i + 1] > 250 && Math.abs(nor[i + 1]) < 90) { const x = nor[i], y = nor[i + 1] + 127 * 2.6, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
   m.geometry.dispose(); return assemble(pos, nor, uvs, spot, col, msk, idx);
 }
 
@@ -110,7 +113,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));
   const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
-  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(m.name)); }
+  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(m.name)); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
