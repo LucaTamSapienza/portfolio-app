@@ -7,7 +7,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; -webkit-text-size-adjust
 #veil.on { opacity: 1; }
 /* the page never scrolls, zooms or selects under a thumb; the words of the text version do */
 body { position: fixed; inset: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-#asked { position: fixed; z-index: 3; left: 50%; top: calc(20px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 600px); margin: 0; text-align: center; font-size: clamp(17px, 1.5vw, 22px); font-weight: 500; line-height: 1.3; text-wrap: balance; padding: .32em 1em .38em; border-radius: 1.1em; background: rgb(18 16 20 / .66); opacity: 0; transition: opacity .4s; pointer-events: none; } #asked.on { opacity: 1; } @media (max-width: 900px) { #asked { top: calc(var(--head, 8px) + 50px); max-width: calc(100vw - 32px); } }
+#asked { position: fixed; z-index: 3; left: 50%; top: calc(20px + env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 600px); margin: 0; text-align: center; font-size: clamp(17px, 1.5vw, 22px); font-weight: 500; line-height: 1.3; text-wrap: balance; padding: .32em 1em .38em; border-radius: 1.1em; background: rgb(18 16 20 / .66); opacity: 0; transition: opacity .4s; pointer-events: none; } #asked.on { opacity: 1; } @media (max-width: 900px) { #asked { top: calc(var(--head, 8px) + 50px); max-width: calc(100vw - 32px); } } /* on its side a phone has no room under the first line: the question stands on it, between the name and the work */ @media (max-height: 480px) and (min-width: 641px) { #asked { top: calc(var(--head, 6px) + 5px); max-width: calc(100vw - 420px); font-size: 16px; } }
 #ask { -webkit-user-select: text; user-select: text; touch-action: auto; }
 a, button { touch-action: manipulation; }
 /* the first thing anybody sees: a real frame of the ride. Only transform and opacity move, so it stays alive while the engine is busy */
@@ -150,6 +150,8 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 .touch.lost #guide .thumb { opacity: 1; }
 .touch #guide p { margin: 0; padding: 5px 14px; border-radius: 999px; background: rgb(18 16 20 / .5); }
 .touch #hint { white-space: nowrap; min-height: 48px; padding: 0 26px; bottom: calc(max(14px, 2.2vh) + env(safe-area-inset-bottom)); }
+/* the way out has the corner: what the thumb has to do goes one line up */
+@media (max-width: 640px) { .touch:has(#leave.on) #hint { bottom: calc(max(14px, 2.2vh) + 60px + env(safe-area-inset-bottom)); } }
 .thumb svg { width: 176px; height: 118px; overflow: hidden; fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 3px rgb(0 0 0 / .65)); }
 .thumb svg { mask-image: linear-gradient(#000 72%, transparent); }
 .thumb .skin { fill: rgb(18 16 20 / .34); }
