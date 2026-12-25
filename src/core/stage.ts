@@ -4,12 +4,12 @@ import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, N
 import * as TSL from "three/tsl";
 import { crew } from "./crew.ts";
 import { film } from "./film.ts";
-import { taau } from "./taau.ts";
+import { motion, taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { twins } from "./twins.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
-const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
+const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
 /** Size of the sheet the drops are drawn on, against the finished picture: half is soft enough to look like something that moves. */
@@ -67,7 +67,7 @@ export class Stage {
 
   private build() {
     const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 }));
-    if (t.temporal) p.setMRT(mrt({ output, velocity }));
+    if (t.temporal) p.setMRT(mrt({ output, velocity: motion }));
     if (t.temporal) { this.overPass = pass(this.over, camera, { samples: 0, depthBuffer: false }); this.overPass.setResolutionScale(OVER); const o = this.overPass, draw = o.updateBefore; o.updateBefore = (f: N) => { const on = this.over.children.some((c) => c.visible); if (on || this.fell) draw.call(o, f); this.fell = on; }; this.wall = perspectiveDepthToViewZ(texture(p.renderTarget.depthTexture).sample(screenUV).r, p._cameraNear, p._cameraFar); }
     const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.source = raw;
     if (t.bloom) {

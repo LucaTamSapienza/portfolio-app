@@ -57,7 +57,9 @@ class Fleet {
   private weigh() { if (!this.slim) return; this.spots.forEach((s, i) => { const d = Math.hypot(s.x - this.x, s.z - this.z), far = SLIM.filter(([at]) => d > at).length; if (far === (this.thinned.get(i) ?? 0)) return; this.thinned.set(i, far); this.rough[i].forEach((m, k) => { m.geometry = (far ? this.slim![far - 1] : this.full)[k]; }); }); }
   private look(p: Piece, [, , , metal = 1, rough = 1]: Paint) {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
-    if (!m) this.made.set(k, (m = matter(p.src, (l) => { if (paint) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough; } }))); return m;
+    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough; }
+      // from the street the window of a car is a dark mirror: seats are barely a guess behind it
+      if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
   }
   private part({ geo, src }: Piece, s: Spot) { const m = new Mesh(geo, this.look({ geo, src }, s.paint)); m.name = `parked_${src.name}`; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !(m.material as Material).transparent; return m; }
   private park(m: Mesh, s: Spot) { m.matrix.copy(s.m); m.matrixWorldNeedsUpdate = true; if ((m.material as Material).name === "paint") m.userData.tint = s.tint; m.userData.soft = s.soft; return m; }

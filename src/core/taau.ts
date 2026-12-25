@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Temporal upscaling. This is TAAUNode of three.js r188 (examples/jsm/tsl/display/TAAUNode.js), MIT License, Copyright 2010-2026
-// three.js authors, with one change: see "Ours" below. Look at the original for what each number means.
+// three.js authors, with four changes: see "Ours" below. Look at the original for what each number means.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
-import { float, Fn, texture, uniform, uv, vec2, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat } from 'three/tsl';
+import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, positionPrevious, projectionDepth, viewZToPerspectiveDepth } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
@@ -272,14 +272,22 @@ class TAAUNode extends Node {
 
 			// reproject using the velocity sampled at the dilated depth tap
 
-			const historyUV = this._reprojection.getHistoryUV( uvNode, closestPositionTexel ).toConst();
-			const previousDepth = this._reprojection.getPreviousDepth( historyUV, this._cameraNearFar );
+			// Ours: the original asks where the point seen a frame ago is now, as if it had stayed where it was. Whoever rides along with the
+			// camera never does: sixteen centimetres a frame, and every memory of him was thrown away, so he was all steps and crumbs while
+			// the street behind him was smooth. `motion` also says how far from the eye this very point was a frame ago: that is what the
+			// old picture must show there, or something else was in front.
+
+			const motion = this.velocityNode.load( closestPositionTexel ).toConst();
+			const historyUV = uvNode.sub( motion.xy.mul( vec2( 0.5, - 0.5 ) ) ).toConst();
+			const isSky = closestDepth.greaterThan( 0.99999 ).or( motion.z.greaterThan( - 0.001 ) );
+			const surfaceDepth = isSky.select( 1, viewZToPerspectiveDepth( motion.z.min( - 0.001 ), this._cameraNearFar.x, this._cameraNearFar.y ) ).toConst();
+			const previousDepth = projectionDepth( this._reprojection.previousDepthNode.sample( historyUV ).r, this._cameraNearFar.x, this._cameraNearFar.y ).toConst();
 
 			// history validity
 
 			const isValidUV = historyUV.greaterThanEqual( 0 ).all().and( historyUV.lessThanEqual( 1 ).all() );
 			const isEdge = farthestDepth.sub( closestDepth ).greaterThan( this.edgeDepthDiff );
-			const isDisocclusion = closestDepth.sub( previousDepth ).greaterThan( this.depthThreshold );
+			const isDisocclusion = surfaceDepth.sub( previousDepth ).greaterThan( this.depthThreshold );
 			const hasValidHistory = isValidUV.and( isEdge.or( isDisocclusion.not() ) );
 
 			// 9-tap Lanczos2 reconstruction and moment accumulation.
@@ -354,7 +362,29 @@ class TAAUNode extends Node {
 			const minColor = mean.sub( variance );
 			const maxColor = mean.add( variance );
 
-			const historyColor = safeHalfFloat( historyNode.sample( historyUV ) );
+			// Ours: read between four pixels, the old picture loses a little edge every frame, and after thirty of them a face that rides
+			// along is a smudge. Five reads with a curve that overshoots (Catmull-Rom) keep it sharp. Lamps are squeezed first, or they
+			// would dig a dark ring around themselves.
+
+			const historySize = vec2( historyNode.size() ).toConst();
+			const place = historyUV.mul( historySize ).toConst(), corner = place.sub( 0.5 ).floor().add( 0.5 ).toConst(), f = place.sub( corner ).toConst();
+			const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst(), w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) ).toConst();
+			const w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst(), w12 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).add( w2 ).toConst();
+			const p0 = corner.sub( 1 ).div( historySize ).toConst(), p3 = corner.add( 2 ).div( historySize ).toConst(), p12 = corner.add( w2.div( w12 ) ).div( historySize ).toConst();
+			const squeeze = ( c ) => c.div( c.r.max( c.g ).max( c.b ).add( 1 ) );
+			const remembered = vec3( 0 ).toVar(), all = float( 0 ).toVar();
+
+			for ( const [ x, y, wx, wy ] of [ [ p12.x, p0.y, w12.x, w0.y ], [ p0.x, p12.y, w0.x, w12.y ], [ p12.x, p12.y, w12.x, w12.y ], [ p3.x, p12.y, w3.x, w12.y ], [ p12.x, p3.y, w12.x, w3.y ] ] ) {
+
+				const w = wx.mul( wy ).toConst();
+				remembered.addAssign( squeeze( safeHalfFloat( historyNode.sample( vec2( x, y ) ) ).rgb.toConst() ).mul( w ) );
+				all.addAssign( w );
+
+			}
+
+			remembered.assign( remembered.div( all ).max( 0 ) );
+			const historyColor = vec4( remembered.rgb.div( remembered.r.max( remembered.g ).max( remembered.b ).min( 0.9995 ).oneMinus() ), 1 ).toConst();
+			const known = hasValidHistory.select( historyNode.sample( historyUV ).a, 0 ).toConst();
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
 			// Current weight. Under TAAU a single input frame covers less of
@@ -371,7 +401,7 @@ class TAAUNode extends Node {
 			// existing `isDisocclusion` is one-sided (only fires when
 			// the scene moves farther), but new geometry appearing
 			// closer also makes the history stale.
-			const isDepthChanged = closestDepth.sub( previousDepth ).abs().greaterThan( this.depthThreshold );
+			const isDepthChanged = surfaceDepth.sub( previousDepth ).abs().greaterThan( this.depthThreshold );
 			const canLock = isValidUV.and( isDepthChanged.not() );
 			
 			// Ours: a lamp that has moved on leaves a bright memory over dark trees, and trees have detail enough to be "locked", so the
@@ -387,10 +417,14 @@ class TAAUNode extends Node {
 
 			const sampleWeight = hasCoverage.select( sumWeight.mul( kernelScale.x.mul( kernelScale.y ) ), 0 );
 
-			const currentWeight = sampleWeight.mul( this.currentFrameWeight ).toVar();
-			currentWeight.assign( hasValidHistory.select( currentWeight.add( motionFactor ).saturate(), 1 ) );
+			// Ours: the original gives every new frame the same small say, also when all it has to add to is one frame old: the grain of the
+			// first look stayed for a second wherever somebody had just moved away. Alpha now remembers how much was seen, and the first
+			// frames are averaged as equals.
 
-			return flickerReduction( currentColor, lockedHistoryColor, currentWeight );
+			const seen = known.add( sampleWeight.mul( this.currentFrameWeight ) ).toConst();
+			const currentWeight = hasValidHistory.and( known.greaterThan( 1e-4 ) ).select( sampleWeight.mul( this.currentFrameWeight ).div( seen.max( 1e-4 ) ).add( motionFactor ).saturate(), 1 ).toConst();
+
+			return vec4( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, seen.clamp( 0, 1 ) );
 
 		} );
 
@@ -402,7 +436,7 @@ class TAAUNode extends Node {
 		this._resolveMaterial.fragmentNode = resolve();
 
 		this._seedMaterial.contextNode = sharedContext;
-		this._seedMaterial.fragmentNode = this.beautyNode.sample( uv() );
+		this._seedMaterial.fragmentNode = vec4( this.beautyNode.sample( uv() ).rgb, 0 );
 
 		return this._textureNode;
 
@@ -427,5 +461,8 @@ class TAAUNode extends Node {
 export default TAAUNode;
 
 const _haltonOffsets = /*@__PURE__*/ haltonSequence( 2, 3, 32 );
+
+/** What a surface leaves for the next frame: how it moved on the screen, and how far from the eye it was before. */
+export const motion = vec4( velocity, velocity.previousCameraViewMatrix.mul( velocity.previousModelWorldMatrix ).mul( positionPrevious ).z, 1 );
 
 export const taau = ( beautyNode, depthNode, velocityNode, camera ) => new TAAUNode( convertToTexture( beautyNode ), depthNode, velocityNode, camera );

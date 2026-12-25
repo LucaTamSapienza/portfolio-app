@@ -18,7 +18,7 @@ export const cold: PlayMaker = (g: Game, place: Place): Play => {
       if (b.engineOn && !pipe.on) pipe.burst = 0.5; pipe.on = b.engineOn; pipe.burst -= dt; pipe.t -= dt;
       if (b.engineOn && pipe.t < 0) { // the pipe points back, down a little and to the right
         const first = pipe.burst > 0; pipe.t = first ? 0.03 : 0.065 / (1 + b.load * 0.5); const tip = g.rider.body.root.getObjectByName("socket_exhaust"); if (tip) tip.getWorldPosition(at); else at.set(b.x + c * -0.19 - s * 0.86, b.y + 0.27, b.z + s * 0.19 - c * 0.86);
-        const push = (first ? 2.4 : 1.5) + b.load * 1.1, w = () => (Math.random() - 0.5) * 0.34; v.set(-s * push - c * 0.22 + b.vx * 0.3 + w(), -0.05 + w() * 0.4, -c * push + s * 0.22 + b.vz * 0.3 + w()); air.emit(at, v, 0.05, 0.62 + 0.3 * b.load, 1.7, clamp(1 - much + (first ? 0 : 0.16) + smooth(2.5, 11, speed) * 0.46, 0, 0.9), 1);
+        const push = (first ? 2.4 : 1.5) + b.load * 1.1, w = () => (Math.random() - 0.5) * 0.62; v.set(-s * push - c * 0.22 + b.vx * 0.3 + w(), -0.05 + w() * 0.4, -c * push + s * 0.22 + b.vz * 0.3 + w()); air.emit(at, v, 0.05, 0.8 + Math.random() * 0.5 + 0.3 * b.load, 1.3 + Math.random() * 1.1, clamp(1 - much + (first ? 0 : 0.16) + smooth(2.5, 11, speed) * 0.46, 0, 0.9), 1);
       }
       for (const q of breath) {
         const [every, long, from, to] = q.of, near = q.who(); q.head ??= near.getObjectByName("head") ?? null; q.t -= dt; if (q.t < -long) { q.t = every * (0.85 + Math.random() * 0.3); continue; } if (q.t > 0 || !q.head || speed > 5 || (q.next -= dt) > 0) continue; q.next = 0.07;
@@ -27,7 +27,7 @@ export const cold: PlayMaker = (g: Game, place: Place): Play => {
       }
       // as bright as the haze behind it: gold against the sun, grey the other way, red behind a tail lamp
       const cam = g.rig.camera, u = g.air.u, toward = clamp(at.set(b.x - cam.position.x, b.y + 0.4 - cam.position.y, b.z - cam.position.z).normalize().dot(u.dir.value), 0, 1) ** 4, sun = g.air.hour.power > 0 ? 1 : 0; let r = 0, gr = 0, bl = 0; for (const m of here.at) for (let k = 0; k < 9; k += 3) { r += m.elements[k]; gr += m.elements[k + 1]; bl += m.elements[k + 2]; }
-      const k = 0.24 / 12, H = u.haze.value, G = u.gold.value, t = toward * sun, tail = b.engineOn && !sun ? (0.012 + b.braking * 0.05) * g.journey.open : 0; air.tail.set(tail, tail * 0.1, tail * 0.03); air.light.set(r * k + H.r * 0.2 + G.r * t * 0.55, gr * k + H.g * 0.2 + G.g * t * 0.55, bl * k + H.b * 0.2 + G.b * t * 0.55).multiplyScalar(g.journey.open); // water in the air is white: it takes the light of a lamp but only half of its colour, or it would pass for sand
+      const k = 0.24 / 12, H = u.haze.value, G = u.gold.value, t = toward * sun, tail = b.engineOn && !sun ? (0.012 + b.braking * 0.05) * g.journey.open : 0; air.tail.set(tail, tail * 0.1, tail * 0.03); air.light.set(r * k + H.r * 0.2 + G.r * t * 0.85, gr * k + H.g * 0.2 + G.g * t * 0.85, bl * k + H.b * 0.2 + G.b * t * 0.85).multiplyScalar(g.journey.open); // water in the air is white: it takes the light of a lamp but only half of its colour, or it would pass for sand
       const L = air.light, grey = L.x * 0.21 + L.y * 0.72 + L.z * 0.07, pale = sun ? 0.15 : 0.6; L.set(L.x + (grey - L.x) * pale, L.y + (grey - L.y) * pale, L.z + (grey - L.z) * pale); air.update(dt, cam);
     },
     dispose() { air.dispose(); },
