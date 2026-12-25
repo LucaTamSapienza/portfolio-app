@@ -74,7 +74,8 @@ p.wall({ pts: [[36, 240], [36, 200], [38, 172]], h: 4, style: "tuff" }).wall({ p
 
 /** Where you sit down: in front of the cut, halfway between two lamps. */
 const SEAT = 40;
-p.line("lamp_roman", "anello", "R", 10, 240, 24, 3.3, { r: 0.18 });
+// in the grass, three metres behind the kerb: any closer and the eye that follows the ride goes through every one of them
+p.line("lamp_roman", "anello", "R", 10, 240, 24, 6.2, { r: 0.18 });
 p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 });
 // this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
 p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });

@@ -57,7 +57,7 @@ try {
     for (const s of SCENES.filter((s) => !rest.length || rest.some((r) => s.name.startsWith(r)))) {
       if (here !== s.place || s.fresh) { await open(s.place); here = s.place; await page.evaluate(() => { window.roma.manual = true; }); }
       const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma,sim=(t)=>g.simulate(t),key=(k)=>g.input.emit(k);${js}})()`), s.js); await page.evaluate(async () => { for (let i = 0; i < 14; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(250);
-      const st = await state(); report({ file: await shot(s.name), ...(r === undefined ? {} : { result: r }), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), scene: st.scene, near: st.near, calls: st.calls, tris: st.tris });
+      const st = await state(); report({ file: await shot(s.name), ...(r === undefined ? {} : { result: r }), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), scene: st.scene, near: st.near, light: st.light, calls: st.calls, tris: st.tris });
     }
   } else if (cmd === "stills") {
     // stills [place ...]   the first frame of every place, wide and tall: what the page shows while the engine wakes up

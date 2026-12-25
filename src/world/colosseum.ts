@@ -165,10 +165,11 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const day = normalize(vec3(0.25, 0.3, 1)), open = mix(1, clamp(dot(N2, day).div(max(dot(N0, day), 0.2)), 0.25, 1.9), smoothstep(0, 0.3, dot(N0, day)).mul(0.8)), city = b2.xyz.mul(vec3(S[4], S[5], S[6])).mul(vec3(0.62, 0.72, 0.92)).mul(open);
     // a cornice that stands out a metre would tear the letters for whoever comes from the side. So every point of the
     // stone shows what lies behind it on the flat wall, seen from the eye: the writing is whole from any place of the street
-    let beam: N = vec3(0); const see = (cameraPosition as N).sub(positionWorld), ahead = max(see.x.mul(T.y).add(see.z.mul(T.x)), 1.5), slip = P.z.div(ahead), flat = vec2(wall.x.add(see.x.mul(T.x).sub(see.z.mul(T.y)).mul(slip)), wall.y.sub(see.y.mul(slip))), falls = clamp(dot(N2, normalize(vec3(0, -0.5, 1))), 0, 1).mul(smoothstep(-0.6, -0.2, P.z)).mul(kind.y.oneMinus());
+    let beam: N = vec3(0); const see = (cameraPosition as N).sub(positionWorld), ahead = max(see.x.mul(T.y).add(see.z.mul(T.x)), 1.5), slip = P.z.div(ahead), flat = vec2(wall.x.add(see.x.mul(T.x).sub(see.z.mul(T.y)).mul(slip)), wall.y.sub(see.y.mul(slip))), falls = clamp(dot(N2, normalize(vec3(0, -0.5, 1))), 0, 1).mul(0.5).add(0.5).mul(smoothstep(-0.6, -0.2, P.z)).mul(kind.y.oneMinus());
     for (const { tex, at } of slots) { const w = at as N, u = vec2(w.x.sub(flat.x).div(w.y).add(0.5), flat.y.sub(BAND.from).div(BAND.to - BAND.from)), inside = smoothstep(0, 0.01, u.x).mul(smoothstep(1, 0.99, u.x)).mul(step(0.001, u.y)).mul(step(u.y, 0.999)), smp = tex.sample(u).bias(w.w); beam = beam.add(smp.rgb.mul(smp.a).mul(inside).mul(w.z)); }
-    // dark crust would eat the letters: the light of the projector is strong enough to show the stone under it
-    m.emissiveNode = beam.mul(falls).mul(mix(col, vec3(0.3, 0.27, 0.22), 0.55));
+    // the flank of a pedestal looks along the wall and would take no light: a black cut through a letter. It gets half, as if the lamp stood by the eye.
+    // Dark crust would eat the letters too: the light of the projector is strong enough to show the stone under it
+    m.emissiveNode = beam.mul(falls).mul(mix(col, vec3(0.3, 0.255, 0.19), 0.42));
     // no two lamps are of the same age: some have gone pale, some red. Those on the ground are newer and colder
     const age2 = hash(kind.w.mul(97).add(round(wall.x.div(W))).add(40)), hue = mix(mix(vec3(warm), vec3(cool), step(fk, 0.5)), mix(vec3(1, 0.4, 0.03), vec3(1, 0.62, 0.17), age2), 0.45);
     const spill = mix(hue.mul(mix(vec3(1, 0.74, 0.5), vec3(1), smoothstep(0.05, 1.6, lamps))), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(city.mul(base)).mul(Math.PI); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
@@ -219,17 +220,24 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   })();
   root.add(ghost);
 
-  // ---- iron gates in the arches of the ground storey: dark bars against the light, as they are
+  // ---- iron gates in the arches of the ground storey. A bar is a finger thick and stands thirty metres away: drawn one by
+  // one they turn into dots. So a gate is one sheet that knows how much of every pixel its bars cover: bars close by, a grey veil from afar
   const gates = (() => {
-    const pos: number[] = [], rim: number[] = [], nor: number[] = [], idx: number[] = [], bar = (x0: number, x1: number, y0: number, y1: number, r: number) => { const up = x1 - x0 < y1 - y0; for (let s = 0; s < 4; s++) { const a = (s * Math.PI) / 2, b = a + Math.PI / 2, o = pos.length / 3, m = a + Math.PI / 4; for (const [t, e] of [[a, 0], [b, 0], [a, 1], [b, 1]]) { const c = Math.cos(t) * r, d = Math.sin(t) * r; pos.push(...(up ? [(x0 + x1) / 2, e ? y1 : y0, 0] : [e ? x1 : x0, (y0 + y1) / 2, 0])); rim.push(...(up ? [c, 0, d] : [0, c, d])); nor.push(...(up ? [Math.cos(m), 0, Math.sin(m)] : [0, Math.cos(m), Math.sin(m)])); } idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } };
-    for (let i = -12; i <= 12; i++) bar(i * 0.17, i * 0.17, 0.32, i % 6 ? 3.35 : 3.6, i % 6 ? 0.014 : 0.03); for (const y of [0.45, 1.5, 3.2]) bar(-2.08, 2.08, y, y, 0.022);
-    const on = puts.filter((p) => !p.inner && p.f === 0 && /^s1[abc]$/.test(p.piece)), g = new InstancedBufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("rim", new BufferAttribute(new Float32Array(rim), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); g.instanceCount = on.length;
+    const on = puts.filter((p) => !p.inner && p.f === 0 && /^s1[abc]$/.test(p.piece)), g = new InstancedBufferGeometry(), X = 2.08, Y0 = 0.3, Y1 = 3.62; g.setAttribute("position", new BufferAttribute(new Float32Array([-X, Y0, 0, X, Y0, 0, -X, Y1, 0, X, Y1, 0]), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setIndex([0, 1, 2, 2, 1, 3]); g.instanceCount = on.length;
     const at = new Float32Array(on.length * 4), id = new Float32Array(on.length); on.forEach((p, i) => { const b = bays[wrap(p.bay)]; at.set([b.x - b.nx * 1.95, b.z - b.nz * 1.95, b.nx, b.nz], i * 4); id[i] = wrap(p.bay); }); g.setAttribute("stand", new InstancedBufferAttribute(at, 4)); g.setAttribute("bay", new InstancedBufferAttribute(id, 1));
-    const m: N = new MeshStandardNodeMaterial(); m.name = "iron"; m.side = DoubleSide; m.metalness = 0; m.roughness = 0.6; const s = attribute("stand", "vec4") as N, q = positionGeometry as N, k = normalGeometry as N, turn = (v: N) => vec3(v.x.mul(s.w).add(v.z.mul(s.z)), v.y, v.z.mul(s.w).sub(v.x.mul(s.z)));
-    // never thinner than a pixel and a half: a bar that comes and goes is worse than a fat one
-    const foot = turn(q).add(vec3(s.x, 0, s.y)), stout = clamp(length(foot.sub(cameraPosition)).mul(0.13), 1, 3.6); m.positionNode = foot.add(turn(attribute("rim", "vec3") as N).mul(stout)); const nw = varying(turn(k)), back = varying(clamp(k.z.negate(), 0, 1)); m.normalNode = normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz); m.colorNode = vec3(0.045, 0.042, 0.04);
-    m.lightMapNode = vec3(warm).mul(varying(lookup(attribute("bay", "float") as N, float(0)))).mul(lamp).mul(back.mul(1.6).add(0.05)).add(vec3(0.05, 0.05, 0.06).mul(base)).mul(Math.PI);
-    const o = new Mesh(g, m); o.name = "gates"; o.frustumCulled = false; mirrored(o); return o;
+    const m: N = new MeshStandardNodeMaterial(); m.name = "iron"; m.side = DoubleSide; m.metalness = 0; m.roughness = 0.6; m.transparent = true; m.depthWrite = false; m.forceSinglePass = true; m.setupEnvironment = () => null;
+    const s = attribute("stand", "vec4") as N, q = positionGeometry as N; m.positionNode = vec3(q.x.mul(s.w).add(s.x), q.y, s.y.sub(q.x.mul(s.z)));
+    const P = varying(vec4(q.xy, s.zw), "gP") as N, x = P.x, y = P.y, n = normalize(P.zw).toVar(), see = (cameraPosition as N).sub(positionWorld).toVar(), square = abs(dot(see.xz, n)).div(max(length(see.xz), 0.01)).max(0.12).toVar(), px = max(fwidth(x), 1e-4).toVar(), py = max(fwidth(y), 1e-4).toVar();
+    // how much of a pixel lies on bars `r` thick, one every `gap`: round ones, so from the side they stay as thick while the gaps close
+    const row = (v: N, gap: number, r: N, w: N) => { const sum = (k: N) => { const c = k.div(gap).add(0.5), i = floor(c); return i.mul(r.mul(2)).add(clamp(c.sub(i).sub(0.5).mul(gap).add(r), 0, r.mul(2))); }; return clamp(sum(v.add(w.mul(0.5))).sub(sum(v.sub(w.mul(0.5)))).div(w), 0, 1); };
+    const GAP = 0.13, thick = float(0.0135).div(square).min(GAP * 0.3).toVar(), wide = px.max(0.004).toVar(), rail = (h: number, r: number) => clamp(float(r).sub(abs(y.sub(h))).div(py).add(0.5), 0, 1);
+    const upto = (h: number) => clamp(float(h).sub(y).div(py).add(0.5), 0, 1), bars = row(x, GAP, thick, wide).mul(upto(3.4)), posts = row(x.add(GAP * 4), GAP * 8, thick.mul(1.9), wide), rails = max(max(rail(0.42, 0.022), rail(1.5, 0.018)), rail(3.22, 0.022));
+    const cover = bars.oneMinus().mul(posts.oneMinus()).mul(rails.oneMinus()).oneMinus();
+    // the lamp stands behind: each bar has a thread of its light along one edge, and from afar the threads are a warm shade of the whole
+    const lamplit = varying(lookup(attribute("bay", "float") as N, float(0)), "gL") as N, u = fract(x.div(GAP).add(0.5)).sub(0.5).mul(GAP).div(thick).clamp(-1, 1), thread = mix(float(0.3), smoothstep(0.35, 0.95, u.abs()), smoothstep(0.03, 0.008, px));
+    m.colorNode = vec4(0.062, 0.045, 0.034, cover.mul(0.94)); m.normalNode = normalize(cameraViewMatrix.mul(vec4(n.x, 0, n.y, 0)).xyz);
+    m.lightMapNode = vec3(warm).mul(lamplit).mul(lamp).mul(thread.mul(1.5).add(0.12)).add(vec3(0.05, 0.05, 0.06).mul(base)).mul(Math.PI);
+    const o = new Mesh(g, m); o.name = "gates"; o.frustumCulled = false; o.receiveShadow = true; mirrored(o); return o;
   })();
   root.add(gates);
 
