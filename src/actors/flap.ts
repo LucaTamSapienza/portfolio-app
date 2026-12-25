@@ -53,10 +53,10 @@ export function flap(bag: Object3D, nest: Object3D, rich: boolean) {
     // which way round a side is laid depends on where it runs: asked of the geometry, not remembered
     const quad = (q: Piece, a: number, b: number, c: number, d: number) => { const P = (i: number) => new Vector3().fromArray(q.p, i * 3), n = P(b).sub(P(a)).cross(P(c).sub(P(a))); if (n.dot(new Vector3().fromArray(q.n, a * 3)) >= 0) q.idx.push(a, b, c, b, d, c); else q.idx.push(a, c, b, b, c, d); };
     if (was) for (let i = 0; i < turn.length - 1; i++) quad(lid, was[i], ring[i], was[i + 1], ring[i + 1]); if (strip) quad(tape, strip[0], flat[0], strip[1], flat[1]); was = ring; strip = flat;
-    if (rich && k > 0 && k < N) tape.block(p.clone().addScaledVector(out, -0.0012).addScaledVector(up, 0.0014), t.clone().multiplyScalar(0.0014), out.clone().multiplyScalar(0.0023), up.clone().multiplyScalar(0.0011), 1);
+    if (rich && k > 0 && k < N) tape.block(p.clone().addScaledVector(out, -0.0012).addScaledVector(up, 0.0014), t.clone().multiplyScalar(0.0014), out.clone().multiplyScalar(0.0023), up.clone().multiplyScalar(0.0011), 0.34);
   });
   // the slider went all the way and hangs at the end of its road
-  { const k = Math.round(N * 0.955), { t, out, up } = frame(k), p = way[k]; tape.block(p.clone().addScaledVector(up, 0.002), t.clone().multiplyScalar(0.0065), out.clone().multiplyScalar(0.0048), up.clone().multiplyScalar(0.0022), 1); tape.block(p.clone().add(new Vector3(0.002, -0.017, 0.0035)), new Vector3(0.0028, 0, 0), new Vector3(0, 0.0125, 0), new Vector3(0, 0, 0.0009), 0.8); }
+  { const k = Math.round(N * 0.955), { t, out, up } = frame(k), p = way[k]; tape.block(p.clone().addScaledVector(up, 0.002), t.clone().multiplyScalar(0.0065), out.clone().multiplyScalar(0.0048), up.clone().multiplyScalar(0.0022), 0.6); tape.block(p.clone().add(new Vector3(0.002, -0.017, 0.0035)), new Vector3(0.0028, 0, 0), new Vector3(0, 0.0125, 0), new Vector3(0, 0, 0.0009), 0.5); }
   lid.into(cloth, nest); tape.into(zip, nest);
 }
 

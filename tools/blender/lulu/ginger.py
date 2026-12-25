@@ -42,8 +42,8 @@ def paint(src, S, near):
     # cream, with an edge that hairs of both colours cross
     nose = np.array([0, y[(bare > .6) & (z > z.max() - .02)].mean(), z.max()]); m = np.sqrt((x / 1.25) ** 2 + (y - nose[1] + .010) ** 2 + (z - nose[2]) ** 2)
     pale = sm(.040, .020, m + .003 * cloud)
-    pale = np.maximum(pale, sm(.10, .55, -ny + .10 * cloud) * sm(.02, .10, z) * .95)                              # chin and throat
-    pale = np.maximum(pale, sm(.15, .62, nz + .12 * cloud) * sm(.085, .125, z) * sm(.265, .215, y) * sm(.060, .034, abs(x)) * .95)   # chest
+    pale = np.maximum(pale, sm(.10, .55, -ny + .10 * cloud) * sm(.02, .10, z) * sm(.046, .024, abs(x)) * .95)     # chin and throat
+    pale = np.maximum(pale, sm(.15, .62, nz + .12 * cloud) * sm(.085, .125, z) * sm(.265, .215, y) * sm(.044, .020, abs(x)) * .85)   # chest: a bib, not a front. Any wider, and from behind it is a white line along his shoulder
     # the belly, and only that: under the tail and up the flanks the same light hair drew white flakes along his outline from behind
     pale = np.maximum(pale, sm(.62, .95, -ny + .10 * cloud) * sm(.07, .11, y) * sm(-.19, -.13, z) * .9)
     pale = np.maximum(pale, sm(.040, .022, y + .004 * cloud) * .85)                                                # feet

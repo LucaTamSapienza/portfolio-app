@@ -5,7 +5,7 @@ import { clamp, smooth } from "../../core/math.ts";
 import { More } from "./wrist.ts";
 
 /** From and to: how far down the leg (0 hip, 1 knee, 1.5 half a calf) and where around it in degrees (0 in front, 90 outside, 180 behind); then how high and how wide, millimetres. */
-const FOLDS = [[0.05, -8, 0.2, 118, 8, 12], [0.15, -28, 0.36, 104, 7, 12], [0.29, -34, 0.53, 76, 4.5, 11], [1.0, 158, 0.6, 62, 7, 12], [0.9, 178, 0.44, 108, 5, 13], [1.07, 142, 0.81, 34, 6, 11], [1.1, 160, 1.26, 52, 5, 11], [1.2, 184, 1.42, 78, 4.5, 12]] as const;
+const FOLDS = [[0.05, -8, 0.2, 118, 12, 13], [0.15, -28, 0.36, 104, 11, 13], [0.29, -34, 0.53, 76, 7, 12], [1.0, 158, 0.6, 62, 11, 13], [0.9, 178, 0.44, 108, 8, 14], [1.07, 142, 0.81, 34, 6, 11], [1.1, 160, 1.26, 52, 5, 11], [1.2, 184, 1.42, 78, 4.5, 12]] as const;
 const HIP = [0.111, 0.988, -0.005] as const, KNEE = [0.152, 0.542, 0.03] as const, FOOT = [0.198, 0.1, 0.016] as const, THIGH = HIP[1] - KNEE[1];
 /** The middle of the leg at a height, in the pose the clothes hang in when nobody wears them. */
 const core = (y: number, c: 0 | 2) => { const [a, b] = y > KNEE[1] ? [KNEE, HIP] : [FOOT, KNEE], k = clamp((y - a[1]) / (b[1] - a[1]), 0, 1); return a[c] + (b[c] - a[c]) * k; };
@@ -31,7 +31,7 @@ export function creases(o: Object3D, k = 1) {
       const here = (dy: number, da: number) => { const a = Math.atan2(x, z) + da; return high((HIP[1] - y - dy) / THIGH, a < -Math.PI * 0.6 ? a + 2 * Math.PI : a, side); }, h = here(0, 0) * k, fade = smooth(1.0, 0.95, y) * smooth(0.2, 0.28, y) * smooth(-0.35, 0.1, x / r); if (!fade) continue;
       const along = (here(e, 0) - here(-e, 0)) / (2 * e) * k * fade, round = (here(0, e / r) - here(0, -e / r)) / (2 * e) * k * fade; out.set((x / r) * side, 0, z / r); at.set((z / r) * side, 0, -x / r); p.setXYZ(i, p.getX(i) + out.x * h * fade, y, p.getZ(i) + out.z * h * fade);
       v.set(n.getX(i), n.getY(i), n.getZ(i)); v.y -= along; v.addScaledVector(at, -round).normalize(); n.setXYZ(i, v.x, v.y, v.z);
-      const d = clamp(1 + h * fade * 75, 0.55, 1.12); for (let c = 0; c < 3; c++) tone.setComponent(i, c, Math.min(1, tone.getComponent(i, c) * d));
+      const d = 0.9 * clamp(1 + h * fade * 62, 0.45, 1.16); /* in the shade of a street nothing but this tells a fold from a tube */ for (let c = 0; c < 3; c++) tone.setComponent(i, c, Math.min(1, tone.getComponent(i, c) * d));
     }
     p.needsUpdate = n.needsUpdate = tone.needsUpdate = true;
   });
