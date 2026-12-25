@@ -1,0 +1,86 @@
+# Crest, shield and spear: their shapes, their one sheet, and what a hundred and fifty winters did to the metal.
+#   uv run --with numpy --with scipy --with pillow python bronze.py <work>
+import sys, numpy as np
+from pathlib import Path
+from scipy import ndimage as nd
+from scipy.interpolate import griddata, NearestNDInterpolator
+from PIL import Image
+sys.path.insert(0, str(Path(__file__).parent)); from plan import *
+W = Path(sys.argv[1]); S = 2048; rng = np.random.default_rng(1935); sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, "f8") - a) / (b - a), 0, 1))
+def grain(h, w, cell, seed, oct=4, gain=.55, wrap=False):
+    r = np.random.default_rng(seed); out = np.zeros((h, w), "f4"); a = 1.0; t = 0
+    for o in range(oct):
+        cy, cx = (cell if isinstance(cell, tuple) else (cell, cell)); cy, cx = max(1.5, cy / 2 ** o), max(1.5, cx / 2 ** o); g = r.normal(size=(int(h / cy) + 4, int(w / cx) + 4)).astype("f4"); yy, xx = np.meshgrid(np.arange(h) / cy + 1, np.arange(w) / cx + 1, indexing="ij"); out += a * nd.map_coordinates(g, [yy, xx], order=1, mode="nearest"); t += a * a; a *= gain
+    return out / np.sqrt(t)
+H = np.zeros((S, S), "f4"); PX = np.ones((S, S), "f4"); COL = np.zeros((S, S, 3), "f4"); RGH = np.zeros((S, S), "f4"); MET = np.zeros((S, S), "f4"); USED = np.zeros((S, S), bool)     # height in metres, metres of a pixel
+parts = {}; V, N, U, F, G = [], [], [], [], []; count = 0
+def add(name, P, uv, tris, flip=False):
+    global count
+    P, uv, tris = np.asarray(P, float), np.asarray(uv, float), np.asarray(tris, int); tris = tris[:, ::-1] if flip else tris; a = P[tris]; n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); nn = np.zeros_like(P); [np.add.at(nn, tris[:, k], n) for k in range(3)]; nn /= np.linalg.norm(nn, axis=1)[:, None] + 1e-12
+    V.append(P); N.append(nn); U.append(np.stack([uv[:, 0] / S, 1 - uv[:, 1] / S], 1)); F.append(tris + count); G.extend([name] * len(tris)); count += len(P)
+def grid(m, n, wrap=False): i, j = np.meshgrid(np.arange(m - 1), np.arange(n - 1), indexing="ij"); k = (i * n + j).ravel(); return np.concatenate([np.stack([k, k + n, k + n + 1], 1), np.stack([k, k + n + 1, k + 1], 1)])
+
+# ---- the shield. Upper half and a hand below the water. Its plan is flat, so its picture is a photograph from the front
+R = SHIELD["r"]; LOW = -.45; SC = 2044 / (2 * R * 1.0); HH = int((R - LOW) * SC) + 2; bite = lambda a: .05 * np.exp(-((a - 2.42) / .05) ** 2) + .035 * np.exp(-((a - 2.50) / .025) ** 2) + .022 * np.exp(-((a - .52) / .03) ** 2) + .012 * np.exp(-((a - 1.18) / .018) ** 2) + .003 * np.sin(a * 41) * np.sin(a * 17)
+bowl = lambda q: np.where(q < .90, .150 * np.sqrt(np.clip(1 - (q / .90) ** 2.4, 0, 1)) ** 1.0, 0) + .012 * np.exp(-((q - .955) / .018) ** 2) + .010 * np.exp(-((q - .905) / .012) ** 2)      # of the radius, towards who looks
+q = np.concatenate([np.linspace(0, .86, 13), [.885, .905, .93, .955, .975, .992, 1.0]]); th = np.radians(np.concatenate([np.linspace(-6, 186, 97)])); Q, T = np.meshgrid(q, th, indexing="ij"); rr = Q * (1 - bite(T) * sm(.86, 1, Q)) * R; X, Z = rr * np.cos(T), rr * np.sin(T); Z = np.maximum(Z, LOW)
+def stand(P): c = SHIELD; M = rz(c["yaw"]) @ rx(-c["lean"]); return P @ M.T + np.array(c["at"])
+f = lambda s, off: stand(np.stack([X, -bowl(Q) * R * s + off, Z], -1).reshape(-1, 3)); tri = grid(len(q), len(th))
+add("front", f(1, 0), np.stack([1024 + X * SC, (R - Z) * SC + 1], -1).reshape(-1, 2), tri); s2 = .5; by = HH + 6
+add("back", f(1, .055), np.stack([512 - X * SC * s2, by + (R - Z) * SC * s2], -1).reshape(-1, 2), tri, True)
+rim = np.arange((len(q) - 1) * len(th), len(q) * len(th)); a, b = f(1, 0)[rim], f(1, .055)[rim]; uv = np.stack([1024 + X[-1] * SC * .996, (R - Z[-1] * .996) * SC + 1], -1); add("rim", np.vstack([a, b]), np.vstack([uv, uv]), grid(2, len(th)), True)
+# relief: the real one from Delphi, as deep as bronze this thick would be; then rings and nails of our own near the edge
+P = np.load(W / "shield_points.npy"); ax = int(np.argmin(np.ptp(P, 0))); keep = [i for i in range(3) if i != ax]; P = P - (P.max(0) + P.min(0)) / 2; r0 = np.ptp(P[:, keep], 0).mean() / 2; A = P[:, keep] / r0; D = P[:, ax] / r0; D = D if D[np.hypot(*A.T) < .1].mean() > D[np.hypot(*A.T) > .8].mean() else -D
+yy, xx = np.meshgrid(np.arange(HH), np.arange(S), indexing="ij"); gx, gz = (xx + .5 - 1024) / SC / R, 1 - (yy - .5) / SC / R; gr = np.hypot(gx, gz); ga = np.arctan2(gz, gx); K = 700; ix, iy = ((A[:, 0] * .52 + .5) * K).astype(int).clip(0, K - 1), ((A[:, 1] * .52 + .5) * K).astype(int).clip(0, K - 1); top = np.full((K, K), -9.0); np.maximum.at(top, (iy, ix), D); hole = top < -5; near = nd.distance_transform_edt(hole, return_distances=False, return_indices=True); top = top[near[0], near[1]]; fine = nd.gaussian_filter(top, .8) - nd.gaussian_filter(top, 26); fine = np.clip(fine, -.03, .03)
+rel = nd.map_coordinates(fine, [(np.clip(gz / .97, -1, 1) * .52 + .5) * K, (np.clip(gx / .97, -1, 1) * .52 + .5) * K], order=1); dents = np.zeros((HH, S), "f4")
+for _ in range(34): a_, r_ = rng.uniform(0, np.pi), rng.uniform(.2, .88); w_ = rng.uniform(.008, .035); d_ = np.hypot(gx - r_ * np.cos(a_), gz - r_ * np.sin(a_)) / w_; dents += np.where(d_ < 3, -np.exp(-d_ ** 2) + .35 * np.exp(-((d_ - 1.35) / .3) ** 2), 0) * w_ * .30
+nails = np.zeros((HH, S), "f4"); step = np.pi / 46; na = (np.round(ga / step) * step); nails = .0042 * np.sqrt(np.clip(1 - (np.hypot(gx - .931 * np.cos(na), gz - .931 * np.sin(na)) / .0095) ** 2, 0, 1)); ringh = sum(k * np.exp(-((gr - c) / w) ** 2) for c, w, k in ((.955, .013, .006), (.905, .006, .004), (.60, .005, .0035), (.615, .003, .002), (.44, .005, .003)))
+# a band of waves runs round it, as on every shield since Achilles
+band = (gr > .66) & (gr < .84); u, v = ga / (np.pi / 23) % 1, (gr - .66) / .18; wave = np.zeros((HH, S), "f4")
+for k in (-1, 0, 1): cx, cy = u - .5 + k, v - .5; rad = np.hypot(cx * 1.0, cy * .95); ang = np.arctan2(cy, cx); sp = np.abs(((rad * 5.2 - ang / (2 * np.pi)) % 1) - .5); wave = np.maximum(wave, sm(.20, .32, sp) * sm(.44, .36, rad))
+wave = np.maximum(wave, (sm(.06, .02, np.abs(v - .035)) + sm(.06, .02, np.abs(v - .965)))) * band
+Hs = (rel * .55 + dents * .8 + nails + ringh * .8 + wave * .0042 + .0009 * grain(HH, S, 26, 3) + .0005 * grain(HH, S, 7, 4)) * R; H[:HH] = Hs; PX[:HH] = 1 / SC; USED[:HH] |= gr <= 1.004
+bh, bw = int(HH * s2), 1024; yy, xx = np.meshgrid(np.arange(bh), np.arange(bw), indexing="ij"); bx, bz = (512 - xx) / (SC * s2) / R, 1 - yy / (SC * s2) / R; br = np.hypot(bx, bz); ba = np.arctan2(bz, bx); Hb = .010 * np.exp(-((br - .9) / .012) ** 2) * R * .3 + .012 * grain(bh, bw, 60, 8) * .4 + .02 * sm(.02, .008, np.abs((ba * 9 / np.pi) % 1 - .5)) * sm(.2, .3, br) * sm(.9, .85, br); H[by:by + bh, :bw] = Hb; PX[by:by + bh, :bw] = 1 / (SC * s2); USED[by:by + bh, :bw] |= br <= 1.01
+
+# ---- the crest: horsehair in bronze, from her brow to the nape, on a rail that follows the scan
+M = head_matrix(); mid = np.load(W / "mid.npy"); C0 = np.array([.05, .52]); d = mid[:, 1:] - C0; phi = np.degrees(np.arctan2(d[:, 1], d[:, 0])); r = np.hypot(*d.T); PH0, PH1 = 148.0, -26.0; n = 150; ph = np.linspace(PH0, PH1, n); base = np.array([np.percentile(r[np.abs(phi - p) < 2.0], 96) if (np.abs(phi - p) < 2.0).any() else np.nan for p in ph]); ok = np.isfinite(base); base = np.interp(np.arange(n), np.flatnonzero(ok), base[ok]); base = nd.gaussian_filter1d(nd.median_filter(base, 11), 4); t = np.linspace(0, 1, n)
+tall = .155 + .25 * np.sin(np.pi * np.clip(t * .92 + .06, 0, 1)) ** .8 + .10 * np.exp(-((t - .10) / .10) ** 2); clump = np.interp(t, np.linspace(0, 1, 46), rng.normal(size=46)) * .010 + np.interp(t, np.linspace(0, 1, 120), rng.normal(size=120)) * .004; tall = tall + clump; tall *= 1 - .34 * np.exp(-((t - .565) / .013) ** 4) - .16 * np.exp(-((t - .60) / .012) ** 4)          # something hit it once
+lv = np.array([0, .10, .13, .20, .42, .66, .86, 1.0]); half = np.array([.052, .050, .030, .034, .046, .054, .050, .012]); m_ = len(lv); lean = -10 * np.exp(-((t - .05) / .12) ** 2) * 1.0 + 16 * sm(.72, 1, t)          # the hair falls forward over her brow, and back over the nape
+def crest(side):
+    P, uv = [], []; a = np.radians(ph)
+    for i in range(n):
+        for j in range(m_): h = base[i] - .02 + lv[j] * tall[i]; aa = a[i] - np.radians(lean[i]) * lv[j] ** 1.6; P.append((MIDX + side * half[j] * (1 if 0 < i < n - 1 else .35), C0[0] + np.cos(aa) * h, C0[1] + np.sin(aa) * h)); uv.append((i / (n - 1), lv[j]))
+    P = np.array(P); return (np.c_[P, np.ones(len(P))] @ M.T)[:, :3], np.array(uv)
+cx0, cw, ch = 1032, 1010, 250
+for s_, side in enumerate((1, -1)): P, uv = crest(side); y0 = by + s_ * (ch + 6); add("crest", P, np.stack([cx0 + uv[:, 0] * cw, y0 + (1 - uv[:, 1]) * (ch - 1)], 1), grid(n, m_), side < 0)
+yy, xx = np.meshgrid(np.arange(ch), np.arange(cw), indexing="ij"); cv, cu = 1 - yy / ch, xx / cw; length = 9.0; warp = grain(ch, cw, (180, 40), 21, 3) * 2.6; stripes = np.sin((xx + warp * sm(.1, .6, cv) * 1.6 + 6 * sm(.2, 1, cv) * np.sin(xx * .045)) * 2 * np.pi / 8.5); lock = np.sin((xx + warp * 2) * 2 * np.pi / 41); hair = sm(.13, .17, cv); Hc = hair * (.017 * stripes + .022 * lock) + (1 - hair) * (.03 * sm(.10, .085, cv) + .012 * sm(.35, .2, np.abs((xx / 21) % 1 - .5)) * sm(.05, .02, np.abs(cv - .055)))
+for s_ in (0, 1): y0 = by + s_ * (ch + 6); H[y0:y0 + ch, cx0:cx0 + cw] = Hc; PX[y0:y0 + ch, cx0:cx0 + cw] = .0088; USED[y0:y0 + ch, cx0:cx0 + cw] = True
+
+# ---- the spear
+A, B = map(np.array, SPEAR); ax_ = spear_axis(); e1 = np.cross(ax_, [0, 1.0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(ax_, e1); L = np.linalg.norm(B - A) - BLADE; sy = by + max(bh, 2 * ch + 6) + 6; K = 14
+prof = [(-.45, 1), (2.6, 1.0), (2.62, 1.16), (2.80, 1.16), (2.82, 1.0), (6.3, .97), (L - 1.0, .93), (L - .98, 1.30), (L - .80, 1.30), (L - .78, 1.12), (L - .1, .92), (L + .05, .60)]
+P, uv = [], []; ang = np.linspace(0, 2 * np.pi, K + 1); wob = lambda z: .035 * np.sin(z * .55) + .012 * np.sin(z * 1.7)      # nothing this long is straight
+for z, k in prof:
+    for i, g_ in enumerate(ang): P.append(A + ax_ * z + e1 * (SHAFT * k * np.cos(g_) + wob(z)) + e2 * SHAFT * k * np.sin(g_)); uv.append((2 + (z + .45) / (L + .5) * 2040, sy + i / K * 158))
+add("spear", P, uv, grid(len(prof), K + 1)); yy, xx = np.meshgrid(np.arange(160), np.arange(S), indexing="ij"); H[sy:sy + 160] = .004 * grain(160, S, 30, 31) + .002 * grain(160, S, 8, 32) - .004 * sm(.06, .02, np.abs(yy / 160 * 6 % 1 - .5)) * sm(1.2, 1.5, np.abs(grain(160, S, (400, 60), 33))); PX[sy:sy + 160] = .0058; USED[sy:sy + 160] = True
+by2 = sy + 164; bl = np.linspace(0, 1, 17); wide = .30 * np.interp(bl, [0, .05, .12, .22, .34, .55, .78, .93, 1], [.36, .34, .55, .93, 1, .80, .42, .13, 0]); mid_ = .075 * (1 - bl) ** .7 + .004; mid_[-1] = 0; notch = rng.normal(size=17) * .012; notch[[0, 1, -1]] = 0; notch[9] = -.045; WB = 620
+for s_, side in enumerate((1, -1)):
+    P, uv = [], []; e_ = np.array([-1, -.75, -.28, 0, .28, .75, 1]); dep = np.array([.0, .16, .38, 1, .38, .16, .0])
+    for i, z in enumerate(bl):
+        for j, k in enumerate(e_): P.append(A + ax_ * (L + z * BLADE) + e1 * ((wide[i] + (notch[i] if k > .5 else -notch[(i * 5) % 17] * .5 if k < -.5 else 0)) * k + wob(L)) + e2 * side * mid_[i] * dep[j]); uv.append((2 + s_ * (WB + 8) + z * WB, by2 + 75 + k * 72))
+    add("blade", P, uv, grid(17, 7), side < 0)
+H[by2:by2 + 150, :2 * WB + 20] = .004 * grain(150, 2 * WB + 20, 22, 41) + .003 * grain(150, 2 * WB + 20, 5, 42); PX[by2:by2 + 150, :2 * WB + 20] = BLADE / WB; USED[by2:by2 + 150, :2 * WB + 20] = True; print("sheet used to line", by2 + 150, "of", S)
+
+# ---- colour. Dark metal, rubbed bright on what sticks out; green where water stands and under what it runs from
+hi = H - nd.gaussian_filter(H, 9); hi /= np.sqrt(nd.gaussian_filter(hi ** 2, 60)) + 1e-5; lo = sm(.1, -1.6, hi); up = sm(.6, 2.2, hi); g1, g2, g3 = grain(S, S, 150, 51), grain(S, S, 34, 52), grain(S, S, 7, 53, 3)
+run = grain(S, S, (260, 9), 54, 4) * .8 + grain(S, S, (500, 26), 55, 3) * .7        # what rain draws, down the sheet
+streak = np.zeros((S, S)); streak[:HH] = sm(.2, 1.7, run[:HH]) * sm(.99, .5, gr); streak[by:by + 2 * ch + 6, cx0:] = sm(.0, 1.5, grain(2 * ch + 6, S - cx0, (90, 5), 56)); streak[sy:sy + 160] = sm(.4, 1.6, grain(160, S, (6, 300), 57)); streak[by:by + bh, :bw] = sm(.3, 1.6, run[by:by + bh, :bw])
+patina = np.clip(.34 + .22 * g1 + .20 * g2 + .55 * lo + .62 * streak - .25 * up, 0, 1); metal = np.array([.118, .078, .046]); black = np.array([.035, .033, .030]); green = np.array([.150, .262, .215]); pale = np.array([.285, .420, .355])
+c = metal * (1 + .22 * g2[..., None]); k = sm(.1, 1.4, g1 + .5 * g2)[..., None]; c = c * (1 - k * .6) + black * k * .6; k = sm(.32, .85, patina)[..., None]; c = c * (1 - k) + green * (1 + .2 * g2 + .12 * g3)[..., None] * k; k = (sm(.72, 1.0, patina) * sm(-.4, .9, g3 + g2 * .5))[..., None] * .75; c = c * (1 - k) + pale * k; gold = (sm(.9, 2.4, hi + .3 * g2) * (1 - streak * .8))[..., None] * .55; c = c * (1 - gold) + np.array([.36, .235, .115]) * gold
+rough = .50 + .30 * sm(.3, .8, patina) - .16 * gold[..., 0] + .06 * g3; met = np.clip(.85 - .95 * sm(.25, .6, patina), 0, 1)
+zfront = np.zeros((S, S)) + 9; zfront[:HH] = gz * R; zfront[by:by + bh, :bw] = bz * R; sp = (np.arange(S) - 2) / 2040 * (L + .5) - .45; zfront[sy:sy + 160] = sp[None]
+w = zfront + .05 * g2 + .02 * g3; lime = sm(.05, .09, w) * sm(.26, .13, w) + .4 * sm(.30, .32, w) * sm(.40, .35, w); slime = sm(.10, .03, w); c = c * (1 - .35 * sm(.7, .1, w))[..., None]; c = c + (np.array([.42, .43, .36]) - c) * (lime * .55 * sm(-1.2, .6, g3))[..., None]; c = c + (np.array([.035, .055, .020]) - c) * (slime * .92)[..., None]; rough = np.clip(rough + .15 * lime - .45 * slime, .22, .95); met = met * (1 - np.clip(lime + slime, 0, 1))
+gyy, gxx = np.gradient(nd.gaussian_filter(H, .6)); nx, ny = -gxx / PX, gyy / PX; k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1); nm = np.stack([nx * k, ny * k, k], -1) * .5 + .5; cav = np.clip(1 + .22 * np.clip(hi, -2.5, 0), 0, 1)
+srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055); save = lambda a, f, s=S: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype("u1")).resize((s, s), Image.LANCZOS).save(W / f"bronze_{f}.png")
+save(srgb(np.clip(c, .02, .8)), "color"); save(nm, "normal"); save(np.stack([cav, rough, met], -1), "orm", 1024); np.savez(W / "bronze.npz", P=np.vstack(V).astype("f4"), N=np.vstack(N).astype("f4"), U=np.vstack(U).astype("f4"), I=np.vstack(F).astype("u4"), names=np.array(G)); np.save(W / "bronze_used.npy", USED)
+print({k: G.count(k) for k in dict.fromkeys(G)}, "triangles", len(G), "crest top", max(p[:, 2].max() for p, g_ in zip(V, dict.fromkeys(range(len(V))))).round(2))
