@@ -31,6 +31,15 @@ if which == 'ride':
 else:
     final.apply(ARRIVE - 8)
 final.apply(END)
+if which == 'ride' and opt('only') == 'polo':
+    # Nobody sits like a statue. He turns a little, reaches, settles: the folds find their place and the two sides stop matching.
+    for f, yaw, roll, y, z in ((ARRIVE + 10, 5, 2, .02, .02), (ARRIVE + 20, -4, -2.5, -.015, -.012), (ARRIVE + 28, 1.5, .6, .004, .004)):
+        q = final.copy()
+        q.local['spine_01'] = final.local['spine_01'] @ fk.rot(fk.Z, yaw) @ fk.rot(fk.Y, roll)
+        for s_ in 'lr':
+            q.arm(s_, final.joint('hand_' + s_), Vector(((.36 if s_ == 'l' else -.36) * (1 + (yaw * .04 if s_ == 'l' else -yaw * .04)), .36 + y * 6, -.86 + z * 6)))
+        q.apply(f)
+    final.apply(ARRIVE + 36)
 act = rig.animation_data.action
 for fc in act.fcurves:
     for k in fc.keyframe_points:
@@ -71,7 +80,7 @@ cs.factor, cs.iterations, cs.use_only_smooth = 0.5, 12, True
 collider(hit)
 for s in 'lr':
     collider(obj('shoe_' + s), 0.003)
-if which == 'ride' and only == 'jeans':
+if which == 'ride':                                  # the saddle holds up the trousers, and the hem of the polo
     parts = scene.mannequin()
     for p in parts:
         if p.name.startswith(('moto_seat', 'moto_floor')):
@@ -132,7 +141,8 @@ CLOTH = {
     # light heavy cotton: holds its folds, does not stretch
     'jeans': dict(mass=0.45, tension=40, compression=40, shear=22, bend=11, damp=8, air=1.2),
     # fine merino knit: soft, a bit elastic, hugs the shoulders
-    'polo': dict(mass=0.24, tension=14, compression=12, shear=4, bend=1.3, damp=6, air=1.0),
+    # It gives when pulled but does not shrink when pushed: that is what turns spare length into folds.
+    'polo': dict(mass=0.26, tension=float(opt('tension', 24)), compression=float(opt('compression', 24)), shear=float(opt('shear', 5)), bend=float(opt('bend', .25)), damp=float(opt('damp', 3)), air=1.0),
 }
 if only == 'jeans':
     bpy.data.objects.remove(obj('polo'))
@@ -169,7 +179,7 @@ for name, k in CLOTH.items():
     co.collision_quality = 3
     co.distance_min = 0.004
     co.use_self_collision = True
-    co.self_distance_min = 0.0035
+    co.self_distance_min = 0.0025
     co.self_friction = 5
     # Waistbands and cuffs are held by the body, not by magic: pin softly, let the rest go.
     pin = o.vertex_groups.new(name='pin')
@@ -238,3 +248,5 @@ if kept_frames:
     np.save(os.path.join(TMP, f'frames_{which}_jeans.npy'), np.array(kept_frames))
 np.save(os.path.join(BLEND, f'sim_{which}_{only}.npy'), coords(obj(only), evaluated=True))
 print('DONE', only, which, round(time.time() - t), 's')
+import draft
+draft.sheet(obj(only), os.path.join(PICS, opt('out', f'sim_{which}_{only}') + '.png'), extra=[o for o in (bpy.data.objects.get('jeans'),) if o and only == 'polo'])

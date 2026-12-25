@@ -3,17 +3,24 @@ import { AnimationMixer, AnimationUtils, Group, LoopOnce, Matrix4, Quaternion, V
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { damp, smooth } from "../../core/math.ts";
 import { arrange, outfit, underSky } from "../../core/matter.ts";
-import { reach } from "../ik.ts";
+import { reach, turn } from "../ik.ts";
 import type { ActorLight } from "../lit.ts";
 import { Eye, bulge } from "./eye.ts";
 import { growFur } from "./fur.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 0.34, trot: 0.6, run: 1.53 } as const;
+/** She is a solid cat, and the first thing people look for. */
+const SIZE = 1.13;
+/** In the bag she stands up and leans out of one corner, so that her face has the street behind it and not the helmet:
+ *  metres to the side and up, metres towards whoever follows, radians of lean shared along the back. */
+const PEEK = { side: 0.052, up: 0.07, back: 0.012, lean: 0.62 };
+const BACKBONE = ["spine_02", "spine_03", "chest", "neck_01"] as const;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, 1);
 
 export class Lulu {
   readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
+  private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
   constructor(gltf: GLTF, light: ActorLight, shells: number) {
     this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh; this.fur = growFur(get("body"), { shells }); this.eye = new Eye((get("eyeball_l").material as any).map);
@@ -21,6 +28,7 @@ export class Lulu {
     underSky(this.fur.coat.material as any); (this.fur.coat.material as any).userData.look = {}; outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/coat|whiskers|eyeball/.test(o.name); o.receiveShadow = true; } });
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
     this.chain = ([["neck_01", 0.25], ["neck_02", 0.3], ["head", 0.45]] as const).map(([n, w]) => { const b = this.cat.getObjectByName(n) as Bone; return [b, w, b.quaternion.clone()]; });
+    this.trunk = BACKBONE.slice(0, 3).map((n) => { const b = this.cat.getObjectByName(n)!; return [b, b.quaternion.clone()]; }); this.cat.scale.setScalar(SIZE);
     this.pose("backpack", true);
   }
   /** What she does while she is not walking. */
@@ -44,18 +52,28 @@ export class Lulu {
   /** Air against the coat, in world space. */
   air(x: number, y: number, z: number, dt: number) { this.wind.set(damp(this.wind.x, x, 6, dt), damp(this.wind.y, y, 6, dt), damp(this.wind.z, z, 6, dt)); this.fur.uniforms.push.value.copy(this.wind); }
 
+  /** She looks where the next thing is, and then back at you: a head turned away for minutes is only fur. */
+  private attend(dt: number, bag: number) {
+    const elsewhere = Math.abs(this.yaw) > 0.5; this.heed -= dt; if (!elsewhere) this.heed = Math.min(this.heed, 0.4); if (this.heed < -3.4) this.heed = 1.5;
+    this.you = damp(this.you, bag > 0.5 && elsewhere && this.heed < 0 ? 1 : 0, 6.5, dt); return this.you;
+  }
+
   update(dt: number, pace: number) {
-    const w = smooth(0.05, 0.3, pace), run = smooth(1.5, 2.2, pace), trot = smooth(0.5, 0.8, pace) * (1 - run), want: Record<string, number> = { walk: w * (1 - trot - run), trot: w * trot, run: w * run, [this.still]: 1 - w };
+    pace /= SIZE; const w = smooth(0.05, 0.3, pace), run = smooth(1.5, 2.2, pace), trot = smooth(0.5, 0.8, pace) * (1 - run), want: Record<string, number> = { walk: w * (1 - trot - run), trot: w * trot, run: w * run, [this.still]: 1 - w };
     this.clips.forEach((a, n) => { if (/^(blink|ear_|meow)/.test(n)) return; a.weight = damp(a.weight, want[n] ?? 0, 9, dt); a.timeScale = n in GAITS ? Math.max(0.4, pace / GAITS[n as keyof typeof GAITS]) : 1; });
     if ((this.blink -= dt) < 0) { this.once("blink"); this.blink = 2 + Math.random() * 5; } if ((this.twitch -= dt) < 0) { this.once(Math.random() < 0.5 ? "ear_l" : "ear_r"); this.twitch = 2.5 + Math.random() * 7; }
-    for (const [b, , q] of this.chain) b.quaternion.copy(q); this.mixer.update(dt); for (const [b, , q] of this.chain) q.copy(b.quaternion);
+    for (const [b, , q] of this.chain) b.quaternion.copy(q); for (const [b, q] of this.trunk) b.quaternion.copy(q); this.mixer.update(dt); for (const [b, , q] of this.chain) q.copy(b.quaternion); for (const [b, q] of this.trunk) q.copy(b.quaternion);
+    const bag = this.clips.get("backpack")?.weight ?? 0, you = this.attend(dt, bag), out = (this.out = damp(this.out, bag > 0.6 ? 1 : 0, 5, dt)), tilt = PEEK.lean * out;
+    this.cat.position.set(PEEK.side * out, PEEK.up * out, PEEK.back * out);
     // the head turns in the frame of the body, shared by neck and skull
     this.cat.updateWorldMatrix(true, false); this.cat.getWorldQuaternion(this.r);
+    if (out > 0.002) { this.z.set(0, 0, 1).applyQuaternion(this.r); for (const [b] of this.trunk) { b.updateWorldMatrix(true, false); turn(b, this.q.setFromAxisAngle(this.z, -tilt / 4)); } }
+    const yaw = this.yaw * (1 - 0.86 * you) - 0.05 * you, pitch = this.pitch * (1 - you) + 0.04 * you, roll = this.roll + tilt * 0.62;
     for (const [b, k] of this.chain) {
       if (!b?.parent) continue; b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(this.p).premultiply(this.q.copy(this.r).invert()); // parent as seen from the body
-      const inv = PI.copy(this.p).invert(); this.q.setFromAxisAngle(UP, this.yaw * k).multiply(TMP.setFromAxisAngle(SIDE, -this.pitch * k)).multiply(TMP.setFromAxisAngle(AHEAD, this.roll * k)); b.quaternion.premultiply(this.p).premultiply(this.q).premultiply(inv); b.updateMatrixWorld(true);
+      const inv = PI.copy(this.p).invert(); this.q.setFromAxisAngle(UP, yaw * k).multiply(TMP.setFromAxisAngle(SIDE, -pitch * k)).multiply(TMP.setFromAxisAngle(AHEAD, roll * k)); b.quaternion.premultiply(this.p).premultiply(this.q).premultiply(inv); b.updateMatrixWorld(true);
     }
-    const bag = this.clips.get("backpack")?.weight ?? 0; if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag));
+    if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag));
   }
 }
 const PI = new Quaternion(), TMP = new Quaternion();

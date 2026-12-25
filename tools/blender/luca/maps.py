@@ -156,9 +156,11 @@ def paint_jeans(c, half, y_hem, inner):
 def paint_polo(c, part, W, hem, H, cuff_y):
     x, y = c.x, c.y
     if part in ('front', 'back'):
-        rib = step(.062 - (y - hem), -.001, .001)
-        c.h += rib * np.cos(x * 2 * np.pi / .0042) * .00055 + rib * .0004
-        c.h -= np.exp(-((y - hem - .062) / .0018) ** 2) * .0007
+        # a hem folded once and stitched twice, puckered by the thread
+        up = y - hem
+        c.h += step(.024 - up, -.0006, .0006) * .0011
+        c.stitch(np.abs(up - .0205), x, .0); c.stitch(np.abs(up - .0165), x, .0)
+        c.h += np.sin(x * 2 * np.pi / .013 + 1.7 * np.sin(x * 41)) * np.exp(-((up - .013) / .010) ** 2) * .0005
         for e in (0, W):
             c.h -= np.exp(-((x - e) / .0020) ** 2) * .0008
             c.h += np.exp(-((np.abs(x - e) - .005) / .003) ** 2) * .0004
@@ -184,7 +186,7 @@ def cloth(blend, maps, out, outfits):
     info = json.load(open(os.path.join(blend, 'patterns.json')))
     N = 2048
     H = np.zeros((N, N), np.float32)
-    alb = np.zeros((N, N, 3), np.float32) + np.array([.0220, .0370, .1000])
+    alb = np.zeros((N, N, 3), np.float32) + np.array([.0150, .0190, .0360])
     rough = np.full((N, N), .9, np.float32)
     ji, pi = info['jeans'], info['polo']
     cell = ji['cell']
@@ -237,10 +239,10 @@ def cloth(blend, maps, out, outfits):
                 cuff_y = -(len(pi['sleeves']['l']) - 1 - pi['cuff']) * cell
                 paint_polo(c, part, W, 0, (pi['rows'] - 1 + pi['up']) * cell, cuff_y)
             fuzz = fbm(sh, 220, int(q) + 21, 2)
-            col = np.array([.0228, .0380, .1010]) * (1 + .10 * n1 + .07 * fuzz + .22 * np.clip(c.wear, 0, 1))[..., None]
+            col = np.array([.0150, .0190, .0360]) * (1 + .08 * n1 + .07 * fuzz + .22 * np.clip(c.wear, 0, 1))[..., None]
             lint = (fbm(sh, 330, int(q) + 31, 1) > 3.3)[..., None]
             col = np.where(lint, col * 1.5, col)
-            col = np.maximum(col, .020)
+            col = np.maximum(col, .012)
             r = .93 - .05 * np.clip(c.wear, 0, 1)
         c.h += n2 * (.00010 if name == 'jeans' else .00006)
         H[y0:y1, x0:x1], alb[y0:y1, x0:x1], rough[y0:y1, x0:x1] = c.h, col, r
@@ -251,7 +253,7 @@ def cloth(blend, maps, out, outfits):
     gx, gy = np.clip(gx, -1.1, 1.1), np.clip(gy, -1.1, 1.1)
     cav = np.clip(1 + (H - blur(H, 3)) * 900, .55, 1.12)
     os.makedirs(out, exist_ok=True)
-    Image.fromarray(np.uint8(srgb(np.clip(alb, .02, .85))[::-1] * 255 + .5)).save(f'{out}/cloth_albedo.png')
+    Image.fromarray(np.uint8(srgb(np.clip(alb, .012, .85))[::-1] * 255 + .5)).save(f'{out}/cloth_albedo.png')
     for o in outfits:
         raw = load(f'{maps}/{o}_normal.npy')
         nb = heal(unpack(raw), raw)
@@ -362,9 +364,9 @@ def backpack(blend, maps, out):
             dust = np.full(sh, .45)
         rub = np.clip(ridges(n[y0:y1, x0:x1], 3), -1, 1.5)
         dust = np.clip(dust * (.7 + .5 * big) + .05 * fine + .05, 0, 1)
-        col = np.zeros((*sh, 3)) + np.array([.0235, .0238, .0255])
-        col = mix(col, [.060, .060, .062], np.clip(rub, 0, 1) * .35 + np.clip(big, 0, 1) * .05)
-        col = mix(col, [.115, .098, .078], dust * .38)
+        col = np.zeros((*sh, 3)) + np.array([.0205, .0208, .0222])
+        col = mix(col, [.050, .050, .052], np.clip(rub, 0, 1) * .22 + np.clip(big, 0, 1) * .03)
+        col = mix(col, [.095, .083, .068], dust * dust * .22)            # street dust, only where it settles
         col = mix(col, [.050, .050, .052], np.clip(c.thread, 0, 1) * .8)
         for _ in range(int(70 if q == '0' else 22)):                # somebody sheds in here: pale cat hairs
             cx = r.uniform(.22, .68) if q == '0' else r.uniform(0, w)
@@ -484,6 +486,8 @@ if __name__ == '__main__':
     kind = sys.argv[1]
     if kind == 'cloth':
         cloth(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:] or ['ride', 'walk'])
+    if kind == 'pack':
+        backpack(sys.argv[2], sys.argv[3], sys.argv[4])
     if kind == 'props':
         backpack(sys.argv[2], sys.argv[3], sys.argv[4])
         shoes(sys.argv[3], sys.argv[4])

@@ -138,8 +138,8 @@ for s in 'lr':
     for i, r in enumerate(rr[-m - 1:]):
         x[r] += line[i] - c[i]
     x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
-for i, r in enumerate(info['polo']['rings'][:4]):                     # and so does the hem
-    ring_fit(x, r, 14, .8 - .2 * i)
+for i, r in enumerate(info['polo']['rings'][:3]):                     # the hem is folded and stitched: stiffer than the rest, not a hoop
+    ring_fit(x, r, 34, .6 - .2 * i)
     if i < 2:
         firm += r
 set_coords(polo, x)
@@ -397,7 +397,8 @@ for o in (jeans, polo):
     hi = o.copy(); hi.data = o.data.copy(); hi.name = o.name + '_high'
     bpy.context.scene.collection.objects.link(hi)
     s = hi.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 2
-def thin(o, target, keep=None):
+def thin(o, target, keep=None, spend=None):
+    """spend: per vertex, 1 where triangles can go, less where people look."""
     activate(o)
     tri = sum(p.loop_total - 2 for p in o.data.polygons)
     m = o.modifiers.new('d', 'DECIMATE')
@@ -405,15 +406,27 @@ def thin(o, target, keep=None):
     m.use_symmetry = False
     if keep:                                            # edges people look at stay whole
         g = o.vertex_groups.new(name='thin')
-        g.add([i for i in range(len(o.data.vertices)) if i not in keep], 1.0, 'REPLACE')
+        for i in range(len(o.data.vertices)):
+            if i not in keep:
+                g.add([i], 1.0 if spend is None else float(spend[i]), 'REPLACE')
         m.vertex_group = 'thin'
     bpy.ops.object.modifier_apply(modifier='d')
     print('THIN', o.name, tri, '->', sum(p.loop_total - 2 for p in o.data.polygons))
 for o in (jeans, polo):
     lod = o.copy(); lod.data = o.data.copy(); lod.name = o.name + '_lod1'
     bpy.context.scene.collection.objects.link(lod)
+# What the backpack covers and the front of the shirt can be coarse: sleeves, shoulders and the small of the back cannot.
+x = coords(polo)
+spend = np.full(len(x), .45)
+inside = np.c_[x, np.ones(len(x))] @ np.linalg.inv(np.array(PM)).T
+under = (np.abs(inside[:, 0]) < .125) & (inside[:, 2] > -.40) & (inside[:, 2] < -.02) & (inside[:, 1] < .05) & (inside[:, 1] > -.10)
+trunk_ids = np.zeros(len(x), bool)
+trunk_ids[sorted({i for r in info['polo']['rings'] for i in r} | {i for k in ('front_ids', 'back_ids') for r in info['polo'][k] for i in r})] = True
+chest = trunk_ids & (x[:, 1] < x[trunk_ids, 1].mean())
+spend[under & trunk_ids] = 1
+spend[chest] = .85
 hems = {i for s in 'lr' for r in info['jeans']['legs'][s][-2:] for i in r}
-thin(jeans, 10500, hems); thin(polo, 11500, set(firm))
+thin(jeans, 10500, hems); thin(polo, 11500, set(firm), spend)
 for o in (jeans, polo):
     o.vertex_groups.remove(o.vertex_groups['thin'])
 thin(obj('jeans_lod1'), 3600); thin(obj('polo_lod1'), 3000)
