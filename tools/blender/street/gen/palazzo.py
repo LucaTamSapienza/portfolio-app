@@ -99,7 +99,8 @@ HEIGHT = {"umbertino": lambda f: 4.7 + (f - 1) * 3.85, "palazzina": lambda f: f 
 def top(S, ch, poly, y, rng, kind="flat"):
     """Terraces nobody sees from the street, and what shows above the cornice."""
     c = poly.mean(0); P = np.array([v3(p[0], y, p[1]) for p in poly]); F = [(0, i, i + 1) for i in range(1, len(P) - 1)]; g = np.cross(P[1] - P[0], P[2] - P[0]); F = F if g[1] > 0 else [f[::-1] for f in F]; lo, hi = poly.min(0), poly.max(0); S.bag.add(ch, "cement", P, UP, F, poly, (.6, .57, .53, .7), (0, 0, 0, 0), poly - lo, S.bag.atlas.chart(*(hi - lo), 1.5)); q = lambda r=.7: (lambda p: v3(p[0], y, p[1]))(c + (poly[rng.integers(len(poly))] - c) * rng.uniform(.1, r))
-    for _ in range(rng.integers(2, 6)): S.parts.place("antenna", K.antenna, q(.92), rng.uniform(0, 6), rng.uniform(1, 1.6))
+    lit_ = S.plan.name == "colosseo"      # against a night sky an aerial is a broken thread
+    for _ in range(rng.integers(2, 6)): q_, a_, k_ = q(.92), rng.uniform(0, 6), rng.uniform(1, 1.6); lit_ or S.parts.place("antenna", K.antenna, q_, a_, k_)
     for _ in range(rng.integers(1, 4)): S.parts.place("dish", K.dish, q(.92) + UP * .3, 2.4)
     for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, *(lambda p: (p, rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e", .5, p + UP * 2.4))(q(.9)))      # its light is read over it: a chimney is wider than the arm that reads
 
@@ -113,7 +114,7 @@ def hue(c, rng):
     return tuple(np.clip(q * rng.uniform(.80, 1.08) + rng.normal(0, .012, 3), .05, .92))
 def umbertino(S, b):
     rng = np.random.default_rng(4000 + b["seed"] * 11 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .12; H0, H = 4.7, 3.85; T = fl + H0 + (n - 1) * H; y1 = fl + H0
-    tint = hue(COLORS[b.get("color", "ochre")], rng); base = np.array(hexrgb(rng.choice(["#b9ae99", "#c2b190", "#ad9f8b", "#c9b591"]))) if rng.random() < .75 else np.array(tint) * .92; age = float(np.clip(rng.beta(2.6, 2), .2, .95)); stone = rng.choice(STONES); shut = ["#38523c", "#3f5a45", "#4b3a2c", "#54402f", "#2f4a3a", "#5b5142"][rng.integers(6)]; iron = IRON[rng.integers(len(IRON))]; hood = rng.permutation(["ped", "hood", "flat"]); quoin = rng.random() < .6; door = SHUTTER[rng.integers(1, 5)]; ww, pitch = rng.uniform(1.08, 1.2), rng.uniform(2.85, 3.3); ww = round(ww, 1) + .05
+    tint = hue(COLORS[b.get("color", "ochre")], rng); night = S.plan.name == "colosseo"; base = np.array(hexrgb(rng.choice(["#b9ae99", "#c2b190", "#ad9f8b", "#c9b591"]))) if rng.random() < .75 else np.array(tint) * .92; age = float(np.clip(rng.beta(2.6, 2), .2, .95)); stone = rng.choice(STONES); stone = "#%02x%02x%02x" % tuple(int(int(stone[k:k + 2], 16) * .62) for k in (1, 3, 5)) if night else stone; shut = ["#38523c", "#3f5a45", "#4b3a2c", "#54402f", "#2f4a3a", "#5b5142"][rng.integers(6)]; iron = IRON[rng.integers(len(IRON))]; hood = rng.permutation(["ped", "hood", "flat"]); quoin = rng.random() < .6; door = SHUTTER[rng.integers(1, 5)]; ww, pitch = rng.uniform(1.08, 1.2), rng.uniform(2.85, 3.3); ww = round(ww, 1) + .05
     for i, a, U, w, N, kind, by in W:
         o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if kind in ("front", "side") else 2.5); y0 = min(o.g0, o.g1) - .4
         if i == b.get("blind"): blind.side(S, o, T, rng); continue
@@ -147,7 +148,7 @@ def umbertino(S, b):
             for k, u in enumerate(us):
                 if front and f == 1 and k == di and rng.random() < .75: o.hole(u, yf + .06, ww, 2.95); p, q = shutters(rng, f); o.part(f"wF_{ww}_{p}_{q}", K.window(ww, 2.95, f"shut:{p},{q}"), u, yf + .06, 0, shut); o.part(f"sF_{ww}_{kindw}", K.surround(ww, 2.95, kindw), u, yf + .06, 0, stone); balcony(o, u, yf, 2.6, rng, iron, stone); continue
                 p, q = shutters(rng, f); o.hole(u, yf + .95, ww, hg); o.part(f"w_{ww}_{hg}_{p}_{q}{lod}", K.window(ww, hg, f"shut{lod}:{p},{q}"), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
-                if rng.random() < .19: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
+                if rng.random() < .19: s = int(rng.integers(1, 5)); night or o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
                 elif rng.random() < .10: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
         o.skin(y1 - .12, T, "plaster")
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=True); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0), worn=True)

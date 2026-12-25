@@ -1,6 +1,6 @@
 """What only the square of the Colosseum has: kerbs round the lawns, crowd barriers, grass on the bank, capers in the old walls."""
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely import contains_xy, prepare
 from .mesh import UP, v3, unit
 from . import parts as K
@@ -51,6 +51,45 @@ def paling(p):
     T = dict(tint=(.30, .225, .155), own=0, rough=.9, grime=.6); p.tube([(-1.0, -.2, 0), (-.985, 1.0, .01)], .048, 5, **T)
     for h, d in ((.48, .02), (.88, -.025)): p.tube([(-1.03, h, .045), (.1, h + d, .05), (1.03, h - d * .4, .045)], .034, 4, **T)
 
+# grass under a street lamp is grey with a little green in it, not a lamp itself
+DUSTY = ["#8f8a94", "#85828a", "#99908f", "#7b7a80"]
+
+def bollard(p):
+    """Cast iron, knee high, a ball on top that everybody has patted."""
+    p.lathe([(.12, -.1), (.12, .05), (.085, .09), (.075, .16), (.066, .62), (.082, .66), (.082, .70), (.05, .73), (.085, .79), (.085, .85), (.05, .91), (.005, .925)], 10, tint=(.045, .047, .048), own=0, rough=.5, metal=.3, grime=.55)
+
+def kiosk(p):
+    """Where by day they sell water and small Colosseums. Green sheet iron, eight feet by six, the shutter down, a roof that sticks out and a padlock."""
+    g = (.045, .085, .065); T = dict(own=0, rough=.5, metal=.2, grime=.7); w, d, h = 2.6, 1.9, 2.35
+    p.box((0, .09, 0), (w + .12, .18, d + .12), tint=(.33, .32, .30), own=0, rough=.9, grime=.8); p.box((0, .18 + h / 2, 0), (w, h, d), tint=g, **T, faces="lrb")
+    for x in (-1, 1):
+        for z in (-1, 1): p.box((x * (w / 2 - .03), .18 + h / 2, z * (d / 2 - .03)), (.10, h, .10), tint=tuple(c * .7 for c in g), **T, faces="lrfb")
+    p.box((0, .18 + .45, d / 2 - .04), (w - .1, .9, .05), tint=g, **T, faces="f"); p.box((0, 1.11, d / 2 + .05), (w - .06, .05, .30), tint=(.20, .20, .19), own=0, rough=.4, metal=.5, grime=.6)
+    for k in range(17): p.quad((0, 1.15 + k * .07, d / 2 - .055 + .010 * (k % 2)), (1, 0, 0), (0, 1, .22 if k % 2 else -.22), w - .18, .072, tint=(.21, .215, .21), own=0, rough=.45, metal=.35, grime=.75)
+    p.box((0, 2.42, d / 2 - .03), (w - .1, .24, .10), tint=(.30, .27, .20), **T, faces="fdu"); p.box((.02, 1.17, d / 2 + .0), (.07, .09, .04), tint=(.35, .29, .12), own=0, rough=.35, metal=.7)
+    for k, (e, y) in enumerate(((.42, 2.56), (.30, 2.66), (.05, 2.76))): p.box((0, y, 0), (w + e * 2, .10, d + e * 2), tint=tuple(c * (.85 + .1 * k) for c in g), **T)
+    p.box((w / 2 + .33, .33, -.35), (.46, .66, .40), tint=(.30, .24, .16), own=0, rough=.9, grime=.6); p.box((w / 2 + .30, .80, -.35), (.36, .26, .30), tint=(.16, .19, .24), own=0, rough=.8, grime=.6)      # two crates that somebody forgot
+
+def verge(S, rng):
+    """Grass nobody sowed, along the road: thick by the kerb, and earth where people cut across. Only computers draw it, and only near."""
+    from shapely.ops import unary_union
+    P = S.plan; roads = [r for r in P.roads.values() if r.id != "anello"]; taken = unary_union([S.g.covered.buffer(.12)] + [Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(.5)]); prepare(taken); walls = unary_union([LineString(w["pts"]).buffer(.35) for w in P.d["walls"]]); prepare(walls); lawn = unary_union(S.g.squares.get("grass", [])); prepare(lawn); n = 0
+    for r in roads:
+        for d in np.arange(1.5, r.length - 1, .34):
+            for sg in (1, -1):
+                for _ in range(3):
+                    off = r.width / 2 + (r.walkL if sg > 0 else r.walkR) + .15 + rng.exponential(4.2); q = r.at(d + rng.uniform(-.3, .3), sg * off)[0]
+                    if off > 18 or not S.near(q) or not S.plan_inside(q) or contains_xy(walls, *q) or (contains_xy(taken, *q) and not contains_xy(lawn, *q)): continue
+                    lump = np.sin(q[0] * .9 + 1.7 * np.sin(q[1] * .5)) + np.sin(q[1] * .8 + 1.3 * np.sin(q[0] * .6))
+                    if lump < rng.normal(-.7, .6) or abs(min(abs(o.project(q[None])[1][0]) - o.width / 2 - .1 for o in roads)) < .12: continue
+                    if min(abs(o.project(q[None])[1][0]) - o.width / 2 - max(o.walkL, o.walkR) * (o is not r) for o in roads) < .05: continue
+                    e = .1; y = lambda a, b: float(P.y(a, b)); steep = np.hypot(y(q[0] + e, q[1]) - y(q[0] - e, q[1]), y(q[0], q[1] + e) - y(q[0], q[1] - e)) / (2 * e); k = "straw" if rng.random() < .3 else "tall"; v = int(rng.integers(2)); tall = rng.uniform(.16, .42) * (1.25 if off < r.width / 2 + 3 else 1); n += 1
+                    S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(q[0], y(*q) - .03 - .09 * steep, q[1]), rng.uniform(0, 6), (rng.uniform(.35, .75), tall, rng.uniform(.35, .75)), str(rng.choice(DUSTY)), rng.random())
+        for d in np.arange(6, r.length - 4, 21.0):      # what falls out of a pocket
+            q = r.at(d + rng.uniform(-3, 3), rng.choice([-1, 1]) * (r.width / 2 + max(r.walkL, r.walkR) + rng.uniform(.3, 1.6)))[0]
+            if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): S.parts.place(*(("bottle", K.bottle) if rng.random() < .55 else ("bag", K.bag)), v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), "#bdb8ac", rng.random())
+    print(f"   verge: {n} tufts by the road")
+
 def feet(S, rng):
     """At the foot of a wall grass comes up where a joint opened: a clump, two paces of nothing, another one."""
     for w in S.plan.d["walls"]:
@@ -61,7 +100,7 @@ def feet(S, rng):
             for sg in ((1, -1) if rng.random() < .3 else (rng.choice([1, -1]),)):
                 for _ in range(int(rng.integers(3, 9)) + 4 * big):
                     c = q + t * rng.normal(0, .26 if big else .15) + n * sg * (w.get("thick", .45) / 2 + .02 + abs(rng.normal(0, .05))); k = rng.choice(["weed", "grass", "dry"], p=[.12, .3, .58]); v = int(rng.integers(2))
-                    S.parts.place(f"{k}{v}", tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), "#ffffff", rng.random())
+                    S.parts.place(f"{k}{v}", tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), str(rng.choice(DUSTY)), rng.random())
                 if rng.random() < .5: S.lay(int(rng.choice([4, 5])), *(q + n * sg * (w.get("thick", .45) / 2 + .24)), float(np.arctan2(t[0], t[1])), rng.uniform(.35, .5), rng.uniform(.7, 1.3), .005 + rng.random() * .004)
 
 def build(S):
@@ -78,7 +117,9 @@ def build(S):
     for line in Z["barriers"]["lines"] + [[p.tolist() for p in arc(*r, 5.5)] for r in Z["barriers"].get("step", [])]:
         for q, t in along(line, 2.32):
             if S.near(q): S.parts.place("barrier", barrier, v3(q[0], y(q), q[1]), float(np.arctan2(t[0], t[1]) + np.pi / 2 + rng.normal(0, .025)), 1, "#ffffff", rng.random())
-    ruin(S, y); feet(S, np.random.default_rng(64))
+    ruin(S, y); feet(S, np.random.default_rng(64)); verge(S, np.random.default_rng(66))
+    for x, z in Z.get("posts", []): S.parts.place("porch_bollard", bollard, v3(x, y((x, z)), z), 0, 1, "#ffffff", rng.random())
+    if "kiosk" in Z: x, z, a = Z["kiosk"]; S.parts.place("porch_kiosk", kiosk, v3(x, y((x, z)), z), a, 1, "#ffffff", .5)
     # a fence keeps people on the path along the bench, with the gaps they have made in it
     for q, t in along(arc(50, 129, 43.3), 2.0):
         a = np.degrees(np.arctan2(q[1] / c["b"], q[0] / c["a"]))
@@ -92,7 +133,7 @@ def build(S):
             if not contains_xy(g, x, z) or wide and any(l.distance(Point(x, z)) < h for l, h in S.g.trod[0]): continue
             e = 1e-1; steep = abs(y((x + e, z)) - y((x - e, z))) / (2 * e) + abs(y((x, z + e)) - y((x, z - e))) / (2 * e); d = edge.distance(Point(x, z)); lump = np.sin(x * .31 + 1.7 * np.sin(z * .13)) + np.sin(z * .27 + 1.3 * np.sin(x * .19))
             if rng.random() > min(1, (.5 if steep > .2 else .5 if d < .5 else .042 + (.30 * np.exp(-max(0, d - .5) / 1.4) if wide else 0) + (.22 if wide and abs(np.hypot(x - R["x"], z - R["z"]) - 13) < 4.5 else 0)) * (.55 + .45 * lump)): continue
-            k = "straw" if rng.random() < .12 + .12 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03 - .10 * steep, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), "#ffffff", rng.random())
+            k = "straw" if rng.random() < .12 + .12 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03 - .10 * steep, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), str(rng.choice(DUSTY)), rng.random())
     # capers root in the joints of tuff, halfway up, and hang from there
     roads = list(P.roads.values())
     for w in P.d["walls"]:
