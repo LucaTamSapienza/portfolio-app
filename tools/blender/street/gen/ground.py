@@ -5,6 +5,7 @@ from shapely.ops import unary_union
 from shapely import prepare, contains_xy, distance, points
 from .mesh import UP, unit, v3
 from .campus import bays
+from . import pavement
 
 ROW = 24.0            # metres of road in one strip of the road painting
 KERB = 0.11           # height of a pavement above the road
@@ -19,7 +20,7 @@ def up_facing(V, F):
 
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.worn = None; s.flush = s.meet() if plan.name == "minerva" else None; s.rows = []; s.mouths = s.corners(); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only; s.worn = None; s.flush = s.meet() if plan.name == "minerva" else None; s.rows = []; old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
     def meet(s):
         """The square is as high as the road: pavements stop at its edge with a round corner and slope down to it."""
         a = s.p.areas; sq = a["travertine"].envelope; walk = a["sidewalk"].difference(sq); more = []; R = 1.2
@@ -35,6 +36,10 @@ class Ground:
         """Where a street cuts the pavement of another."""
         R = list(s.p.roads.values()); cuts = [r.ribbon(*((r.width / 2, r.width / 2 + w) if sg > 0 else (-r.width / 2 - w, -r.width / 2)), 0, r.length).intersection(q.ribbon(-q.width / 2, q.width / 2, 0, q.length)) for r in R for q in R if q is not r for sg, w in ((1, r.walkL), (-1, r.walkR)) if w]
         g = unary_union([c for c in cuts if not c.is_empty and c.area > .5] or [Point(1e6, 1e6)]); prepare(g); return None if g.geom_type == "Point" else g
+    def gloom(s, W, tint):
+        """The last metres before a tunnel take its colour little by little: soot, oil, and the yellow of its lamps."""
+        if s.p.name != "martes" or not s.p.bores: return tint
+        k = np.max([np.clip(1 - B.depth(W) / 15, 0, 1) for B in s.p.bores], 0)[:, None] ** 1.3; return np.broadcast_to(tint, (len(W), 4)) * (1 - k * (1 - np.array([.86, .58, .30, 1])))
     def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None):
         """Fills `poly`, given in flat local coordinates, with cells; `to_xz` puts them in the world."""
         V, F, n = [], [], 0; x0, y0, x1, y1 = poly.bounds; prepare(poly)
@@ -50,7 +55,8 @@ class Ground:
         W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]); e = 0.25
         N = np.stack([-(s.p.y(W[:, 0] + e, W[:, 1]) - s.p.y(W[:, 0] - e, W[:, 1])) / (2 * e), np.ones(len(W)), -(s.p.y(W[:, 0], W[:, 1] + e) - s.p.y(W[:, 0], W[:, 1] - e)) / (2 * e)], 1); N /= np.linalg.norm(N, axis=1)[:, None]
         bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens)
-        s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint(L, W) if callable(tint) else tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch)
+        if lift > 0 and s.trees: h = s.heave; y = y + h(W[:, 0], W[:, 1]); N = N - np.stack([h(W[:, 0] + .1, W[:, 1]) - h(W[:, 0] - .1, W[:, 1]), 0 * y, h(W[:, 0], W[:, 1] + .1) - h(W[:, 0], W[:, 1] - .1)], 1) / .2; N /= np.linalg.norm(N, axis=1)[:, None]
+        s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), s.gloom(W, tint(L, W) if callable(tint) else tint) if mat == "asphalt" else tint(L, W) if callable(tint) else tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch)
     def inside(s, g):
         """What is inside the picture and outside the tunnels: there the ground is theirs."""
         g = g.difference(s.p.holes); return g if s.only is None else g.intersection(s.only)
@@ -59,10 +65,11 @@ class Ground:
         X = np.atleast_2d(X); k = np.ones(len(X))
         for b in s.p.bores: d = b.depth(X); near = np.linalg.norm(X - b.p0, axis=1) < 9; k = np.where(near, np.minimum(k, np.clip((d - .75) / 1.5, 0, 1)), k)
         if s.mouths is not None: k = np.minimum(k, np.clip((distance(s.mouths, points(X)) - .02) / 1.15, .12, 1))
+        if s.drives is not None: k = np.minimum(k, np.clip((distance(s.drives, points(X)) - .02) / .95, .16, 1))
         if s.flush is not None: k = np.minimum(k, np.clip((distance(s.flush, points(X)) - .02) / 1.3, .03, 1))
         return np.where(contains_xy(s.p.holes, X[:, 0], X[:, 1]), 0, k)
 
-    def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; return f"b{int(c[0] // 48)}_{int(c[1] // 48)}"
+    def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; return f"b{int((c[0] + s.p.shift) // 48)}_{int(c[1] // 48)}"
     def local(s, road, world, s0, s1, a, b):
         """A piece of a road, in (along, left) coordinates."""
         g = s.inside(world).intersection(road.ribbon(a, b, max(0, s0 - 0.5), min(road.length, s1 + 0.5))); out = []
@@ -87,14 +94,14 @@ class Ground:
                     if not w: continue
                     a, b = (h, h + w) if sg > 0 else (-h - w, -h); mine = left.intersection(r.ribbon(a, b, max(0, s0 - .5), min(r.length, s1 + .5)))      # at a corner two pavements claim the same square
                     for q in s.local(r, mine, s0, s1, a, b):
-                        s.emit(s.cell(r, k), "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
+                        s.emit(s.cell(r, k), "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, cell=.4 if any(abs(r.project(t[None])[0][0] - (s0 + s1) / 2) < ROW / 2 + 2 and abs(r.project(t[None])[1][0]) < b + 1 for t in s.trees) and sg > 0 else 1.0, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
                     left = left.difference(r.ribbon(a, b, s0, s1))
         s.squares = {}
         for surf, g in squares.items():
             g = s.inside(g.buffer(-0.01).buffer(0.035))      # a finger under the edge of the road: no light through the seam
             for i, q in enumerate(polys(g)):
                 if q.area < 1: continue
-                s.squares.setdefault(surf, []).append(q); b = q.bounds; c = "_".join(str(int(v // 48)) for v in q.centroid.coords[0]); s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))
+                s.squares.setdefault(surf, []).append(q); b = q.bounds; c = "_".join(str(int((v + o) // 48)) for v, o in zip(q.centroid.coords[0], (s.p.shift, 0))); s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))
         s.covered = unary_union([taken, walk_all] + [q for v in s.squares.values() for q in v])
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""
@@ -111,7 +118,7 @@ class Ground:
                     low = float(s.fall(c)[0])
                     if low > .02 and contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
                         a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2))[0]
-                        A, B = (np.array([q[0], s.p.y(q[0], q[1]) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
+                        A, B = (np.array([q[0], s.p.y(q[0], q[1]) + .8 * float(s.heave(q[0], q[1])) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
                         # front of the stone looks at the road
                         # earth and mortar show in the joints, never the void
                         s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 - UP * .143 - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
@@ -148,7 +155,7 @@ class Ground:
                     if k < .01: continue
                     A, B = (v3(p[0], s.p.y(*p) + k + .002, p[1]) for p in (a, b)); U = B - A; N = v3(n[0], 0, n[1])
                     if np.cross(U, UP) @ N < 0: A, B, U = B, A, -U
-                    g = rng.uniform(.45, .7); L = np.linalg.norm(U); s.b.quad(f"b{int(m[0] // 48)}_{int(m[1] // 48)}", "kerb", A - UP * (k + .06), U, UP, L, k + .06, tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=4)
+                    g = rng.uniform(.45, .7); L = np.linalg.norm(U); s.b.quad(f"b{int((m[0] + s.p.shift) // 48)}_{int(m[1] // 48)}", "kerb", A - UP * (k + .06), U, UP, L, k + .06, tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=4)
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
         x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
@@ -159,7 +166,7 @@ class Ground:
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
                 for q in polys(g):
                     if q.area < 0.02: continue
-                    d = near.distance(Point(q.centroid)); s.emit(f"land{i // 3}_{j // 3}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
+                    d = near.distance(Point(q.centroid)); s.emit(f"land{i // 3}_{j // (6 if s.p.name == 'martes' else 3)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
 
 def _paint_road(job):
     """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""

@@ -4,7 +4,7 @@ const p = new Place("martes");
 p.sky({ hdri: "the_sky_is_on_fire", sunToward: [0.31, 0.951], sunElevation: 5.5, time: "sunset" });
 p.road("viale", { width: 7.4, walkL: 2.6, walkR: 2.2, surface: "asphalt", lines: "centre", pts: [[0, -34, 0], [0, 0, 0], [-1.5, 40, 1.1], [-5, 84, 2.6], [-6.5, 130, 3.9], [-4, 176, 4.4], [-1, 214, 4.3], [0, 250, 4.2], [0, 288, 4.2]] });
 p.road("dietro", { width: 5, walkR: 1.2, surface: "asphalt", pts: [[-3.2, 60, 1.7], [-22, 62, 2], [-42, 70, 2.6], [-46, 100, 3.4], [-45, 140, 4.1], [-34, 160, 4.4], [-5.2, 160, 4.25]] });
-p.square("forecourt", "asphalt", [[-11, 92], [-11.6, 126], [-17, 126], [-16.4, 92]]);
+p.square("forecourt", "asphalt", [[-11, 92], [-11.6, 126], [-18.6, 126], [-17.6, 92]]);
 p.building({ id: "office", style: "palazzina", floors: 5, color: "brick", poly: [[-17.4, 94], [-18.2, 122], [-31, 121.6], [-30.2, 93.6]], pilotis: true, seed: 11 });
 p.row("viale", "R", 44, [ { w: 22, set: 4.5, floors: 5, color: "cream", d: 13 }, ], { style: "palazzina" });
 p.row("viale", "R", 206, [ { w: 24, set: 4, floors: 6, color: "ochre", d: 13 }, { w: 22, set: 4, gap: 7, floors: 5, color: "white", d: 13, shop: "FERRAMENTA" } ], { style: "palazzina" });

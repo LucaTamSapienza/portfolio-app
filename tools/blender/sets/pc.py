@@ -3,7 +3,7 @@ Pieces are born in the place they have in the finished machine; the room says wh
 import math, random
 import pc_plan as P
 from kit import *
-ART = ROOT / ".lavoro/tmp/interni/art"
+ART = ROOT / os.environ.get("ROOM_WORK", ".lavoro/tmp/interni") / "art"
 MM = .001; X0, Y0, Z0 = -.222, .148, -.0664      # bottom left corner of the board in the case, and the face of its lacquer
 def art(n): return lambda k: ART / f"{n}_{k}.png"
 

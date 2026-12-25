@@ -80,7 +80,7 @@ def grating(p, w, h):
     """Iron as thick as a finger, let into the wall, a hand out of it."""
     T = dict(rough=.6, grime=.7, tint=(.26, .27, .26), own=0)
     for y in (.10, h * .5, h - .10): p.box((0, y, .06), (w + .10, .035, .012), faces="fud", **T); [p.box((x * (w / 2 + .05), y, .02), (.012, .035, .09), faces="lr", **T) for x in (-1, 1)]
-    for x in np.linspace(-w / 2 + .03, w / 2 - .03, max(5, int(w / .115))): p.box((x, h / 2, .068), (.017, h + .06, .017), faces="lrf", **T)
+    for x in np.linspace(-w / 2 + .03, w / 2 - .03, max(5, int(w / .115))): p.box((x, h / 2, .068), (.017, h - .06, .017), faces="lrf", **T)
 # ---- the office: its panes can be lit one by one (src/play/office.ts), so they are of the glass that knows how ----
 def desk_window(w, h, blind, shelves):
     def b(p):
@@ -143,23 +143,30 @@ def offices(S, o, rng, us, y, f, hero):
     for k, u in enumerate(us):
         for du, w, h, dy in ((-.75, 1.5, 2.4, .06), (.95, 1.1, 1.45, 1.0)):
             o.hole(u + du, y + dy, w, h, DEEP); one = hero == (f, k) and h < 2; blind = 0 if one else float(rng.choice([q for q in (0, .22, .45, .7, 1.0) if q != last])); last = blind; o.part(f"slab_{w}{h > 2}", slab(w, h > 2), u + du, y + dy, 0, "#b8ae9b")
-            if one: n = "office_window"; o.part(n, lit_window(w, h), u + du, y + dy)
+            if one: n = "office_window"; o.part(n, lit_window(w, h), u + du, y + dy); S.anchors["office_lit"] = [round(float(q), 3) for q in o.at(u + du, y + dy + h / 2)]
             elif rng.random() < .30:      # a room nobody lights tonight
                 v = int(rng.integers(3)); room = str(rng.choice(["dark", "drapes", "half"])); o.part(f"office_wz_{w}_{room}{v}", window(w, h, "0", room, "a", v), u + du, y + dy, 0, "#b9b5aa"); continue
-            else: sh = bool(rng.random() < .55); n = f"office_wp_{w}_{blind}{'s' if sh else ''}"; o.part(n, desk_window(w, h, blind, sh), u + du, y + dy)
+            else: sh = bool(rng.random() < .2); n = f"office_wp_{w}_{blind}{'s' if sh else ''}"; o.part(n, desk_window(w, h, blind, sh), u + du, y + dy)
             S.anchors.setdefault("office", []).append([n, len(S.parts.items[n]) - 1, f, *map(lambda q: round(float(q), 2), o.at(u + du, y + dy + h / 2))])
 
+def cooler(p):
+    """The box of the air conditioner standing on a balcony: its pipe goes into the wall behind, not through the floor."""
+    tube = p.tube; p.tube = lambda path, *a, **k: None if len(path) == 4 else tube(path, *a, **k); K.aircon(p); p.tube = tube
+def uses(b, n): di = n // 2; return [("hall" if k == di else "shop" if b.get("shop") and k == 1 else "garage" if k in ((0, n - 1) if b.get("shop") else (0, 1)) and di > 1 else "window") for k in range(n)]
+def garages(b):
+    """Where the garages of a building are, on the plan."""
+    p, q = (np.array(x, float) for x in b["poly"][:2]); c = np.mean(b["poly"], 0); w = np.linalg.norm(q - p); n = max(2, round(w / 3.7)); U = (q - p) / w; N = np.array([-U[1], U[0]]); N = N if (p - c) @ N > 0 else -N; p = p if np.cross([U[0], 0, U[1]], [0, 1, 0]) @ [N[0], 0, N[1]] > 0 else q; U = U if p is not q else -U
+    return [p + U * (k + .5) * w / n for k, x in enumerate(uses(b, n)) if x == "garage"]
 def foot(S, o, F, rng, us, m, fl, b):
     """The ground floor, bay by bay: the way in, a garage or two, a shop that shut years ago, the caretaker behind his bars."""
-    n = len(us); di = n // 2; shop = b.get("shop"); kinds = ["hall" if k == di else "garage" if k in (0, 1) and di > 1 else "window" for k in range(n)]
-    if shop: kinds[-1] = "shop"
-    for k, (u, kind) in enumerate(zip(us, kinds)):
+    shop = b.get("shop")
+    for u, kind in zip(us, uses(b, len(us))):
         if kind == "hall":
             w, h = 2.3, 2.62; o.hole(u, fl, w, h, .9); o.part("door_hall", hall(w, h), u, fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .78, .50, .24]); o.box(u, fl + 2.80, .62, 3.2, .16, 1.3, "cement", CONCRETE, mask=(.5, 0, .7, 0), bevel=.015); o.box(u, fl - .10, .42, 2.9, .17, .95, "sill", "#b8ae9b", age=.8, mask=(0, .4, 0, 0))
             for x in (-1.32, 1.32): o.box(u + x, fl + 1.30, .02, .30, 2.6, .09, "slab", (.62, .55, .46), age=.6, bevel=.006, mask=(0, .4, .2, 0), faces="flr")
         elif kind == "garage": o.hole(u, fl - .06, 2.5, 2.25, .24); o.part("wgarage", garage(2.5, 2.25), u, fl - .06, 0, rng.choice(["#5e6f62", "#8b8778", "#6b4a3a"]))
         elif kind == "shop":
-            w, h = 2.7, 2.75; o.hole(u, fl - .06, w, h, .34); o.part("shop_shut", K.shop(w, h, "shut"), u, fl - .06, 0, "#7d8078"); o.box(u, fl + 2.98, .10, 3.3, .50, .16, "sill", "#25382f", .7, bevel=.008, dens=6, mask=(.2, 0, .3, 0), faces="lrfud"); write(S.bag, o.ch, shop, o.at(u, fl + 2.98, .18), o.U, o.N, .27, deep=.02, off=0, tint=(.66, .60, .47, .5), mask=(.6, 0, 0, .5)); S.decal(9, o.at(u - .35, fl + 1.25, -.235), o.U, UP, 1.5, 1.2)
+            w, h = 2.7, 2.75; o.hole(u, fl - .06, w, h, .34); o.part("shop_shut", K.shop(w, h, "shut"), u, fl - .06, 0, "#7d8078"); o.box(u, fl + 2.98, .10, 3.3, .50, .16, "sill", "#25382f", .7, bevel=.008, dens=6, mask=(.2, 0, .3, 0), faces="lrfud"); write(S.bag, o.ch, shop, o.at(u, fl + 2.98, .18), o.U, o.N, .33, deep=.03, off=0, tint=(.66, .60, .47, .5), mask=(.6, 0, 0, .5)); S.decal(9, o.at(u - .35, fl + 1.25, -.235), o.U, UP, 1.5, 1.2)
         else:
             for x in (-.85, .85): F.put(u + x, fl + 1.05, 1.1, 1.35, bars=True)
 def crown(S, ch, poly, y, rng):
@@ -170,7 +177,7 @@ def crown(S, ch, poly, y, rng):
 
 def palazzina(S, b):
     from .palazzo import COLORS, Wall, sides, top
-    rng = np.random.default_rng(7000 + b["seed"] * 13 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .1; T = fl + n * H; tint = shade(COLORS[b.get("color", "cream")], rng, .04); age = float(np.clip(rng.beta(2, 3), .1, .7)); pil = b.get("pilotis"); office = b["id"] == "office"
+    rng = np.random.default_rng(7000 + b["seed"] * 13 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .1; T = fl + n * H; tint = np.array(shade(COLORS[b.get("color", "cream")], rng, .04)); tint = tuple(tint * .76 + tint.mean() * np.array([1.02, 1, .97]) * .24); age = float(np.clip(rng.beta(2, 3), .1, .7)); pil = b.get("pilotis"); office = b["id"] == "office"
     brick, solid, trimmed = rng.random() < .35, rng.random() < .5 and not office, rng.random() < .6; iron = rng.choice(["#5d6660", "#d3cfc4", "#3c4a3e", "#7c8078"]); roll = SHUTTERS[b["seed"] % len(SHUTTERS)]; fr = rng.choice(list(FRAMES)); awn = rng.choice(["#3f6b4e", "#b5612f", "#c9a24a", "#4d6f86"]); bal = (.74, .71, .66) if rng.random() < .6 else tint; back = 5.2 if pil else 0
     for i, a, U, w, N, kind, by in W:
         front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; nb = max(2, round(w / 3.7)); m = w / nb; us = [(k + .5) * m for k in range(nb)]; F = Facade(S, o, rng, roll, fr, trimmed, kind != "back"); di = nb // 2
@@ -178,12 +185,12 @@ def palazzina(S, b):
             if T + .5 > by + .2: o.skin(by - .3, T + .5, foot=False)
             continue
         if front and pil:       # open ground floor on square pillars, the glass door set back in the shade
-            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "slab", o.at(0, fl, .0), U, -N, w, back, tint=(*TRAVERTINE, .6), dens=5); S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*TRAVERTINE, .7), dens=5)
+            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "sidewalk", o.at(0, fl, .0), U, -N, w, back, tint=(1.0, .95, .86, .6), dens=5, N=unit(UP - v3(S.plan.sky["sunToward"][0], 0, S.plan.sky["sunToward"][1]) * .16))      # leaning away from a sun five degrees high, whose shadows would come in stairs on a floor; S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*TRAVERTINE, .7), dens=5)
             for k in range(nb + 1): u = np.clip(k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
         elif front: foot(S, o, F, rng, us, m, fl, b)
         for f in range(0 if not front else 1, n):
             y = fl + f * H
-            if front and office: offices(S, o, rng, us, y, f, (2, di)); continue
+            if front and office: offices(S, o, rng, us, y, f, (2, (nb - 1) // 2)); continue
             for k, u in enumerate(us):
                 if front: F.put(u - .75, y + .06, 1.5, 2.4); F.put(u + .95, y + 1.0, 1.1, 1.45); continue
                 F.put(u, y + 1.0, 1.3, 1.45, bars=f == 0 and kind != "back")
@@ -213,7 +220,7 @@ def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office):
             for x in (u0 + .02, u1 - .02): S.parts.place("rail_1.3", K.rail(1.3, 1.0, .12), o.at(x, y, D - .05), o.yaw + np.pi / 2, 1, iron, rng.random())
         for k, u in enumerate(us):
             if not (u0 < u < u1): continue
-            if rng.random() < (.22 if not office else .12): S.parts.place("aircon", K.aircon, o.at(u + m / 2 - .12, y + .02, .12), o.yaw, 1, "#ffffff", rng.random())
+            if rng.random() < (.22 if not office else .12): S.parts.place("aircon_floor", cooler, o.at(u + m / 2 - .12, y + .02, .12), o.yaw, 1, "#ffffff", rng.random())
             if office: continue
             if k and rng.random() < .22: S.bag.box(ch, "cement", o.at(u - m / 2, y + 1.0, D * .5), U, UP, N, (.06, 1.9, D - .1), tint=(.62, .60, .54, .7), mask=(.3, .3, .3, 0), dens=4, faces="lrfu")      # where one flat ends and the next begins
             if rng.random() < .3: o.part("awning", K.awning, u, y + 2.75, .02, awn, scale=(1, 1, 1))

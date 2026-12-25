@@ -48,7 +48,7 @@ export const SCENES = [
   { name: "office-hold", place: "martes", js: `g.input.pointer.down = true; await sim(1.06);` },
   { name: "office-fly", place: "martes", js: `g.input.pointer.down = false; await sim(0.72);` },
   { name: "office-net", place: "martes", js: `await sim(0.48);` },
-  { name: "office-lamps", place: "martes", js: `await sim(3);` },
+  { name: "office-lamps", place: "martes", js: `await sim(5.1);` },
   { name: "office-out", place: "martes", js: `await sim(3.6);` },
   { name: "street-martes", place: "martes", js: `${go(60)} await sim(2);` },
   { name: "street-minerva", place: "minerva", js: `${go(20)} await sim(2);` },

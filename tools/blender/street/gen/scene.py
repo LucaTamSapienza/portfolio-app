@@ -9,14 +9,14 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import campus, borgata, school, rettorato, far, flats, palazzo, walls, works, portal, parts as K, green, field
+from . import campus, borgata, school, rettorato, far, flats, palazzo, walls, works, portal, parts as K, green, field, pavement
 
 class Scene:
     def __init__(s, name, clip=None):
         s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
-    def chunk(s, pts, size=48): size = 48; c = np.mean(np.asarray(pts, float), 0); return f"b{int(c[0] // size)}_{int(c[1] // size)}"
+    def chunk(s, pts, size=48): size = 48; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
     def green(s, *a): s.G.tuft(*a)
     def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
@@ -65,7 +65,7 @@ class Scene:
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
@@ -124,6 +124,6 @@ def main():
         for k, (T, C, M) in enumerate(ims): r, c = divmod(k, cols); q = np.pad(np.dstack([T, C, M]), ((4, 4), (0, 0), (0, 0)), mode="edge"); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = (q * 255 + .5).astype("u1")
         Image.fromarray(sheet[..., 0]).resize((cols * 512, R * 112), Image.BOX).convert("RGB").save(out / "road.png"); Image.fromarray(sheet[..., [1, 1, 1, 2]]).save(out / "marks.png")
     tri = sum(m["tris"] for m in meshes if m["kind"] == "still"); per = {}; [per.__setitem__(m["chunk"], per.get(m["chunk"], 0) + m["tris"]) for m in meshes if m["kind"] == "part"]; it = sum(per[n] * len(v["yaw"]) for n, v in inst.items())
-    meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "night": S.night, "walls": {n: [{**{k: v for k, v in q.items() if k != "chart"}, "map": S.bag.atlas.uv(np.full(3, q["chart"]), np.array([[0, 0], [q["width"], 0], [0, q["height"] + .5]])).round(6).tolist()} for q in v] for n, v in S.faces.items()}, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
+    meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "shift": S.plan.shift, "night": S.night, "walls": {n: [{**{k: v for k, v in q.items() if k != "chart"}, "map": S.bag.atlas.uv(np.full(3, q["chart"]), np.array([[0, 0], [q["width"], 0], [0, q["height"] + .5]])).round(6).tolist()} for q in v] for n, v in S.faces.items()}, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
     (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:8])
 if __name__ == "__main__": main()

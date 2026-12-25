@@ -14,6 +14,7 @@ export interface LevelInfo {
   place: string; covers: string[]; files: string[]; bytes: Record<string, number>; instances: { stride: number; groups: { name: string; from: number; count: number }[] };
   probes: { x0: number; z0: number; nx: number; nz: number; step: number; heights: [number, number] }; road: { cols: number; rows: number } | null;
   sky: { file: string }; sun: { toward: [number, number, number]; color: [number, number, number]; intensity: number } | null; /** Light on open ground from the sky alone: what "seeing all of it" means. */ skyE: number; exposure: number; /** Lamps and windows are on. */ night: boolean;
+  /** Moves the grid of blocks sideways, so that its lines do not run down the middle of the street. */ shift?: number;
   /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
@@ -133,7 +134,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {
         if (ctx.light && far && i % 3) continue;
-        const key = `${far ? "far" : `${HOLE.test(g.name) ? (ctx.light ? "hole" : "") : TINY.test(g.name) ? "tiny" : ""}${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
+        const key = `${far ? "far" : `${HOLE.test(g.name) ? (ctx.light ? "hole" : "") : TINY.test(g.name) ? "tiny" : ""}${Math.floor((floats[i * W] + (info.shift ?? 0)) / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }

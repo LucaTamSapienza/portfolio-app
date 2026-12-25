@@ -27,13 +27,13 @@ def roof(S, ch, c, w, d, h, yaw, tint, hip=.5, over=.45):
         S.bag.add(ch, "far", q, n, f, q[:, [0, 2]], (*tint, .4), PLAIN)
 
 # ---- the dome ----
-STONE, LEAD, DARK = "#cdbf9f", "#a3a8a4", "#5e564a"
+STONE, LEAD, DARK = "#6f5f61", "#50505c", "#332c31"      # it stands between us and the sun: a shape darker than the sky, mauve and warm grey
 def dome(S, at, yaw=0.0):
     """Saint Peter's, 136 metres to the top of the cross. `yaw` is where the facade looks."""
     O = np.asarray(at, float); U, W = v3(np.cos(yaw), 0, -np.sin(yaw)), v3(np.sin(yaw), 0, np.cos(yaw)); ch = "dome"; st, ld, dk = lin3(STONE), lin3(LEAD), lin3(DARK); P = lambda x, y, z: O + U * x + UP * y + W * z
     # the church under it: crossing, nave, facade with its attic, the two small domes
     block(S, ch, P(0, 22, 0), (138, 46, 46), yaw, st); block(S, ch, P(0, 22, 0), (62, 46, 132), yaw, st); block(S, ch, P(0, 22, 92), (60, 45, 74), yaw, st); block(S, ch, P(0, 23.5, 131), (115, 47, 12), yaw, st); block(S, ch, P(0, 49, 131), (46, 5, 8), yaw, st)
-    roof(S, ch, P(0, 45, 92), 40, 74, 7, yaw, lin3("#a98a68")); block(S, ch, P(0, 48, 0), (66, 8, 66), yaw, st)
+    roof(S, ch, P(0, 45, 92), 40, 74, 7, yaw, lin3("#7f6a62")); block(S, ch, P(0, 48, 0), (66, 8, 66), yaw, st)
     for x in np.linspace(-52, 52, 13): block(S, ch, P(x, 49.6, 132), (1.6, 5.6, 1.6), yaw, st)      # the saints along the top
     for sx in (-1, 1):
         c = P(sx * 37, 0, 52); lathe(S, ch, [(9.6, 44), (9.6, 56), (10.4, 56.4), (10.4, 57.4), (8.8, 57.8)], c, 16, st); lathe(S, ch, [(8.8 * np.cos(t) + .2, 57.8 + 10.5 * np.sin(t)) for t in np.linspace(0, 1.36, 6)], c, 16, ld); lathe(S, ch, [(1.9, 67.5), (1.9, 72), (2.4, 72.2), (.1, 75.5)], c, 8, st)
@@ -53,21 +53,21 @@ def dome(S, at, yaw=0.0):
         for i, (r, y) in enumerate(arc):
             w = .95 * (.45 + .55 * r / arc[0][0]); p = O + d * r + UP * y; n = unit(d * (r + off) + UP * (y - y0)); Q += [p - t * w, p - t * w * .8 + n * .95, p + t * w * .8 + n * .95, p + t * w]; N += [unit(-t + n * .3), n, n, unit(t + n * .3)]
             if i: j = (i - 1) * 4; F += [x for m in range(3) for x in ((j + m, j + m + 4, j + m + 5), (j + m, j + m + 5, j + m + 1))]
-        Q = np.array(Q); g = np.cross(Q[F[2][1]] - Q[F[2][0]], Q[F[2][2]] - Q[F[2][0]]); F = F if g @ N[1] > 0 else [f[::-1] for f in F]; S.bag.add(ch, "far", Q, N, F, np.zeros((len(Q), 2)), (*lin3("#b9bab0"), .4), PLAIN)
+        Q = np.array(Q); g = np.cross(Q[F[2][1]] - Q[F[2][0]], Q[F[2][2]] - Q[F[2][0]]); F = F if g @ N[1] > 0 else [f[::-1] for f in F]; S.bag.add(ch, "far", Q, N, F, np.zeros((len(Q), 2)), (*lin3("#7d7a82"), .4), PLAIN)
         b = k / 16 * 2 * np.pi; e = v3(np.cos(b), 0, np.sin(b))
         for h, w, l in ((5.0, 2.6, 3.2), (13.0, 2.0, 2.4), (20.0, 1.4, 1.6)): r = np.sqrt(R * R - h * h) - off; block(S, ch, O + e * (r + .1) + UP * (y0 + h), (w, l, 2.2), -b + np.pi / 2, dk, faces="lrfu")
     lathe(S, ch, [(6.4, 106.2), (7.6, 106.6), (7.6, 107.8), (4.0, 108), (3.5, 108.2), (3.5, 117.4), (5.2, 117.8), (5.2, 118.8), (3.7, 119.2), (3.4, 121.4), (2.0, 122.4), (1.3, 127.2), (.5, 128.2)], O, 24, st)
     for k in range(16): a = (k + .5) / 16 * 2 * np.pi; d = v3(np.cos(a), 0, np.sin(a)); block(S, ch, O + d * 4.4 + UP * 112.8, (.62, 9.4, 1.3), -a + np.pi / 2, st, faces="lrf"); b = k / 16 * 2 * np.pi; block(S, ch, O + v3(np.cos(b), 0, np.sin(b)) * 3.7 + UP * 112.6, (.7, 7, .5), -b + np.pi / 2, dk, faces="f")
-    lathe(S, ch, [(1.25 * np.sin(t), 129.2 - 1.25 * np.cos(t)) for t in np.linspace(.02, 3.12, 7)], O, 10, lin3("#b79a5a")); block(S, ch, P(0, 133.2, 0), (.42, 5.6, .42), yaw, dk); block(S, ch, P(0, 134.2, 0), (2.9, .42, .42), yaw, dk)
+    lathe(S, ch, [(1.25 * np.sin(t), 129.2 - 1.25 * np.cos(t)) for t in np.linspace(.02, 3.12, 7)], O, 10, lin3("#8a7460")); block(S, ch, P(0, 133.2, 0), (.42, 5.6, .42), yaw, dk); block(S, ch, P(0, 134.2, 0), (2.9, .42, .42), yaw, dk)
 
 def church(S, ch, c, k, yaw, rng):
     """One of the other domes: there are nine hundred churches down there."""
-    c = np.asarray(c, float); st = lin3(rng.choice(["#cbb48c", "#c9a477", "#d3c4a6"])); ld = lin3(rng.choice(["#8d9594", "#9a8f7c"])); h = 17 * k; f = v3(np.sin(yaw), 0, np.cos(yaw)); block(S, ch, c + f * 9 * k + UP * h / 2, (17 * k, h, 34 * k), yaw, st); roof(S, ch, c + f * 9 * k + UP * h, 17 * k, 34 * k, 4 * k, yaw, lin3("#a06a48")); block(S, ch, c + f * 26 * k + UP * (h * .62), (19 * k, h * 1.24, 1.6 * k), yaw, st)
+    c = np.asarray(c, float); st = lin3(rng.choice(["#9b8782", "#a08478", "#a5948f"])); ld = lin3(rng.choice(["#73737d", "#7d7476"])); h = 17 * k; f = v3(np.sin(yaw), 0, np.cos(yaw)); block(S, ch, c + f * 9 * k + UP * h / 2, (17 * k, h, 34 * k), yaw, st); roof(S, ch, c + f * 9 * k + UP * h, 17 * k, 34 * k, 4 * k, yaw, lin3("#a06a48")); block(S, ch, c + f * 26 * k + UP * (h * .62), (19 * k, h * 1.24, 1.6 * k), yaw, st)
     lathe(S, ch, [(6.6 * k, h - 1), (6.6 * k, h + 8 * k), (7.3 * k, h + 8.3 * k), (7.3 * k, h + 9 * k), (6.5 * k, h + 9.2 * k)], c, 12, st); lathe(S, ch, [(6.5 * k * np.cos(t), h + 9.2 * k + 7.6 * k * np.sin(t)) for t in np.linspace(0, 1.38, 6)], c, 12, ld); lathe(S, ch, [(1.3 * k, h + 16.4 * k), (1.3 * k, h + 20 * k), (1.7 * k, h + 20.2 * k), (.05, h + 23.4 * k)], c, 6, st)
     for j in range(8): a = (j + .5) / 8 * 2 * np.pi; block(S, ch, c + v3(np.cos(a), 0, np.sin(a)) * 6.7 * k + UP * (h + 4.4 * k), (1.7 * k, 4.4 * k, .8), -a + np.pi / 2, lin3(DARK), faces="f")
 def tower(S, ch, c, h, yaw):
     """A bell tower of brick, one floor of arches over the other."""
-    b = lin3("#a97a55"); c = np.asarray(c, float); block(S, ch, c + UP * h / 2, (5.2, h, 5.2), yaw, b); roof(S, ch, c + UP * h, 5.2, 5.2, 2.4, yaw, lin3("#93583c"), over=.5)
+    b = lin3("#8f6a5c"); c = np.asarray(c, float); block(S, ch, c + UP * h / 2, (5.2, h, 5.2), yaw, b); roof(S, ch, c + UP * h, 5.2, 5.2, 2.4, yaw, lin3("#93583c"), over=.5)
     for y in np.arange(h * .42, h - 2, 4.6):
         block(S, ch, c + UP * (y - .9), (5.7, .5, 5.7), yaw, lin3("#cdb897"), faces="lrfbud")
         for q in range(4):

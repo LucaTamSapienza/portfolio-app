@@ -8,7 +8,7 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { reorder, quantize } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
-const name = process.argv[2], what = process.argv[3] ?? "all", root = new URL("../../../", import.meta.url).pathname, DIR = join(root, ".lavoro/tmp/interni", name), OUT = join(root, ".lavoro/assets/sets", name); mkdirSync(OUT, { recursive: true });
+const name = process.argv[2], what = process.argv[3] ?? "all", root = new URL("../../../", import.meta.url).pathname, DIR = join(root, process.env.ROOM_WORK ?? ".lavoro/tmp/interni", name), OUT = join(root, process.env.ROOM_OUT ?? ".lavoro/assets/sets", name); mkdirSync(OUT, { recursive: true });
 const meta = JSON.parse(readFileSync(join(DIR, "geometry.json"))), raw = readFileSync(join(DIR, "geometry.bin")), T = { "<f4": Float32Array, "<u4": Uint32Array }, get = (k) => { const [at, shape, t] = meta.arrays[k], n = shape.reduce((a, b) => a * b, 1); return new T[t](Uint8Array.from(raw.subarray(at, at + n * 4)).buffer); };
 const read = (f, d) => (existsSync(join(DIR, f)) ? JSON.parse(readFileSync(join(DIR, f))) : d), pads = read("pad.json", {}), soft = read("soft_all.json", { points: [] }), looks = JSON.parse(readFileSync(new URL("./moments.json", import.meta.url)))[name];
 

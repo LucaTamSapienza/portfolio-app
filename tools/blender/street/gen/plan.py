@@ -28,7 +28,7 @@ class Road:
 
 class Plan:
     def __init__(s, name):
-        s.d = json.loads((ROOT / f"src/world/layouts/{name}.json").read_text()); s.name = name; [b.setdefault("id", f"b{i}") for i, b in enumerate(s.d["buildings"])]; s.roads = {r["id"]: Road(r) for r in s.d["roads"]}; s.lines = {r["id"]: r.get("lines") for r in s.d["roads"]}
+        s.d = json.loads((ROOT / f"src/world/layouts/{name}.json").read_text()); s.name = name; s.shift = 36 if name == "martes" else 0; [b.setdefault("id", f"b{i}") for i, b in enumerate(s.d["buildings"])]; s.roads = {r["id"]: Road(r) for r in s.d["roads"]}; s.lines = {r["id"]: r.get("lines") for r in s.d["roads"]}
         h = s.d["height"]; s.h = np.array(h["data"], float).reshape(h["nz"], h["nx"]); s.h0 = h; s.sky = s.d["sky"]
         from .portal import Bore
         s.bores = [Bore(k, p) for k, p in s.d["portals"].items()]; s.holes = unary_union([b.hole for b in s.bores]); s.banks = unary_union([b.zone for b in s.bores])
