@@ -157,7 +157,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         const o = id * W, x = floats[o], y = floats[o + 1], z = floats[o + 2], c = Math.cos(floats[o + 3]), s = Math.sin(floats[o + 3]), sx = floats[o + 4], sy = floats[o + 5], sz = floats[o + 6];
         for (let i = 0; i < n; i++) {
           const px = P[i * 3] * sx, pz = P[i * 3 + 2] * sz, w = v + i; pos[w * 3] = x + px * c + pz * s; pos[w * 3 + 1] = y + P[i * 3 + 1] * sy; pos[w * 3 + 2] = z - px * s + pz * c;
-          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; const kind = thin ? thin[i * 3 + 2] : 0, tx = kind ? thin![i * 3] * sx : 0, tz = kind ? thin![i * 3 + 1] * sz : 0; at[w * 2 + 1] = kind ? slim(tx * c + tz * s, tz * c - tx * s, kind) : -1;
+          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; const t = thin?.[i]; if (!t?.kind) { at[w * 2 + 1] = -1; continue; } const tx = t.x * sx, tz = t.z * sz, rx = t.rx * sx, rz = t.rz * sz; at[w * 2 + 1] = slim({ x: tx * c + tz * s, z: tz * c - tx * s, kind: t.kind, rx: rx * c + rz * s, rz: rz * c - rx * s, nth: t.nth });
         }
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
