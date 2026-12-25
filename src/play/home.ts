@@ -48,7 +48,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   const pool = spill(place, ax, ay, az, facing); place.root.add(pool);
   let room: Room | null = null, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1, pace = 0; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
   const ready = pack.soon(() => loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
-    if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) r.nodes[p].userData.pick = p.slice(5);
+    if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) { r.nodes[p].userData.pick = p.slice(5); r.nodes[p].traverse((o) => (o.userData.shutter = 0.35)); /* a graphics card in the air has to be read as one */ }
     // dust on everything: what stands still in there gives back a third of what new things do, and the dawn in the doorway stays out of the oil and of the bottles
     for (const n of ["room", "desk"]) r.nodes[n]?.traverse((o) => { const l = (o as Mesh).material && ((o as Mesh).material as any).userData?.look; if (l) l.specular = 0.3; });
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
@@ -96,7 +96,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     await new Promise<void>((d) => { r.board(d); void c.wait(7).then(() => { r.mount(); d(); }); }); g.rig.snap(r.subject());
   };
   return {
-    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }), aside: true, berth: YARD }],
+    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at age 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }), aside: true, berth: YARD }],
     /** Lulù follows whatever moves on the bench. */
     compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
     update(dt) {

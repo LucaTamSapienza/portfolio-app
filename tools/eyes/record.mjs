@@ -28,6 +28,8 @@ await page.evaluate(([w, h, mbps]) => {
 await page.click("#__rec", { force: true }); await page.waitForFunction(() => window.__rolling, null, { timeout: 15000 }); t0 = Date.now(); const now = () => +((Date.now() - t0) / 1000).toFixed(1); report({ rolling: await page.evaluate(() => window.__rolling) });
 const wait = (s) => page.waitForTimeout(s * 1000), key = (k) => page.keyboard.press(k), state = () => page.evaluate(() => window.roma.state);
 await page.waitForFunction(() => window.roma?.started, null, { timeout: 90000 }); report({ t: now(), started: true });
+// every frame that kept somebody waiting, with what was going on
+await page.evaluate((t0) => { let last = performance.now(), was = ""; const zero = last - t0; window.__slow = []; const look = (t) => { const g = window.roma, s = `${g.state.place}${g.state.scene ? `/${g.state.scene}` : ""}`; if (t - last > 45 && !document.hidden) window.__slow.push([+((t - zero) / 1000).toFixed(1), Math.round(t - last), was === s ? s : `${was}>${s}`]); last = t; was = s; requestAnimationFrame(look); }; requestAnimationFrame(look); }, Date.now() - t0);
 
 // the same things a person does: listens, lets it ride, stops where something can be done
 await wait(1.6); await page.evaluate(() => document.querySelector("#to-sound")?.click()); await page.waitForFunction(() => window.roma.sound?.m?.out, null, { timeout: 8000 }).catch(() => {});
@@ -53,6 +55,6 @@ let last = null, idle = 0, over = 0; while (now() < secs) {
   if (s.scene) { idle = 0; continue; }
   idle = Math.abs(s.speed) < 0.2 ? idle + 1 : 0; if (idle > 8) { idle = 0; await page.evaluate(() => { window.roma.auto = true; }); }
 }
-const pace = await page.evaluate(() => { const a = [...window.roma.times].sort((x, y) => x - y), q = (k) => +(a[Math.floor(a.length * k)] ?? 0).toFixed(1); return { frames: a.length, p50: q(0.5), p95: q(0.95), p99: q(0.99) }; });
+const slow = await page.evaluate(() => window.__slow); const pace = await page.evaluate(() => { const a = [...window.roma.times].sort((x, y) => x - y), q = (k) => +(a[Math.floor(a.length * k)] ?? 0).toFixed(1); return { frames: a.length, p50: q(0.5), p95: q(0.95), p99: q(0.99) }; });
 await page.evaluate(() => window.__tape.stop()); await page.waitForFunction(() => window.__done, null, { timeout: 60000 }); await new Promise((r) => out.end(r));
-report({ file, secs: now(), MB: +(size / 1e6).toFixed(1), did: [...did], pace, wrong: [...new Set(wrong)].slice(0, 6) }); await browser.close(); await server.close(); process.exit(0);
+report({ file, secs: now(), MB: +(size / 1e6).toFixed(1), did: [...did], pace, slow: { n: slow.length, list: slow.slice(0, 60) }, wrong: [...new Set(wrong)].slice(0, 6) }); await browser.close(); await server.close(); process.exit(0);
