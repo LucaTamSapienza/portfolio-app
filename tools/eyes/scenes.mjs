@@ -41,6 +41,7 @@ export const SCENES = [
   { name: "storm-1", place: "sanlorenzo", js: `g.rig.yawOff = 0; ${go(176)} await sim(4);` },
   { name: "storm-2", place: "sanlorenzo", js: `await sim(3.4);` },
   { name: "panda", place: "sanlorenzo", js: `const m = g.journey.place.plan.markers.panda; g.stand(g.journey.place.route.project(m.x, m.z).s - g.journey.place.open[0] - 3); g.rig.yawOff = 0.45; await sim(0.05);` },
+  { name: "panda-sold", place: "sanlorenzo", js: `g.rider.bike.place(3.4, 40, 0, g.journey.place.ground); await sim(0.4); key("act"); await sim(0.2); await new Promise((r) => setTimeout(r, 1500)); await sim(2);` },
   { name: "office-street", place: "martes", fresh: true, js: `${there("office")} g.stand(96); g.rig.yawOff = -0.5; await sim(1); g.rig.yawOff = -0.5; await sim(0.05);` },
   { name: "office-window", place: "martes", js: `g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); await sim(2.9);` },
   { name: "office-aim", place: "martes", js: `await sim(2.6);` },
