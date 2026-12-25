@@ -3,7 +3,7 @@
 import { Group, Object3D, Vector3 } from "three/webgpu";
 import { approach, clamp, damp, dampAngle, lerp, smooth, wrap } from "../core/math.ts";
 import type { World } from "../world/journey.ts";
-import { asMoving } from "../world/sun.ts";
+import { asMoving as moves } from "../world/sun.ts";
 import { RESTING, leaning, noBody, type ScooterBody } from "./bodies.ts";
 import type { Subject } from "./camera.ts";
 import { SYMPHONY, Scooter } from "./scooter.ts";
@@ -40,6 +40,8 @@ const nobody = (): Cast => { const luca = new Group(), lulu = new Group(), nest 
 export type Mode = "ride" | "walk" | "still";
 /** Where he stands once he is off, from the scooter: to the left, ahead. */
 const OFF = [0.56, -0.1] as const;
+/** Whoever films follows him: he is what the picture is about, and what smears is the city. Share of the open shutter that sees him, his cat and his scooter move. */
+const FOLLOWED = 0.22, asMoving = (o: Object3D) => { moves(o); o.traverse((c) => (c.userData.shutter = FOLLOWED)); };
 
 export class Rider {
   readonly bike = new Scooter(SYMPHONY); readonly root = new Group(); readonly lean = new Group();

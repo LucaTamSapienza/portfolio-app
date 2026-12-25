@@ -42,18 +42,32 @@ function crisp(t: N, exposure: N, amount: number): N {
   const s = b.add(d).add(f).add(h).mul(lobe).add(e).div(lobe.mul(4).add(1)).max(0).toVar(), q = s.mul(s).toVar(); return q.div(max(luminance(q).oneMinus(), 0.02)); // squeezed light, let go again: it comes back already exposed
 }
 /** Looks along the way a thing travels while the shutter is open: a few where it is short, many where it is long and its steps would show. Pixels from one to the other. */
-const PATH = 9, LONG = 27, STEP = 20;
-/** That way, across the picture: never longer than seven hundredths of its height. */
-const path = (velocity: N, shutter: N, size: N): N => { const seen = velocity.sample(uv()).toVar(), way = seen.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(seen.w).toVar(); way.mulAssign(min(float(size.y).mul(0.07).div(length(way.mul(size)).max(1e-3)), 1)); return way; };
+const PATH = 11, LONG = 31, STEP = 18;
+/** The longest a trail gets, as a share of the height of the picture: for what goes by near the wheels, and for what is too far away to go by at all. There only the head
+ *  of whoever films turns, and he holds it still: a moon with a trail is a mistake. In metres, where one begins to become the other and where it has. */
+const NEAR = 0.065, FAR = 0.007, HERE = 14, THERE = 60;
+/** The most light one look can bring along, as the film sees it. A lamp is a thousand times brighter than what is around it: its trail was a bar of dots across the sky. */
+const FLASH = 9;
 /** What moves across the picture leaves a trace on it, as on film: the road under the wheels, the wall that goes by. Who rides along with the camera stays sharp,
- *  and what lies behind him does not drag him along. */
-function trail(sharp: N, t: N, velocity: N, way: N, size: N, shutter: N, exposure: N): N {
-  const col = sharp.toVar(), px = length(way.mul(size)).toVar();
-  If(px.greaterThan(1), () => {
-    const n = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.6).add(0.5).toVar(), sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar();
-    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), as = length(velocity.sample(at).xy.mul(vec2(0.5, -0.5)).mul(shutter)).div(own), w = smoothstep(0.25, 0.7, as).add(1e-3).toVar(); sum.addAssign(vec4(min(t.sample(at).level(float(0)).rgb, vec3(40)), 1).mul(w)); });
-    If(px.lessThan(STEP), () => gather(PATH)).Else(() => gather(LONG));
-    col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), smoothstep(1, 3, px)));
+ *  and what lies behind him does not drag him along. Gives back the way it goes at this point, and how much of the point goes that way. */
+function going(velocity: N, shutter: N, size: N): [N, N] {
+  // the scene has fewer points than the picture: between one that moves and one that does not there is a slope, not a step, or whoever is sharp has an edge cut with scissors
+  const grid = vec2(textureSize(textureLoad(velocity))).toVar(), at = uv().mul(grid).sub(0.5).toVar(), i = floor(at).toVar(), f = fract(at).toVar(), way = vec2(0).toVar(), far = float(0).toVar(), share = float(0).toVar();
+  for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const v = velocity.load(ivec2(clamp(i.add(vec2(x, y)), vec2(0), grid.sub(1)))).toVar(), w = across(v, shutter).toVar(), px = length(w.mul(size)).toVar(), most = size.y.mul(mix(NEAR, FAR, smoothstep(HERE, THERE, v.z.negate()))), k = min(most.div(px.max(1e-3)), 1).toVar();
+    share.addAssign(smoothstep(1, 3, px.mul(k)).mul(x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus())); If(px.mul(k).greaterThan(far), () => { far.assign(px.mul(k)); way.assign(w.mul(k)); });
+  }
+  return [way, share];
+}
+const across = (v: N, shutter: N): N => v.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(v.w);
+function trail(sharp: N, t: N, velocity: N, [way, share]: [N, N], size: N, shutter: N, exposure: N): N {
+  const col = sharp.toVar();
+  If(share.greaterThan(0.004), () => {
+    // every point starts from a place of its own along the step, nine neighbours from all of them: whoever looks sees one smear, not copies side by side
+    const n = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar(), top = float(FLASH).div(exposure).toVar();
+    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), as = length(across(velocity.sample(at), shutter)).div(own), w = smoothstep(0.25, 0.7, as).add(1e-3).toVar(), c = t.sample(at).level(float(0)).rgb.toVar(); sum.addAssign(vec4(c.mul(min(top.div(max(c.r, max(c.g, c.b)).max(1e-4)), 1)), 1).mul(w)); });
+    If(own.mul(size.y).lessThan(STEP), () => gather(PATH)).Else(() => gather(LONG));
+    col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), share));
   }); return col;
 }
 
@@ -118,8 +132,8 @@ export class Stage {
     }
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
-      const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, way = t.temporal ? path(speed, L.shutter, canvas) : null;
-      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, way, canvas, L.shutter, L.exposure) : along(beauty, L.exposure).toVar();
+      const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, moved = t.temporal ? going(speed, L.shutter, canvas) : null, way = moved?.[0];
+      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, moved!, canvas, L.shutter, L.exposure) : along(beauty, L.exposure).toVar();
       if (this.overPass) { const drops = this.overPass.getTextureNode("output").sample(uv()).toVar(); col = col.mul(drops.a.oneMinus()).add(drops.rgb.mul(L.exposure)); }
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); halo = halo.add(smoothly(this.veil, uv(), sheet.div(2), 0)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       if (t.bloom) {

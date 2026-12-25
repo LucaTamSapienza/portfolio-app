@@ -2,7 +2,7 @@
 // Temporal upscaling. This is TAAUNode of three.js r188 (examples/jsm/tsl/display/TAAUNode.js), MIT License, Copyright 2010-2026
 // three.js authors, with some changes: see "Ours" below. Look at the original for what each number means.
 import { AdditiveBlending, HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
-import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, output, positionPrevious, projectionDepth, step, viewZToPerspectiveDepth } from 'three/tsl';
+import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, output, positionPrevious, projectionDepth, step, viewZToPerspectiveDepth, cameraViewMatrix, positionLocal } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
@@ -531,11 +531,20 @@ const hold = uniform( 1 ).onObjectUpdate( ( { object } ) => object?.userData.shu
 const counts = Fn( ( _, builder ) => {
 
 	const m = builder.material;
-	return ! m?.transparent ? hold : m.blending === AdditiveBlending ? float( 0 ) : step( 0.5, output.a );
+	return ! m?.transparent ? hold : m.blending === AdditiveBlending ? float( 0 ) : step( 0.5, output.a ).mul( hold );
 
 } );
 
 /** What a surface leaves for the next frame: how it moved on the screen, and how far from the eye it was before. */
-export const motion = vec4( velocity, velocity.previousCameraViewMatrix.mul( velocity.previousModelWorldMatrix ).mul( positionPrevious ).z, counts() );
+export const motion = Fn( ( _, builder ) => {
+
+	if ( builder.material?.name !== 'Background.material' ) return vec4( velocity, velocity.previousCameraViewMatrix.mul( velocity.previousModelWorldMatrix ).mul( positionPrevious ).z, counts() );
+
+	// The ball the sky is painted on sits in the middle of the world, and three asks how far that point has gone: the moon ran along with a street corner,
+	// and every frame put a second one next to it. The sky only turns, whoever moves, and nobody films it for so long that it leaves a trail.
+	const at = vec4( positionLocal, 0 ), is = velocity.currentProjectionMatrix.mul( cameraViewMatrix ).mul( at ), was = velocity.previousProjectionMatrix.mul( velocity.previousCameraViewMatrix ).mul( at );
+	return vec4( is.xy.div( is.w ).sub( was.xy.div( was.w ) ).add( velocity.mul( 0 ) ), 0, 0 );
+
+} )();
 
 export const taau = ( beautyNode, depthNode, velocityNode, camera ) => new TAAUNode( convertToTexture( beautyNode ), depthNode, velocityNode, camera );
