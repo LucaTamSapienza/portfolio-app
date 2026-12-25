@@ -26,7 +26,7 @@ const KINDS: Record<string, Kind> = {
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
-const SLIM = [[17, 0.35], [38, 0.1]] as const;
+const SLIM = [[11, 0.35], [28, 0.1]] as const;
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 interface Piece { geo: BufferGeometry; src: Material }

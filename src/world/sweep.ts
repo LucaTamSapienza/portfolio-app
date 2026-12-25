@@ -18,14 +18,14 @@ export class Sweep {
   constructor(blocks: Mesh[], readonly root: Object3D) {
     const by = new Map<unknown, Mesh[]>(); for (const o of blocks) if (o.isMesh && o.geometry.index) by.set(o.material, [...(by.get(o.material) ?? []), o]);
     for (const list of by.values()) if (list.length > 1 || list[0].geometry.index!.count > 6000) this.heaps.push(this.pile(list));
-    for (const h of this.heaps) for (const b of h.blocks) if (b.lists[0].length > 900) this.todo.push([h, b]);
+    for (const h of this.heaps) for (const b of h.blocks) if (b.lists[0].length > 240) this.todo.push([h, b]);
   }
   dispose() { this.over = true; }
   /** Shorter lists for what is far, one block at a time while somebody rides. Same vertices: nothing to download, nothing to send. */
   private async spare() {
     if (this.busy) return; this.busy = true; const { MeshoptSimplifier: S } = await import("meshoptimizer/simplifier"); await S.ready;
     for (let job = this.todo.shift(); job && !this.over; job = this.todo.shift()) {
-      await new Promise((r) => setTimeout(r, 40)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 5), idx = b.lists[0].map((i) => i - b.at);
+      await new Promise((r) => setTimeout(r, job![1].n > 900 ? 40 : 10)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 5), idx = b.lists[0].map((i) => i - b.at);
       for (let i = 0; i < n; i++) { const v = b.at + i; more[i * 5] = a.normal.getX(v); more[i * 5 + 1] = a.normal.getY(v); more[i * 5 + 2] = a.normal.getZ(v); more[i * 5 + 3] = a.spot ? a.spot.getX(v) : 0; more[i * 5 + 4] = a.spot && a.spot.getY(v) >= 0 ? a.spot.getY(v) : 0; }
       const lists: Uint32Array[] = []; for (let k = 0; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut && !k ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); const was = lists[k - 1] ?? b.lists[0]; lists[k] = out.length < was.length * 0.85 ? out.map((i) => i + b.at) : was; }
       b.lists = lists;

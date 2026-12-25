@@ -21,7 +21,7 @@ export class Thrift {
   private weigh(x: number, z: number) {
     this.root.traverse((c) => { const o = c as Mesh; if (!o.isMesh || this.heavy.has(o) || o.userData.unseen || (o as any).isInstancedMesh || (o as any).isSkinnedMesh || Object.keys(o.geometry.morphAttributes).length || o.geometry.userData.thin || (o.geometry.index?.count ?? 0) < 4500 || /^parked/.test(o.name) || o.geometry.drawRange.count !== Infinity) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere!.radius > 1.6) return;
       const h = { full: o.geometry, thin: null as BufferGeometry | null }; this.heavy.set(o, h); void slim([o.geometry], 0.2).then(([g]) => { g.userData.thin = true; h.thin = g; }); });
-    for (const [o, h] of this.heavy) { if (!o.parent) { this.heavy.delete(o); continue; } if (!h.thin) continue; const e = o.matrixWorld.elements, g = Math.hypot(e[12] - x, e[14] - z) > 16 ? h.thin : h.full; if (o.geometry !== g && (o.geometry === h.thin || o.geometry === h.full)) o.geometry = g; }
+    for (const [o, h] of this.heavy) { if (!o.parent) { this.heavy.delete(o); continue; } if (!h.thin) continue; const e = o.matrixWorld.elements, g = Math.hypot(e[12] - x, e[14] - z) > 8 ? h.thin : h.full; if (o.geometry !== g && (o.geometry === h.thin || o.geometry === h.full)) o.geometry = g; }
   }
   update(x: number, z: number) {
     if (Math.hypot(x - this.x, z - this.z) < 1.5) return; this.x = x; this.z = z; if (this.seen-- <= 0) { this.seen = 12; this.look(); } if (pack.riding) this.weigh(x, z);
