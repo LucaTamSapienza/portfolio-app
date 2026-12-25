@@ -50,11 +50,11 @@ def entry(S, o, r, u, fl, back, high, pillars):
     r.box(u + 1.62, fl + 1.72, .010, .40, .25, .014, "prop", BRASS, .5, bevel=.004, mask=(.27, .9, 0, .25), dens=40, faces="ulrfd"); write(S.bag, ch, "MARTES AI", r.at(u + 1.62, fl + 1.725), r.U, r.N, .046, deep=.0035, off=.0165, tint=(*DARK, .5), mask=(.5, .3, 0, .1), dens=40)
     for sx in (-1, 1):
         for sy in (-1, 1): r.box(u + 1.62 + sx * .18, fl + 1.72 + sy * .105, .0185, .012, .012, .004, "prop", (.55, .42, .22), .5, bevel=.001, mask=(.3, .9, 0, .1), dens=10)
-    put("bells", bells, 1.62, 1.20, .002); put("mailboxes", mailboxes, -3.05, 1.0, .002); r.box(u, fl + .012, .42, 1.25, .024, .72, "prop", (.15, .098, .055), .8, bevel=.004, mask=(.95, 0, 0, .5), dens=12); put("ashtray", ashtray, 2.25, 0, .34)
+    put("porch_bells", bells, 1.62, 1.20, .002); put("porch_boxes", mailboxes, -3.05, 1.0, .002); r.box(u, fl + .012, .42, 1.25, .024, .72, "prop", (.15, .098, .055), .8, bevel=.004, mask=(.95, 0, 0, .5), dens=12); put("porch_ashtray", ashtray, 2.25, 0, .34)
     for du, s in ((2.95, 1.75), (-1.62, 1.2)): p = r.at(u + du, fl + .002, .42); S.parts.place("pot", K.pot, p, r.yaw + du, s, "#ffffff", .3); S.green(p + UP * .27 * s, .62 * s ** .5, rng)
-    put("rack", rack, -5.1, 0, .62); put("bike_porch", bike(0), -4.95, 0, .78, np.pi / 2 + .04, "#3d5a4c"); put("chain", chain, -5.05, 0, .70)
-    for du, out in ((0, 1.7), (-m_of(o) * 2, back * .5), (m_of(o) * 2, back * .5)): put("porch_lamp", ceiling_lamp, du, high, out); S.lit.append(["porch_lamp", len(S.parts.items["porch_lamp"]) - 1, 4.6, 3.1, 1.55])
-    k = pillars[len(pillars) // 2 + 1]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
+    put("porch_rack", rack, -5.1, 0, .62); put("porch_bike", bike(0), -4.95, 0, .78, np.pi / 2 + .04, "#3d5a4c"); put("porch_chain", chain, -5.05, 0, .70)
+    for du, out in ((0, 1.7), (-m_of(o) * 2, back * .5), (m_of(o) * 2, back * .5)): put("lamp_porch", ceiling_lamp, du, high, out); S.lit.append(["lamp_porch", len(S.parts.items["lamp_porch"]) - 1, 4.6, 3.1, 1.55])
+    k = pillars[len(pillars) // 2 + 1]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, "rich_" + ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
     forecourt(S, o)
 def m_of(o): return (o.w - .6) / max(2, round(o.w / 3.7))
 
@@ -67,7 +67,7 @@ def lived(S, o, y, f, us, segs, D, pots, awn):
         under = inside(u + 1.0, .5)      # the stretch below the window, where there is no door to stop
         if k in HANG.get(f, ()) and inside(u - 1.4) and inside(u + 1.4): s = 1 + (f * 3 + k) % 4; o.part(f"washing{s}", K.washing(s), u, y + .95, D + .02, seed=.3)
         if k in SHADE.get(f, ()) and inside(u - 1.55) and inside(u + 1.55): o.part("awning", K.awning, u, y + 2.75, .02, awn, seed=.6)
-        if BIKE.get(f) == k and under: S.parts.place("bike_porch", bike(0), o.at(u + .95, y + .012, .52), o.yaw + np.pi / 2 - .05, 1, "#8a3b32", .7)
+        if BIKE.get(f) == k and under: S.parts.place("porch_bike", bike(0), o.at(u + .95, y + .012, .52), o.yaw + np.pi / 2 - .05, 1, "#8a3b32", .7)
         elif k in COOL.get(f, ()) and under: S.parts.place("aircon_floor", pots["cooler"], o.at(u + 1.0, y + .02, .12), o.yaw, 1, "#ffffff", float(rng.random()))
         for _ in range(int(rng.integers(0, 4))):
             x = u + rng.uniform(-1.6, 1.6); s = rng.uniform(.8, 1.25)
