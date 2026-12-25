@@ -30,6 +30,6 @@ export async function dress(g: Game, p: Place) {
   if (woods) { p.wind = woods.wind; const grove = woods.place(p.plan.props, p.ground, p.level?.probes ?? null, { beyond: p.level?.farPines, night: p.level?.info.night }); (grove.userData.kinds as Set<string>).forEach((n) => skip.add(n)); p.root.add(grove); p.leave.push(() => woods.leave(grove)); p.watch.push((x, z) => woods.update(x, z, grove)); }
   if (tier.lod === 1) { const t = new Thrift(p.root); p.watch.push((x, z) => t.update(x, z)); }
   if (!grey) await raise(g, p);
-  if (finished && p.name === "martes") p.root.add(new Starlings(new Vector3(92, 70, 520), Math.round(6400 * tier.crowd ** 0.5)).mesh);
+  if (finished && p.name === "martes") p.root.add(new Starlings(new Vector3(92, 70, 520), Math.round(8000 * tier.crowd ** 0.5)).mesh);
   p.root.add(greybox(p.plan, p.ground, skip, g.contact.node));
 }
