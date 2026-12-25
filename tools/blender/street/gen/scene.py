@@ -46,7 +46,7 @@ class Scene:
         s.bag.add(s.__dict__.get("desk", "") + s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
     def iron(s, cell, road, q, w, luck):
         """A lid is set square to the kerb, a hair out of true: the hole was cut along the road. `luck` 0 to 3."""
-        (d,), (o,) = road.project(np.asarray(q)[None]); t = unit(road.at(min(road.length, d + .5), o)[0] - road.at(max(0, d - .5), o)[0]); s.lay(cell, *q, float(np.arctan2(t[0], t[1])) + (luck / 3 - .5) * .05, w, w); s.__dict__.setdefault("irons", []).append((tuple(q), float(t[0]), float(t[1])))
+        (d,), (o,) = road.project(np.asarray(q)[None]); t = unit(road.at(min(road.length, d + .5), o)[0] - road.at(max(0, d - .5), o)[0]); s.lay(cell, *q, float(np.arctan2(t[0], t[1])) + (luck / 3 - .5) * .05, w, w); s.__dict__.setdefault("irons", []).append((tuple(map(float, q)), float(t[0]), float(t[1]), road.width / 2 - abs(float(o))))
     def lay(s, cell, x, z, yaw, w, h, lift=.006):
         """The same on the ground, following its slope. What the wind and the trees leave has eight pictures, a quarter of a cell each: 4 and 5 take one that belongs to this place, a name takes that one. Earth and drifts only by name: rain leaves them along a kerb, never in the middle of a road."""
         part = None

@@ -22,6 +22,8 @@ export class Beam extends SpotLight {
   private of: Object3D | null = null; private red: Mesh | null = null; private lens = new Vector3();
   constructor() {
     super(0xffffff, 0, 70, 1.45, 1, 2);
+    // The engine asks for our picture only inside the camera that would draw the shadow of this lamp, and that one starts half a metre away: nearer than that the bare lamp hit the road, a white blade across it
+    this.shadow.camera.near = 0.02; this.shadow.camera.updateProjectionMatrix();
     const from = positionWorld.sub(this.at), v = normalize(from), z = max(dot(v, this.ahead), 0.05), h = dot(v, this.left).div(z), e = dot(v, this.above).div(z), down = max(e.negate(), 0.004), d = float(HIGH).div(down).min(60);
     // on the road: slow to come up from under the wheel, slower than it is to die away. A lamp has its limit too, and past the hot spot it is that which rules
     const road = exp(log(d.div(SPOT)).div(1.45).pow(2).negate()).mul(d.pow(3)).add(/* and a little that leaks down to the wheel, as much on every stone: no lamp stops at a line */ d.mul(d).add(HIGH * HIGH).pow(1.5).mul(0.1).mul(exp(d.div(-7)))).div(840), strong = road.mul(0.86).div(road.add(0.86));
