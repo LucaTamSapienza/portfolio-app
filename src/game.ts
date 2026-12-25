@@ -113,7 +113,7 @@ export class Game {
   /** Down to black and back, in game time. */
   async fade(on: boolean, s = 0.42) { this.hud.veil(on, s); await this.clock.wait(s); }
   /** Puts the ride at a distance along the route, looking `yaw` radians aside: pictures. */
-  stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; }
+  stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; this.stage.meter.reset(); }
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
