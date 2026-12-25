@@ -17,6 +17,8 @@ const KINDS: Record<string, Kind> = {
 const PLASTIC = [new Color(0.046, 0.178, 0.084), new Color(0.075, 0.082, 0.088)];
 const SODIUM = new Color(1, 0.6, 0.28), AMBER = new Color(1, 0.42, 0.04);
 
+/** What sits on its own flat base follows the slope of the street. Poles stay upright. */
+const LOW = /^(nasone|dumpster|bin|chair|crate|bag|scooter_cover)/;
 interface Thing { x: number; z: number; near: number; far: number; fine: Mesh[]; rough: Mesh[]; shown: number }
 export interface Furniture { root: Group; kinds: Set<string>; under: Foot[]; update(x: number, z: number): void }
 
@@ -27,10 +29,10 @@ export async function furniture(place: Place, assets: Assets, o: { /** Phones on
     let r = made.get(m); if (r) return r; made.set(m, (r = matter(m))); if (m.name === "light_lamp" && night) { r.emissive.copy(SODIUM); r.emissiveIntensity = 30; } return r;
   };
   const shapes = new Map<string, { geo: BufferGeometry; src: Material }[]>(), shape = (name: string) => { let s = shapes.get(name); if (!s) { const list: { geo: BufferGeometry; src: Material }[] = []; gltf.scene.getObjectByName(name)?.traverse((c) => { const m = c as Mesh; if (m.isMesh) list.push({ geo: arrange(m.geometry.clone().applyMatrix4(m.matrixWorld)), src: m.material as Material }); }); shapes.set(name, (s = list)); } return s; };
-  const m = new Matrix4(), q = new Quaternion(), one = new Vector3(1, 1, 1); let bins = 0;
+  const m = new Matrix4(), q = new Quaternion(), one = new Vector3(1, 1, 1), lean = new Quaternion(), n = new Vector3(), UP = new Vector3(0, 1, 0); let bins = 0;
   for (const p of place.plan.props) {
     const kind = KINDS[p.type]; if (!kind || !shape(p.type).length) continue; kinds.add(p.type);
-    const y = place.ground.height(p.x, p.z); m.compose(new Vector3(p.x, y, p.z), q.setFromEuler(new Euler(0, p.yaw, 0)), one); const soft: Soft | undefined = light ? softAt(light, p.x, y, p.z) : undefined, tint = p.type === "dumpster" ? PLASTIC[bins++ % 2] : null;
+    const y = place.ground.height(p.x, p.z); q.setFromEuler(new Euler(0, p.yaw, 0)); if (LOW.test(p.type)) { const h = (x: number, z: number) => place.ground.height(x, z), e = 0.35; q.premultiply(lean.setFromUnitVectors(UP, n.set(h(p.x - e, p.z) - h(p.x + e, p.z), 2 * e, h(p.x, p.z - e) - h(p.x, p.z + e)).normalize())); } m.compose(new Vector3(p.x, y, p.z), q, one); const soft: Soft | undefined = light ? softAt(light, p.x, y, p.z) : undefined, tint = p.type === "dumpster" ? PLASTIC[bins++ % 2] : null;
     const put = (name: string, rough: boolean) => shape(name).map(({ geo, src }) => { const o = new Mesh(geo, look(src)); o.name = name; o.matrixAutoUpdate = false; o.matrix.copy(m); o.matrixWorldNeedsUpdate = true; o.userData.soft = soft; if (tint && src.name === "tint") o.userData.tint = tint; o.receiveShadow = true; o.castShadow = !(o.material as Material).transparent; if (!rough) { o.userData.unseen = true; o.visible = false; } root.add(o); return o; });
     const simple = shape(`${p.type}_lod1`).length ? `${p.type}_lod1` : p.type; things.push({ x: p.x, z: p.z, near: o.light ? 0 : kind.near, far: kind.far, fine: o.light ? [] : put(p.type, false), rough: put(simple, true), shown: -1 });
     if (kind.foot[0]) under.push({ m: m.clone(), w: kind.foot[0], l: kind.foot[1] });

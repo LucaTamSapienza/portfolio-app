@@ -82,23 +82,34 @@ def panorama(S, w, base):
     q = w["dome"]; O = at(q["angle"], q["distance"]) + UP * q.get("lift", 0); f = E - O; dome(S, O, float(np.arctan2(f[0], f[2])) + q.get("turn", 0)); taken.append(Point(O[0], O[2]).buffer(120))
     for deg, r, k in ((37, 262, .8), (20.5, 540, 1.25), (54, 330, 1.2), (4.5, 640, .95), (43, 690, 1.6), (72, 420, 1.1), (90, 330, .9)): c = at(deg, r); church(S, f"roofs{int(deg // 40)}", c, k, rng.uniform(0, 6), rng); taken.append(Point(c[0] , c[2]).buffer(17 * k))
     for deg, r, h in ((26.5, 290, 34), (15.5, 470, 36), (48, 460, 36), (62, 270, 31), (33, 600, 41)): c = at(deg, r); tower(S, f"roofs{int(deg // 40)}", c, h, rng.uniform(0, 1.5)); taken.append(Point(c[0], c[2]).buffer(6))
-    # houses by rings: the nearer the finer. Nobody can see a street from up here, only that there are streets
-    r = 64.0; n = 0
+    # houses by rings: the nearer the finer. Nobody can see a street from up here, only that there are streets: old blocks lean on each other,
+    # so each house is wider than its place and its roof cuts into the next one, a floor higher or lower
+    parks = [(56, 175, 34), (30, 410, 52), (78, 260, 40)]; parks = [(at(d_, r_), k) for d_, r_, k in parks]; r = 62.0; n = 0
     while r < 1120:
-        st = 13.5 + r * .019; cnt = int(np.radians(150) * r / st)
+        st = 12.6 + r * .0175; cnt = int(np.radians(150) * r / st)
         for i in range(cnt):
             deg = -14 + (i + rng.uniform(.2, .8)) * 150 / cnt; c = at(deg, r + rng.uniform(-.35, .35) * st)
             if road.project(c[[0, 2]][None])[1][0] < w["from"] + 26 and c[2] < 300: continue
             if any(t.contains(Point(c[0], c[2])) for t in taken): continue
-            if rng.random() < .07:
-                if r < 640: S.parts.place(f"farpine{rng.integers(2)}", pine(int(rng.integers(2))), c + UP * rng.uniform(-1, 3), rng.uniform(0, 6), (rng.uniform(.8, 1.2), rng.uniform(.9, 1.45), rng.uniform(.8, 1.2)), "#ffffff", rng.random())
+            green = any(np.hypot(*(c - o)[[0, 2]]) < k for o, k in parks)
+            if rng.random() < (.86 if green else .045):
+                if r < 640:
+                    for _ in range(3 if green else 1): S.parts.place(f"farpine{rng.integers(2)}", pine(int(rng.integers(2))), c + v3(*(rng.uniform(-.6, .6, 3) * st * green)) * [1, 0, 1] + UP * rng.uniform(-1, 3), rng.uniform(0, 6), (rng.uniform(.8, 1.2), rng.uniform(.9, 1.45), rng.uniform(.8, 1.2)), "#ffffff", rng.random())
                 continue
-            zone = int((np.sin(c[0] * .008) + np.cos(c[2] * .007)) * 1.4 + 1.5) % 3; yaw = ways[zone] + rng.normal(0, .05) + (np.pi / 2 if rng.random() < .45 else 0); wd, dp = st * rng.uniform(.82, 1.18), st * rng.uniform(.6, .92); fl = rng.integers(3, 6); h = fl * 3.4 + 1.2; col = lin3(rng.choice(["#d2ab74", "#c98f5c", "#cfb98f", "#bf7c55", "#d8c7a4", "#c79a6a"]), rng.uniform(.85, 1.05)); ch = f"roofs{max(0, int(deg // 40))}{'f' if r > 480 else ''}"; uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
+            zone = int((np.sin(c[0] * .008) + np.cos(c[2] * .007)) * 1.4 + 1.5) % 3; yaw = ways[zone] + rng.normal(0, .025) + (np.pi / 2 if rng.random() < .45 else 0); wd, dp = st * rng.uniform(.98, 1.42), st * rng.uniform(.74, 1.04); h = rng.choice([3, 4, 4, 5, 5, 6]) * 3.3 + rng.uniform(0, 1.8); near = r < 430; ch = f"roofs{max(0, int(deg // 40))}{'f' if r > 480 else ''}"
+            col = np.array(lin3(rng.choice(["#d8b096", "#cf9c86", "#dcc4b2", "#c48a74", "#dfcec2", "#cda28a", "#c6917a"]), rng.uniform(.82, 1.04))); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15]); U, W = v3(np.cos(yaw), 0, -np.sin(yaw)), v3(np.sin(yaw), 0, np.cos(yaw)); on = lambda x, y, z: c + U * x * wd / 2 + W * z * dp / 2 + UP * (h + y)
             block(S, ch, c + UP * h / 2, (wd, h, dp), yaw, (*col, rng.random()), mask=(0, ((uv[1] + h) % 32) / 32, 0, 0) if r < 480 else PLAIN, faces="lrfb", uv0=uv)
-            if rng.random() < .74: roof(S, ch, c + UP * h, wd, dp, rng.uniform(1.7, 2.9), yaw, lin3(rng.choice(["#a4603d", "#b1724c", "#96563a", "#b98560", "#8d5138"]), rng.uniform(.82, 1.12)))
-            else: block(S, ch, c + UP * (h + .35), (wd, .7, dp), yaw, lin3("#b39b7e", rng.uniform(.85, 1.1))); block(S, ch, c + v3(rng.uniform(-.2, .2) * wd, h + 1.9, rng.uniform(-.2, .2) * dp), (wd * .42, 3.0, dp * .4), yaw, tuple(np.array(col) * .95))
+            if rng.random() < .7:
+                tiles = lin3(rng.choice(["#8f6853", "#9c7763", "#7d5a49", "#a4826c", "#927060", "#86604c"]), rng.uniform(.8, 1.14)); top = rng.uniform(1.7, 2.9); roof(S, ch, c + UP * h, wd, dp, top, yaw, tiles, hip=rng.choice([0, .5, .5]))
+                if near and rng.random() < .3: a = on(rng.uniform(-.4, .4), top * .5, rng.uniform(-.3, .3)); block(S, ch, a + UP * .9, (3.6, 3.0, 3.1), yaw, tuple(col)); roof(S, ch, a + UP * 2.4, 3.6, 3.1, .9, yaw, tiles, over=.35)     # the little room on top, with the best view of all
+            else:
+                # a terrace: a parapet, the room of the stairs, the plants somebody carries water to
+                block(S, ch, c + UP * (h + .4), (wd, .8, dp), yaw, tuple(col * .96)); top = .8; block(S, ch, on(rng.uniform(-.5, .5), 2.0, rng.uniform(-.4, .4)), (wd * rng.uniform(.22, .4), 2.7, dp * rng.uniform(.3, .5)), yaw, tuple(col * .95))
+                for _ in range(rng.integers(2, 7) if near else 0): k = rng.uniform(.7, 1.6); block(S, ch, on(rng.uniform(-.9, .9), .8 + k * .4, rng.choice([-.86, .86])), (k * 1.3, k, k * 1.1), rng.uniform(0, 3), lin3(rng.choice(["#46522f", "#55603a", "#3a4629"])))
+            for _ in range(rng.integers(1, 4) if near else 0): k = rng.uniform(.9, 1.9); block(S, ch, on(rng.uniform(-.8, .8), top * .4 + k / 2, rng.uniform(-.7, .7)), (.62, k + top * .6, .62), yaw, lin3(rng.choice(["#a98469", "#c2a98c", "#8f7466"])))
+            if r < 210 and rng.random() < .6: a = on(rng.uniform(-.7, .7), top, rng.uniform(-.5, .5)); block(S, ch, a + UP * 1.5, (.07, 3.4, .07), yaw, lin3("#4c4844")); block(S, ch, a + UP * 2.9, (1.5, .06, .06), yaw + .5, lin3("#4c4844")); block(S, ch, a + UP * 2.5, (1.0, .06, .06), yaw + .5, lin3("#4c4844"))
             n += 1
-        r += st * .92
+        r += st * .9
     # the hills behind, in two tones of air
     for rad, high, tint, sd in ((1180, 30, "#5c6250", 3), (1560, 62, "#6b6d64", 8)):
         g = np.random.default_rng(sd); ph = g.uniform(0, 6, 5); deg = np.linspace(-24, 146, 86); top = np.array([lo + high * (.62 + .2 * np.sin(a * .055 + ph[0]) + .13 * np.sin(a * .16 + ph[1]) + .05 * np.sin(a * .47 + ph[2]) + .035 * np.sin(a * 1.3 + ph[3])) + 14 for a in deg]); A = np.array([at(a, rad) for a in deg]); lowv, topv = A - UP * 14, A.copy(); topv[:, 1] = top; k = len(deg); i = np.arange(k - 1); N = np.tile(unit(E - at(60, rad)) + UP * .4, (2 * k, 1)); F = np.concatenate([np.stack([i, i + k, i + k + 1], 1), np.stack([i, i + k + 1, i + 1], 1)]); V = np.concatenate([lowv, topv]); t = np.cross(V[F[0][1]] - V[F[0][0]], V[F[0][2]] - V[F[0][0]]); F = F if t @ N[0] > 0 else F[:, ::-1]

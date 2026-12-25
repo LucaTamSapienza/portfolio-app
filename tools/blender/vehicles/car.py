@@ -88,9 +88,13 @@ def pocket(S, loop, depth, mat, wall=None, a=14, hmax=.08, facets=0):
     res.append(quads(np.stack([P0, P1], 1), np.stack([unit(c - P0)] * 2, 1), wall or mat)); return res
 
 
-def light(res, S, loop, lens, depth=.045, bulb=None, bulb_mat="light_head", bowl="reflector", gap=.004, group="body", quad=None, even=False):
-    """Lens flush with the sheet, reflector behind it."""
+def light(res, S, loop, lens, depth=.045, bulb=None, bulb_mat="light_head", bowl="reflector", gap=.004, group="body", quad=None, even=False, flutes=0):
+    """Lens flush with the sheet, reflector behind it. `flutes`: the upright ribs moulded in old headlamp glass, which smear what they mirror into thin vertical lines."""
     res[group] += both(panel(S, loop, lens, gap=gap, r=.003, depth=.008, a=9, hmax=.06))
+    if flutes and LEVEL[0] == 0:
+        lo, hi = loop.min(0), loop.max(0); s_, t_ = np.linspace(0, 1, flutes * 4 + 1), np.linspace(0, 1, 9); P, N, *_ = S.frame(*np.meshgrid(lo[0] + (hi[0] - lo[0]) * s_, lo[1] + (hi[1] - lo[1]) * t_, indexing="ij"))
+        e = np.maximum(np.abs(s_ * 2 - 1)[:, None], np.abs(t_ * 2 - 1)[None]); X = P - N * (.010 + depth * (1 - e ** 3))[..., None]; T = unit(np.gradient(P, axis=0))
+        res[group] += both([quads(X, unit(N + T * (.62 * np.sin(s_ * flutes * 2 * np.pi))[:, None, None] - np.array([0, 1.0, 0]) * (.35 * (t_ * 2 - 1))[None, :, None]), bowl)]); return
     n = 7 if LEVEL[0] == 0 else 2
     n += 4 * even * (LEVEL[0] == 0); lo, hi = loop.min(0), loop.max(0); U, V = np.meshgrid(np.linspace(lo[0], hi[0], n), np.linspace(lo[1], hi[1], n), indexing="ij")
     if quad is not None:                                          # follow the four corners of a slanted lamp
@@ -198,7 +202,7 @@ def panda():
     e0, e1 = B.front([(.607, yl), (.607, yh)]); o0, o1 = B.side([(1.538, yl), (1.538, yh)])
     light(res, S, chain(run(e0, o0, 20), run(o0, o1, 8), run(o1, e1, 20), run(e1, e0, 8)), "glass_orange", depth=.03, bowl="reflector_orange", group="lamps")
     hl2 = B.front(poly_r([(.378, yl, .012), (.602, yl, .010), (.602, yh - .004, .010), (.378, yh - .004, .012)]))
-    light(res, S, hl2, "glass_clear", depth=.075, group="lamps")
+    light(res, S, hl2, "glass_clear", depth=.075, group="lamps", flutes=22)
     if LEVEL[0] == 0:                                             # moulded ribs of the glass, bulb and its shade
         for x in np.linspace(.395, .585, 12):
             q = B.front(run((x, yl + .012), (x, yh - .018), 5)); P, N, *_ = S.frame(q[:, 0], q[:, 1]); res["lamps"] += both(tube(P + N * .0002, .0011, "glass_clear", n=4, caps=False))
