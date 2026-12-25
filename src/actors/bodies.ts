@@ -26,7 +26,7 @@ export function leaning(k: number) { const t = clamp((k - 0.42) / 0.58, 0, 1); r
 export function realScooter(gltf: GLTF, plain = false): ScooterBody {
   const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), side = get("stand_side"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone(), qk = side?.quaternion.clone();
   // every lamp has its own switch
-  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [1.3, 0.02, 0.008] : [5.5, 0.12, 0.04], "tail"], light_brake: [plain ? [6, 0.1, 0.04] : [26, 0.7, 0.25], "brake"], light_plate: [[2.4, 2.1, 1.6], "tail"], light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
+  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.42, 0.003, 0.001] : [5.5, 0.12, 0.04], "tail"], light_brake: [plain ? [2, 0.02, 0.008] : [26, 0.7, 0.25], "brake"], light_plate: [[2.4, 2.1, 1.6], "tail"], light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
   const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
   outfit(root, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
   return {

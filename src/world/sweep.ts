@@ -25,9 +25,10 @@ export class Sweep {
   private async spare() {
     if (this.busy) return; this.busy = true; const { MeshoptSimplifier: S } = await import("meshoptimizer/simplifier"); await S.ready;
     for (let job = this.todo.shift(); job && !this.over; job = this.todo.shift()) {
-      await new Promise((r) => setTimeout(r, job![1].n > 900 ? 40 : 10)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 5), idx = b.lists[0].map((i) => i - b.at);
-      for (let i = 0; i < n; i++) { const v = b.at + i; more[i * 5] = a.normal.getX(v); more[i * 5 + 1] = a.normal.getY(v); more[i * 5 + 2] = a.normal.getZ(v); more[i * 5 + 3] = a.spot ? a.spot.getX(v) : 0; more[i * 5 + 4] = a.spot && a.spot.getY(v) >= 0 ? a.spot.getY(v) : 0; }
-      const lists: Uint32Array[] = []; for (let k = 0; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut && !k ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); const was = lists[k - 1] ?? b.lists[0]; lists[k] = out.length < was.length * 0.85 ? out.map((i) => i + b.at) : was; }
+      await new Promise((r) => setTimeout(r, job![1].n > 900 ? 40 : 10)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 8), idx = b.lists[0].map((i) => i - b.at);
+      for (let i = 0; i < n; i++) { const v = b.at + i, o = i * 8; more[o] = a.normal.getX(v); more[o + 1] = a.normal.getY(v); more[o + 2] = a.normal.getZ(v); more[o + 3] = a.spot ? a.spot.getX(v) : 0; more[o + 4] = a.spot && a.spot.getY(v) >= 0 ? a.spot.getY(v) : 0; if (a.color) { more[o + 5] = a.color.getX(v); more[o + 6] = a.color.getY(v); more[o + 7] = a.color.getZ(v); } }
+      // from thirty metres on corners and changes of colour may melt too: a window is mostly those, and would never get lighter
+      const lists: Uint32Array[] = []; for (let k = 0; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 8, [e, e, e, e * 400, e * 400, e, e, e], null, 0, e, b.cut && !k ? ["ErrorAbsolute", "LockBorder"] : k < 4 ? ["ErrorAbsolute", "Prune"] : ["ErrorAbsolute", "Prune", "Permissive"]); const was = lists[k - 1] ?? b.lists[0]; lists[k] = out.length < was.length * 0.85 ? out.map((i) => i + b.at) : was; }
       b.lists = lists;
     }
   }
