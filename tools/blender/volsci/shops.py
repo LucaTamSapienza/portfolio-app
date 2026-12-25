@@ -106,17 +106,18 @@ def bar():
     for zz in (-1.15, -1.75, -2.35): r.lathe([(.16, .72), (.165, .75), (0, .76)], 12, c=(.35, 0, zz), tint=hexc("#7a2f26")); r.tube([(.35, FL, zz), (.35, .74, zz)], .02, 6, tint=hexc("#8f8f8a")); r.lathe([(.17, .0), (.15, .02), (.02, .04)], 12, c=(.35, FL, zz), tint=hexc("#8f8f8a"))
     r.box((-1.445, 1.75, -1.5), (.02, .62, .46), tint=hexc("#d8cfb8")); r.box((-1.43, 1.78, -1.5), (.01, .42, .36), tint=hexc("#4d6a78")); [r.lamp(.55, 2.12, zz, "#ffd79a", .075) for zz in (-1.2, -2.3)]; r.lamps.append(v3(-1.0, 2.3, -1.6)); return r
 def bici():
-    r = Room("bici"); r.shell("#a5a294", "#6f7f7a", "#5f5a53", 1.62, 1.2); st = "#59635f"; frame(r, -W / 2, W / 2, 2.12, 2.62, st, t=.045); r.pane(-W / 2 + .05, W / 2 - .05, 2.17, 2.57, -.17); [r.box((x * (W / 2 - .025), 1.1, -.17), (.05, 2.1, .06), tint=hexc(st)) for x in (-1, 1)]      # wide open: a workshop is
+    r = Room("bici"); r.shell("#35322b", "#2d3532", "#2d2a25", 1.62, 1.2); st = "#29312e"; dx = .38      # pale walls a step from the street came out as a white sheet: grease and thirty years of tyres made them dark
+    r.box((-.40, .24, -.17), (1.56, .42, .08), tint=hexc("#3c4541"), faces="udf"); frame(r, -W / 2, dx, .45, 2.62, st, t=.05); frame(r, dx, W / 2, FL, 2.62, st, t=.05); r.pane(-W / 2 + .05, dx - .05, .50, 2.57, -.17); leafdoor(r, W / 2 - .05, 1, .70, 2.5, 78, st); r.box((-.40, .47, -.50), (1.50, .05, .60), tint=hexc("#4f4334"), faces="udf")
     r.box((.42, .45, -2.85), (2.2, .86, .62), tint=hexc("#5a4632"), faces="udlrf"); r.box((.42, .90, -2.85), (2.3, .05, .70), tint=hexc("#7a5f42")); r.sheet((-.6, 1.15, -3.27), X, Y, 2.1, 1.15, "#a98a5a", .4)
     for k in range(26): x, y = -.46 + (k % 9) * .225 + rng.normal(0, .02), 1.35 + (k // 9) * .32; l = rng.uniform(.12, .24); r.box((x, y + .05, -3.24), (.022, l, .02), tint=hexc(["#a9aaa6", "#8f3a2c", "#3d5a78", "#a9aaa6"][k % 4])); k % 3 == 0 and r.box((x, y + .05 + l / 2, -3.24), (.06, .035, .02), tint=hexc("#9a9b97"))
     for k in range(9): r.box((-.55 + k * .24 + rng.uniform(-.03, .03), .925 + .05, -2.80 + rng.uniform(-.15, .15)), (rng.uniform(.06, .2), .10, .12), tint=hexc(["#8a3b2f", "#c2a24a", "#3b4f5c", "#7f7a6e", "#2c2b29"][k % 5]), faces="udlrf")
     ring = lambda c, R, t, n=22, ax=(X, Y): [v3(*c) + v3(*ax[0]) * np.cos(a) * t + v3(*ax[1]) * np.sin(a) * t for a in np.linspace(0, 2 * np.pi, n + 1)]
     for k in range(7): z = -.75 - k * .24; R = .335 if k % 3 else .30; r.tube(ring((-1.50 + .02 * (k % 2), 2.15 + .05 * (k % 2), z), 0, R, 20, (Z, Y)), .019, 5, tint=hexc("#1d1c1b"))      # tyres on a rail
-    for k in range(4): z = -.8 - k * .5; c = (1.54, 1.95, z); r.tube(ring(c, 0, .31, 20, (Z, Y)), .012, 5, tint=hexc("#a9a9a4")); [r.tube([v3(*c), v3(*c) + (Z * np.cos(a) + Y * np.sin(a)) * .3], .003, 3, tint=hexc("#8f8f8c")) for a in np.linspace(0, 2 * np.pi, 13)[:-1]]
-    for kind, c, yaw, lift, tint in ((0, (-1.0, 0, -2.3), .35, FL, "#8a2f28"), (1, (1.12, 0, -1.55), -.12, FL, "#2f5a6b"), (0, (.2, 0, -2.0), 1.3, 1.25, "#b0a03a"), (0, (-.6, 0, -1.3), 1.72, 1.45, "#3f6b4e")):
+    for k in range(2): z = -2.2 - k * .5; c = (1.54, 1.95, z); r.tube(ring(c, 0, .31, 20, (Z, Y)), .012, 5, tint=hexc("#a9a9a4")); [r.tube([v3(*c), v3(*c) + (Z * np.cos(a) + Y * np.sin(a)) * .3], .003, 3, tint=hexc("#8f8f8c")) for a in np.linspace(0, 2 * np.pi, 13)[:-1]]
+    for kind, c, yaw, lift, tint in ((0, (-.36, 0, -.50), np.pi / 2 - .06, .495, "#b8402f"), (1, (-.30, 0, -.86), -np.pi / 2 + .10, 1.42, "#c9b04a"), (1, (1.12, 0, -1.95), -.12, FL, "#3f7488"), (0, (1.46, 0, -1.02), .02, 1.05, "#8f8a78")):      # one stands in the window, one hangs behind it: side on, that is how a bicycle is recognised
         q = P(Bag(), "b"); bike(kind)(q); cs, sn = np.cos(yaw), np.sin(yaw); R = np.array([[cs, 0, sn], [0, 1, 0], [-sn, 0, cs]])
         for it in q.b.items[("b", "prop")]: own = it[5][:, 2:3]; r.b.add(r.n, "prop", it[0] @ R.T + v3(c[0], lift, c[2]), it[1] @ R.T, it[2], (0, 0), np.column_stack([it[4][:, :3] * (1 - own) + it[4][:, :3] * np.array(hexc(tint)) * own, np.full(len(it[0]), .5)]))
-    for x, z in ((.2, -2.0), (-.6, -1.3)): r.tube([(x, 1.7, z), (x, H, z)], .008, 4, tint=hexc("#3a3835"))
+    for x, z in ((-.72, -.84), (.14, -.88)): r.tube([(x, 2.0, z), (x, H, z)], .008, 4, tint=hexc("#3a3835"))
     r.tube_light(-.3, -1.7, 1.2); r.lamps.append(v3(0, 2.4, -.9)); return r
 
 def light(r):

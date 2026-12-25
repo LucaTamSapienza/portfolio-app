@@ -1,6 +1,7 @@
 """Small pieces that repeat. Each is built once in its own axes (front +Z, foot or opening on y = 0, wall plane on z = 0)
 and placed many times. Material `prop`: tint is its own colour, mask = (roughness, metal, takes the instance colour, grime)."""
 import numpy as np
+from .audit import reach
 from .mesh import Bag, UP, v3, unit, hexrgb
 
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
@@ -70,7 +71,7 @@ def window(w, h, state, d=.2):
         if kind == "bars":
             for x in np.arange(-w / 2 + .06, w / 2 - .03, .115): p.box((x, h / 2, -.05), (.014, h, .014), rough=.6, metal=.0, faces="lrf")
             for y in (h * .12, h * .5, h * .88): p.box((0, y, -.045), (w, .03, .008), rough=.6)
-    return b
+    l, r = (float(q) if q else 0 for q in (state.partition(":")[2] + ",0").split(",")[:2]) if state.startswith("shut") else (0, 0); return reach(-w / 2 - (w / 2 + .06 if l > 1.2 else .06), w / 2 + (w / 2 + .06 if r > 1.2 else .06), 0, h, "trim")(b)      # an open leaf lies on the wall beside the window
 def surround(w, h, kind):
     """Stucco and stone around an opening. The instance colour is the colour of the stone."""
     def b(p):
@@ -93,9 +94,10 @@ def surround(w, h, kind):
                 a = np.arctan2(.42, W / 2); L = np.hypot(.42, W / 2)
                 for x in (-1, 1): U = v3(np.cos(a), -x * np.sin(a), 0); V = v3(x * np.sin(a), np.cos(a), 0); p.box((x * W / 4, y + .12 + .21, .12), (L + .03, .09, .28), faces="lrfud", rot=(U, V, Z), **T)
                 p.b.add(p.n, "stone", [v3(-W / 2 + .1, y + .12, .04), v3(W / 2 - .1, y + .12, .04), v3(0, y + .5, .04)], Z, [(0, 1, 2)], (0, 0), (.9, .9, .9, .5), (.85, 0, 1, .6))
-    return b
+    t = {"thin": .10, "portal": .38, "shop": .30}.get(kind, .25); return reach(-w / 2 - t, w / 2 + t, -.25 if kind in ("flat", "hood", "ped") else 0, h + t + (.5 if kind == "ped" else .2), "trim")(b)
 def lantern():
     """The iron arm and glass box that light the narrow streets, five metres up on the wall."""
+    @reach(-.05, .05, -.1, .4)
     def b(p):
         T = dict(tint=col("#23221f"), own=0, rough=.6, grime=.3); a = np.linspace(0, 1, 7); p.tube(np.stack([0 * a, .25 + .28 * np.sin(a * 1.57), a * .72], 1), .016, 5, **T); p.tube([(0, -.05, .02), (0, .20, .34), (0, .46, .60)], .011, 4, **T); p.box((0, .15, .015), (.09, .5, .03), **T)
         p.lathe([(.19, .30), (.20, .33), (.10, .43), (.03, .50), (.0, .52)], 6, c=(0, 0, .72), **T); p.lathe([(.0, -.13), (.05, -.12), (.10, -.08), (.11, -.06)], 6, c=(0, 0, .72), **T)
@@ -104,6 +106,7 @@ def lantern():
     return b
 def ashlar(w, h):
     """The frame of a street door in real blocks: joints of four millimetres, worn edges, a sill hollowed by a century of shoes."""
+    @reach(-w / 2 - .39, w / 2 + .39, 0, h + .7, "trim")
     def b(p):
         rng = np.random.default_rng(12); T = dict(rough=.86, grime=.55, mat="stone"); t = .32; tone = lambda: (*np.full(3, rng.uniform(.86, 1.05)), rng.random()); dark = dict(tint=(.35, .33, .30), rough=.95, grime=.9, mat="stone")
         for x in (-1, 1):
@@ -157,6 +160,7 @@ def shop(w, h, state):
             for x in (-w / 2 + .04, w * .06, w * .5 - .04, w * .06 + .04): p.box((x, h / 2 - .1, zz + .02), (.07, h - .3, .07), **F2)
             p.quad((w * .06, .02, zz), X, Y, w * .44, .6, mat="glass", rough=.05); p.box((w * .28, 1.05, zz + .05), (.35, .04, .04), tint=col("#b9b5aa"), metal=1, rough=.3, own=0)
     return b
+@reach(-.36, .36, 0, .36, "trim")
 def cellar(p):
     p.quad((-.35, 0, -.16), X, Y, .7, .36, tint=(.05, .05, .05, .5), rough=.95, own=0)
     for x in np.arange(-.28, .33, .11): p.box((x, .18, -.04), (.016, .36, .016), faces="lrf", grime=.9)
@@ -199,21 +203,22 @@ def door(w, h, style, d=.2):
         p.box((0, .01, -.04), (w, .03, .3), tint=col("#b7b0a2"), rough=.7, own=0, bevel=.006)
     return b
 # ---- on the street ----
+GRIME = .2      # iron under paint: more than this and all of it turns the colour of rust, not the patches where water stands
 def gate(w, h, style):
     def b(p):
-        for sx in (-1, 1): p.box((sx * (w / 2 - .02), h / 2, 0), (.04, h, .04), rough=.55, faces="lrfbu")
-        if w > 1.6: p.box((0, h / 2, 0), (.07, h, .04), rough=.55, faces="lrfbu")
-        for y in (.1, h * .45, h - .06): p.box((0, y, 0), (w, .04, .025), rough=.55, faces="udfb")
+        for sx in (-1, 1): p.box((sx * (w / 2 - .02), h / 2, 0), (.04, h, .04), rough=.55, grime=GRIME, faces="lrfbu")
+        if w > 1.6: p.box((0, h / 2, 0), (.07, h, .04), rough=.55, grime=GRIME, faces="lrfbu")
+        for y in (.1, h * .45, h - .06): p.box((0, y, 0), (w, .04, .025), rough=.55, grime=GRIME, faces="udfb")
         if style == "sheet": p.box((0, h * .275, -.005), (w - .04, h * .35, .006), rough=.6, faces="fb"); 
         if style == "full": p.box((0, h * .5, -.005), (w - .04, h * .9, .006), rough=.6, faces="fb")
-        for x in np.arange(-w / 2 + .11, w / 2 - .05, .115): p.box((x, h * .53, 0), (.014, h * .98, .014), rough=.55, faces="lrfb"); p.b.add(p.n, "prop", [v3(x - .012, h * 1.02, 0), v3(x + .012, h * 1.02, 0), v3(x, h * 1.07, 0)], Z, [(0, 1, 2), (0, 2, 1)], (0, 0), (1, 1, 1, .5), (.55, 0, 1, .3))
+        for x in np.arange(-w / 2 + .11, w / 2 - .05, .115): p.box((x, h * .51 + .045, 0), (.014, h * 1.02 - .09, .014), rough=.55, grime=GRIME, faces="lrfb"); p.b.add(p.n, "prop", [v3(x - .012, h * 1.02, 0), v3(x + .012, h * 1.02, 0), v3(x, h * 1.07, 0)], Z, [(0, 1, 2), (0, 2, 1)], (0, 0), (1, 1, 1, .5), (.55, 0, 1, GRIME))
     return b
 def rail(w, h, step=.115, top=.03):
     """Straight iron railing from x = 0 to w."""
     def b(p):
-        for y in (.05, h - .02): p.box((w / 2, y, 0), (w, top, .022), rough=.55, faces="udfb")
-        for x in np.arange(step / 2, w, step): p.box((x, h / 2, 0), (.013, h, .013), rough=.55, faces="lrfb")
-        p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, faces="lrfbu")
+        for y in (.05, h - .02): p.box((w / 2, y, 0), (w, top, .022), rough=.55, grime=GRIME, faces="udfb")
+        for x in np.arange(step / 2, w, step): p.box((x, h / 2 + .02, 0), (.013, h - .04, .013), rough=.55, grime=GRIME, faces="lrfb")
+        p.box((0, h / 2, 0), (.035, h + .06, .035), rough=.55, grime=GRIME, faces="lrfbu")
     return b
 def bag(p):
     rng = np.random.default_rng(3); n, m = 9, 6; P, N, F = [], [], []
@@ -240,11 +245,13 @@ def netpost(h):
         for y in (.06, h * .5, h - .03): p.tube([(0, y, .02), (1.2, y, .012), (2.4, y, .02)], .0022, 3, rough=.4)
     return b
 def pipe(l):
+    @reach(-.06, .06, 0, l, "pipe")
     def b(p):
         p.tube([(0, 0, .07), (0, l, .07)], .045, 7, rough=.5)
         for y in (.3, l - .3): p.tube([(0, y - .02, .07), (0, y + .02, .07)], .053, 6, rough=.5, grime=.6); p.box((0, y, .02), (.02, .03, .06), rough=.6)
         p.tube([(0, l - .06, .07), (0, l, .07)], .052, 6, rough=.5)
     return b
+@reach(-.41, .53, 0, .6)
 def aircon(p):
     p.box((0, .3, .2), (.82, .56, .28), tint=col("#dcd8cd"), rough=.45, own=0, bevel=.02, faces="udlrf", grime=.6)
     p.lathe([(.0, .0), (.23, .0), (.235, .012), (.24, 0)], 18, tint=col("#4a4a47"), own=0) if False else None
@@ -271,9 +278,12 @@ def chimney(p):
     for x in (-.17, .17):
         for z in (-.17, .17): p.box((x, 1.24, z), (.09, .17, .09), tint=col("#a4624a"), own=0, rough=.9, faces="lrfb", mat="stone")
     p.box((0, 1.36, 0), (.6, .06, .6), tint=col("#a4624a"), own=0, rough=.9, faces="udlrfb", bevel=.01, mat="stone")
+@reach(-.21, .21, 0, .6)
 def meter(p):
     p.box((0, .3, .0), (.42, .6, .05), tint=col("#b9b7ae"), rough=.5, own=0, bevel=.006, grime=.7); p.box((.15, .3, .03), (.02, .05, .015), tint=col("#33322f"), own=0); p.box((0, .42, .027), (.12, .05, .004), tint=col("#d9d5c6"), own=0)
+@reach(-.12, .12, 0, .34)
 def letterbox(p): p.box((0, .17, .05), (.24, .34, .1), rough=.45, bevel=.01, metal=0); p.box((0, .28, .103), (.17, .025, .006), tint=col("#1d1c1a"), own=0)
+@reach(-.05, .05, 0, .18)
 def buzzer(p):
     p.box((0, .09, .012), (.1, .18, .025), tint=col("#a7a49a"), rough=.35, metal=.8, own=0, bevel=.005)
     for k in range(2): p.box((.02, .05 + k * .07, .028), (.02, .02, .01), tint=col("#e8e4d6"), own=0); p.box((-.02, .05 + k * .07, .026), (.035, .02, .004), tint=col("#efeadb"), own=0)

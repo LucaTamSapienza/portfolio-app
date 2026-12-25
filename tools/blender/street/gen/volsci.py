@@ -5,6 +5,7 @@ from shapely.geometry import Point, Polygon, box as sbox
 from shapely import affinity
 from .mesh import UP, v3, unit, hexrgb
 from . import blind, parts as K, skin, letters, campus
+from .audit import reach
 from .parts import X, Y, Z, col
 from .palazzo import Wall, COLORS, STONES, sides, hue, top, balcony
 from .borgata import SHUTTER, IRON, shade
@@ -38,7 +39,7 @@ def window(w, h, state, far=False, frame="#d9d2c0"):
         if not far:
             for sx in (-1, 1):
                 for y in (.2, .8): p.box((sx * (hw + .02), h * y, .02), (.06, .035, .035), tint=col("#33312d"), own=0, faces="udlrf")
-    return b
+    l, r = STATES[state][:2]; return reach(-w / 2 - (w / 2 + .06 if l > 1.2 else .06), w / 2 + (w / 2 + .06 if r > 1.2 else .06), 0, h, "trim")(b)
 def back(p):
     """A window on the yard: nobody rides through there."""
     pane(p, 1.0, 1.7, .175, col("#c9c2b0"), 0); p.box((0, 1.32, -.10), (.98, .74, .03), rough=.6, grime=.6, faces="fd")
@@ -51,17 +52,17 @@ def grille(w, h):
         for y in (.05, h * .3, h * .54, h * .82): p.box((0, y, out(y)), (w, .028, .009), faces="udf", **T)
     return b
 def threshold(w):
-    """A marble step that a hundred and thirty years of shoes have hollowed in the middle."""
+    """A block of stone that a hundred and thirty years of shoes have hollowed in the middle. Its front goes down into the pavement: lighter where the shoes scrape it, black in the corner where the water stops."""
     def b(p):
-        n, d = 14, .50; x = np.linspace(-w / 2 - .10, w / 2 + .10, n + 1); dip = -.030 * np.exp(-(x / (w * .21)) ** 2); zs = [(-.34, 1.0), (.02, 1.0), (.11, 1.25), (.135, 1.5)]; P, N, F = [], [], []; sl = np.gradient(dip, x)
-        for j, (z, k) in enumerate(zs):
-            for i in range(n + 1): P.append(v3(x[i], dip[i] * k - (.012 if j == 3 else 0), z)); N.append(unit(v3(-sl[i], 1, .8 if j == 3 else 0)))
-        for i in range(n + 1): P.append(v3(x[i], dip[i] * 1.5 - .012, .135)); N.append(Z)
-        for i in range(n + 1): P.append(v3(x[i], -d, .135)); N.append(Z)
-        for j in (0, 1, 2, 4): F += [t for i in range(n) for t in ((j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1), (j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1))]
-        p.b.add(p.n, "stone", P, N, F, np.array(P)[:, [0, 2]], (1, 1, 1, .5), (.55, 0, 1, .55))
+        n, d = 12, .50; x = np.linspace(-w / 2 - .10, w / 2 + .10, n + 1); dip = -.030 * np.exp(-(x / (w * .21)) ** 2); sl = np.gradient(dip, x); P, N, F, T = [], [], [], []
+        rows = [(-.34, 0, 1.0, (0, 1, 0), .74), (.02, 0, 1.0, (0, 1, 0), .92), (.11, 0, 1.25, (0, 1, .25), .98), (.137, -.022, 1.5, (0, .5, 1), 1.0), (.140, -.055, 1.2, (0, .12, 1), .86), (.140, -.12, 0, (0, .1, 1), .70), (.140, -.19, 0, (0, .1, 1), .48), (.140, -d, 0, (0, .1, 1), .34)]
+        for z, y, k, nn, c in rows:
+            for i in range(n + 1): u = abs(x[i]) / (w / 2 + .1); q = c * (1 - .16 * u ** 6); P.append(v3(x[i], y + dip[i] * k, z)); N.append(unit(v3(-sl[i] * k, *nn[1:]))); T.append((q, q * .985, q * .955, .5))
+        for j in range(len(rows) - 1): F += [t for i in range(n) for t in ((j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1), (j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1))]
+        P = np.array(P); p.b.add(p.n, "stone", P, N, F, np.stack([P[:, 0], P[:, 2] - P[:, 1]], 1), T, (.55, 0, 1, .25), )
         for s in (-1, 1): p.box((s * (w / 2 + .095), -d / 2 - .02, .0), (.012, d - .04, .27), faces="lr", mat="stone", rough=.8, grime=.7)
     return b
+@reach(-.43, .43, -.06, .44, "trim")
 def cellar(p):
     """A hole on a level with the shoes, a rusty grate, a net somebody put there against the pigeons."""
     p.quad((-.35, 0, -.17), X, Y, .7, .36, tint=(.045, .042, .04, .5), rough=.95, own=0)
@@ -71,14 +72,17 @@ def cellar(p):
 YELLOW = col("#c39a2c")
 def gas(l):
     """The gas came in the seventies: outside, painted yellow, straight across everything that was there."""
+    @reach(-.03, .03, 0, l, "pipe")
     def b(p):
         T = dict(tint=YELLOW, own=0, rough=.55, grime=.7); p.tube([(0, 0, .05), (0, l, .05)], .0155, 7, **T)
         for y in np.arange(.5, l, 1.6): p.box((0, y, .028), (.05, .022, .05), tint=col("#8b8778"), own=0, rough=.6, faces="udlrf")
     return b
+@reach(-.06, .10, -.05, 2.6, "pipe")
 def gasfoot(p):
     T = dict(tint=YELLOW, own=0, rough=.55, grime=.9); p.tube([(0, -.05, .09), (0, .28, .09), (0, .36, .075), (0, .44, .05), (0, 1.36, .05)], .0155, 7, **T); p.tube([(0, 1.44, .05), (0, 2.6, .05)], .0155, 7, **T); p.tube([(0, -.05, .09), (0, .26, .09)], .026, 7, tint=col("#4a4844"), own=0, rough=.7, grime=1)
     p.box((0, 1.40, .05), (.05, .10, .05), tint=col("#8f7a3c"), own=0, metal=.6, rough=.4, bevel=.01); p.box((.035, 1.41, .085), (.12, .018, .012), tint=col("#a8322a"), own=0, rough=.5, faces="udlrf")
     for y in (.8, 2.1): p.box((0, y, .028), (.05, .022, .05), tint=col("#8b8778"), own=0, rough=.6)
+@reach(-.09, .09, 0, 2.2, "pipe")
 def ironfoot(p):
     """The last two metres of a downpipe are cast iron, because of the carts. Then of the scooters."""
     T = dict(tint=col("#57504a"), own=0, rough=.75, grime=.95); p.tube([(0, .16, .085), (0, 2.2, .085)], .056, 7, **T); p.tube([(0, .20, .085), (0, .10, .10), (0, .045, .17)], .058, 7, **T)
@@ -91,10 +95,12 @@ def cabinet(k):
             w, h = ((.42, .58), (.36, .50), (.52, .42))[k % 3]; c = ("#85837a", "#918c7e", "#7b7c76")[(k + 2 * j) % 3]; y = h / 2 + rng.uniform(-.008, .008); T = dict(tint=col(c), own=0, rough=.55, grime=.95); p.box((x + w / 2, y, .035), (w, h, .09), bevel=.006, **T); p.box((x + w / 2, y, .083), (w - .05, h - .05, .012), bevel=.004, **T); p.box((x + w - .06, y, .093), (.022, .05, .014), tint=col("#2c2b29"), own=0)
             for q in range(4): p.box((x + w * .42, y - h * .30 - q * .022 + .05, .0905), (w * .4, .007, .004), tint=col("#33322f"), own=0, faces="fu")
             x += w + .025
-    return b
+    w, h = ((.42, .58), (.36, .50), (.52, .42))[k % 3]; n = 1 + k % 2; return reach(0, w * n + .025 * (n - 1), 0, h + .02)(b)
+@reach(-.09, .09, .01, .15)
 def jbox(p):
     p.box((0, .08, .03), (.17, .13, .07), tint=col("#8d8f8b"), own=0, rough=.55, bevel=.006, grime=.8)
     for x, y in ((-.05, -1), (.04, -1), (.0, 1)): p.tube([(x, .08, .02), (x, .08 + y * .6, .015)], .010 if y < 0 else .013, 5, tint=col("#a9a9a4"), own=0, rough=.6)
+@reach(-.10, .10, 0, .40)
 def plate(p):
     """The buzzers of eighteen flats, and the names have faded."""
     p.box((0, .2, .010), (.20, .40, .024), tint=col("#a3854c"), rough=.38, metal=.85, own=0, bevel=.004, grime=.7); p.box((0, .355, .024), (.12, .05, .004), tint=col("#2a2825"), own=0, faces="f")
@@ -112,6 +118,7 @@ def soffit(w, h, state):
     base = K.shop(w, h, "half")
     def b(p):
         s = p.b; keep = s.items.get((p.n, "glass"), []); base(p); s.items.pop((p.n, "glass"), None); p.quad((-w / 2, 0, -.62), X, Y, w, h * .6, tint=(.05, .047, .043, .5), rough=.9, own=0); p.quad((-w / 2, .0, -.62), X, Z, w, .4, tint=(.12, .11, .10, .5), rough=.9, own=0, N=Y)
+        for x in (-1, 1): p.quad((x * w / 2, 0, -.62 if x > 0 else -.22), Z * x, Y, .4, h * .62, tint=(.06, .056, .05, .5), rough=.9, own=0)      # and its sides, or from the saddle one looks behind the house
     return b
 def mural(w, h):
     """A shutter somebody painted one night and nobody has dared to repaint: a coffee pot, and its steam.
@@ -165,9 +172,9 @@ def palace(S, b):
         nb = len(bays); us = [(k + .5) * w / nb for k in range(nb)]; sw = 2.35; doors = []
         for k, (u, bay) in enumerate(zip(us, bays)):
             if bay == "D":
-                o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); o.part("portal", K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); o.part("soglia_1.75", threshold(1.75), u, fl - .02, .02, "#c9c2b2"); o.part("buzzer_plate", plate, u + 1.36, fl + 1.28, .075); doors.append(u); continue
+                o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); o.part("portal", K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); o.part("soglia_1.75", threshold(1.75), u, fl - .02, .02, "#a39c8d"); o.hang("buzzer_plate", plate, u + 1.36, fl + 1.28, .075); doors.append(u); continue
             if bay != "w":
-                o.hole(u, fl - .1, sw, 3.0, .34); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.part("soglia_2.35", threshold(sw), u, fl - .075, .0, "#b9b3a6"); steel = rng.choice(["#7d807c", "#6b746e", "#766a5c", "#67727a", "#85817a"])
+                o.hole(u, fl - .1, sw, 3.0, .34); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.part("soglia_2.35", threshold(sw), u, fl - .075, .0, "#9d978a"); steel = rng.choice(["#7d807c", "#6b746e", "#766a5c", "#67727a", "#85817a"])
                 if bay in HERO: S.anchors.setdefault("shops", []).append([bay, *(round(float(q), 3) for q in o.at(u, fl - .1)), round(o.yaw, 4)]); o.part("shop_hollow", hollow(sw, 3.0), u, fl - .1); opened(S, o, u, fl, bay, b, rng); continue
                 o.part("shop_mural", mural(sw, 3.0), u, fl - .1, 0, "#8d8f8b") if bay == "M" else o.part("shop_half2", soffit(sw, 3.0, "half"), u, fl - .1, 0, steel) if bay == "H" else o.part("shop_shut", K.shop(sw, 3.0, "shut"), u, fl - .1, 0, steel)
                 if rng.random() < .75: board(S, o, u, fl + 2.9, rng, b.get("pharmacy") and k == 0)
@@ -181,6 +188,7 @@ def palace(S, b):
             if x0 - x > .08: S.bag.sweep(ch, pmat, [o.at(x, pl), o.at(x0, pl)], [(off, 0), (off - .012, .022), (-.002, .04)], side=N, tint=(*np.clip(ptint * .88, 0, 1), age), dens=6, uv0=o.uvo)
             x = x1
         B = skin.wall(o, pl, y1 - .12, "plaster", base, damp=D, fine=fl + 2.5, courses=(.46, .024) if rustic else None, foot=.12)
+        o.levels = [fl + H0 + (f - 1) * H for f in range(1, n)]
         # above
         for f in range(1, n):
             yf = fl + H0 + (f - 1) * H; hg = 2.15 if f < n - 1 or n < 4 else 1.75; hg = 2.3 if f == 1 else hg; kindw = hood[0] if f == 1 else hood[1] if f == 2 else "flat"; far = f > 1 or not close; lod = "~" if far else ""
@@ -198,6 +206,7 @@ def palace(S, b):
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
         mo = max(3, round(w / .62)); [o.part("modillion", K.modillion, (k + .5) * w / mo, T - .16, 0, stone) for k in range(mo)]
         if quoin:
+            o.trims += [(0, .62, y1, T, "quoin"), (w - .62, w, y1, T, "quoin")]
             for x, sg in ((0, 1), (w, -1)):
                 for q in range(int((T - .7 - y1 - .2) / .46)): l = .62 if q % 2 else .4; o.box(x + sg * l / 2, y1 + .4 + q * .46, .012, l, .42, .05, col=stone, bevel=0, faces="fudlr", dens=4)
         if front: S.bag.quad(ch, "plaster", o.at(w - .10, y0, -.03), U, UP, .22, T - y0, tint=(*np.clip(np.array(tint) * .7, 0, 1), .5), dens=2)      # two houses never quite touch: something has to be there
@@ -236,20 +245,22 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
     if free:
         u = free[0]; g = o.g0 + (o.g1 - o.g0) * u / w; o.part("pipegas_foot", gasfoot, u, g + .1, off * .6); y = g + 2.7
         while y < T - 1.6: o.part("pipegas", gas(3.0), u, y, .0); y += 3.0
-        k = int(rng.integers(6)); o.part(f"meter_k{k}", cabinet(k), u + .12, fl + rng.uniform(.62, .9), .0)
-    for u in free[1:3 if front else 2]: k = int(rng.integers(6)) if front else 2 * int(rng.integers(2)); rng.random() < .5 and o.part(f"meter_k{k}", cabinet(k), u - .3, fl + rng.uniform(.7, 1.15), .0); o.part("meter_box", jbox, u + .1, fl + rng.uniform(2.3, 2.7), 0)
+        k = int(rng.integers(6)); o.hang(f"meter_k{k}", cabinet(k), u + .12, fl + rng.uniform(.62, .9), .0)
+    for u in free[1:3 if front else 2]: k = int(rng.integers(6)) if front else 2 * int(rng.integers(2)); rng.random() < .5 and o.hang(f"meter_k{k}", cabinet(k), u - .3, fl + rng.uniform(.7, 1.15), .0); o.hang("meter_box", jbox, u + .1, fl + rng.uniform(2.3, 2.7), 0)
     for u in mid:
-        if rng.random() < .16: o.part("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
+        if rng.random() < .16: o.hang("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
     # mended, painted over, mended again
     lum = float(np.mean(base)); # in the rain all of it gets twice as dark: painted any darker than this, a missing piece of plaster looks like a hole
-    under = [("cement", np.array((.50, .468, .42)) * rng.uniform(.9, 1.1)), ("brick", np.array((1.0, .94, .88)))]; back = [("cement", np.array((.58, .545, .49)) * rng.uniform(.92, 1.08))]
+    # what comes out under it is the same wall, twenty years dirtier: half way between the paint and the render. Bricks show only where the hole is old and deep
+    half = lambda c, k: np.array(c) * rng.uniform(.95, 1.05) * .5 + np.asarray(k)[:3] * .84 * .5; under = [("cement", half((.52, .485, .435), base)), ("brick", np.array((.86, .82, .78)))]; back = [("cement", half((.50, .47, .42), A.tint))]
     for _ in range(int(rng.integers(1, 4))):      # the town hall paints over names, never with the right colour
         q, h = rng.uniform(.9, 2.6), rng.uniform(.7, 1.3); u = rng.uniform(.6, w - .6); g = B.free(sbox(u - q / 2, max(pl + .05, fl + .9), u + q / 2, fl + 1.0 + h), .26); B.lay(g, "plaster", np.clip(np.array(base) * rng.uniform(.88, 1.12) + rng.normal(0, .015, 3), 0, 1), .0035, age=.3, mask=(0, .1, 0, 0))
-    spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; rng.shuffle(spots)
-    for u in spots[:int(rng.integers(2, 5)) if seen else 1]: B.flake(skin.lost(u, pl + .03, rng.uniform(.6, 1.7), rng.uniform(.35, 1.25), rng, int(rng.integers(5, 13))).buffer(-.01), rng, under if rng.random() < .7 else under[:1])
-    for u in spots[5:8] if seen else ():
-        if rng.random() < .7: B.flake(skin.lost(u, fl + rng.uniform(1.4, 2.4), rng.uniform(.3, .8), rng.uniform(.2, .55), rng, 4), rng, under[:1])
-    for u in spots[-int(rng.integers(2, 4)):] if seen else (): A.flake(skin.lost(u, fl + rng.uniform(-.05, .15), rng.uniform(.5, 1.5), rng.uniform(.25, .6), rng, int(rng.integers(4, 9))).intersection(sbox(0, fl - .1, w, pl - .03)), rng, back if A.o and rng.random() < .5 else [("brick", np.array((1.0, .94, .88)))], lip=.016)
+    # plaster falls where the water is: at the foot, and next to a pipe that leaks
+    wet = [(q[0] + q[1]) / 2 for q in o.pipes] + [0, w]; spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; spots.sort(key=lambda u: min(abs(u - q) for q in wet) + rng.uniform(0, 1.2))
+    for u in spots[:int(rng.integers(2, 4)) if seen else 1]: B.flake(skin.lost(u, pl + .03, rng.uniform(.6, 1.7), rng.uniform(.3, .85), rng, int(rng.integers(5, 13))).buffer(-.01), rng, under if rng.random() < .3 else under[:1])
+    for u in spots[3:6] if seen else ():
+        if min(abs(u - q) for q in wet) < .7: B.flake(skin.lost(u, fl + rng.uniform(1.4, 2.0), rng.uniform(.3, .6), rng.uniform(.3, .7), rng, 4), rng, under[:1])
+    for u in spots[-2:] if seen else (): A.flake(skin.lost(u, fl + rng.uniform(-.05, .1), rng.uniform(.5, 1.5), rng.uniform(.2, .45), rng, int(rng.integers(4, 9))).intersection(sbox(0, fl - .1, w, pl - .03)), rng, back, lip=.013)
     for _ in range(rng.poisson(w * (.34 if front else .5))):
         t = int(rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .05, .05, .09, .07])); q = rng.uniform(.6, 1.7) if t < 12 else rng.uniform(.5, .7); h = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .4, w - q / 2 - .4), fl + (rng.uniform(.75, 1.7) if t < 12 else rng.uniform(1.35, 1.7))
         if clear(u, q / 2, y - h / 2, h): B.tag(t, u, y, q, h, (pl, off))

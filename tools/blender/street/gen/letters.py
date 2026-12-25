@@ -18,13 +18,13 @@ LETTERS = {
 }
 THICK, GAP, SPACE = .115, .24, .62
 
-def measure(text): return sum((LETTERS[c][1] + GAP) if c != " " else SPACE for c in text) - GAP
-def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07, .5), mask=(.42, .75, 0, .35), dens=7):
+def measure(text, gap=GAP): return sum((LETTERS[c][1] + gap) if c != " " else SPACE for c in text) - gap
+def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07, .5), mask=(.42, .75, 0, .35), dens=7, thick=THICK, gap=GAP):
     """Raised letters centred on `at`, `h` metres tall, reading along U and standing out along N."""
-    x = -measure(text) / 2
+    x = -measure(text, gap) / 2
     for c in text:
         if c == " ": x += SPACE; continue
-        strokes, w = LETTERS[c]; g = unary_union([LineString(s).buffer(THICK / 2, cap_style="flat", join_style="mitre", mitre_limit=2.5) for s in strokes]).simplify(.002)
+        strokes, w = LETTERS[c]; g = unary_union([LineString(s).buffer(thick / 2, cap_style="flat", join_style="mitre", mitre_limit=2.5) for s in strokes]).simplify(.002)
         for p in getattr(g, "geoms", [g]):
             q, F = earclip(p); a = q[F[:, 0]], q[F[:, 1]], q[F[:, 2]]; turn = (a[1][:, 0] - a[0][:, 0]) * (a[2][:, 1] - a[0][:, 1]) - (a[1][:, 1] - a[0][:, 1]) * (a[2][:, 0] - a[0][:, 0]); F = np.where((turn < 0)[:, None], F[:, ::-1], F)
             to = lambda v, o: np.asarray(at) + np.outer((v[:, 0] + x) * h, U) + np.outer((v[:, 1] - .5) * h, UP) + np.asarray(N) * o; chart = bag.atlas.chart(w * h + .3, h + .3, dens); L = lambda v: np.asarray(v) * h + .15
@@ -36,4 +36,4 @@ def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07
                     if n is None: continue
                     P = np.concatenate([to(np.array([s, e]), off + deep), to(np.array([e, s]), off)]); out = U * n[0] + UP * n[1]; f = [(0, 1, 2), (0, 2, 3)]; f = f if np.dot(np.cross(P[1] - P[0], P[2] - P[0]), out) > 0 else [t[::-1] for t in f]
                     bag.add(chunk, "prop", P, out, f, [(0, 0), (l * h, 0), (l * h, deep), (0, deep)], tint, mask, L(np.array([s, e, e, s])), chart)
-        x += w + GAP
+        x += w + gap

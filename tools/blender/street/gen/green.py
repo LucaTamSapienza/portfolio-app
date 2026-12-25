@@ -20,6 +20,16 @@ def bush(cell, seed, n=46, r=(.5, .5, .5), size=.42):
             d = unit(rng.normal(size=3) + v3(0, .35, 0)); c = d * np.array(r) * rng.uniform(.55, 1) + UP * r[1]; q = unit(d + rng.normal(0, .45, 3)); right = unit(np.cross(UP, q) + rng.normal(0, .2, 3)); up = unit(np.cross(q, right)); s = size * rng.uniform(.7, 1.25); it.append((c - up * s / 2, right, up, s, s, CELL[cell]))
         cards(p, it, UP * r[1] * .7)
     return b
+def clipped(seed, foot):
+    """Eighty centimetres of hedge, flat where the shears pass. `foot`: the half that stands on the earth, with its bare stems, and leaves that go under the grass."""
+    def b(p):
+        rng = np.random.default_rng(seed); it = []
+        for k in range(18 if foot else 20):
+            f = rng.random(); y = rng.uniform(-.08, 1.0) if k > 5 else rng.uniform(-.15, .08) if foot else rng.uniform(.8, 1.02); d = unit(v3(rng.normal(0, .35), .25 if y < .85 else 1.6, 1 if f < .5 else -1)); c = v3(rng.uniform(-.48, .48), y, d[2] * rng.uniform(.22, .33) if y < .85 else rng.uniform(-.28, .28)); q = unit(d + rng.normal(0, .35, 3)); right = unit(np.cross(UP, q) + rng.normal(0, .15, 3)); up = unit(np.cross(q, right)); s = .47 * rng.uniform(.75, 1.2); it.append((c - up * s / 2, right, up, s, s, CELL["hedge"]))
+        cards(p, it, v3(0, .3, 0))
+        if foot:
+            for x in np.linspace(-.33, .33, 3): x += rng.normal(0, .06); p.tube([v3(x, -.12, rng.normal(0, .06)), v3(x + rng.normal(0, .08), .6, rng.normal(0, .08))], .016, 3, tint=(.13, .10, .075), own=0, rough=.95, grime=.4)
+    return b
 def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
         rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)])
@@ -27,25 +37,27 @@ def tuft(cell, seed, n=5, w=.35, h=.3):
 def hanging(seed, w=1.3):
     """Creeper over a wall: a mat on the coping, and shoots that come down each on its own way, fork, and thin out. One or two still look for the sky."""
     def b(p):
-        rng = np.random.default_rng(seed); it = []; S = lambda t: rng.uniform(.17, .27) * (1 - .52 * t)
+        rng = np.random.default_rng(seed); it = []; S = lambda t: rng.uniform(.10, .165) * (1 - .45 * t)      # a leaf is as long as a finger, not as a hand
         def leaf(c, out, t): q = unit(v3(rng.normal(0, .55), .25, 1) if out else v3(rng.normal(0, .6), 1, rng.normal(.2, .5))); r = unit(np.cross(UP, q)) if out else unit(np.cross(q, v3(np.sin(k := rng.uniform(0, 6)), 0, np.cos(k)))); u = np.cross(q, r); z = S(t); it.append((c - u * z / 2, r, u, z, z, CELL["ivy"]))
         def shoot(x, y, l, lean, fork):
-            P = [v3(x, y, .155)]; n = max(3, int(l / .13))
-            for i in range(n): lean += rng.normal(0, .22); P.append(P[-1] + v3(np.sin(lean), -np.cos(lean), 0) * l / n + v3(0, 0, rng.normal(0, .008))); (rng.random() < .93 - .25 * i / n) and leaf(P[-1] + v3(rng.normal(0, .035), .03, rng.uniform(.015, .05)), True, i / n)
-            p.tube(P[::2] + ([P[-1]] if n % 2 else []), .006, 3, tint=(.20, .15, .10), own=0, rough=.95, grime=.3)
+            P = [v3(x, y, .155)]; n = max(3, int(l / .10))
+            for i in range(n): lean += rng.normal(0, .22); P.append(P[-1] + v3(np.sin(lean), -np.cos(lean), 0) * l / n + v3(0, 0, rng.normal(0, .008))); [leaf(P[-1] + v3(rng.normal(0, .05), rng.uniform(-.02, .05), rng.uniform(.015, .06)), True, i / n) for _ in range(3 if i < n * .35 else 2 if i < n * .75 else 1)]
+            p.tube(P[:-1:4] + [P[-1]], .005, 3, tint=(.20, .15, .10), own=0, rough=.95, grime=.3)
             if fork and l > .5: k = int(n * rng.uniform(.3, .6)); shoot(P[k][0], P[k][1], l * rng.uniform(.35, .6), lean + rng.choice([-1, 1]) * rng.uniform(.5, .95), False)
-        for _ in range(13): x = rng.normal(0, w * .3); leaf(v3(x, .05 + abs(rng.normal(0, .04)), rng.uniform(-.17, .17)), False, abs(x) / w)
+        for _ in range(26): x = rng.normal(0, w * .3); leaf(v3(x, .03 + abs(rng.normal(0, .05)), rng.uniform(-.17, .19)), False, abs(x) / w * .6)
         for i in range(int(rng.integers(2, 4))): shoot(rng.uniform(-w * .42, w * .42), .03, rng.uniform(.22, .6) if i else rng.uniform(.75, 1.35), rng.normal(0, .55), i == 0)
-        for _ in range(int(rng.integers(0, 3))): c = v3(rng.uniform(-w * .4, w * .4), .08, rng.uniform(-.1, .1)); d = unit(v3(rng.normal(0, .6), 1, rng.normal(0, .3))); [leaf(c + d * h, True, .3 + h) for h in np.arange(.06, rng.uniform(.2, .48), .10)]
+        for _ in range(int(rng.integers(0, 3))): c = v3(rng.uniform(-w * .4, w * .4), .08, rng.uniform(-.1, .1)); d = unit(v3(rng.normal(0, .6), 1, rng.normal(0, .3))); [leaf(c + d * h, True, .3 + h) for h in np.arange(.05, rng.uniform(.12, .26), .05)]
         cards(p, it, v3(0, -.4, -.9))
     return b
 class Green:
     def __init__(s, S): s.S, s.rng = S, np.random.default_rng(77)
     def tuft(s, pos, size, rng): k = int(rng.integers(3)); s.S.parts.place(f"potgreen{k}", bush("shrub" if k else "flower", 40 + k, 12, (.2, .22, .2), .3), pos, rng.uniform(0, 6), size / .35 * rng.uniform(.8, 1.2), "#ffffff", rng.random())
     def hedge(s, O, U, l, top, h, g, rng):
-        n = max(1, round(l / .8)); yaw = float(np.arctan2(-U[2], U[0]))
+        n = max(1, round(l / .8)); yaw = float(np.arctan2(-U[2], U[0])); tall = (h + top - g) / 2 * .93; bare = top - g < .1      # on open ground one sees where it stands
         for i in range(n):
-            for lay in range(2): k = int(rng.integers(3)); H = h / 2; s.S.parts.place(f"hedge{k}", bush("hedge", 10 + k, 27, (.55, .5, .36), .5), O + U * ((i + .5) * l / n + rng.normal(0, .06)) + UP * (g + lay * (h + top - g - .6) / 2 * rng.uniform(.85, 1.05)), yaw + rng.integers(2) * np.pi, (1.05, (h + top - g) / 2.4, 1), "#ffffff", rng.random())
+            at = O + U * ((i + .5) * l / n + rng.normal(0, .04)); y = float(s.S.plan.y(*at[[0, 2]])); wide = l / n / .8 * 1.06
+            for lay in range(2): k = int(rng.integers(3)); s.S.parts.place(f"hedge{'foot' if not lay else ''}{k}", clipped(10 + k + 3 * lay, not lay), at + UP * (y + lay * tall * rng.uniform(.94, 1.03)), yaw + rng.integers(2) * np.pi, (wide, tall, 1), "#ffffff", rng.random())
+            if bare and i % 2: s.S.lay(4, *(at + unit(np.cross(U, UP)) * rng.uniform(-.35, .35))[[0, 2]], rng.uniform(0, 6), 1.1, .9)      # what it dropped last autumn
     def over(s, O, U, N, l, top, rng, many=.8):
         yaw = float(np.arctan2(N[0], N[2]))
         for x in np.arange(rng.uniform(.2, 1.1), l, 1.25): v = int(rng.integers(5)); (rng.random() < many * .85) and s.S.parts.place(f"creeper{v}", hanging(20 + v), O + U * (x + rng.normal(0, .2)) + UP * (top + .05), yaw, (rng.choice([-1, 1]) * rng.uniform(.8, 1.3), rng.uniform(.7, 1.25), 1), "#ffffff", rng.random())

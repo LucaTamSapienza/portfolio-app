@@ -48,18 +48,34 @@ def build(S):
         for i in np.arange(np.floor(x0), x1, 1.6):
             for j in (-.6, .5, 1.5, 3, 4.5, 6, 7): 
                 for q in polys(face.intersection(sbox(i, j, i + 1.6, {-.6: .5, .5: 1.5, 1.5: 3, 3: 4.5, 4.5: 6, 6: 7, 7: 9}[j]))): v, t = earclip(q); V.append(v); F.append(t + n); n += len(v)
-        L = np.vstack(V); F = np.vstack(F); P = O + L[:, :1] * U + L[:, 1:] * UP; g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) @ N; F = np.where((g < 0)[:, None], F[:, ::-1], F); t = prof(L[:, 0]); M = np.stack([np.clip(1 - (t - L[:, 1]) / 2.2, 0, 1) * .9, np.clip(1 - L[:, 1] / .9, 0, 1), np.clip(1 - (t - L[:, 1]) / .5, 0, 1), 0 * t], 1)
+        L = np.vstack(V); F = np.vstack(F); P = O + L[:, :1] * U + L[:, 1:] * UP; g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) @ N; F = np.where((g < 0)[:, None], F[:, ::-1], F); t = prof(L[:, 0]); M = np.stack([np.clip(1 - (t - L[:, 1]) / 2.2, 0, 1) * .9, np.clip(1.15 - L[:, 1] / 1.2, 0, 1), np.clip(1 - (t - L[:, 1]) / .5, 0, 1), 0 * t], 1)
         S.bag.add(ch, mat, P, N, F, L + 7, (*tint, .75), M, L - [x0, y0], S.bag.atlas.chart(x1 - x0, y1 - y0, 8))
-        # the ring of the arch, block by block, and the short piece of vault between the wall and the bore
-        A = np.array(arch(y0=0)); seg = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))]); k = 31; col = np.array(hexrgb(stone))
+        # the ring of the arch: wedges cut to close on each other, a finger of mortar between them, and the short piece of vault between the wall and the bore
+        A = np.array(arch(y0=0, n=60)); seg = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))]); k = 33; col = np.array(hexrgb(stone)); Z0, Z1 = -.34, .10
+        on = lambda m: np.array([np.interp(m, seg, A[:, 0]), np.interp(m, seg, A[:, 1])])
+        def ray(m):      # where the ring is at `m` metres, and which way a joint points there
+            d = on(min(m + .15, seg[-1])) - on(max(m - .15, 0)); r = np.array([d[1], -d[0]]) / np.linalg.norm(d); return on(m), r if r @ (on(m) - [0, 1.0]) > 0 else -r
+        def put(mat, V, z, n_, F, tint, mask, dens=9, q=None):
+            V = np.asarray(V, float); P = O + V[:, :1] * U + V[:, 1:2] * UP + np.broadcast_to(np.asarray(z, float), len(V))[:, None] * N; F = np.array(F); g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); n_ = np.broadcast_to(n_, P.shape); F = np.where(((g * n_[F[:, 0]]).sum(1) < 0)[:, None], F[:, ::-1], F); q = V[:, :2] if q is None else np.asarray(q, float); q = q - q.min(0); S.bag.add(ch, mat, P, n_, F, q + rng.uniform(0, 9, 2), tint, mask, q, S.bag.atlas.chart(*(q.max(0) + .01), dens))
+        def deep(a, b, z0, z1, n_, T, M): l = np.linalg.norm(b - a); put("sill", [a, b, b, a], [z0, z0, z1, z1], unit(n_), [(0, 1, 2), (0, 2, 3)], T, M, 9, [(0, z0), (l, z0), (l, z1), (0, z1)])      # a side that runs into the wall: unrolled, not looked at from the front
+        flat = lambda v: U * v[0] + UP * v[1]; joints = [ray(seg[-1] * i / k) for i in range(k + 1)]
+        R = [(p - r * .02, p + r * .6) for p, r in joints]; V = [q for e in R for q in e]; put("cement", V, Z1 - .022, N, [t for i in range(k) for t in ((2 * i, 2 * i + 1, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 2))], (.30, .275, .24, .9), (.3, .3, 0, 0), 5)      # the mortar
         for i in range(k):
-            m = (i + .5) * seg[-1] / k; p = np.array([np.interp(m, seg, A[:, 0]), np.interp(m, seg, A[:, 1])]); q = np.array([np.interp(m + .2, seg, A[:, 0]), np.interp(m + .2, seg, A[:, 1])]) - np.array([np.interp(m - .2, seg, A[:, 0]), np.interp(m - .2, seg, A[:, 1])]); q /= np.linalg.norm(q); out = np.array([q[1], -q[0]]); out = out if out @ (p - [0, 1.5]) > 0 else -out; key = i == k // 2; hh = .85 if key else .62 if i % 2 else .56; T, R = U * q[0] + UP * q[1], U * out[0] + UP * out[1]
-            W = np.cross(T, R); T = T if W @ N > 0 else -T; S.bag.box(ch, "sill", O + U * p[0] + UP * p[1] + R * (hh / 2 - .03) - N * .12, T, R, N, (seg[-1] / k - .012, hh, .44 + (.1 if key else 0) + rng.uniform(0, .02)), bevel=.018, tint=(*(col * rng.uniform(.84, 1.06)), .85), mask=(.25, max(0, .8 - p[1]), 0, rng.random() * .2), dens=9, faces="fudlr", uv0=rng.uniform(0, 9, 2))
+            (p0, r0), (p1, r1) = joints[i], joints[i + 1]; key = i == k // 2; jamb = min(p0[1], p1[1]) < JAMB - .1; hh = .84 if key else (.74 if i % 2 else .52) if jamb else .60; c = col * rng.uniform(.88, 1.04); wear = 1 if not jamb else .72 + .28 * min(1, p0[1] / 1.4); side = unit(np.append(p1 - p0, 0))[:2] * .005; z1 = Z1 + (.07 if key else rng.uniform(0, .010))
+            Q = np.array([p0 - r0 * .03 + side, p1 - r1 * .03 - side, p1 + r1 * hh - side, p0 + r0 * hh + side]); M = (.25, max(0, 1 - p0[1] / 1.1), 0, rng.random() * .2); T = (*(c * wear), .85); mid = Q.mean(0); e = .022; I = Q + (mid - Q) * (e / np.maximum(np.linalg.norm(mid - Q, axis=1), .01) * 1.35)[:, None]; H_ = Q + (I - Q) * .3
+            put("sill", np.vstack([I, H_]), [z1] * 4 + [z1 - .3 * e] * 4, np.array([N] * 4 + [unit(N + flat(h - m_) * .9 / .4) for h, m_ in zip(H_, [mid] * 4)]), [(0, 1, 2), (0, 2, 3)] + [t for a_ in range(4) for b_ in [(a_ + 1) % 4] for t in ((a_, a_ + 4, b_ + 4), (a_, b_ + 4, b_))], T, M)
+            for a_, b_, n_ in ((Q[0], Q[1], -flat(r0 + r1)), (Q[3], Q[2], flat(r0 + r1))): deep(a_, b_, z1 - .3 * e, Z0, n_, T, M)
+            if jamb or key:      # longer than its neighbours: its two beds show
+                for a_, b_, n_ in ((Q[0], Q[3], -flat(p1 - p0)), (Q[1], Q[2], flat(p1 - p0))): deep(a_, b_, z1 - .3 * e, 0, n_, T, M)
+        # the wall has an end, and an end has a thickness
+        for sg in (-1, 1): x = sg * reach[sg]; h = float(prof(x)); S.bag.box(ch, mat, O + U * (x - sg * .02) + UP * ((h - .6) / 2) - N * .22, U, UP, N, (.45, h + .6, .5), bevel=.015, tint=(*(np.array(tint) * .96), .8), mask=(.4, .3, .2, 0), dens=7, faces="flrb", uv0=(x + 7, 7))
         A2 = np.array(arch()); Pn, Nn, Fq, Lq = [], [], [], []; run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A2, axis=0), axis=1))])
         for i, (x, y) in enumerate(A2):
             nn = unit(-U * x - UP * max(0, y - JAMB)); [(Pn.append(O + U * x + UP * y - N * d), Nn.append(nn), Lq.append((run[i], d))) for d in (0, FRONT + .08)]
             if i: b = 2 * i; Fq += [(b - 2, b, b + 1), (b - 2, b + 1, b - 1)]
         Pn, Fq = np.array(Pn), np.array(Fq); g = np.cross(Pn[Fq[:, 1]] - Pn[Fq[:, 0]], Pn[Fq[:, 2]] - Pn[Fq[:, 0]]); Fq = np.where(((g * np.array(Nn)[Fq[:, 0]]).sum(1) < 0)[:, None], Fq[:, ::-1], Fq); S.bag.add(ch, "cement", Pn, Nn, Fq, Lq, (.55, .52, .47, .9), (.3, .2, 0, 0), Lq, S.bag.atlas.chart(run[-1], FRONT + .08, 8))
+        # masonry round the bore, behind its tiles: nobody sees it, but a low sun would find the finger between the two and draw a wedge of light on the pavement
+        ins, out = np.array(arch(HALF + .03, JAMB, RISE + .03, 14)), np.array(arch(HALF + 1.6, JAMB, RISE + 1.6, 14)); m = len(ins); ring = np.vstack([ins, out]); put("cement", ring, -FRONT - .35, N, [t for i in range(m - 1) for t in ((i, i + 1, m + i + 1), (i, m + i + 1, m + i))], (.5, .48, .44, .9), (0, 0, 0, 0), 1)
         # coping that follows the wall down, a moulding over the arch, pilasters
         for a, b in zip(xs, xs[1:]): p, q = O + U * a + UP * prof(a), O + U * b + UP * prof(b); d = unit(q - p); S.bag.box(ch, "sill", (p + q) / 2 + UP * .06, d, unit(np.cross(N, d)), N, (np.linalg.norm(q - p) - .006, .17, .8), bevel=.02, tint=(*(col * rng.uniform(.84, 1.02)), .9), mask=(.2, 0, .1, rng.random() * .3), dens=7, faces="fudlr", uv0=rng.uniform(0, 9, 2))
         S.bag.sweep(ch, "sill", [O + U * -7.0 + UP * 6.75, O + U * 7.0 + UP * 6.75], [(0, 0), (.06, .02), (.08, .14), (.2, .2), (.21, .3), (0, .34)], side=N, tint=(*col, .85), mask=(.4, 0, .4, 0), dens=7, caps=True)

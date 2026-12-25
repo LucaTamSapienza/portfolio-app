@@ -55,14 +55,17 @@ def city(S, A, base):
             a = turn + rng.choice([0, np.pi / 2]); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); c = v3(cx, 0, cz); foot = Polygon([(c + U * i * w / 2 + W * j * d / 2)[[0, 2]] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
             if keep.intersects(foot) or (S.only is not None and S.only.distance(foot) > 200): continue
             h = rng.integers(A["floors"][0], A["floors"][1] + 1) * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
-            S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), rng.random()), mask=(0, ((uv[1] + h) % 32) / 32, 0, 0), faces="lrfb", lm=False, uv0=uv); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
+            seed = rng.random(); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
             near_ = rng.random() < .75; bal = rng.uniform(.7, .98) * np.array([1, .98, .95])
             for sg, ax, l, dd in ((1, W, w, d), (-1, W, w, d), (1, U, d, w), (-1, U, d, w)):       # columns of balconies and the storey lines
                 V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2
                 S.bag.box("farb", "far", fr + UP * (y + h + .15) + ax * sg * .15, V_, UP, np.cross(V_, UP), (l + .5, .5, .5) , tint=(*np.clip(col * .92, 0, 1), 0), mask=(1, 0, 0, 0), faces="fd", lm=False)
-                for u in np.arange(-l / 2 + 1.5 + 3 * rng.integers(0, 2), l / 2 - 1.4, rng.choice([3.0, 6.0, 6.0, 9.0])):
-                    if near_ and l > 9 and out < A.get("balconies", 55):
-                        for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .95) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
+                first, every = int(rng.integers(0, 2)), int(rng.choice([3.0, 6.0, 6.0, 9.0]) / 3); there = bool(near_ and l > 9 and out < A.get("balconies", 55)); k = round(l / 3); flip = (ax is W) == (sg < 0)
+                # the shader draws the windows, the slabs are real: this tells it in which columns to draw doors, counted as its own columns are
+                at0 = int(uv[0] / 3) + (k - 1 - first - every * ((k - 1 - first) // every) if flip else first); S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), seed), mask=(0, ((uv[1] + h) % 32) / 32, (at0 % every) / 8 if there else 0, every / 8 if there else 0), faces={(1, 1): "f", (1, 0): "b", (0, 1): "r", (0, 0): "l"}[(int(ax is W), int(sg > 0))], lm=False, uv0=uv)
+                for u in np.arange(-l / 2 + 1.5 + 3 * first, l / 2 - 1.4, 3.0 * every):
+                    if there:
+                        for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .62) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
             for _ in range(1 if A.get("balconies", 55) < 9 else 2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 else None
             if rng.random() < .85: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             if A.get("open") and out < 170:      # at its feet: garages, a wall, trees nobody planted

@@ -4,18 +4,19 @@ import numpy as np
 from shapely.geometry import Point, Polygon
 from .mesh import UP, v3, unit, hexrgb
 from . import blind, parts as K
+from .audit import Front
 from .borgata import SHUTTER, IRON, shade
 
 COLORS = {"ochre": "#c58d4e", "salmon": "#cb8f72", "cream": "#d3bf97", "red": "#a9573f", "grey": "#b3aa9b", "yellow": "#d3ab66", "travertine": "#c9bfa9", "brick": "#a2664c", "white": "#d3ccbd", "pink": "#cb967a"}
 STONES = ["#aea48f", "#a69a82", "#b3a88f", "#9f9581"]
 
-class Wall:
+class Wall(Front):
     """One side of a building. `at(u, y, o)`: metres to the right, height, metres out of the wall."""
     def __init__(s, S, ch, a, U, w, N, tint, age, uvo, dens):
-        s.S, s.ch, s.U, s.w, s.N, s.tint, s.age, s.uvo, s.dens = S, ch, U, w, N, tint, age, uvo, dens; s.O = v3(a[0], 0, a[1]); s.yaw = float(np.arctan2(N[0], N[2])); s.holes = []; s.g0, s.g1 = float(S.plan.y(*a)), float(S.plan.y(*(a + U[[0, 2]] * w)))
+        s.S, s.ch, s.U, s.w, s.N, s.tint, s.age, s.uvo, s.dens = S, ch, U, w, N, tint, age, uvo, dens; s.O = v3(a[0], 0, a[1]); s.yaw = float(np.arctan2(N[0], N[2])); s.holes = []; s.g0, s.g1 = float(S.plan.y(*a)), float(S.plan.y(*(a + U[[0, 2]] * w))); s.open(S, f"wall at {a[0]:.1f}, {a[1]:.1f}", w, max(s.g0, s.g1))
     def at(s, u, y, o=0.0): return s.O + s.U * u + UP * y + s.N * o
     def hole(s, u, y, wd, hg, d=.22): s.holes.append((u - wd / 2, u + wd / 2, y, y + hg, d))
-    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None): s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed)
+    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed)
     def box(s, u, y, o, w, h, d, mat="sill", col="#c4bba8", age=.6, bevel=.012, mask=(.2, 0, .2, 0), dens=6, faces="ulrfd"): s.S.bag.box(s.ch, mat, s.at(u, y, o), s.U, UP, s.N, (w, h, d), bevel=bevel, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, faces=faces, uv0=s.uvo)
     def band(s, y, prof, u0=0.0, u1=None, col="#c4bba8", mat="sill", age=.6, mask=(0, 0, 0, 0), dens=6): u1 = s.w if u1 is None else u1; s.S.bag.sweep(s.ch, mat, [s.at(u0, y), s.at(u1, y)], prof, side=s.N, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, caps=True, uv0=s.uvo)
     def skin(s, y0, y1, mat="plaster", tint=None, courses=None, u0=0.0, u1=None, foot=True, cap=True, dens=None, reveal=None):
@@ -95,9 +96,10 @@ def umbertino(S, b):
         if front and b.get("shop"):
             free = [k for k in range(nb) if k != di or not b.get("door")]; rng.shuffle(free); shops = set(free[:int(b["shop"])])
         if front and not b.get("shop") and rng.random() < .5: shops = {k for k in rng.permutation(nb)[:1] if k != di}
+        o.levels = [fl + H0 + (f - 1) * H for f in range(1, n)]
         # ground floor
         for k, u in enumerate(us):
-            if front and k == di and k not in shops: o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); fine = S.plan.name == "colosseo"; o.part("portal", K.ashlar(1.75, 3.35) if fine else K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); fine and o.part("knobs", K.knobs, u, fl - .1, 0, "#ffffff"); fine or o.box(u, fl - .27, .02, 2.1, .52, .72, col="#a39a87", mask=(.1, .5, 0, 0), faces="ulrf"); o.part("buzzer", K.buzzer, u + 1.32, fl + 1.35, .06); continue
+            if front and k == di and k not in shops: o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); fine = S.plan.name == "colosseo"; o.part("portal", K.ashlar(1.75, 3.35) if fine else K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); fine and o.part("knobs", K.knobs, u, fl - .1, 0, "#ffffff"); fine or o.box(u, fl - .27, .02, 2.1, .52, .72, col="#a39a87", mask=(.1, .5, 0, 0), faces="ulrf"); o.hang("buzzer", K.buzzer, u + 1.32, fl + 1.35, .06); continue
             if k in shops:
                 sw = 2.35; st = "shut" if rng.random() < .55 else "half" if rng.random() < .3 else "open"; o.hole(u, fl - .1, sw, 3.0, .34); o.part(f"shop_{st}", K.shop(sw, 3.0, st), u, fl - .1, 0, rng.choice(["#8a8d8a", "#6d7a72", "#7a6a58", "#5f6d78", "#8f8a80"])); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.box(u, fl - .33, -.10, sw + .06, .5, .42, col="#9c9482", mask=(.1, .5, 0, 0), faces="ulrf"); S.shop(o, u, fl - .1, sw, 3.0, st, rng, bool(b.get("pharmacy")) and k == min(shops)); continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g", K.window(1.0, 1.65, "bars"), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
@@ -121,6 +123,7 @@ def umbertino(S, b):
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
         mo = max(3, round(w / .62)); [o.part("modillion", K.modillion, (k + .5) * w / mo, T - .16, 0, stone) for k in range(mo)]
         if quoin:
+            o.trims += [(0, .62, y1, T, "quoin"), (w - .62, w, y1, T, "quoin")]
             for x, sg in ((0, 1), (w, -1)):
                 for q in range(int((T - .7 - y1 - .2) / .46)): l = .62 if q % 2 else .4; o.box(x + sg * l / 2, y1 + .4 + q * .46, .012, l, .42, .05, col=stone, bevel=0, faces="fudlr", dens=4)
         # added in a hundred and thirty years
@@ -132,7 +135,7 @@ def umbertino(S, b):
         if rng.random() < .8: y = y1 + .55 + rng.uniform(-.1, .1); S.bag.tube(ch, "prop", [o.at(u, y + .02 * np.sin(u * 2.1), .025) for u in np.linspace(.1, w - .1, 9)], .012, 4, tint=(.10, .10, .10), mask=(.7, 0, 0, 0)); S.bag.tube(ch, "prop", [o.at(u, y - .06 + .015 * np.sin(u * 1.3 + 1), .02) for u in np.linspace(.1, w - .1, 9)], .007, 4, tint=(.75, .72, .66), mask=(.7, 0, 0, 0))
         if rng.random() < .6: u = rng.choice(us) + w / nb / 2; u < w - .5 and S.bag.tube(ch, "prop", [o.at(u, fl + 1.2, .04), o.at(u, T - 1.4, .04)], .014, 5, tint=hexrgb("#b9a23e"), mask=(.5, 0, 0, .5))
         for u in us[:-1]:
-            if rng.random() < .13: o.part("aircon", K.aircon, u + w / nb / 2, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
+            if rng.random() < .13: o.hang("aircon", K.aircon, u + w / nb / 2, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
         S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2.6], rng, 1.0 if front else 1.4)
         if S.night:
             for u in np.arange(min(w / 2, 5.0), w - 2, 15.0):
@@ -140,7 +143,7 @@ def umbertino(S, b):
     top(S, ch, poly, T + .3, rng)
 
 def balcony(o, u, y, w, rng, iron, stone, d=.95):
-    o.box(u, y - .02, d / 2, w, .13, d, col=stone, mask=(.6, 0, 1, 0), dens=8)
+    o.slabs.append((u - w / 2, u + w / 2, y + .045)); o.box(u, y - .02, d / 2, w, .13, d, col=stone, mask=(.6, 0, 1, 0), dens=8)
     for q in (-1, 1): o.part("bracket", K.bracket, u + q * (w / 2 - .35), y - .09, 0, stone)
     r = round(w, 1); o.part(f"rail_{r}", K.rail(r, 1.0, .12), u - w / 2, y + .04, d - .05, iron); r = round(d - .05, 1)
     for q in (-1, 1): S = o.S; S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u + q * (w / 2 - .02), y + .04, d - .05), o.yaw + np.pi / 2, ((d - .05) / r, 1, 1), iron, rng.random())
@@ -162,8 +165,8 @@ def rationalist(S, b):
                 if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "glass"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "flat"), u, fl, 0, "#cfc6b2"); continue
                 hg = 2.75 if f else 2.2
                 if deep:      # walls half a metre thick: the glass is far back, the sill is a slab, the blinds stop where somebody left them
-                    o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); o.part(f"wr_d{hg}_{v}", K.window(ww, hg, f"grid:{v}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.part("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
-                o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.part("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
+                    o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); o.part(f"wr_d{hg}_{v}", K.window(ww, hg, f"grid:{v}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
+                o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
         if bays:        # tall portico: the wall goes back, square pillars stay in front
             x0, x1 = us[bays[0]] - w / nb / 2, us[bays[-1]] + w / nb / 2; o.holes.append((x0, x1, y0 - 1, fl + P, 0.01)); d = 4.6; r = Wall(S, ch, a + U[[0, 2]] * x0 - N[[0, 2]] * d, U, x1 - x0, N, trav, age, o.uvo, 5); m = (x1 - x0) / 5
             for k in range(5): r.hole((k + .5) * m, fl, 1.9, 3.4, .3); r.part("door_por", K.door(1.9, 3.4, "glass"), (k + .5) * m, fl, 0, "#5b4a34"); r.hole((k + .5) * m, fl + 4.3, 1.9, P - 5.4, .3); r.part("glass_por", K.window(1.9, P - 5.4, "grid"), (k + .5) * m, fl + 4.3, 0, "#6f6a5c")

@@ -19,6 +19,7 @@ def wall(S, w, seed):
             t = np.linalg.norm(q); N3 = v3(q[0] / t, 0, q[1] / t) if not w.get("id") else v3(0, 0, 1.0); U3 = np.cross(UP, N3); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40)
             bag.box(ch, "sill", O + UP * ((H + .1) / 2 - .15), U3, UP, N3, (.66, H + .4, .66), bevel=.012, tint=(*tint, .95), mask=(.7, .5, .3, 0), dens=8, faces="lrfb", uv0=(rng.uniform(0, 9), 0))
             bag.box(ch, "sill", O + UP * (H + .22), U3, UP, N3, (.78, .16, .78), bevel=.012, tint=(*hexrgb(cope), .95), mask=(.4, .2, .55, 0), dens=8, faces="ulrfb", uv0=(rng.uniform(0, 9), 0))
+    if bends and w["style"] == "tuff" and H > 3.5: corner(S, pts, H, cope, rng)
     for a, b in zip(pts, pts[1:]):
         L = np.linalg.norm(b - a); since += L
         if L < .05 or not S.near((a + b) / 2, L / 2 + 6): continue
@@ -48,6 +49,8 @@ def wall(S, w, seed):
             if S.plan.name == "colosseo" and mat == "slab": bag.box(ch, "sill", mid + UP * (H + hc / 2 - .018), along, unit(np.cross(N3, along)), N3, (step + .12, hc, th + 2 * ov - .012), tint=(.40, .37, .32, .9), mask=(0, .4, 0, 0), dens=2, faces="ufb")      # mortar in the joints, a few millimetres down
             w0, w1 = abs(K0) * (th / 2 + ov) * (M0 and i == 0), abs(K1) * (th / 2 + ov) * (M1 and i == k - 1)      # and the coping reaches the corner on the long side
             for j in range(stones): t = (j + .5) / stones - .5; g0_, g1_ = w0 * (j == 0), w1 * (j == stones - 1); bag.box(ch, "sill" if mat != "slab" or bends else "slab", mid + along * (t * step + (g1_ - g0_) / 2) + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones + g0_ + g1_ - (.0005 if bends else .006), hc, th + 2 * ov), bevel=.007 if bends else .02, tint=(*(np.array(hexrgb(cope)) * (rng.uniform(.9, 1.1) if bends else rng.uniform(.86, 1.04))), .85 if bends else .8), mask=(.4, .2, float(rng.uniform(.25, .7)), rng.random()) if bends else (.2, 0, .2, rng.random()), dens=7, faces="ufb" if bends else "uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+            if bends and H > 2:      # higher than the eye one sees the coping from below
+                for q in (th / 2 - .01, -th / 2 - ov): bag.panel(ch, "sill", mid - along * (step / 2 + .03) + N3 * q + UP * (H - .008), along, N3, [0, step + .06], [0, ov + .01], tint=(*(np.array(hexrgb(cope)) * .9), .85), mask=lambda x, y: (.4, .2, .5, .3), dens=7)
             over = .09 if bends else 0; sl = UP * slope      # where the wall bends the pieces of the plinth run into each other: no crack
             if mural: scalo.foot(S, O + N3 * th / 2, U3, N3, step, g0, g1, uv0, i)
             elif H > 2: bag.sweep(ch, "sill", [O + UP * g0 + N3 * th / 2 - (U3 + sl) * over, O + U3 * step + UP * g1 + N3 * th / 2 + (U3 + sl) * over], [(.08, -.4), (.08, .55), (.03, .62), (0, .63)], side=N3, tint=(*hexrgb("#9c9484"), .9), mask=[(0, 1, 0, 0), (0, .3, 0, 0), (.3, 0, 0, 0), (0, 0, 0, 0)], dens=7, uv0=uv0)
@@ -61,9 +64,22 @@ def wall(S, w, seed):
             if H > 3 and rng.random() < .35: S.over(O, U3, N3, step * .6, g0 + H + .1, rng)
             if H > 3 and not mural and rng.random() < .5: S.parts.place("aircon", K.aircon, O, 0, 0) if False else None
 
+def corner(S, pts, H, cope, rng):
+    """Where a high wall meets a low one: a pier with long and short stones in turn, and the coping of the high one goes round it. The low one dies against it."""
+    others = [np.array(q, float) for v in S.plan.d["walls"] for q in (v["pts"][0], v["pts"][-1]) if v["h"] != H]
+    for q, before in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+        if not S.near(q, 2) or not any(np.allclose(q, o) for o in others): continue
+        d = (q - before) / np.linalg.norm(q - before); W, U = v3(d[0], 0, d[1]), None; U = np.cross(UP, W); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40); y, i = -.3, 0; col = np.array(hexrgb("#8f8470"))
+        S.bag.box(ch, "sill", O + W * .01 + UP * (H / 2 - .15), U, UP, W, (.565, H + .3, .60), tint=(.24, .215, .18, .9), mask=(.4, .5, 0, 0), dens=4, faces="lrf")      # mortar behind the joints, or the sky shows through them
+        while y < H - .02:
+            h = min(rng.uniform(.38, .46), H - y); h = H - y if H - y - h < .2 else h; long = i % 2; t = (*(col * rng.uniform(.82, 1.08)), .9); m = (.3 * (y > H - 1), max(0, 1 - y / .9), .2, rng.random())
+            deep = 1.04 if long else .62; S.bag.box(ch, "sill", O + W * (.32 - deep / 2) + UP * (y + h / 2), U, UP, W, (.58 + rng.uniform(0, .014), h - .008, deep), bevel=.012, tint=t, mask=m, dens=7, faces="lrf", uv0=tuple(rng.uniform(0, 9, 2)))      # flush with the wall, a finger proud of it
+            y += h; i += 1
+        S.bag.box(ch, "sill", O + W * .02 + UP * (H + .07), U, UP, W, (.70, .175, .76), bevel=.01, tint=(*(np.array(hexrgb(cope)) * .95), .85), mask=(.4, .2, .5, .3), dens=7, faces="ulrfbd", uv0=tuple(rng.uniform(0, 9, 2)))
+
 def hoarding(S, w, seed):
     """Corrugated steel round a site that opened years ago, with posters."""
-    rng = np.random.default_rng(700 + seed); pts = np.array(w["pts"], float); H = w["h"]; paint = rng.choice(["#5d6f7c", "#7f8a86", "#8a7f6a"])
+    rng = np.random.default_rng(700 + seed); pts = np.array(w["pts"], float); H = w["h"]; stuck = set(); paint = rng.choice(["#5d6f7c", "#7f8a86", "#8a7f6a"])
     for a, b in zip(pts, pts[1:]):
         L = np.linalg.norm(b - a); U = (b - a) / L; m = (a + b) / 2; r = min(S.plan.roads.values(), key=lambda r: abs(r.project(m[None])[1][0])); c = r.at(r.project(m[None])[0][0])[0]; N = np.array([-U[1], U[0]]); N = -N if N @ (c - m) < 0 else N
         if np.cross(v3(U[0], 0, U[1]), UP) @ v3(N[0], 0, N[1]) < 0: a, b, U = b, a, -U
@@ -71,7 +87,8 @@ def hoarding(S, w, seed):
         for i in range(n):
             q = a + U * (i + .5) * L / n; g = float(S.plan.y(*q)); S.parts.place("sheet", K.sheet, v3(q[0], g + .06 + rng.uniform(-.03, .03), q[1]), yaw + rng.normal(0, .012), (L / n, H + rng.uniform(-.04, .04), 1), tuple(np.clip(np.array(hexrgb(paint)) * rng.uniform(.8, 1.12), 0, 1)), rng.random())
             if i % 3 == 0: S.parts.place(f"netpost{H:.1f}", K.netpost(H), v3(q[0], g, q[1]) - N3 * .06, yaw, 1, "#5a5750", rng.random())
-            if rng.random() < .3: S.decal(int(rng.choice([12, 13, 12, 9])), v3(q[0], g + rng.uniform(1.1, 1.5), q[1]) + N3 * .04, U3, UP, .7, .95)
+            t = int(rng.choice([12, 13, 9, 10, 8]))
+            if rng.random() < .3 and t not in stuck: t > 11 and stuck.add(t); S.decal(t, v3(q[0], g + rng.uniform(1.1, 1.5), q[1]) + N3 * .04, U3, UP, .7, .95)
 
 def viaduct(S, b):
     """A road on stilts over the street: beams, a stained deck, square piers. The rail lines pass above and nobody looks up."""

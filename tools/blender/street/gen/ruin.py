@@ -6,6 +6,7 @@ they are vaults. Metres: `u` along a leg, `y` up, `w` out of it."""
 import json
 from pathlib import Path
 import numpy as np
+from shapely import contains_xy
 from .mesh import UP, v3, unit, srgb2lin
 
 PIER, SPAN, DEPTH = 3.35, 5.55, 3.15
@@ -104,7 +105,7 @@ def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqu
         t = np.where(yy > sp, r - np.hypot(xx - c, yy - sp), r - np.abs(xx - c)); room = np.maximum(room, t)
     # feet: gnawed where the damp stands, each pier in its own way
     near = noise(rng, (len(X),), h, 6)[:, None, None]; gnaw = np.exp(-((y - gr - 1.9) / 1.5) ** 2) * np.clip(.18 + .7 * near, 0, 1) * .75 * calm; grain = n1 * .35 + n2 * .35 + chip * .6      # soft where water licked it, square where a block went
-    body = np.maximum(body, room[..., None] + grain * (.03 + .24 * bare) - .16 * (np.abs(y - sill) < .27) * (1 - bare)); body = body + gnaw * np.clip(.6 + chip * .9, 0, 1.6) * .55 + grain * (.025 + .17 * bare + .12 * wound)
+    body = np.maximum(body, room[..., None] + grain * (.03 + .24 * bare) - .16 * (np.abs(y - sill) < .27) * (1 - bare)); body = body + gnaw * np.clip(.6 + chip * .9, 0, 1.6) * .55 + np.exp(-np.maximum(y - gr - .4, 0) / 2.2) * np.where(chip > .30, .17, 0) * calm + grain * (.025 + .17 * bare + .12 * wound)
     # what came down. At the two ends of a gap the arch still tries: a stub of it hangs in the air
     dead = sorted(fallen); runs = []
     for k in dead: runs[-1].append(k) if runs and runs[-1][-1] == k - 1 else runs.append([k])
@@ -126,7 +127,7 @@ def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqu
     # earth against the feet
     foot = np.zeros((len(X), len(W)), "f4")
     for k, (p, q, _) in enumerate(bays):
-        for m in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()): d = np.maximum(np.maximum(np.abs(X[:, None] - m) - PIER / 2, np.abs(W[None]) - DEPTH / 2), 0); foot = np.maximum(foot, rng.uniform(.35, .75) * np.exp(-(d / rng.uniform(.7, 1.3)) ** 2))
+        for m in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()): d = np.maximum(np.maximum(np.abs(X[:, None] - m) - PIER / 2, np.abs(W[None]) - DEPTH / 2), 0); foot = np.maximum(foot, rng.uniform(.10, .24) * np.exp(-(d / rng.uniform(.45, .8)) ** 2))      # a wall goes straight into the field: earth heaped any higher makes it look melted
     ground = y - gr - (np.maximum(foot, heap) * (1 + .35 * n1[:, 3, :]))[:, None, :] + .12; soil = ground < body; body = np.minimum(body, ground + n2 * .05 * (heap[:, None, :] > .3))
     G = np.asarray(body, "f4"); G[:, :, 0] = G[:, :, -1] = G[0] = G[-1] = np.maximum(G[0].max(), 1); G[:, -1] = 1
     V, F = nets(G); y_ = Y[0] + V[:, 1] * h; gg = np.interp(X[0] + V[:, 0] * h, X, gr[:, 0, 0]); F = F[(y_[F] > gg[F] - .25).any(1)]; use = np.unique(F); new = -np.ones(len(V), int); new[use] = np.arange(len(use)); V, F = V[use], new[F]; V, F = thin(V, F, keep)
@@ -137,7 +138,7 @@ def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqu
     fg = lambda A: sample(np.asarray(A, "f4"), V); naked, new_, dirt = fg(core), fg(kind), fg(soil); gl = np.interp(lx, X, gr[:, 0, 0]); blot = fg(np.broadcast_to(slow, sh)); fine = fg(n2)
     alb = np.array(BRICK) * (1 - naked[:, None]) + np.array(CORE) * naked[:, None]; alb = alb * (1 - new_[:, None]) + np.array(MEND) * new_[:, None]; alb = alb * (1 + .16 * blot + .13 * fine)[:, None]
     # rain runs down from the crest and leaves it black; the feet are the colour of the field
-    soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(1.6, .1, ly - gl) * .75, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]
+    soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(.75, .05, ly - gl) * .6, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]
     # two materials: bricks, and the rubble they were hiding
     rough = np.maximum(naked, dirt)[F].mean(1) > .5; ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0
     for mat, m in (("brick", ~rough), ("tuff", rough)):
@@ -200,11 +201,18 @@ def rings(S, i, r, bays, rng):
                 for ang, rad in ((a, r0), (b, r0), (b, r1), (a, r1)): P.append(at(c - np.cos(ang) * rad, sp + np.sin(ang) * rad, s * (o + .035))); N.append(W3 * s); uv.append((rad, ang * r1))
                 f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [x[::-1] for x in f]
             if F: S.bag.add(f"aqueduct{i}", "brick", P, N, F, uv, (*np.clip(col * shade / mean, 0, 1) ** (1 / 2.2), .7), (.2, 0, .1, 0)); r["tris"] += len(F)
+def rubble(v):
+    """A lump of the core, corners knocked off, half in the earth."""
+    def b(p):
+        rng = np.random.default_rng(300 + v); D = np.array([(np.cos(a) * np.sin(t), np.cos(t), np.sin(a) * np.sin(t)) for t in (.9, 1.75) for a in np.arange(5) * 2 * np.pi / 5 + t] + [(0, 1, 0)]); P = D * [.17, .13, .13] * rng.uniform(.7, 1.25, (11, 1)) + [0, .05, 0]; F = [t for k in range(5) for j in [(k + 1) % 5] for t in ((k, 10, j), (k, j, k + 5), (j, j + 5, k + 5))]
+        for f in F: q = P[list(f)]; n = np.cross(q[1] - q[0], q[2] - q[0]); q = q if n @ (q.mean(0) - [0, .05, 0]) > 0 else q[::-1]; n = unit(np.cross(q[1] - q[0], q[2] - q[0])); p.b.add(p.n, "stone", q, unit(n + unit(q.mean(0)) * .5), [(0, 1, 2)], q[:, [0, 1]] + q[:, [2, 2]], (.9, .9, .9, .5), (.9, 0, 1, .4))
+    return b
 def dress(S, i, r, bays, top, floor, near, rng):
     """What grows on it and at its feet: capers and ivy down the face, a fig in a crack, high grass where nobody can mow."""
     from .green import hanging, bush
     at, probe, L, W3 = r["at"], r["probe"], r["L"], r["W3"]; seen = i in (2, 3, 4, 5)
     if not seen: return
+    keep = S.g.covered.buffer(.25); free = lambda q: not near or not contains_xy(keep, q[0], q[2])      # people walk there: nothing roots in a pavement
     def crest(u, w=0.0):
         y = top + .6
         while y > floor(u) + 3 and probe(u, y, w) > 0: y -= .25
@@ -217,7 +225,10 @@ def dress(S, i, r, bays, top, floor, near, rng):
     for _ in range({3: 4, 4: 6}.get(i, 3)): u = rng.uniform(4, L - 4); y = crest(u); v = int(rng.integers(2)); y > floor(u) + 5 and S.parts.place(f"bramble{v}", bush("ivy" if v else "shrub", 90 + v, 26, (.8, .42, .7), .5), at(u, y - .25, rng.uniform(-.9, .3)), rng.uniform(0, 6), (rng.uniform(1.5, 2.6), rng.uniform(2.0, 3.6), rng.uniform(1.5, 2.4)), "#ffffff", rng.random())
     for k, (p, q, _) in enumerate(bays):
         for u0 in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()):
+            for _ in range(7 if near else 0):      # what fell from it is still there
+                s = -1 if rng.random() < .7 else 1; u, o = u0 + rng.normal(0, 1.5), s * (DEPTH / 2 + .15 + abs(rng.normal(0, .55))); g = floor(float(np.clip(u, 0, L))); v = int(rng.integers(3)); free(at(u, g, o)) and S.parts.place(f"rubble{v}", rubble(v), at(u, g - .03, o), rng.uniform(0, 6), rng.uniform(.5, 1.6) * (1 if rng.random() < .8 else 1.7), str(rng.choice(["#8d7a64", "#7d6552", "#96866f", "#84604a"])), rng.random())
             for _ in range(9 if near else 6 if i == 4 else 3):
                 s = -1 if rng.random() < .8 else 1; u, o = u0 + rng.uniform(-2.4, 2.4), s * (DEPTH / 2 + abs(rng.normal(.25, .5))); g = floor(float(np.clip(u, 0, L)))
+                if not free(at(u, g, o)): continue
                 if rng.random() < .16: v = int(rng.integers(2)); S.parts.place(f"bramble{v}", bush("ivy" if v else "shrub", 90 + v, 26, (.8, .42, .7), .5), at(u, g - .1, o), rng.uniform(0, 6), rng.uniform(.8, 1.9), "#ffffff", rng.random())
                 else: S.G.rough(at(u, g - .02, o), rng, 1.3)

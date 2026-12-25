@@ -2,13 +2,19 @@
 import numpy as np
 from .mesh import UP, v3, unit, hexrgb
 from . import parts as K
+from .audit import Front
 
 PLASTER = {"yellow": "#d6ae6a", "ochre": "#c48a4c", "pink": "#cb967a", "white": "#d3ccbd", "cream": "#dcc4a5", "red": "#a5503a", "brick": "#a2664c", "grey": "#b0a99b", "salmon": "#cf987c"}
 SHUTTER = ["#3f5a45", "#4b3a2c", "#5d4633", "#35523f", "#6b5a48", "#7d7f78", "#54634f"]
-IRON = ["#33372f", "#3c4a3e", "#4a3b30", "#2e2f30", "#6a6d66"]
+IRON = ["#2b2e28", "#2c362f", "#332b25", "#242526", "#3b3e3a"]      # any lighter, a low sun turns a whole railing orange
 STONE = "#c9c0ae"
 
 def shade(c, rng, k=.05): c = np.array(hexrgb(c)); return tuple(np.clip(c * (1 + rng.normal(0, k)) + rng.normal(0, .012, 3), .03, .95))
+
+class Side(Front):
+    """What the check of the fronts wants to know of a wall of these houses."""
+    def __init__(s, S, w, holes, at, yaw, floors, ground): s.S, s.holes, s.at, s.yaw = S, holes, at, yaw; q = at(0, 0); s.open(S, f"house at {q[0]:.1f}, {q[2]:.1f}", w, ground); s.levels = floors
+    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=.5): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, seed)
 
 def openings(w, rng, pitch, ww, hand=.09):
     """Middles of the windows along a wall: a rhythm, then a hand that did not measure."""
@@ -28,9 +34,9 @@ def house(S, b):
         if (mid - poly.mean(0)) @ nrm < 0: a, c, U = c, a, -U; nrm = -nrm
         walls.append((i, a, v3(U[0], 0, U[1]), w, v3(nrm[0], 0, nrm[1]), i in b["fronts"], (i + 2) % k in b["fronts"]))
     for i, a, U, w, N, front, back in walls:
-        yaw = float(np.arctan2(N[0], N[2])); O = v3(a[0], 0, a[1]); at = lambda u, y, o=0: O + U * u + UP * y + N * o; holes = []; g0, g1 = plan.y(*a), plan.y(*(a + U[[0, 2]] * w)); g = min(g0, g1)
+        yaw = float(np.arctan2(N[0], N[2])); O = v3(a[0], 0, a[1]); at = lambda u, y, o=0: O + U * u + UP * y + N * o; holes = []; g0, g1 = plan.y(*a), plan.y(*(a + U[[0, 2]] * w)); g = min(g0, g1); side = Side(S, w, holes, at, yaw, [fl + f * H for f in range(1, n)], max(g0, g1))
         near = front or not back; doorcol = SHUTTER[rng.integers(len(SHUTTER))]
-        def put(u, y, wd, hg, name, build, depth=.2, color="#ffffff"): holes.append((u - wd / 2, u + wd / 2, y, y + hg, depth)); parts.place(name, build, at(u, y), yaw, 1, color, rng.random())
+        def put(u, y, wd, hg, name, build, depth=.2, color="#ffffff"): holes.append((u - wd / 2, u + wd / 2, y, y + hg, depth)); side.note(build, u, y); parts.place(name, build, at(u, y), yaw, 1, color, rng.random())
         def win(u, f, wd=ww, hg=wh, sy=.98):
             y = fl + f * H + sy
             if roll: v = rng.choice([0., .25, .4, .6, 1.], p=[.2, .25, .2, .15, .2]); put(u, y, wd, hg, f"win_{wd}_{hg}_r{v}", K.window(wd, hg, f"roll:{v}"), color=shutter)
@@ -47,8 +53,8 @@ def house(S, b):
                 if u - ww / 2 < .35 or u + ww / 2 > w - .35: continue
                 if front and f == 0 and j == di: put(u, fl, 1.05, 2.3, f"door_{'g' if rng.random() < .4 else 'w'}", K.door(1.05, 2.3, "wood" if rng.random() < .6 else "glass"), .22, doorcol); parts.place("lamp", K.lamp, at(u + .85, fl + 2.15), yaw); continue
                 if stairs and f == 0 and j > di: continue
-                if front and f > 0 and n > 1 and j == di and not stairs: put(u, fl + f * H + .02, 1.05, 2.3, f"french_{'r' if roll else 's'}", K.window(1.05, 2.3, "roll:0.35" if roll else "shut:2.9,2.95"), .2, shutter); balc = (u, f); balcony(S, ch, at, U, N, yaw, u, fl + f * H, rng.uniform(2.2, 3.4), rng, iron, tint); continue
-                if stairs and f == 1 and j == len(us) - 1: put(u, fl + H + .02, .95, 2.2, "door_up", K.door(.95, 2.2, "glass"), .2, iron); staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan); continue
+                if front and f > 0 and n > 1 and j == di and not stairs: put(u, fl + f * H + .02, 1.05, 2.3, f"french_{'r' if roll else 's'}", K.window(1.05, 2.3, "roll:0.35" if roll else "shut:2.9,2.95"), .2, shutter); balc = (u, f); l = rng.uniform(2.2, 3.4); side.slabs.append((u - l / 2, u + l / 2, fl + f * H)); balcony(S, ch, at, U, N, yaw, u, fl + f * H, l, rng, iron, tint); continue
+                if stairs and f == 1 and j == len(us) - 1: put(u, fl + H + .02, .95, 2.2, "door_up", K.door(.95, 2.2, "glass"), .2, iron); side.slabs.append((u - .80, u + .80, fl + H)); staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan); continue
                 if not near and rng.random() < .35: continue
                 if not front and rng.random() < .3: put(u, fl + f * H + 1.5, .6, .75, "win_small", K.window(.6, .75, "bars" if f == 0 else "plain"), .2, iron); continue
                 win(u, f)
@@ -85,12 +91,12 @@ def house(S, b):
             for u in (0.18, w - .18):
                 if rng.random() < .55:
                     y = g + .1
-                    while y < T - .3: l = min(3.0, T - .25 - y); parts.place(f"pipe_{l:.1f}", K.pipe(round(l, 1)), at(u, y), yaw, 1, "#8d7f6c" if rng.random() < .5 else "#a29a8c", rng.random()); y += l
+                    while y < T - .3: l = min(3.0, T - .25 - y); side.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, 0, "#8d7f6c" if rng.random() < .5 else "#a29a8c", 1, rng.random()); y += l
             free = [(us[j] + us[j + 1]) / 2 for j in range(len(us) - 1)] or [w * .5]
             for u in free:
                 if any(h[0] - .5 < u < h[1] + .5 and h[2] < fl + .5 for h in holes): continue
-                if rng.random() < (.22): parts.place("aircon", K.aircon, at(u, fl + (n - 1) * H + rng.uniform(1.5, 2.1) - .2), yaw)
-            if front: parts.place("meter", K.meter, at(rng.uniform(.6, 1.1), fl + .35), yaw, 1, "#ffffff", rng.random()); (rng.random() < .5) and parts.place("meter", K.meter, at(rng.uniform(1.2, 1.7), fl + .35), yaw, .8)
+                if rng.random() < (.22): side.hang("aircon", K.aircon, u, fl + (n - 1) * H + rng.uniform(1.5, 2.1) - .2, seed=.5)
+            if front: side.hang("meter", K.meter, rng.uniform(.6, 1.1), fl + .35, seed=rng.random()); (rng.random() < .5) and side.hang("meter", K.meter, rng.uniform(1.2, 1.7), fl + .35, scale=.8, seed=.5)
     roof(S, ch, poly, walls, top, par, tiled, tint, age, rng)
 
 def balcony(S, ch, at, U, N, yaw, u, y, w, rng, iron, tint):
@@ -102,13 +108,13 @@ def balcony(S, ch, at, U, N, yaw, u, y, w, rng, iron, tint):
     for _ in range(rng.integers(1, 5)): S.parts.place("pot", K.pot, at(u + rng.uniform(-w / 2 + .2, w / 2 - .2), y, d - rng.uniform(.18, .3)), rng.uniform(0, 6), rng.uniform(.7, 1.1), "#ffffff", rng.random()); S.green(at(u + rng.uniform(-w / 2 + .2, w / 2 - .2), y + .25, d - .22), .35, rng)
 
 def staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan):
-    n = 18; r = H / n; t = .27; wd = 1.05; land = 1.25; x1 = u - land / 2 - .1; S.bag.box(ch, "cement", at(u, fl + H - .08, wd / 2), U, UP, N, (land + .2, .16, wd), bevel=.01, tint=(.68, .65, .6, .6), dens=8); T = dict(tint=(*tint, .7), dens=8)
+    n = 18; r = H / n; t = .27; wd = 1.05; land = 1.40; x1 = u - land / 2 - .1; S.bag.box(ch, "cement", at(u, fl + H - .08, wd / 2), U, UP, N, (land + .2, .16, wd), bevel=.01, tint=(.68, .65, .6, .6), dens=8); T = dict(tint=(*tint, .7), dens=8)
     for i in range(n - 1):
         x = x1 - (i + 1) * t; y = fl + H - (i + 1) * r
         S.bag.quad(ch, "sill", at(x - .02, y, 0) + N * wd, U, -N, t + .02, wd, tint=(*hexrgb(STONE), .6), dens=6); S.bag.quad(ch, "plaster", at(x, y - r, wd), -N, UP, wd, r, **T); g = fl - .5
         if y - g > .1: S.bag.quad(ch, "plaster", at(x, g, wd), U, UP, t, y - g, **T)
         if i % 3 == 0: S.parts.place("rail_0.8", K.rail(.8, .9), at(x - .27 * 1, y + .02, wd - .05), yaw, 1, iron, .5)
-    S.parts.place("rail_1.4", K.rail(1.4, .95), at(u - .7, fl + H, wd - .05), yaw, 1, iron, .5)
+    S.parts.place("rail_1.6", K.rail(1.6, .95), at(u - .8, fl + H, wd - .05), yaw, 1, iron, .5)
 
 def roof(S, ch, poly, walls, top, par, tiled, tint, age, rng):
     bag, parts = S.bag, S.parts; c = poly.mean(0)

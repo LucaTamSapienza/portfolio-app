@@ -9,11 +9,11 @@ from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo
+from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo
 
 class Scene:
     def __init__(s, name, clip=None):
-        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
+        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.pasted = set(); s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = s.plan.block; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
@@ -37,10 +37,14 @@ class Scene:
         if state == "open" and rng.random() < .6: s.parts.place("awning", K.awning, o.at(u, y + h - .02, .08), o.yaw, (.8, 1, .75), rng.choice(["#3f6b4e", "#8a3b32", "#4a5d6b", "#b9a67c"]), rng.random())
     def tags(s, o, fl, w, holes, rng, density):
         """San Lorenzo writes on itself; elsewhere a word every now and then. Never over an opening."""
+        wrote = []
         for _ in range(rng.poisson(w * .22 * density)):
             t = rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .04, .04, .1, .08]); q = rng.uniform(.6, 1.5) if t < 12 else rng.uniform(.5, .75); hh = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .2, w - q / 2 - .2), fl + rng.uniform(1.0, 1.75)
-            if y + hh / 2 > fl + 3.4 or any(h[0] - .38 < u + q / 2 and u - q / 2 < h[1] + .38 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes): continue
-            s.decal(int(t), o.at(u, y, .008), unit(o.U + UP * rng.normal(0, .03)), UP, q, hh)
+            if y + hh / 2 > fl + 3.4 or any(h[0] - .38 < u + q / 2 and u - q / 2 < h[1] + .38 and y - hh / 2 < h[3] + .3 and y + hh / 2 > h[2] - .3 for h in holes) or any(abs(u - a) < (q + b) / 2 and abs(y - c) < (hh + d) / 2 for a, b, c, d in wrote): continue
+            if t > 11:      # nobody prints the same sheet twice for one street
+                if t in s.pasted: continue
+                s.pasted.add(t)
+            wrote.append((u, q, y, hh)); s.decal(int(t), o.at(u, y, .008), unit(o.U + UP * rng.normal(0, .03)), UP, q, hh)
     def litter(s):
         rng = np.random.default_rng(31)
         for r in s.plan.roads.values():
@@ -65,11 +69,12 @@ class Scene:
             elif b["style"] == "palazzina": flats.palazzina(s, b)
             elif b["style"] == "umbertino" and s.plan.name == "sanlorenzo": volsci.palace(s, b)
             else: getattr(palazzo, b["style"])(s, b)
+        [f.settle() for f in s.fronts]
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
@@ -116,7 +121,12 @@ def main():
         if lm: g["lm"] = S.bag.atlas.uv(ch, L).astype("f4"); g["lb"] = S.bag.atlas.uv(ch, L, True).astype("f4")
         for k, v in g.items(): arrays[f"{key}/{k}"] = v
         meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F), "own": int((~lent).sum())})
-    for i, ((c, m), D) in enumerate(S.bag.merged()): store(f"m{i}", "still", c, m, D, bool((D[7] >= 0).all()))
+    # one stone without a place in the lightmap would take it away from all that is drawn with it, and in the rain a whole wall would shine like the open sky: a few railings go on their own, a wall never
+    for i, ((c, m), D) in enumerate(S.bag.merged()):
+        has = D[7] >= 0
+        if has.all() or not has.any(): store(f"m{i}", "still", c, m, D, bool(has.all())); continue
+        if m != "prop": raise SystemExit(f"light asked for and lost: {c} {m}, {int((~has).sum())} points of {len(has)}")
+        for tail, keep in (("", has), ("n", ~has)): at = np.cumsum(keep) - 1; F = D[2][keep[D[2]].all(1)]; store(f"m{i}{tail}", "still", c + tail, m, [D[0][keep], D[1][keep], at[F], *(q[keep] for q in D[3:])], not tail)
     for i, ((c, m), D) in enumerate(S.parts.bag.merged()): store(f"p{i}", "part", c, m, D, False)
     inst = {n: {"pos": np.array([q[0] for q in v], "f4"), "yaw": np.array([q[1] for q in v], "f4"), "scale": np.array([q[2] for q in v], "f4"), "color": np.array([q[3] for q in v], "f4"), "seed": np.array([q[4] for q in v], "f4"), "probe": np.array([q[5] for q in v], "f4")} for n, v in S.parts.items.items()}
     for n, v in inst.items():
