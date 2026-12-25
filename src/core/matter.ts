@@ -123,7 +123,8 @@ const WHITEST = new Color(1, 1, 1);
 
 /** The same data in the same shape on every geometry, or the graphics card would want a shader for each arrangement. */
 export function arrange(g: BufferGeometry): BufferGeometry {
-  if (g.userData.arranged) return g; g.userData.arranged = true; const n = g.attributes.position.count, a = g.attributes as Record<string, BufferAttribute>;
+  // a clone shares this drawer with the shape it comes from: written in place, the mark would lie about the original, and the second visit would get it bare
+  if (g.userData.arranged) return g; g.userData = { ...g.userData, arranged: true }; const n = g.attributes.position.count, a = g.attributes as Record<string, BufferAttribute>;
   const floats = (k: string, size: number, fallback = 0) => { const s = a[k], out = new Float32Array(n * size).fill(fallback); if (s && s.array instanceof Float32Array && !s.normalized && s.itemSize === size && !(s as any).isInterleavedBufferAttribute) return s; if (s) for (let i = 0; i < n; i++) { out[i * size] = s.getX(i); out[i * size + 1] = s.getY(i); if (size > 2) out[i * size + 2] = s.getZ(i); } return new BufferAttribute(out, size); };
   const norm = new Int16Array(n * 4); if (a.normal) for (let i = 0; i < n; i++) { norm[i * 4] = a.normal.getX(i) * 32767; norm[i * 4 + 1] = a.normal.getY(i) * 32767; norm[i * 4 + 2] = a.normal.getZ(i) * 32767; }
   const col = new Uint8Array(n * 4).fill(255); if (a.color) for (let i = 0; i < n; i++) { col[i * 4] = a.color.getX(i) * 255 + 0.5; col[i * 4 + 1] = a.color.getY(i) * 255 + 0.5; col[i * 4 + 2] = a.color.getZ(i) * 255 + 0.5; }
