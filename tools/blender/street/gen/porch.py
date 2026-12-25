@@ -2,7 +2,7 @@
 and what the people upstairs keep on their balconies. Nobody believes in a door with nothing beside it."""
 import numpy as np
 from .mesh import UP, v3, unit
-from . import parts as K
+from . import parts as K, potted
 from .campus import bike
 from .letters import write
 
@@ -52,7 +52,7 @@ def entry(S, o, r, u, fl, back, high, pillars):
     for sx in (-1, 1):
         for sy in (-1, 1): r.box(u - 1.60 + sx * .18, fl + 1.72 + sy * .105, .0185, .012, .012, .004, "prop", (.55, .42, .22), .5, bevel=.001, mask=(.3, .9, 0, .1), dens=10)
     put("porch_bells", bells, 1.62, 1.20, .002); put("porch_boxes", mailboxes, -3.05, 1.0, .002); r.box(u, fl + .012, .42, 1.25, .024, .72, "prop", (.15, .098, .055), .8, bevel=.004, mask=(.95, 0, 0, .5), dens=12); put("porch_ashtray", ashtray, 2.25, 0, .34)
-    for du, s in ((2.95, 1.75), (-1.62, 1.2)): p = r.at(u + du, fl + .002, .42); S.parts.place("pot", K.pot, p, r.yaw + du, s, "#ffffff", .3); S.green(p + UP * .27 * s, .62 * s ** .5, rng)
+    for du, s in ((2.95, 1.75), (-1.62, 1.2)): p = r.at(u + du, fl + .002, .42); potted.put(S, p, r.yaw + du, s, rng, "pot_laurel" if du > 0 else "pot_geranium1")
     put("porch_rack", rack, -5.1, 0, .62); put("porch_bike", bike(0), -4.95, 0, .78, np.pi / 2 + .04, "#3d5a4c"); put("porch_chain", chain, -5.05, 0, .70)
     for du, out in ((0, 1.7), (-m_of(o) * 2, back * .5), (m_of(o) * 2, back * .5)): put("lamp_porch", ceiling_lamp, du, high, out); S.lit.append(["lamp_porch", len(S.parts.items["lamp_porch"]) - 1, 4.6, 3.1, 1.55])
     k = pillars[len(pillars) // 2 + 1]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, "rich_" + ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
@@ -72,7 +72,7 @@ def lived(S, o, y, f, us, segs, D, pots, awn):
         elif k in COOL.get(f, ()) and under: S.parts.place("aircon_floor", pots["cooler"], o.at(u + 1.0, y + .02, .12), o.yaw, 1, "#ffffff", float(rng.random()))
         for _ in range(int(rng.integers(0, 4))):
             x = u + rng.uniform(-1.6, 1.6); s = rng.uniform(.8, 1.25)
-            if inside(x, .25): p = o.at(x, y + .01, D - .3); S.parts.place("pot", K.pot, p, o.yaw + x, s, "#ffffff", float(rng.random())); S.green(p + UP * .27 * s, rng.uniform(.3, .6), rng)
+            if inside(x, .25): p = o.at(x, y + .01, D - .3); potted.put(S, p, o.yaw + 5 * x, s, rng)
 
 DEEP = 6.0           # from the front of the house to the pavement
 LINES = (4.3, 7.5, 10.1, 19.1, 21.7, 24.1, 26.7)      # where the lines are, along the front. Whoever parks is in the plan: `martes.mjs`

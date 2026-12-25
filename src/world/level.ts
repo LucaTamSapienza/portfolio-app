@@ -7,7 +7,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { pack } from "../core/pack.ts";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
-import { bars, slim } from "./street/thin.ts";
+import { bars, slim, type Paling } from "./street/thin.ts";
 import { moonrise } from "./moon.ts";
 import { BARE, LITE, PAST, STAY, called, heavy } from "./spare.ts";
 import { STATIC } from "./sun.ts";
@@ -127,7 +127,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb), low: horizon(info.sun?.toward), bare: info.bare && new Color(...info.bare) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
-  await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat(ctx.setts ? "sampietrini" : [])));
+  await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat("net", ctx.setts ? "sampietrini" : [])));
   const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet, ctx.setts))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
   const small: Mesh[] = [], minute = new Set<Mesh>(); // hidden from far away
@@ -166,6 +166,8 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       }
     }
   }
+  /** Rows of bars, wherever they ended up, as panes of one sheet: see street/thin.ts. */
+  const panes: { r: Paling; id: number; tint: number[]; at: (x: number, y: number, z: number) => number[] }[] = [];
   for (const [key, list] of cells) {
     const far = key.startsWith("far"); let nv = 0, ni = 0; for (const { src, ids } of list) { nv += src.geometry.attributes.position.count * ids.length; ni += src.geometry.index!.count * ids.length; }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uvs = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), msk = new Uint8Array(nv * 4), at = new Float32Array(nv * 2), idx = new Uint32Array(ni); let v = 0, k = 0;
@@ -175,17 +177,26 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         P.set([a.position.getX(i) * m[0] + m[12], a.position.getY(i) * m[5] + m[13], a.position.getZ(i) * m[10] + m[14]], i * 3); N.set([a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)], i * 3); T.set([a.uv.getX(i), a.uv.getY(i)], i * 2);
         for (const [to, from] of [[C, a.color], [K, a._mask]] as const) to.set([from.getX(i) * 255, from.getY(i) * 255, from.getZ(i) * 255, from.getW(i) * 255].map(Math.round), i * 4);
       }
-      const thin = far ? null : bars(P, N, I);
+      const found = far || src.geometry.index!.count > 60_000 || list[0].mat !== "prop" ? null : bars(P, N, I), thin = found?.slim, tint = (r: Paling) => { let best = 0, d = 1e9; for (let i = 0; i < n; i++) { const q = Math.hypot(P[i * 3] - r.x, P[i * 3 + 2] - r.z); if (thin![i].kind === 3 && q < d) { d = q; best = i; } } return [...C.subarray(best * 4, best * 4 + 4)]; }, tints = found?.palings.map(tint);
       for (const id of ids) {
         const o = id * W, x = floats[o], y = floats[o + 1], z = floats[o + 2], c = Math.cos(floats[o + 3]), s = Math.sin(floats[o + 3]), sx = floats[o + 4], sy = floats[o + 5], sz = floats[o + 6];
+        found?.palings.forEach((r, i) => panes.push({ r, id, tint: tints![i], at: (px, py, pz) => [x + px * sx * c + pz * sz * s, y + py * sy, z - px * sx * s + pz * sz * c] }));
         for (let i = 0; i < n; i++) {
           const px = P[i * 3] * sx, pz = P[i * 3 + 2] * sz, w = v + i; pos[w * 3] = x + px * c + pz * s; pos[w * 3 + 1] = y + P[i * 3 + 1] * sy; pos[w * 3 + 2] = z - px * s + pz * c;
-          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; const t = thin?.[i]; if (!t?.kind) { at[w * 2 + 1] = -1; continue; } const tx = t.x * sx, tz = t.z * sz, rx = t.rx * sx, rz = t.rz * sz; at[w * 2 + 1] = slim({ x: tx * c + tz * s, z: tz * c - tx * s, kind: t.kind, rx: rx * c + rz * s, rz: rz * c - rx * s, nth: t.nth });
+          const nx = N[i * 3] / sx, ny = N[i * 3 + 1] / sy, nz = N[i * 3 + 2] / sz, r = 127 / (Math.hypot(nx, ny, nz) || 1); nor[w * 4] = (nx * c + nz * s) * r; nor[w * 4 + 1] = ny * r; nor[w * 4 + 2] = (nz * c - nx * s) * r; at[w * 2] = id; const t = thin?.[i]; if (!t?.kind) { at[w * 2 + 1] = -1; continue; } const tx = t.x * sx, tz = t.z * sz; at[w * 2 + 1] = slim({ x: tx * c + tz * s, z: tz * c - tx * s, kind: t.kind });
         }
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
     }
     const o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o); if (key.startsWith("skin")) o.castShadow = false;
+  }
+  if (panes.length) {
+    const n = panes.length * 4, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), spot = new Float32Array(n * 2), col = new Uint8Array(n * 4), msk = new Uint8Array(n * 4), idx = new Uint32Array(panes.length * 6);
+    panes.forEach(({ r, id, tint, at }, k) => {
+      const a = at(r.x, r.lo, r.z), b = at(r.x + r.dx, r.lo, r.z + r.dz), step = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = (-(b[2] - a[2]) / step) * 127, nz = ((b[0] - a[0]) / step) * 127;
+      [[-0.5, r.lo], [r.n - 0.5, r.lo], [r.n - 0.5, r.hi], [-0.5, r.hi]].forEach(([u, y], c) => { const v = k * 4 + c; pos.set(at(r.x + r.dx * u, y, r.z + r.dz * u), v * 3); nor.set([nx, 0, nz], v * 4); uvs.set([u, y], v * 2); spot.set([id, -1], v * 2); col.set(tint, v * 4); msk.set([0, Math.min(255, (r.w / step) * 255), Math.min(255, (r.w / 0.05) * 255), 0], v * 4); });
+      idx.set([0, 1, 2, 0, 2, 3].map((i) => k * 4 + i), k * 6);
+    }); add(assemble(pos, nor, uvs, spot, col, msk, idx), "net", "veil", false);
   }
   P.forEach((m) => m.geometry.dispose());
   return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld, which = float(0)) {

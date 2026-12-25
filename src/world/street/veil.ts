@@ -2,14 +2,15 @@
 import { DoubleSide, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { knob } from "../../core/family.ts";
-import { LeafMaterial, StreetMaterial, settle, soft, spot } from "./light.ts";
+import { LeafMaterial, StreetMaterial, isPiece, settle, soft, spot, texel } from "./light.ts";
 import { bump, pixels, type Macro } from "./surface.ts";
+import { paling } from "./thin.ts";
 
-const { Fn, If, attribute, dot, float, fract, log2, max, min, mix, normalViewGeometry, normalWorldGeometry, property, round, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, attribute, cameraPosition, distance, dot, float, floor, fract, int, log2, max, min, mix, normalViewGeometry, normalWorldGeometry, positionWorld, property, round, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 export const STICKER = 0, NET = 1;
 
-export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet: N): () => StreetMaterial {
+export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet: N, sun: N): () => StreetMaterial {
   const kind = knob(0, (l) => l.kind), mask = varying(attribute("_mask", "vec4")) as N, paint = varying((attribute("color", "vec4") as N).rgb.pow(2.2)) as N, p = varying(uv()) as N;
   const rough = property("float", "VeilRough") as N, metal = property("float", "VeilMetal") as N, normal = property("vec3", "VeilNormal") as N;
   const colour = Fn(() => {
@@ -22,6 +23,9 @@ export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet:
       // what lies on the ground gets as wet as the ground
       const soaked = smoothstep(0, 0.35, wet.mul(1.5).sub(0.3)).mul(smoothstep(0.9, 0.98, normalWorldGeometry.y)); // Dead leaves go limp and dark; iron drinks nothing: it only shines more, on the studs, and stays as solid as it was
       const drunk = soaked.mul(iron.mul(-0.75).add(1)).toVar(); out.assign(vec4(t.rgb.mul(drunk.mul(-0.62).add(1)).mul(mix(vec3(1), mix(mix(vec3(0.27, 0.25, 0.23), vec3(0.25, 0.25, 0.26), soaked).mul(smoothstep(0.45, 0.75, top).mul(0.9).add(1)), vec3(0.72), tar), iron)), t.a.mul(drunk.mul(-0.3).add(1)))); rough.assign(mix(float(0.9), mix(0.88, 0.62, top.mul(tar.oneMinus())), iron).mul(soaked.mul(iron.mul(-0.3).add(0.45)).oneMinus())); metal.assign(iron.mul(top).mul(tar.oneMinus()).mul(0.2)); normal.assign(bump(n, vec2(p.x, p.y.negate()), 1));
+    }).ElseIf(isPiece, () => {
+      // a row of iron bars, too far to be made of iron: the paint of the piece it belongs to, a shade darker for the rust and for the side one does not see
+      const { alpha, normal: n } = paling(p.x, mask.y, mask.z.mul(0.05).max(1e-3), normalWorldGeometry, sun); out.assign(vec4(paint.mul(texel(int(6))).mul(0.9).add(vec3(0.006, 0.0045, 0.003)), alpha.mul(smoothstep(150, 200, distance(cameraPosition, positionWorld)).oneMinus()))); rough.assign(0.92); normal.assign(n);
     }).Else(() => {
       // chain link: wires where two families of diagonals pass; far away it is only a veil
       const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(pixels(q), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.05)));
@@ -42,10 +46,13 @@ export function leafGraph(leaves: Texture): () => LeafMaterial {
   // a small picture of a leaf is thinner than the leaf: every step down the ladder gives some of it back, or a hedge would turn to lace as one rides away
   const small = log2(max(pixels(p.mul(vec2(2048, 1024))).x, pixels(p.mul(vec2(2048, 1024))).y).max(1)).min(5), a = t.a.mul(small.mul(0.16).add(1));
   // the scans are redder than a leaf is, and a low sun makes embers of them. Hardly any shine: with one normal for a whole card, against the light all of it would flash at once
-  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), leaf = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(deep.mul(0.68).add(0.32)).mul(mix(vec3(1), vec3(0.25, 0.22, 0.34), mask.w)), tone = mix(leaf, vec3(dot(leaf, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.92, 0.98, 1.12)), mask.w.mul(0.5)); // chlorophyll first, and then what the summer has done to it. After sunset (w) the yellow goes first, and what is left is no brighter than the pavement next to it
+  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), dim = deep.mul(0.68).add(0.32).mul(mix(vec3(1), vec3(0.25, 0.22, 0.34), mask.w)) as N, leaf = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(dim), 
+    // what grows by a road wears its dust: duller than a garden, and never brighter than the ground it stands on. One plant in three has gone to straw, more of those that were cut from the picture of straw (5), which chlorophyll had turned into mint, and every one of them stands in a shade of its own: at the foot no light comes in
+    cell = floor(p.x.mul(4)).add(floor(p.y.mul(2)).mul(4)) as N, wild = step(3, cell).mul(step(cell, 5)) as N, dry = wild.mul(step(mix(float(0.66), float(0.4), step(5, cell)), fract(v.mul(7.13)))) as N, foot = mix(float(1), mask.y.mul(0.62).add(0.38), step(3, cell)) as N, dusty = mix(leaf, vec3(1.02, 1.06, 0.7).mul(grey).mul(dim).mul(mask.y.mul(0.45).add(0.55)), wild.mul(0.5)).mul(wild.mul(-0.4).add(1)) as N, grown = mix(dusty, vec3(1.02, 0.74, 0.36).mul(grey).mul(dim).mul(mask.y.mul(0.45).add(0.55)), dry).mul(foot),
+    tone = mix(grown, vec3(dot(grown, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.92, 0.98, 1.12)), mask.w.mul(0.5)); // chlorophyll first, and then what the summer has done to it. After sunset (w) the yellow goes first, and what is left is no brighter than the pavement next to it
   const nodes = {
     // light that falls on a crown goes in, turns round among the leaves and comes out where it is wanted: on the side in the shade there is more of it than a wall would have
-    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(1.45); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(vec3(1.3, 1.5, 0.45)).mul(deep.mul(deep)),
+    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(mix(float(1.45), float(0.95), wild)); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(mix(vec3(1.3, 1.5, 0.45), vec3(0.72, 0.78, 0.42), wild)).mul(deep.mul(deep)),
     thicknessDistortionNode: float(0.3), thicknessAmbientNode: float(0), thicknessAttenuationNode: float(1), thicknessPowerNode: float(3), thicknessScaleNode: float(0.3),
   };
   return () => { const m = new LeafMaterial(); Object.assign(m, nodes, { side: DoubleSide, shadowSide: DoubleSide, alphaTest: 0.42, specularIntensity: 0.025, vertexColors: false }); return m; };

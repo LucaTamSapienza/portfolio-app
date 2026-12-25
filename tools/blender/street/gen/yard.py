@@ -56,7 +56,8 @@ class Yard:
         co, si = np.cos(turn), np.sin(turn); uv = np.stack([V[:, 0] * co - V[:, 1] * si, V[:, 0] * si + V[:, 1] * co], 1) + turn * 7
         if own: tint = s.years(V, np.asarray(tint, float))
         s.S.bag.add(chunk or s.name, mat, np.stack([W[:, 0], y, W[:, 1]], 1), N, up_facing(W, F), uv, tint, s.dirt(V) if mask is None else mask, V + .8, s.chart + (0 if own else LENT))
-    SPILT = ((3.5, 2.35, .50, .34, .62, (.80, .76, .70)), (3.38, 2.42, .22, .17, .55, (.7, .68, .66)), (4.45, 1.55, .20, .16, .55, (.8, .76, .7)), (3.05, 3.0, .12, .10, .6, (.75, .72, .68)), (2.0, .70, .60, .75, .42, (.95, 1.0, .97)), (12.35, .8, .36, .95, .42, (.90, 1.0, .88)), (7.5, 1.95, .8, .30, .20, (1, .97, .92)), (5.55, .55, .5, .45, .30, (.95, 1, .93)), (10.4, .5, 1.0, .5, .22, (1, .98, .94)))
+    OIL = ((3.52, 2.30, .19, .14), (3.21, 2.62, .11, .15), (3.86, 2.02, .13, .09), (4.42, 1.52, .15, .11))      # it drips from an engine that is never left in the same spot twice
+    SPILT = ( (2.0, .70, .60, .75, .42, (.95, 1.0, .97)), (12.35, .8, .36, .95, .42, (.90, 1.0, .88)), (7.5, 1.95, .8, .30, .20, (1, .97, .92)), (5.55, .55, .5, .45, .30, (.95, 1, .93)), (10.4, .5, 1.0, .5, .22, (1, .98, .94)))
     def years(s, V, tint):
         """What thirty years leave in the concrete, with no edge anywhere: oil where the scooter sleeps, water under the tap and the pipe, the way of the wheels, moss at the foot of the wall, earth that comes in from the sides."""
         u, o = V[:, 0], V[:, 1]; wob = lambda a, b, k: np.sin(u * a + 1.7 * np.sin(o * b + k)) * np.sin(o * a * .9 + 1.3 * np.sin(u * b * 1.1 + k * 2)); c = np.tile(tint[:3], (len(V), 1)) * (1 + .055 * wob(1.3, .9, 1) + .045 * wob(3.7, 2.1, 2) + .035 * wob(9, 6, 3))[:, None]
@@ -104,9 +105,13 @@ class Yard:
             a = np.sort(r.uniform(0, 2 * np.pi, 6)); a = np.linspace(0, 2 * np.pi, 7)[:-1] + r.normal(0, .2, 6); q = Polygon([(p[0] + np.cos(t) * k * z, p[1] + np.sin(t) * k * z) for t, z in zip(a, r.uniform(.6, 1.2, 6))]); t = tone * r.uniform(.9, 1.05); tilt = r.normal(0, .12, 2); s.sheet(q, (*t, .8), .016, mask=(0, .3, 0, 0), tilt=tilt); s.skirt(q, (*(t * .8), .9), .016, tilt, .07)
         s.stains()
     def stains(s):
-        """The last drops of oil, still wet, and the square mended last summer."""
-        r = s.rng
-        for _ in range(16): c, q = np.array((3.45, 2.38)) + r.normal(0, (.30, .22)), r.uniform(.007, .024); s.sheet(Polygon([(c[0] + np.cos(t) * q * k, c[1] + np.sin(t) * q * k) for t, k in zip(np.linspace(0, 6.28, 9)[:-1], r.uniform(.8, 1.15, 8))]), (.20, .185, .165, .5), .004, mask=(0, 0, 0, 0))
+        """Oil: four small patches that the concrete drank, each with an edge of its own, the drops around them, the last ones still wet. And the square mended last summer."""
+        r = s.rng; blob = lambda x, y, w, h, n, k: Polygon([(x + np.cos(t) * w * q, y + np.sin(t) * h * q) for t, q in zip(np.linspace(0, 6.28, n + 1)[:-1], k)])
+        for x, y, w, h in s.OIL:      # three rings, one inside the other: pale where it spread, dark where it fell
+            n = 22; k = np.clip(1 + .30 * np.sin(np.arange(n) * 6.28 / n * 2 + r.uniform(0, 6)) * r.uniform(.4, 1) + .20 * np.sin(np.arange(n) * 6.28 / n * 5 + r.uniform(0, 6)) + r.normal(0, .06, n), .45, 1.6)
+            for q, (z, c) in enumerate(((1.25, (.485, .445, .385)), (1.0, (.40, .355, .295)), (.62, (.30, .26, .215)))): s.sheet(blob(x, y, w * z, h * z, n, k ** (1 - .2 * q)), (*c, .6), .0012 + .0009 * q, mask=(0, 0, 0, 0))
+            for _ in range(9): a, d = r.uniform(0, 6.28), r.uniform(1.4, 2.8); q = r.uniform(.006, .020); s.sheet(blob(x + np.cos(a) * d * w, y + np.sin(a) * d * h, q, q * r.uniform(.8, 1.2), 7, r.uniform(.8, 1.15, 7)), (.34, .30, .25, .6), .002, mask=(0, 0, 0, 0))
+        for _ in range(7): c, q = np.array((3.45, 2.38)) + r.normal(0, (.30, .22)), r.uniform(.007, .020); s.sheet(Polygon([(c[0] + np.cos(t) * q * k, c[1] + np.sin(t) * q * k) for t, k in zip(np.linspace(0, 6.28, 9)[:-1], r.uniform(.8, 1.15, 8))]), (.20, .185, .165, .5), .004, mask=(0, 0, 0, 0))
         q = sbox(8.75, 2.45, 9.75, 3.2); g = Polygon([(x + r.normal(0, .010), y + r.normal(0, .010)) for x, y in np.array(q.exterior.segmentize(.11).coords)[:-1]]); s.sheet(g, (.635, .615, .575, .4), .0055, mask=(0, .1, 0, 0), cell=.5); s.skirt(g, (.46, .44, .40, .6), .0055, deep=.006)
 
     # ---- what stands on it ----
@@ -213,7 +218,7 @@ def cloth(p, shape, x, z, tint, seed, L=None):
 def wash(p):
     """Two irons under the window and a line: what a family of four wears on a weekday."""
     for x in (-1.12, 1.12): p.tube([(x, 0, 0), (x, 0, .46)], .009, 5, tint=(.36, .34, .31), own=0, rough=.6, metal=.5, grime=.9); p.tube([(x, -.22, .005), (x, -.02, .30)], .006, 4, tint=(.36, .34, .31), own=0, rough=.6, metal=.5, grime=.9)
-    for z in (.24, .42): p.tube([(x, -.018 * (1 - (x / 1.12) ** 2), z) for x in np.linspace(-1.12, 1.12, 7)], .0025, 3, tint=(.75, .73, .68), own=0)
+    for z in (.24, .42): p.tube([(x, -.018 * (1 - (x / 1.12) ** 2), z) for x in np.linspace(-1.12, 1.12, 7)], .0045, 3, tint=(.70, .68, .63), own=0)
     shirt = lambda k: [(0, -.20 * k, .20 * k), (.05, -.30 * k, .30 * k), (.16, -.30 * k, .30 * k), (.165, -.19 * k, .19 * k), (.40 * k, -.19 * k, .19 * k), (.58 * k, -.20 * k, .20 * k)]; leg = lambda a, b: [(0, a, b), (.25, a, b - .01), (.5, a + .01, b - .02), (.78, a + .015, b - .03)]
     cloth(p, [(0, -.24, .24), (.2, -.24, .24), (.45, -.24, .24), (.70, -.235, .24)], -.80, .42, (.80, .78, .73), 1); cloth(p, shirt(1), -.24, .42, (.36, .45, .55), 2); cloth(p, leg(-.17, .0), .30, .42, (.24, .27, .34), 3); cloth(p, leg(-.005, .17), .30, .425, (.24, .27, .34), 4); cloth(p, shirt(.72), .74, .42, (.74, .55, .34), 5); cloth(p, [(0, -.16, .16), (.2, -.16, .16), (.42, -.155, .16)], -.62, .24, (.62, .30, .26), 6); cloth(p, shirt(.95), .06, .24, (.78, .77, .74), 7); cloth(p, [(0, -.22, .22), (.25, -.22, .22), (.5, -.22, .22)], .62, .24, (.58, .66, .62), 8)
 def logs(p):

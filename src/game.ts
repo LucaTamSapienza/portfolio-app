@@ -8,6 +8,7 @@ import { ActorLight, above, facing, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
 import { Assets } from "./core/assets.ts";
 import { Instinct, type Oncoming } from "./actors/instinct.ts";
+import { carry } from "./core/grain.ts";
 import { Autopilot, type Controls } from "./actors/scooter.ts";
 import { bulbs } from "./core/bulbs.ts";
 import { Clock } from "./core/clock.ts";
@@ -169,7 +170,7 @@ export class Game {
   /** Open for a hundred-and-twentieth of a second, however long a frame lasts. */
   private shutter(dt: number) {
     // between the last frame of a take and the first of the next the shutter is closed: a cut is not a very fast pan
-    const c = this.rig.camera, cut = c.position.distanceTo(this.stood) > Math.max(1.5, 45 * dt) || c.quaternion.angleTo(this.faced) > 0.3 + 6 * dt; this.stood.copy(c.position); this.faced.copy(c.quaternion); this.stage.look.shutter.value = cut || gentle ? 0 : clamp(1 / 120 / dt, 0.15, 0.9);
+    const c = this.rig.camera, cut = c.position.distanceTo(this.stood) > Math.max(1.5, 45 * dt) || c.quaternion.angleTo(this.faced) > 0.3 + 6 * dt; const open = cut || gentle ? 0 : clamp(1 / 120 / dt, 0.15, 0.9); carry.value.copy(c.position).sub(this.stood).multiplyScalar(open); this.stood.copy(c.position); this.faced.copy(c.quaternion); this.stage.look.shutter.value = open;
   }
   private stood = new Vector3(); private faced = new Quaternion();
   /** The surroundings, as paint and puddles see them. */

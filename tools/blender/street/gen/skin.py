@@ -123,7 +123,7 @@ def lived(S, side, ch, O, U, N, w, y0, T, fl, g, tint, age, uvo, dens, inset, rn
         p = Polygon(ragged(rotate(p, rng.normal(0, 1.6), origin=(0, 0)).exterior, rng, .012, .35)).buffer(0); g_ = A.free(translate(p, u, y).intersection(sbox(inset + .02, y0, w - inset - .02, T - .1)), .05)
         coat = kind in ("coat", "corner"); g_ = unary_union([q for q in polys(g_) if q.area > .03] or [Polygon()])
         if not g_.is_empty: A.lay(g_, "plaster" if coat else "cement", paint() if coat else np.array((.53, .50, .455)) * rng.uniform(.85, 1.12), .004, .3 if coat else .6, .9, (.1, .15, 0, 0))
-    for _ in range(int(rng.integers(0, 3)) if mends is None else 5): A.flake(lost(rng.uniform(.6, w - .6), max(g) + rng.uniform(.5, .9), rng.uniform(.5, 1.3), rng.uniform(.3, .9), rng, 6).intersection(sbox(inset + .02, y0, w - inset - .02, T - .2)), rng, (("cement", tuple(np.array((.50, .46, .40)) * rng.uniform(.85, 1.1))),), lip=.007)
+    for _ in range(int(rng.integers(0, 3)) if mends is None else 0): A.flake(lost(rng.uniform(.6, w - .6), max(g) + rng.uniform(.5, .9), rng.uniform(.5, 1.3), rng.uniform(.3, .9), rng, 6).intersection(sbox(inset + .02, y0, w - inset - .02, T - .2)), rng, (("cement", tuple(np.array((.50, .46, .40)) * rng.uniform(.85, 1.1))),), lip=.007)
     return A
 class Sheet:
     """A wall that has been built, for whatever lies on it: flakes and mends read the light that was measured on the wall itself."""

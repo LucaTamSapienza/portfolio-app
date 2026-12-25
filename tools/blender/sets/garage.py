@@ -17,10 +17,11 @@ def lime(name, **k):
 def slab(name):
     def more(s, c, r):
         w = s.n("ShaderNodeNewGeometry").outputs["Position"]; big, mid = s.noise(.7, 6, .6, w), s.noise(2.6, 8, .65, w)
-        def stain(x, z, rad, seed): d = s.n("ShaderNodeVectorMath", operation="DISTANCE"); s.L.new(w, d.inputs[0]); d.inputs[1].default_value = (x, -z, 0); return s.ramp(s.math("ADD", s.math("DIVIDE", d.outputs["Value"], rad), s.math("MULTIPLY", s.math("SUBTRACT", s.noise(4 + seed, 6, .6, w), .5), 1.7)), 1.0, .62)
+        def stain(x, z, rad, seed): d = s.n("ShaderNodeVectorMath", operation="DISTANCE"); s.L.new(w, d.inputs[0]); d.inputs[1].default_value = (x, -z, 0); return s.ramp(s.math("ADD", s.math("DIVIDE", d.outputs["Value"], rad), s.math("MULTIPLY", s.math("SUBTRACT", s.noise(4 + seed, 6, .6, w), .5), 1.7)), 1.12, .22)
         oil = 0.0
         for i, (x, z, q) in enumerate(((.30, 1.75, .62), (-.45, 2.35, .40), (.75, 2.95, .20), (-1.0, 1.15, .30), (.05, 3.35, .15), (1.05, .8, .34), (-.10, 1.05, .16), (-.75, 3.0, .12))): v = stain(x, z, q, i); oil = v if i == 0 else s.math("MAXIMUM", oil, v)
-        c = s.mix(s.math("MULTIPLY", s.ramp(big, .4, .7), .35), c, lin("#5a5348")); halo = s.ramp(oil, .0, .35); c = s.mix(s.math("MULTIPLY", halo, .45), c, lin("#3a3226")); c = s.mix(s.math("MULTIPLY", oil, .88), c, lin("#100e0b")); return c, s.math("SUBTRACT", s.math("MAXIMUM", s.math("MULTIPLY", r, .95), .58), s.math("MULTIPLY", oil, .13), True)
+        c = s.mix(s.math("MULTIPLY", s.ramp(big, .4, .7), .35), c, lin("#5a5348")); halo = s.ramp(oil, .0, .45); c = s.mix(s.math("MULTIPLY", halo, .40), c, lin("#453a2b")); c = s.mix(s.math("MULTIPLY", oil, .72), c, lin("#1f1810"));      # old oil is brown and concrete drinks it: no edge, and no shine that would give back the sky
+        return c, s.math("MAXIMUM", s.math("MULTIPLY", r, .95), .66)
     return surface(name, "garage_floor", 2.6, gain=.92, world=True, extra=more, bump=.012, dirt=.8, dust=.14, reach=.16)
 
 def used(s, c, r):
@@ -58,13 +59,15 @@ OPENED = math.radians(86)
 def bench(m):
     s = Solid("bench"); z0, z1, L = 4.60, 5.33, 2.36; R = random.Random(2); d = (z1 - z0) / 4; k = m["wood_top"]
     for i in range(4): s.box((R.uniform(-.012, .012), TOP - .024 + R.uniform(-.0012, .0012), z0 + d * (i + .5)), (L + R.uniform(-.02, .02), .048, d - .004 - R.random() * .003), k, .004, seg=2, rot=(0, R.uniform(-.002, .002), 0))
+    s.make()["atlas"] = "room"; s = Solid("bench_edge"); s.box((0, TOP - .0238, z0 - .003), (L + .022, .0496, .012), k, .003, seg=2); s.make(sharp_=3.0)["atlas"] = "room"      # the strip nailed along the front: whoever sits down has it a hand from the eyes, and it needs three times the pixels of the planks behind it
+    s = Solid("bench_frame")
     for x in (-L / 2 + .10, L / 2 - .10):
         for z in (z0 + .08, z1 - .06): s.box((x, (TOP - .05) / 2, z), (.088, TOP - .05, .088), m["wood_leg"], .005)
         s.box((x, .20, (z0 + z1) / 2), (.045, .09, z1 - z0 - .1), m["wood_leg"], .004)
     s.box((0, TOP - .11, z0 + .055), (L - .12, .12, .032), m["wood_leg"], .004); s.box((0, TOP - .11, z1 - .05), (L - .12, .12, .032), m["wood_leg"], .004)
     for i in range(3): s.box((R.uniform(-.02, .02), .255, z0 + .15 + i * .2), (L - .1, .022, .17), m["wood_top"], .003)
     for x in (-L / 2 + .2, -.4, .5, L / 2 - .2): [s.cyl((x + R.uniform(-.02, .02), TOP + .0004, z0 + d * (i + .5)), .0045, .0016, m["rust"], 8) for i in range(4)]
-    s.make()["atlas"] = "room"
+    s.make(sharp_=1.6)["atlas"] = "room"
 
 def jar(name, prof, m, seg=20): s = Solid(name); s.lathe(prof, m, seg); return s
 def passata(m, fill="sauce"):
