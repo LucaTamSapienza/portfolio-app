@@ -40,7 +40,9 @@ export class Skin {
     m.emissiveNode = mix(this.shine(normalize(mix(W.face, R.face, low)).toVar(), mix(W.gloss, R.rough, low).toVar()).mul(mix(W.shows, R.shows, low)), I.light, iron);
     // each piece stands where its instance says: no matrix, so the shader does not depend on how many there are
     const pose = attribute("pose", "vec3"), turn = attribute("run", "vec4").w, sn = sin(turn), cs = cos(turn), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
-    const stand = (behind: number) => Fn((_: any, b: any) => { const n = spin(normalLocal).toVar(), at = spin(positionLocal).mul(pose.z).add(vec3(pose.x, 0, pose.y)).sub(n.mul(behind)).toVar(); normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(at); return at; })();
+    // for the first metre the tiles lie over the stones of the portal, which end flush with them
+    const kind = attribute("tone", "vec4").w, lip = smoothstep(1.7, 1.2, attribute("run", "vec4").z.add(uv().x)).mul(step(-1.5, kind)).mul(step(kind, -0.5)).mul(step(STEP + 0.06, attribute("sect", "vec3").y)).mul(-0.06);
+    const stand = (behind: number) => Fn((_: any, b: any) => { const n = spin(normalLocal).toVar(), at = spin(positionLocal).mul(pose.z).add(vec3(pose.x, 0, pose.y)).sub(n.mul(lip.add(behind))).toVar(); normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(at); return at; })();
     m.positionNode = stand(0);
     // only seen from inside, but the sun must not get in: the shell that stops it stands well behind the tiles
     m.shadowSide = DoubleSide; (m as any).castShadowPositionNode = stand(0.6);
