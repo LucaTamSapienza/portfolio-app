@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import borgata, rettorato, far, palazzo, walls, works, portal, parts as K, green
+from . import campus, borgata, rettorato, far, palazzo, walls, works, portal, parts as K, green
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -62,15 +62,19 @@ class Scene:
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
-        share = {"minerva": .22, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
+        share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
         if not share: return
         rng = np.random.default_rng(77)
+        # at this hour the university is one lecture that runs late and one corridor nobody has switched off: (box of the windows, colour)
+        rooms = {"minerva": [((-29, 4, 95, -27, 8, 106), (.80, .92, 1.0)), ((8, 8, 33, 10, 12, 52), (.50, .27, .10)), ((-24, 4, 146, -19, 7, 148), (.62, .36, .15))]}.get(s.plan.name, [])
         for n, v in s.parts.items.items():
             if not re.match(r"(w_|wF_|wr_|wp_|wq_|win_|glass_por|door_por|door_uni|portone|shop_open)", n) or re.search(r"(_0_0~?|_r1\.0|_1\.0)$", n): continue
             for i in range(len(v)):
+                late = next((c for b, c in rooms if all(b[k] < v[i][0][k] < b[k + 3] for k in range(3))), None)
+                if late: s.lit.append([n, i, *(np.array(late) * rng.uniform(.9, 1.1)).round(3).tolist()]); continue
                 if not s.night:      # by day only offices and shops keep the light on, and it is cold
                     if n.startswith(("wr_", "shop_open")) and rng.random() < (.5 if n[0] == "s" else .09): s.lit.append([n, i, *(np.array([1.0, .97, .86]) * rng.uniform(.5, 1.3)).round(3).tolist()])
                     continue

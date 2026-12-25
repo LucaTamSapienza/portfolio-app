@@ -39,10 +39,8 @@ def rettorato(S, b):
         for k in range(n): out = 1.9 + (n - 1 - k) * .40; B(ch, "sill", o.at(m, fl - .1 + (k + .5) * rise, OUT + (out - D) / 2), U, UP, N, (2 * (fw + .2 + (n - 1 - k) * .40), rise, D + out), bevel=.012, tint=(.74, .70, .61, .55), mask=(0, .25, 0, float(rng.random())), dens=5, faces="flru", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
         write(S.bag, ch, "STVDIVM VRBIS", o.at(m, TOP - 1.65, OUT), U, N, 1.0); wing = (w / 2 - hw) / 2
         write(S.bag, ch, "SINE FONTE", o.at(wing, T - 1.25, 0), U, N, .82); write(S.bag, ch, "NVLLVM RESPONSVM", o.at(w - wing, T - 1.25, 0), U, N, .82)
-        # light from the ground, as on every monument: it climbs the stone and leaves the porch dark, for her to stand against.
-        # each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
-        yaw = float(np.arctan2(-N[0], -N[2])); wash = lambda u, y, d, e, r, lean, wide: S.lamps.append(["flood", *o.at(u, y, d).round(3).tolist(), yaw, e * 1.9, r, lean, wide])
-        for sg in (-1, 1):
-            for x in (2.0, 5.3, 8.6, 11.9): wash(m + sg * (hw + x), fl + .2, 2.6, 1.5, 6, 17, 70)
-            wash(m + sg * 11.6, fl + .2, 11.4, 1.5, 14, 36, 46); wash(m + sg * 8.7, P0 + .1, 4.0, 1.7, 6, 9, 60); wash(m + sg * 2.95, P0 + .1, 3.4, 1.9, 6, 9, 56)
+        # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings stay
+        # with the evening. Each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
+        yaw = float(np.arctan2(-N[0], -N[2])); beam = lambda u, y, d, e, r, lean, wide: S.lamps.append(["flood", *o.at(u, y, d).round(3).tolist(), yaw, e * 1.9, r, lean, wide])
+        for x in (-8.7, -2.95, 2.95, 8.7): face = OUT if abs(x) > 5 else OUT - .07; beam(m + x, P0 + .06, face + .95, 1.0, 3, 16, 84); beam(m + x, P0 + .06, face + 1.1, 1.7, 5, 10, 56); beam(m + x, P0 + .06, face + 1.35, 3.6, 8, 7, 30)
     top(S, ch, poly, T + .1, rng)

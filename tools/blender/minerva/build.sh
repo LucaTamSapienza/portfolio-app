@@ -1,17 +1,22 @@
 #!/bin/zsh
-# The head of Minerva, from the scan to the files the game loads.
-#   tools/blender/minerva/build.sh <scan.glb> <work folder> <output folder>
-# The scan is on Sketchfab under CC BY (see CREDITS.md). About 12 minutes, one minute of it on the GPU.
+# Minerva in her basin, from a scanned head to the files the game loads.
+#   tools/blender/minerva/build.sh <head scan.glb> <shield scan.glb> <09_luca.blend> <work folder> <output folder>
+# Both scans are on Sketchfab under CC BY (see CREDITS.md). The hand is Luca's, closed a little more than on the scooter.
+# About ten minutes, three of them on the GPU.
 set -e
-SCAN=$1; W=$2; OUT=$3; HERE=${0:a:h}
-[[ -n "$SCAN" && -n "$W" && -n "$OUT" ]] || { sed -n 2,4p $0; exit 1; }
+HEAD=$1; SHIELD=$2; LUCA=$3; W=$4; OUT=$5; HERE=${0:a:h}
+[[ -n "$OUT" ]] || { sed -n 2,5p $0; exit 1; }
 BLENDER=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 b() { local s=$1; shift; "$BLENDER" -b --factory-startup -t 6 -P $HERE/$s.py -- "$@"; }
+py() { local s=$1; shift; uv run --no-project --with numpy --with scipy --with pillow --with xatlas python $HERE/$s.py "$@"; }
 mkdir -p "$W" "$OUT"
-b sculpt "$SCAN" "$W"
-b low "$W" 28000 5000
-uv run --with xatlas --with numpy python $HERE/unfold.py "$W"
+b grip "$LUCA" "$W/hand.blend"
+b sculpt "$HEAD" "$W/hand.blend" "$W"
+b relief "$SHIELD" "$W"
+py bronze "$W"
+b low "$W"
+py unfold "$W"
 b maps "$W" normal 2048; b maps "$W" marks 2048; b maps "$W" shade 1024
-uv run --with numpy --with scipy --with pillow python $HERE/paint.py "$W"
-b light "$W" sky 2048 72; b light "$W" flood 2048 24; b light "$W" answer 2048 32
-uv run --with numpy --with scipy --with pillow --with fast-simplification python $HERE/sheets.py "$W" "$OUT"
+py paint "$W"
+for k in sky:48 flood:24 answer:24; do b light "$W" ${k%:*} 2048 ${k#*:}; b light "$W" ${k%:*} 1024 $((${k#*:} * 2)) bronze; done
+py sheets "$W" "$OUT"

@@ -57,7 +57,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const dry = smoothstep(0.38, 0.62, macro(g.mul(0.013)).g.mul(0.75).add(b.g.mul(0.25))).mul(wild); col.assign(mix(d.col.mul(mix(float(0.9), float(0.6), wild)), e.col.mul(mix(vec3(0.85), vec3(0.5, 0.58, 0.34), wild)), k).mul(b.b.mul(0.25).add(0.8)).mul(mix(vec3(1), vec3(1.42, 1.06, 0.72), dry)).mul(macro(g.mul(0.09)).b.mul(0.5).add(0.72)));
       rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r.mul(0.62)); // earth drinks: puddles here and there, never a lake
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
-      const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9)); { const b = macro(g.mul(0.17)); dull.assign(smoothstep(0.4, 0.7, b.b).mul(0.7)); gloss.assign(b.g.mul(0.36).add(0.08)); facet.assign(s.nrm.mul(0.05)); }
+      const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9)); { const b = macro(g.mul(0.17)); col.mulAssign(kit.wet.mul(-0.4).add(1)); dull.assign(smoothstep(0.35, 0.75, b.b).mul(0.6)); gloss.assign(b.g.mul(0.5).add(0.18)); /* stone drinks more than asphalt: it goes dark, and its polish carries every lamp down to your feet */ facet.assign(s.nrm.mul(0.05)); }
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
       // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
       const k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
