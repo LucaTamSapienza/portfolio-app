@@ -37,13 +37,13 @@ const ink = (() => {
 export interface Plate { kind: string; m: Matrix4; text: string }
 /** Many plates, front and back. Solid, and not ink on the plate of the model: only what is solid leaves a trace of how it moves. */
 export function plates(list: Plate[]): Mesh {
-  const P: number[] = [], N: number[] = [], T: number[] = [], I: number[] = [], v = new Vector3(), n = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), at = new Matrix4();
-  for (const { kind, m, text } of list) for (const [end, face] of Object.entries(FACES[kind] ?? {}) as [string, Face][]) {
+  const P: number[] = [], N: number[] = [], T: number[] = [], I: number[] = [], whose: number[] = [], v = new Vector3(), n = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), at = new Matrix4();
+  for (const [who, { kind, m, text }] of list.entries()) for (const [end, face] of Object.entries(FACES[kind] ?? {}) as [string, Face][]) {
     const [y, z, up, wide] = face, long = LONG.indexOf(text), [a, b, w, h] = long >= 0 ? cell(long) : box(Math.max(0, SQUARE.indexOf(text))), high = (wide * h) / w, o = P.length / 3; if ((wide === SMALL) !== long < 0) continue;
     at.compose(v.set(0, y, z), q.setFromEuler(new Euler(-up, end === "front" ? 0 : Math.PI, 0, "YXZ")), one).premultiply(m); n.set(0, 0, 1).transformDirection(at);
-    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, wide === SMALL ? 0.0044 : 0.002).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, wide === SMALL ? 0.0044 : 0.002).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); whose.push(who);
   }
-  const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("normal", new Float32BufferAttribute(N, 3)); g.setAttribute("uv", new Float32BufferAttribute(T, 2)); g.setIndex(I); const o = new Mesh(arrange(g), ink()); o.name = "plates"; o.receiveShadow = true; o.castShadow = false; o.userData.unseen = true; return o;
+  const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("normal", new Float32BufferAttribute(N, 3)); g.setAttribute("uv", new Float32BufferAttribute(T, 2)); g.setIndex(I); const o = new Mesh(arrange(g), ink()); o.name = "plates"; o.receiveShadow = true; o.castShadow = false; o.userData.unseen = true; /* which of the list each one belongs to */ o.userData.whose = whose; return o;
 }
 /** One plate on something that moves, fixed to `part` of it, whose place in the vehicle is where `root` says it is now. */
 export function plateOn(root: Object3D, part: Object3D, kind: string, text: string) {

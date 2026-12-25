@@ -87,7 +87,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
       { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [15.9, 85.8], yaw: 2.4, nosy: 0.3 },
       { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-9.4, 79.6], yaw: 1.3, nosy: 0.5 },
-      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: NAVY, legs: GREY, shoe: BLACK }, move: "wait", at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
+      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BROWN }, move: ["lookup", "wait"], each: 7, at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
     ],
     bikes: [[-13.7, 136.75, 1.35], [-13.45, 135.45, 1.52], [10.9, 136.5, -1.25]],
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam

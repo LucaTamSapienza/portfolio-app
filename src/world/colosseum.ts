@@ -18,6 +18,8 @@ const {
 } = TSL as any;
 type N = any;
 
+/** Two different nothings, or the shader would take them for one picture. */
+const NOTHING = [pixel(0, 0, 0, 0), pixel(0, 0, 0, 0)];
 /** The plan, the same numbers as tools/blender/colosseum/plan.py. `from` and `to` are what is left of the outer wall: they are turned
  *  towards the terrace (tools/layout/places/colosseo.mjs), or its end would hide the lower ring behind it. */
 export const PLAN = { a: 94, b: 78, bays: 80, from: 12, to: 41, inset: 9.4, floors: [0, 10.6, 22.45, 34.05], top: 48.5 };
@@ -120,8 +122,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
 
   // ---- shader
   const base = uniform(1), lamp = uniform(0.55), warm = uniform(new Color(1, 0.4, 0.022)), cool = uniform(new Color(1, 0.66, 0.37)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), fans = uniform(7), veil = uniform(5), row = uniform(2.4), rakes = uniform(0.55), /** Those lamps come on with the rest of the wall. */ awake = uniform(0), /** What the pale floor under the arches gets from vaults and pillars, even where no lamp looks at it. */ bounce = uniform(0.018), black = pixel(0, 0, 0, 0);
-  const slots = [0, 1].map(() => ({ tex: texture(pixel(0, 0, 0, 0)) as N, // two different nothings, or the shader would take them for one picture
-     at: uniform(new Vector4(0, 1, 0, 0)) }));
+  const slots = NOTHING.map((nothing) => ({ tex: texture(nothing) as N, at: uniform(new Vector4(0, 1, 0, 0)) }));
   const lookup = (i: N, f: N) => textureLoad(lit, ivec2(int(mod(i.add(n * 2 + 0.5), n)), int(f.add(0.5)))).r, S = info.scale;
   const material = () => {
     const m: N = new MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0, side: DoubleSide }); m.name = "travertine"; m.setupEnvironment = () => null;

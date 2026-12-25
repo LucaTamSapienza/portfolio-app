@@ -33,8 +33,9 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   const slope = vec2(n.dot(o.right), n.dot(o.up)).div(steep).clamp(-14, 14).div(o.deep).toVar(), at = (d: N) => shadowCoord.xy.add(vec2(d.x, d.y.negate()).div(o.span)), here = (d: N) => shadowCoord.z.add(d.dot(slope));
   // another turn of the dice in every frame: the eye adds them up. Where frames are not added up dice are a printer's screen on the road: always the same looks, and more of them
   const turn = still || alone() ? float(0.7) : interleavedGradientNoise(screenCoordinate.xy).add(luck).fract().mul(Math.PI * 2).toVar(), sum = float(0).toVar(), hits = float(0).toVar(), lit = float(1).toVar(), stir = shake(texel, !alone()), rub = shake(texel, smoothed(builder));
-  const n_ = blind ? Math.min(looks, RUNGS.length) : looks; for (let i = 0; i < n_; i++) {
-    const d = vogelDiskSample(i, n_, turn).mul(widest).add(stir(i)).toVar(), least = widest * 0.8 + 0.03;
+  // The first look goes straight to the sun. Without it a thin pole far away was missed by one pixel in three, and each of those drew the hard shadow the others were blurring: a printer's screen
+  const n_ = blind ? Math.min(looks, RUNGS.length) : looks; for (let i = blind ? 0 : -1; i < n_; i++) {
+    const d = (i < 0 ? vec2(0) : vogelDiskSample(i, n_, turn).mul(widest).add(stir(i))).toVar(), least = widest * 0.8 + 0.03;
     if (blind) { sum.addAssign(float(1).sub(texture(depthTexture, at(d)).compare(here(d).sub(float(RUNGS[i] + least).div(o.deep)))).mul(RUNGS[i] - (RUNGS[i - 1] ?? 0))); continue; }
     const gap = here(d).sub(textureLoad(depthTexture, ivec2(at(d).mul(size)))).mul(o.deep).toVar(), hit = step(least, gap); sum.addAssign(hit.div(gap.max(least))); hits.addAssign(hit);
   }
