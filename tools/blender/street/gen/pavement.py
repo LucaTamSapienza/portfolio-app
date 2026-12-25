@@ -77,7 +77,7 @@ def lived(S):
             for g in (z for p in parts_ for z in getattr(p, "geoms", [p]) if z.geom_type == "Polygon" and z.area > .0008):
                 V, F = earclip(g); V = np.asarray(V, float); F = np.asarray(F); P = lift(V, h); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F); bag.add(name, "cement", P, UP, F, P[:, [0, 2]], tint, (0, .5, 0, 0), L(V), ch)
         fan("lite_patch", C[[0, 1, 4, 5]], .006, (*tone, .7))
-        d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([C, C[:1]]), axis=0).T))]; m = int(d[-1] / .085); s_ = np.linspace(0, d[-1], m, endpoint=False); loop = np.vstack([C, C[:1]]); Q = np.stack([np.interp(s_, d, loop[:, 0]), np.interp(s_, d, loop[:, 1])], 1); out = Q / np.maximum(1e-6, np.linalg.norm(Q / [a, b], axis=1))[:, None] / [a, b]; out /= np.linalg.norm(out, axis=1)[:, None]
+        d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([C, C[:1]]), axis=0).T))]; m = int(d[-1] / .12); s_ = np.linspace(0, d[-1], m, endpoint=False); loop = np.vstack([C, C[:1]]); Q = np.stack([np.interp(s_, d, loop[:, 0]), np.interp(s_, d, loop[:, 1])], 1); out = Q / np.maximum(1e-6, np.linalg.norm(Q / [a, b], axis=1))[:, None] / [a, b]; out /= np.linalg.norm(out, axis=1)[:, None]
         slow = np.interp(np.arange(m), np.arange(0, m + 6, 5), rng.normal(0, 1, len(np.arange(0, m + 6, 5)))); slow[-3:] = slow[-3:] * [.7, .4, .2] + slow[0] * np.array([.3, .6, .8]); Q = Q + out * (slow * .022 + rng.normal(0, .007, m))[:, None]; own = f"rich_{S.chunk([q])}patch"; fan(own, Q, .006, (*tone, .7))
         if rng.random() < .65:      # the brush: three fingers wide, thinner where it ran dry. Wider than this it is the outline of a drawing
             wd = np.clip(.016 + .007 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .002, m), .004, .034); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0135), lift(B, .0135)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
@@ -127,7 +127,7 @@ def paper(seed):
     """A receipt, a leaflet, a paper napkin: folded once, walked on twice."""
     def b(p):
         rng = np.random.default_rng(800 + seed); w, h, col = ((.08, .19, (.80, .79, .75)), (.148, .21, (.72, .64, .42)), (.16, .16, (.82, .81, .78)))[seed % 3]; n = 5; u, v = np.meshgrid(np.linspace(-.5, .5, n), np.linspace(-.5, .5, n)); u, v = u.ravel(), v.ravel(); fold = rng.uniform(-.2, .2); y = .003 + .022 * np.abs(v - fold) * (v > fold) + .010 * rng.random(n * n) + .02 * np.maximum(0, u * v * 4 - .4); k = 1 - .10 * (np.abs(u) * 2) ** 3 * rng.random(n * n); P = np.stack([u * w * k, y, v * h * k], 1); F = [t for j in range(n - 1) for i in range(n - 1) for q in [j * n + i] for t in ((q, q + n, q + 1), (q + 1, q + n, q + n + 1))]
-        T = [(*(np.array(col) * rng.uniform(.82, 1.02)), .5) for _ in P]; g = np.gradient(y.reshape(n, n)); N = np.stack([-g[1].ravel() / (w / 4), np.ones(n * n), -g[0].ravel() / (h / 4)], 1); N /= np.linalg.norm(N, axis=1)[:, None]; p.b.add(p.n, "prop", P, N, F + [f[::-1] for f in F], P[:, [0, 2]], T, (.92, 0, 0, .1))
+        T = [(*(np.array(col) * rng.uniform(.82, 1.02)), .5) for _ in P]; g = np.gradient(y.reshape(n, n)); N = np.stack([-g[1].ravel() / (w / 4), np.ones(n * n), -g[0].ravel() / (h / 4)], 1); N /= np.linalg.norm(N, axis=1)[:, None]; p.b.add(p.n, "prop", P, N, F, P[:, [0, 2]], T, (.92, 0, 0, .1))
     return b
 def leavings(S, spot_, on, top, frame, near):
     """Ends of cigarettes where people stop, paper where the wind stops, needles and leaves against the foot of the wall and in the gutter. Only a computer counts them (`litter…` in spare.ts)."""
@@ -135,7 +135,7 @@ def leavings(S, spot_, on, top, frame, near):
     for r in plan.roads.values():
         for sg, w in ((1, r.walkL), (-1, r.walkR)):
             if w < 1: continue
-            for d in np.arange(rng.uniform(1, 4), r.length - 2, 4.6): q = spot_(r, d + rng.uniform(-1.8, 1.8), sg, w, rng.choice([.12, .85, .5], p=[.4, .3, .3])); v = int(rng.integers(3)); on(q, .1) and put(f"litter_butts{v}", butts(v), q)
+            for d in np.arange(rng.uniform(1, 4), r.length - 2, 6.4): q = spot_(r, d + rng.uniform(-1.8, 1.8), sg, w, rng.choice([.12, .85, .5], p=[.4, .3, .3])); v = int(rng.integers(3)); on(q, .1) and put(f"litter_butts{v}", butts(v), q)
             for d in np.arange(rng.uniform(3, 9), r.length - 2, 12.0): q = spot_(r, d + rng.uniform(-4, 4), sg, w, rng.choice([.10, .92, .6], p=[.4, .4, .2])); v = int(rng.integers(3)); on(q, .08) and put(f"litter_paper{v}", paper(v), q)
             S.desk = "rich_"
             for d in np.arange(rng.uniform(1, 2), r.length - 2, 1.7):      # in long drifts, not one by one: where there is one there is the next

@@ -93,7 +93,7 @@ def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
             S.bag.box("farb", "far", fr + U * c + UP * (g + .08) + N * .57, U, UP, N, (w + .08, .16, 1.14), tint=clip(slab * tone), mask=(1, 0, 0, 0), faces="lrfd", **F)
             if rails:
                 S.bag.box("farb", "far", fr + U * c + UP * (g + .66) + N * .53, U, UP, N, (w, 1.0, 1.06), tint=clip(col), mask=(1, 0, 1, 1), faces="f", uv0=(.15, 0), **F); S.bag.box("farb", "far", fr + U * c + UP * (g + .66) + N * .53, U, UP, N, (w, 1.0, 1.06), tint=clip(col), mask=(1, 0, 1, 0), faces="lr", **F)
-            else: S.bag.box("farb", "far", fr + U * c + UP * (g + .62) + N * .53, U, UP, N, (w, .92, 1.06), tint=clip(wall * tone), mask=(1, 0, 0, 0), faces="lrfb", **F)
+            else: S.bag.box("farb", "far", fr + U * c + UP * (g + .62) + N * .53, U, UP, N, (w, .92, 1.06), tint=clip(wall * tone), mask=(1, 0, 0, 0), faces="lrf", **F)      # its back would lie on the wall of the house
             for u in np.arange(min(a, b), max(a, b) + .1, 3.0):
                 if u > min(a, b) + 1 and out < 40: S.bag.box("farb", "far", fr + U * (u - 1.5) + UP * (g + 1.05) + N * .5, U, UP, N, (.08, 1.8, 1.0), tint=clip(slab * .8), mask=(1, 0, 0, 0), faces="lrf", **F)      # between two owners
                 if rng.random() < .16 and out < 70:      # rolled out to the rail, or only half way
