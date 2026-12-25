@@ -5,6 +5,7 @@
 //   node tools/eyes/run.mjs tries borgata:0 a "" b "g.stage.look.bloom.value=.1"   one view, changed on the fly
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
 //   node tools/eyes/run.mjs reel borgata:0 30 --every=1.5 --skip       the ride alone, one picture every second and a half: how it is filmed
+//   node tools/eyes/run.mjs share borgata:60                          the picture that travels with the link
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
 // Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --dense (pictures with every pixel of the screen)  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
@@ -64,7 +65,7 @@ try {
     }
   } else if (cmd === "stills") {
     // stills [place ...]   the first frame of every place, wide and tall: what the page shows while the engine wakes up
-    const dir = opt.to ?? ".lavoro/assets/stills"; mkdirSync(dir, { recursive: true }); const { writeFileSync } = await import("node:fs");
+    const dir = opt.to ?? ".lavoro/assets/stills"; mkdirSync(dir, { recursive: true });
     for (const p of rest.length ? rest : ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) for (const tall of [false, true]) {
       await page.setViewportSize(tall ? { width: 640, height: 1387 } : { width: 1920, height: 1080 }); await open(p);
       await page.addStyleTag({ content: "#who, #ways, #shade, #guide, #grip, #say, #hint, #mark, #wait, #still { display: none !important; }" }); await page.waitForTimeout(2600);
@@ -72,6 +73,13 @@ try {
       const webp = await page.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); return c.toDataURL("image/webp", 0.82).split(",")[1]; }, png);
       const f = `${dir}/${p}${tall ? "-tall" : ""}.webp`; writeFileSync(f, Buffer.from(webp, "base64")); report({ file: f, KB: Math.round((webp.length * 0.75) / 1000) });
     }
+  } else if (cmd === "share") {
+    // share <place:s[:yaw[:far]]> [seconds]   the picture that travels with the link: a card with no words on it, taken while riding
+    const [p, s = "0", yaw = "", far = ""] = (rest[0] ?? "borgata:60").split(":"), to = opt.to ?? ".lavoro/assets/stills/share.jpg";
+    await page.setViewportSize({ width: 1200, height: 630 }); await open(p); await page.addStyleTag({ content: "body > *:not(#game) { display: none !important; }" });
+    await page.evaluate(async ([s, yaw, far, secs]) => { const g = window.roma; g.manual = true; g.stand(+s, +yaw || 0, +far || 1); g.auto = true; g.rider.bike.engineOn = true; await g.simulate(secs); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 60; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s, yaw, far, +(rest[1] ?? 2)]);
+    const png = (await page.screenshot({ type: "png", scale: "css" })).toString("base64"), jpg = await page.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement("canvas"); c.width = 1200; c.height = 630; c.getContext("2d").drawImage(i, 0, 0, 1200, 630); return c.toDataURL("image/jpeg", 0.88).split(",")[1]; }, png);
+    writeFileSync(to, Buffer.from(jpg, "base64")); report({ file: to, KB: Math.round((jpg.length * 0.75) / 1000) });
   } else if (cmd === "ride") {
     const p = rest[0] ?? "borgata", secs = +(rest[1] ?? 30), ready = await open(p); report({ readyMs: ready, MB: +(bytes / 1e6).toFixed(2), files }); if (opt.from) await page.evaluate((s) => window.roma.stand(+s), opt.from);
     await page.evaluate((skip) => { const g = window.roma; g.times.length = 0; g.auto = true; g.rider.bike.engineOn = true; if (skip) for (const x of g.playing) for (const s of x.spots) s.done = true; }, true);
