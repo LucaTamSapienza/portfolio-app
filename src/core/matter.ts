@@ -92,8 +92,8 @@ class Lacquer extends MeshPhysicalNodeMaterial { setupEnvironment(): any { retur
 export function solid(look: Look & { color?: Color | number } = {}, name = "solid"): MeshStandardNodeMaterial { const g = nodes(), m = new Solid(); dressUp(m, g, look, name); m.side = DoubleSide; return m; }
 /** The same under a coat of lacquer: cars, helmets. */
 export function lacquer(look: Look & { color?: Color | number } = {}, name = "paint"): MeshPhysicalNodeMaterial { const g = nodes(), m = new Lacquer(); dressUp(m, g, look, name); m.side = DoubleSide; m.clearcoatNode = g.coat; m.clearcoatRoughnessNode = g.coatRough; return m; }
-/** The same, seen through: windows, lenses, writing without paper. */
-export function clear(look: Look & { color?: Color | number } = {}, name = "glass"): MeshStandardNodeMaterial { const m = solid(look, name); m.transparent = true; m.depthWrite = false; (m as any).forceSinglePass = true; return m; }
+/** The same, seen through: windows, lenses, writing without paper, stains on the ground. It always lies on top of what is right behind it. */
+export function clear(look: Look & { color?: Color | number } = {}, name = "glass"): MeshStandardNodeMaterial { const m = solid(look, name); m.transparent = true; m.depthWrite = false; (m as any).forceSinglePass = true; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; return m; }
 function dressUp(m: any, g: Record<string, N>, { color, ...look }: Look & { color?: Color | number }, name: string) {
   for (const k in g) if (/Node$/.test(k)) m[k] = g[k]; m.name = name; m.userData.look = look; m.metalness = 1; m.roughness = 1; m.vertexColors = false; m.shadowSide = DoubleSide; if (color !== undefined) m.color = new Color(color);
 }

@@ -4,10 +4,10 @@ import { DirectionalLight, Object3D, ShadowBaseNode, Vector3 } from "three/webgp
 import { Fn, float, mix, positionWorld, shadow, smoothstep, uniform, vec4 } from "three/tsl";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
- *  `userData.unseen` keeps something out of all of them. */
+ *  `userData.unseen` keeps something out of all of them, `userData.shadeOnly` out of every picture: only its shadow is there. */
 export const STATIC = 1, MOVING = 2, MIRRORED = 3;
 const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
-const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; c.layers.enable(layer); if (!wet(c)) c.layers.enable(MIRRORED); });
+const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (!wet(c)) c.layers.enable(MIRRORED); });
 export const asStatic = (o: Object3D) => join(o, STATIC);
 export const asMoving = (o: Object3D) => join(o, MOVING);
 

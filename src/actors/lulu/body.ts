@@ -2,9 +2,9 @@
 import { AnimationMixer, AnimationUtils, Group, LoopOnce, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { damp, smooth } from "../../core/math.ts";
-import { outfit, underSky } from "../../core/matter.ts";
+import { arrange, outfit, underSky } from "../../core/matter.ts";
 import type { ActorLight } from "../lit.ts";
-import { corneaMaterial, eyeMaterial } from "./eye.ts";
+import { Eye, bulge } from "./eye.ts";
 import { growFur } from "./fur.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
@@ -12,12 +12,12 @@ const GAITS = { walk: 0.34, trot: 0.6, run: 1.53 } as const;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, 1);
 
 export class Lulu {
-  readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: ReturnType<typeof eyeMaterial>; private chain: [Bone, number, Quaternion][];
+  readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
   constructor(gltf: GLTF, light: ActorLight, shells: number) {
-    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh; this.fur = growFur(get("body"), { shells }); this.eye = eyeMaterial((get("eyeball_l").material as any).map);
-    const clear = corneaMaterial(); for (const s of ["l", "r"]) { get(`eyeball_${s}`).material = this.eye.material as any; get(`cornea_${s}`).material = clear as any; }
-    for (const m of [this.fur.skin.material, this.fur.shells.material, this.eye.material, clear]) { underSky(m as any); (m as any).userData.look = {}; } outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/cornea|shells|whiskers/.test(o.name); o.receiveShadow = true; } });
+    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh; this.fur = growFur(get("body"), { shells }); this.eye = new Eye((get("eyeball_l").material as any).map);
+    for (const s of ["l", "r"]) { const e = get(`eyeball_${s}`); bulge(arrange(e.geometry)); e.material = this.eye.material; get(`cornea_${s}`).removeFromParent(); }
+    underSky(this.fur.coat.material as any); (this.fur.coat.material as any).userData.look = {}; outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/coat|whiskers|eyeball/.test(o.name); o.receiveShadow = true; } });
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
     this.chain = ([["neck_01", 0.25], ["neck_02", 0.3], ["head", 0.45]] as const).map(([n, w]) => { const b = this.cat.getObjectByName(n) as Bone; return [b, w, b.quaternion.clone()]; });
     this.pose("backpack", true);
@@ -28,7 +28,7 @@ export class Lulu {
   /** Radians away from where her body points. */
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** 0 in full sun, 1 in the dark. */
-  pupil(v: number) { this.eye.pupil.value = v; }
+  pupil(v: number) { this.eye.pupil = v; }
   /** Air against the coat, in world space. */
   air(x: number, y: number, z: number, dt: number) { this.wind.set(damp(this.wind.x, x, 6, dt), damp(this.wind.y, y, 6, dt), damp(this.wind.z, z, 6, dt)); this.fur.uniforms.push.value.copy(this.wind); }
 
