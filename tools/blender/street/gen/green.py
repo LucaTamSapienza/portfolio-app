@@ -59,7 +59,7 @@ def clipped(seed, more=False, foot=True, top=True):
         # rows of a net, shaken: chance alone leaves holes, and a hole in a hedge is the first thing one sees
         spots = [(x, y, 1) for y in (.10, .32, .54, .76) for x in (-.36, -.12, .12, .36)] + [(x, y, -1) for y in (.2, .5, .78) for x in (-.3, .05, .38)] + ([(x, 1., z) for z in (-.5, .5) for x in (-.38, -.13, .12, .37)] if top else [(x, .97, 1) for x in (-.38, -.13, .12, .37)] + [(x, .98, -1) for x in (-.2, .2)])
         # what one sees through where a branch has died: not the wall, the dark and the bare wood. One piece in two has such a place, each somewhere else
-        gap = [(-.16, .60, .23), None, (.20, .36, .19), None][seed]
+        gap = [(-.16, .60, .17), None, (.20, .36, .15), None][seed]
         for i, (x, y, f) in enumerate(spots):
             if (i % 2 == 1) != more or (more and f == -1): continue      # behind, half as many: who rides sees the front
             if gap and f == 1 and y < 1. and np.hypot(x + (.12 if int(y * 9) % 2 else 0) - gap[0], (y - gap[1]) * .9) < gap[2]: rng.normal(size=9); continue
