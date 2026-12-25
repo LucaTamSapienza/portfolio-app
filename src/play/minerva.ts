@@ -56,7 +56,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
-    const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); g.hud.keys(false); aim(); g.rig.play(view([...EYE], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
+    const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); aim(); g.rig.play(view([...EYE], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.hidden = !FIRST.has(i); b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     const stops: (() => void)[] = []; await new Promise<void>((d) => {

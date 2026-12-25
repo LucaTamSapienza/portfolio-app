@@ -18,7 +18,7 @@ export const cold: PlayMaker = (g: Game, place: Place): Play => {
       if (b.engineOn && !pipe.on) pipe.burst = 0.5; pipe.on = b.engineOn; pipe.burst -= dt; pipe.t -= dt;
       if (b.engineOn && pipe.t < 0) { // the pipe points back, down a little and to the right
         const first = pipe.burst > 0; pipe.t = first ? 0.03 : 0.065 / (1 + b.load * 0.5); const tip = g.rider.body.root.getObjectByName("socket_exhaust"); if (tip) tip.getWorldPosition(at); else at.set(b.x + c * -0.19 - s * 0.86, b.y + 0.27, b.z + s * 0.19 - c * 0.86);
-        const push = (first ? 2.4 : 1.5) + b.load * 1.1, w = () => (Math.random() - 0.5) * 0.62; v.set(-s * push - c * 0.22 + b.vx * 0.3 + w(), -0.05 + w() * 0.4, -c * push + s * 0.22 + b.vz * 0.3 + w()); air.emit(at, v, 0.05, 0.8 + Math.random() * 0.5 + 0.3 * b.load, 1.3 + Math.random() * 1.1, clamp(1 - much + (first ? 0 : 0.16) + smooth(2.5, 11, speed) * 0.46, 0, 0.9), 1);
+        const push = (first ? 2.4 : 1.5) + b.load * 1.1, w = () => (Math.random() - 0.5) * 0.62; v.set(-s * push - c * 0.5 + b.vx * 0.3 + w(), -0.05 + w() * 0.4, -c * push + s * 0.5 + b.vz * 0.3 + w()); air.emit(at, v, 0.04, 0.42 + Math.random() * 0.34 + 0.3 * b.load, 0.9 + Math.random() * 0.8, clamp(1 - much + (first ? 0 : 0.16) + smooth(2.5, 11, speed) * 0.46, 0, 0.9), 1); // away from the wheel: a cloud in front of it looks like a wheel that burns
       }
       for (const q of breath) {
         const [every, long, from, to] = q.of, near = q.who(); q.head ??= near.getObjectByName("head") ?? null; q.t -= dt; if (q.t < -long) { q.t = every * (0.85 + Math.random() * 0.3); continue; } if (q.t > 0 || !q.head || speed > 5 || (q.next -= dt) > 0) continue; q.next = 0.07;
