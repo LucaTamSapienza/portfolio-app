@@ -148,7 +148,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
       q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k in TWO || k === "cover" ? undefined : TYRES[k] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
       // tired springs, a boot nobody empties: up to two centimetres lower behind, one on the side of whoever drives. No two cars in a row have the same line under the windows
       else if (!(k in TWO) && k !== "cover") { const sag = rnd(x * 5.3 + z * 0.7) ** 2 * 0.022, side = rnd(x * 2.1 + z * 6.1) ** 2 * 0.01; pos.y -= (sag + side) / 2; q.multiply(turn.setFromEuler(new Euler(-sag / axle, 0, side / w / 1.6, "YXZ"))); }
-      list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle), seed: rnd(x * 1.9 + z * 2.3), soft: light ? softAt(light, x, y, z) : undefined, x, z, far });
+      list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle, k in TWO ? 0.4 : 1), seed: rnd(x * 1.9 + z * 2.3), soft: light ? softAt(light, x, y, z) : undefined, x, z, far });
     };
     for (const p of props) {
       const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), far = p.extra ? (o.light ? 24 : 80) : undefined, tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
