@@ -217,22 +217,27 @@ def palazzina(S, b):
             r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "cement", o.at(0, fl, .0), U, -N, w, back, tint=(.50, .46, .44, .7), dens=5); S.bag.quad(ch, "slab", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*(np.array(TRAVERTINE) * .86), .8), mask=lambda u, v: (.1, .75 if v < .1 else .3, 0, 0), dens=5)
             for k in range(nb + 1): u = np.clip(EDGE + k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
         elif front: foot(S, o, F, rng, us, m, fl, b)
+        void = None      # under the first floor of a house on pillars there is no wall: the corner is open too, and nothing hangs there
+        if pil and kind == "side":
+            q, Nf = next((q[1], q[4][[0, 2]]) for q in W if q[5] == "front"); far = [abs(float((e - q) @ Nf)) for e in (a, a + U[[0, 2]] * w)]; void = (0.0, back) if far[0] < far[1] else (w - back, w); o.voids.append((*void, y0, fl + H - .3))
         for f in range(0 if not front else 1, n):
             y = fl + f * H
             if front and office: offices(S, o, rng, us, y, f, (2, (nb - 1) // 2)); f == n - 1 and late(S, rng); continue
             for k, u in enumerate(us):
                 if front: F.put(u - .75, y + .06, 1.5, 2.4); F.put(u + .95, y + 1.0, 1.1, 1.45); continue
+                if void and f == 0 and void[0] - .3 < u + .65 and u - .65 < void[1] + .3: continue
                 F.put(u, y + 1.0, 1.3, 1.45, bars=f == 0 and kind != "back")
                 if rng.random() < .16: o.hang("aircon", K.aircon, u + 1.25, y + 1.5)
         gy = fl + H - .3; low = (front or kind == "side") and not pil
         if low: o.skin(y0, gy, "slab", TRAVERTINE, cap=False)
-        o.skin(gy if low or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
+        if void: x0, x1 = (void[1], w) if void[0] == 0 else (0.0, void[0]); o.skin(y0, gy, "plaster", cap=False, u0=x0, u1=x1)
+        o.skin(gy if low or void or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
         for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.71, .595, .58), mask=(.4, 0, .2, 0), dens=4)
         if front: [balcony(S, o, fl + f * H, us, m, rng, solid, bal, age, iron, awn, office) for f in range(1, n)]
         if kind != "back":
-            u = w - .18; y = o.g0 + .1
+            u = w - .18; y = gy + .05 if void and void[0] < u < void[1] else o.g0 + .1
             while y < T - .4: l = min(3.0, T - .3 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#8a7a66"); y += l
-            S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2], rng, .25)
+            S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2] + [(*v, 0) for v in o.voids], rng, .25)
         o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.71, .595, .58), mask=(.5, 0, .3, 0), dens=4)
     top(S, ch, poly, T + .1, rng); crown(S, ch, poly, T + .4, rng); c = poly.mean(0); ax = unit(v3(poly[1][0] - poly[0][0], 0, poly[1][1] - poly[0][1])); S.bag.box(ch, "plaster", v3(c[0], T + 1.6, c[1]), ax, UP, np.cross(ax, UP), (np.linalg.norm(poly[1] - poly[0]) * .55, 3.0, np.linalg.norm(poly[2] - poly[1]) * .5), tint=(*tint, .3), dens=2, faces="lrfbu")
 

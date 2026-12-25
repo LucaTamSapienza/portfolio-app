@@ -261,6 +261,15 @@ def aircon(p):
     a = np.linspace(0, 2 * np.pi, 19)[:-1]; p.b.add(p.n, "prop", np.vstack([c - Z * .003, c - Z * .003 + np.stack([np.cos(a) * .225, np.sin(a) * .225, 0 * a], 1)]), Z, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], (0, 0), col("#2b2b2a"), (.8, 0, 0, .3))
     for x in (-.3, .3): p.box((x, 0, .17), (.035, .04, .34), tint=col("#c9c5bb"), own=0, faces="udlrf")
     p.tube([(.41, .2, .15), (.5, .1, .06), (.52, -.4, .02), (.52, -1.1, .02)], .016, 5, tint=col("#e4e0d5"), own=0)
+def hook(p):
+    """An iron arm in the wall and two porcelain bells: what holds a wire."""
+    T = dict(tint=col("#3a3532"), own=0, rough=.7, grime=.6); p.box((0, 0, .012), (.07, .20, .024), faces="lrfud", **T); p.tube([(0, 0, 0), (0, 0, .24), (0, .06, .24)], .011, 5, **T); p.tube([(0, -.07, .01), (0, 0, .19)], .007, 4, **T)
+    p.lathe([(.012, .035), (.036, .045), (.030, .070), (.020, .080), (.026, .100), (.010, .118)], 7, c=(0, 0, .24), tint=col("#c9c2b2"), own=0, rough=.25, grime=.5)
+def aerial(p):
+    """An antenna as one sees it from the end of the street: flat, eighteen triangles."""
+    T = dict(tint=col("#6f6f6c"), own=0, rough=.6)
+    for a, b, w in (((0, 0, 0), (0, 2.6, 0), .035), ((0, 2.42, -.5), (0, 2.45, .7), .028), ((-.3, 1.9, 0), (.45, 1.9, 0), .028), *(((-l, 2.43, z), (l, 2.43, z), .022) for z, l in ((-.42, .34), (-.1, .28), (.25, .22), (.6, .16))), ((-.2, 1.62, 0), (-.2, 2.2, 0), .022), ((.35, 1.62, 0), (.35, 2.2, 0), .022)):
+        a, b = v3(*a), v3(*b); d = b - a; n = v3(1, 0, 0) if abs(d[0]) < .01 and abs(d[2]) > .01 else v3(0, 0, 1); s = unit(np.cross(n, d)) * w; p.quad(a - s / 2, d, s, np.linalg.norm(d), w, **T)
 def antenna(p):
     p.tube([(0, 0, 0), (0, 2.6, 0)], .018, 5, tint=col("#8f908d"), rough=.4, metal=.7, own=0); p.tube([(0, 2.4, -.5), (0, 2.45, .7)], .009, 4, tint=col("#a5a6a3"), metal=.7, own=0)
     for k in range(9): z = -.45 + k * .13; l = .34 - k * .022; p.tube([(-l, 2.41 + z * .04, z), (l, 2.41 + z * .04, z)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
