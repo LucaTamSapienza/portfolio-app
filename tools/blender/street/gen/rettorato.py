@@ -40,7 +40,7 @@ def rettorato(S, b):
         stairs(S, ch, o, m, fl - .1, P0, OUT, fw + .2, OUT - D, ow, rng)
         write(S.bag, ch, "STVDIVM VRBIS", o.at(m, TOP - 1.65, OUT), U, N, 1.0, **CUT); wing = (w / 2 - hw) / 2 + 1.7
         # in two lines, low on the blind wall and towards the middle: from the square the buttons of the page cover the top right corner of the picture, and it was half of the sentence
-        for u, words in ((wing, ("SINE", "FONTE")), (w - wing + 1.1, ("NVLLVM", "RESPONSVM"))): [write(S.bag, ch, t, o.at(u, T - 3.1 - 1.32 * k, 0), U, N, .86, **CUT) for k, t in enumerate(words)]
+        for u, words in ((wing, ("SINE", "FONTE")), (w - wing + 1.8, ("NVLLVM", "RESPONSVM"))): [write(S.bag, ch, t, o.at(u, T - 3.1 - 1.32 * k, 0), U, N, .86, **CUT) for k, t in enumerate(words)]
         # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings get what every monument
         # of this city gets at this hour: a lamp in the ground between two windows and the next, and a few on the lawn for what is high up. Gold
         # stone against a blue sky, two stops less of it under the cornice than at the ground, so that the evening has the top of the wall. Each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
