@@ -131,7 +131,9 @@ export class Flight {
     if (this.t < this.wait) this.now.addScaledVector(this.va, dt); else { const j = 1 - k; this.now.set(0, 0, 0).addScaledVector(this.a, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(near, 3 * j * k * k).addScaledVector(this.to, k * k * k); }
     if (this.t < this.wait) this.a.copy(this.now); this.f.copy(this.now).sub(r.position); const hover = smooth(0.8, 1, T); if (this.f.lengthSq() > 1e-8) { this.aim(this.f, this.q1); } r.position.copy(this.now); r.position.y += Math.sin(clock * 1.15 + i * 1.9) * 0.0028 * hover;
     const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.8 + i) * 0.005 * hover); r.quaternion.multiply(this.q1); this.was = lerp(1.3, this.size, smooth(0.25, 0.95, T)); r.scale.setScalar(this.was);
-    const flap = smooth(0.62, 0.3, T), cup = (0.4 + Math.sin(this.t * 9) * 0.2) * flap + Math.sin(clock * 1.7 + i) * 0.008 * hover + (1 - flap) * 0.75 * smooth(0.95, 0.55, T); b.shape(Math.abs(cup) < 0.0005 ? 0 : cup, smooth(0.5, 1, clamp((this.t - this.wait) / (this.dur * 1.22), 0, 1))); this.home = T >= 1; return false;
+    const flap = smooth(0.62, 0.3, T), cup = (0.4 + Math.sin(this.t * 9) * 0.2) * flap + Math.sin(clock * 1.7 + i) * 0.008 * hover + (1 - flap) * 0.75 * smooth(0.8, 0.5, T);
+    // it is open before it stands: a leaf that still turns under the words leaves a ghost behind them
+    b.shape(Math.abs(cup) < 0.0005 ? 0 : cup, smooth(0.42, 0.84, T)); this.home = T >= 1; return false;
   }
   /** Flying like the others: spine along the way, pages to the sky. */
   private aim(v: Vector3, q: Quaternion) { const f = this.y.copy(v).normalize(), z = new Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), x = this.x.crossVectors(f, z).normalize(); BASIS.makeBasis(x, f, z); q.setFromRotationMatrix(BASIS); }

@@ -1,4 +1,4 @@
-// Minerva at the university, at the blue hour. A flock of books turns above her head. Ask, and the right ones come down
+// Minerva at the university, at the blue hour. A flock of books turns around the point of her spear. Ask, and the right ones come down
 // and open in front of you, each with its source. When there is no source, they all fly off.
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { softAt } from "../actors/lit.ts";
@@ -11,17 +11,19 @@ import { asMoving } from "../world/sun.ts";
 import { bindings } from "./bindery.ts";
 import { Book, Flight, PAGE } from "./book.ts";
 import { Flock } from "./flock.ts";
-import { WATER, goddessOf } from "./goddess.ts";
+import { TIP, WATER, goddessOf } from "./goddess.ts";
 import { find } from "./library.ts";
 import { view } from "./kit.ts";
 
+/** What to ask first: the work, the cat, and the one she will not answer. The rest comes after the first answer. */
+const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
 const WIDE = { stand: [-0.46, 90.25], rim: [-0.3, 0.47, 91.42], look: [1.95, 2.6, 100] } as const, TALL = { stand: [-0.03, 90.4], rim: [0.86, 0.47, 91.42], look: [0, 0.1, 100] } as const, EYE = [0.62, 1.56, 87.1] as const, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
 
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
   const sky: Soft = light ? softAt(light, X, 6, Z) : softly(); if (light) { tintOf(sky, 3, 0.42, 0.27, 0.15); sky.y = 3; sky.low = 0; sky.high = 14; }
-  const flock = new Flock(phone ? 90 : 140, bindings(), sky); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
+  const flock = new Flock(phone ? 45 : 70, bindings(), sky); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
   // by the light of the lamps under her chin and of the page itself
   const lamp = softly(); [[0.42, 0.40, 0.42], [0.42, 0.40, 0.42], [0.46, 0.46, 0.54], [0.60, 0.40, 0.22], [0.50, 0.40, 0.30], [0.62, 0.54, 0.44]].forEach((c, i) => { tintOf(lamp, i, c[0], c[1], c[2]); tintOf(lamp, i + 6, c[0], c[1], c[2]); });
   const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
@@ -42,7 +44,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
-    q = q.trim(); if (!q) return; field.value = ""; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
+    q = q.trim(); if (!q) return; g.hud.hush(); field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
     if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
@@ -56,7 +58,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const act = async () => {
     const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); g.hud.keys(false); aim(); g.rig.play(view([...EYE], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
-    chips.replaceChildren(...ASK.map((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
+    chips.replaceChildren(...ASK.map((q, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.hidden = !FIRST.has(i); b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     const stops: (() => void)[] = []; await new Promise<void>((d) => {
       leave = d; out.onclick = () => d(); stops.push(g.input.on("back", d), g.input.on("tap", () => choose(touched())), g.input.on("key", (k: string) => { if (/^Arrow(Left|Right)$/.test(k)) turn(k === "ArrowRight" ? 1 : -1); }));
       field.onkeydown = (e) => { if (e.key === "Escape") d(); else if (!field.value && /^Arrow(Left|Right)$/.test(e.key)) turn(e.key === "ArrowRight" ? 1 : -1); };
@@ -78,9 +80,11 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     if (d > 0.12) { c.sit = Math.max(0, c.sit - dt * 3); c.pace = damp(c.pace, clamp(d * 1.8, 0.5, 2.6), 6, dt); const y = Math.atan2(dx, dz); c.yaw += Math.atan2(Math.sin(y - c.yaw), Math.cos(y - c.yaw)) * (1 - Math.exp(-9 * dt)); const s = Math.min(d, c.pace * dt); c.x += (dx / d) * s; c.z += (dz / d) * s; c.step += s; return; }
     const from = new Vector3(c.x, c.y + r.cast.lift, c.z); [c.x, c.y, c.z] = set.rim; c.pace = 0; r.leap = { t: 0, up: false, from, yaw: c.yaw }; c.yaw = 0.1; g.sound.bell(0.5);
   };
-  const at = m.z - 4;
+  // places to sit: the rim of the basin, the water, her shoulder
+  flock.perches.push(...([[-2.3, 0.47, 91.5, 2.7], [-1.25, WATER + 0.02, 94.6, -2.4, 1], [2.9, WATER + 0.02, 95.6, 2.2, 1], [-3.7, WATER + 0.02, 96.2, 0.6, 1], [-4.4, 0.47, 91.5, 3.4], [4.6, 0.47, 91.5, -2.9], [0.9, WATER + 0.02, 97.2, 1.2, 1]] as const).map(([x, y, z, yaw, wet]) => ({ at: new Vector3(x, y, z), yaw, wet: !!wet })));
+  const at = m.z - 4, SWOOP = 5.2, spear = new Vector3(); let met = false, swoop = 0;
   return {
-    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask her something", act }],
+    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva", act }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
     dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; she?.dispose(); },
@@ -88,8 +92,10 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       const s = g.rider.subject(), d = Math.hypot(s.x - X, s.z - Z), c = g.rig.camera.position; near = damp(near, on ? 1 : smooth(62, 20, d) * 0.62, 0.8, dt);
       // the road goes round the water: whoever rides keeps looking at her, as anybody would
       const away = wrap(Math.atan2(X - s.x, Z - s.z) - s.yaw); g.rig.bias.yaw = on || g.rider.mode !== "ride" ? 0 : clamp(away, -1.3, 1.3) * 0.72 * smooth(40, 20, d) * smooth(2.5, 1.5, Math.abs(away));
-      // high and far against the sky for whoever arrives, down around her head for whoever stops
-      const R = flock.roost; const e = Math.hypot(c.x - X, c.z - Z - 9), wide = clamp(e * 0.12, 5.6, 9); R.at.set(X - (on && set === WIDE ? 2.4 : 0), on && set === TALL ? 6.4 : clamp(1.8 + e * 0.185, 8.2, 18), Z + 9); R.wide = damp(R.wide, wide, 1, dt); R.tall = R.wide * 0.36; R.pace = lerp(8.5, 5.4, near); flock.grown = lerp(1, 1.55, smooth(30, 75, e)); flock.tight = lerp(0, 0.5, near); flock.shun.set(X, WATER + 2.1, Z); flock.update(dt);
+      // around the point of the spear, a little to the outside, so that the name on the building stays free. Once, when you
+      // come into the square, they leave it to have a look at you
+      const R = flock.roost, e = Math.hypot(c.x - X, c.z - Z); if (!met && !on && g.rider.mode === "ride" && d < 64 && d > 48 && Math.abs(away) < 0.6) { met = true; swoop = SWOOP; g.sound.hit("paper", 0.7); } swoop = Math.max(0, swoop - dt); const over = Math.sin(Math.PI * smooth(0, 1, 1 - swoop / SWOOP)) ** 0.8 * (swoop > 0 ? 1 : 0), far = smooth(16, 60, e);
+      if (on) spear.set(X - 5.4, 9.7, Z + 8); /* the sky between the crest and the spear */ else spear.set(X - TIP.x - 3.8, WATER + TIP.y + 0.4, Z - TIP.z); R.at.copy(spear).lerp(spot.set(s.x + Math.sin(s.yaw) * 13 - 4.2, 3.4, s.z + Math.cos(s.yaw) * 13), over); R.wide = damp(R.wide, on ? 2.9 : lerp(3.6, 4.6, far), 1, dt); R.tall = R.wide * 0.55; R.pace = lerp(6.6, 5.2, near) + over * 8.5; flock.grown = damp(flock.grown, on ? 1.4 : lerp(1.15, 1.9, far), 2, dt); flock.bird = far * (1 - over * 0.6); flock.tight = lerp(0.15, 0.4, near); flock.swirl = 0.5 * (1 - over * 0.8); flock.calm = on; flock.fence = on ? X - 2.6 : swoop > 0 ? X - 1.6 : X - 5; flock.shun.set(X, WATER + 3.2, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
       if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (books.length) arrange();

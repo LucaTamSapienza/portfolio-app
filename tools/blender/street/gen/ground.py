@@ -4,6 +4,7 @@ from shapely.geometry import Polygon, box as sbox, Point
 from shapely.ops import unary_union
 from shapely import prepare, contains_xy, distance, points
 from .mesh import UP, unit, v3
+from .campus import bays
 
 ROW = 24.0            # metres of road in one strip of the road painting
 KERB = 0.11           # height of a pavement above the road
@@ -18,7 +19,18 @@ def up_facing(V, F):
 
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.worn = None; s.rows = []; s.mouths = s.corners(); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only; s.worn = None; s.flush = s.meet() if plan.name == "minerva" else None; s.rows = []; s.mouths = s.corners(); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+    def meet(s):
+        """The square is as high as the road: pavements stop at its edge with a round corner and slope down to it."""
+        a = s.p.areas; sq = a["travertine"].envelope; walk = a["sidewalk"].difference(sq); more = []; R = 1.2
+        for r in s.p.roads.values():
+            for d in (0.0, r.length):
+                for sg in (-1, 1):
+                    c = r.at(d, sg * r.width / 2)[0]
+                    if sq.distance(Point(*c)) > 1.2: continue
+                    t = r.at(min(r.length, d + .5), 0)[0] - r.at(max(0, d - .5), 0)[0]; t = t / np.linalg.norm(t) * (1 if d == 0 else -1); n = r.at(d, sg * (r.width / 2 + 1))[0] - c; e = c + t * max(0, next((q for q in np.arange(0, 2.5, .01) if not sq.contains(Point(*(c + t * q + n * .3)))), 0)); m = e + (t + n) * R
+                    more.append(Polygon([e - t * .02, e + t * R, m, e + n * R - t * .02]).difference(Point(*m).buffer(R, 24)))
+        more = unary_union(more); a["sidewalk"] = walk.difference(more); a["travertine"] = unary_union([a["travertine"], more.buffer(.004)]); return unary_union([sq, more])
     def corners(s):
         """Where a street cuts the pavement of another."""
         R = list(s.p.roads.values()); cuts = [r.ribbon(*((r.width / 2, r.width / 2 + w) if sg > 0 else (-r.width / 2 - w, -r.width / 2)), 0, r.length).intersection(q.ribbon(-q.width / 2, q.width / 2, 0, q.length)) for r in R for q in R if q is not r for sg, w in ((1, r.walkL), (-1, r.walkR)) if w]
@@ -47,6 +59,7 @@ class Ground:
         X = np.atleast_2d(X); k = np.ones(len(X))
         for b in s.p.bores: d = b.depth(X); near = np.linalg.norm(X - b.p0, axis=1) < 9; k = np.where(near, np.minimum(k, np.clip((d - .75) / 1.5, 0, 1)), k)
         if s.mouths is not None: k = np.minimum(k, np.clip((distance(s.mouths, points(X)) - .02) / 1.15, .12, 1))
+        if s.flush is not None: k = np.minimum(k, np.clip((distance(s.flush, points(X)) - .02) / 1.3, .03, 1))
         return np.where(contains_xy(s.p.holes, X[:, 0], X[:, 1]), 0, k)
 
     def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; return f"b{int(c[0] // 48)}_{int(c[1] // 48)}"
@@ -215,6 +228,7 @@ def _marks(M, marks, px, hw, y, cut, fine, mid):
 
 def marks_of(plan, road):
     r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for n, z in plan.d["zones"].items() if n != "piano" and isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]      # that one is made of keys: src/play/keyboard.ts
+    m += bays(plan, road)
     if plan.lines.get(road) == "centre": m.append(("dash", 2, r.length, -.06, .06))
     return m
 # how long since the last repaving: the edge of the city waits longest

@@ -154,6 +154,9 @@ def sheet(p):
     for sg in (1, -1): p.b.add(p.n, "prop", Q, [m * sg for m in N], F if sg > 0 else [f[::-1] for f in F], [(q[0], q[1] * 2.4) for q in Q], (1, 1, 1, .5), (.55, .15, 1, .8))
 def sill(w):
     return lambda p: p.box((0, -.02, .0), (w + .16, .045, .24), rough=.75, bevel=.008, faces="udlrf", grime=.6, tint=(1, 1, 1), mat="stone")
+def ledge(w):
+    """A sill cut out of one slab, a hand out of the wall."""
+    return lambda p: p.box((0, -.045, -.10), (w + .26, .11, .58), rough=.8, faces="udlrf", grime=.7, tint=(1, 1, 1), mat="stone")
 def door(w, h, style, d=.2):
     def b(p):
         z = -d + .04

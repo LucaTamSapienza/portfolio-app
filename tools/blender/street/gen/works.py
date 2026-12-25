@@ -5,7 +5,7 @@ from .mesh import UP, v3, unit, hexrgb
 from . import parts as K
 
 LOOK = {   # skin, colour, coping, thickness, buttress every so many metres
-    "railway": ("brick", (.86, .80, .74), "#b3ab98", .8, 6.2), "parapet": ("plaster", (.72, .68, .60), "#b9b1a1", .3, 0), "travertine": ("slab", (.76, .71, .61), "#c9c0ad", .45, 0), "tuff": ("tuff", (1.05, 1.0, .95), "#b3a88f", .5, 0), "basin": ("slab", (.80, .755, .655), "#cfc6b2", .5, 0),
+    "railway": ("brick", (.86, .80, .74), "#b3ab98", .8, 6.2), "parapet": ("plaster", (.72, .68, .60), "#b9b1a1", .3, 0), "travertine": ("slab", (.76, .71, .61), "#c9c0ad", .45, 0), "tuff": ("tuff", (1.05, 1.0, .95), "#b3a88f", .5, 0), "basin": ("slab", (.62, .585, .51), "#a8a190", .5, 0),
 }
 def wall(S, w, seed):
     if w["style"] == "hoarding": return hoarding(S, w, seed)
