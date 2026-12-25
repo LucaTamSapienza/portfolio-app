@@ -246,7 +246,7 @@ def cloth(blend, maps, out, outfits):
             r = .93 - .05 * np.clip(c.wear, 0, 1)
         c.h += n2 * (.00010 if name == 'jeans' else .00006)
         if name == 'polo' and part in ('front', 'back'):
-            waist[y0:y1, x0:x1] = step(my - lo[1], .16, .09)
+            waist[y0:y1, x0:x1] = step(my - lo[1], .25, .10)
         H[y0:y1, x0:x1], alb[y0:y1, x0:x1], rough[y0:y1, x0:x1] = c.h, col, r
     # Rows run up the texture here; flip when writing.
     px = 1 / (N * list(panels.values())[0]['scale'])          # metres per texel
@@ -385,7 +385,7 @@ def backpack(blend, maps, out):
             ok = (i >= 0) & (i < sh[1]) & (j >= 0) & (j < sh[0])
             col[j[ok], i[ok]] = col[j[ok], i[ok]] * .72 + np.array([.30, .27, .23]) * .28 * r.uniform(.3, 1)
         if name == 'polo' and part in ('front', 'back'):
-            waist[y0:y1, x0:x1] = step(my - lo[1], .16, .09)
+            waist[y0:y1, x0:x1] = step(my - lo[1], .25, .10)
         H[y0:y1, x0:x1], alb[y0:y1, x0:x1] = c.h + fine * .00005, col
         rough[y0:y1, x0:x1] = .56 + dust * .22 - np.clip(rub, 0, 1) * .06
     px = 1 / (N * panels['0']['scale'])

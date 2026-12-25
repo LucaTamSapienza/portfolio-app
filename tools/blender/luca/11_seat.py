@@ -8,6 +8,7 @@ import fk, seat
 from parts import append, material, dress, clean, thin, on_rig
 
 LOD = int(opt('lod', 0))
+PRESS = .055                 # how high above the stone the jeans feel it
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.scene.render.fps = 30
 M = {n: material(n + '_sit', nrm='sit_normal', orm='sit_orm') for n in ('denim', 'knit')}
@@ -55,6 +56,20 @@ def follow(low, high, moves):
     return [o_ / np.maximum(seen, 1)[:, None] for o_ in out]
 
 
+def beside(low, high, move):
+    """The same through the shortest way in space: for the collar, whose pattern is folded on itself."""
+    tri, _ = fan(high)
+    h = coords(high)
+    tree = BVHTree.FromPolygons([tuple(p) for p in h], [tuple(int(i) for i in t) for t in tri])
+    out = np.zeros((len(low), 3))
+    for v, p in enumerate(low):
+        co, _, i, _ = tree.find_nearest(Vector(p))
+        a, b, c = h[tri[i]]
+        k = np.linalg.lstsq(np.array([a, b, c]).T, np.array(co), rcond=None)[0]
+        out[v] = (k / max(k.sum(), 1e-9)) @ move[tri[i]]
+    return out
+
+
 def undo(x, n, w, mats):
     """Back to the skeleton at rest. three.js skins normals with the plain matrix: undo exactly that."""
     m = np.linalg.inv(np.einsum('vb,bij->vij', w, mats))
@@ -67,12 +82,15 @@ HIGH = {'polo': (D['polo_high'], E['polo_high']), 'collar': (full, E['collar'])}
 if LOD:
     thin(D['collar'], 1100); thin(D['jeans'], 3000); thin(D['polo'], 5200); thin(D['buttons'], 40)
 else:
-    thin(D['jeans'], 6000); thin(D['polo'], 9000); thin(D['collar'], 1500)
+    thin(D['jeans'], 6000); thin(D['polo'], 8600); thin(D['collar'], 1500)
 turned = {}
 for n in ('polo', 'collar'):
     o, (h, p) = D[n], HIGH[n]
     x, _ = flat(o)
     Hx, Px = flat(h)[0], flat(p)[0]
+    if n == 'collar':
+        turned[n] = x + beside(x, h, Px - Hx)
+        continue
     base, d = follow(o, h, [Hx, Px - Hx])
     off = np.linalg.norm(base - x, axis=1)
     print('FOLLOW', n, 'off the full cloth, mm, half 99% all', *[round(float(np.percentile(off, q)) * 1000, 1) for q in (50, 99, 100)], 'lost', int((off > .008).sum()))
@@ -85,6 +103,11 @@ new = []
 for n in ('jeans', 'polo', 'collar', 'buttons'):
     o = D[n]
     x, nr = flat(o)
+    if n == 'jeans':
+        # the weight of a body does more than cloth on a hard body can show: what is close to the stone goes flat on it
+        on = (x[:, 2] < seat.WALL + PRESS) & (x[:, 1] > seat.STONE[0] - .005)
+        t = np.clip((x[on, 2] - seat.WALL) / PRESS, 0, 1)
+        x[on, 2] = seat.WALL - .004 + (PRESS + .004) * t ** 1.8
     w = weights_array(o, names); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
     x0, n0 = undo(x, nr, w, here)
     x1 = undo(turned[n], nr, w, there)[0] if n in turned else x0
