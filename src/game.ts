@@ -196,7 +196,7 @@ export class Game {
   }
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
-    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); if (!this.journey.passage) for (const f of this.journey.place.watch) f(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus, this.surround.indoors); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); if (!this.journey.passage) for (const f of this.journey.place.watch) f(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
     const R = this.rainfall; R.follow(this.rig.camera.position, dt); if (R.mesh.visible && this.rider.cast.drips) { const m = this.back; this.rider.cast.drips(R.crown.value, m); (R.back.value as Vector4).set(m.x, m.y + 0.055, m.z, s.yaw); }
   }
   /** Daylight at the nearest mouth, and how much of the air outside is between the eye and the tiles. */

@@ -19,6 +19,8 @@ export class Surround {
     this.cam = new CubeCamera(0.15, 400, this.target); this.cam.layers.set(stage.tier.lod === 1 ? BIG : STATIC); if (stage.webgpu) { this.sheet = stage.sheet(size, size); stage.renderer.initRenderTarget(this.target); }
   }
   private room: Indoors | null = null; private rush = 0;
+  /** The eye is in a room, or at its door. */
+  get indoors() { return !!this.room; }
   /** Which room the eye is in, if any. Six sides in a row when that changes: a street must not linger in what shines. */
   private enter() { const eye = this.stage.camera?.position; let now: Indoors | null = null; if (eye) for (const q of ROOMS) if (q.holds(eye)) now = q; if (now !== this.room) { this.room = now; this.rush = 6; } }
   private aim(at: Vector3) { const c = this.cam as any, r = this.stage.renderer, p = this.room?.heart ?? at; if (c.coordinateSystem !== r.coordinateSystem) { c.coordinateSystem = r.coordinateSystem; c.updateCoordinateSystem(); } this.cam.position.copy(p); this.cam.updateMatrixWorld(true); }
