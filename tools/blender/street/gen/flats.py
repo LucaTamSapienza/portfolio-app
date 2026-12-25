@@ -218,8 +218,8 @@ def palazzina(S, b):
             for k in range(nb + 1): u = np.clip(EDGE + k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
         elif front: foot(S, o, F, rng, us, m, fl, b)
         void = None      # under the first floor of a house on pillars there is no wall: the corner is open too, and nothing hangs there
-        if pil and kind == "side":
-            q, Nf = next((q[1], q[4][[0, 2]]) for q in W if q[5] == "front"); far = [abs(float((e - q) @ Nf)) for e in (a, a + U[[0, 2]] * w)]; void = (0.0, back) if far[0] < far[1] else (w - back, w); o.voids.append((*void, y0, fl + H - .3))
+        if pil and not front:
+            q, Nf = next((q[1], q[4][[0, 2]]) for q in W if q[5] == "front"); far = [abs(float((e - q) @ Nf)) for e in (a, a + U[[0, 2]] * w)]; void = None if min(far) > 1 else (0.0, back) if far[0] < far[1] else (w - back, w); void and o.voids.append((*void, y0, fl + H - .3))      # a back that meets the front is open at that end too
         for f in range(0 if not front else 1, n):
             y = fl + f * H
             if front and office: offices(S, o, rng, us, y, f, (2, (nb - 1) // 2)); f == n - 1 and late(S, rng); continue
