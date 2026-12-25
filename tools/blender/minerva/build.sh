@@ -20,3 +20,9 @@ b maps "$W" normal 2048; b maps "$W" marks 2048; b maps "$W" shade 1024
 py paint "$W"
 for k in sky:48 flood:24 answer:24; do b light "$W" ${k%:*} 2048 ${k#*:}; b light "$W" ${k%:*} 1024 $((${k#*:} * 2)) bronze; done
 py sheets "$W" "$OUT"
+# the fist is made again bone by bone, takes the place of the one that came with the body, and has its own four sheets
+uv run --no-project --with numpy --with scipy --with scikit-image python $HERE/hand.py "$W" .0085
+py plain "$W"
+node $HERE/refit.mjs "$OUT/colossus.glb" "$OUT/colossus_far.glb" "$W/bronze.json" "$OUT" "$W/solid.json"
+b fist "$W" 1024
+py fist_paint "$W" "$OUT/colossus.json" "$OUT"

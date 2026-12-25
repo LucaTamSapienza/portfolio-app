@@ -1,6 +1,6 @@
 // Minerva in the basin: a marble head five metres high, a bronze shield whose other half is its reflection, a fist that has
 // not let go of the spear. Lit by lamps that were baked one by one. She is ready before anybody arrives; what she does is in minerva.ts.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix3, Matrix4, Mesh, NoColorSpace, PlaneGeometry, Raycaster, SRGBColorSpace, Vector3, type Texture } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix3, Matrix4, Mesh, NoColorSpace, PlaneGeometry, Raycaster, RepeatWrapping, SRGBColorSpace, Vector3, type Texture } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { softAt } from "../actors/lit.ts";
 import type { Game } from "../game.ts";
@@ -24,14 +24,20 @@ export class Goddess {
   constructor(readonly place: Place, readonly x: number, readonly z: number) { this.root.position.set(x, WATER, z); this.root.rotation.y = Math.PI; place.root.add(this.root); }
 
   async raise(g: Game) {
-    const A = g.assets, base = `${A.base}minerva/`, kinds = ["color", "bake", "orm", "normal"], sheet = (who: string) => Promise.all(kinds.map((n) => A.ktx2.loadAsync(`${base}colossus_${who}${n}.ktx2`))), [close, distant, info, marble, bronze] = await Promise.all([A.model("minerva/colossus.glb"), A.model("minerva/colossus_far.glb"), fetch(`${base}colossus.json`).then((r) => r.json() as Promise<Info>), sheet(""), sheet("bronze_")]); if (!close || !distant) return;
-    this.maps = [...marble, ...bronze]; this.maps.forEach((t, i) => { t.colorSpace = i % 4 < 2 ? SRGBColorSpace : NoColorSpace; t.anisotropy = g.stage.tier.aniso; });
-    const made = (m: Texture[], more: Look, name: string) => solid({ map: m[0], bake: m[1], orm: m[2], normal: m[3], bulbs: this.bulbs, ao: 1, rough: 1, bump: 1, ...more }, name), stuff = { stone: made(marble, { ripple: 0.22, metal: 0, specular: 0.7 }, "marble"), bronze: made(bronze, { ripple: 0.4, metal: 0.6, specular: 1, fuzz: new Color(0.06, 0.1, 0.15) }, "bronze") }; // the edge of old bronze keeps the sky: without it a spear against the evening is a black plank
+    const A = g.assets, base = `${A.base}minerva/`, kinds = ["color", "bake", "orm", "normal"], sheet = (who: string) => Promise.all(kinds.map((n) => A.ktx2.loadAsync(`${base}colossus_${who}${n}.ktx2`))), [close, distant, info, marble, bronze, fist, skin] = await Promise.all([A.model("minerva/colossus.glb"), A.model("minerva/colossus_far.glb"), fetch(`${base}colossus.json`).then((r) => r.json() as Promise<Info>), sheet(""), sheet("bronze_"), A.model("minerva/fist.glb"), Promise.all(kinds.map((n) => A.ktx2.loadAsync(`${base}fist_${n}.ktx2`)))]); if (!close || !distant) return;
+    this.maps = [...marble, ...bronze, ...skin]; this.maps.forEach((t, i) => { t.colorSpace = i % 4 < 2 ? SRGBColorSpace : NoColorSpace; t.anisotropy = g.stage.tier.aniso; });
+    const made = (m: Texture[], more: Look, name: string) => solid({ map: m[0], bake: m[1], orm: m[2], normal: m[3], bulbs: this.bulbs, ao: 1, rough: 1, bump: 1, ...more }, name), stuff = { stone: made(marble, { ripple: 0.22, metal: 0, specular: 0.7 }, "marble"), bronze: made(bronze, { ripple: 0.4, metal: 0.6, specular: 1, fuzz: new Color(0.022, 0.03, 0.036) }, "bronze") }; // the edge of old bronze keeps a little of the sky
     for (const what of ["stone", "bronze"] as const) for (const far of [false, true]) (far ? distant : close).scene.getObjectByName(what)?.traverse((c) => {
       const m = c as Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), stuff[what]); o.name = what; if (what === "bronze") o.userData.tint = BRONZE; o.castShadow = o.receiveShadow = true; o.visible = !far; this.root.add(o); (far ? this.far : this.near).push(o);
     });
+    // the hand was made after her, bone by bone, and has its own four sheets (hand.py)
+    const own = made(skin, { ripple: 0.22, metal: 0, specular: 0.7 }, "marble"); fist?.scene.traverse((c) => { const m = c as Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), own); o.name = "fist"; o.castShadow = o.receiveShadow = true; this.root.add(o); });
     // the shield again with twice the relief, for whoever stands under her chin. It comes when everything else is here, and a phone never asks for it
-    if (g.stage.tier.lod !== 1) void g.rider.later.then(() => A.ktx2.loadAsync(`${base}colossus_bronze_fine.ktx2`)).then((t) => { t.colorSpace = NoColorSpace; t.anisotropy = g.stage.tier.aniso; if (this.gone) return t.dispose(); this.maps.push(t); (stuff.bronze.userData.look as Look).normal = t; }).catch(() => { /* the plain relief stays */ });
+    if (g.stage.tier.lod !== 1) void (async () => {
+      await g.rider.later; const look = stuff.bronze.userData.look as Look, late = async (n: string) => { const t = await A.ktx2.loadAsync(`${base}colossus_bronze_${n}.ktx2`); t.colorSpace = NoColorSpace; t.anisotropy = g.stage.tier.aniso; if (this.gone) { t.dispose(); return null; } this.maps.push(t); return t; }, fine = await late("fine"); if (fine) look.normal = fine;
+      // and the grain that no sheet has room for: hammer, scratches, pores, a tile of ninety centimetres
+      const grain = fine && await late("grain"); if (grain) { grain.wrapS = grain.wrapT = RepeatWrapping; Object.assign(look, { weave: grain, weaves: 12.5, relief: 0.8, thread: 0.8 }); }
+    })().catch(() => { /* the plain relief stays */ });
     // the colour of the evening, read where she stands
     const l = this.place.level; if (l) { const s = softAt({ info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, this.x, WATER, this.z - 4); for (const m of [s.at[2], s.at[3]]) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const e = m.elements[i * 3 + k] / 6; if (k === 0) this.sky.r += e; if (k === 1) this.sky.g += e; if (k === 2) this.sky.b += e; } this.sky.multiplyScalar(1 / Math.max(0.2, info.mean.sky)); } else this.sky.setRGB(0.5, 0.55, 0.75);
     this.life(); this.lampsUnderWater(); asStatic(this.root); for (const o of this.root.children) if (o.userData.unseen) o.layers.set(0); this.update();

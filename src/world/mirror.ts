@@ -33,7 +33,7 @@ export class Mirror {
   }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
-  see(slope: N, rough: N): N {
+  see(slope: N, rough: N, /** Still water has no dust to take the colour out of what it shows. */ pure: N = float(0)): N {
     // no water in a street is a sheet of glass: the air moves it a little, and the corner of a house never comes back as a straight line
     const g = positionWorld.xz.toVar(), t = time.mul(0.7), breath = vec2(sin(g.y.mul(5.3).add(sin(g.x.mul(3.3).add(t)).mul(1.7)).add(t)).add(sin(g.y.mul(23).sub(g.x.mul(14.3)).add(t.mul(1.9))).mul(0.7)), sin(g.x.mul(9.7).add(g.y.mul(2.9)).sub(t))).mul(0.0013);
     const far = length(cameraPosition.sub(positionWorld)), free = vec2(screenUV.x, screenUV.y.oneMinus()).add(slope.add(breath).mul(clamp(float(9).div(far.add(3)), 0.15, 1.4))).toVar(), at = clamp(free, 0.003, 0.997).toVar(), r = rough.mul(rough), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3);
@@ -44,7 +44,7 @@ export class Mirror {
     // puddles too: water in a street carries dust, and a hollow under a pine is dark, not a hole. And stone takes the edge off the blue of the evening: only lamps keep all of their colour
     // A lamp that has half left the picture would leave its streak behind, cut with a knife along the edge: there no light is much stronger than the road
     const side = smoothstep(0.06, 0.004, min(at.x, at.x.oneMinus())), all = mix(lid(clear, 7), mix(streak, streak.div(luminance(streak).mul(3).add(1)), side), max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
-    return mix(vec3(l), all, smoothstep(0.25, 1.6, l).mul(0.42).add(0.58)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
+    return mix(vec3(l), all, max(smoothstep(0.25, 1.6, l).mul(0.42).add(0.58), pure)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */

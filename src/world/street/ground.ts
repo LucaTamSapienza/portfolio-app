@@ -134,7 +134,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     else {
       // a mirror where the water stands, a long smear where it only wets. Cobbles break it in pieces: each stone is a small lens of its own
       const v = normalize(cameraPosition.sub(w)), film = max(pool.add(damp.mul(gloss)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond), f = float(0.03).add(mix(mix(grain, mix(0.78, 0.66, step(kind, SIDEWALK + 0.5)), pour), 0.97, clean).mul(clamp(v.y, 0, 1).oneMinus().pow(5)));
-      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool).add(lean).add(facet.mul(clean.oneMinus())), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean)).mul(f).mul(film).mul(still)); });
+      open.mulAssign(film.mul(mirror.on).oneMinus()); If(film.greaterThan(0.004), () => { glow.assign(mirror.see(rings(kit.rain).mul(pool).add(lean).add(facet.mul(clean.oneMinus())), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean), pond).mul(f).mul(film).mul(still)); });
     }
     return vec4(col, 1);
   });
