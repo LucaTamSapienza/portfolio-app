@@ -194,7 +194,7 @@ def rationalist(S, b):
             y = fl + f * H
             for k, u in enumerate(us):
                 if k in bays and y < fl + P: continue
-                if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "hall"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "shop"), u, fl, 0, "#cfc6b2"); o.box(u, fl - .11, .10, 2.7, .20, .62, col="#b3aa97", mask=(.1, .5, 0, 0), faces="ulrf"); continue
+                if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "hall"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "shop"), u, fl, 0, "#cfc6b2"); o.box(u, fl - .11, .10, 2.7, .20, .62, col="#b3aa97", mask=(.1, .5, 0, 0), faces="ulrf", bevel=0); continue
                 hg = 2.75 if f else 2.2
                 if deep:      # walls half a metre thick: the glass is far back, the sill is a slab, the blinds stop where somebody left them
                     o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); c = ink(); o.part(f"wr_d{hg}_{c}_{v}", K.window(ww, hg, f"grid:{v}:{c}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
