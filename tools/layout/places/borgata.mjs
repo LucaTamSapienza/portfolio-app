@@ -56,7 +56,7 @@ p.line("pine", "main", "R", 246, 366, 13, 3.4, { r: 0.5, jitter: 1.4, skip: [4] 
 p.line("pine", "main", "L", 262, 366, 14, 3.2, { r: 0.5, jitter: 1.2 });
 p.line("lamp", "main", "R", 14, 360, 34, 0.55, { r: 0.12 });
 p.line("pole", "main", "L", 24, 170, 29, 0.2, { r: 0.14, skip: [3] });
-[[16, 40], [-12, 58], [20, 122], [-14, 104], [30, 60], [58, 90], [-22, 150], [24, 170]].forEach(([x, z], i) => p.prop(["pine", "cypress", "lemon", "oleander"][i % 4], x, z, i));
+[[16, 40], [-12.5, 51.5], [16, 116.5], [-14, 104], [30, 60], [58, 90], [-22, 150], [24, 170]].forEach(([x, z], i) => p.prop(["pine", "cypress", "lemon", "oleander"][i % 4], x, z, i));
 for (const [kind, s, off, box] of [["car_panda_white", 58.6, -1.02, [0.85, 1.9]], ["car_hatch_grey", 97.3, -0.94, [0.92, 2.05]], ["car_panda_green", 141, -1.05, [0.85, 1.9]]]) p.line(kind, "main", "R", s, s, 9, off, { box });
 p.prop("dumpster", -6.2, 176, 0.35, { box: [0.6, 0.8] }).prop("dumpster", -7.2, 179.5, 0.35, { box: [0.6, 0.8] });
 p.prop("nasone", 6.9, 178, -2, { r: 0.25 });

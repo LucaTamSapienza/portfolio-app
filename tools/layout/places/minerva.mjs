@@ -28,6 +28,8 @@ p.prop("car_hatch_grey", 3.45, 33.9, 0, { box: [0.9, 2.05] }); p.prop("scooters_
 // and whoever has a lesson at seven leaves his scooter where the hedge ends
 p.prop("scooters", 14.6, 75.6, Math.PI / 2, { box: [1, 1.3] }); p.prop("scooters", 18.4, 75.7, Math.PI / 2, { box: [1, 1.3] });
 p.prop("minerva", 0, 100.5, Math.PI, { r: 2 });
+// three pines that were here before the paving: each in its square of earth, well off the line the scooter takes
+for (const [x, z] of [[18, 92], [-18, 92], [22, 118]]) p.prop("pine", x, z, 0, { r: 0.45 });
 p.marker("ask", 0, 86, 0);
 p.portal("entry", "viale", 34, -1, { to: "martes", at: "exit" });
 p.portal("exit", "uscita", 76, 1, { to: "colosseo", at: "entry" });
