@@ -120,5 +120,9 @@ def check(S):
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
     jerk = max(getattr(S.g, "string", None) or [0]); print(f"kerbs: {len(getattr(S.g, 'string', []))} stones, at most {jerk * 1000:.1f} mm out of line")
     if jerk > .0025: raise SystemExit("a kerb that jerks from stone to stone")
+    stones = np.array(getattr(S, "stones", None) or [1.0])      # blocks of one wall come from one quarry: two tones side by side are a chessboard
+    if np.abs(stones / stones.mean() - 1).max() > .09: raise SystemExit("a low wall made of stones of different colours")
+    holes = S.g.gaps() if hasattr(S.g, "laid") else []
+    if holes: raise SystemExit(f"pavements without a kerb (metres, x, z): {holes[:30]}")
     bad = faults(S.fronts) + wires(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

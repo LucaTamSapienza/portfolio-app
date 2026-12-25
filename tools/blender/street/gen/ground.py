@@ -25,7 +25,11 @@ def heights(P, F, Q):
 
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else s.stones(); s.rows = []; s.trod = s.paths(); old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only
+        if plan.name == "colosseo":      # what is left of a pavement when two streets and a corner cut it: fingers of stone as thin as a coin. They go to the cobbles
+            w = unary_union([Polygon(q.exterior, [r for r in q.interiors if not Polygon(r).buffer(-.1).is_empty]) for q in polys(plan.areas["sidewalk"]) if not q.buffer(-.2).is_empty]); plan.areas["sidewalk"] = o = w.buffer(-.08, join_style=2).buffer(.08, join_style=2).intersection(w)
+            plan.areas["sampietrini"] = unary_union([plan.areas["sampietrini"], w.difference(o).buffer(.02)]).difference(o)
+        s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else s.stones(); s.rows = []; s.trod = s.paths(); old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
     def paths(s):
         """Lines that people have trodden in a meadow, with half their width, and all the room they take."""
         z = s.p.d["zones"].get("trod")
@@ -44,9 +48,8 @@ class Ground:
                 if out and out[-1] < 4.45: e = out[-1]; more.append(Polygon([at(3.6, sg * (e - .05)), at(2.6, sg * (e + .22)), at(1.5, sg * 4.75), at(.85, sg * 5.25), at(.6, sg * 5.25), at(.6, sg * 4.45), at(.04, sg * 4.45), at(.04, sg * (e - .05))]).buffer(0).difference(built))
         if more: a["sidewalk"] = unary_union([a["sidewalk"], *more])
     def stones(s):
-        """At the Colosseum the pavements of two asphalt streets end on a carriageway of cobbles: they slope down to it, or their heads stand there like white blocks."""
-        if s.p.name != "colosseo": return None
-        g = unary_union([r.ribbon(-r.width / 2, r.width / 2) for r in s.p.roads.values() if r.surface == "sampietrini"]); prepare(g); return g
+        """At the Colosseum the kerb turns at every corner (zone `kerbs` of the plan), so no pavement has to slope down where it ends."""
+        return None
     def meet(s):
         """The square is as high as the road: pavements stop at its edge with a round corner and slope down to it."""
         a = s.p.areas; sq = a["travertine"].envelope; walk = a["sidewalk"].difference(sq); more = []; R = 1.2
@@ -60,6 +63,7 @@ class Ground:
         more = unary_union(more); a["sidewalk"] = walk.difference(more); a["travertine"] = unary_union([a["travertine"], more.buffer(.004)]); return unary_union([sq, more])
     def corners(s):
         """Where a street cuts the pavement of another."""
+        if s.p.name == "colosseo": return None
         R = list(s.p.roads.values()); cuts = [r.ribbon(*((r.width / 2, r.width / 2 + w) if sg > 0 else (-r.width / 2 - w, -r.width / 2)), 0, r.length).intersection(q.ribbon(-q.width / 2, q.width / 2, 0, q.length)) for r in R for q in R if q is not r for sg, w in ((1, r.walkL), (-1, r.walkR)) if w]
         g = unary_union([c for c in cuts if not c.is_empty and c.area > .5] or [Point(1e6, 1e6)]); prepare(g); return None if g.geom_type == "Point" else g
     def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None, big=None, chart=None, on=None):
@@ -128,9 +132,9 @@ class Ground:
             n = int(np.ceil(r.length / ROW)); h = r.width / 2
             for k in range(n):
                 s0, s1 = k * ROW, min(r.length, (k + 1) * ROW)
-                for q in s.local(r, s.lanes[r.id], s0, s1, -h, h):
+                for surf, q in [(m, t) for q in s.local(r, s.lanes[r.id], s0, s1, -h, h) for m, g in s.sill(r, q) for t in polys(g)]:
                     row = len(s.rows); s.rows.append((r.id, k))
-                    s.emit(s.cell(r, k), r.surface, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, k / 255, r.width / 20, 0), cell=1.0, big=(1, 12) if s.p.name == "colosseo" else None)
+                    s.emit(s.cell(r, k), surf, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, k / 255, r.width / 20, 0), cell=1.0, big=(1, 12) if s.p.name == "colosseo" else None, tint=(.80, .80, .82, .5) if surf == "asphalt" and s.p.name == "colosseo" else (1, 1, 1, .5))
                 for sg, w in ((1, r.walkL), (-1, r.walkR)):
                     if not w: continue
                     w += 1.7 * any(np.linalg.norm(r.at((s0 + s1) / 2)[0] - B.p0) < ROW / 2 + 3 for B in p.bores)      # it opens before a tunnel, see `turns`
@@ -139,6 +143,15 @@ class Ground:
                         s.emit(s.cell(r, k), "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, cell=.4 if any(abs(r.project(t[None])[0][0] - (s0 + s1) / 2) < ROW / 2 + 2 and abs(r.project(t[None])[1][0]) < b + 1 for t in s.trees) and sg > 0 else 1.0, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
                     left = left.difference(r.ribbon(a, b, s0, s1))
         s.squares = {}; s.sheets = {}
+        if s.p.name == "colosseo":      # what belongs to no street: the pavement that turns a corner, and the one that goes round the monument
+            face = unary_union([taken] + [v for k, v in squares.items() if k == "sampietrini"]); prepare(face)
+            for q in polys(s.inside(left)):
+                if q.area < .02: continue
+                c = q.centroid; far = lambda L, W: (lambda d: np.stack([np.clip(1 - d, 0, 1), np.clip(d, 0, 1), 0 * d, 0 * d], 1))(distance(face, points(W)) / 1.6)
+                x0, z0, x1, z1 = q.bounds
+                for x in np.arange(x0, x1, 24.0):
+                    for z in np.arange(z0, z1, 24.0):
+                        for t in polys(q.intersection(sbox(x, z, x + 24, z + 24))): s.emit(f"b{int((t.centroid.x + s.p.shift) // s.p.block)}_{int(t.centroid.y // s.p.block)}", "sidewalk", t, lambda L: L, lambda L, W: W, t.bounds, lift=KERB, dens=6, mask=far)
         for surf, g in squares.items():
             g = s.inside(g.buffer(-0.01).buffer(0.035))      # a finger under the edge of the road: no light through the seam
             for i, q in enumerate(polys(g)):
@@ -147,6 +160,11 @@ class Ground:
                 if surf == "grass": s.lawn(q); continue
                 b = q.bounds; c = "_".join(str(int((v + o) // s.p.block)) for v, o in zip(q.centroid.coords[0], (s.p.shift, 0))); s.sheets.setdefault(surf, []).append((q, s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, big=(8, 8) if s.p.name == "colosseo" else None, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))))
         s.covered = unary_union([taken, walk_all] + [q for v in s.squares.values() for q in v])
+    def sill(s, r, q):
+        """Where the cobbles take over along an asphalt street: [(what it is made of, the piece)]. The row of slabs between the two is laid by arena.py."""
+        z = s.p.d["zones"].get("sills", {}).get(r.id)
+        if not z: return [(r.surface, q)]
+        cut, way = z; up, down = q.intersection(sbox(cut, -99, 1e4, 99)), q.intersection(sbox(-99, -99, cut, 99)); return [("sampietrini", up if way > 0 else down), (r.surface, down if way > 0 else up)]
     def steps(s, L, W):
         """Where feet have passed the grass gives up, first in the middle."""
         k = np.max([np.clip(1.25 - distance(l, points(W)) / (1.35 * h), 0, 1) for l, h in s.trod[0]], 0); return np.stack([k, 0 * k, 0 * k, 0 * k], 1)
@@ -166,18 +184,24 @@ class Ground:
                         if t.area > .02: s.emit(f"farbland{int(x // 120)}_{int(z // 120)}", "grass", t, lambda L: L, lambda L, W: W, q.bounds, lift=.02, dens=2.5, cell=.75, big=(.75, .75), mask=s.steps, chart=ch + LENT if ch >= 0 else -1, on=lawn)
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, laid along a string, wherever a pavement meets the road."""
-        rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk"); s.string = []      # how far each stone is from the mason's string, for the audit
+        rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk"); s.string, s.laid = [], []      # how far each stone is from the mason's string, for the audit
         if walk is None: return
         prepare(walk)
-        s.underlay()
-        for r in s.p.roads.values():
+        s.underlay(); paved, turned = s.paved, s.lines()
+        if turned: paved = unary_union([s.paved] + s.squares.get("sampietrini", [])); prepare(paved)
+        for r in [*s.p.roads.values(), *turned]:
             for sg, w in ((1, r.walkL), (-1, r.walkR)):
                 if not w: continue
-                d = 0.0; stood = lambda q: 0 < q < r.length and float(s.fall(r.at(q, sg * (r.width / 2 + .3))[0])[0]) > .02 and contains_xy(walk, *r.at(q, sg * (r.width / 2 + .3))[0]) and contains_xy(s.paved, *r.at(q, sg * (r.width / 2 - .3))[0])
-                while d < r.length - 0.4:
-                    l = min(rng.uniform(0.8, 1.15), r.length - d); m = d + l / 2; c = r.at(m, sg * (r.width / 2 + 0.3))[0]; f = r.at(m, sg * (r.width / 2 - 0.3))[0]
+                d = 0.0; edge = lambda q: 0 < q < r.length and contains_xy(walk, *r.at(q, sg * (r.width / 2 + .06))[0]) and contains_xy(paved, *r.at(q, sg * (r.width / 2 - .06))[0]); stood = lambda q: 0 < q < r.length and float(s.fall(r.at(q, sg * (r.width / 2 + .3))[0])[0]) > .02 and contains_xy(walk, *r.at(q, sg * (r.width / 2 + .3))[0]) and contains_xy(paved, *r.at(q, sg * (r.width / 2 - .3))[0])
+                while d < r.length - (.2 if turned else .4):
+                    l = min(rng.uniform(0.8, 1.15) if r not in turned else rng.uniform(.42, .58), r.length - d)
+                    if turned:      # a stone ends where the edge ends, and the next one begins there: at a corner no hole and no two stones in one place
+                        if not edge(d + .02): d += .05; continue
+                        l = next((e for e in np.arange(.05, l, .05) if not edge(d + e)), l)
+                        if l < .1: d += l; continue
+                    m = d + l / 2; c = r.at(m, sg * (r.width / 2 + 0.3))[0]; f = r.at(m, sg * (r.width / 2 - 0.3))[0]
                     low = float(s.fall(c)[0])
-                    if low > .02 and contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
+                    if low > .02 and (turned or contains_xy(walk, *c) and contains_xy(paved, *f)) and (s.only is None or contains_xy(s.only, *c)):
                         a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2 - .012))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2 - .012))[0]
                         A, B = (np.array([q[0], s.p.y(q[0], q[1]) + .8 * float(s.heave(q[0], q[1])) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
                         # front of the stone looks at the road. The mason pulled a string: seen from the saddle, along the line, six millimetres from a stone to the next are a kerb that jerks
@@ -185,12 +209,25 @@ class Ground:
                         lift, nudge = rng.uniform(-.003, .004), rng.uniform(-.0015, .0015); g = .60 + .035 * np.sin(d * .11 + sg * 2) + .02 * np.sin(d * .43) + rng.uniform(-.035, .035); g *= .84 if s.p.name == "colosseo" else 1; warm = (g, g * rng.uniform(.97, 1), g * rng.uniform(.93, .97), rng.uniform(.3, .8)); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
                         # on a hill the pavement leans: two millimetres were not enough to keep it under the stone
                         along, up = U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)); mid = (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + (.006 if s.trees else .002) - 0.13) + W * nudge; round_ = rng.uniform(.016, .03); gap = rng.uniform(.001, .004)
-                        s.b.box(s.cell(r, d // ROW), stone, mid, along, up, W, (L - gap * 2, 0.26, width + 0.02), bevel=round_, tint=warm, mask=(0, .6, 0, worn), dens=8, faces="u" + ends, uv0=uv); s.string.append(abs(nudge))
+                        s.b.box(s.cell(r, d // ROW), stone, mid, along, up, W, (L - gap * 2, 0.26, width + 0.02), bevel=round_, tint=warm, mask=(0, .6, 0, worn), dens=8, faces="u" + ends, uv0=uv); s.string.append(abs(nudge)); s.laid += [(*a, *b)] if turned else []
                         # earth and mortar show in the joints, never the void. A crack measured from inside would be black: it borrows the light of the stone over it
                         ch = s.cell(r, d // ROW); lent = int(s.b.items[(ch, stone)][-1][7][0]) + LENT if s.b.atlas else -1; e, m0 = along * (L / 2 + .02), (A + B) / 2 - UP * .015; f0, r0 = W * (width / 2 + .001), -W * .09
                         s.b.add(ch, "cement", [m0 - e + f0, m0 + e + f0, m0 + e + r0, m0 - e + r0, m0 - e + f0 - UP * .24, m0 + e + f0 - UP * .24], [UP, UP, UP, UP, W, W], [(0, 1, 2), (0, 2, 3), (4, 5, 1), (4, 1, 0)], (0, 0), (.23, .21, .185, .9), (0, 1, 0, 0), (L / 2, .07), lent)
                         s.face(s.cell(r, d // ROW), stone, mid + W * (width / 2 + .01), along, up, W, L / 2 - gap, max(.13, .26 - KERB * low), round_, warm, worn, uv)
                     d += l
+    def lines(s):
+        """Edges that no street has: corners, and the paving round the monument. Streets without a width, with the pavement on their left."""
+        out = []
+        for i, l in enumerate(s.p.d["zones"].get("kerbs", {}).get("lines", [])): out.append(type(next(iter(s.p.roads.values())))({"id": f"kerb{i}", "surface": "", "width": 0, "walkL": 1.6, "walkR": 0, "closed": False, "step": .5, "pts": [[x, 0, z] for x, z in l]}))
+        return out
+    def gaps(s):
+        """Metres of pavement that look at a carriageway with no kerb between them."""
+        if not s.laid: return []
+        from shapely.geometry import LineString
+        walk = s.p.areas["sidewalk"]; face = unary_union([s.paved] + s.squares.get("sampietrini", [])); kerb = unary_union([LineString([l[:2], l[2:]]).buffer(.16, cap_style=2) for l in s.laid]).buffer(.03); edge = walk.boundary.intersection(face.buffer(.03)).difference(kerb); edge = edge if s.only is None else edge.intersection(s.only.buffer(-.5))
+        from shapely.ops import linemerge
+        edge = linemerge(edge) if edge.geom_type == "MultiLineString" else edge
+        return [(round(g.length, 2), *np.round(g.coords[0], 2).tolist(), *np.round(g.coords[-1], 2).tolist()) for g in getattr(edge, "geoms", [edge]) if g.length > .3 and float(s.fall(np.array(g.interpolate(.5, True).coords[0]))[0]) > .9]      # inside a tunnel the pavement is as low as the road
     def face(s, chunk, stone, O, U, V, W, h, buried, b, tint, worn, uv):
         """The side of a stone that looks at the road. Tyres and gutter water keep it darker than the top, and darker still at the foot.
         What is under the road borrows the light of the line where it comes out: measured down there, one stone in ten came out lit and the others black."""
@@ -205,14 +242,16 @@ class Ground:
         for box in s.cells((x0, z0, x1, z1), cell, (12, 12) if s.p.name == "colosseo" else None, lambda L: L) if s.p.name == "colosseo" else ((x, z, x + cell, z + cell) for x in np.arange(x0, x1, cell) for z in np.arange(z0, z1, cell)):
                 for q in polys(near.intersection(sbox(*box))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
         P = np.array(P); low = s.p.y(P[:, 0], P[:, 1])
-        if s.p.name == "colosseo": low = np.maximum(low - .7, np.min([s.p.y(P[:, 0] + a, P[:, 1] + b) for a in (-2.2, 0, 2.2) for b in (-2.2, 0, 2.2)], 0))      # as low as the lowest ground around, or on a bank it comes up between two points
+        if s.p.name == "colosseo": low = np.maximum(low - 1.15, np.min([s.p.y(P[:, 0] + a, P[:, 1] + b) for a in (-2.2, 0, 2.2) for b in (-2.2, 0, 2.2)], 0))      # as low as the lowest ground around, or on a bank it comes up between two points
         s.b.add("under", "cement", np.stack([P[:, 0], low - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.27, .245, .21, .9), (0, 1, 0, 0))
     def skirts(s):
         """Where a pavement ends without a kerb its thickness shows: at the head of a street, along a lawn."""
         walk = s.p.areas.get("sidewalk")
         if walk is None: return
         solid = unary_union([Polygon(b["poly"]).buffer(.05) for b in s.p.d["buildings"]] + [s.p.holes]); rng = np.random.default_rng(8)
+        turned = s.lines()
         def kerbed(m):
+            if any(-.05 < q.project(m)[0][0] < q.length + .05 and abs(q.project(m)[1][0]) < .2 for q in turned): return True
             for r in s.p.roads.values():
                 (a,), (t,) = r.project(m)
                 if (r.walkL if t > 0 else r.walkR) and abs(abs(t) - r.width / 2) < .2 and .3 < a < r.length - .3: return True

@@ -3,6 +3,7 @@ import re
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 from shapely import contains_xy, prepare
+from shapely.ops import unary_union
 from .mesh import UP, v3, unit
 from . import parts as K
 from .green import hanging, tuft
@@ -73,7 +74,6 @@ def kiosk(p):
 
 def verge(S, rng):
     """Grass nobody sowed, along the road: thick by the kerb, and earth where people cut across. Only computers draw it, and only near."""
-    from shapely.ops import unary_union
     P = S.plan; roads = [r for r in P.roads.values() if r.id != "anello"]; taken = unary_union([S.g.covered.buffer(.12)] + [Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(.5)]); prepare(taken); walls = unary_union([LineString(w["pts"]).buffer(.35) for w in P.d["walls"]]); prepare(walls); lawn = unary_union(S.g.squares.get("grass", [])); prepare(lawn); n = 0
     for r in roads:
         for d in np.arange(1.5, r.length - 1, .34):
@@ -107,6 +107,21 @@ def feet(S, rng):
                     S.parts.place(f"{k}{v}", tuft("grass", 80 + v, 4, 1.25, .8) if k == "tall" else tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), str(rng.choice(DUSTY)), rng.random())
                 if rng.random() < .5: S.lay(int(rng.choice([4, 5])), *(q + n * sg * (w.get("thick", .45) / 2 + .24)), float(np.arctan2(t[0], t[1])), rng.uniform(.35, .5), rng.uniform(.7, 1.3), .005 + rng.random() * .004)
 
+def sills(S, y):
+    """Between asphalt and cobbles a roller cannot make an edge: masons lay a row of slabs across the street, no two of one length, and pour the asphalt against it."""
+    rng = np.random.default_rng(31); tar, stone, rows = [], [S.g.lanes[r.id] for r in S.plan.roads.values() if r.surface == "sampietrini"] + S.g.squares.get("sampietrini", []), []
+    for k, (cut, way) in S.plan.d["zones"].get("sills", {}).items():
+        r = S.plan.roads[k]; h = r.width / 2; tar.append(S.g.lanes[k].intersection(r.ribbon(-h, h, *((0, cut) if way > 0 else (cut, r.length))))); stone.append(S.g.lanes[k].intersection(r.ribbon(-h, h, *((cut, r.length) if way > 0 else (0, cut)))))
+        t = -h + .015
+        while t < h - .02:
+            l = rng.uniform(.38, .78); l = h - .015 - t if h - .015 - t - l < .3 else l; w = rng.uniform(.30, .42); q, o = r.at(cut + rng.uniform(-.035, .035), t + l / 2)[0], r.at(cut, t + l / 2 + .1)[0]; d = o - r.at(cut, t + l / 2)[0]; d /= np.linalg.norm(d); n = np.array([d[1], -d[0]]); e = .3
+            U = unit(v3(d[0], (y(q + d * e) - y(q - d * e)) / (2 * e), d[1])); F = unit(v3(n[0], (y(q + n * e) - y(q - n * e)) / (2 * e), n[1])); V = np.cross(F, U); V = V if V[1] > 0 else -V; g = rng.uniform(.27, .34)
+            S.bag.box(S.chunk([q]), "kerb", v3(q[0], y(q), q[1]) + V * (.007 + rng.uniform(-.002, .002) - .07), U, V, np.cross(U, V), (l - rng.uniform(.006, .014), .14, w), bevel=.014, tint=(g, g * .97, g * .91, rng.random()), mask=(.5, .7, .3, rng.random()), dens=8, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2))); rows.append(Polygon([q + d * a * l / 2 + n * b * .15 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])); t += l
+    if not tar: return
+    bare = unary_union(tar).buffer(.03).intersection(unary_union(stone)).difference(unary_union(rows).buffer(.06)); bare = [np.round(g.centroid.coords[0], 1).tolist() for g in getattr(bare, "geoms", [bare]) if g.area > .03 * .25]
+    if bare: raise SystemExit(f"arena: asphalt against cobbles with no slabs between them at {bare}")
+    print(f"   sills: {len(rows)} slabs")
+
 def build(S):
     P, rng = S.plan, np.random.default_rng(80); Z = P.d["zones"]; c = P.d["colosseum"]; y = lambda q: float(P.y(*q))
     def ring(deg, off): t = np.radians(deg); n = np.array([np.cos(t) / c["a"], np.sin(t) / c["b"]]); return np.array([c["a"] * np.cos(t), c["b"] * np.sin(t)]) + off * n / np.linalg.norm(n)
@@ -121,7 +136,7 @@ def build(S):
     for line in Z["barriers"]["lines"] + [[p.tolist() for p in arc(*r, 5.5)] for r in Z["barriers"].get("step", [])]:
         for q, t in along(line, 2.32):
             if S.near(q): S.parts.place("barrier", barrier, v3(q[0], y(q), q[1]), float(np.arctan2(t[0], t[1]) + np.pi / 2 + rng.normal(0, .025)), 1, "#ffffff", rng.random())
-    ruin(S, y); feet(S, np.random.default_rng(64)); verge(S, np.random.default_rng(66))
+    sills(S, y); ruin(S, y); feet(S, np.random.default_rng(64)); verge(S, np.random.default_rng(66))
     way = LineString(S.plan.d["route"]); shut = [q for q in [*Z.get("posts", []), *([Z["kiosk"][:2]] if "kiosk" in Z else [])] if way.distance(Point(*q)) < 4]
     if shut: raise SystemExit(f"arena: iron where the scooter goes: {shut}")
     for x, z in Z.get("posts", []): S.parts.place("porch_bollard", bollard, v3(x, y((x, z)), z), 0, 1, "#ffffff", rng.random())
