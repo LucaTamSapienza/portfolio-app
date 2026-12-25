@@ -142,7 +142,7 @@ CLOTH = {
     'jeans': dict(mass=0.45, tension=40, compression=40, shear=22, bend=11, damp=8, air=1.2),
     # fine merino knit: soft, a bit elastic, hugs the shoulders
     # It gives when pulled but does not shrink when pushed: that is what turns spare length into folds.
-    'polo': dict(mass=0.26, tension=float(opt('tension', 24)), compression=float(opt('compression', 24)), shear=float(opt('shear', 5)), bend=float(opt('bend', .25)), damp=float(opt('damp', 3)), air=1.0),
+    'polo': dict(mass=0.26, tension=float(opt('tension', 26)), compression=float(opt('compression', 34)), shear=float(opt('shear', 5)), bend=float(opt('bend', 1.8)), damp=float(opt('damp', 2)), air=1.0),
 }
 if only == 'jeans':
     bpy.data.objects.remove(obj('polo'))

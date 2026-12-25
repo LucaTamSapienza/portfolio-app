@@ -163,13 +163,13 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // shells blur the drawing a little, the stripes get their black back here
   const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
   const close = tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy));
-  m.colorNode = vec4(o.far ? mix(close, (texture(o.far, uv()) as any).rgb.mul(mix(float(1), mix(0.72, 1.12, h).mul(mix(0.88, 1.1, tone)), hairy)), away) : close, 1) as any;
+  m.colorNode = vec4(o.far ? mix(close, (texture(o.far, uv()) as any).rgb.mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
   const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(mix(0.45, 0.15, away));
   const strand = normalize(normalize(hairDir).add(jitter));
   // deep in the coat little light arrives; the tips keep all of it
-  const occ = skin.select(mix(float(0.42), float(1), bare), mix(mix(0.3, 0.62, away), 1.08, pow(h, 0.8)));
+  const occ = skin.select(mix(mix(0.42, 0.8, away), float(1), bare), mix(mix(0.3, 0.74, away), 1.06, pow(h, 0.8)));
   // the two highlights belong to single hairs: spread over a tuft they lay a white veil on the black stripes
   const sheen = mix(float(1), float(0.22), away);
   m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms, sheen) as any;

@@ -31,9 +31,9 @@ J['neck_z'], J['neck_y'], J['neck_half'] = J['neck_01'][2] + 0.002, J['neck_01']
 J['shoulder_tip'] = np.array([J['upperarm_l'][0] - 0.008, J['upperarm_l'][1] + 0.004, J['upperarm_l'][2] + 0.052])
 J['panel_h'] = J['shoulder_tip'][2] - J['underarm_z'] + 0.035
 print({k: np.round(v, 3).tolist() for k, v in J.items() if not k.startswith(('index', 'ring', 'middle', 'pinky', 'thumb'))})
-cell = float(opt('cell', 0.0105))
+cell = float(opt('cell', 0.0095))
 o1, i1 = patterns.jeans(pts, faces, dom, J, cell)
-o2, i2 = patterns.polo(pts, faces, dom, J, float(opt('knit', cell)), coords(o1))
+o2, i2 = patterns.polo(pts, faces, dom, J, float(opt('knit', 0.0085)), coords(o1))
 print('JEANS', len(o1.data.vertices), 'POLO', len(o2.data.vertices))
 def plain(x):
     if isinstance(x, dict): return {k: plain(v) for k, v in x.items()}

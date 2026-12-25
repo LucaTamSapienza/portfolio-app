@@ -83,12 +83,12 @@ flank = trunk * step(np.abs(N[..., 0]), .1, .5) * (1 - step(-y, .13, .16))
 col = over(col, DARK, flank * bars(y + wob, .040, .15) * .72)
 col = over(col, DARK, trunk * step(N[..., 2], .5, .85) * step(.016 - x, -.004, .004) * .8)       # line down the back
 leg = (1 - trunk) * (1 - head) * step(z, .035, .055) * (y < .2)
-col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .034, .05) * .82)
+col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .034, .05) * (.82 - .62 * step(z, .085, .125)))     # the bars fade out towards the elbow, where leg becomes chest
 paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.24, .21, .165), paw * .85)
 # throat and chest: tawny, a shade above the flanks, and it fades out everywhere: an edge here is a shawl around her neck
 bib = step(-y, .135, .20) * step(z, .09, .19) * (1 - step(z, .255, .275)) * step(-N[..., 1], -.35, .75) * (1 - step(x, .012, .052)) * (1 - leg)
-col = over(col, (.30, .262, .205), bib * .75)
-front = step(-y, .11, .16) * step(z, .10, .14) * (1 - step(z, .255, .27)) * (1 - leg)
+col = over(col, (.215, .186, .146), bib * .7)
+front = step(-y, .11, .16) * step(z, .13, .17) * (1 - step(z, .255, .27)) * (1 - leg)
 for h, k in ((.232, .55), (.205, .8), (.178, .7), (.150, .6)):                                     # necklaces, broken at the front
     col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0052) ** 2) * k * (.35 + .65 * step(x, .003, .018)))
 # the face
@@ -107,8 +107,8 @@ col = over(col, DARK, head * step(.0138 - de, -.0010, .0010))
 col = over(col, (.115, .080, .055), head * np.exp(-(x / .0070) ** 2) * step(-y, .244, .250) * step(z, .276, .282) * (1 - step(z, .296, .303)) * .85)   # warm bridge of the nose
 q = np.stack([x, y, z], -1); a, b = np.array((.0095, -.2525, .286)), np.array((.0065, -.2625, .2745)); t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
 col = over(col, DARK, head * np.exp(-(np.linalg.norm(q - a - t[..., None] * (b - a), axis=-1) / .0026) ** 2) * .85)     # from the corner of the eye down to the nose
-muz = head * step(-y, .243, .256) * step(.277 - z + .25 * np.minimum(.010 - x, 0), -.003, .003) * (1 - .8 * step(x, .014, .024)); col = over(col, (.52, .47, .39), muz * .9)
-chin = step(-y, .222, .24) * step(.268 - z, -.004, .004) * step(z, .238, .250); col = over(col, (.50, .45, .37), chin * .8)
+muz = head * step(-y, .243, .256) * step(.277 - z + .25 * np.minimum(.010 - x, 0), -.003, .003) * (1 - .8 * step(x, .014, .024)); col = over(col, (.45, .40, .33), muz * .9)
+chin = step(-y, .222, .24) * step(.268 - z, -.004, .004) * step(z, .238, .250); col = over(col, (.42, .375, .305), chin * .8)
 ear = step(z, .318, .328) * step(x, .022, .029)
 inside = ear * step(-N[..., 1], -.05, .35)
 col = over(col, (.022, .020, .020), ear * (1 - inside)); col = over(col, (.36, .27, .21), inside * .9)
