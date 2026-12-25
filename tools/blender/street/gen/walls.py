@@ -13,7 +13,7 @@ def doors(plan, w):
         if d[j] < 7 and 2.5 < k[j] < L - 5.5: out.append(np.array([np.interp(k[j] + 3, s, pts[:, 0]), np.interp(k[j] + 3, s, pts[:, 1])]))
     return out
 def garden(S, w, seed):
-    rng = np.random.default_rng(300 + seed); plan, bag, parts = S.plan, S.bag, S.parts; pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]
+    rng, rng2 = np.random.default_rng(300 + seed), np.random.default_rng(900 + seed); plan, bag, parts = S.plan, S.bag, S.parts; pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]
     at = lambda d: np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])]); road = min(plan.roads.values(), key=lambda r: abs(r.project(at(L / 2)[None])[1][0])); H = w["h"]
     # doors of the houses decide where the gates are
     want = [];
@@ -27,10 +27,11 @@ def garden(S, w, seed):
             if o and plan.name == 'borgata' and a + 12 > o[0] - 3 and b - o[0] > 15: lots.append((a, o[0] + 8.5, o)); a, o = o[0] + 8.5, None; continue      # nobody paints forty metres of wall in one colour
             c = rng.uniform(9, 15); lots.append((a, a + c, None if o and a + c < o[0] + 3 else None)) if not o or a + c < o[0] - 3 else lots.append((a, b, o)); a = lots[-1][1]
         if b - a > .3: lots.append((a, b, o))
+    was = 0.0
     for a, b, o in lots:
         q = at((a + b) / 2)
         if S.only is not None and not S.near(q, 14): continue
-        kind = rng.choice(["plaster", "fence", "block"], p=[.5, .36, .14]); base = PLASTER[o[1].get("color", "cream")] if o and rng.random() < .6 else rng.choice(["#c9bda6", "#bfae92", "#c2b8a8", "#c7a98a", "#b9b2a4"]); tint = tuple(np.array(shade(base, rng)) * .9); age = float(np.clip(rng.beta(2.6, 1.8), .55 if plan.name == 'martes' else .3, 1)); iron = IRON[rng.integers(len(IRON))]; h = H + rng.uniform(-.25, .12) if kind != "fence" else rng.uniform(.5, .85); holes = []; rh = 1.05; green = kind == "fence"
+        kind = rng.choice(["plaster", "fence", "block"], p=[.5, .36, .14]); base = PLASTER[o[1].get("color", "cream")] if o and rng.random() < .6 else rng.choice(["#c9bda6", "#bfae92", "#c2b8a8", "#c7a98a", "#b9b2a4"]); tint = tuple(np.array(shade(base, rng)) * .9); age = float(np.clip(rng.beta(2.6, 1.8), .55 if plan.name == 'martes' else .3, 1)); iron = IRON[rng.integers(len(IRON))]; h = H + rng.uniform(-.25, .12) if kind != "fence" else rng.uniform(.5, .85); long = plan.name == 'minerva'; h = H if long and kind != 'fence' else h; own = rng2.uniform(0, 30), 0 if kind == 'block' else rng2.uniform(0, 30); holes = []; rh = 1.05; green = kind == "fence"
         if style == "railing": kind, h, (tint, iron) = "fence", .45 if H > 1.5 else .3, one; rh = H - h; green = rng.random() < .35
         elif style == "mesh": kind, h, rh, green = "net", .22, H - .25, rng.random() < .6
         elif style == "hedge": kind, h, green = "hedge", .16, True
@@ -40,8 +41,9 @@ def garden(S, w, seed):
             n = max(1, round((g0 - x) / (3.4 if kind != 'net' else 2.4))); bays += [(x + (g0 - x) * i / n, x + (g0 - x) * (i + 1) / n, "wall") for i in range(n)] if g0 - x > .25 else []; bays += [(g0, g1, t)] if t else []; x = g1
         for x0, x1, t in bays:
             A, B = at(x0), at(x1); U = v3(B[0] - A[0], 0, B[1] - A[1]); l = np.linalg.norm(U); U /= l; m = (A + B) / 2; T = road.project(m[None])[1][0]; c = road.at(road.project(m[None])[0][0])[0]; N = np.cross(U, UP); N = N if (c - m) @ N[[0, 2]] > 0 else -N
-            if N @ np.cross(U, UP) < 0: A, B, U = B, A, -U          # U to the right as seen from the road
-            ga, gb = float(plan.y(*A)), float(plan.y(*B)); g = max(ga, gb); O = v3(A[0], 0, A[1]); yaw = float(np.arctan2(N[0], N[2])); ch = S.chunk([m]); th = .22; top = g + h; uvo = rng.uniform(0, 30, 2)
+            back = N @ np.cross(U, UP) < 0
+            if back: A, B, U = B, A, -U          # U to the right as seen from the road
+            ga, gb = float(plan.y(*A)), float(plan.y(*B)); g = max(ga, gb); O = v3(A[0], 0, A[1]); yaw = float(np.arctan2(N[0], N[2])); ch = S.chunk([m]); th = .22; top = g + h; rng.uniform(0, 30, 2); uvo = np.array([own[0] + (-x1 if back else x0), own[1]])      # courses and stains run on from bay to bay
             if t != "wall":
                 gh = 1.95 if t == "ped" else 1.85; parts.place(f"gate_{t}{int(kind == 'fence')}", K.gate(round(l, 1), gh, ["sheet", "full"][rng.integers(2)] if kind not in ("fence", "net") else "sheet"), O + U * l / 2 + UP * (g + .04), yaw, (l / round(l, 1), 1, 1), iron, rng.random())
                 for x in (0, l): pier(S, ch, O + U * (x + (.17 if x else -.17)), U, N, min(ga, gb), g + max(h, 1.95) + .12, tint, age, rng)
@@ -65,7 +67,9 @@ def garden(S, w, seed):
                 if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
             if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
-        S.lots.append((a, b, kind))
+        if long and a > .3 and kind != 'hedge':      # where one owner ends and the next begins: a pier, or two walls look like two sheets of paper
+            q = at(a); d = at(min(a + .5, L)) - at(max(a - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); pier(S, S.chunk([q]), v3(q[0], 0, q[1]), np.cross(UP, n), n, g, g + max(h, was) + .10, (.62, .585, .52), .8, rng2)
+        was = h; S.lots.append((a, b, kind))
 
 def apron(S, ch, O, U, N, l, g, road):
     """What a mason pours in front of a gate: level under it, then down to the road, a little rounded where feet and wheels pass."""

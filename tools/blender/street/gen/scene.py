@@ -77,7 +77,7 @@ class Scene:
         s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
-        share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
+        share = {"minerva": .19, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
         if not share: return
         rng = np.random.default_rng(77)
         # at this hour the university is one lecture that runs late and one corridor nobody has switched off: (box of the windows, colour)
@@ -91,7 +91,10 @@ class Scene:
                     if n.startswith(("wr_", "shop_open")) and rng.random() < (.5 if n[0] == "s" else .09): s.lit.append([n, i, *(np.array([1.0, .97, .86]) * rng.uniform(.5, 1.3)).round(3).tolist()])
                     continue
                 public = n.startswith(("glass_por", "door_por", "door_uni", "shop_open"))
-                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
+                if rng.random() >= (.95 if public else share): continue
+                t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; k = rng.random() if s.plan.name == "minerva" and not public else 1
+                if k < .46: c = np.array([1, .80, .52] if k < .34 else [.74, .88, 1.0])      # a study with its lamp, a corridor with its tubes
+                s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
     def cables(s):
         rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
         def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)

@@ -69,7 +69,7 @@ def top(S, ch, poly, y, rng, kind="flat"):
     c = poly.mean(0); P = np.array([v3(p[0], y, p[1]) for p in poly]); F = [(0, i, i + 1) for i in range(1, len(P) - 1)]; g = np.cross(P[1] - P[0], P[2] - P[0]); F = F if g[1] > 0 else [f[::-1] for f in F]; lo, hi = poly.min(0), poly.max(0); S.bag.add(ch, "cement", P, UP, F, poly, (.6, .57, .53, .7), (0, 0, 0, 0), poly - lo, S.bag.atlas.chart(*(hi - lo), 1.5)); q = lambda r=.7: (lambda p: v3(p[0], y, p[1]))(c + (poly[rng.integers(len(poly))] - c) * rng.uniform(.1, r))
     for _ in range(rng.integers(2, 6)): S.parts.place("antenna", K.antenna, q(.92), rng.uniform(0, 6), rng.uniform(1, 1.6))
     for _ in range(rng.integers(1, 4)): S.parts.place("dish", K.dish, q(.92) + UP * .3, 2.4)
-    for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, q(.9), rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e")
+    for _ in range(rng.integers(1, 4)): S.parts.place("chimney", K.chimney, *(lambda p: (p, rng.uniform(0, 3), rng.uniform(1.1, 1.5), "#b9a98e", .5, p + UP * 2.4))(q(.9)))      # its light is read over it: a chimney is wider than the arm that reads
 
 def shutters(rng, f): 
     v = [("0", "0"), ("2.95", "2.95"), ("2.7", "3.0"), ("0", "2.9"), ("0.35", "0.2"), ("1.9", "2.6"), ("0.0", "0.35")][rng.choice(7, p=[.36, .22, .12, .07, .11, .06, .06])]; return v[0], v[1]
@@ -151,7 +151,7 @@ def balcony(o, u, y, w, rng, iron, stone, d=.95):
 
 def rationalist(S, b):
     """The university of the thirties: travertine or brick, tall windows in a grid that never moves, no ornament at all."""
-    rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .755, .655)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .755, .655); age = .72; port = b.get("portico"); deep = b.get("deep"); ww = 1.5
+    rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .775, .712)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .775, .712); paint = np.random.default_rng(b["seed"] + 71); main = int(paint.integers(4)); ink = lambda: main if paint.random() < .6 else int(paint.integers(4)); age = .72; port = b.get("portico"); deep = b.get("deep"); ww = 1.5
     for i, a, U, w, N, kind, by in W:
         front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 6 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; nb = max(2, round(w / 3.4)); us = [(k + .5) * w / nb for k in range(nb)]; mid = nb // 2; P = 3 * H - .6 if n > 3 else 2 * H - .6
         if kind == "party":
@@ -165,8 +165,8 @@ def rationalist(S, b):
                 if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "glass"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "flat"), u, fl, 0, "#cfc6b2"); continue
                 hg = 2.75 if f else 2.2
                 if deep:      # walls half a metre thick: the glass is far back, the sill is a slab, the blinds stop where somebody left them
-                    o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); o.part(f"wr_d{hg}_{v}", K.window(ww, hg, f"grid:{v}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
-                o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); o.part(f"wr_{hg}_{v}", K.window(ww, hg, f"grid:{v}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
+                    o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); c = ink(); o.part(f"wr_d{hg}_{c}_{v}", K.window(ww, hg, f"grid:{v}:{c}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
+                o.hole(u, y + .85, ww, hg, .28); v = rng.choice([0., .2, .45, .7, 1.], p=[.38, .24, .18, .1, .1]); c = ink(); o.part(f"wr_{hg}_{c}_{v}", K.window(ww, hg, f"grid:{v}:{c}"), u, y + .85, 0, frame); o.part("sill_u", K.sill(ww + .16), u, y + .85, .02, "#b9b09c"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2")
         if bays:        # tall portico: the wall goes back, square pillars stay in front
             x0, x1 = us[bays[0]] - w / nb / 2, us[bays[-1]] + w / nb / 2; o.holes.append((x0, x1, y0 - 1, fl + P, 0.01)); d = 4.6; r = Wall(S, ch, a + U[[0, 2]] * x0 - N[[0, 2]] * d, U, x1 - x0, N, trav, age, o.uvo, 5); m = (x1 - x0) / 5
             for k in range(5): r.hole((k + .5) * m, fl, 1.9, 3.4, .3); r.part("door_por", K.door(1.9, 3.4, "glass"), (k + .5) * m, fl, 0, "#5b4a34"); r.hole((k + .5) * m, fl + 4.3, 1.9, P - 5.4, .3); r.part("glass_por", K.window(1.9, P - 5.4, "grid"), (k + .5) * m, fl + 4.3, 0, "#6f6a5c")
@@ -175,9 +175,9 @@ def rationalist(S, b):
             for k in range(4): o.box((x0 + x1) / 2, fl - .02 - k * .15 - .07, .2 + k * .36, x1 - x0 + 1 + k * .7, .15, 1.2 + k * .7, "sill", (.76, .71, .62), dens=6, mask=(0, .3, 0, 0))
         low = fl + H - .5 if skin != "slab" else T
         if kind != "back" and not bays:
-            for f in range(1, n): o.band(fl + f * H + .28, [(0, 0), (.05, .01), (.05, .16), (0, .18)], mat="slab", col=(.74, .69, .60), mask=(.35, 0, .2, 0), dens=5)
-            for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.box(u, fl + H * .5 + (T - fl - H * .5) / 2, .04, .55, T - fl - H * .5 - .2, .14, "slab", (.79, .74, .64), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
-            o.box(w / 2, fl + .45, .05, w, 1.1, .12, "slab", (.70, .66, .585), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fu") if not front else [o.box((x0 + x1) / 2, fl + .45, .05, x1 - x0, 1.1, .12, "slab", (.70, .66, .585), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr") for x0, x1 in ((0, us[mid] - 1.3), (us[mid] + 1.3, w))]
+            for f in range(1, n): o.band(fl + f * H + .28, [(0, 0), (.05, .01), (.05, .16), (0, .18)], mat="slab", col=(.74, .71, .65), mask=(.35, 0, .2, 0), dens=5)
+            for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.box(u, fl + H * .5 + (T - fl - H * .5) / 2, .04, .55, T - fl - H * .5 - .2, .14, "slab", (.79, .76, .695), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
+            o.box(w / 2, fl + .45, .05, w, 1.1, .12, "slab", (.70, .672, .62), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fu") if not front else [o.box((x0 + x1) / 2, fl + .45, .05, x1 - x0, 1.1, .12, "slab", (.70, .672, .62), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr") for x0, x1 in ((0, us[mid] - 1.3), (us[mid] + 1.3, w))]
         if skin != "slab": o.skin(y0, low, "slab", trav, cap=False)
         o.skin(low if skin != "slab" else y0, T, skin, tint, foot=skin == "slab", reveal="slab"); o.band(T - .05, [(0, 0), (.10, .01), (.10, .32), (-.2, .34)], mat="slab", col=trav, mask=(.5, 0, .3, 0), dens=4)
         if skin != "slab": o.band(low - .05, [(0, 0), (.05, .01), (.05, .2), (0, .22)], mat="slab", col=trav, mask=(.4, 0, 0, 0), dens=5)

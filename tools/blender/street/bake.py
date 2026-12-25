@@ -107,7 +107,7 @@ if kind == "lamps":
     for t, x, y, z, yaw, *more in meta["lamps"]:
         if t == "flood":     # sunk in the ground, washes the wall it faces
             from mathutils import Vector
-            L = bpy.data.lights.new("flood", "SPOT"); e, r, lean, wide = more; L.energy = e * 4 * np.pi * r ** 2; L.color = (1, .68, .37); L.shadow_soft_size = .12; L.spot_size = np.radians(wide); L.spot_blend = 1; o = bpy.data.objects.new("flood", L); o.location = (x, -z, y); tilt = np.radians(lean); o.rotation_euler = Vector((-np.sin(yaw) * np.sin(tilt), np.cos(yaw) * np.sin(tilt), -np.cos(tilt))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o); continue
+            L = bpy.data.lights.new("flood", "SPOT"); e, r, lean, wide = more; L.energy = e * 4 * np.pi * r ** 2; L.color = (1, .80, .57) if meta["place"] == "minerva" else (1, .68, .37); L.shadow_soft_size = .12; L.spot_size = np.radians(wide); L.spot_blend = 1; o = bpy.data.objects.new("flood", L); o.location = (x, -z, y); tilt = np.radians(lean); o.rotation_euler = Vector((-np.sin(yaw) * np.sin(tilt), np.cos(yaw) * np.sin(tilt), -np.cos(tilt))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(o); continue
         h, reach, e, col = HEAD.get(t, HEAD["lamp"]); at = (x + np.sin(yaw) * reach, -(z + np.cos(yaw) * reach), y + h)
         for typ, k in (("SPOT", 1.0), ("POINT", .35)) if t == "lantern" else (("SPOT", 1.0), ("POINT", .12)):
             L = bpy.data.lights.new("lamp", typ); L.energy = k * e * 4 * np.pi * (h or 4.0) ** 2; L.color = col; L.shadow_soft_size = .16; o = bpy.data.objects.new("lamp", L); o.location = at; scene.collection.objects.link(o)

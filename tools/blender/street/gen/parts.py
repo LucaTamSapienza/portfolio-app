@@ -50,9 +50,10 @@ def leaf(p, x0, w, h, z, angle, side, pitch=.052):
             y = y0 + (k + .5) * (y1 - y0) / n; a0, a1 = at(f if side < 0 else w - f, y - .024 * s, .014), at(f if side < 0 else w - f, y + .024 * s, -.014)
             p.quad(a0, U2, a1 - a0, w - 2 * f, np.linalg.norm(a1 - a0), rough=.55, grime=.5); s == 1 and p.quad(at(w - f if side < 0 else f, y - .024, -.014), -U2, unit(Y * .048 + W * .028), w - 2 * f, .056, rough=.55, grime=.8)
             k < n - 1 and p.quad(a1, U2, unit(W * .028 + Y * gap), w - 2 * f, float(np.hypot(.028, gap)), rough=.9, grime=1)
+BLINDS = ["#8f836a", "#57302a", "#4c534b", "#5d5447"]      # as the caretaker found them on offer, one decade after the other
 def window(w, h, state, d=.2):
     def b(p):
-        kind, _, v = state.partition(":"); far = kind.endswith("~"); kind = kind.rstrip("~"); pitch = .13 if far else .052
+        kind, _, v = state.partition(":"); v, _, ink = v.partition(":"); far = kind.endswith("~"); kind = kind.rstrip("~"); pitch = .13 if far else .052
         if kind == "shut": glass(p, w, h, d)
         elif kind == "roll":     # tapparella: v is how far down it is
             glass(p, w, h, d, own=0); v = float(v); n = int(h * v / .045)
@@ -61,9 +62,9 @@ def window(w, h, state, d=.2):
         elif kind == "grid":     # iron frame in tall panes
             glass(p, w, h, d, cw=.045, bars=max(1, int(h / .75)), frame=(1, 1, 1, .5), own=1, two=False)
             for x in (-w / 6, w / 6): p.box((x, h / 2, -d + .035), (.045, h, .06), rough=.45)
-            p.box((0, h * .68, -d + .04), (w, .09, .08), rough=.45); v = float(v or 0); n = int(h * v / .055)
-            for k in range(n): p.quad((-w / 2 + .02, h - (k + 1) * .055, -d + .085), X, v3(0, .055, .014), w - .04, .054, tint=col("#a89a7c"), own=0, rough=.55, grime=.3 + .25 * (k % 2))
-            if n: p.box((0, h - n * .055 - .02, -d + .09), (w - .04, .05, .02), tint=col("#a89a7c"), own=0, rough=.55)
+            p.box((0, h * .68, -d + .04), (w, .09, .08), rough=.45); v = float(v or 0); n = int(h * v / .055); cloth = col(BLINDS[int(ink or 0)])
+            for k in range(n): p.quad((-w / 2 + .02, h - (k + 1) * .055, -d + .085), X, v3(0, .055, .014), w - .04, .054, tint=cloth, own=0, rough=.55, grime=.3 + .25 * (k % 2))
+            if n: p.box((0, h - n * .055 - .02, -d + .09), (w - .04, .05, .02), tint=cloth, own=0, rough=.55)
         else: glass(p, w, h, d)
         if kind == "shut":
             l, r = (float(q) for q in v.split(",")); hw = w / 2 + .005; leaf(p, -hw, hw - .004, h - .02, .02, l, -1, pitch); leaf(p, hw, hw - .004, h - .02, .02, r, 1, pitch)
