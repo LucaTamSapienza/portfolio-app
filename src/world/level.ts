@@ -2,6 +2,7 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, RepeatWrapping, UnsignedInt5999Type, Vector4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
@@ -122,9 +123,12 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat(ctx.setts ? "sampietrini" : [])));
   const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet, ctx.setts))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
-  // a wire ten metres up is thinner than the sun: its shadow would be a row of dots, the real one is not there at all
   const small: Mesh[] = [], minute = new Set<Mesh>(); // hidden from far away
-  for (const m of S) { if ((ctx.light && m.name.startsWith("farb")) || /* the same wall twice */ m.name.startsWith(ctx.light ? "rich" : "lite")) continue; const n = matOf(m); const o = add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(m.name)); if (/^farbr|^rich.*cement/.test(m.name)) { small.push(o); if (m.name.startsWith("rich")) minute.add(o); } }
+  // the same wall comes twice, aged for a computer (`rich_…`) and plain for a phone (`lite_…`): whichever stays joins the block it belongs to, for no call more
+  const blocks = new Map<string, { n: string; name: string; g: BufferGeometry[] }>();
+  for (const m of S) { if (ctx.light ? /^(farb|rich)/.test(m.name) : m.name.startsWith("lite")) continue; const n = matOf(m), name = m.name.replace(/^(rich|lite)_/, ""), k = `${name}|${n}`; let b = blocks.get(k); if (!b) blocks.set(k, (b = { n, name, g: [] })); b.g.push(settle(m, n === "kerb")); }
+  // a wire ten metres up is thinner than the sun: its shadow would be a row of dots, the real one is not there at all
+  for (const { n, name, g } of blocks.values()) { const o = add(g.length > 1 ? mergeGeometries(g) : g[0], n, name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(name)); if (g.length > 1) { o.geometry.computeBoundingSphere(); g.forEach((q) => q.dispose()); } if (name.startsWith("farbr")) small.push(o); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
