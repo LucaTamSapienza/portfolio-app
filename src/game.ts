@@ -14,7 +14,7 @@ import { Contact } from "./world/contact.ts";
 import { Input } from "./core/input.ts";
 import { clamp, damp, lerp, smooth, wrap } from "./core/math.ts";
 import { crew } from "./core/crew.ts";
-import { samples } from "./core/matter.ts";
+import { samples, weather } from "./core/matter.ts";
 import { pack } from "./core/pack.ts";
 import { DECODER } from "./core/textures.ts";
 import { likelyTier } from "./core/quality.ts";
@@ -180,7 +180,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.hasty -= dt; this.input.quiet += dt; this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
+    this.hasty -= dt; this.input.quiet += dt; this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; weather.wet.value = this.kit.wet.value; weather.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
   }
 
   /** Whatever goes wrong with a cat or a book, the ride goes on: the mistake is told aside, once the picture is drawn. */
