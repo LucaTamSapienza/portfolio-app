@@ -1,5 +1,5 @@
 // There is a ginger cat. Wherever the ride goes he is already there, sitting, and he has been for a while. Lulù noticed.
-import { Color, SkinnedMesh, Vector3, type Material, type Mesh, type Object3D } from "three/webgpu";
+import { Color, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { Lulu } from "../actors/lulu/body.ts";
 import { softAt } from "../actors/lit.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
@@ -16,7 +16,8 @@ interface Seat { x: number; z: number; r: number; lo: number; hi: number; yaw?: 
 const SHADE: Partial<Record<PlaceName, [number, number, number]>> = { colosseo: [0.205, 0.275, 0.24], minerva: [0.5, 0.56, 0.6] };
 const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
   borgata: () => ({ x: -3.24, z: -3.7, r: 0, lo: 0, hi: 0, y: CHAIR, chair: 1.05, yaw: 1.75 }),
-  sanlorenzo: (p) => ({ x: p.plan.markers.panda.x, z: p.plan.markers.panda.z, r: 0.45, lo: 1.15, hi: 1.8 }),
+  // the roof of the car for sale. The marker is where one stops to look at it, three metres away
+  sanlorenzo: (p) => { const q = p.plan.props.find((o) => o.type === "panda_sale") ?? p.plan.markers.panda; return { x: q.x, z: q.z, r: 0.45, lo: 1.15, hi: 1.8 }; },
   // the bonnet of a car that has just been parked, which is warm
   martes: () => ({ x: -5.45, z: 53.8, r: 0.55, lo: 0.6, hi: 1.1 }),
   minerva: () => ({ x: 3.72, z: 91.58, r: 0, lo: 0, hi: 0, y: 0.562, yaw: Math.PI - 0.35 }),
@@ -32,13 +33,14 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
   const at = SEATS[place.name]?.(place); if (!at) return { spots: [] };
   let him: Lulu | null = null, chair: Object3D | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
   void g.rider.later.then(async () => {
-    const file = await g.assets.again("actors/lulu_lod1.glb"); if (!file || gone) return; const y = place.ground.height(at.x, at.z); let s: Vector3 | null = at.y === undefined ? null : new Vector3(at.x, at.chair === undefined ? at.y : y + at.y, at.z);
+    const draw = async (n: string) => { const t = await new TextureLoader().loadAsync(`${g.assets.base}actors/${n}.webp`); t.flipY = false; t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t; };
+    const [file, map, distant] = await Promise.all([g.assets.again("actors/lulu_lod1.glb"), draw("ginger"), draw("ginger_far")]); if (!file || gone) return; const y = place.ground.height(at.x, at.z); let s: Vector3 | null = at.y === undefined ? null : new Vector3(at.x, at.chair === undefined ? at.y : y + at.y, at.z);
     if (at.chair !== undefined) { const m = (await g.assets.model("props/chair.glb"))?.scene; if (!m || gone) return; outfit(m); m.position.set(at.x, y, at.z); m.rotation.y = at.chair; const soft = g.soft ? softAt(g.soft, at.x, y, at.z) : null; m.traverse((o) => { o.userData.tint = SUNNED; if (soft) o.userData.soft = soft; }); place.walls.box(at.x, at.z, 0.3, 0.3, at.chair); await g.stage.compile(m); if (gone) return; place.root.add(m); asStatic(m); chair = m; }
     // a car can still be on its way: he waits for something to sit on
     for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
-    const c = (him = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6)); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
-    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; if (/^(collar|bell)$/.test((m.material as Material).name)) m.visible = false; if (/coat/.test(m.name) && m instanceof SkinnedMesh) (m.material as any).userData.look.dye = 1; }); c.tint(0.62, 0.5, 0.4); c.update(1 / 60, 0);
-    await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); g.air.shadow.refresh(); g.contact.guest.set(p.x, p.y, p.z, base); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
+    const c = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6, { map, far: distant }); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
+    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; }); c.tint(0.7, 0.56, 0.46); c.update(1 / 60, 0);
+    await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); him = c; /* not before: who is told to go away before he has his layers comes back with the wrong ones, and his shadow walks into the picture */ g.air.shadow.refresh(); g.contact.guest.set(p.x, p.y, p.z, base); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
   });
   return {
     spots: [spot], compass: () => { if (!him) return null; const s = g.rider.subject(), d = Math.hypot(p.x - s.x, p.z - s.z), a = Math.abs(wrap(Math.atan2(p.x - s.x, p.z - s.z) - s.yaw)); return d < 17 && a < 1.9 ? { x: p.x, y: p.y + 0.3, z: p.z } : null; },

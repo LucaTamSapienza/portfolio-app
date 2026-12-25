@@ -10,12 +10,12 @@ const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 
 
 export class Eye {
   readonly material; private px = new Uint8Array(N * N * 4); private map: DataTexture; private iris: [number, number, number, number, number, number, number][] = []; private now = -1;
-  constructor(map: Texture) {
+  constructor(map: Texture, amber = false) {
     const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(map.image as CanvasImageSource, 0, 0, N, N); const src = g.getImageData(0, 0, N, N).data;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const o = (j * N + i) * 4, x = ((i + 0.5) / N - 0.5) * 2 / IRIS, y = ((j + 0.5) / N - 0.5) * 2 / IRIS, r = Math.hypot(x, y); this.px.set([src[o], src[o + 1], src[o + 2], 255], o); if (r > 1.02) continue;
       // the cornea is a lens: it gathers light on the iris, so an eye is always brighter than the fur around it. The upper lid keeps the top in the shade
-      const rim = (smooth(1, 0.82, r) * 0.6 + 0.4) * (smooth(0.85, 0.05, y) * 0.7 + 0.3), k = smooth(1.02, 0.98, r), [a, b, d] = [0, 1, 2].map((n) => { const v = lin(src[o + n] / 255); return lerp(v, Math.min(v ** 1.3 * 1.5, 0.6) * rim, k); }); this.iris.push([o, x, y, a, b, d, k]);
+      const rim = (smooth(1, 0.82, r) * 0.6 + 0.4) * (smooth(0.85, 0.05, y) * 0.7 + 0.3), k = smooth(1.02, 0.98, r), raw = [0, 1, 2].map((n) => { const v = lin(src[o + n] / 255); return lerp(v, Math.min(v ** 1.3 * 1.5, 0.6) * rim, k); }), l = 0.2126 * raw[0] + 0.7152 * raw[1] + 0.0722 * raw[2], [a, b, d] = amber ? [1.75, 0.86, 0.14].map((t, n) => lerp(raw[n], l * t, k)) : raw; this.iris.push([o, x, y, a, b, d, k]);
     }
     this.map = new DataTexture(this.px, N, N, RGBAFormat); this.map.colorSpace = SRGBColorSpace; this.map.magFilter = LinearFilter; this.map.minFilter = LinearMipmapLinearFilter; this.map.generateMipmaps = true; this.map.anisotropy = 4;
     this.material = solid({ map: this.map, rough: 0.05, specular: 1 }, "eye"); this.pupil = 0.35;

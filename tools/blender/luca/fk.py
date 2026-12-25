@@ -5,9 +5,8 @@ Children inherit their parent's rotation unless told otherwise, so poses read li
 pitch the pelvis back, round the spine, put the left hand on the grip."""
 from common import *
 
-PALM = .034               # from the bones of the hand to the middle of the grip
+PALM = .0425              # from the bones of the hand to the middle of the grip
 DROP = 14                 # degrees the hand bends down from the line of the forearm
-LEVER = (-.066, -.014)    # brake lever, from the middle of the grip: forward and down
 
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 
@@ -183,53 +182,6 @@ def set_hand(pose, s, fingers_dir, palm_dir):
     pose.absolute['hand_' + s] = frame(fingers_dir, palm_dir) @ frame(f, n).transposed()
 
 
-def wrap(pose, s, name, bar, radius, close=(80, 95, 70), start=(0, 0, 0)):
-    """Close one finger until every bone of it touches a bar that runs along X. bar: (y, z) of its middle."""
-    names = [f'{name}_0{j}_{s}' for j in (1, 2, 3)]
-    sk = pose.sk
-    g = pose.solve()[0]['hand_' + s]
-    f, across, n = hand_axes(sk, s)
-    axis = g.transposed() @ X
-    if axis.dot(f.cross(n)) < 0:
-        axis = -axis
-    def gap(j):
-        """How far the middle line of bone j stays from the bar."""
-        G, P = pose.solve()
-        a = P[names[j]]
-        e = P[names[j + 1]] if j < 2 else a + G[names[2]] @ (sk.tail[names[2]] - sk.head[names[2]])
-        a, e, c = Vector((a.y, a.z)), Vector((e.y, e.z)), Vector(bar)
-        d = e - a
-        t = max(0, min(1, (c - a).dot(d) / max(d.length_squared, 1e-9)))
-        return (a + d * t - c).length
-    for n_, k in zip(names, start):
-        pose.local[n_] = Matrix.Rotation(math.radians(k), 3, axis)
-    out = []
-    for j in range(3):
-        best, was = start[j], gap(j)
-        for deg in range(int(start[j]), close[j] + 1, 2):
-            pose.local[names[j]] = Matrix.Rotation(math.radians(deg), 3, axis)
-            d = gap(j)
-            if d < radius and d < was - 1e-5:      # touching, and getting closer
-                break
-            best, was = deg, d
-        pose.local[names[j]] = Matrix.Rotation(math.radians(best), 3, axis)
-        out.append(best)
-    return out
-
-
-def hold_thumb(pose, s, bar):
-    """The thumb goes round the other side: down behind the grip, then forward under it."""
-    sg = 1 if s == 'l' else -1
-    names = [f'thumb_0{j}_{s}' for j in (1, 2, 3)]
-    sk = pose.sk
-    y, z = bar
-    # Where each bone should point, seen from the side of the scooter; x leans towards the middle of the bars.
-    for n, d in zip(names, (Vector((-sg * .50, -.24, -.83)), Vector((-sg * .34, -.30, -.89)), Vector((-sg * .02, -.97, -.20)))):
-        rest = ((sk.head[names[names.index(n) + 1]] if n != names[2] else sk.tail[n]) - sk.head[n]).normalized()
-        G = pose.solve()[0][sk.parent[n]]
-        pose.local[n] = rest.rotation_difference(G.transposed() @ d.normalized()).to_matrix()
-
-
 _grip = {}
 
 
@@ -263,13 +215,8 @@ def ride_pose(sk, lean=0.0, breath=0.0, look=0.0, sway=0.0):
             up = math.degrees(math.asin(fore.z)) - DROP
             f = Vector((-sg * 0.10 + fore.x * .45, -math.cos(math.radians(up)), math.sin(math.radians(up)))).normalized()
         if s not in _grip:
-            c = (grip.y, grip.z)
-            lever = (grip.y + LEVER[0], grip.z + LEVER[1])
-            for name in ('middle', 'ring', 'pinky'):
-                wrap(p, s, name, c, .0165 + dict(middle=.0095, ring=.0090, pinky=.0080)[name])
-            for name, first in (('index', -10), ('middle', -4)):      # reach over the lever first, then curl onto it
-                wrap(p, s, name, lever, .0065 + .0085, close=(first, 80, 62), start=(first, 0, 34 if name == 'index' else 0))
-            hold_thumb(p, s, c)
+            import grip as hands
+            hands.grasp(p, s, grip)
             _grip[s] = {k: v for k, v in p.local.items() if k.endswith('_' + s) and k.split('_')[0] in FINGERS + ('thumb',)}
         p.local.update(_grip[s])
         ankle = HEEL[s] + Vector((sg * 0.012, -0.045, 0.122))

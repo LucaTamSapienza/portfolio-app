@@ -1,11 +1,11 @@
 // Lulù in the flesh: her clips, her fur, where she looks and how wide her pupils are.
-import { AnimationMixer, AnimationUtils, Group, LoopOnce, Matrix4, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
+import { AnimationMixer, AnimationUtils, Color, Group, LoopOnce, Matrix4, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh, type Texture } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, smooth } from "../../core/math.ts";
 import { arrange, outfit, underSky } from "../../core/matter.ts";
 import { reach, turn } from "../ik.ts";
 import { calm, type ActorLight } from "../lit.ts";
-import { Bell } from "./bell.ts";
+import { Collar } from "./collar.ts";
 import { Eye, bulge } from "./eye.ts";
 import { growFur } from "./fur.ts";
 import { Skin, loose } from "./skin.ts";
@@ -27,10 +27,10 @@ const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector
 export class Lulu {
   readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
-  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private bell: Bell | null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
+  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private collar: Collar | null = null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
-  constructor(gltf: GLTF, light: ActorLight, private readonly shells: number) {
-    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); this.bell = Bell.on(this.cat, body); this.fur = growFur(body, { shells }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map);
+  constructor(gltf: GLTF, light: ActorLight, private readonly shells: number, /** Another cat: his own two drawings of a coat, and eyes the colour of amber. */ coat?: { map: Texture; far: Texture }) {
+    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); if (coat) Collar.piece(this.cat)?.removeFromParent(); else { this.collar = Collar.on(this.cat, body); if (this.collar) Collar.press(body.geometry); } this.fur = growFur(body, { shells, ...coat }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map, !!coat);
     for (const s of ["l", "r"]) { const e = get(`eyeball_${s}`); bulge(arrange(e.geometry)); e.material = this.eye.material; get(`cornea_${s}`).removeFromParent(); }
     underSky(this.fur.coat.material as any); (this.fur.coat.material as any).userData.look = {}; outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/coat|whiskers|eyeball/.test(o.name); o.receiveShadow = true; } });
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
@@ -72,8 +72,13 @@ export class Lulu {
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** Colour of the undercoat, for a cat with another coat. */
   tint(r: number, g: number, b: number) { (this.fur.uniforms.root.value as any).setRGB(r, g, b); }
+  /** Somebody gave her the light of a room (`bathe`): she is inside one. */
+  get housed() { return !!this.fur.coat.userData.soft; }
   /** 1 in the open, less in a room: how much of the sun goes through her coat, and how much of what surrounds the street she sees. */
-  through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); }
+  through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); if (this.collar) ((this.collar.strap.material as any).userData.look as { specular: number }).specular = k < 1 ? 0 : 0.3; }
+  /** An eye that knows her sees the same cat everywhere: it takes back most of what an orange sun does to her, and finds her in the shade,
+   *  where a black coat on a black piano is a hole. `sun`: its colour. `sky`: how much more of the light around her fur gets. */
+  known(sun: Color, sky: number) { const l = 0.2126 * sun.r + 0.7152 * sun.g + 0.0722 * sun.b || 1, u = this.fur.uniforms, k = (v: number) => Math.min(2.8, Math.max(0.45, (Math.max(v, 1e-3) / l) ** -0.78)), c = u.sun.value.setRGB(k(sun.r), k(sun.g), k(sun.b)); c.multiplyScalar(1 / (0.2126 * c.r * sun.r / l + 0.7152 * c.g * sun.g / l + 0.0722 * c.b * sun.b / l)); u.sky.value.setRGB(0.95 * sky, sky, 1.06 * sky); }
   /** 0 in full sun, 1 in the dark. */
   pupil(v: number) { this.eye.pupil = v; if (this.lids) this.lids.weight = 0.36 - 0.24 * v; }
   /** Air against the coat, in world space. */
@@ -105,7 +110,7 @@ export class Lulu {
     // a centimetre of coat is eight pixels from the saddle: more copies than that are painted on top of each other
     const coat = this.fur.coat, layers = clamp(Math.round(20 / this.far), Math.min(3, this.shells), this.shells); if (coat.count !== layers + 1) { coat.count = layers + 1; (coat.material as any).userData.look.layers = layers; }
     const held = bag > 0.6 ? smooth(0.6, 0.98, bag) : 0; if (held) this.lean(held); else this.tread(dt); this.skin.wear(held);
-    this.bell?.lay();
+    this.collar?.lay();
   }
 }
 const PI = new Quaternion(), TMP = new Quaternion(), HELD = new Quaternion(), WAS = new Vector3(), TIP = new Vector3(), WRIST = new Vector3();

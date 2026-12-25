@@ -24,18 +24,18 @@ def piece(kind, w, h, wide, tall, rng):
     if kind == "sleeve":
         inner = .35 + .65 * bell(u, 0, .45)
         z += .0060 * ridge(2 * np.pi * (y / .040 + .9 * u) + warp * 2.2) * bell(v, .50, .085) * inner; z += .0040 * ridge(2 * np.pi * (y / .055 - 1.1 * u) + warp * 2.6) * bell(v, .40, .12) * (.4 + .6 * u)
-        z += .0055 * ridge(2 * np.pi * (y / .030 + .35 * np.sin(u * 5)) + warp * 1.8) * bell(v, .90, .055); z += .0050 * ridge(2 * np.pi * (x / .085 + y / .20) + warp * 1.6) * bell(v, .12, .15) * .8; hem = .955
+        z += .0036 * ridge(2 * np.pi * (y / .040 + .7 * np.sin(u * 5)) + warp * 2.8) * bell(v, .90, .055); z += .0050 * ridge(2 * np.pi * (x / .085 + y / .20) + warp * 1.6) * bell(v, .12, .15) * .8; hem = .955
     elif kind == "leg":
-        z += .0065 * ridge(2 * np.pi * (y / .048 + .8 * u) + warp * 2.2) * bell(v, .515, .060) * (.25 + .75 * bell(u, 1, .5)); z += .0050 * ridge(2 * np.pi * (y / .062 - 1.5 * u) + warp * 2.0) * bell(v, .11, .055) * (.35 + .65 * bell(u, 0, .4))
-        z += .0070 * ridge(2 * np.pi * (y / .042 + .5 * np.sin(u * 4 + 1)) + warp * 1.9) * bell(v, .885, .060); z += .0040 * ridge(2 * np.pi * (x / .11 + y / .5) + warp * 1.5, 1.2) * bell(v, .30, .16) + .0035 * ridge(2 * np.pi * (x / .10 - y / .45) + warp * 1.6, 1.2) * bell(v, .70, .13); hem = .952
+        z += .0036 * ridge(2 * np.pi * (y / .064 + 1.5 * u) + warp * 3.4) * bell(v, .515, .060) * (.25 + .75 * bell(u, 1, .5)); z += .0050 * ridge(2 * np.pi * (y / .062 - 1.5 * u) + warp * 2.0) * bell(v, .11, .055) * (.35 + .65 * bell(u, 0, .4))
+        z += .0040 * ridge(2 * np.pi * (y / .058 + .9 * np.sin(u * 4 + 1)) + warp * 3.2) * bell(v, .895, .055); z += .0040 * ridge(2 * np.pi * (x / .11 + y / .5) + warp * 1.5, 1.2) * bell(v, .30, .16) + .0035 * ridge(2 * np.pi * (x / .10 - y / .45) + warp * 1.6, 1.2) * bell(v, .70, .13); hem = .952
         box = (np.abs(u - .74) < .15) & (v > .115) & (v < .235); edge = np.maximum(np.abs(u - .74) / .15, np.abs(v - .175) / .06); sew += line(edge, 1, .035) * (edge < 1.15); z += .0016 * box
     else:
-        z += .0065 * ridge(2 * np.pi * (y / .058 + .8 * np.abs(u - .5)) + warp * 2.4) * bell(v, .50, .085) * (.4 + .6 * bell(u, .5, .35)); z += .0060 * ridge(2 * np.pi * (y / .11 + 1.6 * u) + warp * 2.0) * bell(v, .30, .11) * bell(u, .5, .26)
+        z += .0042 * ridge(2 * np.pi * (y / .074 + 1.4 * np.abs(u - .5)) + warp * 3.4) * bell(v, .50, .085) * (.4 + .6 * bell(u, .5, .35)); z += .0060 * ridge(2 * np.pi * (y / .11 + 1.6 * u) + warp * 2.0) * bell(v, .30, .11) * bell(u, .5, .26)
         z += .0050 * ridge(2 * np.pi * (x / .16 - y / .30) + warp * 1.8, 1.2) * bell(v, .22, .10) * bell(u, .85, .25); z += .0055 * ridge(2 * np.pi * (x / .10) + warp * 1.3, 1.1) * np.clip((v - .56) / .2, 0, 1); hem = 2; sew += line(u, 0, .008) * (v > .1) * 1.2 + .8 * line(v, .135 + .02 * u, .003) * (u > .55)
     z += .0007 * n(34, 9) + .00012 * n(110, 28); sew += line(u, .5, .012) * .8 + line(v, hem, .0045); z -= .0014 * np.clip(sew, 0, 1.3)
     sy, sx = np.gradient(z, tall / h, wide / w); from_ = z.copy()
     for _ in range(3): from_ = blur(from_, 9)
-    light = .5 + np.clip((z - from_) * 62, -.22, .13) + .018 * n(40, 10) - .05 * np.clip(sew, 0, 1)
+    light = .5 + np.clip((z - from_) * 50, -.20, .07) + .018 * n(40, 10) - .05 * np.clip(sew, 0, 1)
     if kind == "leg": light += .075 * bell(v, .30, .17) * bell(u, .1, .35) + .05 * bell(v, .55, .06) * bell(u, 0, .4)
     return sx, sy, light
 

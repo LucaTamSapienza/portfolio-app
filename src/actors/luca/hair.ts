@@ -9,7 +9,7 @@ import { throwOf } from "../../core/grain.ts";
 import { FurLighting, furUniforms } from "../lulu/fur.ts";
 import { strandTexture } from "../lulu/strands.ts";
 
-const { Fn, attribute, cameraViewMatrix, clamp, dot, float, floor, fract, fwidth, instanceIndex, log2, max, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionLocal, positionPrevious, positionWorld, pow, smoothstep, tangentLocal, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, attribute, cameraViewMatrix, clamp, dot, float, floor, fract, fwidth, instanceIndex, log2, max, mix, modelWorldMatrix, negateOnBackSide, normalLocal, normalViewGeometry, normalWorld, normalize, positionLocal, positionPrevious, positionWorld, pow, smoothstep, tangentLocal, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
 /** The longest hair on his head, and metres covered by one tile of strands. */
@@ -19,14 +19,15 @@ const CROWN = new Vector3(0.012, 1.8, -0.02), SKULL = new Vector3(0, 1.705, 0.04
 /** Which way it lies: away from the crown, forwards and a little to one side on top, down on the sides and the nape. */
 function comb(p: Vector3, out: Vector3) {
   const x = p.x - CROWN.x, z = p.z - CROWN.z, top = smooth(1.742, 1.775, p.y), ahead = smooth(-0.03, 0.03, p.z);
-  out.set(x * 6, -0.5, z * 6); const down = new Vector3(x * 1.2, -0.12, z * 0.4 - 0.03); down.normalize(); out.normalize().lerp(down, 1 - top); if (ahead * top > 0) out.lerp(new Vector3(0.35 + x * 2, 0.12, 1).normalize(), ahead * top); return out.normalize();
+  // a whorl: at its middle hair goes round before it goes down. Straight out of the crown it stood on end there, and from behind, under lamps, a man of twenty was going bald
+  const r = Math.hypot(x, z) || 1e-4, round = 1.15 * smooth(0.075, 0.012, r), cr = Math.cos(round), sr = Math.sin(round), ux = x / r, uz = z / r, away = 0.9; out.set((ux * cr - uz * sr) * away, -0.5 * smooth(0.01, 0.08, r), (uz * cr + ux * sr) * away); const down = new Vector3(x * 1.2, -0.12, z * 0.4 - 0.03); down.normalize(); out.normalize().lerp(down, 1 - top); if (ahead * top > 0) out.lerp(new Vector3(0.35 + x * 2, 0.12, 1).normalize(), ahead * top); return out.normalize();
 }
 /** How long it is, metres. */
 const long = (p: Vector3) => 0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 * smooth(0.08, 0.14, p.z);
 
 let coat: { m: MeshStandardNodeMaterial; layers: { value: number } } | null = null;
 function material(layers: number) {
-  if (coat) return coat; const m = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 }), count = uniform(layers), u = furUniforms(); m.name = "hair"; (u.backlight as any).value = 0.35; (u.shine as any).value = 0.25;
+  if (coat) return coat; const m = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 }), count = uniform(layers), u = furUniforms(); m.name = "hair"; (u.backlight as any).value = 0.35; (u.shine as any).value = 0.12;
   const grow = attribute("color", "vec4") as N, length = grow.r.mul(LONGEST), h = varying(max(float(1).sub(float(instanceIndex).add(throwOf).div(count)), 0), "v_hairHigh") as N, dir = varying(vec3(0), "v_hairWay") as N;
   m.positionNode = Fn((_: any, builder: any) => {
     const n = normalize(normalLocal).toVar(), t = tangentLocal as N, way = normalize(t.sub(n.mul(dot(t, n))).add(vec3(1e-5))).toVar(), stands = mix(0.42, 0.62, grow.r), tip = normalize(n.mul(stands).add(way.mul(h.mul(0.5).add(0.62)))).toVar(), off = tip.mul(length.mul(h)).toVar();
@@ -38,8 +39,10 @@ function material(layers: number) {
   const here = varying(grow.g) as N, reach = varying(grow.r) as N, tall = s.r.mul(mix(0.62, 1.2, lock.b)).mul(mix(0.8, 1.15, lock2.b)), left = tall.sub(h.mul(0.86)).toVar();
   // near the edge fewer hairs, not shorter ones: the skin shows between them
   m.maskNode = left.greaterThan(0.02).and(fract(s.g.mul(3.7).add(0.13)).lessThan(here.mul(1.25).sub(0.12))).and(here.greaterThan(0.03));
-  const tone = mix(0.62, 1.5, s.g).mul(mix(0.8, 1.22, fract(lock.g.mul(3.1)))), root = mix(0.42, 1.12, pow(h, 0.7));
-  m.colorNode = vec4(vec3(0.043, 0.029, 0.0205).mul(tone).mul(root), 1);
+  const tone = mix(0.62, 1.5, s.g).mul(mix(0.62, 1.3, fract(lock.g.mul(3.1)))).mul(mix(0.8, 1.15, fract(lock2.g.mul(4.3)))), root = mix(0.42, 1.12, pow(h, 0.7));
+  m.colorNode = vec4(vec3(0.037, 0.027, 0.0205).mul(tone).mul(root), 1);
+  // every lock turns its own way to the light: one lit, the next not. A head that shines all together is a ball
+  m.normalNode = normalize(negateOnBackSide(normalViewGeometry).add(vec3(fract(lock.g.mul(7.9)).sub(0.5), fract(lock.g.mul(13.3)).sub(0.5), 0).mul(1.1)).add(vec3(fract(lock2.g.mul(6.1)).sub(0.5), fract(lock2.g.mul(9.7)).sub(0.5), 0).mul(0.6)));
   const jitter = vec3(s.g.sub(0.5), fract(s.g.mul(7.3)).sub(0.5), fract(s.g.mul(13.7)).sub(0.5)).mul(0.5), strand = normalize(normalize(dir).add(jitter)), occ = mix(mix(0.9, 0.34, reach), 1.05, pow(h, 0.75)), alone = mix(float(0.15), float(1), smoothstep(0.04, 0.35, left));
   m.setupLightingModel = () => new FurLighting(strand, h, float(0), occ, u, mix(0.7, 0.35, smoothstep(0, 2.5, step)), alone) as any; m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.014)); m.side = DoubleSide; m.userData.look = {}; underSky(m);
   return (coat = { m, layers: count });
