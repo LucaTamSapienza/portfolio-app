@@ -144,13 +144,13 @@ def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
     P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
     S.bag.add(o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
-def ragged(ring, rng, amp=.024, step=.19):
+def ragged(ring, rng, amp=.019, step=.14):
     """A torn edge: short straight breaks, never a curve."""
-    C = np.array(LineString(ring.coords).simplify(.02).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
+    C = np.array(LineString(ring.coords).simplify(.012).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
 def lost(u, y, w, h, rng, n=9):
     """The outline of a piece of plaster that fell: slabs that broke one next to the other, wider at the foot."""
     P = []
     for _ in range(n):
         t = rng.random() ** 1.6; c = (u + rng.normal(0, .30) * w * (1 - .55 * t), y + t * h); r = rng.uniform(.10, .26) * min(w, h) * (1.15 - .5 * t); a = np.sort(rng.uniform(0, 2 * np.pi, int(rng.integers(4, 7)))); q = Polygon([(c[0] + np.cos(k) * r * rng.uniform(.7, 1.4) * 1.25, c[1] + np.sin(k) * r * rng.uniform(.7, 1.2)) for k in a]).buffer(0)
         if not q.is_empty: P.append(q.buffer(.02, join_style="mitre"))
-    return unary_union(P).buffer(.01, join_style="mitre").intersection(sbox(-99, y, 999, 99))
+    g = unary_union(P).buffer(-.05).buffer(.075, quad_segs=2).intersection(sbox(-99, y, 999, 99)); return unary_union([p for p in polys(g) if p.area > .035] or [max(polys(g), key=lambda p: p.area)] if not g.is_empty else [])      # crumbs look like confetti

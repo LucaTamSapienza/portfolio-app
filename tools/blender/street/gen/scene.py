@@ -105,7 +105,7 @@ class Scene:
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("place"); a.add_argument("--out", required=True); a.add_argument("--clip"); a.add_argument("--scale", type=float, default=1); a.add_argument("--width", type=int, default=2048); o = a.parse_args(); t = time.time()
-    clip = [float(x) for x in o.clip.split(",")] if o.clip else None; S = Scene(o.place, clip).build(); o.place == "sanlorenzo" and S.bag.coarse(("brick", "tuff", "slab", "decal", "cement", "sill", "kerb", "asphalt", "land")); size = S.bag.atlas.pack(o.width, scale=o.scale); out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
+    clip = [float(x) for x in o.clip.split(",")] if o.clip else None; S = Scene(o.place, clip).build(); o.place == "sanlorenzo" and S.bag.coarse(("brick", "tuff", "slab", "decal", "cement", "sill", "kerb", "asphalt", "land", "sidewalk")); size = S.bag.atlas.pack(o.width, scale=o.scale); out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
     reg = json.loads((ROOT / "src/world/materials.json").read_text()); arrays, meshes = {}, []
     def store(key, kind, chunk, mat, D, lm):
         P, N, F, uv, tint, mask, L, ch = D; lent = ch[F[:, 0]] >= LENT; F = np.concatenate([F[~lent], F[lent]]); ch = np.where(ch >= LENT, ch - LENT, ch); g = {"P": P.astype("f4"), "N": N.astype("f4"), "F": F.astype("u4"), "uv": uv.astype("f4"), "tint": (np.clip(tint, 0, 1) * 255 + .5).astype("u1"), "mask": (np.clip(mask, 0, 1) * 255 + .5).astype("u1")}

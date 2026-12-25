@@ -1,6 +1,7 @@
 """Triangles by chunk and material, in the game's own axes (Y up, metres), plus the charts of the lightmap.
 
 Per vertex: position, normal, uv in metres, tint (sRGB + age), mask (see each material), chart coordinates in metres."""
+import re
 import numpy as np
 
 UP = np.array([0.0, 1.0, 0.0])
@@ -44,7 +45,8 @@ class Bag:
     def coarse(s, mats, by=3):
         """Blocks of a street are kept apart so that what is behind the rider is not drawn. For a material with few triangles that costs more than it saves: join them, `by` blocks at a time."""
         for (c, m) in list(s.items):
-            if m in mats and c.startswith("b") and "_" in c: x, z = map(int, c[1:].split("_")); s.items.setdefault((f"b{x // by}_{z // by}w", m), []).extend(s.items.pop((c, m)))
+            k = re.fullmatch(r"(b|land)(-?\d+)_(-?\d+)", c)
+            if m in mats and k: s.items.setdefault((f"{k[1]}{int(k[2]) // by}_{int(k[3]) // by}w", m), []).extend(s.items.pop((c, m)))
     def merged(s):
         for key, parts in s.items.items():
             k = np.cumsum([0] + [len(p[0]) for p in parts]); F = np.concatenate([p[2] + o for p, o in zip(parts, k)])

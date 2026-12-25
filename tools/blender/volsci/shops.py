@@ -56,7 +56,7 @@ def basket(r, c, w, d, h):
     r.quad((c[0] - w / 2, c[1] + h * .5, c[2] + d / 2), X, -Z, w, d, tint=hexc("#5a3f22"))
 
 def forno():
-    r = Room("forno"); r.shell("#d9cbb0", "#d6cfbe", "#8a7a66"); wood = "#6b4a2e"; dx = .30      # window on the left, door on the right
+    r = Room("forno"); r.shell("#c2b08f", "#c4bba6", "#7d6e5b"); wood = "#6b4a2e"; dx = .30      # window on the left, door on the right
     r.box((-.44, .30, -.17), (1.47, .54, .10), tint=hexc("#4e3524"), faces="udf"); r.box((-.44, .30, -.118), (1.25, .36, .02), tint=hexc("#5a3e2b"), bevel=.01); frame(r, -W / 2, dx, .57, 2.62, wood); frame(r, dx, W / 2, FL, 2.62, wood); r.pane(-W / 2 + .05, dx - .05, .62, 2.56, -.17); leafdoor(r, W / 2 - .06, 1, .76, 2.5, 74, wood)
     r.box((-.44, .60, -.46), (1.42, .03, .52), tint=hexc("#c9c2b2"), faces="udf"); r.box((-.44, 1.16, -.52), (1.38, .02, .34), tint=hexc("#a8c0b8"), faces="udf"); [r.box((x, .89, -.52), (.02, .55, .02), tint=hexc("#b9b5aa")) for x in (-1.10, .22)]      # the sill, and a shelf of glass
     basket(r, (-.86, .615, -.44), .46, .34, .13); [loaf(r, (-.86 + a, .70 + b, -.44 + c), .30, .17, .12, y, 3) for a, b, c, y in ((-.08, 0, .06, .3), (.10, .0, -.02, 1.2), (-.02, .08, -.02, -.5))]; slab(r, (-.10, .625, -.42), .52, .24, (.82, .62, .34)); slab(r, (-.13, .655, -.45), .46, .22, (.78, .55, .26)); [loaf(r, (.12 - k * .10, .615, -.62), .10, .09, .065, k, 0, flour=.4) for k in range(3)]
