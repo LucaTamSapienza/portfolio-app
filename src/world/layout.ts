@@ -9,7 +9,7 @@ export interface Building { id: string; style: string; floors: number; seed: num
 export interface Wall { id?: string; style: string; h: number; thick?: number; pts: P2[]; gates?: number }
 export interface Prop { type: string; x: number; y: number; z: number; yaw: number; seed: number; scale?: number }
 export interface Marker { x: number; y: number; z: number; yaw: number; look?: P2; door?: P2 }
-export interface Portal { x: number; y: number; z: number; yaw: number; to: string; at: string }
+export interface Portal { x: number; y: number; z: number; yaw: number; to: string; at: string; /** The tunnel behind it bends right instead of left. */ turn?: -1 }
 export interface Layout {
   name: string;
   sky: { hdri: string; sunToward: P2; sunElevation: number; time: string; rain?: boolean };
