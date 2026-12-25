@@ -45,7 +45,7 @@ export function furUniforms(): FurUniforms {
 
 /** Hair is not a surface: it shines along rings, scatters sideways and glows when the light is behind it. After Marschner and Karis. */
 class FurLighting extends LightingModel {
-  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any) { super(); }
+  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any) { super(); }
 
   direct({ lightDirection: L, lightColor, reflectedLight }: any) {
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
@@ -73,7 +73,7 @@ class FurLighting extends LightingModel {
     const through = smoothstep(-0.75, 0.15, nl);
     const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(3.2);
 
-    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine)).mul(this.occ).add(TT);
+    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine).mul(this.calm)).mul(this.occ).add(TT);
     const lit = saturate(nl).mul(lightColor);
     const wet = BRDF_GGX({ lightDirection: L, f0: vec3(0.04), f90: float(1), roughness: float(0.38) } as any);
     reflectedLight.directDiffuse.addAssign(mix(fur.mul(lightColor), C.div(Math.PI).mul(lit), this.bare));
@@ -99,6 +99,8 @@ export interface FurOptions {
   uniforms: FurUniforms;
   /** tip colour, painted from her photographs */
   map: Texture;
+  /** the same coat with fewer and larger marks, for when a hair is thinner than a pixel */
+  far?: Texture | null;
   strands: Texture;
   /** how many strand tiles fit across the texture of the body */
   tiles?: number;
@@ -149,6 +151,9 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   m.maskNode = skin.or(left.greaterThan(0).and(bare.lessThan(0.5)).and((varying(coat.r) as any).greaterThan(0.012))) as any;
 
   const tone = s.g;
+  // From the saddle her head is forty pixels wide. Her own stripes turn to brown noise there, so another drawing takes over:
+  // same cat, larger marks. Single hairs stop having a colour of their own, and the coat closes over its dark roots.
+  const away = (o.far ? smoothstep(float(1.3), float(2.5), step) : float(0)).toVar() as any;
   const tipColour = (texture(o.map, uv()) as any).rgb;
   const hairy = float(1).sub(bare);
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
@@ -157,22 +162,25 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
   // shells blur the drawing a little, the stripes get their black back here
   const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
-  m.colorNode = vec4(tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy)), 1) as any;
+  const close = tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy));
+  m.colorNode = vec4(o.far ? mix(close, (texture(o.far, uv()) as any).rgb.mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
-  const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(0.45);
+  const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(mix(0.45, 0.15, away));
   const strand = normalize(normalize(hairDir).add(jitter));
   // deep in the coat little light arrives; the tips keep all of it
-  const occ = skin.select(mix(float(0.42), float(1), bare), mix(0.3, 1.08, pow(h, 0.8)));
-  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms) as any;
+  const occ = skin.select(mix(mix(0.42, 0.8, away), float(1), bare), mix(mix(0.3, 0.74, away), 1.06, pow(h, 0.8)));
+  // the two highlights belong to single hairs: spread over a tuft they lay a white veil on the black stripes
+  const sheen = mix(float(1), float(0.22), away);
+  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms, sheen) as any;
   // an outline lit from behind is in the shade of its own body unless it is looked up a little outside
   m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.012)) as any;
   return m;
 }
 
 /** Turns the body of the GLB into a coat. The body itself stays behind only to cast its shadow, in the common shader. */
-export function growFur(body: SkinnedMesh, o: Omit<FurOptions, "strands" | "uniforms" | "map"> & Partial<Pick<FurOptions, "strands" | "uniforms" | "map">>) {
-  const full: FurOptions = { strands: strandTexture(), uniforms: furUniforms(), map: (body.material as any).map, ...o }, coat = body.clone() as SkinnedMesh & { count: number };
+export function growFur(body: SkinnedMesh, o: Omit<FurOptions, "strands" | "uniforms" | "map" | "far"> & Partial<Pick<FurOptions, "strands" | "uniforms" | "map" | "far">>) {
+  const full: FurOptions = { strands: strandTexture(), uniforms: furUniforms(), map: (body.material as any).map, far: (body.material as any).emissiveMap, ...o }, coat = body.clone() as SkinnedMesh & { count: number };
   coat.name = `${body.name}_coat`; coat.bind(body.skeleton, body.bindMatrix); coat.material = furMaterial(full); (coat.material as any).side = DoubleSide; coat.count = full.shells + 1; body.parent!.add(coat);
   body.geometry = arrange(body.geometry.clone()); body.material = solid({}, "shade"); body.userData.shadeOnly = true;
   return { coat, uniforms: full.uniforms };

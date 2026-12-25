@@ -22,21 +22,22 @@ interface Weave { cloth: FabricName; size: number; relief: number; thread: numbe
 const WEAVES: Record<string, Weave> = {
   knit: { cloth: "knit", size: 0.032, relief: 0.8, thread: 0.45, fuzz: 0x0b1024 },
   denim: { cloth: "denim", size: 0.02, relief: 0.75, thread: 0.35, fuzz: 0x111417 },
-  backpack_fabric: { cloth: "ballistic", size: 0.024, relief: 0.8, thread: 0.5 },
+  backpack_fabric: { cloth: "ballistic", size: 0.024, relief: 1.15, thread: 0.6 },
   strap: { cloth: "webbing", size: 0.02, relief: 0.8, thread: 0.4 },
   strap_pad: { cloth: "ballistic", size: 0.024, relief: 0.7, thread: 0.4 },
   sneaker: { cloth: "leather", size: 0.23, relief: 0.35, thread: 0.12 },
 };
 
 /** Finishes one material. The names come from the model: walk versions of a cloth only differ in their baked folds. */
-export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color: Color }) => {
+export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
   const kind = name.replace(/_(walk|ride)$/, ""), w = WEAVES[kind];
   if (w && f) { l.weave = f[w.cloth]; l.weaves = METRES / w.size; l.relief = w.relief; l.thread = w.thread; if (w.fuzz) l.fuzz = new Color(w.fuzz).multiplyScalar(0.6); }
   // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
   // shadow. Asking for the shadow a finger above the cloth hides them.
-  if (kind === "denim" || kind === "knit") l.lift = 0.012;
-  // navy, not the blue of a football shirt
-  if (kind === "knit") m?.color.multiply(new Color(0.7, 0.52, 0.32));
+  // The folds of the knit are deeper than that, and a fold that shades its neighbour on so coarse a map is a stain.
+  if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
+  // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
+  if (kind === "knit") l.specular = 0.45; if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 

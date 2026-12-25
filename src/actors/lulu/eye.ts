@@ -15,7 +15,7 @@ export class Eye {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const o = (j * N + i) * 4, x = ((i + 0.5) / N - 0.5) * 2 / IRIS, y = ((j + 0.5) / N - 0.5) * 2 / IRIS, r = Math.hypot(x, y); this.px.set([src[o], src[o + 1], src[o + 2], 255], o); if (r > 1.02) continue;
       // the cornea is a lens: it gathers light on the iris, so an eye is always brighter than the fur around it. The upper lid keeps the top in the shade
-      const rim = (smooth(1, 0.82, r) * 0.6 + 0.4) * (smooth(0.95, 0.1, y) * 0.55 + 0.45), k = smooth(1.02, 0.98, r), [a, b, d] = [0, 1, 2].map((n) => { const v = lin(src[o + n] / 255); return lerp(v, Math.min(v ** 1.3 * 2, 0.8) * rim, k); }); this.iris.push([o, x, y, a, b, d, k]);
+      const rim = (smooth(1, 0.82, r) * 0.6 + 0.4) * (smooth(0.85, 0.05, y) * 0.7 + 0.3), k = smooth(1.02, 0.98, r), [a, b, d] = [0, 1, 2].map((n) => { const v = lin(src[o + n] / 255); return lerp(v, Math.min(v ** 1.3 * 1.5, 0.6) * rim, k); }); this.iris.push([o, x, y, a, b, d, k]);
     }
     this.map = new DataTexture(this.px, N, N, RGBAFormat); this.map.colorSpace = SRGBColorSpace; this.map.magFilter = LinearFilter; this.map.minFilter = LinearMipmapLinearFilter; this.map.generateMipmaps = true; this.map.anisotropy = 4;
     this.material = solid({ map: this.map, rough: 0.05, specular: 1 }, "eye"); this.pupil = 0.35;
@@ -24,7 +24,7 @@ export class Eye {
   set pupil(v: number) {
     if (Math.abs(v - this.now) < 0.03) return; this.now = v;
     // a cat's pupil closes sideways and keeps most of its height: two arcs that meet in points when it is a slit, a circle when it is open
-    const w = lerp(0.055, 0.8, v), h = lerp(0.7, 0.84, v), round = smooth(0.35, 0.8, v);
+    const w = lerp(0.13, 0.8, v), h = lerp(0.7, 0.84, v), round = smooth(0.35, 0.8, v);
     for (const [o, x, y, r, g, b, k] of this.iris) { const a = Math.abs(x) / w, c = Math.abs(y) / h, hole = smooth(0.92, 1.06, lerp(a + c * c, Math.hypot(a, c), round)), d = lerp(1, hole * 0.985 + 0.015, k); this.px[o] = srgb(r * d) * 255 + 0.5; this.px[o + 1] = srgb(g * d) * 255 + 0.5; this.px[o + 2] = srgb(b * d) * 255 + 0.5; }
     this.map.needsUpdate = true;
   }

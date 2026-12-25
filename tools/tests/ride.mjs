@@ -8,7 +8,7 @@ for (const n of ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) {
   const map = new PlaceMap(JSON.parse(readFileSync(new URL(`../../src/world/layouts/${n}.json`, import.meta.url)))), b = new Scooter(), ai = new Autopilot(), dt = 1 / 120;
   const a = map.route.at(2); b.place(a.x, a.z, a.yaw, map.ground); b.engineOn = true; let t = 0, off = 0, hits = 0, still = 0, lean = 0, where = [], sum = 0;
   while (t < 240 && ai.s < map.route.length - 6) {
-    const c = ai.drive(b, map.route, dt); b.step(dt, c, map.ground, map.walls, map.route, ai.s); t += dt; const p = map.route.project(b.x, b.z, ai.s); off = Math.max(off, p.d); lean = Math.max(lean, Math.abs(b.lean)); sum += b.speed * dt;
+    const c = ai.drive(b, map.route, dt); b.step(dt, c, map.ground, map.walls); t += dt; const p = map.route.project(b.x, b.z, ai.s); off = Math.max(off, p.d); lean = Math.max(lean, Math.abs(b.lean)); sum += b.speed * dt;
     if (b.impact > 0.02) { hits++; where.push(Math.round(ai.s)); }
     if (b.speed < 0.3 && t > 3) { still += dt; if (still > 3) { where.push(`stuck at ${Math.round(ai.s)}`); break; } } else still = 0;
   }

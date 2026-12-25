@@ -11,7 +11,7 @@ export interface Spec {
 export const SYMPHONY: Spec = { name: "symphony", wheelbase: 1.335, rFront: 0.283, rRear: 0.3, accel: 5.2, vmax: 21, brake: 8.2, lateral: 7.4, minRadius: 2.3, idle: 1700, red: 8200 };
 export const TWEET: Spec = { ...SYMPHONY, name: "tweet", accel: 3.1, vmax: 13.2, brake: 7, idle: 1900, red: 9400 };
 
-export interface Controls { throttle: number; steer: number; brake: boolean }
+export interface Controls { throttle: number; steer: number; brake: boolean; /** How much faster than usual the bars answer: his hands, when it matters. */ quick?: number }
 const G = 9.81;
 const SURFACE: Record<Surface, { grip: number; drag: number; rough: number }> = {
   asphalt: { grip: 1, drag: 0, rough: 0.16 }, sampietrini: { grip: 0.9, drag: 0.1, rough: 1 }, sidewalk: { grip: 0.95, drag: 0.4, rough: 0.35 },
@@ -32,16 +32,19 @@ export class Scooter {
   /** Set for one step when something is hit: 0 to 1. */
   impact = 0;
   odometer = 0; stand = 1;
-  private steerIn = 0; private clutch = 0;
+  /** What the bars have been told, after the time hands take. */
+  steerIn = 0; private clutch = 0;
   private front = new Spring(0, 2.6, 0.32); private rear = new Spring(0, 2.3, 0.3);
   private lastF = 0; private lastR = 0;
 
   constructor(public spec: Spec = SYMPHONY) {}
 
   place(x: number, z: number, yaw: number, ground: Ground) {
-    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, speed: 0, slip: 0, yawRate: 0, lean: 0, leanRate: 0, steerAngle: 0, impact: 0, skid: 0 });
+    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, speed: 0, slip: 0, steerIn: 0, yawRate: 0, lean: 0, leanRate: 0, steerAngle: 0, impact: 0, skid: 0 });
     this.y = ground.height(x, z); this.front.set(0); this.rear.set(0); this.settle(ground);
   }
+  /** Makes `g` a ghost of this one, to find out what would happen if. */
+  haunt(g: Scooter) { g.spec = this.spec; g.x = this.x; g.z = this.z; g.yaw = this.yaw; g.vx = this.vx; g.vz = this.vz; g.speed = this.speed; g.lean = this.lean; g.leanRate = this.leanRate; g.yawRate = this.yawRate; g.steerIn = this.steerIn; g.steerAngle = this.steerAngle; g.wet = this.wet; g.clutch = this.clutch; g.slope = 0; g.impact = 0; return g; }
   private settle(g: Ground) {
     const h = this.spec.wheelbase / 2, s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     this.lastF = g.height(this.x + s * h, this.z + c * h); this.lastR = g.height(this.x - s * h, this.z - c * h);
@@ -52,7 +55,7 @@ export class Scooter {
     this.x = x; this.z = z; this.yaw = yaw; this.vx = vx; this.vz = vz; this.settle(ground);
   }
 
-  step(dt: number, ctl: Controls, ground: Ground, walls: Colliders | null, assist?: Route, near?: number) {
+  step(dt: number, ctl: Controls, ground: Ground, walls: Colliders | null) {
     const sp = this.spec, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     this.surface = ground.surface(this.x, this.z);
     const mat = SURFACE[this.surface], grip = mat.grip * lerp(1, 0.72, this.wet);
@@ -80,16 +83,11 @@ export class Scooter {
 
     // across the road
     const shape = Math.abs(ctl.steer) > Math.abs(this.steerIn) || Math.sign(ctl.steer) !== Math.sign(this.steerIn) ? 5.2 : 7.5;
-    this.steerIn = approach(this.steerIn, ctl.steer, shape * dt * lerp(1, 0.72, smooth(6, 18, vf)));
+    this.steerIn = approach(this.steerIn, ctl.steer, shape * dt * lerp(1, 0.72, smooth(6, 18, vf)) * (ctl.quick ?? 1));
     const v = Math.max(0, vf), slow = v / sp.minRadius, fast = (sp.lateral * Math.min(1, grip * 1.05)) / Math.max(v, 1);
     const limit = (slow * fast) / Math.hypot(slow, fast, 1e-6);
     let want = this.steerIn * Math.abs(this.steerIn) ** 0.25 * limit;
     if (vf < -0.05) want = (this.steerIn * vf) / sp.minRadius;
-    if (assist && Math.abs(ctl.steer) < 0.05 && v > 3) {
-      // with free hands the scooter gently follows the road, never against the rider
-      const p = assist.project(this.x, this.z, near), ahead = assist.at(p.s + 3 + v * 0.45), off = wrap(ahead.yaw - this.yaw);
-      if (p.d < 5 && Math.abs(off) < 0.6) want += clamp(off * 1.5, -0.55, 0.55) * limit;
-    }
     const leanWant = clamp(Math.atan((v * want) / G), -0.72, 0.72) + this.steerIn * 0.03 * smooth(0.5, 3, v);
     const w = lerp(5.5, 7.4, smooth(2, 9, v));
     this.leanRate += (w * w * (leanWant - this.lean) - 2 * 0.78 * w * this.leanRate) * dt;
