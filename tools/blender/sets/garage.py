@@ -59,14 +59,15 @@ OPENED = math.radians(86)
 def bench(m):
     s = Solid("bench"); z0, z1, L = 4.60, 5.33, 2.36; R = random.Random(2); d = (z1 - z0) / 4; k = m["wood_top"]
     for i in range(4): s.box((R.uniform(-.012, .012), TOP - .024 + R.uniform(-.0012, .0012), z0 + d * (i + .5)), (L + R.uniform(-.02, .02), .048, d - .004 - R.random() * .003), k, .004, seg=2, rot=(0, R.uniform(-.002, .002), 0))
-    s.make()["atlas"] = "room"; s = Solid("bench_frame")      # whoever sits down has its front board a hand from his eyes: it gets three times the pixels of what is under a bench
+    s.make()["atlas"] = "room"; s = Solid("bench_edge"); s.box((0, TOP - .0238, z0 - .003), (L + .022, .0496, .012), k, .003, seg=2); s.make(sharp_=3.0)["atlas"] = "room"      # the strip nailed along the front: whoever sits down has it a hand from the eyes, and it needs three times the pixels of the planks behind it
+    s = Solid("bench_frame")
     for x in (-L / 2 + .10, L / 2 - .10):
         for z in (z0 + .08, z1 - .06): s.box((x, (TOP - .05) / 2, z), (.088, TOP - .05, .088), m["wood_leg"], .005)
         s.box((x, .20, (z0 + z1) / 2), (.045, .09, z1 - z0 - .1), m["wood_leg"], .004)
     s.box((0, TOP - .11, z0 + .055), (L - .12, .12, .032), m["wood_leg"], .004); s.box((0, TOP - .11, z1 - .05), (L - .12, .12, .032), m["wood_leg"], .004)
     for i in range(3): s.box((R.uniform(-.02, .02), .255, z0 + .15 + i * .2), (L - .1, .022, .17), m["wood_top"], .003)
     for x in (-L / 2 + .2, -.4, .5, L / 2 - .2): [s.cyl((x + R.uniform(-.02, .02), TOP + .0004, z0 + d * (i + .5)), .0045, .0016, m["rust"], 8) for i in range(4)]
-    s.make(sharp_=3.0)["atlas"] = "room"
+    s.make(sharp_=1.6)["atlas"] = "room"
 
 def jar(name, prof, m, seg=20): s = Solid(name); s.lathe(prof, m, seg); return s
 def passata(m, fill="sauce"):
