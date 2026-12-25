@@ -103,9 +103,10 @@ def skin(S, G, axes, h, fields, ground, frame, keep, chunk, split=None, clip=Non
     lx, ly, lw = X[0] + V[:, 0] * h, Y[0] + V[:, 1] * h, W[0] + V[:, 2] * h; P = v3(a[0], 0, a[1]) + lx[:, None] * U3 + ly[:, None] * UP + lw[:, None] * W3; NN = n[:, :1] * U3 + n[:, 1:2] * UP + n[:, 2:] * W3
     fg = lambda A: sample(np.asarray(A, "f4"), V / (np.array(G.shape) - 1) * (np.array(A.shape) - 1)); naked, new_, dirt = fg(fields["core"]), fg(fields["kind"]), fg(fields["soil"]); gl = np.interp(lx, X, ground); blot = fg(fields["blot"]); fine = fg(fields["fine"])
     alb = np.array(BRICK) * (1 - naked[:, None]) + np.array(CORE) * naked[:, None]; alb = alb * (1 - new_[:, None]) + np.array(MEND) * new_[:, None]; band = np.sin(ly * 7.9 + 2.2 * np.sin(ly * 1.7) + 1.4 * blot) * np.clip(.5 + .8 * np.sin(lx * .9 + ly * .35), 0, 1); alb = alb * (1 + .26 * blot + .20 * fine + .085 * band - .17 * (np.abs((ly - top) % 1.48 - .74) < .075) * (1 - naked))[:, None] * np.where((fine > .35)[:, None], [1.04, .98, .90], 1)      # some courses were laid with bricks from another kiln; and no two square metres have the same history
-    if hollow is not None: alb = alb * np.clip(1 + 5.5 * np.minimum(fg(hollow), .02), .30, 1.08)[:, None]
+    if hollow is not None: alb = alb * np.clip(1 + 4.0 * np.minimum(fg(hollow), .02), .30, 1.08)[:, None] ** (1 - .5 * naked[:, None])
     # rain runs down from the crest and leaves it black; the feet are the colour of the field
     soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(.75, .05, ly - gl) * .6, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]
+    if fields.get("eye") is not None: alb = alb * (1 + ease(18, 70, np.abs(lx - fields["eye"]))[:, None] * np.array([.38, .0, -.40]))      # the air between is blue: what is far must be browner than brown to arrive brown
     # two materials: bricks, and the rubble they were hiding
     rough = np.maximum(naked, dirt)[F].mean(1) > .5; ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0; mid = lx[F].mean(1)
     for mat, m in (("roman", ~rough), ("core", rough)):
@@ -122,7 +123,7 @@ def close(S, G, axes, h, fields, ground, frame, chunk, span, bays, spring, rng):
     from scipy.ndimage import map_coordinates, gaussian_filter
     X, Y, W = axes; u0, u1 = span[0] - .5, span[1] + .5; f = COURSE; x, w = np.arange(u0, u1, f), np.arange(-DEPTH / 2 - 1.1, DEPTH / 2 + 1.1, f); g = float(np.interp((u0 + u1) / 2, X, ground)); y = np.arange(np.floor((g - 1.2) / f) * f, Y[-1], f)
     at = np.meshgrid((x - X[0]) / h, (y - Y[0]) / h, (w - W[0]) / h, indexing="ij"); g_ = map_coordinates(G, at, order=1, mode="nearest").astype("f4"); sh = g_.shape; r2 = np.random.default_rng(4100)
-    low = {k: v if k in ("blot",) else map_coordinates(np.asarray(v, "f4"), at, order=1, mode="nearest").astype("f4") for k, v in fields.items() if k != "blot"}; low["blot"] = map_coordinates(np.asarray(fields["blot"], "f4"), at, order=1, mode="nearest").astype("f4"); core = low["core"]
+    low = {k: v if k in ("blot",) else map_coordinates(np.asarray(v, "f4"), at, order=1, mode="nearest").astype("f4") for k, v in fields.items() if k not in ("blot", "eye")}; low["blot"] = map_coordinates(np.asarray(fields["blot"], "f4"), at, order=1, mode="nearest").astype("f4"); core = low["core"]
     # a smooth field first: the coarse grid left steps of its own
     g_ = gaussian_filter(g_, 1.2); fade = (ease(0, .9, np.minimum(x - span[0], span[1] - x)))[:, None, None]; soil = low["soil"] > .5
     big, mid, small = fbm(r2, sh, f, 1.5, 2), fbm(r2, sh, f, .55, 2), fbm(r2, sh, f, .20, 2); high = (y - g)[None, :, None]
@@ -191,7 +192,7 @@ def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqu
         for m in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()): d = np.maximum(np.maximum(np.abs(X[:, None] - m) - PIER / 2, np.abs(W[None]) - DEPTH / 2), 0); foot = np.maximum(foot, rng.uniform(.10, .24) * np.exp(-(d / rng.uniform(.45, .8)) ** 2))      # a wall goes straight into the field: earth heaped any higher makes it look melted
     ground = y - gr - (np.maximum(foot, heap) * (1 + .35 * n1[:, 3, :]))[:, None, :] + .12; soil = ground < body; body = np.minimum(body, ground + n2 * .05 * (heap[:, None, :] > .3))
     G = np.asarray(body, "f4"); G[:, :, 0] = G[:, :, -1] = G[0] = G[-1] = np.maximum(G[0].max(), 1); G[:, -1] = 1; G = tidy(G, X, eye)
-    fields = dict(core=core, kind=np.asarray(kind, "f4"), soil=np.asarray(soil, "f4"), blot=np.broadcast_to(slow, sh), fine=n2); frame = (a, U3, W3, top, floor); E, n, ly, gl = skin(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, keep, f"{chunk}{i}", None if span is None else (span, "lite_")); tris = _made[-1]
+    fields = dict(core=core, kind=np.asarray(kind, "f4"), soil=np.asarray(soil, "f4"), blot=np.broadcast_to(slow, sh), fine=n2, eye=-999. if eye is None else eye); frame = (a, U3, W3, top, floor); E, n, ly, gl = skin(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, keep, f"{chunk}{i}", None if span is None else (span, "lite_")); tris = _made[-1]
     if span is not None: tris += close(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, f"{chunk}{i}", span, bays, spring, rng)
     probe = lambda u_, y_, w_=0.0: float(sample(G, np.array([[(u_ - X[0]) / h, (y_ - Y[0]) / h, (w_ - W[0]) / h]]))[0]); return dict(L=L, U3=U3, W3=W3, at=lambda u_, y_, o=0.0: v3(a[0], 0, a[1]) + U3 * u_ + UP * y_ + W3 * o, probe=probe, tris=tris, runs=runs, G=G, axes=(X, Y, W), core=core, h=h, gr=gr[:, 0, 0], shade=[E[(n[:, 2] * k > .8) & (ly > gl + 8)].mean(0) for k in (-1, 1)])
 _reg = None
@@ -250,7 +251,7 @@ def rings(S, i, r, bays, rng, phone=True, span=None):
     """Two rows of bricks on edge around every arch that still has its face: they fan out, and that is how one knows it is an arch."""
     at, probe, W3 = r["at"], r["probe"], r["W3"]; mean = np.array(REG()["sets"]["laterizio"]["mean"])
     for k, (p, q, sp) in enumerate(bays):
-        c, r0 = (p + q) / 2, (q - p) / 2 + .02; r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * [1.05, .98, .92]
+        c, r0 = (p + q) / 2, (q - p) / 2 + .02; r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
         for s in (-1, 1):
             shade = r["shade"][int(s > 0)]; P, N, F, uv = [], [], [], []
             for a, b in zip(t, t[1:]):

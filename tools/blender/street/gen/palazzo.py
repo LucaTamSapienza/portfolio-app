@@ -18,6 +18,10 @@ class Wall(Front):
     def hole(s, u, y, wd, hg, d=.22): s.holes.append((u - wd / 2, u + wd / 2, y, y + hg, d))
     def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None, probe=None): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed, probe)
     def box(s, u, y, o, w, h, d, mat="sill", col="#c4bba8", age=.6, bevel=.012, mask=(.2, 0, .2, 0), dens=6, faces="ulrfd"): s.S.bag.box(s.ch, mat, s.at(u, y, o), s.U, UP, s.N, (w, h, d), bevel=bevel, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, faces=faces, uv0=s.uvo)
+    def corner(s, end):
+        """Does the wall turn here, or does another house go on from it?"""
+        from shapely.geometry import Point, Polygon
+        q = s.at(s.w + .15 if end else -.15, 0, -.15)[[0, 2]]; return not any(len(b["poly"]) > 2 and Polygon(b["poly"]).distance(Point(*q)) < .06 for b in s.S.plan.d["buildings"])
     def rise(s, name, u, y0, y1, half=.02): s.rises.append((name, u, y0, y1, half))
     def plinth(s, u0, u1, y): s.feet.append((u0, u1, y))
     def band(s, y, prof, u0=0.0, u1=None, col="#c4bba8", mat="sill", age=.6, mask=(0, 0, 0, 0), dens=6, worn=False):

@@ -72,13 +72,14 @@ def garden(S, w, seed):
         if kind in ('fence', 'net') and green:
             for e, sg in ((a, 1), (b, -1)):
                 if .3 < e < L - .3 and not (e == a and S.lots and S.lots[-1][2] == 'plaster'): continue
-                q = at(e + sg * .20); d = at(min(e + .5, L)) - at(max(e - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); tall = h + (1.85 if style != 'railing' else rh + .1); low = g - .3
+                q = at(e - sg * .06); d = at(min(e + .5, L)) - at(max(e - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); U = np.cross(UP, n); tall = h + (1.85 if style != 'railing' else rh + .1); low = g - .3
                 bag.box("rich_" + S.chunk([q]), "plaster", v3(q[0], 0, q[1]) + UP * ((low + g + tall) / 2) - n * .36, U, UP, n, (.40, g + tall - low, 1.10), bevel=.02, tint=(*tint, age), mask=(.35, .25, .3, 0), dens=9, faces="lrfb", uv0=rng2.uniform(0, 30, 2)); bag.box("rich_" + S.chunk([q]), "sill", v3(q[0], g + tall + .035, q[1]) - n * .36, U, UP, n, (.50, .07, 1.20), bevel=.015, tint=(*hexrgb("#b0a794"), .8), mask=(.3, 0, .4, .4), dens=8, faces="ulrfbd")
         if long and a > .3 and kind != 'hedge':      # where one owner ends and the next begins: a pier, or two walls look like two sheets of paper
             q = at(a); d = at(min(a + .5, L)) - at(max(a - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); pier(S, "rich_" + S.chunk([q]), v3(q[0], 0, q[1]), np.cross(UP, n), n, g, g + max(h, was) + .10, (.62, .585, .52), .8, rng2)
         was = h; S.lots.append((a, b, kind))
 
-PAPER = [(.60, .57, .50), (.56, .53, .45), (.50, .42, .22), (.46, .20, .15), (.30, .36, .42), (.62, .60, .55), (.42, .46, .38)]
+# what the sun leaves of a poster is grey paper with a memory of colour (sRGB)
+PAPER = [(.74, .72, .66), (.70, .69, .66), (.76, .70, .55), (.66, .52, .46), (.56, .62, .66), (.78, .77, .73), (.62, .66, .60), (.50, .50, .50)]
 def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo):
     """What forty years leave on a wall nobody looks after: names over names from the pavement to the reach of an arm, posters torn off posters, a hole filled
     with another plaster, the pipe of a drain. Drawn on the light of the wall behind (`chart`), and only on a computer."""
@@ -99,21 +100,25 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo):
     u, what = rng.uniform(.8, l - .8), rng.random()
     if what < .42:      # posters. Somebody tears them, somebody glues others on what is left
         W, H = .70, 1.00; n = int(rng.integers(2, 5)); x = u - (n - 1) * W / 2
-        sheet(shapely.unary_union([rotate(sbox(x + k * W - W * .56, ground(u) + .62, x + k * W + W * .56, ground(u) + .72 + H * rng.uniform(.9, 1.15)), rng.normal(0, 2)) for k in range(n)]), mat, tint * .80, .0025, age=.3)      # the glue has kept the dirt
-        for layer in range(3):
+        sheet(shapely.unary_union([rotate(sbox(x + k * W - W * .56, ground(u) + .62, x + k * W + W * .56, ground(u) + .72 + H * rng.uniform(.9, 1.15)), rng.normal(0, 2)) for k in range(n)]), mat, tint * .92, .0025, age=.3)      # the glue has kept the dirt
+        for layer in range(4):
             for k in range(n):
-                if rng.random() < (.25, .35, .5)[layer]: continue
-                cx, cy = x + k * W + rng.normal(0, .03), ground(u) + .68 + H / 2 + rng.normal(0, .04); g = rotate(sbox(cx - W * .49, cy - H * .49, cx + W * .49, cy + H * .49), rng.normal(0, 1.6)); bite = []
-                for _ in range(int(rng.integers(1, 3 + layer))):      # torn from a corner, in strips, downwards
-                    s, t = rng.choice([-1, 1]), rng.choice([-1, 1], p=[.4, .6]); r = rng.uniform(.18, .55); c = np.array([cx + s * W * .5, cy + t * H * .5]); m = 13; ang = np.linspace(0, 2 * np.pi, m, endpoint=False); rad = r * rng.uniform(.55, 1.15, m); bite.append(Polygon([(c[0] + np.cos(w) * q * .8, c[1] + np.sin(w) * q * 1.3) for w, q in zip(ang, rad)]).buffer(0))
-                col = np.array(PAPER[rng.integers(len(PAPER))]) * rng.uniform(.78, 1.0); sheet(g.difference(shapely.unary_union(bite)), "cement", col, .0045 + .0022 * layer + .0004 * k, age=.5)
-                if rng.random() < .45: bar = g.difference(shapely.unary_union(bite)).intersection(sbox(cx - W * .42, cy + H * rng.uniform(.0, .2), cx + W * .42, cy + H * rng.uniform(.26, .42))); sheet(bar, "cement", col * rng.choice([.25, .45, 1.35]) * [1, rng.uniform(.6, 1), rng.uniform(.5, 1)], .0052 + .0022 * layer + .0004 * k)      # there was a title
+                if rng.random() < (.2, .3, .4, .55)[layer]: continue
+                cx, cy = x + k * W + rng.normal(0, .035), ground(u) + .68 + H / 2 + rng.normal(0, .05); hw, hh = W * .49 * rng.choice([1, 1, .72]), H * .49 * rng.choice([1, 1, .7]); turn = rng.normal(0, 1.8); put = lambda q: rotate(q, turn, origin=(cx, cy)); left = put(sbox(cx - hw, cy - hh, cx + hw, cy + hh))
+                for _ in range(int(rng.integers(1, 4 + layer))):      # torn off in strips: narrow at the start, wider as they come down, the edge never straight
+                    a = rng.choice([rng.uniform(-2.2, -.9), rng.uniform(.7, 2.4)]); d = np.array([np.cos(a), np.sin(a)]); c = np.array([cx, cy]) + rng.uniform(-.5, .5, 2) * [W, H]; l, wd = rng.uniform(.3, .9), rng.uniform(.05, .26); g = np.linspace(0, 1, 9); q = np.array([-d[1], d[0]]); up = [c + d * l * t + q * (wd * (.25 + .9 * t) + rng.normal(0, .016)) for t in g]; dn = [c + d * l * t - q * (wd * (.2 + .6 * t) + rng.normal(0, .016)) for t in g]; left = left.difference(Polygon(up + dn[::-1]).buffer(0))
+                if left.is_empty: continue
+                o = .0040 + .0024 * layer + .0003 * k; ink = np.array(PAPER[rng.integers(len(PAPER))]) * rng.uniform(.82, 1.0); sheet(left, "cement", np.array((.80, .78, .72)) * rng.uniform(.86, 1.0), o, age=.5); face = left.buffer(-.011, join_style="mitre"); sheet(face, "cement", ink, o + .0008, age=.5)      # torn paper shows its white
+                top_ = cy + hh * rng.uniform(.35, .8); dark = ink * rng.uniform(.28, .5); sheet(face.intersection(put(sbox(cx - hw * .8, top_ - .10, cx + hw * rng.uniform(.3, .8), top_))), "cement", dark, o + .0014)      # a title, a picture nobody can tell any more, lines of small print
+                if rng.random() < .6: sheet(face.intersection(put(sbox(cx - hw * .8, cy - hh * .35, cx + hw * .8, top_ - .16))), "cement", ink * np.array(PAPER[rng.integers(len(PAPER))]) * rng.uniform(.8, 1.15), o + .0014)
+                for q in range(int(rng.integers(2, 6))): y = cy - hh * .45 - q * .052; sheet(face.intersection(put(sbox(cx - hw * .8, y - .017, cx + hw * rng.uniform(.1, .8), y))), "cement", dark * 1.2, o + .0014)
         crowd(u + rng.choice([-1, 1]) * n * W * .6, int(rng.integers(1, 3)))
-    elif what < .68: sheet(lost(u, ground(u) + rng.uniform(.15, .8), rng.uniform(1.0, 1.9), rng.uniform(.6, 1.3), rng, 11), "cement", np.array((.50, .475, .43)) * rng.uniform(.82, 1.12), .004, age=.6); crowd(u, int(rng.integers(1, 4)))
+    elif what < .68:      # somebody filled a hole and never came back to paint it: the marks of the trowel are straight, more or less
+        cx, cy = u, ground(u) + rng.uniform(.7, 1.6); hw, hh = rng.uniform(.4, .95), rng.uniform(.3, .75); P = [np.array([cx, cy]) + [np.sign(np.cos(a)) * hw * abs(np.cos(a)) ** .45, np.sign(np.sin(a)) * hh * abs(np.sin(a)) ** .45] * rng.uniform(.88, 1.08, 2) for a in np.linspace(0, 2 * np.pi, 15)[:-1]]; g = Polygon(P).buffer(0); c = np.array(tint[:3]) * .45 + np.array((.66, .64, .60)) * .55; sheet(g, "cement", c * .93, .0035, age=.6); sheet(g.buffer(-.05), "cement", c * rng.uniform(1.0, 1.08), .0045, age=.6); crowd(u, int(rng.integers(1, 4)))
     else: crowd(u, int(rng.integers(3, 6)))
     if rng.random() < .16:      # a drain of the garden behind, that comes over the wall and goes into the pavement
         x = float(np.clip(u + 1.1, .25, l - .25)); g = ground(x); T = dict(tint=hexrgb("#6f675b"), mask=(.7, .1, 0, .8)); bag.tube(ch, "prop", [at(x, g - .1, .07), at(x, top - .30, .07), at(x, top - .20, .045), at(x, top - .17, -.05)], .042, 7, **T); [bag.tube(ch, "prop", [at(x, g + q, .07), at(x, g + q + .05, .07)], .052, 7, **T) for q in (.5, 1.5, top - g - .5)]
-    if rng.random() < .55: S.desk = ""; sheet(lost(u - 1.0 if u > l / 2 else u + 1.0, ground(u) - .02, rng.uniform(.8, 1.8), rng.uniform(.25, .6), rng, 8), "cement", np.array((.43, .405, .365)) * rng.uniform(.85, 1.1), .0035, age=.7)      # and at the foot it falls by itself
+    if rng.random() < .55: S.desk = ""; sheet(lost(u - 1.0 if u > l / 2 else u + 1.0, ground(u) - .02, rng.uniform(.8, 1.8), rng.uniform(.25, .6), rng, 8), "cement", (np.array(tint[:3]) * .5 + np.array((.56, .53, .48)) * .5) * rng.uniform(.9, 1.05), .0035, age=.7)      # and at the foot it falls by itself
 
 def apron(S, ch, O, U, N, l, g, road):
     """What a mason pours in front of a gate: level under it, then down to the road, a little rounded where feet and wheels pass."""

@@ -8,7 +8,7 @@ SIDE, FLUSH = .28, .10      # how far a slab goes past its door on each side, an
 class Front:
     """One side of a building in its own metres: `u` along the wall, `y` the height. Whoever builds it writes down what it is made of."""
     def open(s, S, name, w, ground):
-        s.name, s.w, s.ground = name, w, ground; s.levels, s.slabs, s.trims, s.pipes, s.hung, s.queue, s.voids = [], [], [], [], [], [], []; s.bands, s.feet, s.rises = [], [], []; S.fronts.append(s); return s
+        s.name, s.w, s.ground = name, w, ground; s.levels, s.slabs, s.trims, s.pipes, s.hung, s.queue, s.voids = [], [], [], [], [], [], []; s.bands, s.feet, s.rises, s.skirts = [], [], [], []; S.fronts.append(s); return s
     def note(s, build, u, y, scale=1.0, name=""):
         """Pieces that take room on a wall carry it with them: `reach` = (left, right, foot, head), `role` = trim, pipe or box."""
         r = getattr(build, "reach", None)
@@ -45,6 +45,8 @@ def faults(fronts):
         for h in f.holes:      # a sill stands on what is under it: a plinth that climbs over it cuts the frame in two and leaves the sill alone in the middle of the stone
             for a, b, y in f.feet:
                 if h[2] > f.ground + .4 and a < (h[0] + h[1]) / 2 < b and h[2] - .001 < y + .02: out.append(f"{f.name}: the plinth, {y:.2f}, covers the sill of the window at u {h[0]:.2f}, height {h[2]:.2f}")
+        for off, a, b, free0, free1 in f.skirts:
+            if (free0 and a > -off + .001) or (free1 and b < f.w + off - .001): out.append(f"{f.name}: the plinth stops short of the corner, one sees through the house")
         for name, u, lo, hi, half in f.rises:      # a pilaster, a strip, a pipe: from something, to something
             if lo > f.ground + .35 and not any(a - .1 <= u <= b + .1 and abs(y - lo) < .06 for a, b, y in f.feet) and not any(a - .1 <= u <= b + .1 and lo - .06 < d and c < lo + .06 for a, b, c, d in f.bands): out.append(f"{f.name}: the {name} at u {u:.2f} starts from nothing, height {lo:.2f}")
             if not any(a - .1 <= u <= b + .1 and c - .06 < hi < d + .3 for a, b, c, d in f.bands): out.append(f"{f.name}: the {name} at u {u:.2f} ends in the middle of the wall, height {hi:.2f}")

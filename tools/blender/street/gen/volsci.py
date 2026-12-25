@@ -185,8 +185,8 @@ def palace(S, b):
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g2", grille(1.0, 1.65), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
             if rng.random() < .7 and pl > fl + .75: o.hole(u, fl + .20, .7, .36, .2); o.part("cellar2", cellar if close else K.cellar, u, fl + .20, .05, stone)
         low = [h for h in o.holes if h[2] < fl + 2.6]; D = skin.Damp(int(rng.integers(1e4)), rng.uniform(.7, 1.3), rng.uniform(.35, .8)) if close else None; off = {"render": .045, "paint": .022, "trav": .05}[foot]; ptint = {"render": np.array(hexrgb(rng.choice(["#776f62", "#7d7466", "#6d665c"]))), "paint": np.array(base) * rng.uniform(.52, .68), "trav": np.array(hexrgb("#968b78"))}[foot]; pmat = {"render": "cement", "paint": "plaster", "trav": "slab"}[foot]
-        A = skin.wall(o, y0, pl, pmat, ptint, damp=D, fine=pl, off=off, foot=.15); x = 0.0
-        for x0, x1 in sorted((h[0], h[1]) for h in o.holes if h[2] < pl < h[3]) + [(w, w)]:
+        A = skin.wall(o, y0, pl, pmat, ptint, damp=D, fine=pl, off=off, foot=.15); _, x, past, *_ = o.skirts[-1]
+        for x0, x1 in sorted((h[0], h[1]) for h in o.holes if h[2] < pl < h[3]) + [(past, past)]:
             if x0 - x > .08: S.bag.sweep(ch, pmat, [o.at(x, pl), o.at(x0, pl)], [(off, 0), (off - .012, .022), (-.002, .04)], side=N, tint=(*np.clip(ptint * .88, 0, 1), age), dens=6, uv0=o.uvo)
             x = x1
         B = skin.wall(o, pl, y1 - .12, "plaster", base, damp=D, fine=fl + 2.5, courses=(.46, .024) if rustic else None, foot=.12)
@@ -275,7 +275,10 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
                 q = many.uniform(.55, 1.25); u, y = float(np.clip(x + many.normal(0, .3), q / 2 + .05, w - q / 2 - .05)), fl + float(np.clip(many.normal(1.1, .4), .5, 1.9)); clear(u, q / 2 - .3, y - q * .4, q * .8) and B.tag(int(many.choice([8, 9, 10, 11])), u, y, q, q * .8, (pl, off))
         x = .9
         while x < w - .9:
-            q = many.uniform(.5, 1.35); y = fl + float(np.clip(many.normal(1.15, .38), .45, 1.95)); clear(x, q / 2 - .25, y - q * .4, q * .8) and B.tag(int(many.choice([8, 9, 10, 11, 8])), x, y, q, q * .8, (pl, off)); x += many.exponential(1.15) + .35
+            for q in (many.uniform(.6, 1.4), many.uniform(.5, .9), .5):      # where a big one has no room, a small one under the window
+                y = fl + float(np.clip(many.normal(1.15 if q > .9 else .8, .38), .30, 1.95))
+                if clear(x, q / 2 - .28, y - q * .4, q * .8): B.tag(int(many.choice([8, 9, 10, 11, 8])), x, y, q, q * .8, (pl, off)); break
+            x += many.exponential(.72) + .22
         for h_ in o.holes:
             if h_[2] < fl + .1 and h_[1] - h_[0] > 2.2 and not any(b_ in HERO for b_ in (b.get("bays") or ()) if front):
                 for _ in range(int(many.integers(1, 4))): q = many.uniform(.7, 1.6); S.decal(int(many.choice([8, 9, 10, 11])), o.at((h_[0] + h_[1]) / 2 + many.uniform(-.45, .45), fl + many.uniform(.6, 1.7), -.232), o.U, UP, q, q * .8)
