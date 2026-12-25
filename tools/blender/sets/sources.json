@@ -45,20 +45,20 @@
   "food_apple_01",
   "television_02"
  ],
- "surfaces": [
-  "concrete_floor_worn_001",
-  "garage_floor",
-  "grey_plaster_02",
-  "beige_wall_001",
-  "wood_table_worn",
-  "raw_wooden_floor_01",
-  "plywood",
-  "terrazzo_tiles",
-  "okoume_veneer",
-  "jersey_melange",
-  "rusty_metal_02",
-  "brown_leather",
-  "poly_wool_herringbone",
-  "denim_fabric"
- ]
+ "surfaces": {
+  "concrete_floor_worn_001": "2k",
+  "garage_floor": "2k",
+  "grey_plaster_02": "2k",
+  "beige_wall_001": "2k",
+  "wood_table_worn": "2k",
+  "raw_wooden_floor_01": "1k",
+  "plywood": "1k",
+  "terrazzo_tiles": "2k",
+  "okoume_veneer": "2k",
+  "jersey_melange": "1k",
+  "rusty_metal_02": "1k",
+  "brown_leather": "1k",
+  "poly_wool_herringbone": "1k",
+  "denim_fabric": "1k"
+ }
 }

@@ -13,7 +13,7 @@ const BL = process.env.BLENDER ?? "/Applications/Blender.app/Contents/MacOS/Blen
 /** Runs a step, says how long it took and shows only the lines worth reading. Blender leaves with 0 even after a Python error. */
 const run = (label, cmd, ...a) => new Promise((ok, no) => {
   const t = Date.now(), p = spawn(cmd, a, { stdio: ["ignore", "pipe", "pipe"] }); let o = ""; for (const s of [p.stdout, p.stderr]) s.on("data", (d) => (o += d));
-  p.on("close", (c) => { const bad = c || /Traceback|^Error/m.test(o); console.log(`${label} ${((Date.now() - t) / 1000).toFixed(0)}s`, o.split("\n").filter((l) => /^(INFO (triangles|faces|WRONG)|ATLAS|.*MB)/.test(l)).map((l) => `\n   ${l.slice(0, 160)}`).join("")); if (bad) { console.error(o.slice(-3000)); no(new Error(label)); } else ok(); });
+  p.on("close", (c) => { const bad = c || /Traceback|^Error|^FAILED/m.test(o); console.log(`${label} ${((Date.now() - t) / 1000).toFixed(0)}s`, o.split("\n").filter((l) => /^(INFO (triangles|faces|WRONG)|ATLAS|.*MB)/.test(l)).map((l) => `\n   ${l.slice(0, 160)}`).join("")); if (bad) { console.error(o.slice(-3000)); no(new Error(label)); } else ok(); });
 });
 const blend = (s) => join(blends, `${room}${s}.blend`), cpu = (label, file, script, ...a) => run(label, BL, "-b", ...(file ? [file] : ["--factory-startup"]), "-P", join(here, script), "--", ...a), gpu = (label, file, script, ...a) => run(label, ...queue, BL, "-b", file, "-P", join(here, script), "--", ...a);
 const wipe = (re) => existsSync(work) && readdirSync(work).filter((f) => re.test(f)).forEach((f) => rmSync(join(work, f)));
