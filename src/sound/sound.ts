@@ -41,6 +41,8 @@ export class Sound {
       this.ready = true; await this.air.fetch(); await m.load("hands"); await m.build(); await m.load("piano");
     } catch { this.m = this.ready ? this.m : null; /* silence is better than an error */ }
   }
+  /** Something can be heard right now. Browsers keep quiet until the first touch, whatever the button says. */
+  get live() { return this.on && this.ctx?.state === "running"; }
   private feed: ((n: AudioWorkletNode) => void) | null = null; private others = new Map<VoiceName, Passer>();
   /** The voice of whoever comes the other way. One of each kind is enough: they take turns. */
   passer(name: VoiceName): Passer | null { if (!this.m || !this.ready) return null; let p = this.others.get(name); if (!p) this.others.set(name, (p = new Passer(this.m, name, this.feed))); return p; }

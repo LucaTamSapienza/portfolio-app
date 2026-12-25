@@ -28,7 +28,9 @@ export class Instinct {
     let steer = c.steer;
 
     // free hands: back to the lane, whichever way it is being ridden
-    if (!steer) steer = this.lane(sc, route, s, 5 + v * 0.8) * smooth(0.05, 0.7, this.loose) * smooth(1.4, 3.6, v);
+    if (!steer) steer = this.lane(sc, route, s, 5 + v * 0.8) * (c.soft ? 1 : smooth(0.05, 0.7, this.loose)) * smooth(1.4, 3.6, v);
+    // a finger on a glass cannot feel the middle of the bars: it says how far from the lane, the lane does the rest
+    else if (c.soft) steer = clamp(steer + this.lane(sc, route, s, 5 + v * 0.8) * (1 - Math.min(1, Math.abs(steer) * 1.7)) * smooth(1.4, 3.6, v), -1, 1);
     // off the road, with nothing ahead but grass: the road pulls
     const out = w.wild?.(sc.x, sc.z) ?? 0;
     if (out > 2) { const q = route.project(sc.x, sc.z, s, 60), t = route.at(q.s + 8), off = wrap(Math.atan2(t.x - sc.x, t.z - sc.z) - sc.yaw); steer = lerp(steer, clamp(off * 1.6, -1, 1), smooth(2, 5, out)); }

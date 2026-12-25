@@ -6,7 +6,7 @@ import { arrange, solid } from "../core/matter.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
-import { bathe, view } from "./kit.ts";
+import { bathe, indoors, upright, view } from "./kit.ts";
 
 /** Floors are 3.2 m apart; the lit one is the second above the porch. */
 const LIT = 2, SILL = 0.92, RIM = 0.135, BALL = 0.062, BOARD = 6.33;
@@ -61,21 +61,21 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   const act = async () => {
     const r = g.rider, c = g.clock, luca = r.cast.luca, lulu = r.cast.lulu, up: [number, number, number] = [sill.x, sill.y + 0.2, sill.z]; r.dismount(g.journey.world);
     g.rig.play(view([m.x + 8.6, m.y + 1.6, m.z - 6.4], up, 40), 2.1); g.hud.say("When I joined, Martes AI wasn't even a company yet."); await Promise.all([c.wait(3.5), ready]); if (!room) { g.rider.mount(); return; }
-    const R = room as Room, world = (x: number, y: number, z: number): [number, number, number] => R.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], stand = R.nodes.stand_luca.position, seat = R.nodes.sit_lulu.position, tall = innerWidth < innerHeight * 0.8, eye = R.nodes.cam_throw.position, look = R.info.eyes.cam_throw.look;
+    const R = room as Room, world = (x: number, y: number, z: number): [number, number, number] => R.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], stand = R.nodes.stand_luca.position, tall = upright(), /* upright there is no room for her desk: she sits on the floor, under the basket */ seat = tall ? new Vector3(-0.28, 0, 3.75) : R.nodes.sit_lulu.position, eye = R.nodes.cam_throw.position, look = R.info.eyes.cam_throw.look;
     await g.fade(true, 0.38); on = true; R.root.visible = true; const a = world(stand.x, 0, stand.z), l = world(seat.x, seat.y, seat.z); Object.assign(r, { doing: "hoop_aim", x: a[0], y: a[1], z: a[2], yaw: inward, pace: 0 }); Object.assign(r.cat, { x: l[0], y: l[1], z: l[2], yaw: inward - 0.5, pace: 0, sit: 1, out: true }); r.leap = null;
     if (!soften.size) { soften.add(luca); soften.add(lulu); } const s1 = R.soft(luca), s2 = R.soft(lulu); luca.position.set(...a); lulu.position.set(...l); R.moment("enter"); bathe(luca, s1); bathe(lulu, s2);
-    g.rig.play(view(world(eye.x - (tall ? 0.1 : 0), eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); power = 0; tries = 0; scored = false; again(); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
+    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); power = 0; tries = 0; scored = false; again(); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
     live = true; g.hud.hint(g.input.touch ? "" : "E", "Hold, then let go"); let stop = () => {}; await new Promise<void>((d) => { end = d; stop = g.input.on("back", d); }); stop(); end = null; live = false; g.hud.hint(null); for (const d of dots) d.visible = false;
     if (scored || !visits) { visits++; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
     // outside, everybody is at work: windows come on one after the other
-    on = false; R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount(); [...panes].sort((x, y) => Math.hypot(x[4] - sill.z, (x[3] - sill.y) * 1.6) - Math.hypot(y[4] - sill.z, (y[3] - sill.y) * 1.6)).forEach((w, i) => { const luck = ((w[0] * 7919) % 17) / 17; if (luck > 0.2) void c.wait(0.7 + i * 0.05 + luck * 0.25).then(() => { if (!gone) warm(w[0], w === lit ? 1.7 : 0.7 + luck * 0.7, luck); }); });
+    on = false; indoors(g, place, null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount(); [...panes].sort((x, y) => Math.hypot(x[4] - sill.z, (x[3] - sill.y) * 1.6) - Math.hypot(y[4] - sill.z, (y[3] - sill.y) * 1.6)).forEach((w, i) => { const luck = ((w[0] * 7919) % 17) / 17; if (luck > 0.2) void c.wait(0.7 + i * 0.05 + luck * 0.25).then(() => { if (!gone) warm(w[0], w === lit ? 1.7 : 0.7 + luck * 0.7, luck); }); });
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
   };
   return {
     spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up", act }],
     /** She does not lose sight of the ball. */
     compass: () => (on && room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null),
-    dispose() { gone = true; end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); chalk.dispose(); grain.dispose(); },
+    dispose() { gone = true; indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); chalk.dispose(); grain.dispose(); },
     update(dt) {
       const R = room; if (!R || !on) return; net?.update(dt); const ball = R.nodes.ball, press = live && (g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.2, 1.6, 2.6);
       if (!flying) {

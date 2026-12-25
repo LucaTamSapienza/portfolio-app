@@ -61,7 +61,7 @@ try {
     const dir = opt.to ?? ".lavoro/assets/stills"; mkdirSync(dir, { recursive: true }); const { writeFileSync } = await import("node:fs");
     for (const p of rest.length ? rest : ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) for (const tall of [false, true]) {
       await page.setViewportSize(tall ? { width: 640, height: 1387 } : { width: 1920, height: 1080 }); await open(p);
-      await page.addStyleTag({ content: "#who, #ways, #keys, #say, #hint, #wait, #still { display: none !important; }" }); await page.waitForTimeout(2600);
+      await page.addStyleTag({ content: "#who, #ways, #shade, #guide, #grip, #say, #hint, #wait, #still { display: none !important; }" }); await page.waitForTimeout(2600);
       const png = (await page.screenshot({ type: "png", scale: "css" })).toString("base64");
       const webp = await page.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height; c.getContext("2d").drawImage(i, 0, 0); return c.toDataURL("image/webp", 0.82).split(",")[1]; }, png);
       const f = `${dir}/${p}${tall ? "-tall" : ""}.webp`; writeFileSync(f, Buffer.from(webp, "base64")); report({ file: f, KB: Math.round((webp.length * 0.75) / 1000) });

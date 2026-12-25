@@ -4,6 +4,7 @@ import { lights } from "three/tsl";
 import { arrange, clear, solid, type Soft } from "../core/matter.ts";
 import { clamp, damp, dampAngle } from "../core/math.ts";
 import type { Game } from "../game.ts";
+import type { Place } from "../world/place.ts";
 
 export const plain = (c: number, rough = 0.8) => solid({ color: c, rough });
 /** A thing with a shape and a material, casting and catching shadows. */
@@ -31,6 +32,16 @@ export const ease = (k: number) => k * k * (3 - 2 * k);
 export function lamps(g: Game, own: Light[], ...on: Object3D[]) {
   own.forEach((l) => { l.visible = false; }); const node = lights([g.air.sun, ...own] as any);
   for (const o of on) o.traverse((c) => { for (const m of [(c as Mesh).material].flat() as any[]) if (m?.isMeshStandardNodeMaterial) m.lightsNode = node; }); return node;
+}
+/** The screen is taller than wide: a view is thought again, not cut. */
+export const upright = () => innerWidth < innerHeight * 0.8;
+/** What the eye sees from inside a room: the room, whoever is in it, the lights and the sky. */
+const INDOORS = 6;
+/** Nobody sees the street from in there, so the eye stops drawing it. The street itself does not change: it still keeps the sun out,
+ *  and comes back in one frame. */
+export function indoors(g: Game, place: Place, room: Object3D | null) {
+  const eye = g.rig.camera.layers; if (!room) { eye.set(0); return; }
+  const c = g.rider.cast; for (const o of [room, c.luca, c.lulu, ...g.stage.scene.children.filter((o) => o !== place.root && o !== g.rider.root)]) o.traverse((q) => { if (q.layers.isEnabled(0) || (q as Light).isLight) q.layers.enable(INDOORS); }); eye.set(INDOORS);
 }
 /** Whoever steps into a room takes its light, and gives it back on the way out. */
 export function bathe(o: Object3D, soft: Soft | null) { o.traverse((c) => { if ((c as Mesh).isMesh) { if (soft) c.userData.soft = soft; else delete c.userData.soft; } }); }
