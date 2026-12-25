@@ -72,6 +72,8 @@ export class Lulu {
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** Colour of the undercoat, for a cat with another coat. */
   tint(r: number, g: number, b: number) { (this.fur.uniforms.root.value as any).setRGB(r, g, b); }
+  /** Somebody gave her the light of a room (`bathe`): she is inside one. */
+  get housed() { return !!this.fur.coat.userData.soft; }
   /** 1 in the open, less in a room: how much of the sun goes through her coat, and how much of what surrounds the street she sees. */
   through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); if (this.collar) ((this.collar.strap.material as any).userData.look as { specular: number }).specular = k < 1 ? 0 : 0.3; }
   /** An eye that knows her sees the same cat everywhere: it takes back most of what an orange sun does to her, and finds her in the shade,

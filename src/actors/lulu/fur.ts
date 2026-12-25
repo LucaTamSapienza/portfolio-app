@@ -97,7 +97,8 @@ export class FurLighting extends LightingModel {
     const edge = pow(float(1).sub(nv), 3).mul(this.high).mul(this.alone).mul(this.u.backlight).mul(0.55);
     const glow = pow(C, vec3(0.5)).mul(edge).add(this.occ.mul(0.012).mul(this.u.shine));
     // in a room the live cube has the sunrise at the door in it, hundreds of times brighter than the bulb: it painted her chest and legs orange
-    const around = mix(irradiance.div(Math.PI), radiance, this.u.open);
+    // the same eye that forgives the sun its colour forgives it here: a rim of pure sunrise on a grey cat is a cat of three colours
+    const around = mix(irradiance.div(Math.PI), mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.4), this.u.open);
     reflectedLight.indirectSpecular.addAssign(around.mul(mix(glow, vec3(0.05), this.bare)));
   }
 }
