@@ -12,14 +12,14 @@ const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, iv
 type N = any;
 
 /** What a finished place gives to its materials. */
-export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down and tinted, white as photographed. */ dim?: Color; /** The mouths of its tunnels, whose lamps light the first metres of street. */ gates?: Gate[]; /** Where a low sun stands on the horizon (x, z) and how low it is, 0 to 1. */ low?: Vector4 }
+export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** Its colour, for what nobody baked. Nothing is grey. */ bare?: Color; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down and tinted, white as photographed. */ dim?: Color; /** The mouths of its tunnels, whose lamps light the first metres of street. */ gates?: Gate[]; /** Where a low sun stands on the horizon (x, z) and how low it is, 0 to 1. */ low?: Vector4 }
 /** x, z and the direction that goes in, then the light on the road inside. */
 export interface Gate { at: Vector4; tint: Color }
 
 const NIGHT = new DataTexture(new Uint16Array([0, 0, 0, 0x3c00]), 1, 1, RGBAFormat, HalfFloatType); NIGHT.magFilter = NIGHT.minFilter = LinearFilter; NIGHT.needsUpdate = true;
 const NOBODY = BLACK.clone(); NOBODY.magFilter = NOBODY.minFilter = NearestFilter; NOBODY.generateMipmaps = false; NOBODY.needsUpdate = true;
 const light = (l: any) => l.light as Light | undefined;
-const lightmap = slot((l) => light(l)?.lightmap, NIGHT), pieces = slot((l) => light(l)?.pieces, NOBODY), dome = slot((l) => light(l)?.dome, NIGHT), skyE = knob(1, (l) => light(l)?.sky);
+const lightmap = slot((l) => light(l)?.lightmap, NIGHT), pieces = slot((l) => light(l)?.pieces, NOBODY), dome = slot((l) => light(l)?.dome, NIGHT), skyE = knob(1, (l) => light(l)?.sky), bare = knob(new Color(1, 1, 1), (l) => light(l)?.bare);
 /** Light of the lamps that come and go. Asphalt has a sheet of its own there: sixteen pictures are all that one shader can look at. */
 export const haloMap = (l: any): Texture | undefined => light(l)?.halo?.map;
 const halo = slot(haloMap, BLACK), haloAt = knob(new Vector4(0, 0, 0, 0), (l) => light(l)?.halo?.at), haloTint = knob(new Color(0, 0, 0), (l) => (l.road ? undefined : light(l)?.halo?.tint)), haloLamp = knob(new Vector2(1, 0), (l) => light(l)?.halo?.lamp);
@@ -48,7 +48,7 @@ export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
     const q = w.mul(w), side = (v: N, k: number) => texel(v.greaterThan(0).select(int(k), int(k + 1))); e.assign(side(w.x, 0).mul(q.x).add(side(w.y, 2).mul(q.y)).add(side(w.z, 4).mul(q.z)));
   });
   // what nobody baked takes the open sky as it is, which is grey already: it has no use for the tint that takes the blue off the baked one. And under a storm it would be the brightest thing in the street, so it pays twice
-  const alone = spot.x.lessThan(-0.5).select(vec3(dot(shade, LUMA).pow(2)).div(max(shade, 1e-3)), vec3(1));
+  const alone = spot.x.lessThan(-0.5).select(vec3(dot(shade, LUMA).pow(2)).div(max(shade, 1e-3)).mul(bare), vec3(1));
   // the sheet says how much light falls on the ground here, and from that how far the lamp is: enough to light the wall behind it too
   const sheet = texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).toVar(), h = sheet.r.toVar(), /* a lit wall far away, for whatever stands and faces it */ faced = w.x.mul(sheet.g).add(w.z.mul(sheet.b)).max(0), H = haloLamp.x, d2 = h.max(1e-4).div(haloLamp.y.mul(H).max(1e-4)).pow(-2 / 3).sub(H.mul(H)).clamp(0.4, 900), up = positionWorld.y.sub(H), wall = haloLamp.y.mul(0.6).mul(d2.sqrt()).div(d2.add(up.mul(up)).add(0.8).pow(1.5)).mul(w.y.abs().oneMinus()).mul(smoothstep(0, 0.01, h));
   // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still

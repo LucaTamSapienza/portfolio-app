@@ -1,7 +1,8 @@
 // Blue hour at the university city: a basin of still water and a colossal head of Minerva.
 import { Place } from "../lib.mjs";
 const p = new Place("minerva");
-p.sky({ hdri: "blue_hour", sunToward: [-0.6, 0.8], sunElevation: -6, time: "bluehour" });
+// how much of the light is sky and how much is lamps, colour by colour: a wet square at this hour is grey blue, and the gold belongs to the lamps
+p.sky({ hdri: "blue_hour", sunToward: [-0.6, 0.8], sunElevation: -6, time: "bluehour", grade: { sky: [2.3, 2.72, 2.6], lamps: [1, 0.76, 0.38] } });
 p.square("pool", "water", [[7.5, 92], [7.5, 124], [-7.5, 124], [-7.5, 92]], 0);
 p.square("plaza", "travertine", [[27, 74], [27, 146], [-27, 146], [-27, 74]], 0);
 p.road("viale", { width: 9, walkL: 3, walkR: 3, surface: "asphalt", pts: [[0, -34], [0, 0], [0, 40], [0, 75]] });

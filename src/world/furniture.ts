@@ -9,7 +9,7 @@ import type { Place } from "./place.ts";
 import type { Foot } from "./stains.ts";
 
 /** Light of each kind of lamp one metre away, as it was baked (`HEAD` in tools/blender/street/bake.py), and the radius of its glass. */
-const LAMPS: Record<string, { light: Color; r: number }> = { lamp: { light: new Color(85, 56, 31), r: 0.13 }, lamp_low: { light: new Color(23, 16.6, 10.1), r: 0.11 }, lamp_roman: { light: new Color(95, 46.5, 14.2), r: 0.13 }, lamp_wall: { light: new Color(7.5, 4.2, 1.65), r: 0.1 } };
+const LAMPS: Record<string, { light: Color; r: number }> = { lamp: { light: new Color(85, 56, 31), r: 0.13 }, lamp_low: { light: new Color(25, 14.2, 4.6), r: 0.11 }, lamp_roman: { light: new Color(95, 46.5, 14.2), r: 0.13 }, lamp_wall: { light: new Color(7.5, 4.2, 1.65), r: 0.1 } };
 interface Kind { /** Half width and half length of what hides the ground. */ foot: [number, number]; /** Metres within which it is drawn in full, and beyond which nobody would see it. */ near: number; far: number }
 const KINDS: Record<string, Kind> = {
   lamp: { foot: [0.16, 0.16], near: 20, far: 300 }, pole: { foot: [0.16, 0.16], near: 16, far: 300 }, lamp_roman: { foot: [0.2, 0.2], near: 16, far: 300 }, lamp_low: { foot: [0.09, 0.09], near: 14, far: 200 }, lamp_wall: { foot: [0, 0], near: 18, far: 200 },
