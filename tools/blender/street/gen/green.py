@@ -346,7 +346,7 @@ class Green:
         from shapely.geometry import Polygon
         from shapely.ops import unary_union
         from shapely import contains_xy, prepare
-        S, rng = s.S, np.random.default_rng(321); P = S.plan; no = unary_union([Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(1), S.g.covered.buffer(.25)]); prepare(no); x0, z0, x1, z1 = P.d["bounds"]
+        S, rng = s.S, np.random.default_rng(321); P = S.plan; lawn = (P.d["zones"].get("lawn") or {}).get("poly"); no = unary_union(([Polygon(lawn).buffer(.3)] if lawn else []) + [Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(1), S.g.covered.buffer(.25)]); prepare(no); x0, z0, x1, z1 = P.d["bounds"]
         lump = lambda x, z: np.sin(x * .31 + 1.7 * np.sin(z * .13)) + np.sin(z * .27 + 1.3 * np.sin(x * .19))
         for r in P.roads.values():
             for d in np.arange(2, r.length - 2, .5):
@@ -444,8 +444,13 @@ class Green:
         from shapely.ops import unary_union
         S = s.S; Z = S.plan.d["zones"].get("lawn")
         if not Z: return
+        from shapely import contains_xy, prepare
         rng = np.random.default_rng(417); y = lambda q: float(S.plan.y(*q)); way = LineString(Z["path"]).buffer(Z["half"]); area = Polygon(Z["poly"]).difference(unary_union([way, S.g.covered.buffer(.15), S.plan.holes.buffer(.4)] + [Polygon(b["poly"]).buffer(.4) for b in S.plan.d["buildings"]]))
-        n = s.sow(area, y, rng, 1.5, .55, .92); edge = way.buffer(.35).difference(way).intersection(Polygon(Z["poly"])); n += s.sow(edge, y, rng, 1.2, .2, .6)
+        prepare(area); x0, z0, x1, z1 = area.bounds; n = 0
+        for x, z in rng.uniform((x0, z0), (x1, z1), (int((x1 - x0) * (z1 - z0) * 4.6), 2)):      # low, wide and all of a kind: sown like a verge it was a heath
+            if not contains_xy(area, x, z) or rng.random() > .80 + .2 * np.sin(x * .31 + 1.7 * np.sin(z * .23)): continue
+            kind = rng.choice(["grass", "dry", "weed"], p=[.84, .13, .03]); k = rng.uniform(.9, 1.5)
+            v = int(rng.integers(2)); S.parts.place(f"{kind}{v}", tuft(kind, 60 + v, 4), v3(x, y((x, z)), z), rng.uniform(0, 6), (k, k * rng.uniform(.30, .52), k), "#ffffff", rng.random()); n += 1
         for line in Z["hoops"]:
             a, b = (np.array(q, float) for q in line); L = np.linalg.norm(b - a); U = (b - a) / L
             for k in range(int(L / .62)):
@@ -454,7 +459,7 @@ class Green:
         P = np.asarray(Z["path"], float)
         for _ in range(26):      # what was thrown from the path, never far from it
             i = int(rng.integers(len(P) - 1)); q = P[i] + (P[i + 1] - P[i]) * rng.random() + rng.normal(0, 1.1, 2); S.lay(4, *q, rng.uniform(0, 6), rng.uniform(.3, .55), rng.uniform(.25, .45))
-        print(f"lawn: {n} clumps on {area.area:.0f} m2")
+        print(f"lawn: {n} tufts on {area.area:.0f} m2")
     def finish(s):
         """Last of all, when every stone is in its place."""
         at = np.array([q[0][[0, 2]] for q in s.tips] or np.zeros((0, 2)))
