@@ -57,7 +57,7 @@ def clipped(seed, more=False, foot=True, top=True):
         # rows of a net, shaken: chance alone leaves holes, and a hole in a hedge is the first thing one sees
         spots = [(x, y, 1) for y in (.10, .32, .54, .76) for x in (-.36, -.12, .12, .36)] + [(x, y, -1) for y in (.2, .5, .78) for x in (-.3, .05, .38)] + ([(x, 1., z) for z in (-.5, .5) for x in (-.38, -.13, .12, .37)] if top else [(x, .97, 1) for x in (-.38, -.13, .12, .37)] + [(x, .98, -1) for x in (-.2, .2)])
         for i, (x, y, f) in enumerate(spots):
-            if (i % 2 == 1) != more: continue
+            if (i % 2 == 1) != more or (more and f == -1): continue      # behind, half as many: who rides sees the front
             x += (.12 if int(y * 9) % 2 else 0) + rng.normal(0, .035); lid = y == 1.; s = size * rng.uniform(.82, 1.22)
             if lid: c, n = v3(x, .94 + rng.normal(0, .025), f * .28), v3(0, 1, f * .7)
             else: y += rng.normal(0, .03); c, n = v3(x, y, f * (.235 - .05 * max(0, y - .6)) + wave(x, y)), v3(0, .22, f)
