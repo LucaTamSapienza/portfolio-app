@@ -1,5 +1,5 @@
 // The ride: one loop that joins hands, wheels, places and the little scenes.
-import { Color, Vector3 } from "three/webgpu";
+import { Color, Vector3, type Vector4 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
 import { enrol, enrolLater } from "./actors/cast.ts";
 import { ActorLight, above, facing, type SoftLight } from "./actors/lit.ts";
@@ -61,7 +61,7 @@ export class Game {
   /** Seconds without moving, and whether anybody has moved yet. */
   private still = 0; private gone = false; private sky: [number, number] = [0.6, 0.6];
   plays: Partial<Record<PlaceName, PlayMaker[]>> = {};
-  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private eye = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
+  playing: Play[] = []; ride = { s: 0, time: 0, far: 0 }; private last = 0; started = false; private stuck = 0; private focus = new Vector3(); private eye = new Vector3(); private back = new Vector3(); private gaze = new Vector3(); private near: Spot | null = null; private paused = false;
   /** Frames are asked for one by one: films. */
   manual = false;
   readonly times: number[] = [];
@@ -77,7 +77,7 @@ export class Game {
     const { stage, rig, rider, hud } = this; let full = 0; crew.hire(); const bar = (k: number) => hud.progress((full = Math.max(full, k))); if (place !== "borgata") hud.still(place); pack.onArrival = (k) => bar(0.04 + k * 0.46); pack.small = likelyTier().lod === 1; pack.hold(`${DECODER}basis_transcoder.js`, `${DECODER}basis_transcoder.wasm`); pack.ahead(place);
     await stage.init(rig.camera); pack.small = stage.tier.lod === 1; bar(0.06); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]); stage.aheadOfAll(); stage.ahead(samples());
     this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this).then(() => stage.ahead(rider.root)), this.kit.stock("asphalt", "concrete", "plaster_old")]);
-    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(stage.tier.temporal); this.rainfall.join(stage.scene);
+    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(stage); this.rainfall.join();
     stage.onThrift = (n) => { this.surround.rest = Math.max(this.surround.rest, n * 2); if (this.mirror) this.mirror.scale = Math.min(this.mirror.scale, 0.5 / n); };
     const j = this.journey; j.dress = (p) => dress(this, p); j.onSoon = (n) => pack.ahead(n); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); this.sound.leave(j.passage?.to); };
@@ -197,6 +197,7 @@ export class Game {
   private pose(dt: number) {
     const s = this.rider.subject(), w = this.journey.world; this.rig.update(dt, s, this.input, w.ground, w.walls, innerWidth / innerHeight);
     this.rider.pose(dt, this.rig.camera.position); this.touch(); this.beam(); this.focus.set(s.x, s.y + 0.6, s.z); this.air.shadow.moving = this.rider.mode === "ride" ? 5.6 : 9; this.air.update(dt, this.journey.open, this.focus); this.light.update(dt, this.soft, s.x, s.z, s.y, this.journey.day, this.journey.lamp); this.gloom(s.x, s.z); if (!this.journey.passage) for (const f of this.journey.place.watch) f(s.x, s.z); this.journey.lights(s.x, this.journey.passage ? 0 : (this.journey.place.tunnel(s.x, s.z)?.mouth.portal.y ?? s.y), s.z);
+    const R = this.rainfall; R.follow(this.rig.camera.position, dt); if (R.mesh.visible && this.rider.cast.drips) { const m = this.back; this.rider.cast.drips(R.crown.value, m); (R.back.value as Vector4).set(m.x, m.y + 0.055, m.z, s.yaw); }
   }
   /** Daylight at the nearest mouth, and how much of the air outside is between the eye and the tiles. */
   private gloom(x: number, z: number) {
