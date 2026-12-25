@@ -131,51 +131,38 @@ def chair(m, at, rot, seat=0.0, tris=6500):
         for p in me.polygons: p.material_index = 0
         CACHE["chair"] = me
     return put(CACHE["chair"], at, (0, rot, 0), .5, name="chair")
-def drape(me, tris, wall=.075, frames=75, hem=.105):
-    """Hangs a garment by its hood and lets it fall for real: cloth with a weight, against a wall. +y of the mesh is its back, z = 0 the hook.
-    Pocket, cuffs and hem come as loose pieces: they are sewn to the nearest cloth first, or they would drop on the floor."""
-    S = bpy.context.scene; me = me.copy(); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002)
-    # the ribbing of the scan is in tatters, at the bottom and at the wrists: cut straight above it. A new one is sewn on once the cloth has fallen
-    low = min(v.co.z for v in bm.verts); wrist = min(v.co.z for v in bm.verts if abs(v.co.x) > .2); ends = []
-    for z, own in ((low + hem, lambda x: x < .2), (wrist + .085, lambda x: x > .2)):
-        F = [f for f in bm.faces if all(own(abs(v.co.x)) and v.co.z < z + .1 for v in f.verts)]; bmesh.ops.bisect_plane(bm, geom=[*{v for f in F for v in f.verts}, *{e for f in F for e in f.edges}, *F], dist=1e-5, plane_co=(0, 0, z), plane_no=(0, 0, -1), clear_outer=True); ends.append((z, own))
-    bm.verts.ensure_lookup_table(); piece = {}; k = 0
-    for v in bm.verts:
-        if v in piece: continue
-        todo = [v]; piece[v] = k
-        while todo:
-            for e in todo.pop().link_edges:
-                for q in e.verts:
-                    if q not in piece: piece[q] = k; todo.append(q)
-        k += 1
-    from mathutils.kdtree import KDTree
-    size = np.bincount([piece[v] for v in bm.verts]); order = list(np.argsort(-size)); seams = []
-    for i in order[1:]:      # each piece to the ones bigger than itself
-        bigger = set(order[:order.index(i)]); base = [v for v in bm.verts if piece[v] in bigger]; t = KDTree(len(base)); [t.insert(v.co, j) for j, v in enumerate(base)]; t.balance()
-        for v in bm.verts:
-            if piece[v] == i and v.is_boundary: co, j, d = t.find(v.co); d < .035 and seams.append((v, base[j]))
-    for a, b in seams:
-        if bm.edges.get((a, b)) is None: bm.edges.new((a, b))
-    bm.verts.index_update(); cuts = {v.index for v in bm.verts if v.is_boundary and any(own(abs(v.co.x)) and abs(v.co.z - z) < 1e-4 for z, own in ends)}
-    bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("drape", me); S.collection.objects.link(o); P = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", P); P = P.reshape(-1, 3)
-    top = P[:, 2].max(); hold = np.where((np.abs(P[:, 0]) < .03) & (P[:, 2] > top - .035))[0]; o.vertex_groups.new(name="pin").add([int(i) for i in hold], 1, "ADD")
-    bpy.ops.mesh.primitive_plane_add(size=4, location=(0, wall, 0), rotation=(q90, 0, 0)); w = bpy.context.object; w.modifiers.new("c", "COLLISION"); w.collision.thickness_outer = .004; w.collision.cloth_friction = 25
-    c = o.modifiers.new("cloth", "CLOTH"); q = c.settings; q.quality = 10; q.mass = .35; q.tension_stiffness = q.compression_stiffness = 30; q.shear_stiffness = 10; q.bending_stiffness = 1.6; q.tension_damping = q.compression_damping = 14; q.air_damping = 2.5; q.vertex_group_mass = "pin"; q.use_sewing_springs = True; q.sewing_force_max = 8
-    k = c.collision_settings; k.distance_min = .004; k.use_self_collision = True; k.self_distance_min = .003; k.collision_quality = 3; c.point_cache.frame_start, c.point_cache.frame_end = 1, frames; S.frame_start, S.frame_end = 1, frames
-    for f in range(1, frames + 1): S.frame_set(f)
-    out = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); S.frame_set(1); [bpy.data.objects.remove(x) for x in (o, w)]
-    bm = bmesh.new(); bm.from_mesh(out); bm.verts.ensure_lookup_table(); ring = {bm.verts[i] for i in cuts}; left = {e for v in ring for e in v.link_edges if e.is_boundary and e.other_vert(v) in ring}
-    while left:      # one band for every opening
-        loop, todo = set(), [left.pop()]
-        while todo: e = todo.pop(); loop.add(e); near = [q for v in e.verts for q in v.link_edges if q in left]; left.difference_update(near); todo += near
-        if sum(e.calc_length() for e in loop) < .12: continue
-        for i in range(4): V = {v for e in loop for v in e.verts}; to = {v: sum((e.other_vert(v).co for e in v.link_edges if e in loop), Vector()) / max(1, sum(e in loop for e in v.link_edges)) for v in V}; [setattr(v, "co", v.co.lerp(q, .5)) for v, q in to.items()]
-        for pull, down in ((.10, .008), (.03, .026), (0, .026), (.05, .006)):
-            new = bmesh.ops.extrude_edge_only(bm, edges=list(loop))["geom"]; loop = {g for g in new if isinstance(g, bmesh.types.BMEdge)}; V = [g for g in new if isinstance(g, bmesh.types.BMVert)]; mid = sum((v.co for v in V), Vector()) / len(V)
-            for v in V: v.co += Vector((mid.x - v.co.x, mid.y - v.co.y, 0)) * pull; v.co.z -= down
-    bmesh.ops.delete(bm, geom=[e for e in bm.edges if not e.link_faces], context="EDGES"); low = min(v.co.z for v in bm.verts); bm.to_mesh(out); bm.free(); out.name = me.name
-    if low < -1.35: raise SystemExit(f"a piece of the {me.name} fell off the hook: {low:.2f}")
-    o = bpy.data.objects.new("thin", out); S.collection.objects.link(o); n = sum(len(p.vertices) - 2 for p in out.polygons); d = o.modifiers.new("d", "DECIMATE"); d.ratio = min(1, tris / n); out = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); [setattr(p, "use_smooth", True) for p in out.polygons]; return out
+def smooth(a, b, x): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
+def tote(m):
+    """A canvas bag on a peg with a laptop in it. The straps pull it up at four points, and from there the folds run down. The peg is the origin, the wall is behind (+z)."""
+    s = Solid("tote"); W, H, drop, a = .37, .41, .265, .082
+    def edge(x, front): return -(.026 if front else .012) * (1 - math.exp(-(min(abs(x - a), abs(x + a)) / .055) ** 2))
+    def side(front):
+        def at(u, v):
+            q = 2 * u - 1; k = abs(q); half = W / 2 * (1 - .06 * v ** 3) * (1 - .07 * (1 - smooth(0, .10, v))); x = q * half; top = -drop + edge(x, front); low = -drop - H + .016 * k ** 6 + .006 * noise.noise(Vector((q * 2, 3, 0))); y = low + (top - low) * v
+            seam = (1 - k ** 9) * (1 - (1 - v) ** 12); lap = (1 - k ** 7) * smooth(.02, .10, v) * (1 - smooth(.52, .70, v)); f = 0.0
+            for e in (-a, a): dx, dy = x - e, top - y + .004; r = math.hypot(dx, dy); f += .0105 * math.cos(math.atan2(dx, dy) * 7 + e * 30) * math.exp(-r / .17) * smooth(.004, .035, r)
+            f += .0075 * noise.noise(Vector((q * 2.6, v * 3.4, 7 * front))) + .0022 * noise.noise(Vector((q * 7, v * 8, 3 + front))) * (1 - .6 * lap)
+            return (x, y, -(.010 + .030 * lap + .016 * (1 - k ** 3) * smooth(.62, 1, v) + f) * seam if front else (.007 + .6 * f) * seam)
+        return at
+    front, back = side(True), side(False); s.sheet(lambda u, v: front(1 - u, v), 34, 40, m["tote"]); s.sheet(back, 22, 26, m["canvas"], uv=False); s.sheet(lambda u, v: tuple(np.array(front(u, v)) + (0, -.001, .0016)), 22, 26, m["canvas"], uv=False)      # whoever looks at it has +x on his left
+    for f, fn in ((True, front), (False, back)):      # straps: flat where they are sewn, on edge where they lie over the peg
+        P = []
+        for e in (-1, 1):
+            u = .5 + e * a / (W * .94); sewn = [np.array(fn(u, v)) + (0, 0, -.0022 if f else .0022) for v in (.86, .93, 1.0)]; end = np.array((e * .006, .004, -.008 if f else .008)); way = [sewn[-1] + (end - sewn[-1]) * t + np.array((e * .003, 0, (-.010 if f else .004))) * math.sin(math.pi * t) for t in np.linspace(0, 1, 13)[1:]]; q = sewn + way; P += q if e < 0 else q[::-1]
+        n = len(P) - 1
+        def ribbon(u, v):
+            i = min(n - 1, int(v * n)); k = v * n - i; c = P[i] * (1 - k) + P[i + 1] * k; d = P[i + 1] - P[i]; d = d / np.linalg.norm(d); flat = np.array((-d[1], d[0], 0)); flat = flat / max(1e-6, np.linalg.norm(flat)); near = smooth(.10, .0, abs(v - .5)); w = flat * (1 - near) + np.array((0, 0, 1.0)) * near; w = w / np.linalg.norm(w); return tuple(c + w * (u - .5) * (.026 - .008 * near))
+        s.sheet(ribbon, 4, 44, m["canvas"], uv=False); s.sheet(lambda u, v: tuple(np.array(ribbon(1 - u, v)) + (0, .0012, .0012)), 4, 44, m["canvas"], uv=False)
+    return s
+def umbrella(m):
+    """It has just stopped raining, somewhere. A long one, rolled up in a hurry, hung by its handle: the weight ends up under the peg."""
+    s = Solid("umbrella"); r = .036; lean = .045; P = [(r * math.cos(t), r * math.sin(t) - .030, 0) for t in np.linspace(math.radians(205), 0, 14)]; down = lambda d: (r - lean * d, -.030 - d, .002 * d)
+    s.tube(P + [down(d) for d in (.03, .07, .115)], .0105, m["door_wood"], 12); s.tube([down(.112), down(.128)], .0125, m["steel"], 14); s.tube([down(.12), down(.24)], .0045, m["grey_metal"], 8); s.tube([down(.79), down(.855)], .0042, m["grey_metal"], 8, rr=[.0042, .003]); lobes = 8
+    def cloth(u, v):
+        t = TAU * u; w = t + 1.3 * v; R = (.009 + .024 * v ** .75) * (1 + .17 * abs(math.sin(lobes / 2 * w)) + .07 * math.sin(3 * w + 9 * v) + .05 * noise.noise(Vector((math.cos(t) * 2, math.sin(t) * 2, v * 9)))); R *= 1 - .22 * math.exp(-((v - .60) / .035) ** 2); c = np.array(down(.80 - .575 * v - .012 * abs(math.sin(lobes / 2 * w)) * smooth(.9, 1, v))); return (c[0] + R * math.cos(t), c[1], c[2] - R * .9 * math.sin(t))
+    s.sheet(cloth, 48, 44, m["umbrella"], uv=False); s.sheet(lambda u, v: tuple(np.array(cloth(u, 1)) * (1 - v) + np.array(down(.27)) * v), 48, 3, m["umbrella"], uv=False, up=True)
+    c = down(.80 - .575 * .60); s.tube([(c[0] + .0265 * math.cos(t), c[1] + .003 * math.sin(t), c[2] - .0250 * math.sin(t)) for t in np.linspace(0, TAU, 25)[:-1]], .0035, m["umbrella"], 6, closed=True)
+    return s
 def garment(m, name, pick, mat, tris, drop=.5, wide=.21, hood=0, up=False):
     """Clothes come with their arms open: here they fall, as when nobody wears them."""
     me = model(name, pick, tris, path=STORE / "interni-panni/model.glb", age=(.1, .1), base="ground"); P = np.empty(len(me.vertices) * 3, "f4"); me.vertices.foreach_get("co", P); P = P.reshape(-1, 3) * .01; top = P[:, 2].max()
@@ -250,8 +237,8 @@ def far_wall(m):
     """A cream door in its wooden frame, coats, the red bottle the law wants."""
     s = Solid("door"); x, w, h = -2.75, .84, 2.08; z = D
     s.box((x, h / 2, z - .012), (w, h, .03), m["cream_door"], .002); [s.box((x + e * (w / 2 + .035), (h + .07) / 2, z - .018), (.07, h + .07, .05), m["door_wood"], .003) for e in (-1, 1)]; s.box((x, h + .036, z - .018), (w - .001, .068, .048), m["door_wood"], .003); s.cyl((x + w / 2 - .06, 1.02, z - .034), .024, .008, m["steel"], 18, "z"); s.tube(bend([(x + w / 2 - .06, 1.02, z - .03), (x + w / 2 - .06, 1.02, z - .075), (x + w / 2 - .175, 1.02, z - .075)], .014, 4), .0085, m["steel"], 8); s.box((x + w / 2 + .20, 1.12, z - .006), (.085, .085, .010), m["white_metal"], .003); s.box((x + w / 2 + .20, 1.12, z - .013), (.040, .044, .006), m["white_metal"], .002, rot=(.08, 0, 0)); s.make()["atlas"] = "room"; bpy.context.scene.objects["door"].name = "far_door"
-    k = Solid("hooks"); hx, hy = -1.62, 1.74; k.box((hx, hy, z - .010), (.52, .05, .018), m["door_wood"], .003); [k.tube(bend([(hx + a, hy, z - .02), (hx + a, hy - .01, z - .07), (hx + a, hy + .035, z - .085)], .015, 4), .006, m["black"], 7) or k.lathe([(0, .012), (.011, .008), (.012, 0), (0, -.004)][::-1], m["black"], 12, (hx + a, hy + .035, z - .085)) for a in (-.18, 0, .18)]; k.make()
-    put(CACHE["hoodie2"], (-1.62, 1.800, z - .088), (0, math.pi, 0), .92, name="hoodie_hung")
+    k = Solid("hooks"); hx, hy = -1.62, 1.74; k.box((hx + .01, hy, z - .010), (.60, .05, .018), m["door_wood"], .003); [k.tube(bend([(hx + a, hy, z - .02), (hx + a, hy - .01, z - .07), (hx + a, hy + .035, z - .085)], .015, 4), .006, m["black"], 7) or k.lathe([(0, .012), (.011, .008), (.012, 0), (0, -.004)][::-1], m["black"], 12, (hx + a, hy + .035, z - .085)) for a in (-.18, -.04, .10, .24)]; k.make()
+    tote(m).make((hx + .10, hy + .012, z - .058), (0, 0, .025), sharp=60); umbrella(m).make((hx - .18, hy + .012, z - .062), (0, .3, 0), sharp=60)
     e = Solid("extinguisher"); ex, ez = -3.55, D - .10; e.lathe([(0, .0), (.068, 0), (.072, .006), (.072, .30), (.060, .345), (.024, .372), (.020, .39)], m["red_gloss"], 24, (ex, 1.0, ez)); e.box((ex, 1.405, ez), (.022, .035, .085), m["black"], .004); e.tube(bend([(ex, 1.385, ez - .02), (ex + .10, 1.38, ez - .03), (ex + .088, 1.05, ez - .03)], .05, 5), .0075, m["black"], 7); e.lathe([(.0725, .12), (.0727, .24)], m["paper"], 20, (ex, 1.0, ez), arc=2.4, cap=False); e.box((ex, 1.95, D - .004), (.15, .15, .004), m["sign_red"], .001); e.box((ex - .015, 1.93, D - .0065), (.030, .085, .001), m["paper"]); e.box((ex - .015, 1.980, D - .0065), (.046, .012, .001), m["paper"]); e.make()
 def thinking_room(m, p):
     t = Solid("meeting_table"); t.box((3.0, TOP, 7.9), (2.0, .026, .9), m["laminate"], .002); [t.box((3.0 + a * .9, TOP / 2, 7.9 + b * .36), (.045, TOP, .045), m["grey_metal"], .002) for a in (-1, 1) for b in (-1, 1)]; t.make(); [chair(m, at, r) for at, r in (((2.4, 0, 8.65), math.pi + .2), ((3.5, 0, 8.7), math.pi - .3), ((2.7, 0, 7.15), .3))]
@@ -268,7 +255,7 @@ def shift(dx, make, which=lambda o: True):
     old = set(bpy.data.objects); n = len(SCREENS); make(); [setattr(o, "matrix_world", Matrix.Translation((dx, 0, 0)) @ o.matrix_world) for o in bpy.data.objects if o not in old and which(o)]; SCREENS[n:] = [((at[0] + dx, *at[1:]), r) for at, r in SCREENS[n:]]
 def build():
     m = matter(); p = pc.assemble_matter(); m.update({k: p[k] for k in ("steel", "key_side")}); SCREENS.clear()
-    CACHE["hoodie"] = garment(m, "hoodie", "Object_6$|Object_8$", m["melange"], 7000, .42, hood=.76); CACHE["hoodie2"] = drape(garment(m, "hoodie_b", "Object_6$|Object_8$|Object_6 ", m["navy"], 9000, .45, hood=.76, up=True), 7000)
+    CACHE["hoodie"] = garment(m, "hoodie", "Object_6$|Object_8$", m["melange"], 7000, .42, hood=.76)
     shell(m); lamps_at = overhead(m); windows(m); glass_room(m); hoop(m); shift(-.27, lambda: left_desks(m, p)); CACHE["ficus_mesh"] = next(o for o in bpy.data.objects if o.name.startswith("ficus")).data; shift(.42, lambda: right_desk(m, p), lambda o: not o.name.startswith(("carton", "cardboard"))); far_wall(m); thinking_room(m, p); side_walls(m); ball(m, (1.03, TOP + .0622, 2.80))
     empty("cam_throw", (-.92, 1.58, .42), look=(-.02, 1.63, 6.2), fov=43); empty("cam_window", (-.9, 1.5, 4.9), look=(.9, 1.42, 0), fov=46); empty("stand_luca", (.26, 0, 2.35), (0, -.04, 0)); empty("sit_lulu", (-1.52, TOP, 3.42), (0, -2.5, 0)); empty("soft_throw", (.15, 0, 3.4)); empty("soft_flight", (.05, 0, 4.7)); empty("soft_rim", (0, 0, 6.05))
     bpy.context.scene["ceiling_lamps"] = [v for a in lamps_at for v in a]; bpy.context.scene["screens"] = [v for at, r in SCREENS for v in (*at, r)]; return {}
@@ -290,7 +277,7 @@ def matter():
     return dict(wall=surface("wall", "beige_wall_001", 1.8, tint="#e2dccd", mix=.92, gain=1.08, bump=.0010, world=True, extra=scuffed, dirt=.35, dust=0, reach=.12), floor=terrazzo(), ceiling=grid(), thought_a=picture("thought_a", ART / "wall_a.png", .25, **far), thought_b=picture("thought_b", ART / "wall_b.png", .22, **far),
         marble=surface("marble", "terrazzo_tiles", .9, tint="#c2b8a6", mix=.7, bump=0, **k), skirt=plain("skirt", "#26221e", .4, **k), louvre=plain("louvre", "#c8cac8", .18, .9, dirt=.1, dust=.1), white_metal=plain("white_metal", "#c6c3ba", .38, dirt=.3, dust=.2), dark_air=plain("dark_air", "#23221f", .8), light_ceiling=glow("light_ceiling", "#ffffff", 4), alu=plain("alu", "#141414", .36, .0, edge=dict(c="#6a6a68", metal=.6, r=.0015), dirt=.2, dust=.25), slat=plain("slat", "#bdb6a4", .38, dirt=.3, dust=.45), cord=plain("cord_white", "#b5b0a2", .7), wand=plain("wand", "#a9a9a4", .2),
         glass_window=glass("glass_window", "#cfd8d8", .06), glass_wall=glass("glass_wall", "#c8d2d0", .09), veneer=surface("veneer", "okoume_veneer", 1.5, tint="#7c5636", mix=.75, gain=.78, sat=.72, rough=.7, bump=.0006, extra=grain, dirt=.2, dust=.02), board=plain("board", "#cbc9c2", .25, scratch=.2, dirt=.3, dust=.1), red=plain("red", "#a3201b", .4, **k), orange=plain("orange", "#b93a16", .34, edge=dict(c="#7a5a48", metal=.7, r=.0012), dirt=.3, dust=.15), net=net_matter(), ball=ball_skin(),
-        laminate=plain("laminate", "#cdcac1", .36, dirt=.35, dust=.10, uneven=.10, grain=.00008), edge=plain("edge", "#4d4b47", .5, **k), grey_metal=plain("grey_metal", "#8d8e8c", .42, .1, **k), black=plain("black", "#17171a", .45, dirt=.2, dust=.3), chair=surface("chair_cloth", "poly_wool_herringbone", .12, tint="#1b1b1e", mix=1, gain=1.0, bump=.0006, rough=.9, dirt=.1, dust=.45, uneven=.2), melange=surface("melange", "jersey_melange", .22, tint="#6d7078", mix=.8, gain=1.15, bump=.0004, dirt=.4, dust=.05, reach=.05), navy=surface("navy", "jersey_melange", .34, tint="#46546e", mix=1, gain=1.2, rough=1.1, bump=.0003, dirt=.3, dust=.1),
+        laminate=plain("laminate", "#cdcac1", .36, dirt=.35, dust=.10, uneven=.10, grain=.00008), edge=plain("edge", "#4d4b47", .5, **k), grey_metal=plain("grey_metal", "#8d8e8c", .42, .1, **k), black=plain("black", "#17171a", .45, dirt=.2, dust=.3), chair=surface("chair_cloth", "poly_wool_herringbone", .12, tint="#1b1b1e", mix=1, gain=1.0, bump=.0006, rough=.9, dirt=.1, dust=.45, uneven=.2), melange=surface("melange", "jersey_melange", .22, tint="#6d7078", mix=.8, gain=1.15, bump=.0004, dirt=.4, dust=.05, reach=.05), tote=picture("tote", ART / "tote.png", .92, dirt=.25, dust=.05, reach=.03), canvas=plain("canvas", "#3a4a3c", .92, dirt=.25, dust=.05, grain=.0002, grain_scale=900), umbrella=plain("umbrella", "#15161b", .58, dirt=.1, dust=.12),
         space_grey=plain("space_grey", "#55565a", .34, .85, dirt=.1, dust=.2), space_grey2=plain("space_grey2", "#606166", .28, .7), paper=plain("paper", "#c9c7be", .7, dirt=.1, dust=0), printed=picture("printed", ART / "page.png", .65, dirt=.05, dust=0), printed_text=picture("printed_text", ART / "page_text.png", .65, dirt=.05, dust=0), printed_table=picture("printed_table", ART / "page_table.png", .65, dirt=.05, dust=0), coffee=plain("coffee", "#1c0f08", .12), mug_white=plain("mug_white", "#c9c6bc", .16, dirt=.2), mug_dark=plain("mug_dark", "#26282c", .22), mug_blue=plain("mug_blue", "#22416e", .25), glass_green=glass("glass_green", "#2f8f56", .34, .06), glass_clear=glass("glass_clear", "#cfdde2", .17, .05), label_green=picture("label_green", ART / "green.png", .35), label_water=picture("label_water", ART / "water.png", .35), cap=plain("cap", "#c4c4c0", .4), pot=plain("pot", "#383a3d", .6, dirt=.4, dust=.4), soil=plain("soil", "#2a1d13", .95, grain=.003, grain_scale=160), bark=plain("bark", "#6d5c48", .8, dirt=.5, grain=.0012, grain_scale=140), leaf=plain("leaf", "#2f5a20", .34, uneven=.6, dust=.35), leaf_old=plain("leaf_old", "#a08226", .55, uneven=.6), cable_white=plain("cable_white", "#bcbab2", .45, **k), neoprene=plain("neoprene", "#141417", .75, grain=.0002, grain_scale=900, dust=.35), card_box=surface("card_box", "plywood", .9, tint="#a8825a", mix=.94, gain=1.0, rough=1.2, bump=.0006, dirt=.25, dust=.10), tape=plain("tape", "#a88b5c", .22, dirt=.2),
         cream_door=plain("cream_door", "#c2b592", .4, uneven=.12, dirt=.4, dust=.05), door_wood=surface("door_wood", "okoume_veneer", .9, tint="#8a4f26", mix=.8, bump=.0004, dirt=.3, dust=.1), red_gloss=plain("red_gloss", "#8f1512", .18, dirt=.2, dust=.25), sign_red=plain("sign_red", "#a51f1a", .4))
 def net_matter(): s = Mat("solid_net"); a = s.n("ShaderNodeVertexColor", layer_name="Col"); s.L.new(a.outputs[0], s.p.inputs["Base Color"]); s.p.inputs["Roughness"].default_value = .8; return s.m
