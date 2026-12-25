@@ -47,7 +47,7 @@ const coat = (k: Species) => { let m = coats.get(k); if (!m) { coats.set(k, (m =
 
 export class Bird {
   readonly mesh: Mesh; readonly soft: Soft = softly();
-  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12;
+  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12; /** How much the front edge stands above the back one, and how much broader the wing is drawn: seen from behind, or from far, a wing is a line. */ twist = 0; wide = 1;
   /** The tail as a fan: braking, turning. */ fan = 0; /** Neck pushed ahead while walking, metres. */ bob = 0; /** Steps, in turns. */ step = 0; stride = 0;
   private pos: Float32Array; private nor: Int16Array; private zy = new Float32Array(RINGS * 2);
   constructor(readonly kind: Species, readonly size = 1, tint = 0xffffff) {
@@ -69,6 +69,7 @@ export class Bird {
     }
     // down is quicker than up, and the hand always comes after the arm
     const turn = this.beat * Math.PI * 2, wave = (p: number) => Math.sin(p + 0.35 * Math.sin(p)), arm = this.held + this.reach * wave(turn), hand = arm + this.reach * 0.55 * wave(turn - 1.15) - 0.16 * this.reach, push = this.reach * Math.cos(turn), flat = this.open;
+    const drop = Math.sin(this.twist), back = Math.cos(this.twist);
     for (const w of [0, 1]) {
       const side = w ? -1 : 1, o = BODY + w * WING; let x = 0.03, y = zy[9] - 0.004;
       for (let s = 0; s < STATIONS; s++) {
@@ -76,7 +77,7 @@ export class Bird {
         const k = REST[s], i = Math.min(RINGS - 2, Math.floor(k)), f = k - i, cz = lerp(zy[i * 2], zy[i * 2 + 2], f), cy = lerp(zy[i * 2 + 1], zy[i * 2 + 3], f), cw = lerp(WIDE[i], WIDE[i + 1], f) * 1.1 + 0.002, ct = lerp(THICK[i], THICK[i + 1], f) * 1.1 + 0.003;
         for (let c = 0; c < CHORDS; c++) {
           const v = ACROSS[c], round = 0.012 * Math.sin(Math.PI * Math.min(1, v * 1.5)), give = -push * 0.028 * v * v, q = lerp(-0.35, 1.45, v), p = (o + s * CHORDS + c) * 3;
-          pos[p] = side * lerp(Math.cos(q) * cw, x - Math.sin(a) * (round + give), flat); pos[p + 1] = lerp(cy + Math.sin(q) * ct, y + Math.cos(a) * (round + give), flat); pos[p + 2] = lerp(cz - v * 0.012, 0.005 + FRONT[s] - v * CHORD[s], flat);
+          pos[p] = side * lerp(Math.cos(q) * cw, x - Math.sin(a) * (round + give), flat); pos[p + 1] = lerp(cy + Math.sin(q) * ct, y + Math.cos(a) * (round + give) + (0.4 - v) * CHORD[s] * this.wide * drop, flat); pos[p + 2] = lerp(cz - v * 0.012, 0.005 + FRONT[s] - v * CHORD[s] * this.wide * back, flat);
         }
       }
       for (let s = 0; s < STATIONS; s++) for (let c = 0; c < CHORDS; c++) {

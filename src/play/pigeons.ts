@@ -1,6 +1,6 @@
 // The street belongs to them until somebody comes. They peck in the first patch of sun, walk out of the way as late as they
 // can, and then go up all together, against the light. At night, over the lit stones, the gulls take their turn.
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Mesh, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Mesh, Vector3 } from "three/webgpu";
 import { softAt } from "../actors/lit.ts";
 import { arrange, clear, softly, tintOf } from "../core/matter.ts";
 import { clamp, damp, dampAngle, lerp, rng, smooth, wrap } from "../core/math.ts";
@@ -24,10 +24,12 @@ const WHERE: Partial<Record<PlaceName, Group[]>> = {
 const COATS = [0xffffff, 0xf2f4f8, 0xffffff, 0x8f9098, 0xf6f6ff, 0xc89a78, 0xffffff, 0x77787f];
 
 class Pigeon {
-  readonly bird: Bird; readonly p = new Vector3(); private v = new Vector3(); yaw = 0; mode: "ground" | "air" | "gone" = "ground"; private doing = 0; private left = 0; private beats = 0; private to = 0; private late = -1; private t = 0; private off = new Vector3(); private pitch = 0; private roll = 0; private lit = 9; private tmp = new Vector3();
+  readonly bird: Bird; private coat: number; readonly p = new Vector3(); private v = new Vector3(); yaw = 0; mode: "ground" | "air" | "gone" = "ground"; private doing = 0; private left = 0; private beats = 0; private to = 0; private late = -1; private t = 0; private off = new Vector3(); private pitch = 0; private roll = 0; private lit = 9; private tmp = new Vector3();
   constructor(readonly own: Flock, x: number, z: number, readonly r: () => number, i: number) {
-    this.bird = new Bird("pigeon", 0.96 + r() * 0.12, COATS[i % COATS.length]); this.p.set(x, own.place.ground.height(x, z), z); this.yaw = this.to = r() * 6.28; this.off.set((r() - 0.5) * 4.4, (r() - 0.5) * 2.6, (r() - 0.5) * 4.4); this.left = r() * 2; own.place.root.add(this.bird.mesh); asMoving(this.bird.mesh); this.put();
+    this.coat = COATS[i % COATS.length]; this.bird = new Bird("pigeon", 0.96 + r() * 0.12, COATS[i % COATS.length]); this.p.set(x, own.place.ground.height(x, z), z); this.yaw = this.to = r() * 6.28; this.off.set((r() - 0.5) * 4.4, (r() - 0.5) * 2.6, (r() - 0.5) * 4.4); this.left = r() * 2; own.place.root.add(this.bird.mesh); asMoving(this.bird.mesh); this.put();
   }
+  /** Against the sky a grey bird is a dark one, and more so from afar. */
+  dim(far: number) { (this.bird.mesh.userData.tint as Color).set(this.coat).multiplyScalar(lerp(1, 0.36, smooth(0.1, 0.8, this.t) * (0.55 + 0.45 * far))); }
   flee(wait: number) { if (this.mode === "ground" && (this.late < 0 || wait < this.late)) this.late = wait; }
   /** `threat`: how far and where from is whoever comes. */
   update(dt: number, d: number, tx: number, tz: number, haste: number) {
@@ -43,9 +45,9 @@ class Pigeon {
       // everybody follows the same way in the air, each from his own place in it
       const g = this.tmp.copy(f.lead).add(this.off.clone().multiplyScalar(smooth(0, 1.6, this.t) * 1.15)).addScaledVector(WOBBLE.set(Math.sin(this.t * 1.7 + this.off.x * 3), Math.sin(this.t * 2.3 + this.off.y * 5) * 0.7, Math.cos(this.t * 1.4 + this.off.z * 3)), 0.55), want = g.sub(this.p).multiplyScalar(1.7).add(f.pace), top = 15; if (want.length() > top) want.setLength(top);
       const push = want.sub(this.v), most = (24 - 10 * smooth(0.4, 1.4, this.t)) * dt; if (push.length() > most) push.setLength(most); const s = Math.sin(this.yaw), c = Math.cos(this.yaw), aside = (push.x * c - push.z * s) / dt; this.v.add(push); const low = f.place.ground.height(this.p.x, this.p.z) + 0.5; if (this.p.y < low && this.t > 0.3) this.v.y = Math.max(this.v.y, 1.5);
-      this.p.addScaledVector(this.v, dt); const flat = Math.hypot(this.v.x, this.v.z), up = smooth(0.9, 0.1, this.t); this.yaw = dampAngle(this.yaw, Math.atan2(this.v.x, this.v.z), 9, dt); this.pitch = damp(this.pitch, -0.55 * Math.atan2(this.v.y, flat) - 0.5 * up, 9, dt); this.roll = damp(this.roll, clamp(-aside * 0.055, -1.1, 1.1), 6, dt);
+      this.p.addScaledVector(this.v, dt); const flat = Math.hypot(this.v.x, this.v.z), up = smooth(0.9, 0.1, this.t); this.yaw = dampAngle(this.yaw, Math.atan2(this.v.x, this.v.z), 9, dt); this.pitch = damp(this.pitch, -0.55 * Math.atan2(this.v.y, flat) - 0.5 * up - 0.26, 9, dt); this.roll = damp(this.roll, clamp(-aside * 0.055, -1.1, 1.1), 6, dt);
       // wings that almost touch to get off the ground, then an easier beat, and a rest in the turns
-      const rest = smooth(0.6, 0.95, Math.sin(this.t * 1.9 + this.off.x * 4)) * smooth(1.6, 2.4, this.t) * smooth(1.5, -0.5, this.v.y); b.air = damp(b.air, 1, 9, dt); b.open = damp(b.open, 1, 24, dt); b.beat += dt * lerp(9.4, 6.2, smooth(0.5, 1.8, this.t)) * (1 - 0.75 * rest); b.reach = lerp(lerp(1.22, 0.78, smooth(0.4, 1.8, this.t)), 0.05, rest); b.held = lerp(0.14, 0.24, rest); b.fan = damp(b.fan, 0.9 * up + 0.35 * Math.abs(this.roll), 8, dt); b.bob = 0; b.peck = 0;
+      const rest = smooth(0.6, 0.95, Math.sin(this.t * 1.9 + this.off.x * 4)) * smooth(1.6, 2.4, this.t) * smooth(1.5, -0.5, this.v.y); b.air = damp(b.air, 1, 9, dt); b.open = damp(b.open, 1, 24, dt); b.beat += dt * lerp(9.4, 6.2, smooth(0.5, 1.8, this.t)) * (1 - 0.75 * rest); b.reach = lerp(lerp(1.22, 0.78, smooth(0.4, 1.8, this.t)), 0.05, rest); b.held = lerp(0.14, 0.24, rest); b.fan = damp(b.fan, 0.3 + 0.6 * up + 0.35 * Math.abs(this.roll), 8, dt); b.bob = 0; b.peck = 0;
       if (f.done > 1.5 + (this.off.y + 1.3) * 0.5) { this.mode = "gone"; b.mesh.visible = false; }
     }
     if ((this.lit += dt) > (this.mode === "air" ? 0.12 : 1.5) && f.g.soft) { this.lit = this.r() * 0.05; b.mesh.userData.soft = softAt(f.g.soft, this.p.x, Math.min(this.p.y, f.floor + 4), this.p.z); } b.shape(); this.put();
@@ -76,7 +78,7 @@ class Flock {
     if (this.t >= 0) { this.t += dt; const L = this.way.getLength(), v = lerp(3.5, 12.5, smooth(0, 1.5, this.t)); this.along = Math.min(L, this.along + v * dt); this.was.copy(this.lead); this.way.getPointAt(this.along / L, this.lead); if (dt > 0) this.pace.copy(this.lead).sub(this.was).divideScalar(dt); if (this.along >= L) this.done += dt; }
     const P = this.shade.geometry.attributes.position, G = this.place.ground;
     const cam = g.rig.camera.position; this.birds.forEach((q, i) => {
-      let d = Math.hypot(q.p.x - x, q.p.z - z), tx = x, tz = z, h = fast; if (foot) d += 4.2; for (const o of g.coming) { const k = Math.hypot(q.p.x - o.x, q.p.z - o.z), v = Math.hypot(o.vx, o.vz); if (v > 1 && k - 2 < d) { d = k - 2; tx = o.x; tz = o.z; h = v; } } if (dt > 0) q.update(dt, d, tx, tz, h); const m = q.bird.mesh, off = Math.hypot(q.p.x - cam.x, q.p.z - cam.z); m.castShadow = off < 13; m.visible = q.mode !== "gone" && off < 95; // the shadow that moves only reaches a few metres around the scooter
+      let d = Math.hypot(q.p.x - x, q.p.z - z), tx = x, tz = z, h = fast; if (foot) d += 4.2; for (const o of g.coming) { const k = Math.hypot(q.p.x - o.x, q.p.z - o.z), v = Math.hypot(o.vx, o.vz); if (v > 1 && k - 2 < d) { d = k - 2; tx = o.x; tz = o.z; h = v; } } const off = Math.hypot(q.p.x - cam.x, q.p.z - cam.z), far = smooth(12, 55, off); q.bird.twist = q.mode === "air" ? lerp(0.3, 0.8, far) : 0; q.bird.wide = 1 + 0.5 * far; if (dt > 0) q.update(dt, d, tx, tz, h); const m = q.bird.mesh; if (q.mode === "air") q.dim(far); m.castShadow = off < 13; m.visible = q.mode !== "gone" && off < 95; // the shadow that moves only reaches a few metres around the scooter
       const s = q.bird.size, on = q.mode === "ground" && this.sun; if (!on) { for (let k = 0; k < 4; k++) P.setXYZ(i * 4 + k, q.p.x, this.floor - 3, q.p.z); return; }
       const [fx, fz, l] = this.sun!, w = 0.075 * s, ex = q.p.x + fx * l * s, ez = q.p.z + fz * l * s, y0 = q.p.y + 0.012, y1 = G.height(ex, ez) + 0.016; P.setXYZ(i * 4, q.p.x + fz * w, y0, q.p.z - fx * w); P.setXYZ(i * 4 + 1, q.p.x - fz * w, y0, q.p.z + fx * w); P.setXYZ(i * 4 + 2, ex + fz * w * 1.6, y1, ez - fx * w * 1.6); P.setXYZ(i * 4 + 3, ex - fz * w * 1.6, y1, ez + fx * w * 1.6);
     }); P.needsUpdate = true;
