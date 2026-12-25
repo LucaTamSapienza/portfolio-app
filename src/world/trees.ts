@@ -123,7 +123,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
   const still = varying(cameraViewMatrix.transformDirection(normalLocal)) as N;
 
   const dress = (probes: Probes | null, night: boolean): Material => {
-    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x.mul(0.8).add(0.2)); // the heart of a crown is dark, never black: light goes round among the leaves
+    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x.mul(0.62).add(0.38)); // the heart of a crown is dark, never black: light goes round among the leaves
     // old wood is grey, the limbs up in the light are pink
     const q = p.mul(vec2(1, BARK_V)), Bc = texture(barkC, q).rgb, Bn = texture(barkN, q), Bxy = Bn.xy.mul(2).sub(1), barkCol = Bc.mul(mix(vec3(0.94, 0.98, 1.02), vec3(1.16, 0.96, 0.82), tint.z)).mul(tint.x.mul(0.35).add(0.65)), barkN1 = face.add(t.mul(Bxy.x)).add(b.mul(Bxy.y.negate()));
     // sprays take the shape of the crown and only ruffle it; the flat pictures of whole trees carry their own shape
