@@ -1,5 +1,6 @@
 // How a place gets its looks: the finished level when it is on disk, grey boxes for whatever is still missing.
 import type { Game } from "../game.ts";
+import { raise } from "../play/goddess.ts";
 import { hang } from "../play/mural.ts";
 import { furniture } from "./furniture.ts";
 import { greybox } from "./greybox.ts";
@@ -22,5 +23,6 @@ export async function dress(g: Game, p: Place) {
     for (const k of all) if (k) { k.kinds.forEach((n) => skip.add(n)); p.root.add(k.root); p.watch.push((x, z) => k.update(x, z)); }
   }
   if (woods) { p.wind = woods.wind; const grove = woods.place(p.plan.props, p.ground, p.level?.probes ?? null, { beyond: p.level?.farPines, night: p.level?.info.night }); (grove.userData.kinds as Set<string>).forEach((n) => skip.add(n)); p.root.add(grove); p.watch.push((x, z) => woods.update(x, z, grove)); }
+  if (!grey) await raise(g, p);
   p.root.add(greybox(p.plan, p.ground, skip, g.contact.node));
 }

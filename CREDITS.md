@@ -37,3 +37,4 @@ Everything here can be redistributed. What is not in this list was made for this
 | Pine Bark | bark of the stone pines, recoloured | Dimitrios Savva | CC0 | https://polyhaven.com/a/pine_bark |
 | Bark Platanus | bark of the plane trees, repainted | Dimitrios Savva | CC0 | https://polyhaven.com/a/bark_platanus |
 | Chinese Cedar Bark | bark of cypress, lemon and oleander, recoloured | Charlotte Baglioni | CC0 | https://polyhaven.com/a/chinese_cedar_bark |
+| Minerva - MNAT 12259 | the head of Minerva in the basin: the shape of the marble, read from the scan, mended, remeshed and painted again | Museu Nacional Arqueològic de Tarragona | CC BY 4.0 | https://sketchfab.com/3d-models/minerva-mnat-12259-6f64ebafe92d4477bdddbedf75a3b676 |

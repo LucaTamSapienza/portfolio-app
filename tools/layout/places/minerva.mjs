@@ -18,7 +18,7 @@ p.wall({ pts: [[42, 104.2], [118, 104.2]], h: 3, style: "garden" }).wall({ pts: 
 p.wall({ id: "basin", pts: [[8, 91.5], [8, 124.5], [-8, 124.5], [-8, 91.5], [8, 91.5]], h: 0.45, style: "basin" });
 p.line("pine", "viale", "L", 50, 100, 14, 1.8, { r: 0.45 }).line("pine", "viale", "R", 50, 100, 14, 1.8, { r: 0.45 });
 [[20, 82], [20, 138], [-20, 82], [-20, 138], [13, 88], [-13, 88], [13, 128], [-13, 128]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
-p.prop("minerva", 0, 127, Math.PI, { r: 3.2 });
+p.prop("minerva", 0, 100.5, Math.PI, { r: 2 });
 p.marker("ask", 0, 86, 0);
 p.portal("entry", "viale", 34, -1, { to: "martes", at: "exit" });
 p.portal("exit", "uscita", 76, 1, { to: "colosseo", at: "entry" });

@@ -1,0 +1,79 @@
+// The head in the basin: marble that has stood in the rain, lit by lamps that were baked one by one, on water that shows her
+// upside down. She is ready before anybody arrives; what she does is in minerva.ts.
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix3, Matrix4, Mesh, NoColorSpace, PlaneGeometry, Raycaster, SRGBColorSpace, Vector3, type Texture } from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { softAt } from "../actors/lit.ts";
+import type { Game } from "../game.ts";
+import { arrange, clear, solid, type Look } from "../core/matter.ts";
+import { asStatic } from "../world/sun.ts";
+import type { Place } from "../world/place.ts";
+import { rng } from "../core/math.ts";
+
+/** Height of the water, a hand under the rim. */
+export const WATER = 0.27;
+const WARM = new Color(1, 0.60, 0.27), PAPER = new Color(1, 0.83, 0.58);
+interface Info { lamps: Record<"sky" | "flood" | "answer", number>; mean: Record<"sky" | "flood" | "answer", number> }
+
+export class Goddess {
+  readonly root = new Group(); private bulbs = new Matrix3(); private pools: Look[] = []; private near: Mesh | null = null; private far: Mesh | null = null; private maps: Texture[] = []; private sky = new Color();
+  /** The floodlights and the light of the books, 0 to 1 and beyond. */
+  flood = 1; answer = 0;
+  constructor(readonly place: Place, readonly x: number, readonly z: number) { this.root.position.set(x, WATER, z); this.root.rotation.y = Math.PI; place.root.add(this.root); }
+
+  async raise(g: Game) {
+    const A = g.assets, base = `${A.base}minerva/`, tex = (n: string) => A.ktx2.loadAsync(`${base}head_${n}.ktx2`), [gltf, info, map, bake, orm, normal] = await Promise.all([A.model("minerva/head.glb"), fetch(`${base}head.json`).then((r) => r.json() as Promise<Info>), tex("color"), tex("bake"), tex("orm"), tex("normal")]); if (!gltf) return;
+    this.maps = [map, bake, orm, normal]; map.colorSpace = bake.colorSpace = SRGBColorSpace; orm.colorSpace = normal.colorSpace = NoColorSpace; for (const t of this.maps) t.anisotropy = g.stage.tier.aniso;
+    const stone = solid({ map, orm, normal, bake, bulbs: this.bulbs, ripple: 1, ao: 1, rough: 1, metal: 0, bump: 1, specular: 0.7 }, "marble"); gltf.scene.updateMatrixWorld(true);
+    for (const name of ["head", "head_far"]) gltf.scene.getObjectByName(name)?.traverse((c) => {
+      const m = c as Mesh; if (!m.isMesh) return; const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), stone); o.name = name; o.castShadow = o.receiveShadow = true; this.root.add(o); if (name === "head") this.near = o; else { this.far = o; o.visible = false; }
+    });
+    // the colour of the evening, read where she stands
+    const l = this.place.level; if (l) { const s = softAt({ info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, this.x, WATER, this.z - 4); for (const m of [s.at[2], s.at[3]]) for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) { const e = m.elements[i * 3 + k] / 6; if (k === 0) this.sky.r += e; if (k === 1) this.sky.g += e; if (k === 2) this.sky.b += e; } this.sky.multiplyScalar(1 / Math.max(0.2, info.mean.sky)); } else this.sky.setRGB(0.5, 0.55, 0.75);
+    this.life(); this.lampsUnderWater(); asStatic(this.root); for (const o of this.root.children) if (o.userData.unseen) o.layers.set(0); this.update();
+  }
+  /** Where a ray from above, or from the front, meets the stone. */
+  private feel(from: Vector3, dir: Vector3) { this.root.updateMatrixWorld(true); const r = new Raycaster(from, dir.normalize()), h = this.far && this.near ? r.intersectObject(this.near, false)[0] : null; return h ? { p: h.point.clone(), n: h.face!.normal.clone().transformDirection(this.root.matrixWorld) } : null; }
+
+  /** What tells how large she is: grass in the cracks, two pigeons that own the place. */
+  private life() {
+    this.root.updateMatrixWorld(true);
+    const r = rng(12), parts: BufferGeometry[] = [], inv = this.root.matrixWorld.clone().invert(), down = new Vector3(0, -1, 0);
+    const tuft = (p: Vector3, n: Vector3, blades: number, tall: number) => {
+      const pos: number[] = [], col: number[] = [], idx: number[] = [], nor: number[] = []; for (let i = 0; i < blades; i++) { const a = r() * 6.28, lean = 0.25 + r() * 0.7, h = tall * (0.45 + r() * 0.75), w = 0.004 + r() * 0.004, bx = p.x + (r() - 0.5) * 0.09, bz = p.z + (r() - 0.5) * 0.09, dx = Math.cos(a), dz = Math.sin(a), k = pos.length / 3, dry = r() < 0.45, c = dry ? [0.34, 0.27, 0.12] : [0.07, 0.115, 0.03]; for (let j = 0; j < 3; j++) { const u = j / 2, X = bx + dx * lean * h * u * u + n.x * 0.02, Y = p.y - 0.01 + h * u * (1 - 0.25 * lean * u), Z = bz + dz * lean * h * u * u + n.z * 0.02, ww = w * (1 - u * 0.85); pos.push(X - dz * ww, Y, Z + dx * ww, X + dz * ww, Y, Z - dx * ww); for (let q = 0; q < 2; q++) { col.push(c[0] * (0.5 + u * 0.6), c[1] * (0.5 + u * 0.6), c[2] * (0.5 + u * 0.6)); nor.push(dx * 0.5, 0.85, dz * 0.5); } } idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4, k + 4, k + 3, k + 5); }
+      const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx); parts.push(g);
+    };
+    for (const [dx, dz, n, t] of [[0.32, -0.55, 26, 0.2], [-0.5, -0.1, 18, 0.15], [0.1, 0.7, 34, 0.26], [0.75, 0.35, 20, 0.17], [-0.62, 0.62, 22, 0.2]] as const) { const h = this.feel(new Vector3(this.x + dx, 9, this.z + dz), down.clone()); if (h) tuft(h.p, h.n, n, t); }
+    for (const [dx, dz, yaw] of [[-0.18, -0.30, 2.5], [0.16, 0.02, -2.2]] as const) { const h = this.feel(new Vector3(this.x + dx, 9, this.z + dz), down.clone()); if (h) parts.push(pigeon(yaw).translate(h.p.x, h.p.y, h.p.z)); }
+    if (!parts.length) return; const g = arrange(mergeGeometries(parts.map((p) => { for (const k of Object.keys(p.attributes)) if (!["position", "normal", "color"].includes(k)) p.deleteAttribute(k); return p; }), false)!); g.applyMatrix4(inv); const o = new Mesh(g, solid({ rough: 0.85, specular: 0.6 }, "life")); o.name = "life"; o.receiveShadow = true; o.castShadow = false; const l = this.place.level; if (l) o.userData.soft = softAt({ info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, this.x, 0, this.z); this.root.add(o);
+  }
+  /** Patches that breathe under the surface where the lamps are: warm in the middle, green where the water takes over. */
+  private lampsUnderWater() {
+    const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = 128; const im = x.createImageData(128, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const u = (i - 63.5) / 64, v = (j - 63.5) / 64, d = Math.hypot(u, v), k = Math.max(0, 1 - d) ** 2 * 0.55 + Math.exp(-d * d * 60) * 0.9, o = (j * 128 + i) * 4; const core = Math.exp(-d * d * 14); im.data[o] = 120 + 135 * core; im.data[o + 1] = 168 + 40 * core; im.data[o + 2] = 118 + 10 * core; im.data[o + 3] = Math.min(255, k * 255); } x.putImageData(im, 0, 0);
+    const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; this.maps.push(map); const quads = [[3.1, 4.3, 2.7], [-2.7, 4.5, 2.1], [-2.9, -2.9, 2.3], [2.9, -3.1, 1.9]].map(([X, Z, s]) => new PlaneGeometry(s * 2, s * 2).rotateX(-Math.PI / 2).applyMatrix4(new Matrix4().makeTranslation(-X, 0.012, Z))), look: Look = { map, lit: 0, specular: 0, shine: 1, ripple: 0.3, opacity: 0.7 };
+    const o = new Mesh(arrange(mergeGeometries(quads)!), clear(look, "glass_glow")); this.pools.push(look); this.look = (o.material as any).userData.look; o.name = "glow"; o.receiveShadow = true; o.castShadow = false; o.renderOrder = 3; o.userData.unseen = true; this.root.add(o);
+  }
+  private look: Look | null = null;
+  update() {
+    const e = this.bulbs.elements, f = this.flood * 3.4, a = this.answer * 1.7, k = 0.5; [e[0], e[1], e[2]] = [this.sky.r * k * 0.86, this.sky.g * k * 0.96, this.sky.b * k * 1.15]; [e[3], e[4], e[5]] = [WARM.r * f, WARM.g * f, WARM.b * f]; [e[6], e[7], e[8]] = [PAPER.r * a, PAPER.g * a, PAPER.b * a]; if (this.look) this.look.shine = 0.9 * this.flood;
+  }
+  /** From far away a sixth of the triangles does. */
+  see(d: number) { if (this.near && this.far) { const f = d > 34; this.far.visible = f; this.near.visible = !f; } }
+  dispose() { this.maps.forEach((t) => t.dispose()); }
+}
+/** Round, puffed up against the evening. */
+function pigeon(yaw: number): BufferGeometry {
+  const rows = 11, sides = 12, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  // along the body from tail to beak: height, half width, half thickness, colour
+  const spine: [number, number, number, number, number[]][] = [[-0.20, 0.065, 0.018, 0.004, [0.05, 0.055, 0.065]], [-0.13, 0.078, 0.028, 0.010, [0.10, 0.11, 0.13]], [-0.08, 0.090, 0.045, 0.034, [0.22, 0.24, 0.27]], [-0.02, 0.098, 0.058, 0.055, [0.27, 0.29, 0.33]], [0.035, 0.112, 0.056, 0.058, [0.20, 0.22, 0.26]], [0.075, 0.140, 0.042, 0.044, [0.06, 0.10, 0.09]], [0.088, 0.172, 0.027, 0.030, [0.07, 0.075, 0.11]], [0.098, 0.196, 0.023, 0.024, [0.12, 0.13, 0.16]], [0.112, 0.204, 0.017, 0.016, [0.12, 0.13, 0.16]], [0.128, 0.199, 0.005, 0.005, [0.05, 0.045, 0.04]], [0.142, 0.193, 0.001, 0.001, [0.05, 0.045, 0.04]]];
+  spine.forEach(([z, y, w, t, c]) => { for (let i = 0; i < sides; i++) { const a = (i / sides) * Math.PI * 2; pos.push(Math.cos(a) * w, y + Math.sin(a) * t, z); const k = Math.sin(a) < -0.3 ? 0.8 : 1; col.push(c[0] * k, c[1] * k, c[2] * k); } });
+  for (let r = 0; r < rows - 1; r++) for (let i = 0; i < sides; i++) { const a = r * sides + i, b = r * sides + ((i + 1) % sides); idx.push(a, b, a + sides, a + sides, b, b + sides); }
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3)); g.setIndex(idx); g.translate(0, -0.035, 0); g.rotateY(yaw); g.computeVertexNormals(); return g;
+}
+
+const here = new WeakMap<Place, Goddess>();
+export const goddessOf = (p: Place) => here.get(p);
+/** Called while the place is being dressed, so that she is there from the first look. */
+export async function raise(g: Game, place: Place) {
+  const s = place.plan.props.find((p) => p.type === "minerva"); if (!s) return; const it = new Goddess(place, s.x, s.z); here.set(place, it);
+  place.level?.root.traverse((o) => { const m = o as Mesh; if (m.isMesh && (m.material as any).name === "water") m.position.y = WATER; }); place.pond = { x: 0, y: WATER, z: 104, r: 62 }; await it.raise(g).catch((e) => console.warn("minerva:", e));
+}
