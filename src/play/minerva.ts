@@ -22,7 +22,7 @@ const NEARER = 0.036, creep = (t: number) => { const k = Math.min(1, t / 16); re
 const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
 /** On a wide screen the eye stands two metres to the side: from there the crest is past the last letter of VRBIS. */
-const WIDE = { eye: [1.95, 1.56, 87.1], stand: [0.8, 90.25], rim: [1.0, 0.56, 91.42], look: [2.6, 2.6, 100] } as const, TALL = { eye: [0.62, 1.56, 87.1], stand: [-0.03, 90.4], rim: [0.86, 0.56, 91.42], look: [0, 0.1, 100] } as const, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
+const WIDE = { eye: [1.95, 1.56, 87.1], stand: [0.8, 90.25], rim: [1.0, 0.56, 91.42], look: [2.6, 2.6, 100] } as const, TALL = { eye: [0.62, 1.56, 87.1], stand: [-0.03, 90.4], rim: [0.86, 0.56, 91.42], look: [0, 0.1, 100] } as const, /** With a book open on a tall screen the eye looks lower by this much: she goes up, and her face is over the page and not behind it. */ UNDER = 1.66, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
 
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
@@ -31,8 +31,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   // by the light of the lamps under her chin and of the page itself
   const lamp = softly(); [[0.42, 0.40, 0.42], [0.42, 0.40, 0.42], [0.46, 0.46, 0.54], [0.60, 0.40, 0.22], [0.50, 0.40, 0.30], [0.62, 0.54, 0.44]].forEach((c, i) => { tintOf(lamp, i, c[0], c[1], c[2]); tintOf(lamp, i + 6, c[0], c[1], c[2]); });
   const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
-  const eye = new Vector3(), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); let set: typeof WIDE | typeof TALL = WIDE, /** Seconds since the eye arrived, and the picture it is taking. */ here = 0, shot = view([0, 0, 0], [0, 0, 1], FOV);
-  const aim = () => { set = upright() ? TALL : WIDE; eye.fromArray(set.eye); eye.lerp(ahead.fromArray(set.look), NEARER * creep(here)); shot.pos.copy(eye); shot.look.fromArray(set.look); const M = new Matrix4().lookAt(eye, new Vector3(...set.look), new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }; aim();
+  const eye = new Vector3(), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); let set: typeof WIDE | typeof TALL = WIDE, /** Seconds since the eye arrived, and the picture it is taking. */ here = 0, low = 0, shot = view([0, 0, 0], [0, 0, 1], FOV);
+  const to = new Vector3(), aim = () => { set = upright() ? TALL : WIDE; eye.fromArray(set.eye); eye.lerp(to.fromArray(set.look), NEARER * creep(here)); if (set === TALL) to.y -= UNDER * low; shot.pos.copy(eye); shot.look.copy(to); const M = new Matrix4().lookAt(eye, to, new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }; aim();
   let books: Flight[] = [], given: Flight[] = [], front = 0, want = 0, flood = 1, on = false, leave: (() => void) | null = null, near = 0, rustle = 0, heading: { x: number; z: number; yaw: number; t: number; then?: () => void } | null = null, asked = 0, film = -1, cue = 0, typed: { q: string; t: number } | null = null; const spot = new Vector3(), tilt = new Quaternion(), AX = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 
   /** On a wide screen the book on the left and her on the right, on a tall one the book under her. One is open and can be read; the others wait above it with their covers shut, and a label says which is which. */
@@ -61,7 +61,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
-    const r = g.rider, c = g.clock; on = true; asked = cue = 0; film = -1; typed = null; const off = r.dismount(g.journey.world); here = 0; shot = view([0, 0, 0], [0, 0, 1], FOV); aim(); g.rig.play(shot, 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
+    const r = g.rider, c = g.clock; on = true; asked = cue = 0; film = -1; typed = null; const off = r.dismount(g.journey.world); here = low = 0; shot = view([0, 0, 0], [0, 0, 1], FOV); aim(); g.rig.play(shot, 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.hidden = !FIRST.has(i); b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     await g.enough((d) => {
@@ -137,7 +137,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       visit(dt, !books.length && (on ? !!leave && asked > 0 && !typed && !field.value && g.input.quiet > 5 : g.rider.mode === "ride" && !g.scene && d < 34 && Math.abs(s.speed) < 0.4));
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
-      if (on && upright() !== (set === TALL)) { shot = view([0, 0, 0], [0, 0, 1], FOV); aim(); g.rig.play(shot, 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) { if (leave && here < 16) { here += dt; aim(); } settle(dt); } if (leave) wait(dt); if (books.length) arrange();
+      if (on && upright() !== (set === TALL)) { shot = view([0, 0, 0], [0, 0, 1], FOV); aim(); g.rig.play(shot, 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) { const under = set === TALL && front >= 0 && books.length ? 1 : 0; if (leave && (here < 16 || Math.abs(low - under) > 1e-3)) { here += dt; low = gentle ? under : damp(low, under, 2.4, dt); aim(); } settle(dt); } if (leave) wait(dt); if (books.length) arrange();
       for (let i = books.length - 1; i >= 0; i--) { const b = books[i], was = b.home; b.lead(dt); if (b.update(dt, g.clock.t, i, R.at)) { flock.give(b.seat, b.book.root.position, spot.set(0, 2, 4)); b.book.dispose(); books.splice(i, 1); if (front > i) front--; } else if (b.home && !was) g.sound.hit("paper", 0.6); }
     },
   };
