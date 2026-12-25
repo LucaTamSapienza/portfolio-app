@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Temporal upscaling. This is TAAUNode of three.js r188 (examples/jsm/tsl/display/TAAUNode.js), MIT License, Copyright 2010-2026
-// three.js authors, with five changes: see "Ours" below. Look at the original for what each number means.
+// three.js authors, with six changes: see "Ours" below. Look at the original for what each number means.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, positionPrevious, projectionDepth, viewZToPerspectiveDepth } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -441,13 +441,19 @@ class TAAUNode extends Node {
 			// frames are averaged as equals.
 
 			const seen = known.mul( turned.oneMinus() ).add( sampleWeight.mul( this.currentFrameWeight ) ).toConst();
+
+			// Ours: a page that flies past a wall lends its colour to the pixels along its edge, and once it was gone the wall, being full of
+			// detail, kept it: a dotted line for every frame of the flight. Where something passes in front of a still thing, what is
+			// written now is worth next to nothing a frame later.
+			const own = this.velocityNode.load( closestTap.clamp( ivec2( 0 ), ivec2( inputSize ).sub( 1 ) ) ).xy.mul( inputSizeF ).mul( 0.5 ).length();
+			const passing = moving.mul( own.smoothstep( 0.2, 0.8 ).oneMinus() ).mul( isEdge.select( 1, 0 ) ).toConst();
 			const currentWeight = hasValidHistory.and( known.greaterThan( 1e-4 ) ).select( sampleWeight.mul( this.currentFrameWeight ).div( seen.max( 1e-4 ) ).add( motionFactor ).saturate(), 1 ).toConst();
 
 			// Ours: a road that runs under the wheels gets no second look, and one narrow look leaves a comb: every other pixel sharp, the
 			// others made up. What goes by that fast is drawn from one frame, as softly as one frame can: a real shutter would do worse.
 			const rushing = motionFactor.smoothstep( 0.08, 0.32 ).toConst();
 
-			return vec4( mix( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, plain.rgb.div( plain.a.max( 1e-4 ) ), turned.max( rushing ) ), seen.clamp( 0, 1 ) );
+			return vec4( mix( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, plain.rgb.div( plain.a.max( 1e-4 ) ), turned.max( rushing ) ), seen.clamp( 0, 1 ).mul( passing.mul( 0.985 ).oneMinus() ) );
 
 		} );
 
