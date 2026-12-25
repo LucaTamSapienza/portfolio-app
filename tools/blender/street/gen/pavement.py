@@ -79,8 +79,8 @@ def lived(S):
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([C, C[:1]]), axis=0).T))]; m = int(d[-1] / .085); s_ = np.linspace(0, d[-1], m, endpoint=False); loop = np.vstack([C, C[:1]]); Q = np.stack([np.interp(s_, d, loop[:, 0]), np.interp(s_, d, loop[:, 1])], 1); out = Q / np.maximum(1e-6, np.linalg.norm(Q / [a, b], axis=1))[:, None] / [a, b]; out /= np.linalg.norm(out, axis=1)[:, None]
         slow = np.interp(np.arange(m), np.arange(0, m + 6, 5), rng.normal(0, 1, len(np.arange(0, m + 6, 5)))); slow[-3:] = slow[-3:] * [.7, .4, .2] + slow[0] * np.array([.3, .6, .8]); Q = Q + out * (slow * .022 + rng.normal(0, .007, m))[:, None]; fan("rich_patch", Q, .006, (*tone, .7))
         if rng.random() < .8:      # the brush: as wide as a hand, thinner where it ran dry
-            wd = np.clip(.026 + .013 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .003, m), .007, .06); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0095), lift(B, .0095)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
-            bag.add("rich_patch", "cement", P, UP, F, P[:, [0, 2]], (.135, .133, .132, .8), (0, .2, 0, 0), L(np.vstack([A, B])), ch)
+            wd = np.clip(.034 + .015 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .004, m), .008, .075); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0095), lift(B, .0095)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
+            bag.add("rich_patch", "cement", P, UP, F, P[:, [0, 2]], (.085, .084, .084, .8), (0, .2, 0, 0), L(np.vstack([A, B])), ch)
     def crack(q, a, l):
         P = []; p = np.array(q, float)
         for _ in range(int(l / .11)):
@@ -104,7 +104,7 @@ def lived(S):
             if w < 1: continue
             spot = lambda d, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0]
             for d in np.arange(rng.uniform(4, 9), r.length - 3, 11.0):      # the gas, the water, the telephone: each dug on its own
-                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.30, .36, .45]) * rng.uniform(.92, 1.08)
+                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.44, .50, .58]) * rng.uniform(.92, 1.08)
                 if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: mend(q, frame(q)[3], min(m, w - .5), l, (k, k * .985, k * .955))
             for d in np.arange(rng.uniform(6, 14), r.length - 3, 23.0):
                 q = spot(d + rng.uniform(-4, 4), rng.uniform(.3, .7)); t = frame(q)[3]; big = rng.random() < .4
@@ -114,15 +114,13 @@ def lived(S):
                 q = spot(d + rng.uniform(-2, 2), .90); on(q, .05) and S.lay(int(rng.choice([4, 5])), *q, float(np.arctan2(*frame(q)[3])) + np.pi / 2, .9, .7, lift=top(q) - float(plan.y(*q)) + .010)
     leavings(S, spot_=lambda r, d, sg, w, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0], on=on, top=top, frame=frame, near=near)
 def butts(seed):
-    """What people drop while they wait: cigarette ends, and chewing gum that has been there since the lira."""
+    """What people drop while they wait. The chewing gum is already in the shader of the pavement."""
     def b(p):
         rng = np.random.default_rng(700 + seed); add = lambda P, F, c, r=.95: p.b.add(p.n, "prop", P, UP, F, np.asarray(P)[:, [0, 2]], (*c, .5), (r, 0, 0, 0))
         for _ in range(8):
             c, a, l = v3(rng.normal(0, .34), 0, rng.normal(0, .13)), rng.uniform(0, 6.28), rng.uniform(.018, .04); d = v3(np.cos(a), 0, np.sin(a)); n = v3(-d[2], 0, d[0]) * .004
             for x0, x1, col in ((0, .02, (.70, .46, .24)), (.02, .02 + l, (.80, .78, .73))):
-                A, B = c + d * x0, c + d * x1; P = [A - n, B - n, B + UP * .0078, A + UP * .0078, A + n, B + n]; add(P, [(0, 2, 1), (0, 3, 2), (3, 4, 5), (3, 5, 2), (0, 1, 2), (0, 2, 3), (3, 5, 4), (3, 2, 5)], np.array(col) * rng.uniform(.75, 1.05))
-        for _ in range(9):
-            c, r = v3(rng.normal(0, .5), .0012, rng.normal(0, .42)), rng.uniform(.010, .021); a = np.arange(7) / 7 * 6.283; P = [c + v3(np.cos(t) * r * k, 0, np.sin(t) * r * k) for t, k in zip(a, rng.uniform(.75, 1.15, 7))]; add(P + [c + UP * .001], [(i, 7, (i + 1) % 7) for i in range(7)] + [((i + 1) % 7, 7, i) for i in range(7)], (np.array((.20, .195, .19)) if rng.random() < .7 else np.array((.50, .48, .46))) * rng.uniform(.8, 1.1), .8)
+                A, B = c + d * x0, c + d * x1; P = [A - n, B - n, B + UP * .0078, A + UP * .0078, A + n, B + n]; add(P, [(0, 2, 1), (0, 3, 2), (3, 4, 5), (3, 5, 2)], np.array(col) * rng.uniform(.75, 1.05))
     return b
 def paper(seed):
     """A receipt, a leaflet, a paper napkin: folded once, walked on twice."""

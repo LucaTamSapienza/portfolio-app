@@ -320,7 +320,7 @@ def tank(p):
 def hung(p, shape, x, y, z, tint, seed, pegs=2, dip=.022, stripe=None):
     """A thing on a line. `shape`: rows of (depth, left, right). The hem sags between one peg and the next, every fold starts from a peg and opens going
     down, and what is wet and heavy pulls the middle lower than the corners."""
-    rng = np.random.default_rng(seed); w = shape[0][2] - shape[0][1]; n = max(7, int(round(w / .055)) + 1) if w > .3 else 7; t = np.linspace(0, 1, n); f, g = rng.uniform(15, 23), rng.uniform(0, 6); deep = shape[-1][0]; P, T = [], []
+    rng = np.random.default_rng(seed); w = shape[0][2] - shape[0][1]; n = max(6, int(round(w / .075)) + 1); t = np.linspace(0, 1, n); f, g = rng.uniform(15, 23), rng.uniform(0, 6); deep = shape[-1][0]; P, T = [], []
     away = np.abs(((t * (pegs - 1)) % 1) - .5) * 2      # 1 at a peg, 0 half way between two
     for d, a, b in shape:
         u = a + (b - a) * t; k = d / deep; fold = .62 * np.sin(u * f + g + 1.1 * k) + .38 * np.sin(u * f * 1.9 + g * 2 + .5 * k); wide = .004 + .034 * k ** .7 * (1 - .35 * away * (1 - k))
@@ -335,7 +335,7 @@ def hung(p, shape, x, y, z, tint, seed, pegs=2, dip=.022, stripe=None):
     for q in np.linspace(shape[0][1] + .02, shape[0][2] - .02, pegs): p.box((x + q, y + .006, z), (.011, .048, .015), tint=((.55, .42, .28), (.30, .45, .60), (.75, .35, .30))[int(rng.integers(3))], own=0, rough=.8, faces="lrfb")
 def shirt(k): return [(0, -.20 * k, .20 * k), (.05, -.30 * k, .30 * k), (.16, -.30 * k, .30 * k), (.165, -.19 * k, .19 * k), (.40 * k, -.19 * k, .19 * k), (.58 * k, -.20 * k, .20 * k)]
 def leg(a, b): return [(0, a, b), (.25, a, b - .01), (.5, a + .01, b - .02), (.78, a + .015, b - .03)]
-def flat(w, h): return [(0, -w / 2, w / 2), (h * .14, -w / 2, w / 2), (h * .4, -w / 2 + .004, w / 2 - .004), (h * .7, -w / 2 + .010, w / 2 - .006), (h, -w / 2 + .006, w / 2 - .012)]
+def flat(w, h): return [(0, -w / 2, w / 2), (h * .2, -w / 2, w / 2), (h * .65, -w / 2 + .008, w / 2 - .006), (h, -w / 2 + .006, w / 2 - .012)]
 LINEN, CREAM, SKY, NAVY, BRICK, SAND, SAGE = (.80, .785, .74), (.76, .71, .61), (.50, .60, .70), (.20, .24, .32), (.58, .28, .23), (.70, .58, .40), (.52, .60, .53)
 def washing(seed):
     """Four days of the week on two lines: sheets, the shirts of who works, the small things on the line nearer to the wall."""
