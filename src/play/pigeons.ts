@@ -75,8 +75,8 @@ class Flock {
     const { g } = this, b = g.rider.bike, foot = g.rider.mode === "walk", x = foot ? g.rider.x : b.x, z = foot ? g.rider.z : b.z, fast = foot ? 0 : Math.abs(b.speed);
     if (this.t >= 0) { this.t += dt; const L = this.way.getLength(), v = lerp(3.5, 12.5, smooth(0, 1.5, this.t)); this.along = Math.min(L, this.along + v * dt); this.was.copy(this.lead); this.way.getPointAt(this.along / L, this.lead); if (dt > 0) this.pace.copy(this.lead).sub(this.was).divideScalar(dt); if (this.along >= L) this.done += dt; }
     const P = this.shade.geometry.attributes.position, G = this.place.ground;
-    this.birds.forEach((q, i) => {
-      let d = Math.hypot(q.p.x - x, q.p.z - z), tx = x, tz = z, h = fast; if (foot) d += 4.2; for (const o of g.coming) { const k = Math.hypot(q.p.x - o.x, q.p.z - o.z), v = Math.hypot(o.vx, o.vz); if (v > 1 && k - 2 < d) { d = k - 2; tx = o.x; tz = o.z; h = v; } } if (dt > 0) q.update(dt, d, tx, tz, h);
+    const cam = g.rig.camera.position; this.birds.forEach((q, i) => {
+      let d = Math.hypot(q.p.x - x, q.p.z - z), tx = x, tz = z, h = fast; if (foot) d += 4.2; for (const o of g.coming) { const k = Math.hypot(q.p.x - o.x, q.p.z - o.z), v = Math.hypot(o.vx, o.vz); if (v > 1 && k - 2 < d) { d = k - 2; tx = o.x; tz = o.z; h = v; } } if (dt > 0) q.update(dt, d, tx, tz, h); const m = q.bird.mesh, off = Math.hypot(q.p.x - cam.x, q.p.z - cam.z); m.castShadow = off < 13; m.visible = q.mode !== "gone" && off < 95; // the shadow that moves only reaches a few metres around the scooter
       const s = q.bird.size, on = q.mode === "ground" && this.sun; if (!on) { for (let k = 0; k < 4; k++) P.setXYZ(i * 4 + k, q.p.x, this.floor - 3, q.p.z); return; }
       const [fx, fz, l] = this.sun!, w = 0.075 * s, ex = q.p.x + fx * l * s, ez = q.p.z + fz * l * s, y0 = q.p.y + 0.012, y1 = G.height(ex, ez) + 0.016; P.setXYZ(i * 4, q.p.x + fz * w, y0, q.p.z - fx * w); P.setXYZ(i * 4 + 1, q.p.x - fz * w, y0, q.p.z + fx * w); P.setXYZ(i * 4 + 2, ex + fz * w * 1.6, y1, ez - fx * w * 1.6); P.setXYZ(i * 4 + 3, ex - fz * w * 1.6, y1, ez + fx * w * 1.6);
     }); P.needsUpdate = true;

@@ -47,5 +47,5 @@ function resting(helmet: Object3D) { const c = helmet.clone(true), out = new Gro
 /** What can arrive while the visitor is already riding. */
 export function enrolLater(g: Game) {
   for (const [n, t] of Object.entries(cloths ?? {})) { const f = `tex/fabric/${n}.webp`; if (pack.stands(f)) pack.later(async () => { const s = await new ImageLoader().loadAsync(g.assets.base + f); t.dispose(); t.image = s; t.needsUpdate = true; }); }
-  pack.later(async () => { const low = g.stage.tier.lod === 1 ? await g.assets.model("vehicles/scooter_tweet_lod1.glb") : null, tweet = low ?? (await g.assets.model("vehicles/scooter_tweet.glb")); if (tweet) g.rider.garage.tweet = () => realScooter(tweet, !!low); g.rider.arrived(); });
+  pack.later(async () => { const low = g.stage.tier.lod === 1 ? await g.assets.model("vehicles/scooter_tweet_lod1.glb") : null, tweet = low ?? (await g.assets.model("vehicles/scooter_tweet.glb")); if (tweet) g.rider.garage.tweet = () => realScooter(tweet, !!low, "LU|CA"); g.rider.arrived(); });
 }

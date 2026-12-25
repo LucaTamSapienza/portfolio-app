@@ -9,6 +9,7 @@ import type { Assets } from "../core/assets.ts";
 import { arrange, matter, type Soft } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
+import { plateOf, plates, type Plate } from "./plates.ts";
 import { slim } from "./thrift.ts";
 import type { Foot } from "./stains.ts";
 
@@ -72,7 +73,7 @@ class Fleet {
 
 export interface Kerbside { root: Group; kinds: Set<string>; /** What hides the ground from the sky. */ under: Foot[]; update(x: number, z: number): void }
 export async function kerbside(place: Place, assets: Assets, o: { /** Phones only see the simple version. */ light?: boolean } = {}): Promise<Kerbside | null> {
-  const plan = place.plan, ground = place.ground, l = place.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, fleets: Fleet[] = []; let gone = false; place.leave.push(() => { gone = true; fleets.forEach((f) => f.dispose()); }); const root = new Group(), under: Foot[] = [], done = new Set<string>(); root.name = "kerbside";
+  const plan = place.plan, ground = place.ground, l = place.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, fleets: Fleet[] = []; let gone = false; place.leave.push(() => { gone = true; fleets.forEach((f) => f.dispose()); }); const root = new Group(), under: Foot[] = [], done = new Set<string>(), signs: Plate[] = []; root.name = "kerbside";
   // two shapes of small car where there are many of them, one where there are few: fewer things to download
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
   for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) groups.set(k, [...(groups.get(k) ?? []), p]); }
@@ -92,10 +93,12 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
       else put(p.x + c * (r(1) - 0.5) * 0.12, p.z - s * (r(1) - 0.5) * 0.12, p.yaw + (r(2) - 0.5) * 0.045 + (r(3) < 0.3 ? Math.PI : 0), 0, list[Math.floor(r(5) * list.length)]);
     }
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") o.getObjectByName("steer")?.rotateY(0.42); }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const lo = flatten(rough, change), f = new Fleet(kind, lo, list); fleets.push(f); waiting.push([f, change]); root.add(f.root); };
-    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m);
+    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); for (const l of [spots, sale]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
     if (o.light) pack.later(async () => { if (gone) return; for (const [f] of waiting) { const g = await Promise.all(SLIM.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } });
     else pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(flatten(fine, change)); });
   }));
   if (!fleets.length) return null; done.add("car").add("panda");
+  // nearest first, so that whoever rides by reads them all before the first one comes back
+  let n = 0; root.add(plates(signs.sort((a, b) => place.route.project(a.m.elements[12], a.m.elements[14]).s - place.route.project(b.m.elements[12], b.m.elements[14]).s).map((p) => ({ ...p, text: plateOf(p.kind, /^(van|ape|scooters)$/.test(p.kind) || p.text ? 0 : n++, !!p.text) }))));
   let x0 = 1e9, z0 = 1e9; return { root, kinds: done, under, update(x, z) { if (Math.hypot(x - x0, z - z0) < 1) return; x0 = x; z0 = z; fleets.forEach((f) => f.update(x, z)); } };
 }

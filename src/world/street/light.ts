@@ -5,7 +5,7 @@ import { BLACK, knob, slot } from "../../core/family.ts";
 import type { Halo } from "../halo.ts";
 import { LUMA } from "./surface.ts";
 
-const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, ivec2, mix, normalView, positionViewDirection, positionWorld, property, round, roughness, smoothstep, texture, textureLoad, varying, vec2, vec3 } = TSL as any;
+const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, ivec2, mix, normalView, positionViewDirection, positionWorld, property, round, roughness, smoothstep, specularF90, texture, textureLoad, varying, vec2, vec3 } = TSL as any;
 type N = any;
 
 /** What a finished place gives to its materials. */
@@ -28,8 +28,11 @@ export const isPiece = spot.y.lessThan(-0.5).and(spot.x.greaterThan(-0.5)) as N;
 
 /** 0 to 1: how much sky this point sees, and the light that was baked here. Whoever writes the colour writes these too. */
 export const open = property("float", "StreetOpen") as N, soft = property("vec3", "StreetSoft") as N;
+/** How much of the glare at a grazing angle is lost between the stones: 0 for a smooth thing. */
+const matte = property("float", "StreetMatte") as N;
 /** Reads the baked light for a surface that looks along `n` (in the space of the eye). */
-export const settle = (n: N, thrown: N = halo) => {
+export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
+  matte.assign(dull);
   const e = vec3(skyE).toVar(), w = n.transformDirection(cameraWorldMatrix).toVar();
   If(spot.y.greaterThan(-0.5), () => { e.assign(texture(lightmap, spot).level(0).rgb); }).ElseIf(spot.x.greaterThan(-0.5), () => {
     const q = w.mul(w), side = (v: N, k: number) => texel(v.greaterThan(0).select(int(k), int(k + 1))); e.assign(side(w.x, 0).mul(q.x).add(side(w.y, 2).mul(q.y)).add(side(w.z, 4).mul(q.z)));
@@ -55,6 +58,7 @@ class SkyReflection extends LightingNode {
 }
 export class StreetMaterial extends MeshStandardNodeMaterial {
   openNode: N = open;
+  setupSpecular() { (super.setupSpecular as any)(); (specularF90 as N).assign(matte.oneMinus()); }
   setupEnvironment(): any { return new SkyReflection(this.openNode); }
 }
 export class LeafMaterial extends MeshSSSNodeMaterial {

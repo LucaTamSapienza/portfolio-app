@@ -17,9 +17,9 @@ const HIGH = 4.55, POWER = 7.5;
 
 export class Gloom {
   /** 0 a clear day, 1 the belly of the storm. */
-  readonly shade = new Color(1, 1, 1); private at: Vector2[]; private on: Vector4[] = []; private halo: HaloSheet | null = null; private lens: MeshStandardNodeMaterial | null = null; private softs = new Map<Soft, Matrix3[]>(); private was = 0; private t = 0; private lit: number[]; private drawn = -1;
+  readonly shade = new Color(1, 1, 1); /** What the light of a clear day is worth here, and with the storm over it. */ private clear = new Color(1, 1, 1); private cast = new Color(); private at: Vector2[]; private on: Vector4[] = []; private halo: HaloSheet | null = null; private lens: MeshStandardNodeMaterial | null = null; private softs = new Map<Soft, Matrix3[]>(); private was = 0; private t = 0; private lit: number[]; private drawn = -1;
   constructor(readonly g: Game, readonly place: Place) {
-    this.at = place.plan.props.filter((p) => p.type === "lamp_wall").map((p) => new Vector2(p.x, p.z)); this.lit = this.at.map(() => 0); if (place.level) place.level.light.shade = this.shade;
+    this.at = place.plan.props.filter((p) => p.type === "lamp_wall").map((p) => new Vector2(p.x, p.z)); this.lit = this.at.map(() => 0); if (place.level) { this.clear = place.level.light.shade?.clone() ?? this.clear; place.level.light.shade = this.cast; } this.cast.copy(this.clear);
     if (this.at.length && place.level) {
       const xs = this.at.map((p) => p.x), zs = this.at.map((p) => p.y), box: [number, number, number, number] = [Math.min(...xs) - 16, Math.min(...zs) - 16, Math.max(...xs) + 16, Math.max(...zs) + 16]; this.on = this.at.map((p) => new Vector4(p.x, p.y, 0, 0)); const L = uniformArray(this.on);
       const pool = (xz: any) => { let sum: any = float(0); for (let i = 0; i < this.on.length; i++) { const l = L.element(i), d = vec2(xz).sub(l.xy), r2 = d.dot(d).add(HIGH * HIGH); sum = sum.add(l.z.mul(HIGH * POWER).div(r2.mul(r2.sqrt()))); } return sum; };
@@ -37,7 +37,7 @@ export class Gloom {
   nearest(x: number, z: number, out: Vector4) { let best = 1e9; out.set(x, HIGH, z, 0); this.at.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - z) ** 2; if (d < best && this.lit[i] > 0.05) { best = d; out.set(p.x, HIGH, p.y, this.lit[i] * POWER); } }); return out; }
   /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. `flash`: a bolt lights the whole sky, so every shadow with it. */
   update(dt: number, dark: number, on: number, flash = 0) {
-    this.t += dt; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; let sum = 0;
+    this.t += dt; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; this.cast.copy(this.clear).multiply(s); let sum = 0;
     this.at.forEach((p, i) => { const k = clamp(on * 2.2 - i * 0.13, 0, 1), cold = k > 0 && k < 1 ? (Math.sin(this.t * 41 + i * 9) * Math.sin(this.t * 13 + i) > 0.1 ? 1 : 0.15) : 1; this.lit[i] = smooth(0, 1, k) * cold; this.on[i].z = this.lit[i]; sum += this.lit[i] * (i + 1); });
     if (this.lens) { const k = this.lit.reduce((a, b) => a + b, 0) / Math.max(1, this.lit.length); this.lens.emissive.copy(WARM); this.lens.emissiveIntensity = 26 * k; }
     if (this.halo && Math.abs(sum - this.drawn) > 1e-3) { this.drawn = sum; this.halo.draw(); }
