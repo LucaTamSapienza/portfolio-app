@@ -35,7 +35,7 @@ p.line("lamp_roman", "terrazza", "R", 6, 90, 21, 2.4, { r: 0.18 });
 p.line("pine", "salita_o", "R", 20, 120, 17, 5, {}).line("pine", "salita_e", "R", 62, 130, 17, 5, {});
 p.line("cypress", "salita_o", "L", 60, 120, 9, 6, {});
 
-p.zone("arches", { projects: [148, 132, 116, 100, 84, 68, 52, 36] });
+p.zone("arches", { projects: [140, 124.5, 109, 93.5, 78, 62.5, 47, 31.5] });
 p.marker("muretto", 8.4, 161, Math.PI, { look: [0, 40] }); // halfway between two lamps
 p.portal("entry", "arrivo", 30, -1, { to: "minerva", at: "exit" });
 p.portal("exit", "uscita", 58, 1, { to: "borgata", at: "spawn" });

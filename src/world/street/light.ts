@@ -9,7 +9,7 @@ const { If, attribute, asin, atan, cameraViewMatrix, clamp, dot, float, int, ive
 type N = any;
 
 /** What a finished place gives to its materials. */
-export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null }
+export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** The sky turned down, 1 as photographed. */ dim?: number }
 
 const NIGHT = new DataTexture(new Uint16Array([0, 0, 0, 0x3c00]), 1, 1, RGBAFormat, HalfFloatType); NIGHT.magFilter = NIGHT.minFilter = LinearFilter; NIGHT.needsUpdate = true;
 const NOBODY = BLACK.clone(); NOBODY.magFilter = NOBODY.minFilter = NearestFilter; NOBODY.generateMipmaps = false; NOBODY.needsUpdate = true;
@@ -37,6 +37,7 @@ export const settle = (n: N, thrown: N = halo) => {
   const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).r.mul(w.y.max(0)))));
 };
 
+const dim = knob(1, (l) => light(l)?.dim);
 const across = (d: N) => vec2(atan(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(-0.9999, 0.9999)).div(Math.PI)));
 /** Reflections of the sky, dimmed where the baked light says the sky is hidden. */
 class SkyReflection extends LightingNode {
@@ -44,7 +45,7 @@ class SkyReflection extends LightingNode {
   setup(b: any): any {
     const r = roughness as N, ray = r.pow(4).mix(positionViewDirection.negate().reflect(normalView), normalView).normalize().transformDirection(cameraViewMatrix), up = vec3(ray.x, ray.y.max(0.004), ray.z).normalize();
     // rough things see a blurred sky: every step down the ladder of smaller pictures doubles the blur
-    b.context.radiance.addAssign(texture(dome, across(up)).level(r.mul(r.mul(-0.7).add(1.7)).mul(7)).rgb.mul(this.seen)); return undefined;
+    b.context.radiance.addAssign(texture(dome, across(up)).level(r.mul(r.mul(-0.7).add(1.7)).mul(7)).rgb.mul(this.seen).mul(dim)); return undefined;
   }
 }
 export class StreetMaterial extends MeshStandardNodeMaterial {

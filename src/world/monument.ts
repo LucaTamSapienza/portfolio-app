@@ -11,7 +11,7 @@ const YARD: [number, number, number, number] = [-136, -4, 136, 132];
 export async function monument(g: Game, p: Place): Promise<boolean> {
   if (!(await g.assets.has("colosseum/colosseum.json"))) return false;
   const water = () => (g.mirror && (g.mirror.on.value as number) > 0 ? g.mirror.y : null), C = await loadColosseum({ ktx2: g.assets.ktx2, kit: g.kit, camera: g.rig.camera, light: g.stage.tier.lod === 1, water });
-  const halo = new HaloSheet(g.stage.renderer, C.pool, YARD, C.warm.value); if (p.level) p.level.light.halo = halo;
+  C.lamp.value = 1.25; const halo = new HaloSheet(g.stage.renderer, C.pool, YARD, C.warm.value); if (p.level) p.level.light.halo = halo;
   const was = new Float32Array(C.levels.length).fill(-1), v = new Vector3(); let rest = 0;
   p.watch.push(() => { C.update(0); if (rest-- > 0) return; for (let i = 0; i < was.length; i++) if (Math.abs(was[i] - C.levels[i]) > 2e-3) { was.set(C.levels); halo.draw(); rest = 1; return; } });
   const add = (out: Color[], o: number, x: number, y: number, z: number) => {
