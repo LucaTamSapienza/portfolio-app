@@ -19,6 +19,7 @@ export class Sweep {
     const by = new Map<unknown, Mesh[]>(); for (const o of blocks) if (o.isMesh && o.geometry.index) by.set(o.material, [...(by.get(o.material) ?? []), o]);
     for (const list of by.values()) if (list.length > 1 || list[0].geometry.index!.count > 6000) this.heaps.push(this.pile(list));
     for (const h of this.heaps) for (const b of h.blocks) if (b.lists[0].length > 240) this.todo.push([h, b]);
+    this.todo.sort((a, b) => b[1].lists[0].length - a[1].lists[0].length); // the heaviest first: windows, which used to wait behind every small stone
   }
   dispose() { this.over = true; }
   /** Shorter lists for what is far, one block at a time while somebody rides. Same vertices: nothing to download, nothing to send. */
