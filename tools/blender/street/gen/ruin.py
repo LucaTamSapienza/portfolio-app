@@ -227,7 +227,7 @@ def aqueduct(S, w, base):
             road = next(k for k, q in enumerate(bays) if abs((q[0] + q[1]) / 2 - m) < .1); fate["quiet"] = set(range(max(0, road - 3), road + 2)); fate["fallen"] = {road + 3: 11.5, road + 4: 0} if road + 4 < len(bays) else {}; fate["lined"] = {road + 2: .5, 0: .5}; fate["props"] = {road + 2: (10, -1)}
         else: n = int((L - PIER) // PITCH); o = (L - n * PITCH - PIER) / 2; bays = [(o + PIER + k * PITCH, o + (k + 1) * PITCH, spring) for k in range(n)]
         for k in ("fallen", "lined", "walled", "props"): fate[k] = {q: v for q, v in fate.get(k, {}).items() if 0 <= q < len(bays)}
-        r = leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None, span=(bays[road - 1][0] + .5, bays[road + 1][1] - .5) if near else None); rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], np.random.default_rng(900 + i), i in (2, 4) or near, (bays[road - 1][0], bays[road + 1][1]) if near else None); holes(S, i, r, L, spring, top, floor, (bays[road - 1][0], bays[road + 1][1]) if near else None); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
+        r = leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None, span=(bays[road - 1][0] + .5, bays[road + 1][1] - .5) if near else None); rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], np.random.default_rng(900 + i), near, (bays[road - 1][0], bays[road + 1][1]) if near else None); holes(S, i, r, L, spring, top, floor, (bays[road - 1][0], bays[road + 1][1]) if near else None); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
         total += r["tris"]; print(f"  leg {i}: {r['tris']}{' (the road)' if near else ''}")
         if near:
             for k, (p, q, _) in enumerate(bays):
@@ -251,13 +251,14 @@ def rings(S, i, r, bays, rng, phone=True, span=None):
     """Two rows of bricks on edge around every arch that still has its face: they fan out, and that is how one knows it is an arch."""
     at, probe, W3 = r["at"], r["probe"], r["W3"]; mean = np.array(REG()["sets"]["laterizio"]["mean"])
     for k, (p, q, sp) in enumerate(bays):
-        c, r0 = (p + q) / 2, (q - p) / 2 + .02; lift = .035 if r["h"] < .3 else .15; r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
+        c, r0 = (p + q) / 2, (q - p) / 2 + .02; rough = r["h"] >= .3; lift, deep, skirt = (.15, .85, .42) if rough else (.035, .15, .12)      # far away the wall is a rough sketch of itself: the ring looks for it deeper
+        r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
         for s in (-1, 1):
             shade = r["shade"][int(s > 0)]; P, N, F, uv = [], [], [], []
             for a, b in zip(t, t[1:]):
                 m = (a + b) / 2; g = [c - np.cos(m) * (r0 + r1) / 2, sp + np.sin(m) * (r0 + r1) / 2]; o = DEPTH / 2
-                while o > DEPTH / 2 - .16 and probe(g[0], g[1], s * o) > 0: o -= .04
-                if o <= DEPTH / 2 - .15 or probe(c - np.cos(m) * (r0 + .12), sp + np.sin(m) * (r0 + .12), s * (o - .25)) > .02: continue
+                while o > DEPTH / 2 - deep - .01 and probe(g[0], g[1], s * o) > 0: o -= .04
+                if o <= DEPTH / 2 - deep or probe(c - np.cos(m) * (r0 + skirt), sp + np.sin(m) * (r0 + skirt), s * (o - .25)) > .02: continue
                 j = len(P)
                 for ang, rad in ((a, r0), (b, r0), (b, r1), (a, r1)): P.append(at(c - np.cos(ang) * rad, sp + np.sin(ang) * rad, s * (o + lift))); N.append(W3 * s); uv.append((rad, ang * r1))
                 f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [x[::-1] for x in f]
