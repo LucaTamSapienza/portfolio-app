@@ -28,7 +28,7 @@ def rest(sk):
     for s, sg in (('l', 1), ('r', -1)):
         # legs hang over the edge, one shoe a little further in
         c.foot(s, pos=[sg * (.165 if s == 'l' else .150), -.452 + (.045 if s == 'l' else -.02), .092], yaw=sg * 11, pitch=12, toe=0, knee=[sg * .26, -1, .5])
-    c.hand('l', pos=[.285, .055, WALL + .040], fingers=[.74, .60, -.10], palm=[.05, 0, -1], elbow=[.70, .80, 0]).fingers('l', .02, .1)
+    c.hand('l', pos=[.250, .020, WALL + .052], fingers=[.74, .60, .09], palm=[.09, -.05, -1], elbow=[.70, .80, 0]).fingers('l', -.03, -.5)
     c.hand('r', pos=[-.125, -.330, WALL + .185], fingers=[.42, -.80, -.42], palm=[.25, -.30, -.92], elbow=[-.62, .55, -.55]).fingers('r', .30, .35)
     return c
 
