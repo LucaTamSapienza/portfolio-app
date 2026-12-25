@@ -11,7 +11,7 @@ import { rounded, upright } from "./thin.ts";
 const { Fn, If, abs, attribute, cameraPosition, clamp, cos, distance, dot, float, floor, fract, int, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, positionLocal, positionWorld, property, select, sin, smoothstep, step, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** How much the lamps of streets nobody rides warm the houses far away, in the dead of night. */
-export const knobs = { street: TSL.uniform(0.026) as any };
+export const knobs = { street: TSL.uniform(0.026) as any, dusk: TSL.uniform(0.012) as any };
 /** Which part of the shader a wall uses. */
 export const MINERAL = 0, ROOF = 1, PROP = 2, PANE = 3, FAR = 4;
 
@@ -130,13 +130,15 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
     // when the lamps are on, somebody is awake here and there; in the dead of night the houses are only shapes
     const deep = step(1.5, nightly), on = step(0.5, nightly); out.assign(k.mul(mix(float(1), mix(float(0.5), float(0.2), deep), on)));
     // four kinds of evening: a candle-coloured shade, a plain bulb, a white kitchen, and one in ten the blue of a television. A lamp never fills its window: it hangs on one side, and a curtain or the frame cuts it
-    const sort = rnd(5).toVar(), dead = mix(mix(vec3(1, 0.3, 0.055), vec3(1, 0.46, 0.13), step(0.3, sort)), mix(vec3(1, 0.66, 0.32), vec3(0.42, 0.62, 1), step(0.9, sort)), step(0.62, sort)), bulb = mix(mix(vec3(1, 0.46, 0.15), vec3(1, 0.7, 0.4), sort), dead, deep);
+    const sort = rnd(5).toVar(), dead = mix(mix(vec3(1, 0.34, 0.07), vec3(1, 0.58, 0.24), step(0.4, sort)), vec3(0.72, 0.86, 1), step(0.78, sort)), bulb = mix(mix(vec3(1, 0.46, 0.15), vec3(1, 0.7, 0.4), sort), dead, deep);
     const q_ = vec2(g.x.sub(rnd(11).mul(0.24).add(0.38)), g.y.sub(cy).sub(0.14)), glowing = float(1).div(dot(q_, q_).mul(34).add(1)), folds = sin(g.x.mul(150)).mul(0.18).mul(smoothstep(0.014, 0.005, aa.x)).add(0.82);
     const inside = mix(glowing.mul(0.85).add(0.1).mul(mix(float(1), folds.mul(0.62), cloth)).mul(loggia.mul(box2(g, 0.6, cy.sub(0.04), 0.13, h.sub(0.04)).oneMinus()).mul(-0.88).add(1)), smoothstep(0.34, 0.0, abs(q_.x).add(abs(q_.y).mul(0.5))).mul(0.85).add(0.15), deep).mul(rail.mul(-0.85).add(1)), up = smoothstep(2.2, 2.9, w.y).mul(deep).add(on.sub(deep));
-    const lit = bulb.mul(seen.sub(blind).clamp(0, 1)).mul(awn.oneMinus()).mul(inside).mul(up).mul(step(mix(float(0.74), float(0.87), deep), rnd(7))).mul(rnd(9).pow(1.6).mul(mix(float(0.62), float(0.55), deep)).add(mix(float(0.07), float(0.1), deep)));
+    const lit = bulb.mul(seen.sub(blind).clamp(0, 1)).mul(awn.oneMinus()).mul(inside).mul(up).mul(step(mix(float(0.74), float(0.76), deep), rnd(7))).mul(rnd(9).pow(1.6).mul(mix(float(0.62), float(0.5), deep)).add(mix(float(0.07), float(0.1), deep)));
     // the lamps of the streets down there are not drawn, what they do to a front is: it is brighter near the ground, one house stands by a lamp and the next in the dark
-    const below = mod(mask.y.mul(32).sub(p.y), 32).mul(wall_), near = smoothstep(0.36, 0.66, macro(w.xz.mul(0.013)).g), street = k.mul(vec3(1, 0.56, 0.24)).mul(below.div(12).clamp(0, 1).pow(2.4).mul(near.mul(0.93).add(0.07)).mul(1.6).add(0.05).mul(wall_)).mul(knobs.street).mul(deep);
-    glow.assign(lit.add(street).mul(on));
+    const below = mod(mask.y.mul(32).sub(p.y), 32).mul(wall_), near = smoothstep(0.36, 0.66, macro(w.xz.mul(0.013)).g), street = k.mul(vec3(1, 0.56, 0.24)).mul(below.div(12).clamp(0, 1).pow(2.4).mul(near.mul(0.93).add(0.07)).mul(1.6).add(0.05).mul(wall_)).mul(knobs.street).mul(deep),
+      // and a city at night has no black side: what all its lamps throw into the haze comes back on every wall, warm and even, and the pavement under each gives a thread of it to the foot
+      dusk = k.mul(vec3(1, 0.62, 0.38)).mul(knobs.dusk).mul(below.div(7).clamp(0, 1).pow(4).mul(1.5).add(1)).mul(deep);
+    glow.assign(lit.add(street).add(dusk).mul(on));
   };
 
   const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: metal, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact, positionNode: upright, castShadowPositionNode: positionLocal };

@@ -11,7 +11,7 @@ AROUND = {
     "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, balconies=1, colors=["#b8957a", "#bda68e", "#ab8570", "#bdb1a2", "#a07a68", "#c0a68f"]),
     "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#b08078", "#9d675d", "#ad8880", "#8a574d", "#b39089", "#7f4c43"]),      # against the light walls go to rose and warm grey
     "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cdbcae", "#b98a72", "#cbb4a2", "#a5735c"]),
-    "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99474", "#d0aa8a", "#bd8468", "#cbb6a4"]),
+    "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#bf9f86", "#cdb498", "#b18f79", "#c9bbab"]),      # the lamps are orange already: a house as red as by day comes out like a brick
 }
 
 def swell(S, x, z, out):
@@ -58,6 +58,8 @@ def city(S, A, base):
             if out < 75:      # a house stands on something: a darker foot, painted when the rest was, and splashed since
                 S.bag.box("farb", "far", v3(cx, y + .5 + .55, cz), U, UP, np.cross(U, UP), (w + .10, 1.9, d + .10), tint=(*np.clip(col * [.60, .60, .62], 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             seed = rng.random(); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
+            tiled = S.plan.name == "colosseo" and odd.random() < .72
+            if tiled: hipped(S, v3(cx, y + h + .30, cz), U, W, w, d, odd)
             near_ = rng.random() < .75; bal = rng.uniform(.7, .98) * np.array([1, .98, .95])
             for sg, ax, l, dd in ((1, W, w, d), (-1, W, w, d), (1, U, d, w), (-1, U, d, w)):       # columns of balconies and the storey lines
                 V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2
@@ -69,9 +71,9 @@ def city(S, A, base):
                     if there:
                         for f_ in range(1, int((h - 1) / 3.15)): odd.random() < .86 and S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .62) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal * odd.uniform(.82, 1.1), 0, 1), seed), mask=(1, 0, float(seed < .6), 0), faces="lrfd", lm=False)      # six houses in ten have railings, the others a parapet
             for _ in range(1 if A.get("balconies", 55) < 9 else 2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 and S.plan.name != "colosseo" else None
-            if rng.random() < .85: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
+            if rng.random() < .85 and not tiled: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             # what each owner put on the roof: a flat set back, and an aerial for every family. A phone does not count them
-            if odd.random() < .45: k = odd.uniform(.5, .72); o_ = odd.uniform(-.13, .13); S.bag.box("farb", "far", v3(cx, y + h + 1.45, cz) + U * o_ * w, U, UP, np.cross(U, UP), (round(w * k / 3) * 3, 2.9, d * .62), tint=(*np.clip(col * odd.uniform(.86, 1.12), 0, 1), odd.random()), mask=(0, .09, 0, 0), faces="lrfb", lm=False, uv0=(float(uv[0]), 3.15 * 40)); S.bag.box("farb", "far", v3(cx, y + h + 2.95, cz) + U * o_ * w, U, UP, np.cross(U, UP), (round(w * k / 3) * 3 + .8, .22, d * .62 + .8), tint=(*np.clip(col * .85, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbud", lm=False)
+            if odd.random() < .45 and not tiled: k = odd.uniform(.5, .72); o_ = odd.uniform(-.13, .13); S.bag.box("farb", "far", v3(cx, y + h + 1.45, cz) + U * o_ * w, U, UP, np.cross(U, UP), (round(w * k / 3) * 3, 2.9, d * .62), tint=(*np.clip(col * odd.uniform(.86, 1.12), 0, 1), odd.random()), mask=(0, .09, 0, 0), faces="lrfb", lm=False, uv0=(float(uv[0]), 3.15 * 40)); S.bag.box("farb", "far", v3(cx, y + h + 2.95, cz) + U * o_ * w, U, UP, np.cross(U, UP), (round(w * k / 3) * 3 + .8, .22, d * .62 + .8), tint=(*np.clip(col * .85, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbud", lm=False)
             if out < 90 and S.plan.name != "colosseo":
                 for _ in range(int(odd.integers(6, 12)) // (2 if S.plan.name == 'sanlorenzo' else 1)): S.parts.place("antenna_far", K.aerial, v3(cx, y + h + .2, cz) + U * odd.uniform(-.46, .46) * w + W * odd.choice([-1, 1]) * odd.uniform(.3, .46) * d, odd.uniform(0, 6), odd.uniform(1.0, 1.7), "#ffffff", odd.random())
             if A.get("open") and out < 170:      # at its feet: garages, a wall, trees nobody planted
@@ -79,6 +81,18 @@ def city(S, A, base):
                 if rng.random() < .7: q = v3(cx, 0, cz) - W * (d / 2 + rng.uniform(11, 16)); l = rng.uniform(12, 26); S.bag.box("far", "far", q + UP * (ground_y(S, q[0], q[2], base) + 1.1), U, UP, W, (l, 2.8, 5), tint=(*np.clip(col * .9, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             n += 1
     return n
+def hipped(S, O, U, W, w, d, rng):
+    """The roof of an old house, four slopes of tiles that lean out over the street, a gutter all round and a chimney or two. A flat lid is what a shoe box has."""
+    if d > w: U, W, w, d = W, U, d, w
+    e = .55; a, b = w / 2 + e, d / 2 + e; rise = b * rng.uniform(.36, .44); r = max(.3, a - b); P = lambda u, y, q: O + U * u + UP * y + W * q; t = np.array([.33, .19, .125]) * rng.uniform(.8, 1.12)
+    for quad in ([(-a, 0, b), (a, 0, b), (r, rise, 0), (-r, rise, 0)], [(a, 0, -b), (-a, 0, -b), (-r, rise, 0), (r, rise, 0)], [(a, 0, b), (a, 0, -b), (r, rise, 0)], [(-a, 0, -b), (-a, 0, b), (-r, rise, 0)]):
+        V = [P(*q) for q in quad]; N = unit(np.cross(V[1] - V[0], V[2] - V[0])); F = [(0, 1, 2), (0, 2, 3)][:len(V) - 2]
+        if N[1] < 0: N, F = -N, [f[::-1] for f in F]
+        S.bag.add("far", "far", V, N, F, [(q[0] + O[0], q[2] + O[2]) for q in quad], (*np.clip(t, 0, 1), 0), (1, 0, 0, 0), (0, 0), -1)
+    for sg, ax, al, l, off in ((1, W, U, 2 * a, b), (-1, W, U, 2 * a, b), (1, U, W, 2 * b, a), (-1, U, W, 2 * b, a)):
+        c = O + ax * sg * off; S.bag.box("farb", "far", c - UP * .05, al, UP, np.cross(al, UP), (l, .15, .15), tint=(.13, .075, .05, 0), mask=(1, 0, 0, 0), faces="fbd", lm=False)
+        S.bag.box("farb", "far", c - ax * sg * (e / 2 + .02) - UP * .10, al, UP, np.cross(al, UP), (l - .1, .05, e), tint=(.16, .11, .08, 0), mask=(1, 0, 0, 0), faces="d", lm=False)
+    for _ in range(int(rng.integers(1, 3))): q = P(rng.uniform(-.6, .6) * r, rise * .8, rng.uniform(-.3, .3) * b); S.bag.box("farb", "far", q + UP * .5, U, UP, np.cross(U, UP), (.9, 1.5, .55), tint=(.42, .30, .22, 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
 def tree(S, q, base, k, rng):
     from .field import tree as crown
     v = int(rng.integers(2)); S.parts.place(f"fartree{v}", crown(v), (q[0], ground_y(S, *q, base) - .3 * k, q[1]), rng.uniform(0, 6), (k * rng.uniform(.8, 1.3), k * rng.uniform(.75, 1.2), k * rng.uniform(.8, 1.3)), "#ffffff", rng.random())
