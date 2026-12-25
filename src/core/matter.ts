@@ -8,7 +8,7 @@ import { glint } from "./bulbs.ts";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
 
 const {
-  atan, attribute, cameraPosition, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, Fn, If, length, lights, log2, luminance, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, time, uniform, uv, varying, vec2, vec3, vec4,
+  atan, attribute, cameraPosition, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, fwidth, diffuseColor, dot, float, Fn, If, length, lights, log2, luminance, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, time, uniform, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 type N = any;
 
@@ -105,7 +105,7 @@ function nodes() {
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)).add(far.mul(0.3)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0))); // `userData.mist`, 0 to 1: wet glass too far away to count the drops only mirrors softly
     if (old) age(base, rough, up); kept.assign(1);
-    const edge = clamp(dot(up, positionViewDirection).abs(), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch. `abs`: a side that has already turned past the outline is no longer its edge */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)).add(world!.behind.mul(number("hem", 0)).mul(edge.mul(edge))));
+    const edge = clamp(dot(up, positionViewDirection).abs(), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch. `abs`: a side that has already turned past the outline is no longer its edge */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)).add(world!.behind.div(luminance(world!.behind).mul(1.3).add(1)).mul(number("hem", 0)).mul(edge.mul(edge)).mul(smoothstep(0.16, 0.46, fwidth(up).length()).oneMinus()))); /* around a shoulder, never around a seam: where the surface turns over in two pixels the thread broke into dots, and every welt and every knob of the tyre was drawn with a pen */
     return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)).mul(colour.a)); // the fourth colour of a vertex is how much of it there is: `arrange` fills it, only who writes it by hand uses it
   });
   const three = texture(bake, b).rgb, soft = mix(world!.soft, bulbs.mul(three.mul(vec3(1, dance, 1))), knob(0, (l: Look) => (l.bake ? 1 : 0)));
