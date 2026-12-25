@@ -76,8 +76,8 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "man", wear: { hair: BLACK, top: SAND, legs: BLACK, shoe: WHITE }, kit: "camera", move: "photo", at: [-10.9, 90.2], yaw: 0.82, nosy: 0.3 },
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: DENIM, shoe: WHITE, second: CREAM }, move: ["lookup", "point"], each: 9, at: [-12.0, 91.6], yaw: 0.95, nosy: 0.6 },
       // on the rim, one looks at the ground and the other at the sky
-      { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "seat_b", at: [8.42, 101.6], y: 0.1, yaw: Math.PI / 2 - 0.12, nosy: 0.8, still: true },
-      { cast: "tourist", wear: { hair: CHESTNUT, top: CREAM, legs: DENIM, shoe: BROWN }, move: "seat_a", at: [8.42, 102.7], y: 0.1, yaw: Math.PI / 2 + 0.15, nosy: 0.6, still: true },
+      { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "perch_b", at: [8.42, 101.6], y: 0, yaw: Math.PI / 2 - 0.12, nosy: 0.8, still: true },
+      { cast: "tourist", wear: { hair: CHESTNUT, top: CREAM, legs: DENIM, shoe: WHITE }, move: "perch_a", at: [8.42, 102.7], y: 0, yaw: Math.PI / 2 + 0.15, nosy: 0.6, still: true },
       // the same three who said good night twenty minutes ago
       { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [15.7, 84.4], yaw: 1.0, nosy: 0.5 },
       { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
@@ -89,9 +89,9 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam
     crowd: [
       // on the rim, their backs to the goddess: one tells how it went, two have not been asked yet
-      { cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE, second: BLACK }, move: "seat_a", at: [-4.7, 91.08], y: 0.1, yaw: Math.PI - 0.2, still: true },
-      { cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: BLACK, shoe: WHITE }, move: "seat_b", at: [-5.7, 91.08], y: 0.1, yaw: Math.PI + 0.12, still: true },
-      { cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
+      { close: true, cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE, second: BLACK }, move: "perch_a", at: [-4.7, 91.08], y: 0, yaw: Math.PI - 0.2, still: true },
+      { close: true, cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: BLACK, shoe: WHITE }, move: "perch_b", at: [-5.7, 91.08], y: 0, yaw: Math.PI + 0.12, still: true },
+      { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
       // the bench by the barriers: two and a half pages to go, and somebody who has already finished
       { cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
       { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },
@@ -123,7 +123,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
     go: [
       { cast: "suit", wear: { hair: GREY, top: BLACK, legs: BLACK, second: WHITE, shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: 0.4, nosy: 0.4, ahead: 14 },
       { cast: "woman", wear: { skin: PALE, hair: BLACK, top: [0.13, 0.022, 0.028], shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: -0.4, nosy: 0.6, ahead: 14 },
-      { cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: WHITE, shoe: BROWN }, move: "walk", pace: 1.25, path: [[112, 40], [100, 44], [90, 52], [78, 60], [62, 71], [40, 80]], from: 85, nosy: 0.5 },
+      { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: WHITE, shoe: BROWN }, move: "walk", pace: 1.25, path: [[112, 40], [100, 44], [90, 52], [78, 60], [62, 71], [40, 80]], from: 85, nosy: 0.5 },
       { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: [0.27, 0.265, 0.25], legs: BLACK, shoe: WHITE }, move: "walk", pace: 1.2, path: [[-9, 160.6], [0, 160.9], [9, 160.5]], from: 90, nosy: 0.6 },
     ],
     stay: [

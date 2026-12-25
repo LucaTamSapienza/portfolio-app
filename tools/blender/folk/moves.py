@@ -139,19 +139,41 @@ if __name__ == "__main__":
         c = Ctl.of(fk.stand_pose(sk)); c.move(0, back, h - hip[2]); c.bend("pelvis", -14); c.spine(lean); c.bend("neck_01", -2); c.bend("head", 6 - lean * .35)
         for s, sg in (("l", 1), ("r", -1)): c.foot(s, pos=(sg * open_, feet + (.05 if s == "r" else 0), .10), yaw=sg * 8, knee=(sg * .15, -1, .7))
         return c
-    def seat_a(t):                  # on a low wall, elbows on the knees, telling
-        w = math.sin(tau * 6 * t) * bump(t, .1, .6); c = breathe(sit(.535, lean=26), t); c.bend("head", -8 + 2 * w, 16 + 5 * math.sin(tau * t)); c.spine(0, 5); c.hand("r", (-.10, -.50, .69), (.5, -.75, -.3), (.3, .3, -.8), (-1, .1, -.3)); c.hand("l", np.array((.10, -.47, .68)) + np.array((.03, -.04, .16 + .03 * w)) * bump(t, .1, .6), (-.4, -.85, .1), (-.3, .5, -.6), (1, .1, -.3)); return c
-    loop("seat_a", 8, 10, seat_a)
-    def seat_b(t):                  # leaning back on both hands, looking up
-        c = breathe(sit(.535, feet=-.50, lean=-9), t); c.bend("head", -9 + 3 * math.sin(tau * t), -15 + 10 * math.sin(tau * t + 1)); c.hand("r", (-.27, .16, .46), (-.4, .75, -.1), (0, 0, -1), (-.3, 1, 0)); c.hand("l", (.25, .15, .46), (.4, .75, -.1), (0, 0, -1), (.3, 1, 0)); return c.fingers("l", .05).fingers("r", .05)
-    loop("seat_b", 9, 8, seat_b)
+    def joints(c): g, pos = c.pose().solve(); return {k: np.array(v) for k, v in pos.items()}
+    J0 = {k: np.array(v) for k, v in sk.head.items()}; UP, FORE = np.linalg.norm(J0["upperarm_l"] - J0["lowerarm_l"]), np.linalg.norm(J0["lowerarm_l"] - J0["hand_l"])
+    def slump(h, feet, open_, elbows, lo, hi, tilt=-16):
+        """Somebody whose weight goes through his elbows: the back bends, most of it between the shoulder blades, until they rest on something."""
+        def at_(k): c = sit(h, feet, open_, 0); c.bend("pelvis", tilt + 14); c.bend("spine_01", .24 * k); c.bend("spine_02", .36 * k); c.bend("spine_03", .40 * k); return c
+        def off(k): j = joints(at_(k)); return np.linalg.norm(elbows(j, "l", 1) - j["upperarm_l"]) - UP
+        ks = np.linspace(lo, hi, 25); k = min(ks, key=lambda k: abs(off(k))); print("SLUMP", round(float(k)), "deg, misses by", round(float(off(k)) * 1000), "mm"); return at_(k), k
+    def rest(c, s, elbow, along, palm=(0, 0, -1), curl=.25):
+        """Elbow there, forearm that way."""
+        j = joints(c); a = np.array(along, float); a /= np.linalg.norm(a); u = j["upperarm_" + s]; d = elbow - u; e = u + d / np.linalg.norm(d) * UP; h = e + a * FORE; w = h - u; w /= np.linalg.norm(w); c.hand(s, h, tuple(a + [0, 0, -.25]), palm, tuple((e - u) - w * ((e - u) @ w))); return c.fingers(s, curl)
+    knee = lambda j, s, sg: j["thigh_" + s] * .30 + j["calf_" + s] * .70 + [0, 0, .082]
+    def telling(name, h, feet):     # forearms on the thighs, hands between the knees; one of them has something to say and goes up with it
+        base, k = slump(h, feet, .16, knee, 20, 95)
+        def f(t):
+            g = bump(t, .1, .6); w = math.sin(tau * 6 * t) * g; c = breathe(base.copy(), t); c.bend("neck_01", -.16 * k); c.bend("head", -.34 * k + 2 * w, 13 + 9 * math.sin(tau * t)); j = joints(c)
+            rest(c, "r", knee(j, "r", -1), (.42, -.86, -.30), (.75, .25, -.6), .3); d = np.array((-.42, -.86, -.27)) * (1 - g) + np.array((-.12 + .10 * w, -.80, .62 + .12 * w)) * g; return rest(c, "l", knee(j, "l", 1), d, tuple(np.array((-.75, .25, -.6)) * (1 - g) + np.array((-.7, .1, .7)) * g), .3 - .12 * g)
+        loop(name, 8, 10, f)
+    def idle(name, h, feet):        # both hands flat on the edge, shoulders up by the ears: looking at whoever goes by
+        def f(t):
+            c = breathe(sit(h, feet=feet, open_=.10, lean=0), t); c.bend("pelvis", -5); c.bend("spine_01", 7); c.bend("spine_02", 9); c.bend("spine_03", 5); c.bend("neck_01", -4); c.bend("head", -7 + 3 * math.sin(tau * t), -15 + 14 * math.sin(tau * t + 1))
+            for s, sg in (("l", 1), ("r", -1)): c.bend("clavicle_" + s, roll=-7 * sg); c.hand(s, (sg * .255, .055, h - .052), (sg * .55, -.8, -.12), (0, 0, -1), (sg * .35, 1, 0)); c.fingers(s, -.12)
+            return c
+        loop(name, 9, 8, f)
+    telling("seat_a", .535, -.44); idle("seat_b", .535, -.50)      # on a bench
+    telling("perch_a", .63, -.42); idle("perch_b", .63, -.46)      # on a rim a hand higher: the feet still reach the ground
     # on a flight of steps, feet two steps below: the origin is on the step where the feet are, the seat .32 above it
-    def step_a(t):                  # forearms on the thighs, telling the one beside
-        w = math.sin(tau * 6 * t) * bump(t, .1, .6); c = breathe(sit(.405, feet=-.62, open_=.13, lean=24), t); c.bend("head", -7 + 2 * w, 18 + 6 * math.sin(tau * t)); c.spine(0, 5); c.hand("r", (-.11, -.52, .56), (.5, -.75, -.3), (.3, .3, -.8), (-1, .1, -.3)); c.hand("l", np.array((.11, -.50, .56)) + np.array((.03, -.04, .17 + .03 * w)) * bump(t, .1, .6), (-.4, -.85, .1), (-.3, .5, -.6), (1, .1, -.3)); return c
-    loop("step_a", 8, 10, step_a)
-    def step_b(t):                  # leaning back on the step above
-        c = breathe(sit(.405, feet=-.70, open_=.10, lean=-10), t); c.bend("head", -3 + 3 * math.sin(tau * t), -18 + 10 * math.sin(tau * t + 1)); c.hand("r", (-.27, .24, .53), (-.4, .75, -.1), (0, 0, -1), (-.3, 1, 0)); c.hand("l", (.25, .23, .53), (.4, .75, -.1), (0, 0, -1), (.3, 1, 0)); return c.fingers("l", .05).fingers("r", .05)
-    loop("step_b", 9, 8, step_b)
+    telling("step_a", .405, -.62)
+    def lounge():                   # elbows on the step above
+        el = lambda j, s, sg: np.array((sg * .27, .27, .525)); base, k = slump(.405, -.72, .11, el, -40, 20, -24)
+        def f(t):
+            c = breathe(base.copy(), t); c.bend("neck_01", 6); c.bend("head", 2 + 3 * math.sin(tau * t), -18 + 12 * math.sin(tau * t + 1))
+            for s, sg in (("l", 1), ("r", -1)): rest(c, s, el(None, s, sg), (-sg * .42, -.9, -.06), (-sg * .2, 0, -1), .2)
+            return c
+        loop("step_b", 9, 8, f)
+    lounge()
     def drive(t, wheel=(0, -.47, .905), pelvis=.665, r=.180, ape=False):
         """The root is under the seat; the wheel is where the car keeps it."""
         c = Ctl.of(fk.stand_pose(sk)); c.move(0, .02 if not ape else 0., pelvis - hip[2]); c.bend("pelvis", -24 if not ape else -8); c.spine(12 if not ape else 14); c.bend("neck_01", 7 if not ape else -2); c.bend("head", 3 + 1.2 * math.sin(tau * t), 5 * math.sin(tau * t + 1) + 9 * bump(t, .55, .72)); a = 3.5 * math.sin(tau * t) + 2 * math.sin(tau * 3 * t)

@@ -17,6 +17,8 @@ import { WHO, type Go, type Stay } from "./who.ts";
 
 type RGB = readonly [number, number, number];
 
+/** Moves done on a seat. */
+const SITS = /^(step|seat|perch)/;
 /** Metres beyond which nobody is drawn, and within which one sees a nose: on a computer, on a phone. */
 /** By day somebody further than this is a crumb in the haze; at night they stand against the lamps. */
 const SEEN = [120, 34], BY_DAY = 80, NOSE = [16, 4.5], CROWD = [99, 7];
@@ -134,12 +136,12 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
         const p = a.p, d = Math.hypot(p.x - cam.x, p.z - cam.z), near = Math.hypot(p.x - bx, p.z - bz), inside = a.eye.see(g.rig.camera, cut, p.x, p.y, p.z); if (a.walk) a.walk.hold = inside && !a.eye.away && d < 8 && Math.cos(Math.atan2(cam.x - p.x, cam.z - p.z) - p.yaw) > 0.5; if (a.late && (!inside || cut)) a.late = false; p.mesh.visible = d < seen && !a.eye.away && !a.late; if (!p.mesh.visible) continue; p.detail(d, NOSE[small]);
         if (near < 17 && near > 0.8) p.glance(bx, bz, a.nosy * smooth(17, 12, near)); else p.want = 0; p.put(); if (grey && p.look.kit && d < 70) screens!.show(p.screen());
         if ((a.lit += dt) > 0.3 && soft() && Math.hypot(p.x - a.lx, p.z - a.lz) > 0.5) { a.lit = 0; a.lx = p.x; a.lz = p.z; p.soft = lit(p.x, p.y, p.z); }
-        const dog = p.look.cast === "dog", shod = !small && !dog && !a.sit && d < 45; traces.mark(p.x, p.y, p.z, p.yaw, dog ? 0.17 : 0.32, dog ? 0.4 : a.sit ? 0.5 : 0.28, dog ? 0.34 : p.size, a.own, !shod, cam); if (shod) traces.shoes(p);
+        const dog = p.look.cast === "dog", sit = SITS.test(p.move), shod = !small && !dog && d < 45; traces.mark(p.x, p.y, p.z, p.yaw, dog ? 0.17 : 0.32, dog ? 0.4 : 0.28, dog ? 0.34 : p.size, a.own, !shod && !sit, sit ? undefined : cam, p); if (shod) traces.shoes(p); if (sit) traces.seat(p);
       }
       for (const c of gangs) {
         c.moves.forEach((m, i) => { if (m.list.length > 1 && (m.t -= dt) < 0) { m.t = m.each; m.k = (m.k + 1) % m.list.length; c.g.who[i].does(m.list[m.k], 0.8); } });
         const jump = c.eyes.map((e, i) => { const p = c.g.who[i], was = e.away; e.see(g.rig.camera, cut, p.x, p.y, p.z); if (e.away !== was) c.g.sew(i, e.away); return e.away !== was; }); if (jump.includes(true)) for (const k of ["position", "normal"]) { const a = c.g.mesh.geometry.attributes[k] as BufferAttribute; a.clearUpdateRanges(); a.needsUpdate = true; } else c.g.step(dt, (i) => c.eyes[i].away);
-        c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = /^(step|seat)/.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam); traces!.shoes(p); });
+        c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = SITS.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam, p); traces!.shoes(p); if (sit) traces!.seat(p); });
       }
       screens!.end(); traces.end(); for (const d of dogs) { const both = d.him.mesh.visible && d.man.him.mesh.visible; d.him.mesh.visible = d.man.him.mesh.visible = d.leash.mesh.visible = both; if (d.leash.mesh.visible) d.tie(); }
     }, dispose() { off = true; },
