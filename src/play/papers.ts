@@ -133,7 +133,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   };
 
   return {
-    spots: [], dispose() { gone = true; g.rig.bias.up = 0; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
+    spots: [], dispose() { gone = true; g.hud.listen(false); g.rig.bias.up = 0; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
       t += dt; const b = g.rider.bike, s = b.z < 50 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(62, 166, s), here = smooth(146, 206, s), K = g.air.cloud;
@@ -154,7 +154,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       bolt += dt; const blaze = Math.exp(-bolt * 22) + (bolt > 0.12 ? 0.85 * Math.exp(-(bolt - 0.12) * 8) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0); g.air.flash = K * blaze; fire.set(blaze); spouts.update(g.rain); cat?.update(dt, struck ? 1 : 0);
       // what the drops are seen against: the grey air, the nearest lamp, the headlight, a bolt
       const R = g.rainfall, L_ = g.air.beam, lamp = R.lamp.value as Vector4; dusk.nearest(b.x + Math.sin(b.yaw) * 4, b.z + Math.cos(b.yaw) * 4, lamp); (R.roof.value as Vector4).set(1, 0, 0, rain.to); R.floor.value = place.ground.height(b.x, b.z); R.air.value.setRGB(0.5 + 2.4 * blaze, 0.56 + 2.8 * blaze, 0.64 + 3.4 * blaze); (R.head.value as Vector3).copy(L_.position); const to = R.ahead.value as Vector4; n.copy(L_.target.position).sub(L_.position).normalize(); to.set(n.x, n.y, n.z, L_.intensity > 0 ? 1.6 : 0);
-      if (!said && here > 0.6) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); }
+      if (!said && here > 0.6) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); g.hud.listen(true); void g.clock.wait(9).then(() => g.hud.listen(false)); }
       const near = ready && Math.abs(b.x - 75) < 110 && b.z > 120; mesh.visible = paper.under.visible = near; if (!near) return;
       const gust = 1.5 + noise1(t * 0.45) * 2.6 + smooth(0.72, 0.95, noise1(t * 0.8 + 7)) * 2.2, steps = Math.max(1, Math.ceil(dt * 90)), h = dt / steps, eye = g.rig.camera.position; let thrown = 0;
       if (last < 0 && b.x > rain.to - 26 && b.speed > 2) last = 0; if (last >= 0) last += dt;

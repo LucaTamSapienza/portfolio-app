@@ -1,6 +1,6 @@
 // The renderer and what happens to a frame after it is drawn. Few passes, because each one is a shader somebody has to
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
-import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
+import { BlendMode, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MaterialBlending, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { crew } from "./crew.ts";
 import { film } from "./film.ts";
@@ -84,7 +84,7 @@ export class Stage {
 
   private build() {
     const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 })); addUp(t.temporal);
-    if (t.temporal) p.setMRT(mrt({ output, velocity: motion }));
+    if (t.temporal) p.setMRT(mrt({ output, velocity: motion }).setBlendMode("velocity", new BlendMode(MaterialBlending)));
     if (t.temporal) { this.overPass = pass(this.over, camera, { samples: 0, depthBuffer: false }); this.overPass.setResolutionScale(OVER); const o = this.overPass, draw = o.updateBefore; o.updateBefore = (f: N) => { const on = this.over.children.some((c) => c.visible); if (on || this.fell) draw.call(o, f); this.fell = on; }; this.wall = perspectiveDepthToViewZ(texture(p.renderTarget.depthTexture).sample(screenUV).r, p._cameraNear, p._cameraFar); }
     const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.watch(raw, t.temporal ? (at: N) => perspectiveDepthToViewZ(p.getTextureNode("depth").sample(at).r, p._cameraNear, p._cameraFar).negate() : null);
     if (t.bloom) {

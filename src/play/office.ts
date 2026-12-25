@@ -1,5 +1,6 @@
 // Martes AI, at sunset. One window is lit in a dark building. Upstairs there is a hoop, and Lulù keeps the score.
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
+import * as TSL from "three/tsl";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, solid, type Look } from "../core/matter.ts";
@@ -11,6 +12,7 @@ import { Glimpse } from "./glimpse.ts";
 import { BALL, fly, launch, RIGHT, slack, type Touch } from "./shot.ts";
 import { bathe, indoors, upright, view } from "./kit.ts";
 
+const { Fn, attribute, positionLocal, positionPrevious } = TSL as any;
 /** Floors are 3.2 m apart; the lit one is the second above the porch. */
 const LIT = 2, SILL = 0.92;
 /** Seconds of the throw: hands at their lowest, and hands empty. */
@@ -33,22 +35,24 @@ class Net {
 /** The way the ball would take, in chalk: close dots at the ball, further apart and smaller towards the basket. White with a dark edge, because behind them the
  *  wall is striped with sun. All in one mesh that faces the eye. */
 class Arc {
-  readonly mesh: Mesh; private readonly at: BufferAttribute; private readonly eye = new Vector3(); private readonly side = new Vector3(); private readonly up = new Vector3();
+  readonly mesh: Mesh; private readonly at: BufferAttribute; private readonly was: BufferAttribute; private readonly eye = new Vector3(); private readonly side = new Vector3(); private readonly up = new Vector3();
   private static readonly DOTS = 17; private static readonly SIDES = 12;
   constructor(material: Mesh["material"]) {
     const { DOTS, SIDES } = Arc, each = 1 + SIDES * 3, c = new Float32Array(DOTS * each * 3), ix: number[] = [];
     for (let i = 0; i < DOTS; i++) { const o = i * each; for (let k = 0; k < each; k++) c.fill(k <= SIDES ? 1 : 0.03, (o + k) * 3, (o + k) * 3 + 3); for (let k = 0; k < SIDES; k++) { const n = (k + 1) % SIDES, a = o + 1 + SIDES + k, b = o + 1 + SIDES + n; ix.push(o, o + 1 + k, o + 1 + n, a, a + SIDES, b + SIDES, a, b + SIDES, b); } }
-    const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(DOTS * each * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(DOTS * each * 3).fill(1), 3)); /* without a normal the chalk is black */ g.setAttribute("color", new BufferAttribute(c, 3)); g.setIndex(ix); arrange(g); this.at = g.getAttribute("position") as BufferAttribute; this.mesh = new Mesh(g, material); this.mesh.name = "arc"; this.mesh.frustumCulled = this.mesh.castShadow = this.mesh.visible = false; this.mesh.receiveShadow = true;
+    const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(DOTS * each * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(DOTS * each * 3).fill(1), 3)); /* without a normal the chalk is black */ g.setAttribute("color", new BufferAttribute(c, 3)); g.setIndex(ix); arrange(g); this.at = g.getAttribute("position") as BufferAttribute; this.was = new BufferAttribute(new Float32Array(this.at.array.length), 3); g.setAttribute("was", this.was); this.mesh = new Mesh(g, material);
+    // where every dot was a frame ago, or they drag a tail of crumbs behind them
+    (material as any).positionNode = Fn((_: any, b: any) => { if (b.needsPreviousData()) positionPrevious.assign(attribute("was", "vec3")); return positionLocal; })(); this.mesh.name = "arc"; this.mesh.frustumCulled = this.mesh.castShadow = this.mesh.visible = false; this.mesh.receiveShadow = true;
   }
   /** `show`: how big they are, 0 to 1. `eye`: where they are looked at from, in the room. */
   draw(from: Vector3, v: Vector3, eye: Vector3, show: number) {
-    this.mesh.visible = show > 0.02; if (!this.mesh.visible) return; const { DOTS, SIDES } = Arc, a = this.at.array as Float32Array, each = 1 + SIDES * 3, d = v.y * v.y - 19.62 * (2.12 - from.y), last = Math.min(d > 0 ? (v.y + Math.sqrt(d)) / 9.81 : (v.y / 9.81) * 1.6, (6.28 - from.z) / v.z);
+    const old = this.mesh.visible; this.mesh.visible = show > 0.02; if (!this.mesh.visible) return; (this.was.array as Float32Array).set(this.at.array as Float32Array); const { DOTS, SIDES } = Arc, a = this.at.array as Float32Array, each = 1 + SIDES * 3, d = v.y * v.y - 19.62 * (2.12 - from.y), last = Math.min(d > 0 ? (v.y + Math.sqrt(d)) / 9.81 : (v.y / 9.81) * 1.6, (6.28 - from.z) / v.z);
     for (let i = 0; i < DOTS; i++) {
       const k = i / (DOTS - 1), t = 0.028 + (last - 0.028) * (0.72 * k + 0.28 * k * k), x = from.x + v.x * t, y = from.y + v.y * t - 4.905 * t * t, z = from.z + v.z * t, r = (0.0135 - 0.0035 * k) * show; this.eye.set(eye.x - x, eye.y - y, eye.z - z).normalize(); this.side.set(this.eye.z, 0, -this.eye.x).normalize(); this.up.crossVectors(this.eye, this.side);
       const put = (q: number, w: number, g: number) => { const c = Math.cos(w) * g, s = Math.sin(w) * g, o = (i * each + q) * 3; a[o] = x + this.side.x * c + this.up.x * s; a[o + 1] = y + this.up.y * s; a[o + 2] = z + this.side.z * c + this.up.z * s; };
       put(0, 0, 0); for (let q = 0; q < SIDES; q++) { const w = (q / SIDES) * 2 * Math.PI; put(1 + q, w, r); put(1 + SIDES + q, w, r); put(1 + SIDES * 2 + q, w, r * (1.34 + 0.3 * k)); }
     }
-    this.at.needsUpdate = true;
+    if (!old) (this.was.array as Float32Array).set(a); this.at.needsUpdate = this.was.needsUpdate = true;
   }
 }
 

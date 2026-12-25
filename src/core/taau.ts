@@ -1,8 +1,8 @@
 // @ts-nocheck
 // Temporal upscaling. This is TAAUNode of three.js r188 (examples/jsm/tsl/display/TAAUNode.js), MIT License, Copyright 2010-2026
-// three.js authors, with six changes: see "Ours" below. Look at the original for what each number means.
-import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
-import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, positionPrevious, projectionDepth, viewZToPerspectiveDepth } from 'three/tsl';
+// three.js authors, with some changes: see "Ours" below. Look at the original for what each number means.
+import { AdditiveBlending, HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
+import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, output, positionPrevious, projectionDepth, step, viewZToPerspectiveDepth } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
@@ -287,7 +287,9 @@ class TAAUNode extends Node {
 
 			const isValidUV = historyUV.greaterThanEqual( 0 ).all().and( historyUV.lessThanEqual( 1 ).all() );
 			const isEdge = farthestDepth.sub( closestDepth ).greaterThan( this.edgeDepthDiff );
-			const isDisocclusion = surfaceDepth.sub( previousDepth ).greaterThan( this.depthThreshold );
+			// Ours: when nobody moves the camera a finger of depth is enough to know that something was in front. A ball that fell along a wall left itself on it.
+			const still = uvNode.sub( historyUV ).mul( inputSizeF ).length().smoothstep( 0.05, 0.5 ).oneMinus(), finger = motion.z.negate().div( 12 ).clamp( 0.4, 1 );
+			const isDisocclusion = surfaceDepth.sub( previousDepth ).greaterThan( mix( 1, finger, still ).mul( this.depthThreshold ) );
 			const hasValidHistory = isValidUV.and( isEdge.or( isDisocclusion.not() ) );
 
 			// 9-tap Lanczos2 reconstruction and moment accumulation.
@@ -519,7 +521,15 @@ velocity.update = function ( frame ) {
 
 };
 
+/** What one can look through leaves nothing of its own: a puff from the exhaust, still in the air, told the number plate behind it to run away with the road. */
+const counts = Fn( ( _, builder ) => {
+
+	const m = builder.material;
+	return ! m?.transparent ? float( 1 ) : m.blending === AdditiveBlending ? float( 0 ) : step( 0.5, output.a );
+
+} );
+
 /** What a surface leaves for the next frame: how it moved on the screen, and how far from the eye it was before. */
-export const motion = vec4( velocity, velocity.previousCameraViewMatrix.mul( velocity.previousModelWorldMatrix ).mul( positionPrevious ).z, 1 );
+export const motion = vec4( velocity, velocity.previousCameraViewMatrix.mul( velocity.previousModelWorldMatrix ).mul( positionPrevious ).z, counts() );
 
 export const taau = ( beautyNode, depthNode, velocityNode, camera ) => new TAAUNode( convertToTexture( beautyNode ), depthNode, velocityNode, camera );
