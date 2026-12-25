@@ -1,0 +1,42 @@
+/* The day in words: one long sky, from dawn at the top to night at the bottom. It opens with #text, so it needs no script. */
+#text { position: fixed; inset: 0; z-index: 10; display: none; overflow-y: auto; overscroll-behavior: contain; outline: 0; background: #0a0c1a; color: #23130c; font: 400 clamp(20px, 1.9vw, 25px)/1.38 var(--serif); hanging-punctuation: first; }
+#text:target, .no-3d #text { display: block; }
+body:has(#text:target) :is(#who, #ways, #say, #hint, #keys, #wait, #ask, #still), .no-3d :is(#who, #ways, #say, #hint, #keys, #wait, #ask, #still) { display: none; }
+#text > :is(header, section, footer) { padding: 0 max(24px, calc(50vw - 500px)); }
+#text p { margin: 0 0 .85em; max-width: 27em; text-wrap: pretty; }
+#text a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); }
+#text a:hover { text-decoration-color: currentColor; }
+#text ul { list-style: none; margin: 0; padding: 0; }
+
+#text header { padding-top: max(64px, 12vh); padding-bottom: 9vh; background: linear-gradient(#f1b78f, #edc7a9 60%, #e4cdbd); }
+#text h1 { margin: 0; font: 700 clamp(46px, 7vw, 92px)/.98 var(--sans); letter-spacing: -.035em; }
+#text header p { margin: .35em 0 1.1em; }
+#text .short { display: flex; flex-wrap: wrap; gap: 4px 20px; font: 500 17px/1.5 var(--sans); }
+#text header .opening { margin: 7vh 0 0; font-size: 1.16em; }
+#text .sorry { display: none; }
+.no-3d #text .sorry { display: block; margin: 7vh 0 -5vh; }
+.no-3d #text .ride { display: none; }
+
+#text section { display: grid; grid-template-columns: 215px 1fr; gap: 0 36px; padding-top: 6vh; padding-bottom: 9vh; }
+#text h2 { margin: .3em 0 0; font: 700 21px/1.2 var(--sans); letter-spacing: -.01em; }
+#text h2 small { display: block; margin-top: .2em; font-size: 16px; font-weight: 400; line-height: 1.3; letter-spacing: 0; }
+.dawn { background: linear-gradient(#e4cdbd, #c4cdd3 55%, #a7c1d4); }
+.afternoon { background: linear-gradient(#a7c1d4, #97adba 50%, #8d9aa2); } /* the storm gathers */
+.sunset { background: radial-gradient(circle at 84% 58%, #fff0cd 0 38px, rgb(255 222 160 / .62) 39px, rgb(255 186 110 / .28) 110px, transparent 260px), linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); }
+#text .sunset { padding-top: 13vh; padding-bottom: 15vh; }
+.dusk { color: var(--ink); background: linear-gradient(#96485a, #4b335f 34%, #1f2149 82%, #171a3b); }
+#text .dusk { padding-top: 15vh; }
+.night, #text footer { color: var(--ink); background: radial-gradient(1px 1px at 21% 18%, #fff, transparent 2px), radial-gradient(1px 1px at 68% 9%, rgb(255 255 255 / .8), transparent 2px), radial-gradient(1.4px 1.4px at 88% 41%, #fff, transparent 2.4px), radial-gradient(1px 1px at 45% 57%, rgb(255 255 255 / .55), transparent 2px), radial-gradient(1px 1px at 9% 76%, rgb(255 255 255 / .7), transparent 2px), radial-gradient(1px 1px at 76% 83%, rgb(255 255 255 / .6), transparent 2px), var(--sky); background-size: 610px 470px, 530px 610px, 890px 710px, 470px 530px, 710px 590px, 830px 650px, auto; /* uneven tiles, so the stars never line up */ }
+.night { --sky: linear-gradient(#171a3b, #0c0e22 60%, #0a0c1a); }
+#text footer { --sky: linear-gradient(#0a0c1a, #0a0c1a); padding-top: 7vh; padding-bottom: 12vh; }
+
+/* each lit arch, and what is written under it */
+#text dl { margin: 1.6em 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1.5em 36px; }
+#text dt { font: 600 19px/1.25 var(--sans); color: #ffd9a0; }
+#text dd { margin: .3em 0 0; font-size: .84em; line-height: 1.36; text-wrap: pretty; }
+#text footer p:first-child { font-size: clamp(30px, 4vw, 48px); line-height: 1.1; margin-bottom: .7em; }
+#text .long { font: 500 19px/1.8 var(--sans); }
+#text .small { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 9vh 0 0; font: 400 15px/1.6 var(--sans); }
+#text .back { position: fixed; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); padding: 9px 16px; border-radius: 999px; background: #17110d; color: var(--ink); font: 500 15px/1.2 var(--sans); text-decoration: none; }
+#text .back:hover { background: #33251c; }
+@media (max-width: 760px) { #text section { display: block; } #text h2 { margin-bottom: 1em; } #text h2 small { display: inline; margin-left: .35em; } .sunset { background: linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); } }

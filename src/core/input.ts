@@ -10,6 +10,8 @@ export class Input {
   awake = false;
   pointer = { x: 0, y: 0, nx: 0, ny: 0, down: false, moved: 0 };
   enabled = true;
+  /** Somebody is reading: keys scroll the page and nothing else. */
+  deaf = false;
   private keys = new Set<string>();
   private listeners = new Map<string, Set<(e?: any) => void>>();
   private drag: { id: number; x: number; y: number; t: number; far: number } | null = null;
@@ -18,7 +20,8 @@ export class Input {
   constructor(el: HTMLElement) {
     addEventListener("keydown", (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if ((e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]")) return;
+      const at = e.target as HTMLElement | null; if (this.deaf || at?.closest?.("input,textarea,select,[contenteditable]")) return;
+      if (/^(Enter|Space)$/.test(e.code) && at?.closest?.("a,button")) return; // the page's own buttons answer for themselves
       if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code); this.wake(); this.emit("key", e.code);
@@ -30,6 +33,8 @@ export class Input {
       if (e.code === "Escape") this.emit("back");
     });
     addEventListener("keyup", (e) => this.keys.delete(e.code));
+    // a button pressed with the mouse gives the keyboard back to the scooter, or the next brake would press it again
+    addEventListener("click", (e) => { if (e.detail > 0 && !this.deaf) (e.target as HTMLElement | null)?.closest?.<HTMLElement>("a,button")?.blur(); });
     addEventListener("blur", () => { this.keys.clear(); this.drag = null; this.pointer.down = false; });
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "touch") this.touch = true;

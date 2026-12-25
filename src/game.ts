@@ -70,10 +70,13 @@ export class Game {
       const h = this.air.hour; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); return { x: m.x, z: m.z, light: this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6) }; });
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); bar(0.5); pack.onArrival = null;
-    addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
+    addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => this.rest(this.resting));
     this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); } }; requestAnimationFrame(seen);
     if (!this.input.touch) this.hud.keys(true);
   }
+  private resting = false;
+  /** Nobody is looking at the ride: another tab, or the page of words over it. */
+  rest(on: boolean) { this.resting = on; this.paused = on || document.hidden; this.last = 0; this.input.deaf = on; this.sound.hush(this.paused); }
   /** Shaders are compiled before anybody sees the first frame. */
   async warm() {
     const s = this.stage, all = () => { this.reflect(true); s.render(); }, one = () => { this.reflect(); s.render(); };

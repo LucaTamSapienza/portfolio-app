@@ -20,6 +20,10 @@ p.line("pine", "viale", "L", 30, 270, 19, 1.5, { r: 0.4, jitter: 3, skip: [4, 5,
 p.line("lamp", "viale", "R", 22, 280, 32, 0.6, { r: 0.12 });
 p.line("car", "viale", "R", 44, 90, 6.4, -1.05, { box: [0.85, 1.9], kinds: ["car_hatch_grey", "car_panda_white", "car_hatch_blue", "scooters"], skip: [2] });
 p.line("car", "viale", "R", 166, 262, 6.6, -1.05, { box: [0.85, 1.9], kinds: ["car_panda_red", "car_hatch_white", "scooters", "car_hatch_grey"], skip: [1, 4, 5, 9] });
+// the lawn at the corner: three pines, a hedge of oleander, water
+p.prop("pine", -14.5, 73, 0.4, { r: 0.4 }).prop("pine", -20.5, 79, 2.1, { r: 0.4 }).prop("pine", -13.2, 84.5, 4.0, { r: 0.4 });
+for (const [i, z] of [67.6, 70.2, 74.6, 77.4, 80.1].entries()) p.prop("oleander", -10.9 - (i % 2) * 0.5, z, i * 1.3, { r: 0.5 });
+p.prop("nasone", -9.35, 72.4, -1.6, { r: 0.25 }).prop("chair", -12.6, 71.2, 2.3).prop("chair", -13.5, 70.4, 1.1).prop("bin", -9.4, 64.9, 0, { r: 0.25 });
 p.marker("office", -14.4, 108, -Math.PI / 2, { door: [-17.9, 108.2] });
 p.portal("entry", "viale", 34, -1, { to: "sanlorenzo", at: "exit" });
 p.portal("exit", "viale", 290, 1, { to: "minerva", at: "entry", turn: -1 });

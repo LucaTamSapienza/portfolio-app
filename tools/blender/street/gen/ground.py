@@ -2,7 +2,7 @@
 import numpy as np, mapbox_earcut as earcut
 from shapely.geometry import Polygon, box as sbox, Point
 from shapely.ops import unary_union
-from shapely import prepare, contains_xy
+from shapely import prepare, contains_xy, distance, points
 from .mesh import UP, unit, v3
 
 ROW = 24.0            # metres of road in one strip of the road painting
@@ -18,7 +18,11 @@ def up_facing(V, F):
 
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.rows = []; s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only; s.rows = []; s.mouths = s.corners(); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+    def corners(s):
+        """Where a street cuts the pavement of another."""
+        R = list(s.p.roads.values()); cuts = [r.ribbon(*((r.width / 2, r.width / 2 + w) if sg > 0 else (-r.width / 2 - w, -r.width / 2)), 0, r.length).intersection(q.ribbon(-q.width / 2, q.width / 2, 0, q.length)) for r in R for q in R if q is not r for sg, w in ((1, r.walkL), (-1, r.walkR)) if w]
+        g = unary_union([c for c in cuts if not c.is_empty and c.area > .5] or [Point(1e6, 1e6)]); prepare(g); return None if g.geom_type == "Point" else g
     def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None):
         """Fills `poly`, given in flat local coordinates, with cells; `to_xz` puts them in the world."""
         V, F, n = [], [], 0; x0, y0, x1, y1 = poly.bounds; prepare(poly)
@@ -39,9 +43,10 @@ class Ground:
         """What is inside the picture and outside the tunnels: there the ground is theirs."""
         g = g.difference(s.p.holes); return g if s.only is None else g.intersection(s.only)
     def fall(s, X):
-        """1 on open ground, 0 at the mouth of a tunnel: pavements come down to the road before going in."""
+        """1 on open ground, 0 at the mouth of a tunnel: pavements come down to the road before going in. Where a side street cuts them they slope, for prams."""
         X = np.atleast_2d(X); k = np.ones(len(X))
         for b in s.p.bores: d = b.depth(X); near = np.linalg.norm(X - b.p0, axis=1) < 9; k = np.where(near, np.minimum(k, np.clip((d - .75) / 1.5, 0, 1)), k)
+        if s.mouths is not None: k = np.minimum(k, np.clip((distance(s.mouths, points(X)) - .02) / 1.15, .12, 1))
         return np.where(contains_xy(s.p.holes, X[:, 0], X[:, 1]), 0, k)
 
     def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; return f"b{int(c[0] // 48)}_{int(c[1] // 48)}"
@@ -93,11 +98,11 @@ class Ground:
                     low = float(s.fall(c)[0])
                     if low > .02 and contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
                         a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2))[0]
-                        A, B = (np.array([q[0], s.p.y(q[0], q[1]), q[1]]) for q in (a, b)); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
+                        A, B = (np.array([q[0], s.p.y(q[0], q[1]) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
                         # front of the stone looks at the road
                         # earth and mortar show in the joints, never the void
-                        s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 + UP * (KERB * low - .143) - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
-                        g = rng.uniform(0.5, .82); s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * (KERB * low + (0.006 + rng.uniform(-.006, .008)) * min(1, low * 4) + .002 - 0.13) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fu" if stood(d - .5) and stood(d + l + .5) else "fulr", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+                        s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 - UP * .143 - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
+                        g = rng.uniform(0.5, .82); s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * ((0.006 + rng.uniform(-.006, .008)) * min(1, low * 4) + .002 - 0.13) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fu" if stood(d - .5) and stood(d + l + .5) else "fulr", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
                     d += l
     def underlay(s, cell=6.0):
         """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""

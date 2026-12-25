@@ -18,6 +18,30 @@ export const WORK: Work[] = [
   { id: "prisma", name: "PRISMA", line: "Every exam question, tested from three sides before the exam. Built in one day.", url: "https://github.com/LucaTamSapienza/ai-on-campus" },
 ];
 
+/** The same day for whoever reads instead of riding: what each place says, in whole sentences. `[words](link)` is a link. */
+export interface Stop { hour: string; place: string; lines: string[] }
+export const OPENING = "This site is a ride across Rome, on a scooter, with my cat in the backpack. Here is the same day in words.";
+export const DAY: Stop[] = [
+  { hour: "Dawn", place: "The edge of the city", lines: [
+    "At 12 I built a gaming PC, on my own. It worked. Ten years later, same habit.",
+    "In middle school I played the piano. Lulù, my cat, is better.",
+    "My first scooter was a Peugeot Tweet 50. As fast as it sounds." ] },
+  { hour: "Afternoon", place: "San Lorenzo", lines: [
+    "I studied Computer Engineering at Sapienza. At my first hackathon I came third, with people I had never met.",
+    "Then Google Summer of Code 2024, with OpenVINO. I wrote a [PyTorch adapter](https://github.com/LucaTamSapienza/torch_adapter): you change one import.",
+    "Third year, layoffs everywhere. My CVs went nowhere.",
+    "I sold my car, a light blue Fiat Panda, and went back to two wheels." ] },
+  { hour: "Sunset", place: "The office", lines: [
+    "I joined Martes AI in June 2025. It wasn't even a company yet. Now it has an office. And a hoop.",
+    "I build AI agents for work and measure what they really cost." ] },
+  { hour: "Dusk", place: "Minerva, at the university", lines: [
+    "I worked on Minerva, the Italian language model, as an intern at Babelscape. My part was finding the sources.",
+    "I trained and evaluated models on Leonardo, CINECA's supercomputer.",
+    "Second place at BESTech Rome 2025, on agentic AI. And I'm still at Sapienza, for a master's in Computer Science and AI." ] },
+  { hour: "Night", place: "The Colosseum", lines: ["Eight arches are lit. One for each thing I made, or helped make."] },
+];
+export const GOODBYE = "That's my day. Come say hi.";
+
 /** What Minerva can answer. No source, no answer. */
 export interface Fact { title: string; text: string; source: string; url?: string; keys: string }
 export const FACTS: Fact[] = [
