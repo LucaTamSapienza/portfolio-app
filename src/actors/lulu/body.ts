@@ -1,5 +1,5 @@
 // Lulù in the flesh: her clips, her fur, where she looks and how wide her pupils are.
-import { AnimationMixer, AnimationUtils, Group, LoopOnce, Matrix4, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
+import { AnimationMixer, AnimationUtils, Group, LoopOnce, Matrix4, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh, type Texture } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, smooth } from "../../core/math.ts";
 import { arrange, outfit, underSky } from "../../core/matter.ts";
@@ -29,8 +29,8 @@ export class Lulu {
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
   private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private bell: Bell | null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
-  constructor(gltf: GLTF, light: ActorLight, private readonly shells: number) {
-    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); this.bell = Bell.on(this.cat, body); this.fur = growFur(body, { shells }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map);
+  constructor(gltf: GLTF, light: ActorLight, private readonly shells: number, /** Another cat: his own two drawings of a coat, and eyes the colour of amber. */ coat?: { map: Texture; far: Texture }) {
+    this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); this.bell = Bell.on(this.cat, body); this.fur = growFur(body, { shells, ...coat }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map, !!coat);
     for (const s of ["l", "r"]) { const e = get(`eyeball_${s}`); bulge(arrange(e.geometry)); e.material = this.eye.material; get(`cornea_${s}`).removeFromParent(); }
     underSky(this.fur.coat.material as any); (this.fur.coat.material as any).userData.look = {}; outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/coat|whiskers|eyeball/.test(o.name); o.receiveShadow = true; } });
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
