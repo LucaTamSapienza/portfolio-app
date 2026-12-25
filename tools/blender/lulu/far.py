@@ -71,10 +71,10 @@ x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]
 side = P[..., 0]
 near_to = lambda c, s=(1, 1, 1): np.sqrt(((x - c[0]) * s[0]) ** 2 + ((y - c[1]) * s[1]) ** 2 + ((z - c[2]) * s[2]) ** 2)
 over = lambda col, c, k: col * (1 - k[..., None]) + np.array(c) * k[..., None]
-STRAW, DARK, CREAM = (.165, .142, .112), (.013, .012, .011), (.40, .355, .29)
+STRAW, DARK, CREAM = (.135, .116, .090), (.013, .012, .011), (.34, .30, .245)
 
 col = soft(half, 9); l = (col @ LUM)[..., None]
-col = col / np.maximum(l, .01) * (np.clip(l, .04, .26) * .8 + .02)       # the body as a calm middle tone, its own drawing underneath
+col = col / np.maximum(l, .01) * (np.clip(l, .04, .24) * .66 + .014)       # the body as a calm middle tone, its own drawing underneath
 wob = .004 * np.sin(z * 95 + side * 40) + .003 * np.sin(side * 160 + y * 50)
 head = step(-y, .195, .215) * step(z, .235, .262)
 trunk = (1 - head) * step(z, .13, .17)
@@ -87,18 +87,18 @@ col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .034
 paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.24, .21, .165), paw * .85)
 # throat and chest: tawny, a shade above the flanks, and it fades out everywhere: an edge here is a shawl around her neck
 bib = step(-y, .135, .20) * step(z, .09, .19) * (1 - step(z, .255, .275)) * step(-N[..., 1], -.35, .75) * (1 - step(x, .012, .052)) * (1 - leg)
-col = over(col, (.215, .186, .146), bib * .7)
+col = over(col, (.175, .150, .116), bib * .7)
 front = step(-y, .11, .16) * step(z, .13, .17) * (1 - step(z, .255, .27)) * (1 - leg)
-for h, k in ((.232, .55), (.205, .8), (.178, .7), (.150, .6)):                                     # necklaces, broken at the front
-    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0052) ** 2) * k * (.35 + .65 * step(x, .003, .018)))
+for h, k in ((.236, .75), (.208, .95), (.180, .95), (.153, .85)):                                     # necklaces, broken at the front
+    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0070) ** 2) * k * (.55 + .45 * step(x, .003, .018)))
 # the face
 E_ = (.0155, -.2435, .2925)
 de = near_to(E_)
 face = head * step(-y, .222, .238)
 col = over(col, STRAW, head * .75)
 cap = head * step(z, .309, .319); col = over(col, DARK, cap * .88)
-brow = head * step(z, .2985, .3035) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.030 - x, -.004, .004)
-col = over(col, DARK, brow * bars(side, .0125, .1) * .92)                                    # the M, as four strokes
+brow = head * step(z, .2975, .3020) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.030 - x, -.004, .004)
+col = over(col, DARK, brow * bars(side, .0135, .02) * .97)                                    # the M, as four strokes
 for a, b in (((.026, -.236, .290), (.046, -.205, .277)), ((.021, -.238, .279), (.043, -.205, .259))):   # two lines across each cheek
     a, b = np.array(a)[1:], np.array(b)[1:]; Q = np.stack([y, z], -1); t = np.clip(((Q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
     col = over(col, DARK, head * step(x, .018, .024) * np.exp(-(np.linalg.norm(Q - a - t[..., None] * (b - a), axis=-1) / .0036) ** 2) * .85)
