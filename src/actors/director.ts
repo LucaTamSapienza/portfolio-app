@@ -50,8 +50,9 @@ export class Director {
   update(dt: number, place: PlaceName | undefined, s: number, on: boolean, route: Route, open: number, walls: Colliders, tall: boolean) {
     this.alone = on ? this.alone + dt : 0; const L = this.look; Object.assign(L, REST); if (this.alone < 1.2 || !place) return;
     const t = TAKES[place].find((t) => s > t.from && s < t.to); if (!t) { this.room = 1; return; }
-    // what is parked round the corner of the frame is seen before the eye gets there
-    if ((this.wait -= dt) < 0) { this.wait = 0.2; this.room = AHEAD.every((f) => { const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * (t.dist ?? 1) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; }) ? 1 : 0; }
+    // what is parked round the corner of the frame is seen before the eye gets there, a take that is almost over is not begun,
+    // and once it has given up it thinks about it for a while: a line of parked cars must not rock the picture
+    if ((this.wait -= dt) < 0) { this.room = (this.room || s < t.to - EASE - 26) && AHEAD.every((f) => { const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * (t.dist ?? 1) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; }) ? 1 : 0; this.wait = this.room ? 0.2 : 2.6; }
     const w = smooth(t.from, t.from + EASE, s) * smooth(t.to, t.to - EASE, s) * this.room, k = tall ? 0.62 : 1; L.yaw = t.yaw * w * k; L.side = (t.side ?? 0) * w * k * k; L.dist = 1 + ((t.dist ?? 1) - 1) * w; L.height = -(t.low ?? 0) * w * k; L.fov = (t.lens ?? 0) * w; L.up = (t.up ?? 0) * w;
   }
 }

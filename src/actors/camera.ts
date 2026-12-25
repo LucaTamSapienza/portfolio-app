@@ -16,6 +16,8 @@ export const TALL = { third: 0.75, yaw: 1.4, dist: 1.18, rise: 0.07, drop: 0.02,
 
 /** How much of its distance the eye wants to keep from the rider when something stands behind it. */
 const ROOM = 0.7;
+/** How far ahead in time it looks for what is about to stand behind it, in seconds. */
+const SOON = 0.3;
 
 export class CameraRig {
   readonly camera = new PerspectiveCamera(50, 1, 0.08, 1800);
@@ -31,17 +33,17 @@ export class CameraRig {
   toward: { x: number; z: number; k: number } | null = null; private turned = 0;
   shake = 0;
   /** Which side of the rider the eye would rather stand on: -1 right, 1 left. Walls and parked cars have the last word. */
-  side = -1; private at = -1; private want = -1; private since = 9;
+  side = -1; private at = -1; private want = -1; private since = 9; private fair = 9;
   private b = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   /** Somebody has the bars in his hands. */
   riding = false; private now = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
-  private round = 0; private climb = 0; private lift = new Spring(0, 1.7, 0.75); private t = 0;
+  private round = 0; private reach = 1; private above = 0; private climb = 0; private lift = new Spring(0, 1.7, 0.75); private t = 0;
   private shot: Shot | null = null; private mix = 1; private mixRate = 1;
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.climb = this.turned = 0; if (!this.shot) this.mix = 1; }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.above = this.climb = this.turned = 0; this.reach = 1; if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {
@@ -75,7 +77,9 @@ export class CameraRig {
     const t = this.toward, aside = t && !s.walking ? wrap(Math.atan2(t.x - s.x, t.z - s.z) - this.yaw) : 0; this.turned = damp(this.turned, t ? Math.sign(aside) * clamp(Math.abs(aside) - 0.42, 0, 1.25) * t.k : 0, this.riding ? 1.7 : 1.3, dt); const like = Math.abs(this.turned) > 0.1 ? Math.sign(this.turned) : this.side;
     // the eye goes round to the other shoulder when somebody parked where it wanted to be
     if (walls && (this.since += dt) > 1.2) {
-      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), to = room(like) || !room(-like) ? like : -like;
+      const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), fair = room(like); this.fair = fair ? this.fair + dt : 0;
+      // and comes back only when his own shoulder has been free for a while: a row of poles must not rock the picture
+      const to = fair ? (this.want === like || this.fair > 2.4 ? like : -like) : room(-like) ? -like : like;
       if (to !== this.want) { this.want = to; this.since = 0; }
     }
     this.at = damp(this.at, this.want, 1.1, dt);
@@ -84,15 +88,17 @@ export class CameraRig {
     const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = b.side + third * FRAME.side * (1 - Math.min(1, Math.abs(this.c2.yaw) * 1.4)); if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
     const cp = Math.cos(pitch);
-    const from = (o: number) => { this.pos.set(this.tgt.x - Math.sin(yaw + o) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * d * cp); return walls ? walls.clear(this.tgt.x, this.tgt.z, this.pos.x, this.pos.z, true) : 1; };
+    // `soon`: the same line where it will be in a moment, so that a corner never makes the eye jump
+    const go = s.speed * SOON; let gx = Math.sin(s.yaw) * go, gz = Math.cos(s.yaw) * go; if (walls && walls.clear(this.tgt.x, this.tgt.z, this.tgt.x + gx * 1.4, this.tgt.z + gz * 1.4) < 1) gx = gz = 0; // he is about to turn, not to go through
+    const from = (o: number) => { this.pos.set(this.tgt.x - Math.sin(yaw + o) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * d * cp); if (!walls) return 1; const { x, z } = this.tgt, { x: px, z: pz } = this.pos, soon = walls.clear(x + gx, z + gz, px + gx, pz + gz, true), over = walls.over, now = walls.clear(x, z, px, pz, true); walls.over = Math.max(over, walls.over); return Math.min(now, soon); };
     let k = from(0);
     if (walls) {
       // a wall at his shoulder: before breathing down his neck the eye goes round him, to where there is air
       let want = 0; if (k < ROOM) { const w = this.round < 0 ? -1 : 1; for (let o = 0.12; o < 1.2 && !want; o += 0.12) want = from(o * w) > ROOM ? o * w : from(-o * w) > ROOM ? -o * w : 0; }
       this.round = damp(this.round, want, 4, dt); k = from(this.round);
-      if (k < 1) { const f = Math.max(0.22, k - 0.09); this.pos.lerpVectors(this.tgt, this.pos, f); this.pos.y += (1 - f) * 0.35; }
+      const f = k < 1 ? Math.max(0.22, k - 0.09) : 1; this.reach = damp(this.reach, f, f < this.reach ? 13 : 2.6, dt); this.pos.lerpVectors(this.tgt, this.pos, this.reach); this.pos.y += (1 - this.reach) * 0.35;
       // a parked car is not a wall: the eye rises above its roof
-      this.climb = damp(this.climb, walls.over ? Math.max(0, this.y + walls.over + 0.32 - this.pos.y) : 0, 5, dt); this.pos.y += this.climb;
+      this.above = damp(this.above, walls.over ? Math.max(0, this.y + walls.over + 0.32 - this.pos.y) : 0, walls.over ? 9 : 3, dt); this.climb = damp(this.climb, this.above, 7, dt); this.pos.y += this.climb;
     }
     if (ground) this.pos.y = Math.max(this.pos.y, ground.height(this.pos.x, this.pos.z) + 0.28);
 
