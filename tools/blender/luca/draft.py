@@ -50,6 +50,9 @@ def triangles(o):
 
 VIEWS = (((0, 3.4, 1.75), (0, .1, 1.09), 150, (-.8, .35, .7)), ((-1.9, 2.4, 1.6), (0, 0, 1.08), 128, (.9, .5, .6)), ((2.9, .6, 1.3), (0, -.02, 1.08), 128, (.3, .9, .6)))
 
+# Sitting on the wall: the eye of the last picture, the back square on, the side the hand is on.
+SEAT = (((-1.75, 3.35, 1.15), (-.10, 0, .82), 118, (-.8, .35, .7)), ((.1, 3.6, 1.0), (-.05, 0, .82), 122, (.9, .5, .6)), ((-3.2, .9, 1.2), (-.05, -.1, .82), 105, (-.3, .9, .6)))
+
 
 def sheet(o, out, extra=(), views=None, px=(640, 640)):
     T = [triangles(q) for q in [o, *extra]]
@@ -72,8 +75,8 @@ if __name__ == '__main__':                                    # look again at a 
         sheet(obj('polo' + t), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj(j), obj('collar'), obj('harness')])
         sys.exit()
     open_blend('02_patterns')
-    for n in ('jeans', 'polo'):
+    for n in ('jeans', 'polo') if k == 'polo' else ('jeans',):
         obj(n).shape_key_clear()
         obj(n).modifiers.clear()
-        set_coords(obj(n), np.load(os.path.join(BLEND, f'sim_{w}_{n}.npy')))
-    sheet(obj(k), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj('jeans')] if k == 'polo' else [])
+        set_coords(obj(n), np.load(os.path.join(BLEND, f"sim_{'sit' if (w, n) == ('pet', 'jeans') else w}_{n}.npy")))
+    sheet(obj(k), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj('jeans')] if k == 'polo' else [], SEAT if w in ('sit', 'pet') else None)

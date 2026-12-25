@@ -1,10 +1,10 @@
 """Let the clothes fall. The body moves from the fitting pose to the real one, the cloth follows and settles.
-   --pose ride|walk  --end frames  --only jeans|polo
+   --pose ride|walk|sit|pet  --end frames  --only jeans|polo
    Run the jeans first: every frame is kept, and the polo then falls over them. CPU only, no queue needed."""
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
-import fk, scene, straps, pack, patterns
+import fk, scene, straps, pack, patterns, seat
 
 which = opt('pose', 'ride')
 END = int(opt('end', 110))
@@ -16,12 +16,13 @@ rig, body = obj('rig'), obj('body')
 sk = fk.Skeleton(rig)
 info = json.load(open(os.path.join(BLEND, 'patterns.json')))
 start = fk.fitting_pose(sk)
-final = fk.ride_pose(sk) if which == 'ride' else fk.stand_pose(sk)
+seated = which in ('ride', 'sit', 'pet')
+final = fk.outfit_pose(sk, 'sit' if which == 'pet' else which)
 
 ARRIVE = 46
 start.apply(1)
 start.apply(4)
-if which == 'ride':
+if seated:
     # Sit in the air first, then come down onto the seat like anybody does.
     up = final.copy()
     up.offset = final.offset + Vector((0, 0, 0.16))
@@ -30,13 +31,17 @@ if which == 'ride':
     final.apply(ARRIVE)
 else:
     final.apply(ARRIVE - 8)
+if which == 'pet':                                    # he was sitting already: then he turns to her and stays there
+    final.apply(ARRIVE + 6)
+    final = fk.outfit_pose(sk, 'pet')
+    final.apply(ARRIVE + 26)
 final.apply(END)
-if which == 'ride' and opt('only') == 'polo':
+if which in ('ride', 'sit') and opt('only') == 'polo':
     # Nobody sits like a statue. He turns a little, reaches, settles: the folds find their place and the two sides stop matching.
     for f, yaw, roll, y, z in ((ARRIVE + 10, 5, 2, .02, .02), (ARRIVE + 20, -4, -2.5, -.015, -.012), (ARRIVE + 28, 1.5, .6, .004, .004)):
         q = final.copy()
         q.local['spine_01'] = final.local['spine_01'] @ fk.rot(fk.Z, yaw) @ fk.rot(fk.Y, roll)
-        for s_ in 'lr':
+        for s_ in 'lr' if which == 'ride' else '':
             q.arm(s_, final.joint('hand_' + s_), Vector(((.36 if s_ == 'l' else -.36) * (1 + (yaw * .04 if s_ == 'l' else -yaw * .04)), .36 + y * 6, -.86 + z * 6)))
         q.apply(f)
     final.apply(ARRIVE + 36)
@@ -72,7 +77,15 @@ S.collection.objects.link(hit)
 bm = bmesh.new()
 bm.from_mesh(hit.data)
 bm.verts.ensure_lookup_table()
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if dom[v.index] not in near], context='VERTS')
+# What he sits on is hidden between him and the stone: cloth caught there would shake for ever, so only the stone stays.
+low = np.zeros(len(dom), bool)
+if which in ('sit', 'pet'):
+    S.frame_set(END)
+    w_ = weights_array(body, names)
+    low = skin(coords(body), w_ / np.maximum(w_.sum(1, keepdims=True), 1e-9), bone_matrices(rig, names))
+    low = (low[:, 2] < seat.WALL + .016) & (low[:, 1] > seat.STONE[0] - .01)
+    S.frame_set(1)
+bmesh.ops.delete(bm, geom=[v for v in bm.verts if dom[v.index] not in near or low[v.index]], context='VERTS')
 bm.to_mesh(hit.data)
 bm.free()
 cs = hit.modifiers.new('volume', 'CORRECTIVE_SMOOTH')
@@ -85,8 +98,10 @@ if which == 'ride':                                  # the saddle holds up the t
     for p in parts:
         if p.name.startswith(('moto_seat', 'moto_floor')):
             collider(p, 0.003, 12)
+if which in ('sit', 'pet'):
+    collider(scene.box('wall', (-1.2, seat.STONE[0], 0), (1.2, seat.STONE[1], seat.WALL), scene.material('m_wall', (.5, .5, .5)), .012), .003, 14)
 # The backpack goes on last: its back panel and the straps come down on the polo and press it.
-if not opt('nopack') and only == 'polo':
+if not opt('nopack') and only == 'polo' and which not in ('sit', 'pet'):
     names = deform_bones(rig)
     S.frame_set(END)
     w = weights_array(body, names)
@@ -149,9 +164,9 @@ if only == 'jeans':
 else:
     under = obj('jeans')
     under.shape_key_clear()
-    frames = np.load(os.path.join(TMP, f'frames_{which}_jeans.npy'), mmap_mode='r')
+    frames = np.load(os.path.join(TMP, f"frames_{'sit' if which == 'pet' else which}_jeans.npy"), mmap_mode='r')
     # Keep the seat and the thighs: the polo never reaches the hem.
-    keep_z = frames[0][:, 2] > 0.70
+    keep_z = frames[0][:, 2] > (.50 if which in ('sit', 'pet') else .70)      # lying flat, half a thigh is under the shirt
     bm = bmesh.new()
     bm.from_mesh(under.data)
     bm.verts.ensure_lookup_table()
@@ -251,4 +266,4 @@ if kept_frames:
 np.save(os.path.join(BLEND, f'sim_{which}_{only}.npy'), coords(obj(only), evaluated=True))
 print('DONE', only, which, round(time.time() - t), 's')
 import draft
-draft.sheet(obj(only), os.path.join(PICS, opt('out', f'sim_{which}_{only}') + '.png'), extra=[o for o in (bpy.data.objects.get('jeans'),) if o and only == 'polo'])
+draft.sheet(obj(only), os.path.join(PICS, opt('out', f'sim_{which}_{only}') + '.png'), extra=[o for o in (bpy.data.objects.get('jeans'),) if o and only == 'polo'], views=draft.SEAT if which in ('sit', 'pet') else None)

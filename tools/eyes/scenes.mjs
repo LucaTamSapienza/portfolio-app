@@ -69,7 +69,7 @@ export const SCENES = [
   { name: "colosseum-late", place: "colosseo", js: `await sim(14);` },
   { name: "colosseum-up", place: "colosseo", js: `${go("g.playing[0].spots.at(-1).s - g.journey.place.open[0] - 95")} await sim(4);` },
   { name: "colosseum-terrace", place: "colosseo", js: `g.auto = false; g.stand(g.playing[0].spots.at(-1).s - g.journey.place.open[0] - 14); await sim(1.5);` },
-  { name: "colosseum-sit", place: "colosseo", js: `g.stand(g.playing[0].spots.at(-1).s - g.journey.place.open[0]); await sim(0.6); key("act"); await sim(5.4);` },
+  { name: "colosseum-sit", place: "colosseo", js: `await g.rider.cast.lounge?.(); g.stand(g.playing[0].spots.at(-1).s - g.journey.place.open[0]); await sim(0.6); key("act"); await sim(5.4);` },
   { name: "colosseum-pet", place: "colosseo", js: `await sim(7);` },
   { name: "tun-mouth", place: "borgata", fresh: true, js: `for (const p of g.playing) for (const s of p.spots) s.done = true; const o = g.journey.place.open; ${go("g.journey.place.open[1] - g.journey.place.open[0] - 34")} await sim(1.2);` },
   { name: "tun-in", place: "borgata", js: `await sim(3.6);` },

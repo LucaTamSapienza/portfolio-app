@@ -103,7 +103,7 @@ export class Keyboard {
   /** Darkens the keys under somebody: `w` by `d` metres, turned by `yaw`. Nothing when they are elsewhere. */
   darken(who: string, u = 9, v = 9, w = 0, d = 0, yaw = 0) {
     let o = this.stains.get(who); const on = Math.abs(u) < HALF && Math.abs(v) < LONG / 2; if (!o) { if (!on) return; const g = new PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); o = new Mesh(arrange(g), this.stain); o.receiveShadow = false; o.renderOrder = 1; this.stains.set(who, o); this.root.add(o); }
-    o.visible = on; if (on) { o.position.set(u, TOP + 0.004 + Math.max(0, this.top(u, v)), v); o.rotation.y = yaw; o.scale.set(w, 1, d); }
+    o.visible = on; if (on) { o.position.set(u, TOP + 0.0022 + this.top(u, v), v); o.rotation.y = yaw; o.scale.set(w, 1, d); }
   }
   /** What stands under a point besides the bed of the keys: a black key is higher, a pressed one lower. */
   top(u: number, v: number) { const i = this.under(u, v); if (i < 0) return 0; const k = this.keys[i]; return (k.black ? PROUD : 0) - k.at * k.travel * (LONG / 2 - v); }
