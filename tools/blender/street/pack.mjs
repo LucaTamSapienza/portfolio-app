@@ -29,21 +29,29 @@ const Z = npz(join(DIR, "scene.npz")), L = npz(join(DIR, "light.npz")), meta = J
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ "meshopt.encoder": MeshoptEncoder });
 
-async function glb(list, file) {
-  const doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(), mats = new Map();
+/** One grid for the whole street. Rounded on a grid of its own, every chunk missed its neighbours by a few millimetres, and the sky came through the
+ *  crack as a row of white dots. Two millimetres a step; a chunk too long for sixteen bits takes steps twice as wide, all of it. */
+function onGrid(list) {
+  const box = new Map(), steps = new Map();
+  for (const m of list) { const P = Z[`${m.key}/P`].data, b = box.get(m.chunk) ?? [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < P.length; i++) { const k = i % 3; if (P[i] < b[k]) b[k] = P[i]; if (P[i] > b[k + 3]) b[k + 3] = P[i]; } box.set(m.chunk, b); }
+  for (const [c, b] of box) { let step = 1 / 512; while (Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 2 * step > 32767 * step) step *= 2; steps.set(c, { step, at: [0, 1, 2].map((k) => Math.round((b[k] + b[k + 3]) / 2 / step) * step) }); }
+  return (m) => { const { step, at } = steps.get(m.chunk); return { step, at, P: Int16Array.from(Z[`${m.key}/P`].data, (v, i) => Math.round(v / step) - at[i % 3] / step) }; };
+}
+async function glb(list, file, shared = false) {
+  const cut = shared ? onGrid(list) : null, doc = new Document(), buf = doc.createBuffer(), scene = doc.createScene(), mats = new Map();
   const acc = (t, type, norm) => doc.createAccessor().setType(type).setArray(t).setNormalized(!!norm).setBuffer(buf);
   for (const m of list) {
-    const g = (k) => Z[`${m.key}/${k}`]?.data; if (!mats.has(m.mat)) mats.set(m.mat, doc.createMaterial(m.mat));
-    const p = doc.createPrimitive().setMaterial(mats.get(m.mat)).setIndices(acc(g("F"), "SCALAR")).setAttribute("POSITION", acc(g("P"), "VEC3")).setAttribute("NORMAL", acc(g("N"), "VEC3")).setAttribute("TEXCOORD_0", acc(g("uv").map((v) => Math.round(v * 2048) / 2048), "VEC2")).setAttribute("COLOR_0", acc(g("tint"), "VEC4", true)).setAttribute("_MASK", acc(g("mask"), "VEC4", true));
+    const g = (k) => Z[`${m.key}/${k}`]?.data, q = cut?.(m); if (!mats.has(m.mat)) mats.set(m.mat, doc.createMaterial(m.mat));
+    const p = doc.createPrimitive().setMaterial(mats.get(m.mat)).setIndices(acc(g("F"), "SCALAR")).setAttribute("POSITION", acc(q ? q.P : g("P"), "VEC3")).setAttribute("NORMAL", acc(g("N"), "VEC3")).setAttribute("TEXCOORD_0", acc(g("uv").map((v) => Math.round(v * 2048) / 2048), "VEC2")).setAttribute("COLOR_0", acc(g("tint"), "VEC4", true)).setAttribute("_MASK", acc(g("mask"), "VEC4", true));
     if (m.lm) p.setAttribute("TEXCOORD_1", acc(Uint16Array.from(g("lm"), (v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)), "VEC2", true));
-    scene.addChild(doc.createNode(`${m.chunk}|${m.mat}`).setMesh(doc.createMesh(`${m.chunk}|${m.mat}`).addPrimitive(p)));
+    const node = doc.createNode(`${m.chunk}|${m.mat}`).setMesh(doc.createMesh(`${m.chunk}|${m.mat}`).addPrimitive(p)); if (q) node.setTranslation(q.at).setScale([q.step, q.step, q.step]); scene.addChild(node);
   }
   // texture coordinates are metres, far beyond 0..1: they stay floats, cut at half a millimetre so that they pack well; everything else shrinks
-  await doc.transform(weld(), reorder({ encoder: MeshoptEncoder, target: "size" }), quantize({ quantizePosition: 14, quantizeNormal: 10, pattern: /^(POSITION|NORMAL)$/ }));
+  await doc.transform(weld(), reorder({ encoder: MeshoptEncoder, target: "size" }), quantize({ quantizePosition: 14, quantizeNormal: 10, pattern: shared ? /^NORMAL$/ : /^(POSITION|NORMAL)$/ }));
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   await io.write(join(OUT, file), doc);
 }
-await glb(meta.meshes.filter((m) => m.kind === "still"), "still.glb"); await glb(meta.meshes.filter((m) => m.kind === "part"), "parts.glb");
+await glb(meta.meshes.filter((m) => m.kind === "still"), "still.glb", true); await glb(meta.meshes.filter((m) => m.kind === "part"), "parts.glb");
 
 /** Shared exponent colour, the RGB9E5 of the graphics card. */
 function rgb9e5(r, g, b) {
