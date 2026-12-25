@@ -35,12 +35,13 @@ def wall(S, w, seed):
             p0, p1 = a + U * step * i, a + U * step * (i + 1); g0, g1 = float(S.plan.y(*p0)), float(S.plan.y(*p1)); lo = min(g0, g1) - .4; walk = S.plan.areas.get("sidewalk"); O = v3(p0[0], 0, p0[1]); ch = S.chunk([(p0 + p1) / 2], 40); slope = (g1 - g0) / step; T = lambda u: g0 + slope * u + H; vs = [0, .4 - min(0, 0), 1.2, H * .55, H - .5, H] if H > 2 else [0, H * .5, H]
             e = 0 if w.get("id") else .06; pad = .06 if bends else e; ends = lambda off: (off * K0 if M0 else -e, off * K1 if M1 else e); us = np.linspace(0, step, max(2, round(step / 3) + 1));      # round a bend the pieces overlap, or a line of sky shows
             V = unit(UP); uv0 = (i * step + seed * 3.7, 0)
+            laid = bends and mat == "slab"; drawn = lambda u, h: ((u + uv0[0]) * 1.7, h + .56 - H * .54)      # the joints that the shader draws every .56 metres run along the wall, half way up, or on a ramp they cross it like a scratch
             dirt = 1 if bends else min(1, H / 1.6)      # what runs down three metres of wall makes a rim as high as a chair black from top to bottom
             def face(off, u_, n_, near):      # follows the slope of the ground
                 P, M, L2, q, NN = [], [], [], [], []
                 hs = [-.5] + vs; x0, x1 = ends(off); us = np.linspace(x0 * (i == 0), step + x1 * (i == k - 1), max(2, round(step / 3) + 1))
                 for h in hs:
-                    for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * dirt * max(0, 1 - (H - h) / (1.6 * dirt)), dirt * np.clip(1 - h / (.8 * dirt), 0, 1), dirt * np.clip(1 - (H - h) / (.5 * dirt), 0, 1), 0)); L2.append((u + pad, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
+                    for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * dirt * max(0, 1 - (H - h) / (1.6 * dirt)), dirt * np.clip(1 - h / (.8 * dirt), 0, 1), dirt * np.clip(1 - (H - h) / (.5 * dirt), 0, 1), 0)); L2.append((u + pad, h + .5)); q.append(drawn(u, h) if laid else (u + uv0[0], h + g0 + slope * u))
                 c = bag.atlas.chart(step + 2 * pad, H + .5, 8 if near else 3)
                 if near and w.get("id"): S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 n = len(us); F = [t for j in range(len(hs) - 1) for x in range(n - 1) for t in ((j * n + x, j * n + x + 1, (j + 1) * n + x + 1), (j * n + x, (j + 1) * n + x + 1, (j + 1) * n + x))]; F = F if n_ > 0 else [f[::-1] for f in F]
@@ -52,7 +53,7 @@ def wall(S, w, seed):
                 at = lambda u, h, d: O + U3 * u + UP * (g0 + slope * u + h) + N3 * (off + n_ * d); L_ = lambda q: [(u + pad, h + .5) for u, h in q]
                 def out(u): t_ = np.clip((step * i + u) / L, 0, 1); return unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_
                 q = [(x0, -.5), (x1, -.5), (x1, H), (x0, H)]; turned = lambda F: F if n_ > 0 else [f[::-1] for f in F]
-                bag.add(ch, "slab", [at(u, h, -.013) for u, h in q], N3 * n_, turned([(0, 1, 2), (0, 2, 3)]), q, (*tint, age), [(0, 1, 0, 0)] * 2 + [(.8, 0, .6, 0)] * 2, L_(q), c + LENT)      # what is behind the joints. A phone does without the blocks (chunks called farb, see level.ts) and draws this, as a wall
+                bag.add(ch, "slab", [at(u, h, -.013) for u, h in q], N3 * n_, turned([(0, 1, 2), (0, 2, 3)]), [drawn(u, h) for u, h in q], (*tint, age), [(0, 1, 0, 0)] * 2 + [(.8, 0, .6, 0)] * 2, L_(q), c + LENT)      # what is behind the joints. A phone does without the blocks (chunks called farb, see level.ts) and draws this, as a wall
                 if w.get("id") and n_ > 0: S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 for j, (y0, y1) in enumerate(zip(ys, ys[1:])):
                     cuts = [x0]
@@ -66,7 +67,6 @@ def wall(S, w, seed):
                         tilt = U3 * rng.normal(0, .02) + UP * rng.normal(0, .02); side = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; NN = [unit(out(u) + tilt) for u, _ in I] + [unit(out(u) * .45 + U3 * sx + UP * sy * (.8 if j or sy > 0 else 0)) for (u, _), (sx, sy) in zip(Q, side)]
                         shift = rng.uniform(0, 9, 2); V_ = I + Q; dirt_ = lambda h: (.85 * max(0, 1 - (y1 - h) / .42), float(np.clip(1 - h / .34, 0, 1)), float(np.clip(1 - (H - h) / .22, 0, 1)) * .7, 0)
                         bag.add("farb" + ch, "sill", [at(u, h, proud) for u, h in I] + [at(u, h, -.014) for u, h in Q], NN, turned(F), np.array(V_) + shift, [(*np.clip(tone, 0, 1), .95)] * 6 + [(*np.clip(tone * .6, 0, 1), .95)] * 4, [dirt_(h) for _, h in V_], L_(V_), c)
-            laid = bends and mat == "slab"
             if laid: ashlar(th / 2, 1); (ashlar if w.get("id") else lambda off, n_: face(off, U3, n_, True))(-th / 2, -1)
             else: face(th / 2, U3, 1, True)
             if not laid: face(-th / 2, U3, -1, w["style"] in ("travertine", "tuff", "parapet", "basin"))
