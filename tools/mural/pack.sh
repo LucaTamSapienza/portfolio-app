@@ -9,7 +9,7 @@ $PY tools/mural/relief.py "$T/relief.png"
 for i in 1 2 3; do
   basisu -ktx2 -etc1s -q "$Q" -comp_level 1 -srgb -mipmap -file "$T/art_$i.png" -output_file "$O/art_$i.ktx2" > /dev/null
   basisu -ktx2 -etc1s -q 128 -comp_level 1 -srgb -file "$T/under_$i.png" -output_file "$O/under_$i.ktx2" > /dev/null
-  basisu -ktx2 -uastc -uastc_level 1 -uastc_rdo_l 3.5 -linear -file "$T/when_$i.png" -output_file "$O/order_$i.ktx2" > /dev/null
+  basisu -ktx2 -uastc -uastc_level 1 -uastc_rdo_l 8 -linear -mipmap -file "$T/when_$i.png" -output_file "$O/order_$i.ktx2" > /dev/null
 done
 basisu -ktx2 -etc1s -q 200 -comp_level 1 -linear -mipmap -file "$T/relief.png" -output_file "$O/relief.ktx2" > /dev/null
 ls -l "$O" | awk '{ s += $5; print $5, $9 } END { print s / 1e6, "MB" }'

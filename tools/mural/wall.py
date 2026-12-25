@@ -164,5 +164,5 @@ if __name__ == "__main__":
         assert not out, f"words that the ivy does not know of (tools/layout/places/sanlorenzo.mjs, zone mural): {[(round(z['from'] + LONG - b[2], 1), round(z['from'] + LONG - b[0], 1)) for b in out]}"
         d, i = sys.argv[2], int(sys.argv[3]); a = (3 - i) * LONG / 3; r = W.render(a, a + LONG / 3, 7168 * 3 / LONG, 1024); from paint import srgb; import cv2
         flat = lambda c: Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8)); small = lambda c, n: cv2.resize(c, (7168 // n, 1024 // n), interpolation=cv2.INTER_AREA)
-        c = r["art"]; flat(srgb(c)).save(f"{d}/art_{i}.png"); flat(srgb(small(r["under"], 8))).save(f"{d}/under_{i}.png"); flat(small(r["when"].astype(np.float32), 4)).save(f"{d}/when_{i}.png"); print(i, "light", float(c.min()), float(c.max()))
+        c = r["art"]; flat(srgb(c)).save(f"{d}/art_{i}.png"); flat(srgb(small(r["under"], 8))).save(f"{d}/under_{i}.png"); w_ = small(r["when"].astype(np.float32), 2); w_[..., 2] = cv2.GaussianBlur(w_[..., 2], (0, 0), 1.7); flat(cv2.resize(w_, (2688, 384), interpolation=cv2.INTER_AREA)).save(f"{d}/when_{i}.png"); print(i, "light", float(c.min()), float(c.max()))
     if sys.argv[1] == "look": a, b, p = map(float, sys.argv[3:6]); Image.fromarray(picture(wall().render(a, b, p))).save(sys.argv[2])
