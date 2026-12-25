@@ -1,0 +1,6 @@
+{
+  "garage": {
+    "lamps": { "bulb": [1, 0.67, 0.38], "screen": [0.5, 0.72, 1], "day": [0.68, 0.84, 1] },
+    "moments": { "enter": { "bulb": 3, "screen": 0, "day": 1, "exposure": 1 }, "during": { "bulb": 3, "screen": 0, "day": 1, "exposure": 1 }, "end": { "bulb": 3, "screen": 1, "day": 1, "exposure": 1 } }
+  }
+}
