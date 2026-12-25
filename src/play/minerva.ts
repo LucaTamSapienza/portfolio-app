@@ -13,7 +13,7 @@ import { Book, Flight, PAGE } from "./book.ts";
 import { Flock } from "./flock.ts";
 import { WATER, goddessOf } from "./goddess.ts";
 import { find } from "./library.ts";
-import { under, view } from "./kit.ts";
+import { view } from "./kit.ts";
 
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
 const WIDE = { stand: [-0.46, 90.25], rim: [-0.3, 0.47, 91.42], look: [1.95, 2.6, 100] } as const, TALL = { stand: [-0.03, 90.4], rim: [0.86, 0.47, 91.42], look: [0, 0.1, 100] } as const, EYE = [0.62, 1.56, 87.1] as const, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
@@ -58,12 +58,18 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     const stops: (() => void)[] = []; await new Promise<void>((d) => {
-      leave = d; out.onclick = () => d(); stops.push(g.input.on("back", d), g.input.on("tap", () => { const o = under(g, books.filter((b) => !b.away).map((b) => b.book.root)), i = books.findIndex((b) => b.book === o?.userData.pick); if (i >= 0) choose(i); }), g.input.on("key", (k: string) => { if (/^Arrow(Left|Right)$/.test(k)) turn(k === "ArrowRight" ? 1 : -1); }));
+      leave = d; out.onclick = () => d(); stops.push(g.input.on("back", d), g.input.on("tap", () => choose(touched())), g.input.on("key", (k: string) => { if (/^Arrow(Left|Right)$/.test(k)) turn(k === "ArrowRight" ? 1 : -1); }));
       field.onkeydown = (e) => { if (e.key === "Escape") d(); else if (!field.value && /^Arrow(Left|Right)$/.test(e.key)) turn(e.key === "ArrowRight" ? 1 : -1); };
     });
     stops.forEach((s) => s()); leave = null; field.onkeydown = null; box.hidden = true; form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); shelve(); want = 0; flood = 1; heading = null; on = false; g.hud.hush(); if (r.mode === "walk") r.board();
   };
   const turn = (s: number) => { const l = books.map((_, i) => i).filter((i) => !books[i].away); if (l.length > 1) choose(l[(l.indexOf(front) + s + l.length) % l.length]); };
+  /** The waiting book under the finger. A little larger than it looks, because fingers are. */
+  const touched = () => {
+    const { nx, ny } = g.input.pointer, cam = g.rig.camera; return books.findIndex((b, i) => {
+      if (b.away || i === front) return false; const r = b.book.root, s = r.scale.x, c = spot.copy(r.position).project(cam), x = c.x, y = c.y, e = spot.copy(r.position).addScaledVector(right, PAGE.w * s * 1.12).addScaledVector(up, PAGE.h * s * 0.6).project(cam); return Math.abs(nx - x) < Math.abs(e.x - x) && Math.abs(ny - y) < Math.abs(e.y - y);
+    });
+  };
   /** He walks up to the water. She takes the best seat. */
   const settle = (dt: number) => {
     const r = g.rider, c = r.cat; if (r.mode !== "walk" || r.busy) return; if (heading) { const h = heading, dx = h.x - r.x, dz = h.z - r.z, d = Math.hypot(dx, dz); h.t += dt; if (d > 0.16 && h.t < 7) { const k = clamp(d * 1.6, 0.35, 1) / d; r.walk(dt, dx * k, dz * k, d > 4, g.journey.world); } else { r.walk(dt, 0, 0, false, g.journey.world); r.yaw = damp(r.yaw, h.yaw, 5, dt); } }
