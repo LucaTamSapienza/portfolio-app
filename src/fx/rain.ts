@@ -10,7 +10,7 @@ const CROWNS = 5;
 
 export class Rain {
   readonly power = uniform(0); /** Light of the air, the ground under the rider, the nearest lamp with its strength, its colour, and the headlight: where it is and where it looks. */
-  readonly air = uniform(new Color(0.5, 0.56, 0.64)) as N; readonly floor = uniform(0); readonly lamp = uniform(new Vector4(0, 5, 0, 0)) as N; readonly warm = uniform(new Color(1, 0.63, 0.31)) as N; readonly head = uniform(new Vector3()) as N; readonly ahead = uniform(new Vector4(0, 0, 1, 0)) as N; readonly mesh: InstancedMesh;
+  readonly air = uniform(new Color(0.5, 0.56, 0.64)) as N; readonly floor = uniform(0); readonly lamp = uniform(new Vector4(0, 5, 0, 0)) as N; readonly warm = uniform(new Color(1, 0.63, 0.31)) as N; readonly head = uniform(new Vector3()) as N; readonly ahead = uniform(new Vector4(0, 0, 1, 0)) as N; /** Where a roof begins: it rains only on the side where xyz · p < w. */ readonly roof = uniform(new Vector4(0, 0, 0, 1)) as N; readonly mesh: InstancedMesh;
   /** `rebuilt`: frames are put together over time, and whatever has no past there would be averaged away. */
   constructor(rebuilt = false, count = 9000, box = 22, height = 9) {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), i: N = instanceIndex, h1 = hash(i), h2 = hash(i.add(7919)), h3 = hash(i.add(104729)), h4 = hash(i.add(15485863)), p = positionGeometry as N, eye = cameraPosition as N, crown = i.mod(CROWNS).equal(0);
@@ -22,7 +22,7 @@ export class Rain {
     const where = select(crown, burst, drop); m.positionNode = where;
     // a drop has no colour: it is a lens, and shows the lamp behind it far more than the wall
     const see = where.sub(eye).normalize(), L = this.lamp, d = L.xyz.sub(where), r2 = d.dot(d).add(0.5), toward = see.dot(d.normalize()).max(0).pow(5).mul(4).add(0.3), glow = this.warm.mul(L.w.div(r2).mul(toward).mul(0.45)), b = where.sub(this.head), len = b.length().max(0.2), cone = b.div(len).dot(this.ahead.xyz), beam = vec3(1, 0.88, 0.7).mul(smoothstep(0.8, 0.98, cone).mul(this.ahead.w).mul(exp(len.mul(-0.16))).div(len.mul(0.35).add(0.6)));
-    const on = h4.mul(0.999).lessThan(this.power), near = smoothstep(float(0.7), float(2), far), fade = select(crown, smoothstep(6.5, 3, vec2(cx, cz).length()).mul(smoothstep(1.02, 0.6, age)).mul(smoothstep(0.45, 0.8, this.power)), near.mul(smoothstep(box / 2, box / 2 - 4, far)));
+    const on = h4.mul(0.999).lessThan(this.power).and(where.dot(this.roof.xyz).lessThan(this.roof.w)), near = smoothstep(float(0.7), float(2), far), fade = select(crown, smoothstep(6.5, 3, vec2(cx, cz).length()).mul(smoothstep(1.02, 0.6, age)).mul(smoothstep(0.45, 0.8, this.power)), near.mul(smoothstep(box / 2, box / 2 - 4, far)));
     const colour = varying(this.air.mul(select(crown, 0.9, 1)).add(glow).add(beam)) as N, alpha = varying(select(on, fade, 0)) as N, ring = varying(select(crown, 1, 0)) as N, q = p as N, v = varying(vec2(q.x, q.y)) as N;
     const streak = float(0.5).sub(v.y.abs()).mul(2).pow(0.7).mul(float(1).sub(v.x.abs().mul(2)).pow(0.6)).mul(0.5), fan = v.x.div(v.y.mul(0.5).add(0.75)).mul(9), spray = fan.fract().sub(0.5).abs().mul(-2).add(1).pow(2).mul(smoothstep(0.5, -0.1, v.y.add(fan.floor().mul(2.4).sin().mul(0.22)))).mul(smoothstep(0.5, 0.3, v.x.abs())).mul(0.42);
     m.colorNode = colour; m.opacityNode = alpha.mul(mix(streak, spray, ring)); m.name = "rain"; if (rebuilt) m.mrtNode = mrt({ velocity: vec2(4, 4) }); // it comes from outside the picture, says every drop: look at me now or never

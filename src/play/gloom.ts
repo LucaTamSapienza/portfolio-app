@@ -35,13 +35,13 @@ export class Gloom {
   }
   /** The nearest lamp that is on: rain is seen against it. */
   nearest(x: number, z: number, out: Vector4) { let best = 1e9; out.set(x, HIGH, z, 0); this.at.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - z) ** 2; if (d < best && this.lit[i] > 0.05) { best = d; out.set(p.x, HIGH, p.y, this.lit[i] * POWER); } }); return out; }
-  /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. */
-  update(dt: number, dark: number, on: number) {
-    this.t += dt; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d, 1 + (LEAD[1] - 1) * d, 1 + (LEAD[2] - 1) * d); let sum = 0;
+  /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. `flash`: a bolt lights the whole sky, so every shadow with it. */
+  update(dt: number, dark: number, on: number, flash = 0) {
+    this.t += dt; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 1.5 * flash, 1 + (LEAD[1] - 1) * d + 1.75 * flash, 1 + (LEAD[2] - 1) * d + 2.2 * flash), now = d + flash; let sum = 0;
     this.at.forEach((p, i) => { const k = clamp(on * 2.2 - i * 0.13, 0, 1), cold = k > 0 && k < 1 ? (Math.sin(this.t * 41 + i * 9) * Math.sin(this.t * 13 + i) > 0.1 ? 1 : 0.15) : 1; this.lit[i] = smooth(0, 1, k) * cold; this.on[i].z = this.lit[i]; sum += this.lit[i] * (i + 1); });
     if (this.lens) { const k = this.lit.reduce((a, b) => a + b, 0) / Math.max(1, this.lit.length); this.lens.emissive.copy(WARM); this.lens.emissiveIntensity = 26 * k; }
     if (this.halo && Math.abs(sum - this.drawn) > 1e-3) { this.drawn = sum; this.halo.draw(); }
-    if (Math.abs(d - this.was) > 0.004) { this.was = d; for (const [q, first] of this.softs) first.forEach((m, k) => { const e = m.elements, o = q.at[k].elements; for (let i = 0; i < 9; i++) o[i] = e[i] * (i % 3 === 0 ? s.r : i % 3 === 1 ? s.g : s.b); }); }
+    if (Math.abs(now - this.was) > 0.004) { this.was = now; for (const [q, first] of this.softs) first.forEach((m, k) => { const e = m.elements, o = q.at[k].elements; for (let i = 0; i < 9; i++) o[i] = e[i] * (i % 3 === 0 ? s.r : i % 3 === 1 ? s.g : s.b); }); }
   }
   dispose() { this.halo?.dispose(); if (this.place.level) this.place.level.light.halo = null; }
 }
@@ -50,7 +50,7 @@ export class Gloom {
 export class Bolt {
   readonly mesh: Mesh; private look: Look = { color: 0, lit: 0, specular: 0, shine: 0 } as Look; private pos: BufferAttribute; private r = rng(23);
   constructor(private max = 220) {
-    const g = new BufferGeometry(), idx: number[] = []; g.setAttribute("position", (this.pos = new BufferAttribute(new Float32Array(max * 12), 3))); for (let i = 0; i < max; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setIndex(idx); g.computeVertexNormals(); arrange(g); this.pos = g.attributes.position as BufferAttribute;
+    const g = new BufferGeometry(), idx: number[] = []; g.setAttribute("position", (this.pos = new BufferAttribute(new Float32Array(max * 12), 3))); for (let i = 0; i < max; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setIndex(idx); g.setAttribute("normal", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); arrange(g); this.pos = g.attributes.position as BufferAttribute;
     const m = clear({ color: 0xdfe8ff, lit: 0, specular: 0 }, "bolt"); this.look = m.userData.look; m.fog = false; this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "bolt";
   }
   /** From (x, top, z) down to the roofs, drawn flat for somebody who looks along (dx, dz). */
@@ -73,17 +73,18 @@ export class Spouts {
     for (const b of place.plan.buildings as { poly: [number, number][]; floors: number }[]) for (const [x, z] of b.poly) {
       if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, at = { x: x + (r() - 0.5) * 1.4, z: z + side * 0.42 }; this.spots.push({ ...at, y: place.ground.height(at.x, at.z), top: b.floors * 3.5 + 0.8, k: r() });
     }
-    const n = Math.max(1, this.spots.length * each), g = new BufferGeometry(), idx: number[] = []; for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setAttribute("position", new BufferAttribute(new Float32Array(n * 12), 3)); g.setIndex(idx); g.computeVertexNormals(); arrange(g); this.pos = g.attributes.position as BufferAttribute;
-    const m = clear({ color: 0xc6d2dc, lit: 0.5, rough: 0.1, specular: 2, shine: 0.12, opacity: 0 }, "spout"); this.look = m.userData.look; this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.userData.unseen = true;
+    const n = Math.max(1, this.spots.length * each), g = new BufferGeometry(), idx: number[] = []; for (let i = 0; i < n; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setAttribute("position", new BufferAttribute(new Float32Array(n * 12), 3)); g.setIndex(idx); g.setAttribute("normal", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); arrange(g); this.pos = g.attributes.position as BufferAttribute;
+    const m = clear({ color: 0xc6d2dc, lit: 0.3, rough: 0.1, specular: 2, shine: 0.05, opacity: 0 }, "spout"); this.look = m.userData.look; this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.userData.unseen = true;
   }
   update(dt: number, rain: number, ex: number, ez: number, blaze: number) {
-    this.mesh.visible = rain > 0.35 && this.spots.length > 0; if (!this.mesh.visible) return; this.t += dt; this.look.opacity = 0.5 * smooth(0.35, 0.8, rain); this.look.shine = 0.12 + 1.6 * blaze; const a = this.pos.array as Float32Array; let o = 0;
+    this.mesh.visible = rain > 0.35 && this.spots.length > 0; if (!this.mesh.visible) return; this.t += dt; this.look.opacity = 0.3 * smooth(0.35, 0.8, rain); this.look.shine = 0.05 + 1.6 * blaze; const a = this.pos.array as Float32Array; let o = 0;
     for (const s of this.spots) {
-      const dx = s.x - ex, dz = s.z - ez, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l, fall = Math.sqrt((2 * s.top) / 9.81);
-      for (let i = 0; i < this.each; i++) {
-        const q = i * 0.618 + s.k, t = ((this.t + q * fall) % fall), y = s.y + s.top - 4.9 * t * t, wob = 0.05 + 0.09 * (t / fall), ox = Math.sin(i * 7.7 + s.k * 30) * wob, w = 0.006 + 0.007 * ((i * 0.37) % 1) + l * 0.0002, h = 0.12 + 0.055 * 9.81 * t * (0.5 + ((i * 0.73) % 1)); // the faster it falls the longer it is drawn
-        for (let k = 0; k < 4; k++) { const u = ox + (k & 1 ? w : -w), v = k & 2 ? 0 : h; a[o++] = s.x + rx * u; a[o++] = Math.max(s.y, y + v); a[o++] = s.z + rz * u; }
-      }
+      // a rope of water, drawn whole: single drops this fast would be averaged away by the eye that puts the frames together.
+      // It leaves the pipe tight, then the air pulls it apart; every bend travels down with the water
+      const dx = s.x - ex, dz = s.z - ez, l = Math.hypot(dx, dz) || 1, rx = -dz / l, rz = dx / l, at = (k: number) => {
+        const f = k / this.each, fall = f * s.top, when = this.t - Math.sqrt((2 * fall) / 9.81), out = 0.02 + 0.2 * f; return [s.y + s.top - fall, Math.sin(when * 9 + s.k * 30) * out * 0.5 + Math.sin(when * 23 + s.k * 11) * out * 0.3, (0.012 + 0.034 * f) * (0.5 + 0.5 * Math.sin(when * 37 + s.k * 7)) + l * 0.0002];
+      };
+      for (let i = 0, p = at(0); i < this.each; i++) { const q = at(i + 1); for (const [y, u, w] of [p, q]) for (const e of [-1, 1]) { a[o++] = s.x + rx * (u + e * w); a[o++] = y; a[o++] = s.z + rz * (u + e * w); } p = q; }
     } this.pos.needsUpdate = true;
   }
 }

@@ -65,6 +65,8 @@ class Sheets {
 /** What the light meter aims at under the storm. */
 const DARK = 0.118;
 const n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
+/** Where the first two bolts fall, in radians from the way the scooter points: beside the cat's ear, and over the arch at the end. */
+const FIRST = -0.17, SECOND = -0.03;
 export const storm: PlayMaker = (g: Game, place: Place): Play => {
   const r = rng(11), paper = new Sheets(COUNT), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, Z = [178.0, 186.0]; let said = false, wet = 0, t = 0, ready = false, rustle = 0, gone = false;
   // when the sky closes somebody gets up and turns the light on: window after window, warm, each with its own bulb
@@ -103,30 +105,34 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
     if (s.at.y < floor + 0.02 + (1 - Math.abs(n.y)) * 0.1 && s.v.y < 0) { if (Math.abs(n.y) > 0.72) { s.down = 1e-3; s.at.y = floor; s.w.set(0, 0, 0); s.v.multiplyScalar(0.45); } else { s.at.y = floor + 0.02 + (1 - Math.abs(n.y)) * 0.1; s.v.y *= -0.1; s.v.x *= 0.9; s.v.z *= 0.9; const e = Math.sign(n.y || 1); s.w.x -= n.z * e * 14 * h; s.w.z += n.x * e * 14 * h; } }
   };
 
-  /** The last one is dry, and has somewhere to go: it flies into the tunnel ahead of the scooter, towards the light. */
+  /** The last one is dry, and has somewhere to go: it flies into the tunnel ahead of the scooter, towards the light, on the side the eye leaves free. */
   let last = -1; const way = new Vector3(), tilt = new Euler();
   const lead = (s: Sheet, h: number) => {
     const b = g.rider.bike, R = place.route, on = Math.min(R.length - 0.5, R.project(b.x, b.z).s + 5.2 + 1.6 * noise1(last * 0.5) + smooth(0, 5, last) * 2.4), a = R.at(on), y = place.ground.height(a.x, a.z), sway = Math.sin(last * 1.7) * 0.55 + (noise1(last * 0.9 + 3) - 0.5) * 0.7, k = 1 - Math.exp(-h * (0.8 + 4 * smooth(0, 2, last)));
-    way.set(a.x + Math.cos(a.yaw) * (sway + 0.5), y + 1.55 + 0.35 * Math.sin(last * 2.3) + 0.25 * noise1(last), a.z - Math.sin(a.yaw) * (sway + 0.5)); s.at.lerp(way, k); s.v.set(0, 0, 0); s.down = 0; s.soak = 0; s.lift = 0; s.worn = 0.0005;
+    way.set(a.x + Math.cos(a.yaw) * (sway - 1), y + 1.55 + 0.35 * Math.sin(last * 2.3) + 0.25 * noise1(last), a.z - Math.sin(a.yaw) * (sway - 1)); s.at.lerp(way, k); s.v.set(0, 0, 0); s.down = 0; s.soak = 0; s.lift = 0; s.worn = 0.0005;
     // swinging like a falling leaf, but forward: face up on one side, face down on the other
     tilt.set(-Math.PI / 2 + 0.75 + 0.5 * Math.sin(last * 3.1), a.yaw + Math.PI + 0.5 * Math.sin(last * 1.7 + 0.6), 0.6 * Math.cos(last * 1.7), "YXZ"); s.q.slerp(spin.setFromEuler(tilt), 1 - Math.exp(-h * 7)); s.bend[0] = 0.22 * Math.sin(last * 3.1); s.bend[1] = 0.3 * Math.cos(last * 2.6); s.bend[2] = 0.15 * Math.sin(last * 1.9);
   };
 
   return {
-    spots: [], dispose() { gone = true; g.rain = 0; g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.mood = null; dusk.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
+    spots: [], dispose() { gone = true; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.mood = null; dusk.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
-      t += dt; const b = g.rider.bike, s = b.z < 60 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(98, 146, s), here = smooth(146, 206, s), K = g.air.cloud;
+      t += dt; const b = g.rider.bike, s = b.z < 60 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(80, 128, s), here = smooth(146, 206, s), K = g.air.cloud;
       g.air.cloud = damp(K, dark, 1.4, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
-      gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K)); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
+      gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
       // a photographer would not open the lens to turn this into day
       g.air.mood = K > 0.01 ? { key: 0.165 + (DARK - 0.165) * K, film: [1.26 + 0.06 * K, 1.14 - 0.1 * K] } : null;
-      // the first bolt falls behind the cat, when she is right in front: that is what wakes her. Two strokes, the second one longer
-      if (K > 0.72 && !struck && b.x < 8) { next = 0; }
-      if (K > 0.72) { next -= dt; if (next < 0) { next = 9 + d() * 9; bolt = 0; struck++; far = 0.7 + d() * 1.4; /* in the slip of sky between the cat and the long wall, then over the end of the street */ const e = b.yaw + (struck === 1 ? -0.235 : (d() - 0.5) * 0.16), D = 330; fire.strike(b.x + Math.sin(e) * D, b.z + Math.cos(e) * D, 210, 6, Math.sin(e), Math.cos(e)); g.sound.thunder(far, 1.15 - far * 0.25); } }
-      bolt += dt; const blaze = Math.exp(-bolt * 22) + (bolt > 0.12 ? 0.85 * Math.exp(-(bolt - 0.12) * 8) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0); g.air.flash = K * blaze; fire.set(blaze); spouts.update(dt, g.rain, g.rig.camera.position.x, g.rig.camera.position.z, blaze); cat?.update(dt, struck ? 1 : 0);
+      // the first bolt falls while there is still some sky over the cat: that is what wakes her. The second one waits for the end of the other
+      // street, where the sky is wide. Two strokes each, the second one longer
+      next -= dt; const due = struck === 0 ? K > 0.42 : struck === 1 ? b.x > 30 && Math.sin(b.yaw) > 0.9 : next < 0;
+      if (due && dark > 0) {
+        next = 7 + d() * 8; bolt = 0; struck++; far = 0.7 + d() * 1.4; const e = b.yaw + (struck === 1 ? FIRST : struck === 2 ? SECOND : (d() - 0.5) * 0.16), D = 330;
+        fire.strike(b.x + Math.sin(e) * D, b.z + Math.cos(e) * D, 210, 6, Math.sin(e), Math.cos(e)); g.sound.thunder(far, 1.15 - far * 0.25);
+      }
+      bolt += dt; const blaze = Math.exp(-bolt * 22) + (bolt > 0.12 ? 0.85 * Math.exp(-(bolt - 0.12) * 8) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0); g.air.flash = Math.min(1, K * 1.6) * blaze; fire.set(blaze); spouts.update(dt, g.rain, g.rig.camera.position.x, g.rig.camera.position.z, blaze); cat?.update(dt, struck ? 1 : 0);
       // what the drops are seen against: the grey air, the nearest lamp, the headlight, a bolt
-      const R = g.rainfall, L_ = g.air.beam, lamp = R.lamp.value as Vector4; dusk.nearest(b.x + Math.sin(b.yaw) * 4, b.z + Math.cos(b.yaw) * 4, lamp); R.floor.value = place.ground.height(b.x, b.z); R.air.value.setRGB(0.5 + 2.4 * blaze, 0.56 + 2.8 * blaze, 0.64 + 3.4 * blaze); (R.head.value as Vector3).copy(L_.position); const to = R.ahead.value as Vector4; n.copy(L_.target.position).sub(L_.position).normalize(); to.set(n.x, n.y, n.z, L_.intensity > 0 ? 1.6 : 0);
+      const R = g.rainfall, L_ = g.air.beam, lamp = R.lamp.value as Vector4; dusk.nearest(b.x + Math.sin(b.yaw) * 4, b.z + Math.cos(b.yaw) * 4, lamp); (R.roof.value as Vector4).set(1, 0, 0, rain.to); R.floor.value = place.ground.height(b.x, b.z); R.air.value.setRGB(0.5 + 2.4 * blaze, 0.56 + 2.8 * blaze, 0.64 + 3.4 * blaze); (R.head.value as Vector3).copy(L_.position); const to = R.ahead.value as Vector4; n.copy(L_.target.position).sub(L_.position).normalize(); to.set(n.x, n.y, n.z, L_.intensity > 0 ? 1.6 : 0);
       if (!said && here > 0.6) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); }
       const near = ready && Math.abs(b.x - 75) < 110 && b.z > 120; mesh.visible = paper.under.visible = near; if (!near) return;
       const gust = 1.5 + noise1(t * 0.45) * 2.6 + smooth(0.72, 0.95, noise1(t * 0.8 + 7)) * 2.2, steps = Math.max(1, Math.ceil(dt * 90)), h = dt / steps, eye = g.rig.camera.position; let thrown = 0;
