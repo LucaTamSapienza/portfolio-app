@@ -14,7 +14,7 @@ import { MIRRORED, asStatic } from "../world/sun.ts";
 import { at, words } from "./kit.ts";
 
 type RGB = readonly [number, number, number];
-const NAVY: RGB = [0.028, 0.038, 0.075], GREY: RGB = [0.12, 0.12, 0.125], CAMEL: RGB = [0.30, 0.19, 0.10], OLIVE: RGB = [0.085, 0.09, 0.05], WINE: RGB = [0.16, 0.025, 0.035], CREAM: RGB = [0.46, 0.42, 0.34], BLACK: RGB = [0.022, 0.022, 0.025], DENIM: RGB = [0.065, 0.095, 0.16], SAND: RGB = [0.27, 0.22, 0.15], SKY: RGB = [0.18, 0.27, 0.38], RUST: RGB = [0.27, 0.085, 0.035], WHITE: RGB = [0.56, 0.55, 0.52], TEAL: RGB = [0.03, 0.12, 0.13];
+const NAVY: RGB = [0.028, 0.038, 0.075], GREY: RGB = [0.12, 0.12, 0.125], CAMEL: RGB = [0.30, 0.19, 0.10], OLIVE: RGB = [0.085, 0.09, 0.05], WINE: RGB = [0.16, 0.025, 0.035], CREAM: RGB = [0.46, 0.42, 0.34], BLACK: RGB = [0.022, 0.022, 0.025], DENIM: RGB = [0.07, 0.087, 0.122], SAND: RGB = [0.27, 0.22, 0.15], SKY: RGB = [0.18, 0.27, 0.38], RUST: RGB = [0.27, 0.085, 0.035], WHITE: RGB = [0.56, 0.55, 0.52], TEAL: RGB = [0.03, 0.12, 0.13];
 const PALE: RGB = [0.42, 0.265, 0.2], OLD: RGB = [0.37, 0.215, 0.155], BROWN: RGB = [0.15, 0.078, 0.048], DARKER: RGB = [0.062, 0.034, 0.024], SILVER: RGB = [0.30, 0.29, 0.275], FAIR: RGB = [0.21, 0.125, 0.055], CHESTNUT: RGB = [0.07, 0.034, 0.018];
 
 /** Somebody who stays: where, which way, and what he does, one thing after the other. */
@@ -29,13 +29,13 @@ const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; sto
   borgata: (p) => {
     const at = beside(p, "main"); return {
       go: [
-        { cast: "jacket", wear: { skin: OLD, hair: SILVER, top: OLIVE, legs: DENIM, second: GREY, shoe: BROWN }, move: "lead", pace: 1.12, path: run(at, 68, 6, -3.3), from: 44, dog: { top: [0.34, 0.20, 0.09], second: [0.55, 0.5, 0.42] }, nosy: 0.9 },
+        { cast: "jacket", wear: { skin: OLD, hair: SILVER, top: OLIVE, legs: DENIM, second: GREY, shoe: BROWN }, move: "lead", pace: 1.12, path: run(at, 37, 3, -3.3), dog: { top: [0.34, 0.20, 0.09], second: [0.55, 0.5, 0.42] }, nosy: 0.9 },
         { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.085, 0.09, 0.115], shoe: BLACK, second: [0.16, 0.07, 0.04] }, kit: "bags", move: "bags", pace: 0.98, tall: 0.98, path: run(at, 300, 247, -3.3), from: 60, nosy: 0.7 },
       ],
       stay: [
         { cast: "lady", wear: { skin: OLD, hair: [0.12, 0.05, 0.03], top: [0.38, 0.27, 0.33], shoe: WINE }, kit: "beater", move: "beat", at: [-8.44, 28.35], yaw: 1.57, y: 11.67, carpet: true, nosy: 0.25 },
-        { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [8.05, 106.35], yaw: 0.75, nosy: 0.8 },
-        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [8.75, 107.45], yaw: -2.35, nosy: 0.6 },
+        { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [7.95, 105.75], yaw: -2.95, nosy: 0.8 },
+        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [8.0, 104.35], yaw: 0.25, nosy: 0.6 },
         { cast: "girl", wear: { hair: CHESTNUT, top: [0.30, 0.09, 0.07], legs: DENIM, shoe: WHITE, second: NAVY }, kit: "phone", move: "phone", at: at(167.6, -3.3), yaw: 1.2, nosy: 0.4 },
         { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait", at: at(169.6, -3.45), yaw: 2.5, nosy: 0.7 },
       ], stop: at(168.6, -3.62) as P2, bar: [9.52, 106.75, -1.53] };
@@ -49,7 +49,7 @@ const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; sto
         { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN, second: [0.09, 0.16, 0.10] }, kit: "bags", move: "bags", pace: 1.12, path: run(at, 58, 96, -5.0), from: 58, nosy: 0.8 },
       ],
       stay: [
-        { cast: "big", wear: { skin: OLD, hair: GREY, top: [0.045, 0.07, 0.11], legs: [0.045, 0.07, 0.11], second: GREY, shoe: BROWN }, move: "arms", at: [-9.75, 219.3], yaw: 1.75, nosy: 1 },
+        { cast: "big", wear: { skin: OLD, hair: GREY, top: [0.045, 0.07, 0.11], legs: [0.045, 0.07, 0.11], second: GREY, shoe: BROWN }, move: "arms", at: [-9.45, 217.9], yaw: 2.3, nosy: 1 },
         { cast: "youth", wear: { hair: CHESTNUT, top: TEAL, legs: BLACK, shoe: WHITE }, kit: "phone", move: "phone", at: at(121.4, -4.55), yaw: 1.4, nosy: 0.5 },
       ] };
   },
@@ -92,9 +92,15 @@ const SKIN2: RGB = [0.30, 0.17, 0.11];
 /** Metres beyond which nobody is drawn, and within which one sees a nose: on a computer, on a phone. */
 const SEEN = [120, 34], NOSE = [11, 4.5], CROWD = [99, 7];
 
+/** The way he would go with his eyes open: poles, trees and bins stand where they stand. */
+function round(place: Place, path: P2[], side: number): Route {
+  const r = new Route(path), n = Math.max(2, Math.round(r.length / 0.4)), q = Array.from({ length: n + 1 }, (_, i) => { const a = r.at((i / n) * r.length); return [a.x, a.z, Math.cos(a.yaw), -Math.sin(a.yaw)]; }), off = q.map(() => 0);
+  for (let k = 0; k < 14; k++) { q.forEach(([x, z, cx, cz], i) => { const at = (o: number) => place.walls.hit(x + cx * (side + o), z + cz * (side + o), 0.36); if (!at(off[i])) return; for (let d = 0.06; d < 1.1; d += 0.06) { const s = off[i] < 0 ? -1 : 1; if (!at(off[i] + s * d)) { off[i] += s * d; return; } if (!at(off[i] - s * d)) { off[i] -= s * d; return; } } }); if (k < 13) for (let i = 1; i < n; i++) off[i] = off[i] * 0.4 + (off[i - 1] + off[i + 1]) * 0.3; }
+  return new Route(q.map(([x, z, cx, cz], i): P2 => [x + cx * off[i], z + cz * off[i]]));
+}
 class Walker {
   readonly route: Route; s: number; v = 0; aside = 0; private yaw = 0; gone = false; private start = false;
-  constructor(readonly him: Person, readonly who: Go) { this.route = new Route(who.path); this.s = who.ahead ?? 0; this.start = !who.from; }
+  constructor(readonly him: Person, readonly who: Go, place: Place) { this.route = round(place, who.path, who.side ?? 0); this.s = who.ahead ?? 0; this.start = !who.from; }
   step(dt: number, place: Place, bx: number, bz: number, bvx: number, bvz: number, soon: number) {
     const p = this.him, w = this.who; if (!this.start) { const a = this.route.at(this.s); if (Math.hypot(a.x - bx, a.z - bz) < w.from!) this.start = true; else { this.set(place, 0); if (!w.kit) p.does("wait", 0.1); p.step(dt); return; } }
     // somebody is coming: where will he be in a moment, and on which side of me
@@ -134,7 +140,7 @@ function rug() { const rows = 11, P: number[] = [], C: number[] = [], I: number[
 /** Three letters over a door, and somewhere to put the cup down. */
 function bar(x: number, y: number, z: number, yaw: number) {
   const g = at(x, y, z, yaw), t = new Things(new Vector3(), new Vector3()), v = (a: number, b: number, c: number) => new Vector3(a, b, c), IRON: RGB = [0.05, 0.05, 0.055]; t.rod(v(0, 2.98, 0), v(0, 2.98, 0.72), 0.014, 0.014, IRON, 0, 6); t.lump(v(0, 2.68, 0.4), 0.07, 0.24, 0.31, [0.4, 0.38, 0.32], 0, 0.15, 12);
-  t.lump(v(0.1, 0.73, 0.95), 0.3, 0.012, 0.3, [0.42, 0.42, 0.42], 0, 1, 16); t.rod(v(0.1, 0.02, 0.95), v(0.1, 0.72, 0.95), 0.022, 0.022, IRON, 0, 8); t.lump(v(0.1, 0.02, 0.95), 0.19, 0.018, 0.19, IRON, 0, 1, 12); t.rod(v(0.02, 0.745, 1.02), v(0.02, 0.8, 1.02), 0.022, 0.034, [0.6, 0.58, 0.54], 0, 8); t.lump(v(0.02, 0.748, 1.02), 0.06, 0.004, 0.06, [0.6, 0.58, 0.54], 0, 1, 10); g.add(still(t, "bar"));
+  t.lump(v(-1.55, 0.73, 0.75), 0.3, 0.012, 0.3, [0.42, 0.42, 0.42], 0, 1, 16); t.rod(v(-1.55, 0.02, 0.75), v(-1.55, 0.72, 0.75), 0.022, 0.022, IRON, 0, 8); t.lump(v(-1.55, 0.02, 0.75), 0.19, 0.018, 0.19, IRON, 0, 1, 12); t.rod(v(-1.48, 0.745, 0.82), v(-1.48, 0.8, 0.82), 0.022, 0.034, [0.6, 0.58, 0.54], 0, 8); t.lump(v(-1.48, 0.748, 0.82), 0.06, 0.004, 0.06, [0.6, 0.58, 0.54], 0, 1, 10); g.add(still(t, "bar"));
   const w = words([{ text: "BAR", size: 0.21, weight: 700 }], { w: 0.56, h: 0.42, ink: "#7a1712", paper: "#e9dcb8", align: "center", pad: 0.085, glow: 0.62 }), one = w.geometry; w.geometry = mergeGeometries([-1, 1].map((s) => one.clone().rotateY((s * Math.PI) / 2).translate(s * 0.0745, 2.68, 0.4)))!; w.geometry.userData.arranged = true; g.add(w); return g;
 }
 /** Telephones light up the faces of whoever looks at them: all the screens of a place in one sheet. */
@@ -147,7 +153,7 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
   const small = g.stage.tier.lod === 1 ? 1 : 0, sun = place.plan.sky.sunElevation, soft = () => g.soft, stays: { p: Person; w: Stay; t: number; k: number; hop: number; hx: number; hz: number }[] = [], walks: Walker[] = [], dogs: Dog[] = [], all: { p: Person; nosy: number; lit: number; lx: number; lz: number; own: boolean; sit: boolean }[] = []; let traces: Traces | null = null, screens: Screens | null = null, thump = 0;
   void g.rider.later.then(async () => {
     const F = await Folk.come(); if (!F || off) return; const here: Person[] = [], add = (p: Person, own: boolean, nosy = 0.5, sit = false) => { here.push(p); all.push({ p, nosy, lit: 9, lx: 1e9, lz: 0, own, sit }); return p; };
-    plan.go.slice(0, small ? 3 : 99).forEach((w, i) => { const p = add(new Person(F, w, w.move, i + 3), false, w.nosy), k = new Walker(p, w); walks.push(k); k.step(0, place, 1e6, 1e6, 0, 0, 1); if (w.dog) { const d = new Dog(add(new Person(F, { cast: "dog", wear: w.dog }, "dog_walk", 2), false, 0.9), k); dogs.push(d); } });
+    plan.go.slice(0, small ? 3 : 99).forEach((w, i) => { const p = add(new Person(F, w, w.move, i + 3), false, w.nosy), k = new Walker(p, w, place); walks.push(k); k.step(0, place, 1e6, 1e6, 0, 0, 1); if (w.dog) { const d = new Dog(add(new Person(F, { cast: "dog", wear: w.dog }, "dog_walk", 2), false, 0.9), k); dogs.push(d); } });
     plan.stay.slice(0, CROWD[small]).forEach((w, i) => { const own = sun > 0 && !small, p = add(new Person(F, w, [w.move].flat()[0], i * 1.7 + 1), own, w.nosy, w.still); [p.x, p.z] = w.at; p.y = w.y ?? place.ground.height(p.x, p.z); p.yaw = w.yaw; p.put(); stays.push({ p, w, t: 3 + ((i * 2.6) % 5), k: 0, hop: 0, hx: 0, hz: 0 }); if (own) asStatic(p.mesh); if (w.carpet) { const r = rug(); r.position.set(p.x + 0.36, p.y - 0.02, p.z + 0.12); r.rotation.y = w.yaw; if (g.soft) r.userData.soft = softAt(g.soft, p.x + 1, p.y, p.z); asStatic(r); place.root.add(r); } });
     if (plan.bar) { const [x, z, yaw] = plan.bar, b = bar(x, place.ground.height(x, z), z, yaw); b.traverse((o) => { if (g.soft) o.userData.soft = softAt(g.soft, x - 0.8, b.position.y, z); }); asStatic(b); place.root.add(b); }
     if (plan.stop) { const m = busStop(), [x, z] = plan.stop; m.position.set(x, place.ground.height(x, z), z); m.rotation.y = 2.95; if (g.soft) m.userData.soft = softAt(g.soft, x, m.position.y, z); asStatic(m); place.root.add(m); }

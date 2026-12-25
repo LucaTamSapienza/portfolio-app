@@ -84,5 +84,5 @@ const CAR = { panda: [0.85, 1.75], city: [0.88, 1.87], hatch: [0.92, 2.05], van:
 for (const [kind, s, off] of [["car_city_blue", 63.3, -0.96], ["ape", 70.4, -0.86], ["car_city_wine", 92.2, -0.94], ["car_cover_grey", 103.6, -0.24], ["van_white", 109.7, -0.42], ["car_panda_wine", 115.2, -0.22], ["car_city_white", 145.6, -0.3],
   ["car_panda_sand", 172.4, -0.26], ["ape", 176.9, -0.5], ["car_hatch_blue", 262.5, -0.34], ["car_city_any", 268.2, -0.26]]) p.line(kind, "main", "R", s, s, 9, off, { box: CAR[kind.replace("car_", "").split("_")[0]], extra: true });
 for (const s of [133.2, 166.8]) p.line("scooters_one", "main", "R", s, s, 9, -0.42, { box: [0.5, 0.9], extra: true });
-p.prop("chair", 8.72, 106.05, 0.5, { extra: true }).prop("chair", 8.5, 107.35, 2.3, { extra: true });
+p.prop("chair", 9.0, 105.95, 3.3, { extra: true }).prop("chair", 9.15, 104.45, -0.3, { extra: true });
 export default p;

@@ -1,6 +1,6 @@
 // A bird you can look at from two metres: a back that bends, wings with a wrist, a tail that opens to brake.
 // Each one is shaped by the processor and moved by its own matrix, so that nothing smears when forty wings go off at once.
-import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, SRGBColorSpace, type MeshStandardNodeMaterial } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, SRGBColorSpace, Sphere, Vector3, type MeshStandardNodeMaterial } from "three/webgpu";
 import { arrange, solid, softly, type Soft } from "../core/matter.ts";
 import { clamp, lerp, noise2, rng, smooth } from "../core/math.ts";
 
@@ -57,7 +57,7 @@ export class Bird {
     for (const w of [0, 1]) { const o = BODY + w * WING; for (let s = 0; s < STATIONS; s++) for (let c = 0; c < CHORDS; c++) { uv.set([0.008 + 0.484 * (SPAN[s] / SPAN[4]), lerp(0.01, 0.99, ACROSS[c])], (o + s * CHORDS + c) * 2); if (s < STATIONS - 1 && c < CHORDS - 1) { const a = o + s * CHORDS + c; idx.push(a, a + CHORDS, a + 1, a + 1, a + CHORDS, a + CHORDS + 1); } } }
     for (const l of [0, 1]) { const o = BODY + WING * 2 + l * LEG; for (let k = 0; k < 3; k++) { const n = (k + 1) % 3; idx.push(o + k, o + n, o + 3 + k, o + 3 + k, o + n, o + 3 + n); } idx.push(o + 6, o + 7, o + 8); for (let k = 0; k < LEG; k++) uv.set([0.625, 0.19], (o + k) * 2); }
     const g = new BufferGeometry(), red = new Float32Array(COUNT * 3).fill(1); if (kind === "pigeon") for (let k = BODY + WING * 2; k < COUNT; k++) red.set([1, 0.42, 0.3], k * 3); g.setAttribute("position", new BufferAttribute(new Float32Array(COUNT * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(COUNT * 3), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setAttribute("color", new BufferAttribute(red, 3)); g.setIndex(idx);
-    arrange(g); this.pos = g.attributes.position.array as Float32Array; this.nor = g.attributes.normal.array as Int16Array; this.mesh = new Mesh(g, coat(kind)); this.mesh.name = kind; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.scale.setScalar(size); this.mesh.userData.soft = this.soft; this.mesh.userData.tint = new Color(tint); this.mesh.rotation.order = "YXZ"; this.shape();
+    arrange(g); this.pos = g.attributes.position.array as Float32Array; this.nor = g.attributes.normal.array as Int16Array; this.mesh = new Mesh(g, coat(kind)); this.mesh.name = kind; g.boundingSphere = new Sphere(new Vector3(0, 0.12, 0), 0.62); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.scale.setScalar(size); this.mesh.userData.soft = this.soft; this.mesh.userData.tint = new Color(tint); this.mesh.rotation.order = "YXZ"; this.shape();
   }
   /** Writes the bird down as it is now. */
   shape() {
