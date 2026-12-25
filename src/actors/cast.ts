@@ -1,7 +1,7 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
 import { Box3, Group, ImageLoader, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
-import { damp, smooth } from "../core/math.ts";
+import { clamp, damp, smooth } from "../core/math.ts";
 import { outfit } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
@@ -27,7 +27,7 @@ let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */
 export async function enrol(g: Game) {
   new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
-  g.light.mood = (x, z, out) => { const p = g.journey.place, a = GLOWS[p.name]; if (!a) return 0; const m = p.name === "colosseo" ? p.plan.markers.muretto : null; if (!m) return shineOn(a, x, z, out); if (Math.hypot(m.x - x, m.z - z) < 9) return shineOn({ ...a, x: x - 5, z: z - 5 }, x, z, out); return 0; };
+  g.light.mood = (x, z, out) => { const p = g.journey.place, a = GLOWS[p.name]; if (!a) return 0; const m = p.name === "colosseo" ? p.plan.markers.muretto : null; if (!m) return shineOn(a, x, z, out); const far = Math.hypot(m.x - x, m.z - z); g.light.hem = clamp((far - 9) / 12, 0, 1); return far < 9 ? shineOn({ ...a, x: x - 5, z: z - 5 }, x, z, out) : 0; };
   const r = g.rider, far = g.stage.tier.lod === 1, best = async (n: string) => (far ? await g.assets.model(`${n}_lod1.glb`) : null) ?? (await g.assets.model(`${n}.glb`));
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony, far ? ROWS.symphony : null); r.ride(); }
@@ -40,7 +40,7 @@ export async function enrol(g: Game) {
       async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.regard(rider.cat.out ? sight.set(rider.cat.x, rider.cat.y + 0.2, rider.cat.z) : null); l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
-        const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; l.rim.see(Math.hypot(eye.x - me.x, eye.y - me.y - 0.8, eye.z - me.z)); const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0), g.light.halo);
+        const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; l.rim.see(Math.hypot(eye.x - me.x, eye.y - me.y - 0.8, eye.z - me.z)); const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0), g.light.halo, g.light.hem);
         if (rider.body.root !== ridden) wears.add([(ridden = rider.body.root)]);
       },
     };

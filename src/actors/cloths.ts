@@ -10,15 +10,15 @@ import { here, moonlight, type Look } from "../core/matter.ts";
  *  edge, dark cloth needs when there is no sun. low: the same two with a sun on the horizon, which leaves everybody seen from behind in his own
  *  shade. eye: how far the colour is held against that of the lamps: a camera turns navy brown under an orange one and electric under a white one,
  *  an eye remembers what it is looking at. grey: how much colour the night takes away, where its light is not already orange. sun: colour, shine and edge of what must stay black at noon. */
-interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: RGB; night: [number, number]; low: [number, number]; eye: number; grey: number; sun?: [number, number, number]; /** How much more of the light around it takes at noon: a sunlit street behind him is so bright that in the shade of a house he was a hole in it. */ noon?: number; /** Colour left in a room. */ room?: number; /** What a cloth needs to keep its colour under the ceiling lamps of a room, in place of the general rule: black turns brown there, and blue jeans turn khaki. */ indoors?: RGB }
+interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: RGB; night: [number, number]; low: [number, number]; eye: number; grey: number; sun?: [number, number, number]; /** How much more of the light around it takes at noon: a sunlit street behind him is so bright that in the shade of a house he was a hole in it. */ noon?: number; /** Colour left in a room. */ room?: number; /** What a cloth needs to keep its colour under the ceiling lamps of a room, in place of the general rule: black turns brown there, and blue jeans turn khaki. */ indoors?: RGB; /** What it gets from a floodlit monument across the street: a thread along the outline, in parts of the light that comes from behind him, and how much more of the soft light, or black on black is one black. */ hem: [number, number] }
 type RGB = [number, number, number];
 const KINDS: Kind[] = [
-  { test: /^knit/, fibres: [0.032, 0.07], dark: 0.66, rough: 0.8, specular: 0.55, day: [0.52, 0.61, 0.76], night: [1.55, 0.8], low: [1.4, 1.35], eye: 0.38, grey: 0.6, noon: 1.5, room: 0.7 },
-  { test: /^denim/, fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.95, 0.7], low: [1.25, 1], eye: 0.34, grey: 0.68, noon: 1.25, room: 0.6, indoors: [0.82, 1, 1.4] },
-  { test: /^(backpack_fabric|strap)/, fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4], indoors: [0.6, 0.85, 1.36] },
-  { test: /^(plastic|lining|zip|reflective)/, fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
+  { test: /^knit/, hem: [0.16, 0.6], fibres: [0.032, 0.07], dark: 0.66, rough: 0.8, specular: 0.55, day: [0.52, 0.61, 0.76], night: [1.55, 0.8], low: [1.4, 1.35], eye: 0.38, grey: 0.6, noon: 1.5, room: 0.7 },
+  { test: /^denim/, hem: [0.12, 0.5], fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.95, 0.7], low: [1.25, 1], eye: 0.34, grey: 0.68, noon: 1.25, room: 0.6, indoors: [0.82, 1, 1.4] },
+  { test: /^(backpack_fabric|strap)/, hem: [0.15, 0.8], fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4], indoors: [0.6, 0.85, 1.36] },
+  { test: /^(plastic|lining|zip|reflective)/, hem: [0.12, 0.6], fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
   // the scooter under him: black plastic between floodlit walls takes their colour, and the eye still calls it black
-  { test: /^(atlas|paint)$/, fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0, noon: 1.35 },
+  { test: /^(atlas|paint)$/, hem: [0.05, 2], fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0, noon: 1.35 },
 ];
 
 const TONE = new Color(), AIR = new Color();
@@ -33,7 +33,7 @@ function cast(out: Color, x: number, y: number, z: number) {
 }
 
 export class Cloths {
-  private all: { look: Look; kind: Kind; rough: number; specular: number; bump: number; own: Color; dry: Color; near: number; m: Material & { color: Color } }[] = []; private was = -1; private at = -1; private up = -1; private lit = 0; private air = new Color(0, 0, 0);
+  private all: { look: Look; kind: Kind; rough: number; specular: number; bump: number; own: Color; dry: Color; near: number; m: Material & { color: Color } }[] = []; private was = -1; private at = -1; private up = -1; private lit = 0; private hem = 0; private air = new Color(0, 0, 0);
   private seen = new Set<Material>();
   constructor(roots: Object3D[]) { this.add(roots); }
   /** Clothes that arrive later come `toned`: they took their colour from the ones already here. They are looked at from two metres
@@ -46,17 +46,18 @@ export class Cloths {
   }
   /** `wet`: 0 dry, 1 soaked. `dark`: 0 in the sun, 1 at night or under the storm: that is when an edge of light tells a shoulder from the road.
    *  `high`: 0 with the sun on the horizon, 1 when it stands over him. `x y z`: from him to the eye. `room`: under a roof.
-   *  `halo`: something big and bright stands in front of him, and his outline is drawn with it: wool against the light has a hem of fire. */
-  set(wet: number, dark: number, high: number, x: number, y: number, z: number, room = false, halo = 0) {
-    if (room) { AIR.copy(BULB); high = 0.55; } else cast(AIR, x, y, z); const moved = Math.abs(AIR.r - this.air.r) + Math.abs(AIR.b - this.air.b); if (Math.abs(wet - this.was) < 0.004 && Math.abs(dark - this.at) < 0.004 && Math.abs(high - this.up) < 0.01 && Math.abs(halo - this.lit) < 0.02 && moved < 0.012) return;
-    this.was = wet; this.at = dark; this.up = high; this.lit = halo; this.air.copy(AIR); const low = (1 - high) * (1 - dark);
+   *  `halo`: something big and bright stands in front of him, and his outline is drawn with it: wool against the light has a hem of fire.
+   *  `hem`: he rides past something floodlit that is higher than the houses, and what is black on him would be one black. */
+  set(wet: number, dark: number, high: number, x: number, y: number, z: number, room = false, halo = 0, hem = 0) {
+    if (room) { AIR.copy(BULB); high = 0.55; } else cast(AIR, x, y, z); const moved = Math.abs(AIR.r - this.air.r) + Math.abs(AIR.b - this.air.b); if (Math.abs(wet - this.was) < 0.004 && Math.abs(dark - this.at) < 0.004 && Math.abs(high - this.up) < 0.01 && Math.abs(halo - this.lit) < 0.02 && Math.abs(hem - this.hem) < 0.02 && moved < 0.012) return;
+    this.was = wet; this.at = dark; this.up = high; this.lit = halo; this.hem = hem; this.air.copy(AIR); const low = (1 - high) * (1 - dark);
     for (const c of this.all) {
       const k = c.kind, [ink, skin, rim] = k.sun?.map((v) => lerp(1, v, high * (1 - dark))) ?? [1, 1, 1], held = k.eye * lerp(0.4, 1, dark), back = (v: number) => clamp(v ** -held, 0.5, 2.4);
       const f = lerp(k.fibres[0], k.fibres[1], wet) * lerp(0.35, 1, dark) * c.near * rim, glow = c.near < 1 || !/^(knit|denim)/.test(c.m.name) ? 0 : halo; c.look.fuzz!.setRGB(c.own.r + f * (1 + 1.7 * glow), c.own.g + f * (1 + 0.7 * glow), c.own.b + f * (1 - 0.2 * glow)).multiplyScalar(lerp(1, k.night[1], dark) + low * (k.low[1] / 0.35 - 1) * c.near);
       c.look.rough = Math.min(1.25, c.rough * lerp(1, k.rough, wet) * lerp(1, 1.2, dark * (1 - wet))); c.look.specular = lerp(c.specular, k.specular, wet) * skin * lerp(1, 0.6, dark * (1 - wet));
       // a stitch is thinner than a pixel from the saddle, and at night each one that finds a lamp is a white dot
-      c.look.bump = c.bump * lerp(1, 0.6, dark); if (room && k.indoors) TONE.setRGB(...k.indoors); else TONE.setRGB(back(AIR.r), back(AIR.g), back(AIR.b)); c.m.color.copy(c.dry).multiplyScalar(lerp(1, k.dark, wet) * ink * (room ? k.room ?? 1 : 1)).multiply(TONE); /* the edge is lit from behind him, not from the side one looks at: TONE may calm it, never tint it */ c.look.fuzz!.multiplyScalar(Math.min(1, TONE.r, TONE.g, TONE.b));
-      const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g)); c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1) + high * (1 - dark) * ((k.noon ?? 1) - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1); // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
+      c.look.bump = c.bump * lerp(1, 0.6, dark); if (room && k.indoors) TONE.setRGB(...k.indoors); else TONE.setRGB(back(AIR.r), back(AIR.g), back(AIR.b)); c.m.color.copy(c.dry).multiplyScalar(lerp(1, k.dark, wet) * ink * (room ? k.room ?? 1 : 1)).multiply(TONE); /* the edge is lit from behind him, not from the side one looks at: TONE may calm it, never tint it */ c.look.fuzz!.multiplyScalar(Math.min(1, TONE.r, TONE.g, TONE.b)); c.look.hem = k.hem[0] * hem * c.near;
+      const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g)); c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1) + high * (1 - dark) * ((k.noon ?? 1) - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1) * (1 + k.hem[1] * hem); // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
     }
   }
 }

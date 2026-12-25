@@ -19,13 +19,15 @@ export class ActorLight {
   private now = twelve(); private want = twelve();
   /** How much of that he gets where he stands, 0 to 1: the loose fibres on his outline take it before the cloth does (cloths.ts). */
   halo = 0;
+  /** The same for whoever goes past something as tall as a hill and lit from top to bottom: all that is black on him gets an edge on that side, his scooter too. Written with `mood`. */
+  hem = 0;
   /** `sources`: the lights that reach whoever moves. Lamps overhead count here and nowhere else. */
   constructor(surround: Surround, sources: Light[]) { setLights(sources, surround.target.texture, surround.size, () => surround.blind); }
   /** A bounce card for whoever the picture is about: soft light only. */
   favour(o: Object3D, k = 1.7) { o.traverse((c) => { for (const m of [(c as Mesh).material].flat()) if (m) ((m.userData.look ??= {}) as Look).card = k; }); }
 
   update(dt: number, soft: SoftLight | null, x: number, z: number, y: number, open: number, lamp: Color, snap = false) {
-    const W = this.want, t = 1 - open; bulbs.open = open; bulbs.stamp++; here.y = y; if (soft) { [here.low, here.high] = soft.info.heights; sample(soft, x, z, W); } else for (const w of W) w.setRGB(0, 0, 0); this.halo = 0; if (open > 0.02) { this.extra?.(x, y, z, W); this.halo = this.mood?.(x, z, W) ?? 0; }
+    const W = this.want, t = 1 - open; bulbs.open = open; bulbs.stamp++; here.y = y; if (soft) { [here.low, here.high] = soft.info.heights; sample(soft, x, z, W); } else for (const w of W) w.setRGB(0, 0, 0); this.halo = this.hem = 0; if (open > 0.02) { this.extra?.(x, y, z, W); this.halo = this.mood?.(x, z, W) ?? 0; }
     // inside, lit tiles on both sides, soot above and asphalt below
     for (let i = 0; i < 12; i++) { const c = i % 6, k = (c === 2 ? 0.26 : c === 3 ? 0.17 : 0.4) * t, w = W[i], n = this.now[i]; w.setRGB(w.r * open + lamp.r * k, w.g * open + lamp.g * k, w.b * open + lamp.b * k); if (snap) n.copy(w); else n.setRGB(damp(n.r, w.r, 9, dt), damp(n.g, w.g, 9, dt), damp(n.b, w.b, 9, dt)); tintOf(here, i, n.r, n.g, n.b); }
   }

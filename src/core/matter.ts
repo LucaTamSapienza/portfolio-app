@@ -8,14 +8,14 @@ import { glint } from "./bulbs.ts";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
 
 const {
-  atan, attribute, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, Fn, If, length, lights, log2, luminance, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, time, uniform, uv, varying, vec2, vec3, vec4,
+  atan, attribute, cameraPosition, cameraWorldMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, Fn, If, length, lights, log2, luminance, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, time, uniform, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 type N = any;
 
 export interface Look {
   map?: Texture | null; /** Shade, roughness and metal in the three channels. */ orm?: Texture | null; normal?: Texture | null; bump?: number; rough?: number; metal?: number; /** The texture hides some soft light in its red channel. */ ao?: number;
   /** UV set of the two kinds of maps. */ set?: number; setN?: number;
-  /** A tile of cloth: normal in red and green, light and dark of the thread in blue. */ weave?: Texture | null; /** Tiles for one unit of UV. */ weaves?: number; relief?: number; thread?: number; /** Light caught by loose fibres on the edge. */ fuzz?: Color;
+  /** A tile of cloth: normal in red and green, light and dark of the thread in blue. */ weave?: Texture | null; /** Tiles for one unit of UV. */ weaves?: number; relief?: number; thread?: number; /** Light caught by loose fibres on the edge. */ fuzz?: Color; /** Light that comes from behind and goes around the outline: a thread, as strong as what stands there is bright. */ hem?: number;
   /** How much it shines by itself with its own colours, and how much it answers to light. */ shine?: number; lit?: number; /** Light of a lamp, read at every frame. */ glow?: Vector3; opacity?: number;
   specular?: number; /** Lacquer over the paint. */ coat?: number; coatRough?: number; /** Metres above the surface where shadows are read: hides the grid of coarse cloth. */ lift?: number;
   /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3; /** How much the light of the second lamp, and its own shine, dances as light does when moving water throws it back. */ ripple?: number;
@@ -64,7 +64,7 @@ class CarLight extends PhysicalLightingModel {
 }
 
 /** Everything the three shaders share, made once the lights and the live cube exist. */
-let world: { around: N; car: N; lit: N; soft: N } | null = null;
+let world: { around: N; car: N; lit: N; soft: N; behind: N } | null = null;
 /** What whoever has no light of its own is lit by: read around the rider at every frame. */
 export const here = softly();
 /** The moon is too weak for a street with lamps, but it draws an edge on a shoulder: only people, animals and what they ride get it. `from`: where it comes from. */
@@ -72,9 +72,9 @@ export const moonlight = { colour: uniform(new Color(0, 0, 0)) as N, from: unifo
 /** `blind`: true while the cube itself is being painted, where nobody can look into it. */
 export function setLights(sources: Light[], cube: Texture, size: number, blind: () => boolean) {
   const side = (i: number, k: 0 | 1) => knob(new Matrix3(), (_, o) => ((o.userData.soft as Soft | undefined) ?? here).at[i * 2 + k]), own = (f: (s: Soft) => number) => knob(0, (_, o) => f((o.userData.soft as Soft | undefined) ?? here));
-  const lo = [side(0, 0), side(0, 1)], hi = [side(1, 0), side(1, 1)], y = own((s) => s.y), low = own((s) => s.low), high = own((s) => s.high), k = clamp((positionWorld as N).y.sub(y).sub(low).div(high.sub(low)), 0, 1), n = normalWorld as N, w = n.mul(n);
-  const pick = (m: N[]) => select(n.x.greaterThan(0), m[0].element(0), m[0].element(1)).mul(w.x).add(select(n.y.greaterThan(0), m[0].element(2), m[1].element(0)).mul(w.y)).add(select(n.z.greaterThan(0), m[1].element(1), m[1].element(2)).mul(w.z));
-  const live = cubeSlot(() => (blind() ? null : cube)), silver = moonlight.colour.mul(max(dot(n, moonlight.from), 0)); world = { around: () => new Around(live, Math.log2(size)), car: () => new AroundCar(live, Math.log2(size)), lit: lights(sources), soft: mix(pick(lo), pick(hi), k).add(silver).mul(knob(1, (l: Look) => l.card)) };
+  const lo = [side(0, 0), side(0, 1)], hi = [side(1, 0), side(1, 1)], y = own((s) => s.y), low = own((s) => s.low), high = own((s) => s.high), k = clamp((positionWorld as N).y.sub(y).sub(low).div(high.sub(low)), 0, 1), n = normalWorld as N, past = (positionWorld as N).sub(cameraPosition).normalize();
+  const pick = (m: N[], n: N) => { const w = n.mul(n); return select(n.x.greaterThan(0), m[0].element(0), m[0].element(1)).mul(w.x).add(select(n.y.greaterThan(0), m[0].element(2), m[1].element(0)).mul(w.y)).add(select(n.z.greaterThan(0), m[1].element(1), m[1].element(2)).mul(w.z)); };
+  const live = cubeSlot(() => (blind() ? null : cube)), silver = moonlight.colour.mul(max(dot(n, moonlight.from), 0)); world = { around: () => new Around(live, Math.log2(size)), car: () => new AroundCar(live, Math.log2(size)), lit: lights(sources), soft: mix(pick(lo, n), pick(hi, n), k).add(silver).mul(knob(1, (l: Look) => l.card)), behind: mix(pick(lo, past), pick(hi, past), k) };
 }
 /** Dresses any node material in the light of the place: soft light, the live cube, the sun and the lamps. */
 export function underSky<T extends Material>(m: T): T { const a = m as any; a.lightMapNode = world!.soft; a.lightsNode = world!.lit; a.setupEnvironment = () => world!.around(); return m; }
@@ -105,7 +105,7 @@ function nodes() {
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)).add(far.mul(0.3)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0))); // `userData.mist`, 0 to 1: wet glass too far away to count the drops only mirrors softly
     if (old) age(base, rough, up); kept.assign(1);
-    const edge = clamp(dot(up, positionViewDirection).abs(), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch. `abs`: a side that has already turned past the outline is no longer its edge */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
+    const edge = clamp(dot(up, positionViewDirection).abs(), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch. `abs`: a side that has already turned past the outline is no longer its edge */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)).add(world!.behind.mul(number("hem", 0)).mul(edge.mul(edge))));
     return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)).mul(colour.a)); // the fourth colour of a vertex is how much of it there is: `arrange` fills it, only who writes it by hand uses it
   });
   const three = texture(bake, b).rgb, soft = mix(world!.soft, bulbs.mul(three.mul(vec3(1, dance, 1))), knob(0, (l: Look) => (l.bake ? 1 : 0)));

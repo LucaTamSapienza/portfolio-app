@@ -59,6 +59,15 @@ function bald(p: BufferAttribute, tris: number[]) {
   for (let s = 0; s <= S; s++) for (let k = 0; k <= K; k++) { const a = (k / K) * Math.PI * 2, b = (s / S) * Math.PI * 2, q = reach[k % K] - 0.0012, r = mid + Math.sin(a) * q, side = smooth(0.35, 0.8, Math.abs(Math.cos(a))), c = 0.046 - 0.018 * side + 0.02 * smooth(0.93, 1, Math.sin(a)); P.push(Math.cos(a) * q, Math.sin(b) * r, Math.cos(b) * r); C.push(c, c * 0.99, c * 0.97); if (s < S && k < K) { const o = s * (K + 1) + k; I.push(o, o + 1, o + K + 1, o + 1, o + K + 2, o + K + 1); } }
   const g = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("color", new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
+/** The brake disc without its holes: turning, they are one grey a little darker than the steel, and the edge of the disc is a circle. Drawn one by one they tore it to pieces. */
+function plate(p: BufferAttribute, tris: number[]) {
+  let a = 9, b = 0, l = 9, r = -9; for (const i of tris) { const d = Math.hypot(p.getY(i), p.getZ(i)), x = p.getX(i); a = Math.min(a, d); b = Math.max(b, d); l = Math.min(l, x); r = Math.max(r, x); }
+  // across the ring: the inner edge, the part no pad ever touches, the polished band, the outer edge
+  const S = 72, P: number[] = [], N: number[] = [], C: number[] = [], I: number[] = [], worn = a + (b - a) * 0.3, bands: [number, number, number, number][] = [[a, 0.25, a, 0.25], [a, 0.34, worn, 0.34], [worn, 0.62, b, 0.66], [b, 0.5, b, 0.5]];
+  const strip = (x0: number, r0: number, c0: number, x1: number, r1: number, c1: number, nx: number, nr: number) => { const o = P.length / 3; for (let s = 0; s <= S; s++) { const t = (s / S) * Math.PI * 2, y = Math.sin(t), z = Math.cos(t); for (const [x, q, c] of [[x0, r0, c0], [x1, r1, c1]]) { P.push(x, y * q, z * q); N.push(nx, y * nr, z * nr); C.push(c, c * 0.985, c * 0.96); } if (s < S) { const k = o + s * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } };
+  for (const [r0, c0, r1, c1] of bands) if (r0 === r1) strip(l, r0, c0, r, r1, c1, 0, r0 === a ? -1 : 1); else for (const [x, n] of [[l, -1], [r, 1]]) strip(x, r0, c0, x, r1, c1, n, 0);
+  const g = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)).setAttribute("color", new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); return g;
+}
 /** Above walking pace nobody can count the spokes of a wheel. A camera that takes sixty pictures a second counts them wrong, and the wheel
  *  seems to stand still or to go backwards: so they leave, and the fans they draw in the air take their place, turning as slowly as in a film. */
 function whirl(wheel: Mesh) {
@@ -66,17 +75,20 @@ function whirl(wheel: Mesh) {
   const g = wheel.geometry, p = g.attributes.position as BufferAttribute, I = g.index!, up = Int32Array.from({ length: p.count }, (_, i) => i), at = new Map<string, number>(), top = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ray = (i: number) => Math.hypot(p.getY(i), p.getZ(i));
   for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 5e3)},${Math.round(p.getY(i) * 5e3)},${Math.round(p.getZ(i) * 5e3)}`, o = at.get(k); if (o === undefined) at.set(k, i); else up[top(i)] = top(o); }
   for (let t = 0; t < I.count; t += 3) { const a = top(I.getX(t)); up[top(I.getX(t + 1))] = a; up[top(I.getX(t + 2))] = a; }
-  const long = new Map<number, number>(), wide = new Map<number, number>(); for (let i = 0; i < p.count; i++) { const k = top(i); long.set(k, Math.max(long.get(k) ?? 0, ray(i))); wide.set(k, Math.max(wide.get(k) ?? 0, Math.abs(p.getX(i)))); }
-  const rest: number[] = [], spokes: number[] = [], tyre: number[] = []; for (let t = 0; t < I.count; t += 3) { const q = [I.getX(t), I.getX(t + 1), I.getX(t + 2)], k = top(q[0]), l = long.get(k)!; (l > 0.15 && l < RIM + 0.006 && wide.get(k)! < 0.026 ? spokes : Math.min(ray(q[0]), ray(q[1]), ray(q[2])) > TYRE ? tyre : rest).push(...q); }
+  const long = new Map<number, number>(), near = new Map<number, number>(), wide = new Map<number, number>(); for (let i = 0; i < p.count; i++) { const k = top(i); long.set(k, Math.max(long.get(k) ?? 0, ray(i))); near.set(k, Math.min(near.get(k) ?? 9, ray(i))); wide.set(k, Math.max(wide.get(k) ?? 0, Math.abs(p.getX(i)))); }
+  const rest: number[] = [], spokes: number[] = [], tyre: number[] = [], disc: number[] = []; for (let t = 0; t < I.count; t += 3) { const q = [I.getX(t), I.getX(t + 1), I.getX(t + 2)], k = top(q[0]), l = long.get(k)!; (near.get(k)! > 0.055 && l < 0.13 ? disc : l > 0.15 && l < RIM + 0.006 && wide.get(k)! < 0.026 ? spokes : Math.min(ray(q[0]), ray(q[1]), ray(q[2])) > TYRE ? tyre : rest).push(...q); }
   const part = (ix: number[]) => { const o = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(ix); o.userData = g.userData; o.boundingSphere = g.boundingSphere; return o; };
-  const still = new Mesh(part([...spokes, ...tyre]), wheel.material); still.name = `${wheel.name}_still`; still.receiveShadow = still.castShadow = true; still.layers.mask = wheel.layers.mask; wheel.geometry = part(rest);
+  const still = new Mesh(part([...spokes, ...tyre, ...disc]), wheel.material); still.name = `${wheel.name}_still`; still.receiveShadow = still.castShadow = true; still.layers.mask = wheel.layers.mask; wheel.geometry = part(rest);
   const P: number[] = [], N: number[] = [], T: number[] = [], J: number[] = [], n = 48; for (let i = 0; i <= n; i++) for (const r of [HUB, RIM]) { const a = (i / n) * Math.PI * 2; P.push(0.012, Math.sin(a) * r, Math.cos(a) * r); N.push(1, 0, 0); T.push(i / n, r === RIM ? 1 : 0); if (i < n && r === RIM) { const o = i * 2; J.push(o, o + 1, o + 3, o, o + 3, o + 2); } }
   const d = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)).setAttribute("uv", new BufferAttribute(new Float32Array(T), 2)); d.setIndex(J);
   const blur = new Mesh(arrange(d), clear({ map: fans(p, spokes), rough: 1, specular: 0.12 }, "wheel_fans")), look = blur.material.userData.look; blur.name = `${wheel.name}_fans`; blur.receiveShadow = true;
-  const round = new Mesh(arrange(bald(p, tyre)), rubber()); round.name = `${wheel.name}_round`; round.receiveShadow = round.castShadow = true; round.layers.mask = wheel.layers.mask; blur.visible = round.visible = false; wheel.add(still, blur, round); let seen = 0;
-  return (k: number, angle: number, dt: number) => { seen += SEEMS * dt; still.visible = k < 0.6; round.visible = !still.visible; blur.visible = k > 0.02; look.opacity = k; blur.rotation.x = seen - angle; wheel.userData.fast = still.userData.fast = 2.6 * k; };
+  // what is the same all the way round does not turn: the eye cannot tell, and the picture put together over time keeps a clean edge on it
+  const round = new Mesh(arrange(bald(p, tyre)), rubber()), spun = [round]; round.name = `${wheel.name}_round`; if (disc.length) { const d = new Mesh(arrange(plate(p, disc)), steel()); d.name = `${wheel.name}_disc`; spun.push(d); }
+  for (const o of spun) { o.receiveShadow = o.castShadow = true; o.layers.mask = wheel.layers.mask; o.visible = false; } blur.visible = false; wheel.add(still, blur, ...spun); let seen = 0;
+  return (k: number, angle: number, dt: number) => { seen += SEEMS * dt; still.visible = k < 0.5; for (const o of spun) { o.visible = !still.visible; o.rotation.x = -angle; } blur.visible = k > 0.02; look.opacity = k; blur.rotation.x = seen - angle; wheel.userData.fast = still.userData.fast = 2.6 * k; };
 }
 let made: ReturnType<typeof solid> | null = null; const rubber = () => (made ??= solid({ rough: 0.94, specular: 0.4 }, "rubber"));
+let cast: ReturnType<typeof solid> | null = null; const steel = () => (cast ??= solid({ rough: 0.36, metal: 1 }, "brake_disc"));
 
 /** Black on black in the shade of a street is a hole in the picture: whoever photographs a scooter holds a white card next to it. Soft light only. */
 const CARD = 1.9;
@@ -106,7 +118,7 @@ export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ
     straight() { steer.quaternion.copy(qs); front.position.copy(pf); root.updateMatrixWorld(true); },
     pose(b, dt) {
       steer.quaternion.copy(qs).multiply(q.setFromAxisAngle(Y, b.steerAngle)); front.position.copy(pf); front.position.y += b.fork / RAKE; front.quaternion.copy(qf).multiply(q.setFromAxisAngle(X, b.wheelF));
-      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; const quick = smooth(2.6, 6, Math.abs(b.speed)); wheels.forEach((w, i) => w(quick, i ? b.wheelR : b.wheelF, dt)); if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
+      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; const quick = smooth(1.7, 4.1, Math.abs(b.speed)); wheels.forEach((w, i) => w(quick, i ? b.wheelR : b.wheelF, dt)); if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
       const on = b.engineOn ? 1 : 0; level.brake = damp(level.brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); for (const k of ["tail", "head", "dash"] as const) level[k] = damp(level[k], on, 12, dt); for (const [g, c, k] of wired) g.copy(c).multiplyScalar(level[k]); if (lens) lens[0].addScaledVector(stop, level.brake);
     },
   };
