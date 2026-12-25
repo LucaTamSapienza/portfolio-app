@@ -8,7 +8,7 @@ import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 import { Vector3 } from "three";
 import { statSync } from "node:fs";
 
-/** A point inside the neck and the way the neck goes, nose first (src/actors/lulu/bell.ts). Then the cut, in metres along the neck, and how long the fur is on the two sides of it, over 26 mm. */
+/** A point inside the neck and the way the neck goes, nose first (src/actors/lulu/collar.ts). Then the cut, in metres along the neck, and how long the fur is on the two sides of it, over 26 mm. */
 const O = new Vector3(0, 0.236, 0.176), N = new Vector3(0, 0.6, 0.8).normalize(), FROM = -0.024, TO = 0.028, BEHIND = 15.2 / 26, AHEAD = 10.2 / 26;
 const [src, out] = process.argv.slice(2); await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder }), doc = await io.read(src), root = doc.getRoot();

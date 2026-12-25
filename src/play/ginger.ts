@@ -1,5 +1,5 @@
 // There is a ginger cat. Wherever the ride goes he is already there, sitting, and he has been for a while. Lulù noticed.
-import { Color, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Material, type Mesh, type Object3D } from "three/webgpu";
+import { Color, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Mesh, type Object3D } from "three/webgpu";
 import { Lulu } from "../actors/lulu/body.ts";
 import { softAt } from "../actors/lit.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
@@ -38,7 +38,7 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
     // a car can still be on its way: he waits for something to sit on
     for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
     const c = (him = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6, { map, far: distant })); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
-    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; if (/^(collar|bell)$/.test((m.material as Material).name)) m.visible = false; }); c.tint(0.7, 0.56, 0.46); c.update(1 / 60, 0);
+    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; }); c.tint(0.7, 0.56, 0.46); c.update(1 / 60, 0);
     await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); g.air.shadow.refresh(); g.contact.guest.set(p.x, p.y, p.z, base); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
   });
   return {
