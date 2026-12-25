@@ -1,12 +1,12 @@
 // Number plates that nobody can have. Italy never gives out the letters I, O, Q and U, so a plate with one of them does not
 // belong to anybody; the numbers are for whoever has ever read the answers of a server. One picture and one call per place.
 import { BufferGeometry, CanvasTexture, Euler, Float32BufferAttribute, Matrix4, Mesh, Quaternion, SRGBColorSpace, Vector3, type Object3D } from "three/webgpu";
-import { arrange, clear } from "../core/matter.ts";
+import { arrange, solid } from "../core/matter.ts";
 
 /** Height of its middle, distance from the middle of the vehicle, how much it looks up, how wide (metres) it is written. */
 type Face = [y: number, z: number, up: number, wide: number];
-const CAR = 0.52, SMALL = 0.177, FACES: Record<string, { front?: Face; back: Face }> = {
-  panda: { front: [0.375, 1.7024, 0.02, 0.37], back: [0.545, -1.7154, 0.04, CAR] }, city: { front: [0.48, 1.7378, 0.03, CAR], back: [0.47, -1.7396, 0.03, CAR] }, hatch: { front: [0.4985, 1.983, 0.03, CAR], back: [0.744, -1.9088, 0.03, CAR] },
+const CAR = 0.516, SMALL = 0.172, FACES: Record<string, { front?: Face; back: Face }> = {
+  panda: { front: [0.375, 1.7024, 0.02, 0.366], back: [0.545, -1.7154, 0.04, CAR] }, city: { front: [0.48, 1.7378, 0.03, CAR], back: [0.47, -1.7396, 0.03, CAR] }, hatch: { front: [0.4985, 1.983, 0.03, CAR], back: [0.744, -1.9088, 0.03, CAR] },
   van: { front: [0.5, 2.0485, 0.03, CAR], back: [0.56, -2.117, 0.03, CAR] }, ape: { back: [0.455, -1.4294, 0, SMALL] }, scooters: { back: [0.508, -0.9428, 0.4905, SMALL] },
 };
 /** Long ones: found, not found, moved for good, too large, the usual suspects. */
@@ -19,23 +19,24 @@ const PEN: Record<string, string> = {
 };
 const W = 1024, H = 1024, ROW = 112, BOX = 256, cell = (i: number) => [(i % 2) * 512, Math.floor(i / 2) * ROW, 512, 110] as const, box = (i: number) => [i * BOX, 6 * ROW + 32, BOX, BOX] as const;
 const ink = (() => {
-  let m: ReturnType<typeof clear> | null = null; return () => {
-    if (m) return m; const c = document.createElement("canvas"), x = c.getContext("2d")!, k = matchMedia("(pointer: coarse)").matches ? 0.5 : 1; c.width = W * k; c.height = H * k; x.strokeStyle = "#17181f"; x.lineJoin = "round";
+  let m: ReturnType<typeof solid> | null = null; return () => {
+    if (m) return m; const c = document.createElement("canvas"), x = c.getContext("2d")!, k = matchMedia("(pointer: coarse)").matches ? 0.5 : 1; c.width = W * k; c.height = H * k; x.scale(k, k); x.fillStyle = "#dcdcd8"; x.fillRect(0, 0, W, H); x.fillStyle = "#264b9e"; for (const [n, of, share] of [[LONG.length, cell, 0.066], [SQUARE.length, box, 0.122]] as const) for (let i = 0; i < n; i++) { const [a, b, w, h] = of(i); x.fillRect(a, b, w * share, h); x.fillRect(a + w * (1 - share), b, w * share, h); }
+    x.strokeStyle = "#17181f"; x.lineJoin = "round";
     /** `tall`: height of a letter in pixels, `wide`: how much of its natural width it keeps. */
     const write = (text: string, cx: number, cy: number, tall: number, wide: number) => { const u = tall / 16, step = 12.6 * u * wide, gap = 7.4 * u * wide, w = [...text].reduce((n, l) => n + (l === " " ? gap : step), -2.6 * u * wide); let at = cx - w / 2; for (const l of text) { if (l === " ") { at += gap; continue; } x.setTransform(k * u * wide, 0, 0, k * u, k * at, k * (cy - tall / 2)); x.lineWidth = 2.05; x.stroke(new Path2D(PEN[l])); at += step; } };
-    LONG.forEach((t, i) => { const [a, b, w, h] = cell(i); write(t, a + w / 2, b + h / 2, 74, 0.86); }); SQUARE.forEach((t, i) => { const [a, b, w, h] = box(i), [up, down] = t.split("|"); write(up, a + w / 2, b + h * 0.285, 84, 1.15); write(down, a + w / 2, b + h * 0.72, down === "LÙ" ? 78 : 84, down.length > 2 ? 0.86 : 1.15); });
-    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return (m = clear({ map: t, rough: 0.5, specular: 0.5 }, "plate_ink"));
+    LONG.forEach((t, i) => { const [a, b, w, h] = cell(i); write(t, a + w / 2, b + h / 2, 74, 0.86); }); SQUARE.forEach((t, i) => { const [a, b, w, h] = box(i), [up, down] = t.split("|"); /* under the two screws */ write(up, a + w / 2, b + h * 0.4, 70, 1.3); write(down, a + w / 2, b + h * 0.765, 70, down.length > 2 ? 1 : 1.3); });
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return (m = solid({ map: t, rough: 0.45 }, "plate"));
   };
 })();
 
 export interface Plate { kind: string; m: Matrix4; text: string }
-/** The writing of many plates, front and back. */
+/** Many plates, front and back. Solid, and not ink on the plate of the model: only what is solid leaves a trace of how it moves. */
 export function plates(list: Plate[]): Mesh {
   const P: number[] = [], N: number[] = [], T: number[] = [], I: number[] = [], v = new Vector3(), n = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), at = new Matrix4();
   for (const { kind, m, text } of list) for (const [end, face] of Object.entries(FACES[kind] ?? {}) as [string, Face][]) {
     const [y, z, up, wide] = face, long = LONG.indexOf(text), [a, b, w, h] = long >= 0 ? cell(long) : box(Math.max(0, SQUARE.indexOf(text))), high = (wide * h) / w, o = P.length / 3; if ((wide === SMALL) !== long < 0) continue;
     at.compose(v.set(0, y, z), q.setFromEuler(new Euler(-up, end === "front" ? 0 : Math.PI, 0, "YXZ")), one).premultiply(m); n.set(0, 0, 1).transformDirection(at);
-    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, 0.0006).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, wide === SMALL ? 0.0006 : 0.002).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
   const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("normal", new Float32BufferAttribute(N, 3)); g.setAttribute("uv", new Float32BufferAttribute(T, 2)); g.setIndex(I); const o = new Mesh(arrange(g), ink()); o.name = "plates"; o.receiveShadow = true; o.castShadow = false; o.userData.unseen = true; return o;
 }
