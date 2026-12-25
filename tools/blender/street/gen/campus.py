@@ -33,7 +33,7 @@ def rack(p):
 
 def bench(p):
     """Two blocks and a slab of travertine, the edge rounded by ninety years of trousers. Its front looks at +z."""
-    for x in (-.72, .72): p.box((x, .165, 0), (.30, .33, .38), bevel=.012, tint=(.50, .47, .40), own=0, rough=.85, grime=.9, faces="lrfb")
+    for x in (-.72, .72): p.box((x, .165, 0), (.30, .33, .38), tint=(.50, .47, .40), own=0, rough=.85, grime=.9, faces="lrfb")
     p.box((0, .395, 0), (2.1, .13, .50), bevel=.024, tint=(.60, .57, .49), own=0, rough=.62, grime=.55, faces="udlrfb")
 def transenna(p):
     """The barrier with the closed top, the one that carries notices."""
@@ -61,13 +61,13 @@ def spill(p):
 #: Where the pages of whoever studied outside ended up: against whatever stopped them.
 PAGES = ((-21.7, 84.6, .4), (-21.2, 85.3, 1.9), (-21.9, 87.4, 2.6), (-14.6, 83.7, .2), (-13.2, 85.3, 1.1), (-6.9, 90.6, .8), (-3.4, 90.9, 2.1), (-21.6, 101.6, 2.9), (21.6, 83.4, .5), (21.1, 85.9, 1.7), (-16.4, 80.2, 1.3), (-9.6, 86.9, 2.2))
 def square(S):
-    """Benches, barriers, pages. Each one stands clear of the way through, or nothing is built."""
+    """Benches, barriers, pages. Each one stands clear of the way through, or nothing is built. `yard_`: a phone does without."""
     way = np.array(S.plan.d["route"]); rng = np.random.default_rng(9); at = lambda x, z: v3(x, float(S.plan.y(x, z)), z)
     for q in S.plan.d["props"]:
         if q["type"] not in ("bench_stone", "transenna") and not q.get("full"): continue
         near = np.hypot(way[:, 0] - q["x"], way[:, 1] - q["z"]).min(); assert near > 3, f"{q['type']} at {q['x']}, {q['z']} is {near:.1f} m from the way through"
-        name, build = dict(bench_stone=("bench_stone", bench), transenna=("transenna", transenna)).get(q["type"], ("spill", spill)); S.parts.place(name, build, at(q["x"], q["z"]), q["yaw"], 1.0, "#ffffff", rng.random())
-    for k, (x, z, a) in enumerate(PAGES): S.parts.place(f"page{k % 3}", sheet(k % 3 + 1), at(x, z), a, rng.uniform(.96, 1.04), "#ffffff", rng.random())
+        name, build = dict(bench_stone=("bench_stone", bench), transenna=("transenna", transenna)).get(q["type"], ("yard_spill", spill)); S.parts.place(name, build, at(q["x"], q["z"]), q["yaw"], 1.0, "#ffffff", rng.random())
+    for k, (x, z, a) in enumerate(PAGES): S.parts.place(f"yard_page{k % 3}", sheet(k % 3 + 1), at(x, z), a, rng.uniform(.96, 1.04), "#ffffff", rng.random())
 
 def furnish(S):
     square(S); rng = np.random.default_rng(4)

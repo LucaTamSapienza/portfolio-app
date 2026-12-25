@@ -24,7 +24,7 @@ const WIDE = { eye: [1.95, 1.56, 87.1], stand: [0.8, 90.25], rim: [1.0, 0.56, 91
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
   const sky: Soft = light ? softAt(light, X, 6, Z) : softly(); if (light) { tintOf(sky, 3, 0.86, 0.56, 0.31); /* from below the lamps of the square: a cover is red, green or ochre, and has to be seen to be */ sky.y = 3; sky.low = 0; sky.high = 14; }
-  const flock = new Flock(phone ? 6 : 12, phone ? 3 : 5, phone ? 7 : 18, bindings(phone ? 1024 : 2048), sky); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
+  const flock = new Flock(phone ? 6 : 12, phone ? 3 : 5, phone ? 2 : 18, bindings(phone ? 1024 : 2048), sky, phone); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
   // by the light of the lamps under her chin and of the page itself
   const lamp = softly(); [[0.42, 0.40, 0.42], [0.42, 0.40, 0.42], [0.46, 0.46, 0.54], [0.60, 0.40, 0.22], [0.50, 0.40, 0.30], [0.62, 0.54, 0.44]].forEach((c, i) => { tintOf(lamp, i, c[0], c[1], c[2]); tintOf(lamp, i + 6, c[0], c[1], c[2]); });
   const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
