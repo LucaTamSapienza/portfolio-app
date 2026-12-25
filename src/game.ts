@@ -29,9 +29,9 @@ import { Surround } from "./world/surround.ts";
 import { TunnelKit } from "./world/tunnel/kit.ts";
 import { Hud } from "./ui/hud.ts";
 
-/** How much of the veil the words at the top need over a sky this bright: enough for five to one, and nothing at night.
+/** How much of the veil the words at the top need over a sky this bright: enough for five to one, and next to nothing at night, where one lit window is all it takes.
  *  The brightness on screen is the upper edge of what `node tools/eyes/thumb.mjs gauge` measured in the five places. */
-const veilFor = (light: number) => { const x = Math.log2(Math.max(light, 1e-4)), shown = Math.min(0.3 + (x + 4.7) * 0.137, 0.72 + (x + 1.6) * 0.024); return clamp((shown - 0.41) / (shown - 0.055) / 0.7, 0, 1); };
+const veilFor = (light: number) => { const x = Math.log2(Math.max(light, 1e-4)), shown = Math.min(0.3 + (x + 4.7) * 0.137, 0.72 + (x + 1.6) * 0.024); const veil = clamp((shown - 0.41) / (shown - 0.055) / 0.7, 0, 1); return Math.max(veil, Math.min(0.7, 0.2 + veil * 0.85)); };
 /** What the bars are told when a finger leaves the glass. */
 const LET_GO: Controls = { throttle: -0.26, steer: 0, brake: false, soft: true };
 /** Somewhere you can stop and do something. `s` is its distance along the route. */

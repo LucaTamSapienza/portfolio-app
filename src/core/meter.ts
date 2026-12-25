@@ -29,7 +29,7 @@ export class Meter {
       // the rider and the road ahead count more, lamps and black corners do not count at all
       const v: [number, number][] = [], top: [number[], number[]] = [[], []]; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const s = DataUtils.fromHalfFloat(px[(y * W + x) * 4]), a = (x + 0.5) / W - 0.5, b = ((this.up ? H - 1 - y : y) + 0.5) / H - 0.62; if (b + 0.62 < 0.25 && Math.abs(a) > 0.08) top[a < 0 ? 0 : 1].push(s); v.push([s, Math.exp(-(a * a * 5 + b * b * 9))]); }
       // not the middle: a pale sky between two black trees is what makes words disappear, and so does a single lamp
-      for (const k of [0, 1] as const) { const t = top[k].sort((a, b) => a - b); const at = (q: number) => 2 ** t[Math.floor(t.length * q)]; this.corners[k] = Math.max(at(0.9), at(0.97) * 0.8); }
+      for (const k of [0, 1] as const) { const t = top[k].sort((a, b) => a - b); const at = (q: number) => 2 ** t[Math.floor(t.length * q)]; this.corners[k] = Math.max(at(0.9), at(0.97) * 0.9); }
       v.sort((a, b) => a[0] - b[0]); const all = v.reduce((s, q) => s + q[1], 0); let seen = 0, sum = 0, w = 0; for (const [s, k] of v) { seen += k; if (seen > all * 0.08 && seen < all * 0.86) { sum += s * k; w += k; } }
       this.level = 2 ** (sum / Math.max(w, 1e-6));
     }, () => {}).finally(() => { this.busy = false; });
