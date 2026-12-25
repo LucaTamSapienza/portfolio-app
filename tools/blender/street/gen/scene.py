@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field
+from . import campus, borgata, school, rettorato, far, flats, palazzo, walls, works, portal, parts as K, green, field
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -59,6 +59,7 @@ class Scene:
             elif b["style"] == "school": school.school(s, b)
             elif b["style"] == "viaduct": works.viaduct(s, b)
             elif b["style"] == "rettorato": rettorato.rettorato(s, b)
+            elif b["style"] == "palazzina": flats.palazzina(s, b)
             else: getattr(palazzo, b["style"])(s, b)
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)

@@ -7,7 +7,7 @@ p.road("dietro", { width: 5, walkR: 1.2, surface: "asphalt", pts: [[-3.2, 60, 1.
 p.square("forecourt", "asphalt", [[-11, 92], [-11.6, 126], [-17, 126], [-16.4, 92]]);
 p.building({ id: "office", style: "palazzina", floors: 5, color: "brick", poly: [[-17.4, 94], [-18.2, 122], [-31, 121.6], [-30.2, 93.6]], pilotis: true, seed: 11 });
 p.row("viale", "R", 44, [ { w: 22, set: 4.5, floors: 5, color: "cream", d: 13 }, ], { style: "palazzina" });
-p.row("viale", "R", 206, [ { w: 24, set: 4, floors: 6, color: "ochre", d: 13 }, { w: 22, set: 4, gap: 7, floors: 5, color: "white", d: 13 } ], { style: "palazzina" });
+p.row("viale", "R", 206, [ { w: 24, set: 4, floors: 6, color: "ochre", d: 13 }, { w: 22, set: 4, gap: 7, floors: 5, color: "white", d: 13, shop: "FERRAMENTA" } ], { style: "palazzina" });
 p.row("viale", "R", 6, [ { w: 26, set: 4.5, floors: 6, color: "brick", d: 14 } ], { style: "palazzina" });
 p.row("dietro", "R", 40, [ { w: 22, set: 3, floors: 5, color: "white" }, { w: 24, gap: 6, set: 3, floors: 6, color: "ochre" }, { w: 20, gap: 7, set: 3, floors: 5, color: "cream" } ], { style: "palazzina", d: 12 });
 p.wall({ road: "viale", side: "L", from: 20, to: 292, set: 0, h: 0.86, thick: 0.45, style: "parapet" });
@@ -15,7 +15,10 @@ p.wall({ road: "viale", side: "R", from: 6, to: 92, set: 0.3, h: 1.4, style: "ga
 p.wall({ pts: [[-10.6, 92], [-17, 91.4], [-30, 91]], h: 1.4, style: "garden" });
 p.wall({ pts: [[-11.4, 126.6], [-18, 126.6], [-31, 126]], h: 1.4, style: "garden" });
 p.wall({ road: "viale", side: "R", from: 160, to: 188, set: 0.3, h: 1.4, style: "garden" });
-p.wall({ road: "viale", side: "R", from: 200, to: 292, set: 0.3, h: 1.4, style: "garden", gates: 2 });
+p.wall({ road: "viale", side: "R", from: 200, to: 236.2, set: 0.3, h: 1.4, style: "garden", gates: 2 });
+p.wall({ road: "viale", side: "R", from: 260.6, to: 292, set: 0.3, h: 1.4, style: "garden", gates: 2 });
+// the last block has a shop and garages at its foot: no wall in front, the pavement runs up to the doors
+p.walk([[-7.6, 202.6], [-6.4, 226], [-10.9, 226], [-12.2, 202.6]]);
 p.line("pine", "viale", "L", 30, 270, 19, 1.5, { r: 0.4, jitter: 3, skip: [4, 5, 9] });
 p.line("lamp", "viale", "R", 22, 280, 32, 0.6, { r: 0.12 });
 p.line("car", "viale", "R", 44, 90, 6.4, -1.05, { box: [0.85, 1.9], kinds: ["car_hatch_grey", "car_panda_white", "car_hatch_blue", "scooters"], skip: [2] });

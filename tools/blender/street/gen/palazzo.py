@@ -1,4 +1,4 @@
-"""City buildings: the Umbertine blocks of 1890, the palazzine of the sixties, the travertine of the university.
+"""City buildings: the Umbertine blocks of 1890, the travertine of the university. The palazzine of the sixties are in flats.py.
 They share one idea of wall: openings first, then the skin around them, then what sticks out."""
 import numpy as np
 from shapely.geometry import Point, Polygon
@@ -145,53 +145,6 @@ def balcony(o, u, y, w, rng, iron, stone, d=.95):
     r = round(w, 1); o.part(f"rail_{r}", K.rail(r, 1.0, .12), u - w / 2, y + .04, d - .05, iron); r = round(d - .05, 1)
     for q in (-1, 1): S = o.S; S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u + q * (w / 2 - .02), y + .04, d - .05), o.yaw + np.pi / 2, ((d - .05) / r, 1, 1), iron, rng.random())
     for _ in range(rng.integers(0, 4)): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); o.part("pot", K.pot, x, y + .05, d - .25, scale=rng.uniform(.8, 1.1)); o.S.green(o.at(x, y + .3, d - .25), .35, rng)
-
-def palazzina(S, b):
-    """Four to six storeys of the building boom: ribbons of balcony, roller shutters, travertine at the foot, awnings in the sun."""
-    rng = np.random.default_rng(7000 + b["seed"] * 13 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; H = 3.2; fl = max(float(S.plan.y(*p)) for p in poly) + .1; T = fl + n * H; tint = shade(COLORS[b.get("color", "cream")], rng, .04); age = float(np.clip(rng.beta(2, 3), .1, .7)); pil = b.get("pilotis"); office = b["id"] == "office"; brick = rng.random() < .35; trav = (.80, .75, .65); solid = rng.random() < .45; iron = rng.choice(["#5d6660", "#d3cfc4", "#3c4a3e", "#7c8078"]); roll = rng.choice(["#b7ab8f", "#8f9d86", "#a68f6c", "#c7bfae", "#6f8574"]); awn = rng.choice(["#3f6b4e", "#b5612f", "#c9a24a", "#4d6f86"]); D = 1.35; bal = (.74, .71, .66) if rng.random() < .6 else tint; back = 5.2 if pil else 0
-    for i, a, U, w, N, kind, by in W:
-        front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; nb = max(2, round(w / 3.7)); us = [(k + .5) * w / nb for k in range(nb)]
-        if kind == "party":
-            if T + .5 > by + .2: o.skin(by - .3, T + .5, foot=False)
-            continue
-        di = nb // 2
-        if front and pil:       # open ground floor on square pillars, the glass door set back in the shade
-            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, trav, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .15); r.part("door_hall", K.door(2.4, 2.6, "glass"), us[di], fl, 0, "#6b5a3e"); r.skin(y0, fl + H - .3, "slab", trav, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(.70, .67, .62, .4), dens=4); S.bag.quad(ch, "slab", o.at(0, fl, .0), U, -N, w, back, tint=(*trav, .6), dens=5); S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*trav, .7), dens=5)
-            for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", trav, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
-        for f in range(n):
-            y = fl + f * H
-            if f == 0 and (pil and front): continue
-            for k, u in enumerate(us):
-                if f == 0 and front and k == di: o.hole(u, fl, 2.0, 2.5, .3); o.part("door_pal", K.door(2.0, 2.5, "glass"), u, fl, 0, "#7a5f38"); o.box(u, fl + 2.75, .55, 3.0, .14, 1.1, "cement", (.7, .67, .62), mask=(.4, 0, .6, 0)); continue
-                if front and f > 0:      # room with a french window and a window, on the ribbon
-                    for du, wd, hg, dy in ((-.75, 1.5, 2.4, .06), (.95, 1.1, 1.45, 1.0)):
-                        v = 0.0 if office else rng.choice([0., .25, .5, .75, 1.], p=[.24, .26, .2, .12, .18]); o.hole(u + du, y + dy, wd, hg, .18); name = f"{'office_' if office else ''}wp_{wd}_r{v}"; o.part(name, K.window(wd, hg, f"roll:{v}"), u + du, y + dy, 0, roll)
-                        if office: S.anchors.setdefault("office", []).append([name, len(S.parts.items[name]) - 1, f, *map(lambda q: round(float(q), 2), o.at(u + du, y + dy + hg / 2))])
-                    continue
-                v = rng.choice([0., .25, .5, .75, 1.], p=[.2, .25, .2, .15, .2]); wd, hg = (1.3, 1.45) if kind != "back" else (1.1, 1.4); o.hole(u, y + 1.0, wd, hg, .18); o.part(f"wq_{wd}_r{v}", K.window(wd, hg, f"roll:{v}"), u, y + 1.0, 0, roll); o.part(f"sill_{wd}", K.sill(wd), u, y + 1.0, 0, "#c9c0ae")
-                if rng.random() < .10: o.part("aircon", K.aircon, u + 1.25, y + 1.5)
-        gy = fl + H - .3; low = (front or kind == "side") and not pil
-        if low: o.skin(y0, gy, "slab", trav, cap=False)
-        o.skin(gy if low or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
-        for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.72, .69, .63), mask=(.4, 0, .2, 0), dens=4)
-        if front:
-            for f in range(1, n):
-                y = fl + f * H; seg = [(0.35, w - .35)] if rng.random() < .6 else [(.35, w * .46), (w * .54, w - .35)]
-                for u0, u1 in seg:
-                    l = u1 - u0; S.bag.box(ch, "cement", o.at((u0 + u1) / 2, y - .08, D / 2), U, UP, N, (l, .18, D), bevel=.012, tint=(.70, .67, .62, .6), mask=(.6, 0, 1, 0), dens=7)
-                    if solid: S.bag.box(ch, "plaster", o.at((u0 + u1) / 2, y + .4, D - .05), U, UP, N, (l, .8, .1), bevel=.012, tint=(*bal, age), mask=(.55, 0, .5, 0), dens=7, uv0=o.uvo); [S.bag.box(ch, "plaster", o.at(x, y + .4, D / 2), U, UP, N, (.1, .8, D), bevel=.012, tint=(*bal, age), mask=(.55, 0, .5, 0), dens=6, uv0=o.uvo) for x in (u0 + .05, u1 - .05)]; S.bag.tube(ch, "prop", [o.at(u0, y + 1.0, D - .05), o.at(u1, y + 1.0, D - .05)], .022, 6, tint=hexrgb(iron), mask=(.5, .2, 0, .4))
-                    else:
-                        k = max(1, round(l / 2.2)); r = round(l / k, 1)
-                        for q in range(k): S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u0 + q * l / k, y, D - .05), o.yaw, (l / k / r, 1, 1), iron, rng.random())
-                        for x in (u0 + .02, u1 - .02): S.parts.place("rail_1.3", K.rail(1.3, 1.0, .12), o.at(x, y, D - .05), o.yaw + np.pi / 2, 1, iron, rng.random())
-                    for u in us:
-                        if not (u0 < u < u1) or office: continue
-                        if rng.random() < .3: o.part("awning", K.awning, u, y + 2.75, .02, awn, scale=(1, 1, 1))
-                        if rng.random() < .3: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, y + .95, D + .02)
-                        for _ in range(rng.integers(0, 3)): x = u + rng.uniform(-1.6, 1.6); u0 + .2 < x < u1 - .2 and (o.part("pot", K.pot, x, y + .01, D - .3, scale=rng.uniform(.8, 1.3)), S.green(o.at(x, y + .28, D - .3), rng.uniform(.3, .55), rng))
-        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.72, .69, .63), mask=(.5, 0, .3, 0), dens=4)
-        if kind != "back": S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2], rng, .25)
-    top(S, ch, poly, T + .1, rng); c = poly.mean(0); ax = v3(*(lambda q: (q[0], 0, q[1]))(unit(poly[1] - poly[0]))); S.bag.box(ch, "plaster", v3(c[0], T + 1.6, c[1]), ax, UP, np.cross(ax, UP), (np.linalg.norm(poly[1] - poly[0]) * .55, 3.0, np.linalg.norm(poly[2] - poly[1]) * .5), tint=(*tint, .3), dens=2, faces="lrfbu")
 
 def rationalist(S, b):
     """The university of the thirties: travertine or brick, tall windows in a grid that never moves, no ornament at all."""
