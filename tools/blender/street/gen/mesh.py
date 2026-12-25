@@ -54,7 +54,7 @@ class Bag:
     def triangles(s): return sum(len(p[2]) for q in s.items.values() for p in q)
 
     # ---- shapes ----
-    def panel(s, chunk, mat, O, U, V, us, vs, skip=None, tint=(1, 1, 1), mask=None, dens=8, uv0=(0, 0), N=None, lm=True, sunk=0.0):
+    def panel(s, chunk, mat, O, U, V, us, vs, skip=None, tint=(1, 1, 1), mask=None, dens=8, uv0=(0, 0), N=None, lm=True, sunk=0.0, chart=None):
         """Flat grid seen from U x V. `skip(u, v)` removes cells by their centre, `mask(u, v)` paints vertices. The first `sunk` metres are under ground: they borrow the light of the line above, because light measured down there is black and bleeds upwards."""
         U, V = unit(U), unit(V); us, vs = np.asarray(us, float), np.asarray(vs, float); a, b = np.meshgrid(us, vs); a, b = a.ravel(), b.ravel(); nu = len(us)
         P = np.asarray(O, float) + a[:, None] * U + b[:, None] * V; F = []
@@ -64,7 +64,7 @@ class Bag:
                 k = j * nu + i; F += [(k, k + 1, k + nu + 1), (k, k + nu + 1, k + nu)]
         if not F: return
         M = np.array([mask(x, y) for x, y in zip(a, b)]) if mask else (0, 0, 0, 0)
-        L = np.stack([a - us[0], np.maximum(0, b - vs[0] - sunk)], 1); ch = s.atlas.chart(us[-1] - us[0], vs[-1] - vs[0] - sunk, dens) if s.atlas and lm else -1
+        L = np.stack([a - us[0], np.maximum(0, b - vs[0] - sunk)], 1); ch = s.atlas.chart(us[-1] - us[0], vs[-1] - vs[0] - sunk, dens) if s.atlas and lm and chart is None else -1 if chart is None else chart
         s.add(chunk, mat, P, unit(np.cross(U, V)) if N is None else N, F, np.stack([a + uv0[0], b + uv0[1]], 1), tint, M, L, ch)
     def quad(s, chunk, mat, O, U, V, w, h, **k): s.panel(chunk, mat, O, U, V, [0, w], [0, h], **k)
 

@@ -3,7 +3,7 @@ The bore itself belongs to the game (src/world/tunnel.ts): here only its outline
 import numpy as np
 from shapely.geometry import Polygon, box as sbox, LineString, Point
 from shapely.ops import unary_union
-from .mesh import UP, v3, unit, hexrgb
+from .mesh import UP, LENT, v3, unit, hexrgb
 from . import parts as K, green
 from .borgata import IRON
 
@@ -49,7 +49,7 @@ def build(S):
             for j in (-.6, .5, 1.5, 3, 4.5, 6, 7): 
                 for q in polys(face.intersection(sbox(i, j, i + 1.6, {-.6: .5, .5: 1.5, 1.5: 3, 3: 4.5, 4.5: 6, 6: 7, 7: 9}[j]))): v, t = earclip(q); V.append(v); F.append(t + n); n += len(v)
         L = np.vstack(V); F = np.vstack(F); P = O + L[:, :1] * U + L[:, 1:] * UP; g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]) @ N; F = np.where((g < 0)[:, None], F[:, ::-1], F); t = prof(L[:, 0]); M = np.stack([np.clip(1 - (t - L[:, 1]) / 2.2, 0, 1) * .9, np.clip(1.15 - L[:, 1] / 1.2, 0, 1), np.clip(1 - (t - L[:, 1]) / .5, 0, 1), 0 * t], 1)
-        S.bag.add(ch, mat, P, N, F, L + 7, (*tint, .75), M, L - [x0, y0], S.bag.atlas.chart(x1 - x0, y1 - y0, 8))
+        own = S.bag.atlas.chart(x1 - x0, y1 - y0, 8); S.bag.add(ch, mat, P, N, F, L + 7, (*tint, .75), M, L - [x0, y0], own); weather(S, ch, mat, tint, O, U, N, face, prof, own, (x0, y0), reach)
         # the ring of the arch: wedges cut to close on each other, a finger of mortar between them, and the short piece of vault between the wall and the bore
         A = np.array(arch(y0=0, n=60)); seg = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))]); k = 33; col = np.array(hexrgb(stone)); Z0, Z1 = -.34, .045
         on = lambda m: np.array([np.interp(m, seg, A[:, 0]), np.interp(m, seg, A[:, 1])])
@@ -88,6 +88,43 @@ def build(S):
             y = float(prof(a)); S.parts.place("netpost1.4", K.netpost(1.4), O + U * a + UP * y - N * .7, float(np.arctan2(N[0], N[2])), 1, "#5b6158", rng.random()); y2 = float(prof(min(a + 2.4, reach[1]))); p, q = O + U * a - N * .7, O + U * (a + 2.4) - N * .7; Q = [p + UP * y, q + UP * y2, q + UP * (y2 + 1.4), p + UP * (y + 1.4)]; S.bag.add(ch, "net", Q, N, [(0, 1, 2), (0, 2, 3)], [(0, 0), (2.4, 0), (2.4, 1.4), (0, 1.4)], (*hexrgb("#5b6158"), .5))
             if rng.random() < .75: S.over(O + U * a + UP * 0, U, N, 2.2, (y + y2) / 2 + .12, rng, .85)
         bank(S, B, reach, prof, ch, rng)
+
+def weather(S, ch, mat, tint, O, U, N, face, prof, chart, corner, reach):
+    """What forty winters do to a wall that holds up a hill: water that comes over the coping and out of the weep holes, and leaves its road; the joints
+    of the boards it was cast in, and the squares where somebody put cement back. A stain has the colour of the wall at its edges, so it has no edges."""
+    ch = "rich_" + ch      # a phone does without
+    rng = np.random.default_rng(int(abs(O[0] * 3 + O[2] * 7)) + 9); own = np.array(tint, float); busy = lambda x: abs(abs(x) - 6.3) < .75 or abs(x) < 5.35
+    def lay(xs, ys, dark, out, m=mat):      # `dark(x, y)`: what the colour is multiplied by
+        a, b = (q.ravel() for q in np.meshgrid(xs, ys)); n = len(xs); V = np.stack([a, b], 1); t = prof(a); M = np.stack([np.clip(1 - (t - b) / 2.2, 0, 1) * .9, np.clip(1.15 - b / 1.2, 0, 1), np.clip(1 - (t - b) / .5, 0, 1), 0 * t], 1); T = np.concatenate([np.clip(own * dark(a, b), .02, 1), np.full((len(a), 1), .75)], 1)
+        F = [t_ for j in range(len(ys) - 1) for i in range(n - 1) for k in [j * n + i] for t_ in ((k, k + 1, k + n + 1), (k, k + n + 1, k + n))]; S.bag.add(ch, m, O + V[:, :1] * U + V[:, 1:] * UP + N * out, N, F, V + 7, T, M, V - corner, chart + LENT)
+    def run(x, top, long, wide, deep, salt=0.0):
+        d = lambda a, b: 1 + (np.clip(1 - np.abs(a - x) / wide, 0, 1) * np.clip((b - top + long) / long, 0, 1) ** .7 * (b < top + .001))[:, None] * (np.array([.55, .62, .75]) * salt - np.array([.92, 1.0, 1.05]) * deep); lay(x + wide * np.array([-1, -.35, .3, 1]), np.linspace(top - long, top, 4), d, .003)
+    for _ in range(26):
+        x = rng.uniform(-reach[-1] + 1, reach[1] - 1); top = min(6.72, float(min(prof(x - .3), prof(x + .3))) - .03) if abs(x) < 7 else float(min(prof(x - .3), prof(x + .3))) - .03
+        if busy(x) or top < 1.6: continue
+        run(x, top, rng.uniform(.8, min(4.2, top)), rng.uniform(.12, .42), rng.uniform(.25, .55))
+    for sg in (-1, 1):
+        for x in np.arange(7.7, reach[sg] - .6, 2.1):
+            if float(prof(x)) < 2.2: continue
+            y = 1.35 + .05 * rng.normal(); S.bag.box(ch, "sill", O + U * sg * x + UP * y + N * .02, U, UP, N, (.11, .11, .05), tint=(.055, .05, .045, .9), dens=4, faces="f"); run(sg * x, y - .05, rng.uniform(.7, 1.3), rng.uniform(.10, .2), rng.uniform(.0, .35), rng.uniform(.1, .5))
+    if mat != "cement": return
+    dark = dict(tint=(*(own * .52), .9), dens=3); lift = [q for q in (1.95, 3.9, 5.85)]
+    for y in lift:
+        for sg in (-1, 1):
+            e = max([x for x in np.linspace(6.9, reach[sg], 60) if prof(x) > y + .25], default=0)
+            if e > 7.2: a, b = sorted((sg * 6.8, sg * e)); S.bag.quad(ch, mat, O + U * a + UP * (y - .011) + N * .004, U, UP, b - a, .022, **dark)
+            for x in np.arange(6.8 + 1.45, reach[sg], 2.9):
+                hi = min(y, float(prof(x)) - .1); lo = y - 1.95
+                if hi - lo > .4: S.bag.quad(ch, mat, O + U * (sg * x - .008) + UP * lo + N * .004, U, UP, .016, hi - lo, **dark)
+                for dx, dy in ((.5, .5), (.5, 1.45), (-.5, .5), (-.5, 1.45)):      # where the ties of the boards came out
+                    if float(prof(x + dx)) > lo + dy + .3: S.bag.quad(ch, mat, O + U * (sg * (x + dx) - .02) + UP * (lo + dy) + N * .004, U, UP, .04, .04, **dark)
+    for sg in (-1, 1):      # two ribs a side: a hill is not held by a sheet
+        for x in (8.25, 12.6):
+            h = float(min(prof(x - .3), prof(x + .3))) - .5
+            if x + .5 < reach[sg] and h > 1.5: S.bag.box(ch, mat, O + U * sg * x + UP * (h / 2 - .3) + N * .16, U, UP, N, (.55, h + .6, .34), bevel=.02, tint=(*(own * .97), .8), mask=(.5, .2, .2, 0), dens=7, faces="flr", uv0=(x, 0)); S.bag.box(ch, "sill", O + U * sg * x + UP * (h + .07) + N * .13, U, unit(UP * .8 + N * .6), unit(N * .8 - UP * .6), (.62, .07, .52), bevel=.012, tint=(.50, .48, .43, .85), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
+    for _ in range(4):
+        x, y, a, b = rng.choice([-1, 1]) * rng.uniform(9, max(9.1, min(reach.values()) - 2)), rng.uniform(.8, 2.6), rng.uniform(.5, 1.3), rng.uniform(.4, .9)
+        if float(prof(abs(x) + a)) > y + b + .3: k = rng.uniform(.80, 1.16); lay(np.array([x, x + a * .5, x + a]), np.array([y, y + b]), lambda a_, b_: np.full((len(a_), 1), k), .0045)
 
 def bank(S, B, reach, prof, ch, rng):
     D = np.concatenate([[-FRONT + .3], np.arange(3, B.length + 26, 4.0)]); E = np.linspace(-1, 1, 25); P, L = [], []

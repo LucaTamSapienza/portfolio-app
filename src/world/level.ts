@@ -123,14 +123,15 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet, ctx.setts))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
   // a wire ten metres up is thinner than the sun: its shadow would be a row of dots, the real one is not there at all
-  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(m.name)); }
+  const small: Mesh[] = [], minute = new Set<Mesh>(); // hidden from far away
+  for (const m of S) { if ((ctx.light && m.name.startsWith("farb")) || /* the same wall twice */ m.name.startsWith(ctx.light ? "rich" : "lite")) continue; const n = matOf(m); const o = add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(m.name)); if (/^farbr|^rich.*cement/.test(m.name)) { small.push(o); if (m.name.startsWith("rich")) minute.add(o); } }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
   const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : info.place === "colosseo" ? 100 : 48; // on a phone cells cost nothing, see sweep.ts
   // walls are built with holes for these: hidden far away like the small things, they would let the sky through the house
   const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
-  const farPines: FarPine[] = [], minute = new Set<Mesh>();
+  const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
     if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/.test(g.name)) continue;
@@ -143,7 +144,6 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       }
     }
   }
-  const small: Mesh[] = [];
   for (const [key, list] of cells) {
     const far = key.startsWith("far"); let nv = 0, ni = 0; for (const { src, ids } of list) { nv += src.geometry.attributes.position.count * ids.length; ni += src.geometry.index!.count * ids.length; }
     const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 4), uvs = new Float32Array(nv * 2), col = new Uint8Array(nv * 4), msk = new Uint8Array(nv * 4), at = new Float32Array(nv * 2), idx = new Uint32Array(ni); let v = 0, k = 0;
