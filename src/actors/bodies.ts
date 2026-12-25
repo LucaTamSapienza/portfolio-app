@@ -1,8 +1,9 @@
 // The scooter's body. The physics only knows how to pose it.
 import { BufferAttribute, BufferGeometry, Group, Mesh, Object3D, Quaternion, Raycaster, Vector3 } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import { clamp, damp } from "../core/math.ts";
-import { arrange, outfit, solid } from "../core/matter.ts";
+import { clamp, damp, smooth } from "../core/math.ts";
+import { arrange, clear, outfit, solid } from "../core/matter.ts";
+import { veil } from "../fx/patches.ts";
 import { plateOn } from "../world/plates.ts";
 import type { Scooter } from "./scooter.ts";
 
@@ -37,6 +38,25 @@ function row(root: Object3D, [n, half, y, drop]: Row, glow: Vector3) {
   const m = new Mesh(arrange(g), solid({ glow, lit: 0, specular: 0 }, "light_row")); m.name = "light_row"; root.add(m);
 }
 
+/** Where a wheel is mostly air, in metres from its axis: from the hub to the rim. */
+const HUB = 0.046, RIM = 0.2;
+/** Above walking pace nobody can count the spokes of a wheel. A camera that takes sixty pictures a second counts them wrong, and the wheel
+ *  seems to stand still or to go backwards: so they leave, and a veil as thick as they are takes their place. */
+function whirl(wheel: Mesh) {
+  // the model is one skin: a spoke is a piece that touches nothing else, flat, as long as from the hub to the rim
+  const g = wheel.geometry, p = g.attributes.position, I = g.index!, up = Int32Array.from({ length: p.count }, (_, i) => i), at = new Map<string, number>(), top = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 5e3)},${Math.round(p.getY(i) * 5e3)},${Math.round(p.getZ(i) * 5e3)}`, o = at.get(k); if (o === undefined) at.set(k, i); else up[top(i)] = top(o); }
+  for (let t = 0; t < I.count; t += 3) { const a = top(I.getX(t)); up[top(I.getX(t + 1))] = a; up[top(I.getX(t + 2))] = a; }
+  const long = new Map<number, number>(), wide = new Map<number, number>(); for (let i = 0; i < p.count; i++) { const k = top(i); long.set(k, Math.max(long.get(k) ?? 0, Math.hypot(p.getY(i), p.getZ(i)))); wide.set(k, Math.max(wide.get(k) ?? 0, Math.abs(p.getX(i)))); }
+  const rest: number[] = [], spokes: number[] = []; for (let t = 0; t < I.count; t += 3) { const k = top(I.getX(t)), l = long.get(k)!; (l > 0.15 && l < RIM + 0.006 && wide.get(k)! < 0.026 ? spokes : rest).push(I.getX(t), I.getX(t + 1), I.getX(t + 2)); }
+  const part = (ix: number[]) => { const o = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) o.setAttribute(k, a); o.setIndex(ix); o.userData = g.userData; o.boundingSphere = g.boundingSphere; return o; };
+  const still = new Mesh(part(spokes), wheel.material); still.name = `${wheel.name}_spokes`; still.receiveShadow = still.castShadow = true; still.layers.mask = wheel.layers.mask; wheel.geometry = part(rest);
+  const P: number[] = [], N: number[] = [], T: number[] = [], J: number[] = [], n = 48; for (let i = 0; i <= n; i++) for (const r of [HUB, RIM]) { const a = (i / n) * Math.PI * 2; P.push(0.012, Math.sin(a) * r, Math.cos(a) * r); N.push(1, 0, 0); T.push(i / n, r === RIM ? 1 : 0); if (i < n && r === RIM) { const o = i * 2; J.push(o, o + 1, o + 3, o, o + 3, o + 2); } }
+  const d = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)).setAttribute("uv", new BufferAttribute(new Float32Array(T), 2)); d.setIndex(J);
+  const blur = new Mesh(arrange(d), clear({ map: veil(), rough: 0.5, specular: 0.6 }, "wheel_veil")), look = blur.material.userData.look; blur.name = `${wheel.name}_veil`; blur.receiveShadow = true; blur.visible = false; wheel.add(still, blur);
+  return (k: number) => { still.visible = k < 0.6; blur.visible = k > 0.02; look.opacity = k; wheel.userData.fast = still.userData.fast = 2.6 * k; };
+}
+
 /** `plain`: the far model, whose tail lamp is one flat lens. It wears its row of lights outside. */
 export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ™"): ScooterBody {
   const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), side = get("stand_side"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone(), qk = side?.quaternion.clone();
@@ -45,13 +65,14 @@ export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ
   const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
   outfit(root, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
   const lens = plain && wired.find(([, , k]) => k === "tail"), stop = new Vector3(1.3, 0.016, 0.006); if (plain) { const g = new Vector3(); row(root, plain, g); wired.push([g, new Vector3(5.5, 0.12, 0.04), "tail"]); }
+  const wheels = [front, rear].filter((w) => (w as Mesh).isMesh).map((w) => whirl(w as Mesh));
   const holder = root.getObjectByName("socket_plate"); if (holder) plateOn(root, holder, "scooters", plate);
   return {
     root, lamp: root.getObjectByName("socket_headlight"),
     straight() { steer.quaternion.copy(qs); front.position.copy(pf); root.updateMatrixWorld(true); },
     pose(b, dt) {
       steer.quaternion.copy(qs).multiply(q.setFromAxisAngle(Y, b.steerAngle)); front.position.copy(pf); front.position.y += b.fork / RAKE; front.quaternion.copy(qf).multiply(q.setFromAxisAngle(X, b.wheelF));
-      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
+      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; const quick = smooth(2.6, 6, Math.abs(b.speed)); for (const w of wheels) w(quick); if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
       const on = b.engineOn ? 1 : 0; level.brake = damp(level.brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); for (const k of ["tail", "head", "dash"] as const) level[k] = damp(level[k], on, 12, dt); for (const [g, c, k] of wired) g.copy(c).multiplyScalar(level[k]); if (lens) lens[0].addScaledVector(stop, level.brake);
     },
   };
