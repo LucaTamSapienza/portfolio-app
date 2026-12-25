@@ -38,11 +38,12 @@ try {
       const s = await look(); if (s.place !== place && s.place !== "tunnel") { say({ t, arrives: s.place }); await run(1.2); await pic(s.place); break; } if (s.say && s.say !== last) { last = s.say; log.push([+t.toFixed(0), s.say]); }
       if (s.scene) {
         await ease(); if (s.scene !== scene) { scene = s.scene; held = 0; await run(3); t += 3; await pic(scene); } held++; if (scene === "office") { if (s.hint) { await touch("touchStart", W / 2, y); await nap(30); await run(1.07); await pic("office-hold"); await touch("touchEnd"); await run(1.4); t += 2.5; } else { await run(0.5); t += 0.5; } }
+        else if (scene === "home" && held === 2 && !(await press("#hint"))) { await run(0.5); held--; t += 0.5; }
         else if (scene === "ask") { if (held % 6 === 3) { if (held < 12) await press("#ask .chips button"); else await press("#ask .leave"); } await run(0.6); t += 0.6; if (held === 8) await pic("ask-answer"); }
         else { if (held % 3 === 1) await tap(W / 2, H * 0.6); await run(0.7); t += 0.7; if (held === 5 || held === 14) await pic(`${scene}-${held}`); } if (held > 80) { problems.add(`stuck in ${scene}`); await pic("stuck"); break; } continue;
       }
       if (scene) { did[scene] = +t.toFixed(0); scene = null; await run(0.4); await pic("after"); }
-      if (s.hint && !/^Open/.test(s.hint) && !did[s.near] && (cmd === "ride" || Math.abs(s.speed) < 0.3)) { did[s.near] = -1; await ease(); await pic(`offer-${s.near}`); if (!(await press("#hint"))) problems.add(`cannot press ${s.hint}`); await run(0.4); t += 0.4; continue; }
+      if (s.hint && !/^Open/.test(s.hint) && !did[s.near] && (cmd === "ride" || Math.abs(s.speed) < 0.3)) { did[s.near] = -1; await ease(); await nap(380); await pic(`offer-${s.near}`); if (!(await press("#hint"))) problems.add(`cannot press ${s.hint}`); await run(0.4); t += 0.4; continue; }
       if (cmd === "ride" && !s.auto) {
         // somebody who looks at the road, moves late, and never quite centres the thumb
         if (!down) { await touch("touchStart", (x = W / 2 + 20 * Math.sin(n)), y); down = true; await nap(200); } else { const to = W / 2 - Math.max(-1, Math.min(1, s.off * 2.2)) * 62 + 13 * Math.sin(n * 0.7); x += (to - x) * 0.6; await touch("touchMove", x, y + 6 * Math.sin(n)); }

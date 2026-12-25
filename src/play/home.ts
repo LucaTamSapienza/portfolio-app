@@ -73,8 +73,8 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); g.hud.say("At 12 I built a gaming PC. On my own."); await c.wait(1.3);
     // she knows the way, and takes the best seat
     const s = R.nodes.sit_lulu.position; let lit = false; const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: world(s.x, s.y, s.z), yaw: facing + 0.35, each: (x, _, z) => { if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
-    await c.wait(1.35); g.rig.play(bench(), 2.1); await Promise.all([in_, c.wait(2.15)]); indoors(g, place, R.root); await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together");
-    let stop = () => {}; await new Promise<void>((d) => { done = d; stop = g.input.on("back", d); }); stop(); done = null; live = false; over = null; g.stage.canvas.style.cursor = ""; g.hud.hint(null);
+    await c.wait(1.35); g.rig.play(bench(), 2.1); await Promise.all([in_, c.wait(2.15)]); indoors(g, place, R.root); await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together"); g.hud.onAct = next; g.hud.leave(() => g.input.emit("back"));
+    let stop = () => {}; await new Promise<void>((d) => { done = d; stop = g.input.on("back", d); }); stop(); g.hud.leave(null); g.rewire(); done = null; live = false; over = null; g.stage.canvas.style.cursor = ""; g.hud.hint(null);
     if (placed.size === ORDER.length) {
       await c.wait(0.3); if (R.nodes.cables) R.nodes.cables.visible = true; g.sound.hit("click", 0.5); await c.wait(0.55); g.sound.hit("switch"); booted = 0; const w = works(); if (w) g.rig.play(w, 1.8);
       await c.tween(1.5, (k, t) => { R.moment("during", "end", k); glow(R, k); spin = 26 * t * t; screen.light = 2.1 * smooth(0.35, 0.6, t); dip = 1 - 0.75 * smooth(0.02, 0.06, t) + 0.55 * smooth(0.1, 0.3, t); }); await c.wait(1.9); g.hud.say("Ten years later, same habit."); await c.wait(2.7);
@@ -96,6 +96,6 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
       // what the pointer is on leaves the bench by a finger, and what cannot go in yet jumps
       if (inside) for (const p of ORDER) { const n = r.nodes[`part_${p}`], b = r.nodes[`rest_${p}`]; if (!n || !b || placed.has(p)) continue; const k = (lifted[p] = damp(lifted[p] ?? 0, live && over === p ? 1 : 0, 9, dt)); n.position.copy(b.position); n.position.y += k * 0.022; n.quaternion.copy(b.quaternion).multiply(q.setFromAxisAngle(v.set(1, 0, 0), -k * 0.07)); }
     },
-    dispose() { gone = true; indoors(g, place, null); g.air.mood = null; g.rig.bias.yaw = 0; off.forEach((f) => f()); done?.(); g.stage.canvas.style.cursor = ""; bathe(g.rider.cast.lulu, null); room?.dispose(); screen.dispose(); },
+    dispose() { gone = true; g.hud.leave(null); g.rewire(); indoors(g, place, null); g.air.mood = null; g.rig.bias.yaw = 0; off.forEach((f) => f()); done?.(); g.stage.canvas.style.cursor = ""; bathe(g.rider.cast.lulu, null); room?.dispose(); screen.dispose(); },
   };
 };

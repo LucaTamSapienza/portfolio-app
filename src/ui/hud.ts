@@ -8,7 +8,7 @@ export interface Ride { /** Wheels are turning, or a scene is on. */ away: boole
 
 export class Hud {
   private line = $("#say"); private key = $("#hint"); private dark = $("#veil"); private left = 0; private rest = 0; private queue: { text: string; hold: number }[] = [];
-  private body = document.body.classList; private me = $<HTMLButtonElement>("#me"); private ride = $<HTMLButtonElement>("#auto"); private noise = $("#to-sound"); private ring = $("#grip"); private shade = $("#shade"); private small = matchMedia("(max-width: 640px), (max-height: 480px)");
+  private body = document.body.classList; private me = $<HTMLButtonElement>("#me"); private ride = $<HTMLButtonElement>("#auto"); private noise = $("#to-sound"); private ring = $("#grip"); private shade = $("#shade"); private out = $<HTMLButtonElement>("#leave"); private small = matchMedia("(max-width: 640px), (max-height: 480px)");
   private was = ""; private sky = [-1, -1]; private open = false; private over = false;
   onAct: (() => void) | null = null; onAuto: (() => void) | null = null;
   constructor() {
@@ -36,8 +36,10 @@ export class Hud {
   }
   /** Sentences last in game time, so a film and a slow phone read the same. */
   update(dt: number) { if (this.left > 0 && (this.left -= dt) <= 0) { this.line.classList.remove("on"); this.body.remove("saying"); this.rest = 0.42; } else if (this.rest > 0 && (this.rest -= dt) <= 0) this.next(); }
-  /** What the next touch or key does, if anything. */
-  hint(key: string | null, text = "") { const on = key !== null, id = `${key}|${text}`; if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  /** The way out of a scene, for whoever has no Escape key. */
+  leave(out: (() => void) | null) { this.out.classList.toggle("on", !!out); this.out.tabIndex = out ? 0 : -1; this.out.onclick = out; }
+  /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. */
+  hint(key: string | null, text = "", told = false) { const on = key !== null, id = `${key}|${text}`; this.key.classList.toggle("told", told); if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
   /** The last frame: the contacts, large. */
   end(on: boolean) { this.over = on; this.body.toggle("ending", on); }
   /** Scenes used to put the instructions away by hand. They leave by themselves now. */

@@ -26,9 +26,9 @@ a, button { touch-action: manipulation; }
 .no-3d #wait, .no-3d #guide, .no-3d #shade, .no-3d #to-colosseum, .no-3d #to-sound { display: none; }
 @media (scripting: none) { #wait, #ways { display: none; } }
 /* a hand held up against the sky, as dark as the sky is bright: the words stay readable and nobody sees why */
-#shade { --l: .8; --r: .8; position: fixed; inset: 0 0 auto; height: max(210px, 34vh); pointer-events: none; z-index: 2; }
-#shade::before, #shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 34rem 15rem at 0 0, rgb(16 12 18 / .78), rgb(16 12 18 / .66) 38%, rgb(16 12 18 / .3) 68%, transparent); opacity: var(--l); transition: opacity .8s; }
-#shade::after { background: radial-gradient(ellipse 26rem 15rem at 100% 0, rgb(16 12 18 / .78), rgb(16 12 18 / .66) 38%, rgb(16 12 18 / .3) 68%, transparent); opacity: var(--r); }
+#shade { --l: .8; --r: .8; position: fixed; inset: 0 0 auto; height: 400px; pointer-events: none; z-index: 2; }
+#shade::before, #shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 720px 340px at 0 0, rgb(16 12 18 / .8), rgb(16 12 18 / .74) 46%, rgb(16 12 18 / .5) 64%, rgb(16 12 18 / .18) 84%, transparent); opacity: var(--l); transition: opacity .8s; }
+#shade::after { background: radial-gradient(ellipse 660px 340px at 100% 0, rgb(16 12 18 / .8), rgb(16 12 18 / .74) 46%, rgb(16 12 18 / .5) 64%, rgb(16 12 18 / .18) 84%, transparent); opacity: var(--r); }
 #who, #ways { position: fixed; top: calc(var(--gap) + env(safe-area-inset-top)); text-shadow: 0 0 2px rgb(20 12 16 / .5), 0 1px 10px rgb(20 12 16 / .5); z-index: 3; }
 #who { left: var(--gap); }
 #who h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
@@ -53,6 +53,9 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #hint:hover { background: rgb(18 16 20 / .82); }
 #hint.on { opacity: 1; pointer-events: auto; }
 #hint kbd { margin: 0 .5em 0 0; }
+#hint.told { pointer-events: none; }
+#leave { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(14px, 2.2vh) + env(safe-area-inset-bottom)); width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(18 16 20 / .6); border: 1px solid rgb(255 247 234 / .22); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+#leave.on { opacity: 1; visibility: visible; transition: opacity .3s; } #leave svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 /* how it is ridden: there until somebody rides, back when somebody has stopped and does not know */
 #guide { position: fixed; left: var(--gap); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 16px; font-weight: 500; text-shadow: 0 1px 10px rgb(0 0 0 / .7); z-index: 2; pointer-events: none; }
 #guide .thumb { display: none; }
@@ -67,6 +70,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #grip { position: fixed; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 2; }
 #grip.on { opacity: .75; }
 #grip::before { content: ""; position: absolute; width: 132px; height: 132px; margin: -66px; border: 1.5px solid rgb(255 247 234 / .55); border-radius: 50%; mask-image: linear-gradient(to right, #000, transparent 34%, transparent 66%, #000); }
+#grip::before, #grip i { box-shadow: 0 0 7px rgb(0 0 0 / .28); }
 #grip i { position: absolute; width: 58px; height: 58px; margin: -29px; border-radius: 50%; background: rgb(255 247 234 / .16); border: 1.5px solid rgb(255 247 234 / .7); }
 /* one low line under the books: where each answer comes from, something to ask, and the way out */
 #ask { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(700px, calc(100vw - 28px)); display: grid; gap: 9px; z-index: 4; text-shadow: 0 1px 8px rgb(0 0 0 / .75); animation: rise .5s ease both; }
@@ -149,7 +153,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 /* a phone on its side: little height, so everything stays in the corners */
 @media (max-height: 480px) and (min-width: 641px) {
   :root { --head: calc(6px + env(safe-area-inset-top)); --gap: max(16px, env(safe-area-inset-left)); }
-  #shade { height: 190px; }
+  #shade { height: 300px; }
   #who, #ways { top: var(--head); }
   #me { display: block; min-height: 44px; line-height: 44px; transform-origin: 0 50%; transition: transform .45s ease; } #who p { margin: -6px 0 0; }
   #who nav { gap: 2px; margin-left: -8px; } #who nav a { min-width: 44px; min-height: 44px; padding: 0 8px; display: grid; place-items: center; border: 0; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
@@ -158,7 +162,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
   #to-sound { justify-content: center; } #to-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .away #to-text, .away #to-colosseum span { display: none; }
   .touch #guide { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
-  #say, body:has(#ask:not([hidden])) #say { bottom: calc(14px + env(safe-area-inset-bottom)); width: 46vw; font-size: 18px; } .touch #hint { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; }
+  #say, body:has(#ask:not([hidden])) #say { bottom: calc(14px + env(safe-area-inset-bottom)); width: 46vw; font-size: 18px; } .touch #hint { left: auto; right: calc(max(16px, env(safe-area-inset-right)) + 60px); bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; }
   .ending #who { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lost .thumb .hand, .lost .thumb .tap, .lost .thumb .way { animation: none; } .thumb .tap { opacity: .6; } #me, #say, #who { transition: none !important; } }
