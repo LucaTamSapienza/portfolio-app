@@ -16,7 +16,7 @@ from kit import *
 import look
 a = sys.argv[sys.argv.index("--") + 1:]; STEP = a[0]; T0 = time.time(); S = bpy.context.scene
 SIZE = dict(room=3072, hero=2048); LIGHT = dict(garage=(1024, 704), office=(1536, 1024)); FOCAL = 1080 / 2
-WORK = ROOT / ".lavoro/tmp/interni" / S["room"]; WORK.mkdir(parents=True, exist_ok=True)
+WORK = ROOT / os.environ.get("ROOM_WORK", ".lavoro/tmp/interni") / S["room"]; WORK.mkdir(parents=True, exist_ok=True)
 MESH = lambda: [o for o in S.objects if o.type == "MESH"]
 def arr(c, k, n, t="f4"): v = np.empty(len(c) * n, t); c.foreach_get(k, v); return v.reshape(-1, n) if n > 1 else v
 def sheet(g): return {("office", "hero"): 1024, ("office", "room"): 4096, ("garage", "room"): 2816}.get((S["room"], g), SIZE[g])

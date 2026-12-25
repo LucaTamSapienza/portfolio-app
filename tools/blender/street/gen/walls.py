@@ -5,6 +5,13 @@ from .mesh import UP, v3, unit, hexrgb
 from . import parts as K
 from .borgata import PLASTER, IRON, shade
 
+def doors(plan, w):
+    """Where a car goes through a garden wall: the same sum that `garden` does, for whoever lays the kerb first."""
+    pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]; k = np.linspace(0, L, max(3, int(L / .5))); at = np.stack([np.interp(k, s, pts[:, 0]), np.interp(k, s, pts[:, 1])], 1); out = []
+    for b in plan.d["buildings"]:
+        d = np.linalg.norm(at - (np.array(b["poly"][0]) + np.array(b["poly"][1])) / 2, axis=1); j = d.argmin()
+        if d[j] < 7 and 2.5 < k[j] < L - 5.5: out.append(np.array([np.interp(k[j] + 3, s, pts[:, 0]), np.interp(k[j] + 3, s, pts[:, 1])]))
+    return out
 def garden(S, w, seed):
     rng = np.random.default_rng(300 + seed); plan, bag, parts = S.plan, S.bag, S.parts; pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]
     at = lambda d: np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])]); road = min(plan.roads.values(), key=lambda r: abs(r.project(at(L / 2)[None])[1][0])); H = w["h"]

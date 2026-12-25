@@ -1,6 +1,7 @@
 // Makes a room again from nothing:   node tools/blender/sets/build.mjs garage|office [--draft] [--from build|maps|pack]
 // --draft: grainy light, for judging shapes. --from maps keeps the geometry and its layout, --from pack only packs again.
 // Whatever renders goes one step at a time through $HEAVY when it is set (for example a queue shared with other jobs).
+// ROOM_WORK, ROOM_BLENDS, ROOM_OUT: other folders, to try something without touching the room everybody plays in.
 // Models: Poly Haven comes by itself. The three from Sketchfab (see CREDITS.md) want an account: put each GLB in
 // .lavoro/scarichi/interni-{bici,panni,sedia}/model.glb.
 import { spawn } from "node:child_process";
@@ -8,7 +9,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 const args = process.argv.slice(2), room = args[0], draft = args.includes("--draft"), from = args.includes("--from") ? args[args.indexOf("--from") + 1] : "build";
 if (!/^(garage|office)$/.test(room ?? "") || !/^(build|maps|pack)$/.test(from)) { console.error("which room? garage or office   [--draft] [--from build|maps|pack]"); process.exit(1); }
-const here = "tools/blender/sets", py = "tools/blender/street/uvrun.sh", tmp = ".lavoro/tmp/interni", work = join(tmp, room), store = ".lavoro/scarichi", blends = ".lavoro/blend/interni", t0 = Date.now();
+const here = "tools/blender/sets", py = "tools/blender/street/uvrun.sh", tmp = process.env.ROOM_WORK ?? ".lavoro/tmp/interni", work = join(tmp, room), store = ".lavoro/scarichi", blends = process.env.ROOM_BLENDS ?? ".lavoro/blend/interni", t0 = Date.now();
 const BL = process.env.BLENDER ?? "/Applications/Blender.app/Contents/MacOS/Blender", queue = process.env.HEAVY?.split(" ") ?? (existsSync(".lavoro/bin/pesante") ? [".lavoro/bin/pesante", "-r", "interni", "--"] : []);
 /** Runs a step, says how long it took and shows only the lines worth reading. Blender leaves with 0 even after a Python error. */
 const run = (label, cmd, ...a) => new Promise((ok, no) => {
@@ -31,4 +32,4 @@ if (from !== "pack") {
   await Promise.all([run("maps together", py, join(here, "join.py"), work, "room", "hero"), cpu("light together", one, "atlas.py", "clean")]);
 }
 await run("sheets", py, join(here, "sheets.py"), work); await run("pack", "node", join(here, "pack.mjs"), room);
-console.log(`${room} in ${((Date.now() - t0) / 1000).toFixed(0)}s, in .lavoro/assets/sets/${room}`);
+console.log(`${room} in ${((Date.now() - t0) / 1000).toFixed(0)}s, in ${process.env.ROOM_OUT ?? ".lavoro/assets/sets"}/${room}`);

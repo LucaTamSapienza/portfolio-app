@@ -33,10 +33,10 @@ solid, clear = material("solid"), material("leaves", .5); target, loose, extra, 
 for m in meta["meshes"]:
     k = m["key"]; g = lambda k, a, own=m.get("own"): Z[f"{k}/{a}"][:own] if a == "F" else Z[f"{k}/{a}"]      # faces that read the light of another are not measured
     A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
-    if m["mat"] == "net": continue
+    if m["mat"] == "net" or m["chunk"].startswith("drift"): continue      # as thin as a carpet: its baked shade would show as a black rim
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
-        if m["lm"]: (loose if m["mat"] == "decal" else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
+        if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].startswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
         else: (leafy if m["mat"] == "leaf" else extra).append((g(k, "P"), g(k, "F"), A))
     else:      # every placed copy becomes real geometry: small, and it shades like the thing itself
         n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] in ("prop", "stone") else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]

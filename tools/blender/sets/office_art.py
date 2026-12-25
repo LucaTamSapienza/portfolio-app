@@ -8,8 +8,8 @@ OUT = Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 def ceiling(n=12, px=1152):
     """Sixty centimetres of plastic lattice: twelve by twelve cells, three centimetres deep, with the dark of the void above."""
     y, x = np.mgrid[0:px, 0:px] / px; u, v = (x * n) % 1, (y * n) % 1; e = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)); bar = np.clip((e - .085) / .02, 0, 1); rng = np.random.default_rng(2); cell = rng.normal(0, .02, (n, n))[(y * n).astype(int), (x * n).astype(int)]
-    wall = np.clip((e - .085) / .30, 0, 1) ** .8; c = 1 - bar * (.24 + .44 * wall + cell); edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)) * 600; frame = edge < 11; c[frame] = 1.03; c[(edge > 10.4) & (edge < 12.4)] = .62; c[edge < .8] = .55; c = c * (1 + .03 * gaussian_filter(rng.normal(size=(px, px)), 60) / .005 * .05)
-    rgb = np.clip(c[..., None] * np.array([222, 214, 196]), 0, 255); Image.fromarray(rgb.astype("u1")).save(OUT / "ceiling_c.png"); h = 1 - bar * (.5 + .5 * wall); h[frame] = 1; Image.fromarray((np.clip(gaussian_filter(h, .8), 0, 1) * 255).astype("u1")).save(OUT / "ceiling_h.png")
+    wall = np.clip((e - .085) / .30, 0, 1) ** .8; c = 1 - bar * (.12 + .36 * wall + cell); edge = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)) * 600; frame = edge < 11; c[frame] = 1.03; c[(edge > 10.4) & (edge < 12.4)] = .62; c[edge < .8] = .55; c = c * (1 + .03 * gaussian_filter(rng.normal(size=(px, px)), 60) / .005 * .05)
+    rgb = np.clip(c[..., None] * np.array([226, 230, 232]), 0, 255); Image.fromarray(rgb.astype("u1")).save(OUT / "ceiling_c.png"); h = 1 - bar * (.5 + .5 * wall); h[frame] = 1; Image.fromarray((np.clip(gaussian_filter(h, .8), 0, 1) * 255).astype("u1")).save(OUT / "ceiling_h.png")
 def thoughts(name, w, h, seed, ink=((26, 30, 52), (150, 30, 34), (24, 74, 140), (30, 104, 62)), paper=(226, 227, 224)):
     """What stays on a wall after a long afternoon: boxes, arrows, a curve that goes up, lines nobody else can read."""
     S = 2; im = Image.new("RGB", (w * S, h * S), paper); d = ImageDraw.Draw(im); R = random.Random(seed)

@@ -1,11 +1,12 @@
 // Martes AI, at sunset. One window is lit in a dark building. Upstairs there is a hoop, and Lulù keeps the score.
-import { BufferAttribute, Mesh, SphereGeometry, Vector3, type BufferGeometry, type Object3D } from "three/webgpu";
+import { BufferAttribute, CanvasTexture, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type BufferGeometry, type Object3D } from "three/webgpu";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, solid } from "../core/matter.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
+import { Glimpse } from "./glimpse.ts";
 import { bathe, indoors, upright, view } from "./kit.ts";
 
 /** Floors are 3.2 m apart; the lit one is the second above the porch. */
@@ -29,20 +30,35 @@ class Net {
   }
 }
 
+/** What a screen shows to whoever stands behind it: lines too far away to be read, or the blinds of the window it looks at. Drawn small, so that it blurs by itself. */
+function picture(blinds: boolean) {
+  const c = document.createElement("canvas"), w = (c.width = 192), h = (c.height = 108), x = c.getContext("2d")!, R = (i: number) => ((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1; x.fillStyle = "#50555c"; x.fillRect(0, 0, w, h); x.fillStyle = "#474b52"; x.fillRect(0, 0, 34, h); x.fillRect(0, 0, w, 6);
+  for (let i = 0, y = 12; y < h - 6; i++, y += 5) { if (R(i) < 0.16) continue; let at = 42 + Math.floor(R(i + 40) * 4) * 8; for (let k = 0; k < 1 + R(i + 80) * 4; k++) { const l = 6 + R(i * 7 + k) * 26; x.fillStyle = ["#787d84", "#80858a", "#74807f", "#857e84"][Math.floor(R(i * 3 + k) * 4)]; x.fillRect(at, y, Math.min(l, w - 8 - at), 2); if ((at += l + 4) > w - 20) break; } if (i % 2) { x.fillStyle = "#5f646b"; x.fillRect(6, y, 10 + R(i + 9) * 14, 2); } }
+  if (blinds) { x.transform(1, -0.07, 0.1, 1, 0, 0); for (let y = 16; y < 104; y += 6.5) { x.fillStyle = "rgba(255,176,104,0.42)"; x.fillRect(52, y, 82, 3.1); } }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+
 export const office: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.office, b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
   // the lit one is on the second floor, right above the door
-  const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], lit = panes.filter((w) => w[1] === LIT).sort((a, c) => Math.abs(a[4] - m.z) - Math.abs(c[4] - m.z))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
-  const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>();
+  const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], hero = L?.info.anchors.office_lit as [number, number, number] | undefined, far = (w: number[]) => (hero ? Math.hypot(w[2] - hero[0], w[3] - hero[1], w[4] - hero[2]) : Math.abs(w[4] - m.z)), lit = panes.filter((w) => w[1] === LIT).sort((a, c) => far(a) - far(c))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
+  const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward) : null; if (glimpse) place.root.add(glimpse.mesh);
   const ready = pack.soon(() => loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
-    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } shine(r); r.root.visible = false; place.root.add(r.root); for (const d of dots) r.root.add(d); room = r;
+    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.root.visible = false; place.root.add(r.root); for (const d of dots) r.root.add(d); room = r;
   }).catch((e) => console.warn("office:", e));
-  const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^screen_/.test(n) ? ["screen", 0.6] : /^light_ceiling/.test(n) ? ["bulb", 3.2] : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
+  const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 3.2] : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
+  /** The desk on the right faces the windows, the others do not. */
+  const shown: { dispose(): void }[] = [], screens = (r: Room) => {
+    const pics = [picture(false), picture(true)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.5, specular: 0 }, "display")); shown.push(...pics, ...mats);
+    for (const n of Object.keys(r.nodes)) if (/^screen_\d$/.test(n)) r.nodes[n].traverse((o) => {
+      const q = o as Mesh; if (!q.isMesh) return; q.geometry.computeBoundingBox(); const g = q.geometry, p = g.getAttribute("position"), { min, max } = g.boundingBox!, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - min.x) / (max.x - min.x); uv[i * 2 + 1] = (p.getY(i) - min.y) / (max.y - min.y); } g.setAttribute("uv", new BufferAttribute(uv, 2)); q.material = mats[r.nodes[n].getWorldPosition(new Vector3()).applyMatrix4(r.root.matrixWorld.clone().invert()).x < 0 ? 1 : 0];
+    });
+  };
   // chalk dots along the way the ball would take
   const chalk = solid({ color: 0xffffff, lit: 0, shine: 1.5, specular: 0 }, "chalk"), grain = arrange(new SphereGeometry(0.0085, 8, 6)), dots = Array.from({ length: DOTS }, () => { const d = new Mesh(grain, chalk); d.visible = false; d.castShadow = false; return d; });
 
-  const H = new Vector3(0, 2.12, 6.15), pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), aim = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, visits = 0, end: (() => void) | null = null, on = false;
+  const H = new Vector3(0, 2.12, 6.15), pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), aim = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, visits = 0, streak = 0, won = false, idle = 0, party = -1, toss = 0, end: (() => void) | null = null, on = false;
   /** Speed of a ball that leaves `from` with this much strength. Hands get steadier with every try. */
   const launch = (from: Vector3, k: number, out: Vector3) => { const T = FLIGHT, tol = 0.07 + tries * 0.05, e = k - RIGHT, miss = Math.abs(e) < tol ? e * 0.05 : (e - Math.sign(e) * tol) * 0.62; return out.set((H.x - from.x) / T, (H.y - from.y + 4.905 * T * T) / T, (H.z - from.z) / T).multiplyScalar(1 + miss); };
   const sim = (dt: number) => {
@@ -52,11 +68,11 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       if (pos.y < BALL && vel.y < 0) { hit(vel.y); vel.y *= -0.7; pos.y = BALL; vel.x *= 0.86; vel.z *= 0.86; }
       const dx = pos.x - H.x, dz = pos.z - H.z, r = Math.hypot(dx, dz) || 1e-6, rx = H.x + (dx / r) * RIM, rz = H.z + (dz / r) * RIM, ox = pos.x - rx, oy = pos.y - H.y, oz = pos.z - rz, d = Math.hypot(ox, oy, oz);
       if (d < BALL + 0.008) { const nx = ox / d, ny = oy / d, nz = oz / d, vn = vel.x * nx + vel.y * ny + vel.z * nz; if (vn < 0) { vel.x -= nx * vn * 1.55; vel.y -= ny * vn * 1.55; vel.z -= nz * vn * 1.55; hit(vn, "rim"); } pos.set(rx + nx * (BALL + 0.0085), H.y + ny * (BALL + 0.0085), rz + nz * (BALL + 0.0085)); }
-      const over = pos.y > H.y; if (above && !over && r < RIM - 0.02 && !scored) { scored = true; swish = 1; g.sound.hit("net"); net?.hit(1); vel.multiplyScalar(0.42); } above = over;
+      const over = pos.y > H.y; if (above && !over && r < RIM - 0.02 && !scored) { scored = won = true; streak++; swish = 1; g.sound.hit("net"); net?.hit(1); vel.multiplyScalar(0.42); } above = over;
     }
   };
   /** Back in his hands. */
-  const again = () => { flying = false; letting = -1; power = 0; rest = 0; held = false; above = false; g.rider.doing = "hoop_aim"; g.sound.hit("catch", 0.4); };
+  const again = () => { toss = 0; idle = 0; flying = false; letting = -1; power = 0; rest = 0; held = false; above = false; g.rider.doing = "hoop_aim"; g.sound.hit("catch", 0.4); };
 
   const act = async () => {
     const r = g.rider, c = g.clock, luca = r.cast.luca, lulu = r.cast.lulu, up: [number, number, number] = [sill.x, sill.y + 0.2, sill.z]; r.dismount(g.journey.world);
@@ -64,9 +80,9 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     const R = room as Room, world = (x: number, y: number, z: number): [number, number, number] => R.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], stand = R.nodes.stand_luca.position, tall = upright(), /* upright there is no room for her desk: she sits on the floor, under the basket */ seat = tall ? new Vector3(-0.28, 0, 3.75) : R.nodes.sit_lulu.position, eye = R.nodes.cam_throw.position, look = R.info.eyes.cam_throw.look;
     await g.fade(true, 0.38); on = true; R.root.visible = true; const a = world(stand.x, 0, stand.z), l = world(seat.x, seat.y, seat.z); Object.assign(r, { doing: "hoop_aim", x: a[0], y: a[1], z: a[2], yaw: inward, pace: 0 }); Object.assign(r.cat, { x: l[0], y: l[1], z: l[2], yaw: inward - 0.5, pace: 0, sit: 1, out: true }); r.leap = null;
     if (!soften.size) { soften.add(luca); soften.add(lulu); } const s1 = R.soft(luca), s2 = R.soft(lulu); luca.position.set(...a); lulu.position.set(...l); R.moment("enter"); bathe(luca, s1); bathe(lulu, s2);
-    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); power = 0; tries = 0; scored = false; again(); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
+    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); power = 0; tries = 0; streak = 0; won = false; party = -1; scored = false; again(); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
     live = true; g.hud.hint(g.input.touch ? "" : "E", "Hold, then let go", true); g.hud.leave(() => g.input.emit("back")); let stop = () => {}; await new Promise<void>((d) => { end = d; stop = g.input.on("back", d); }); stop(); g.hud.leave(null); end = null; live = false; g.hud.hint(null); for (const d of dots) d.visible = false;
-    if (scored || !visits) { visits++; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
+    if (won || !visits) { visits++; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
     // outside, everybody is at work: windows come on one after the other
     on = false; indoors(g, place, null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount(); [...panes].sort((x, y) => Math.hypot(x[4] - sill.z, (x[3] - sill.y) * 1.6) - Math.hypot(y[4] - sill.z, (y[3] - sill.y) * 1.6)).forEach((w, i) => { const luck = ((w[0] * 7919) % 17) / 17; if (luck > 0.2) void c.wait(0.7 + i * 0.05 + luck * 0.25).then(() => { if (!gone) warm(w[0], w === lit ? 1.7 : 0.7 + luck * 0.7, luck); }); });
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
@@ -75,19 +91,24 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up", act }],
     /** She does not lose sight of the ball. */
     compass: () => (on && room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null),
-    dispose() { gone = true; g.hud.leave(null); indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); chalk.dispose(); grain.dispose(); },
+    dispose() { gone = true; glimpse?.dispose(); g.hud.leave(null); indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); grain.dispose(); },
     update(dt) {
-      const R = room; if (!R || !on) return; net?.update(dt); const ball = R.nodes.ball, press = live && (g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.2, 1.6, 2.6);
+      const R = room; if (glimpse) { const e = g.stage.camera.position, near = !on && Math.hypot(e.x - sill.x, e.z - sill.z) < 75; glimpse.mesh.visible = near; if (near) glimpse.update(dt); } if (!R || !on) return; net?.update(dt); const ball = R.nodes.ball, press = live && (g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.2, 1.6, 2.6);
       if (!flying) {
         // hold: he bends his knees and the dots reach further; let go: he throws
-        if (letting < 0) { if (press) { held = true; power = Math.min(1, power + dt * 0.62); cast.act?.("hoop_throw", { from: WIND * smooth(0, 0.75, power), speed: 0.0001 }); g.rider.doing = "hoop_throw"; } else if (held && power > 0.1) { letting = WIND * smooth(0, 0.75, power); cast.act?.("hoop_throw", { from: letting }); aim.copy(hand); } else if (held) { held = false; power = 0; g.rider.doing = "hoop_aim"; } }
+        if (letting < 0) { if (press && party < 0) { held = true; power = Math.min(1, power + dt * 0.62); cast.act?.("hoop_throw", { from: WIND * smooth(0, 0.75, power), speed: 0.0001 }); g.rider.doing = "hoop_throw"; } else if (held && power > 0.1) { letting = WIND * smooth(0, 0.75, power); cast.act?.("hoop_throw", { from: letting }); aim.copy(hand); } else if (held) { held = false; power = 0; g.rider.doing = "hoop_aim"; } }
         else if ((letting += dt) >= RELEASE) { flying = true; tries++; rest = 0; scored = false; launch(hand, power, vel); g.sound.hit("throw"); }
-        pos.copy(hand); launch(hand, power, tmp); const show = held && letting < 0 ? smooth(0.05, 0.25, power) : 0;
+        // waiting, he keeps it moving: up over his head, down again. That is how you know what is in his hands
+        const T = 1.7, air = 0.74; toss += dt; const u = Math.min(1, (toss % T) / air); if (held || letting >= 0 || party >= 0) toss = air; else if (u < 1 && toss > T) { cast.palms?.(hand); R.root.worldToLocal(hand); }
+        pos.copy(hand); if (!held && letting < 0 && u < 1) { pos.y += 2.69 * u * (1 - u); pos.x -= 0.1 * Math.sin(u * Math.PI); ball?.rotateX(dt * 5); } if (won && live && !held && letting < 0 && party < 0 && (idle += dt) > 2.4) { end?.(); idle = -99; } launch(hand, power, tmp); const show = held && letting < 0 ? smooth(0.05, 0.25, power) : 0;
         dots.forEach((d, i) => { const t = ((i + 1) / DOTS) * FLIGHT * 1.02 * smooth(0, 0.5, power); d.visible = show > 0.02; d.position.set(hand.x + tmp.x * t, hand.y + tmp.y * t - 4.905 * t * t, hand.z + tmp.z * t); d.scale.setScalar(show * (1 - (i / DOTS) * 0.45)); });
       } else {
-        for (const d of dots) d.visible = false; sim(dt); rest += dt; ball?.rotateX(dt * 7); swish = damp(swish, 0, 2, dt); if (scored && rest > 1.7) { end?.(); rest = -99; } else if (rest > 1.75 && !scored) { if (tries >= 6) { end?.(); rest = -99; } else if (live) again(); }
+        for (const d of dots) d.visible = false; sim(dt); rest += dt; ball?.rotateX(dt * 7); swish = damp(swish, 0, 2, dt); if (scored && rest > 1.2) { if (streak >= 3) { party = 0; streak = 0; } tries = 2; if (live) again(); } else if (rest > 1.75 && !scored) { streak = 0; if (tries >= 6) { end?.(); rest = -99; } else if (live) again(); }
       }
-      if (ball) ball.position.copy(pos); R.relight();
+      if (ball) ball.position.copy(pos);
+      // three in a row: the whole floor finds out. The ceiling beats like an arena, and Lulù gets up
+      if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? Math.exp(-beat * 3.2) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 9 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
+      R.relight();
     },
   };
 };
