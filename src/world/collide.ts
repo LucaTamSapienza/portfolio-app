@@ -4,7 +4,7 @@ import type { Layout } from "./layout.ts";
 export interface Hit { x: number; z: number; nx: number; nz: number; depth: number }
 
 /** Parked things an eye can rise above, in metres. */
-const TALL: [RegExp, number][] = [[/^(scooter|bikes)/, 1.15], [/^dumpster/, 1.35], [/^(car_|panda)/, 1.5], [/^ape/, 1.65], [/^van/, 1.95]];
+export const ROOFS: [RegExp, number][] = [[/^(scooter|bikes)/, 1.15], [/^dumpster/, 1.35], [/^(car_|panda)/, 1.5], [/^ape/, 1.65], [/^van/, 1.95]];
 
 export class Colliders {
   private cell = 6;
@@ -13,7 +13,7 @@ export class Colliders {
   constructor(plan?: Layout) {
     if (!plan) return;
     for (const s of plan.colliders.segments) this.add(s);
-    for (const [x, z, hx, hz, yaw] of plan.colliders.boxes) { const it = plan.props.find((p) => Math.abs(p.x - x) < 0.03 && Math.abs(p.z - z) < 0.03)?.type ?? ""; this.box(x, z, hx, hz, yaw, TALL.find(([t]) => t.test(it))?.[1]); }
+    for (const [x, z, hx, hz, yaw] of plan.colliders.boxes) { const it = plan.props.find((p) => Math.abs(p.x - x) < 0.03 && Math.abs(p.z - z) < 0.03)?.type ?? ""; this.box(x, z, hx, hz, yaw, ROOFS.find(([t]) => t.test(it))?.[1]); }
     for (const [x, z, r] of plan.colliders.circles) this.add([x, z, x, z, r]);
   }
   /** Oriented box: half width across, half length along `yaw`. */
@@ -32,11 +32,11 @@ export class Colliders {
       }
     return id;
   }
-  /** Deepest contact of a circle, or null. */
-  hit(x: number, z: number, r: number): Hit | null {
+  /** Deepest contact of a circle, or null. `parked`: only what an eye can rise above. */
+  hit(x: number, z: number, r: number, parked = false): Hit | null {
     let best: Hit | null = null;
     for (const id of this.map.get(Math.floor(x / this.cell) * 73856093 + Math.floor(z / this.cell)) ?? []) {
-      const s = this.seg[id]; if (!s.length) continue;
+      const s = this.seg[id]; if (!s.length || (parked && !s[5])) continue;
       const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz;
       const t = l2 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0;
       const px = s[0] + dx * t, pz = s[1] + dz * t, ox = x - px, oz = z - pz, d = Math.hypot(ox, oz) || 1e-6, depth = r + (s[4] ?? 0) - d;

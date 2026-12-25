@@ -17,8 +17,10 @@ export const TALL = { third: 0.75, yaw: 1.4, dist: 1.18, rise: 0.07, drop: 0.02,
 
 /** How much of its distance the eye wants to keep from the rider when something stands behind it. */
 const ROOM = 0.7;
-/** How far ahead in time it looks for what is about to stand behind it, in seconds. */
-const SOON = 0.3;
+/** How far ahead in time it looks for what is about to stand behind it, in seconds, on the road and while it goes round him. */
+const SOON = 0.3, SWING = 0.5;
+/** Air it leaves above a parked roof, in metres. Upright the picture reaches much further down, and a roof would fill it. */
+const ROOF = { wide: 0.42, tall: 0.95 }, RISE = 4;
 
 export class CameraRig {
   readonly camera = new PerspectiveCamera(50, 1, 0.08, 1800);
@@ -77,7 +79,7 @@ export class CameraRig {
     const lift = this.lift.step(clamp(-s.accel * 0.012, -0.05, 0.09), dt);
     this.dist = damp(this.dist, (s.walking ? 3.1 : lerp(3.05, 3.65, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
     const portrait = smooth(1.25, 0.55, aspect), far = this.dist * this.zoom * b.dist * FRAME.dist * lerp(1, TALL.dist, portrait);
-    const t = this.toward, aside = t && !s.walking ? wrap(Math.atan2(t.x - s.x, t.z - s.z) - this.yaw) : 0; this.turned = damp(this.turned, t ? Math.sign(aside) * clamp(Math.abs(aside) - 0.42, 0, 1.25) * t.k : 0, this.riding ? 1.7 : 1.3, dt); const like = Math.abs(this.turned) > 0.1 ? Math.sign(this.turned) : this.side;
+    const t = this.toward, aside = t && !s.walking ? wrap(Math.atan2(t.x - s.x, t.z - s.z) - this.yaw) : 0; const was = this.turned; this.turned = damp(this.turned, t ? Math.sign(aside) * clamp(Math.abs(aside) - 0.42, 0, 1.25) * t.k : 0, this.riding ? 1.7 : 1.3, dt); const swing = clamp((this.turned - was) / dt, -1.6, 1.6) * SWING, like = Math.abs(this.turned) > 0.1 ? Math.sign(this.turned) : this.side;
     // the eye goes round to the other shoulder when somebody parked where it wanted to be
     if (walls && (this.since += dt) > 1.2) {
       const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), fair = room(like); this.fair = fair ? this.fair + dt : 0;
@@ -95,7 +97,12 @@ export class CameraRig {
     const cp = Math.cos(pitch), d = far * nearer;
     // `soon`: the same line where it will be in a moment, so that a corner never makes the eye jump
     const go = s.speed * SOON; let gx = Math.sin(s.yaw) * go, gz = Math.cos(s.yaw) * go; if (walls && walls.clear(this.tgt.x, this.tgt.z, this.tgt.x + gx * 1.4, this.tgt.z + gz * 1.4) < 1) gx = gz = 0; // he is about to turn, not to go through
-    const from = (o: number) => { this.pos.set(this.tgt.x - Math.sin(yaw + o) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * d * cp); if (!walls) return 1; const { x, z } = this.tgt, { x: px, z: pz } = this.pos, soon = walls.clear(x + gx, z + gz, px + gx, pz + gz, true), over = walls.over, now = walls.clear(x, z, px, pz, true); walls.over = Math.max(over, walls.over); return Math.min(now, soon); };
+    const from = (o: number) => {
+      const back = d * cp; this.pos.set(this.tgt.x - Math.sin(yaw + o) * back, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * back); if (!walls) return 1;
+      const { x, z } = this.tgt; let roof = 0; const free = (a: number, k: number) => { const f = walls.clear(x + gx * k, z + gz * k, x + gx * k - Math.sin(a) * back, z + gz * k - Math.cos(a) * back, true); roof = Math.max(roof, walls.over); return f; }, open = Math.min(free(yaw + o, 0), free(yaw + o, 1));
+      // climbing a roof takes longer than dodging a wall: it is looked for further ahead, and on the way round him too
+      free(yaw + o, 2.2); if (Math.abs(swing) > 0.03) free(yaw + o + swing, 1); walls.over = roof; return open;
+    };
     let k = from(0);
     if (walls) {
       // a wall at his shoulder: before breathing down his neck the eye goes round him, to where there is air
@@ -103,7 +110,7 @@ export class CameraRig {
       this.round = damp(this.round, want, 4, dt); k = from(this.round);
       const f = k < 1 ? Math.max(0.22, k - 0.09) : 1; this.reach = damp(this.reach, f, f < this.reach ? 13 : 2.6, dt); this.pos.lerpVectors(this.tgt, this.pos, this.reach); this.pos.y += (1 - this.reach) * 0.35;
       // a parked car is not a wall: the eye rises above its roof
-      this.above = damp(this.above, walls.over ? Math.max(0, this.y + walls.over + 0.32 - this.pos.y) : 0, walls.over ? 9 : 3, dt); this.climb = damp(this.climb, this.above, 7, dt); this.pos.y += this.climb;
+      this.above = damp(this.above, walls.over ? Math.max(0, this.y + walls.over + lerp(ROOF.wide, ROOF.tall, portrait) - this.pos.y) : 0, walls.over ? RISE : 3, dt); this.climb = damp(this.climb, this.above, RISE, dt); this.pos.y += this.climb;
     }
     if (ground) this.pos.y = Math.max(this.pos.y, ground.height(this.pos.x, this.pos.z) + 0.28);
 
@@ -121,6 +128,8 @@ export class CameraRig {
     cam.fov = this.fov;
     // upright the eye rides over the kerb: a pole that brushes the lens would black out half the screen, so what is closer than an arm is not drawn
     let near = 0.08; if (portrait > 0 && !s.walking) near = Math.max(0.08, Math.min(0.9, this.pos.distanceTo(this.tgt) * 0.3, (this.pos.y - this.y) * 0.7) * portrait);
+    // except a parked car: cut open, it shows that it is a shell
+    if (near > 0.08 && walls) { const roof = walls.over || this.climb > 0.02 ? Math.max(0.08, this.pos.y - this.y - Math.max(walls.over, 1.5)) : 1, side = walls.hit(this.pos.x, this.pos.z, 1.1, true); near = Math.max(0.08, Math.min(near, roof, side ? 1 - side.depth : 1)); }
 
     // staged views blend in and out of the ride
     if (this.shot || this.mix < 1) { near = 0.08;
