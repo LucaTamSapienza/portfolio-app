@@ -121,8 +121,9 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
       const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade), 
         // needles are thinner than a pixel: let through as much light as they really do, every tuft with its own grain
         dust = interleavedGradientNoise(screenCoordinate.yx.add(frameNo.mul(3.137)).add(17)).add(tint.z.mul(7.31)).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0));
-      // a picture of a tree seen from its edge is a line: it steps aside for the other one
-      const edge = mix(float(1), smoothstep(0.12, 0.4, face.dot(positionView.normalize()).abs()), whole); leaf.colorNode = vec4(col, a.mul(step(noise.add(0.618).fract(), edge))); leaf.alphaTest = 0.5; leaf.side = DoubleSide; leaf.shadowSide = DoubleSide; leaf.roughnessNode = float(0.62); leaf.specularIntensity = 0.4;
+      // far away a tree is four pictures round a pole: only the one that faces the eye is there, two of them for a moment while they change. A picture on its own only hides when it is a line
+      const eye = positionView.normalize(), tilt = eye.dot(cameraViewMatrix.transformDirection(vec3(0, 1, 0))), facing = face.dot(eye).abs();
+      const edge = mix(float(1), mix(smoothstep(0.12, 0.4, facing), smoothstep(0.866, 0.913, facing.div(max(tilt.mul(tilt).oneMinus(), 0.05).sqrt())), step(0.5, tint.w)), whole); leaf.colorNode = vec4(col, a.mul(step(noise.add(0.618).fract(), edge))); leaf.alphaTest = 0.5; leaf.side = DoubleSide; leaf.shadowSide = DoubleSide; leaf.roughnessNode = float(0.62); leaf.specularIntensity = 0.4;
       leaf.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(1.25, 1.3, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)); leaf.thicknessDistortionNode = float(0.25); leaf.thicknessAmbientNode = float(0.05); leaf.thicknessAttenuationNode = float(1); leaf.thicknessPowerNode = float(3); leaf.thicknessScaleNode = float(1.8);
     }
     return made as Record<string, Material>;

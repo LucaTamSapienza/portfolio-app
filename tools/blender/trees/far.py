@@ -1,4 +1,4 @@
-"""Photographs every finished tree from two sides and from above, for the copies that stand far away. Lower half of the leaf sheet.
+"""Photographs every finished tree from four sides, and the wide ones from above, for the copies that stand far away. Lower half of the leaf sheet.
 Blender -b --factory-startup -P far.py -- trees.npz DIR [samples]     DIR holds leaf_c/leaf_n/bark_c .png; writes far_col.npy, far_aux.npy, far.json"""
 import bpy, json, sys
 import numpy as np
@@ -15,7 +15,8 @@ GROUPS = {"pine_far_a": [("pine_a", -13, 0, .4, 1), ("pine_c", -8.2, -4, 2, .92)
 shots = []      # name, kind, frame, list of (P, N, U, C, F, material, paleness), metres, pixels per metre
 for n in names:
     parts = [(*get(n, k), k, 0.) for k in ("bark", "leaf")]
-    for kind, M in (("side0", turn(0)), ("side1", turn(np.pi / 2)), ("top", TOP)): shots.append([n, kind, M, parts, SCALE(n)])
+    for i in range(4): shots.append([n, f"side{i}", turn(i * np.pi / 4), parts, SCALE(n)])
+    if n.startswith(("pine", "tree")): shots.append([n, "top", TOP, parts, SCALE(n) * .6])       # seen only from a hill
 for g, who in GROUPS.items():
     if not {w[0] for w in who} <= set(names): continue
     parts = []

@@ -8,10 +8,10 @@ export const KINDS: Record<string, { models: string[]; tall: number }> = {
 };
 export const modelOf = (type: string, seed: number) => { const m = KINDS[type].models; return m[(seed + Math.floor(seed / m.length)) % m.length]; };
 /** Metres at which the second and the third version take over, for a tree of fourteen metres, and half the stretch they need. */
-const TO1 = 25, TO2 = 70, BLEND = 3;
+const TO1 = 25, TO2 = 70, BLEND = 3, BLEND2 = 7;
 /** How much of each version is drawn, null for nothing. The one that arrives (positive) keeps the pixels whose noise is below its
  *  number, the one that leaves (negative) all the others: together they are always one whole tree. */
 export function share(d: number, light: boolean, far = false): (number | null)[] {
-  const k = light ? 0.6 : 1, a = light || far ? 1 : smooth(TO1 - BLEND, TO1 + BLEND, d), b = smooth(TO2 * k - BLEND, TO2 * k + BLEND, d);
+  const k = light ? 0.6 : 1, a = light || far ? 1 : smooth(TO1 - BLEND, TO1 + BLEND, d), b = smooth(TO2 * k - BLEND2 * k, TO2 * k + BLEND2 * k, d);
   return [a < 1 ? (a > 0 ? -a : 1) : null, a > 0 && b < 1 ? (b > 0 ? -b : a) : null, b > 0 ? b : null];
 }
