@@ -1,0 +1,20 @@
+// Soft patches of light and shade, painted once: the glare of a lamp, the long shadow of something small, a puff of vapour.
+import { DataTexture, LinearFilter, RGBAFormat } from "three/webgpu";
+import { clamp, noise2, smooth } from "../core/math.ts";
+
+const made = new Map<string, DataTexture>();
+const paint = (name: string, w: number, h: number, rgb: number, f: (u: number, v: number) => number) => {
+  let t = made.get(name); if (t) return t; const px = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = (j * w + i) * 4; px[o] = px[o + 1] = px[o + 2] = rgb; px[o + 3] = 255 * clamp(f((i + 0.5) / w, (j + 0.5) / h), 0, 1); }
+  t = new DataTexture(px, w, h, RGBAFormat); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; t.userData.shared = true; made.set(name, t); return t;
+};
+/** A round patch of light around a lamp. */
+export const glare = () => paint("glare", 48, 48, 255, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.max(0, 1 - d) ** 3 * 0.55 + smooth(0.16, 0.05, d); });
+/** Shade that starts sharp at the feet (v = 0) and gets lost. */
+export const smear = () => paint("smear", 24, 48, 0, (u, v) => { const soft = 0.12 + 0.3 * v; return smooth(0, soft, Math.min(u, 1 - u)) * smooth(1, 0.25, v) * smooth(0, 0.03, v) * 0.62; });
+/** Sixteen ages of a puff of vapour, four by four: it opens, breaks and is gone. */
+export const PUFFS = 16;
+export const puffs = () => paint("puffs", 256, 256, 255, (u, v) => {
+  const i = Math.floor(u * 4), j = Math.floor(v * 4), age = (j * 4 + i + 0.5) / PUFFS, x = (u * 4 - i) * 2 - 1, y = (v * 4 - j) * 2 - 1, d = Math.hypot(x, y), k = 2.2 + age * 1.6, n = noise2(x * k + 7.3 + age * 2.1, y * k + 3.1 - age * 1.3) * 0.62 + noise2(x * k * 2.3 + 1.7, y * k * 2.3 + 9.2 + age * 2) * 0.38;
+  return smooth(0.98, 0.1, d + (n - 0.5) * 0.95) * smooth(0.98, 0.8, d) * (1 - age) ** 1.35 * smooth(0, 0.1, age) * (0.55 + 0.75 * n);
+});

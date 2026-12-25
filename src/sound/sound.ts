@@ -8,6 +8,7 @@
 //   hit(kind, force)                 click thud paper ball rim net switch spray brush shake book sheet visor helmet stand catch throw crash
 //   part(id)                         a piece of the computer goes in: board cooler memory disk graphics power
 //   books()                          the flock of Minerva passes over your head and one opens (hit("paper") there does the same)
+//   wings(at)                        pigeons go up from a point in the street
 //   thunder(delay, force)            after a lightning: under 0.8 s it cracks, further away it rolls, longer and darker
 //   bell(force) · note(midi, vel, when) · finale() · horn()
 //   passer(kind)                     somebody else's engine: at(x, y, z, speed, load, wet, dt), horn(), rest()
@@ -65,6 +66,7 @@ export class Sound {
   hit(kind: Hit, force = 1) { if (this.ready) this.foley.hit(kind, force, this.place?.name); }
   part(id: Part) { if (this.ready) this.foley.pc(id); }
   books() { if (this.ready) this.foley.books(); }
+  wings(at: { x: number; y: number; z: number }) { if (this.ready) this.foley.wings(at); }
   thunder(delay: number, force = 1) { if (!this.ready) return; this.air.hold(Math.max(0, delay) + 10); this.foley.thunder(delay, force); }
   bell(force = 0.5) { if (this.ready) this.foley.bell(force); }
   note(midi: number, vel = 0.7, when = 0) { if (this.ready) this.piano.note(midi, vel, when); }
