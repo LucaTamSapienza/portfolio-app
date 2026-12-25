@@ -4,7 +4,7 @@ Everything here can be redistributed. What is not in this list was made for this
 
 | What | Where it is used | Author | Licence | Source |
 |---|---|---|---|---|
-| Three.js | engine. `src/core/taau.ts` is its `TAAUNode`, with one change | mrdoob and contributors | MIT | https://threejs.org |
+| Three.js | engine. `src/core/taau.ts` started as its `TAAUNode` | mrdoob and contributors | MIT | https://threejs.org |
 | Basis Universal 2.1.0 | unpacks the textures in the browser | Binomial LLC | Apache 2.0 | https://github.com/BinomialLLC/basis_universal |
 | meshoptimizer | unpacks the shapes in the browser | Arseny Kapoulkine | MIT | https://github.com/zeux/meshoptimizer |
 | Keyboard Sonata in G minor, K. 30, "The Cat's Fugue" | the notes Lulù walks on, in front of the school | Domenico Scarlatti, published 1738 | public domain | https://imslp.org/wiki/Keyboard_Sonata_in_G_minor,_K.30_(Scarlatti,_Domenico) |

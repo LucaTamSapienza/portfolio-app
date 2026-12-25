@@ -34,5 +34,7 @@ export async function dress(g: Game, p: Place) {
   if (tier.lod === 1) { const t = new Thrift(p.root); p.watch.push((x, z) => t.update(x, z)); }
   if (!grey) await raise(g, p);
   if (finished && p.name === "martes") p.root.add(new Starlings(new Vector3(92, 70, 520), Math.round(8000 * tier.crowd ** 0.5)).mesh);
+  // nothing grey in a finished place: what a phone does without, or a file that never came, leaves no block behind
+  if (finished) skip.add("props");
   p.root.add(greybox(p.plan, p.ground, skip, g.contact.node));
 }
