@@ -1,15 +1,15 @@
 // How a street is lit: the light that Cycles left on it, the sky it reflects, the sun of the engine on top.
-import { Color, DataTexture, HalfFloatType, LightingNode, LinearFilter, MeshSSSNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector4, type Texture } from "three/webgpu";
+import { Color, DataTexture, HalfFloatType, LightingNode, LinearFilter, Vector2, MeshSSSNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { BLACK, knob, slot } from "../../core/family.ts";
 import type { Halo } from "../halo.ts";
 import { LUMA } from "./surface.ts";
 
-const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, ivec2, mix, normalView, positionViewDirection, positionWorld, property, round, roughness, texture, textureLoad, varying, vec2, vec3 } = TSL as any;
+const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, ivec2, mix, normalView, positionViewDirection, positionWorld, property, round, roughness, smoothstep, texture, textureLoad, varying, vec2, vec3 } = TSL as any;
 type N = any;
 
 /** What a finished place gives to its materials. */
-export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** The sky turned down, 1 as photographed. */ dim?: number }
+export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down, 1 as photographed. */ dim?: number }
 
 const NIGHT = new DataTexture(new Uint16Array([0, 0, 0, 0x3c00]), 1, 1, RGBAFormat, HalfFloatType); NIGHT.magFilter = NIGHT.minFilter = LinearFilter; NIGHT.needsUpdate = true;
 const NOBODY = BLACK.clone(); NOBODY.magFilter = NOBODY.minFilter = NearestFilter; NOBODY.generateMipmaps = false; NOBODY.needsUpdate = true;
@@ -17,7 +17,8 @@ const light = (l: any) => l.light as Light | undefined;
 const lightmap = slot((l) => light(l)?.lightmap, NIGHT), pieces = slot((l) => light(l)?.pieces, NOBODY), dome = slot((l) => light(l)?.dome, NIGHT), skyE = knob(1, (l) => light(l)?.sky);
 /** Light of the lamps that come and go. Asphalt has a sheet of its own there: sixteen pictures are all that one shader can look at. */
 export const haloMap = (l: any): Texture | undefined => light(l)?.halo?.map;
-const halo = slot(haloMap, BLACK), haloAt = knob(new Vector4(0, 0, 0, 0), (l) => light(l)?.halo?.at), haloTint = knob(new Color(0, 0, 0), (l) => (l.road ? undefined : light(l)?.halo?.tint));
+const halo = slot(haloMap, BLACK), haloAt = knob(new Vector4(0, 0, 0, 0), (l) => light(l)?.halo?.at), haloTint = knob(new Color(0, 0, 0), (l) => (l.road ? undefined : light(l)?.halo?.tint)), haloLamp = knob(new Vector2(1, 0), (l) => light(l)?.halo?.lamp);
+export const shade = knob(new Color(1, 1, 1), (l) => light(l)?.shade) as N;
 /** Where the light of this vertex is: a point of the lightmap, or [number of the piece, -1], or [-1, -1] for the open sky. */
 export const spot = varying(attribute("spot", "vec2")) as N;
 export const number = int(round(spot.x)) as N;
@@ -33,8 +34,12 @@ export const settle = (n: N, thrown: N = halo) => {
   If(spot.y.greaterThan(-0.5), () => { e.assign(texture(lightmap, spot).level(0).rgb); }).ElseIf(spot.x.greaterThan(-0.5), () => {
     const q = w.mul(w), side = (v: N, k: number) => texel(v.greaterThan(0).select(int(k), int(k + 1))); e.assign(side(w.x, 0).mul(q.x).add(side(w.y, 2).mul(q.y)).add(side(w.z, 4).mul(q.z)));
   });
+  // what nobody baked takes the open sky as it is: under a storm that would be the brightest thing in the street, so it pays twice
+  const alone = spot.x.lessThan(-0.5).select(vec3(shade), vec3(1));
+  // the sheet says how much light falls on the ground here, and from that how far the lamp is: enough to light the wall behind it too
+  const h = texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).r.toVar(), H = haloLamp.x, d2 = h.max(1e-4).div(haloLamp.y.mul(H).max(1e-4)).pow(-2 / 3).sub(H.mul(H)).clamp(0.4, 900), up = positionWorld.y.sub(H), wall = haloLamp.y.mul(0.6).mul(d2.sqrt()).div(d2.add(up.mul(up)).add(0.8).pow(1.5)).mul(w.y.abs().oneMinus()).mul(smoothstep(0, 0.01, h));
   // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still
-  const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).r.mul(w.y.max(0)))));
+  const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(shade).mul(alone).mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(h.mul(w.y.max(0)).add(wall))));
 };
 
 const dim = knob(1, (l) => light(l)?.dim);

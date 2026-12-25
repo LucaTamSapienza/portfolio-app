@@ -77,7 +77,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
   for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) groups.set(k, [...(groups.get(k) ?? []), p]); }
   await Promise.all([...groups].map(async ([k, props]) => {
-    const kind = KINDS[k], rough = await assets.model(`vehicles/${kind.files[1]}.glb`); if (!rough) return; const waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k);
+    const kind = KINDS[k], rough = await assets.model(`vehicles/${kind.files[1]}.glb`); if (!rough) return; const waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k); for (const p of props) done.add(p.type);
     const spots: Spot[] = [], sale: Spot[] = [], q = new Quaternion(), ahead = new Vector3(0, 0, 1), turn = new Quaternion(), pos = new Vector3(), one = new Vector3(1, 1, 1);
     const put = (x: number, z: number, yaw: number, roll: number, paint: Paint, list = spots) => {
       // each wheel on its own bit of road
