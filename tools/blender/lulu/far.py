@@ -58,16 +58,24 @@ srgb = px.reshape(S, S, 4)[..., :3].astype(np.float64); lin = np.where(srgb < .0
 LUM = np.array([.2126, .7152, .0722])
 
 
-def grey(c, k, tint=(1.03, 1.0, .93)):
+def grey(c, k, tint=(1.075, 1.0, .885)):
     """Less gold, same lightness."""
     l = (c @ LUM)[..., None]; return l * np.array(tint) * k + c * (1 - k)
 
 
+x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]
+large = lambda a: np.repeat(np.repeat(a, S // M, 0), S // M, 1) if S > M else a
 pink = np.clip((lin[..., 0] / np.maximum(lin[..., 1], 1e-3) - 2.1) / .5, 0, 1)[..., None]      # nose and pads keep their colour
 near = lin * pink + grey(lin, .62) * (1 - pink)
+# White paper has no ceiling, fur has: the tips are lifted again when they are drawn, and her pale muzzle came out as cotton wool
+head_ = large(step(-y, .195, .225) * step(z, .235, .262))[..., None]; l = (near @ LUM)[..., None]; cap_ = .40 - .14 * large(np.exp(-(np.sqrt((x - .0176) ** 2 + (z - .292) ** 2) / .013) ** 4) * step(-y, .225, .235))[..., None]
+near = near * (1 - head_ * (1 - pink)) + near / np.sqrt(1 + (l / cap_) ** 2) * head_ * (1 - pink)
+# The nose is brick, not a carrot: dark along its edge, with two dark commas for nostrils
+pad = np.sqrt((x / .0064) ** 2 + ((z - .2702) / .0044) ** 2); on_nose = step(-y, .2635, .2662) * step(z, .2622, .2632) * (1 - step(z, .2748, .2756)) * (1 - step(x, .0068, .0078)); edge = step(pad, .66, .98)
+nose = np.array((.225, .098, .072)) * (1 - edge[..., None]) + np.array((.045, .026, .022)) * edge[..., None]
+comma = np.exp(-(((x - .0034) / .0014) ** 2 + ((z - .2684 + .35 * (x - .0034)) / .0010) ** 2)); nose = nose * (1 - .85 * comma[..., None]); k = large(on_nose)[..., None] * pink; near = near * (1 - k) + large(nose) * k
 half = near.reshape(M, S // M, M, S // M, 3).mean((1, 3)) if S > M else near
 
-x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]
 side = P[..., 0]
 near_to = lambda c, s=(1, 1, 1): np.sqrt(((x - c[0]) * s[0]) ** 2 + ((y - c[1]) * s[1]) ** 2 + ((z - c[2]) * s[2]) ** 2)
 over = lambda col, c, k: col * (1 - k[..., None]) + np.array(c) * k[..., None]
@@ -95,29 +103,31 @@ for h, k in ((.236, .75), (.208, .95), (.180, .95), (.153, .85)):               
 # middle and out of step with its other half. Plain, she was a statuette in the sun
 under = (1 - head) * step(-.75 * N[..., 1] - .66 * N[..., 2], .1, .5) * step(z, .092, .112) * (1 - step(z, .150, .166)) * (1 - step(x, .062, .075))
 col = over(col, DARK, under * bars(y - z + wob * 1.3 + .0045 * np.sign(side) + 3 * x * x, .031, .12) * .8 * (.25 + .75 * step(x, .003, .012)))
-# the face
-E_ = (.0155, -.2435, .2925)
-de = near_to(E_)
+# the face. Her eye is an almond that climbs outwards: a thin dark line around it, a pale crescent above and one below, never a ring. With
+# a ring of cream around a round black patch she was an owl
 face = head * step(-y, .222, .238)
 col = over(col, STRAW, head * .75)
 cap = head * step(z, .309, .319); col = over(col, DARK, cap * .88)
-brow = head * step(z, .2975, .3020) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.030 - x, -.004, .004)
-col = over(col, DARK, brow * bars(side, .0135, .02) * .97)                                    # the M, as four strokes
-for a, b in (((.026, -.236, .290), (.046, -.205, .277)), ((.021, -.238, .279), (.043, -.205, .259))):   # two lines across each cheek
+brow = head * step(z, .2990, .3030) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.026 - x, -.004, .004)
+col = over(col, DARK, brow * bars(side, .0125, .02) * .95)                                    # the M, as four strokes
+for a, b in (((.027, -.236, .2925), (.046, -.205, .279)), ((.021, -.238, .2775), (.043, -.205, .259))):   # two lines across each cheek
     a, b = np.array(a)[1:], np.array(b)[1:]; Q = np.stack([y, z], -1); t = np.clip(((Q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
     col = over(col, DARK, head * step(x, .018, .024) * np.exp(-(np.linalg.norm(Q - a - t[..., None] * (b - a), axis=-1) / .0036) ** 2) * .85)
-col = over(col, CREAM, head * step(.0185 - de, -.0025, .0025) * .7)
-col = over(col, DARK, head * step(.0138 - de, -.0010, .0010))
-col = over(col, (.115, .080, .055), head * np.exp(-(x / .0070) ** 2) * step(-y, .244, .250) * step(z, .276, .282) * (1 - step(z, .296, .303)) * .85)   # warm bridge of the nose
-q = np.stack([x, y, z], -1); a, b = np.array((.0095, -.2525, .286)), np.array((.0065, -.2625, .2745)); t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-col = over(col, DARK, head * np.exp(-(np.linalg.norm(q - a - t[..., None] * (b - a), axis=-1) / .0026) ** 2) * .85)     # from the corner of the eye down to the nose
-muz = head * step(-y, .243, .256) * step(.277 - z + .25 * np.minimum(.010 - x, 0), -.003, .003) * (1 - .8 * step(x, .014, .024)); col = over(col, (.45, .40, .33), muz * .9)
-chin = step(-y, .222, .24) * step(.268 - z, -.004, .004) * step(z, .238, .250); col = over(col, (.42, .375, .305), chin * .8)
+ca, sa = np.cos(np.radians(24)), np.sin(np.radians(24)); eu, ev = (x - .0176) * ca + (z - .2920) * sa, -(x - .0176) * sa + (z - .2920) * ca
+ring = np.hypot(eu / (.0083 + .0008 * np.sign(eu)), ev / .0050); away = (ring - 1) * .0056                          # metres outside the lids, more or less
+col = over(col, (.235, .200, .158), face * np.exp(-((away - .0033) / .0016) ** 2) * (.25 + .75 * step(np.abs(ev), .0025, .0055)) * np.where(ev > 0, .75, .95))
+col = over(col, (.052, .038, .029), head * np.exp(-(x / (.0052 + .0045 * step(z, .272, .290))) ** 2) * step(-y, .240, .250) * step(z, .2745, .279) * (1 - step(z, .293, .301)) * .9)   # the dark bridge of the nose, broad between the eyes
+q = np.stack([x, y, z], -1); a, b = np.array((.0095, -.2525, .286)), np.array((.0068, -.2640, .2725)); t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
+col = over(col, DARK, head * np.exp(-(np.linalg.norm(q - a - t[..., None] * (b - a), axis=-1) / .0024) ** 2) * .8)     # from the corner of the eye down to the nose
+muz = head * step(-y, .243, .256) * step(.273 - z + .25 * np.minimum(.010 - x, 0), -.003, .003) * (1 - .85 * step(x, .011, .021)); col = over(col, (.285, .245, .195), muz * .85)
+for dz in (.0, -.0032, -.0062): col = over(col, DARK, muz * np.exp(-((z - .2672 - dz + .22 * (x - .010)) / .0007) ** 2) * step(x, .008, .011) * .5)      # the rows her whiskers grow from
+chin = step(-y, .222, .24) * step(.264 - z, -.004, .004) * step(z, .238, .250); col = over(col, (.33, .29, .235), chin * .8)
+col = over(col, DARK, head * step(.0012 - away, -.0006, .0006))
 ear = step(z, .318, .328) * step(x, .022, .029)
 inside = ear * step(-N[..., 1], -.05, .35)
-col = over(col, (.022, .020, .020), ear * (1 - inside)); col = over(col, (.36, .27, .21), inside * .9)
-raw = soft(half, 2); red = np.clip((raw[..., 0] / np.maximum(raw[..., 1], 1e-3) - 1.75) / .5, 0, 1) * step(B, .3, .6); col = over(col, (.34, .13, .10), red)
-col = np.clip(soft(col, 2), .02, .85)
+col = over(col, (.022, .020, .020), ear * (1 - inside)); col = over(col, (.27, .205, .165), inside * .9)
+raw = soft(half, 2); red = np.clip((raw[..., 0] / np.maximum(raw[..., 1], 1e-3) - 1.75) / .5, 0, 1) * step(B, .3, .6); col = over(col, (.20, .092, .070), red)
+col = np.clip(soft(col, 1), .02, .85)
 seen = on.ravel().copy(); P0 = P.reshape(-1, 3)[seen]
 for _ in range(14):                                          # bleed over the empty paper, or the small pictures of it go grey
     e = soft(col, 3, on.astype(float)); f = np.zeros((M, M)); f[:] = on

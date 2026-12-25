@@ -24,8 +24,9 @@ export class Eye {
   set pupil(v: number) {
     if (Math.abs(v - this.now) < 0.03) return; this.now = v;
     // a cat's pupil closes sideways and keeps most of its height: two arcs that meet in points when it is a slit, a circle when it is open
-    const w = lerp(0.13, 0.8, v), h = lerp(0.7, 0.84, v), round = smooth(0.35, 0.8, v);
-    for (const [o, x, y, r, g, b, k] of this.iris) { const a = Math.abs(x) / w, c = Math.abs(y) / h, hole = smooth(0.92, 1.06, lerp(a + c * c, Math.hypot(a, c), round)), d = lerp(1, hole * 0.985 + 0.015, k); this.px[o] = srgb(r * d) * 255 + 0.5; this.px[o + 1] = srgb(g * d) * 255 + 0.5; this.px[o + 2] = srgb(b * d) * 255 + 0.5; }
+    // Even at night there is green all around it: a well as wide as the eye is an owl. And what is left of the iris drinks what light there is
+    const w = lerp(0.13, 0.55, v), h = lerp(0.7, 0.66, v), round = smooth(0.35, 0.8, v), up = 1 + 0.7 * v;
+    for (const [o, x, y, r, g, b, k] of this.iris) { const a = Math.abs(x) / w, c = Math.abs(y) / h, hole = smooth(0.92, 1.06, lerp(a + c * c, Math.hypot(a, c), round)), d = lerp(1, (hole * 0.985 + 0.015) * up, k); [r, g, b].forEach((c, n) => { this.px[o + n] = srgb(Math.min(c * d, 1)) * 255 + 0.5; }); }
     this.map.needsUpdate = true;
   }
 }

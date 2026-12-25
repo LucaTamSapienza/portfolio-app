@@ -1,13 +1,13 @@
 #!/bin/zsh
 # Lulù from nothing to GLB, about two minutes. Run from the root of the repository:
 #   tools/blender/lulu/build.sh <sphynx.glb> <curious.glb> <folder with her photographs> <work dir> <out dir> [first step]
-# Steps: sources volume skin uv coat dress clips pack far collar. Give one to start from there when only the later ones changed.
+# Steps: sources volume skin uv coat dress clips pack far neck. Give one to start from there when only the later ones changed.
 # The first two arguments are the models listed in CREDITS.md. PY needs numpy scipy scikit-image trimesh libigl pillow rtree.
 set -e
 SPHYNX=$1; CURIOUS=$2; PHOTOS=$3; W=$4; OUT=$5; FROM=${6:-sources}
 BL=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}; PY=${PY:-python3}; T=tools/blender/lulu
 mkdir -p $W/coat $OUT
-steps=(sources volume skin uv coat dress clips pack far collar); go=0
+steps=(sources volume skin uv coat dress clips pack far neck); go=0
 bl() { $BL -b --factory-startup -P $T/$1 -- ${@:2} 2>&1 | grep -E "Error|line [0-9]|^(RIG|UV|DRESS|POSE|SIMPLE)" || true }
 for s in $steps; do
   [[ $s == $FROM ]] && go=1; [[ $go == 0 ]] && continue
@@ -24,6 +24,6 @@ for s in $steps; do
     far) bl far.py $W/lulu_act.blend $W/coat/coat_tip.png $W/coat   # what she is from the saddle, and the gold out of what she is up close
       node tools/assets/lulu_coat.mjs $OUT/lulu.glb $W/coat/coat_near.png $W/coat/coat_far.png $OUT/lulu.glb
       node tools/assets/lulu_coat.mjs $OUT/lulu_lod1.glb $W/coat/coat_near.png $W/coat/coat_far.png $OUT/lulu_lod1.glb 1024 ;;
-    collar) for f in lulu lulu_lod1; do node tools/assets/lulu_collar.mjs $OUT/$f.glb $OUT/$f.glb check; done ;;   # once only: it cuts the fur
+    neck) for f in lulu lulu_lod1; do node tools/assets/lulu_neck.mjs $OUT/$f.glb $OUT/$f.glb; done ;;   # the fur under the old strap grows back
   esac
 done

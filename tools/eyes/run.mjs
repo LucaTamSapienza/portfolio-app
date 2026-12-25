@@ -21,7 +21,7 @@ const server = await serve(opt), url = server.url;
 const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--use-angle=metal", "--autoplay-policy=no-user-gesture-required", "--disable-frame-rate-limit=false", "--mute-audio", "--hide-scrollbars"];
 const browser = await chromium.launch({ channel: "chrome", headless: !opt.head, args });
 const stop = async (code = 0) => { try { await browser.close(); } catch { /* gone */ } await server.close(); process.exit(code); };
-process.on("SIGINT", () => stop(1)); process.on("SIGTERM", () => stop(1));
+browser.on("disconnected", () => process.exit(1)); /* a browser that dies takes its questions with it: nobody waits for the answers */ process.on("SIGINT", () => stop(1)); process.on("SIGTERM", () => stop(1));
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, ...(phone ? { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" } : {}) });
 const page = await ctx.newPage(), problems = []; let bytes = 0, files = 0; const heavy = [];
 page.on("console", (m) => { if (["error", "warning"].includes(m.type())) problems.push(`${m.type()}: ${m.text().slice(0, 600)}`); });

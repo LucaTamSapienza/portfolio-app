@@ -132,7 +132,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
     wind.mulAssign(gust.mul(u.flutter).add(1).mul(free.mul(0.75).add(0.25)));
     // wind that comes from behind the hair lifts it, wind along the hair only presses it down
     const bend = h.mul(h);
-    const lift = u.lift.mul(mix(0.75, 1.05, free));
+    const lift = u.lift.mul(mix(0.45, 1.05, free));
     const tip = normalize(n.mul(lift).add(comb.mul(float(1).sub(lift.mul(0.6))).mul(bend.mul(0.55).add(0.6))).add(wind.mul(bend).mul(0.8))).toVar() as any;
     tip.addAssign(n.mul(max(float(0.12).sub(dot(tip, n)), 0))); // never into the skin
     const thick = length.mul(lift);
@@ -166,7 +166,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const hairy = float(1).sub(bare);
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
   // a tabby hair is dark at the root and straw near the end, and one in three is black all the way: salt and pepper, not beige
-  const band = mix(u.root, vec3(1.3), smoothstep(0.15, 0.85, h));
+  const band = mix(u.root, vec3(mix(float(1.3), float(1.02), smoothstep(0.16, 0.36, bright))), smoothstep(0.15, 0.85, h)); // pale tips are pale already: lifted once more they are cotton wool
   const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
   // shells blur the drawing a little, the stripes get their black back here
   const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
