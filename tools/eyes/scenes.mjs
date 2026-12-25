@@ -60,7 +60,7 @@ export const SCENES = [
   { name: "minerva-ask", place: "minerva", js: `g.rig.play(null, 0.01); g.stand(74); await sim(1); void g.perform(g.playing[0].spots[0]); await sim(9);` },
   { name: "minerva-visit", place: "minerva", js: `for (let i = 0; i < 80 && !g.playing[0].compass?.(); i++) await sim(0.25); await sim(4.4);` },
   { name: "minerva-dive", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')][1].click(); await sim(1.7);` }, { name: "minerva-answer", place: "minerva", js: `await sim(4);` },
-  { name: "minerva-three", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')].find((b) => /built/.test(b.textContent)).click(); await sim(7);` },
+  { name: "minerva-three", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')].find((b) => /built/.test(b.textContent)).click(); await sim(8.6);` },
   { name: "minerva-nothing", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')][4].click(); await sim(1.6);` }, { name: "minerva-idle", place: "minerva", js: `for (let i = 0; i < 120 && !g.journey.place.root.children.some((c) => c.userData.pick?.fact.title === "Ask her"); i++) await sim(0.25); await sim(3.6);` }, { name: "minerva-leave", place: "minerva", js: `document.querySelector("#ask .leave").click(); await sim(4);` },
   { name: "colosseum-first", place: "colosseo", fresh: true, js: `${go(1)} await sim(2.2);` },
   { name: "colosseum-terrace-1", place: "colosseo", js: `await sim(3);` }, { name: "colosseum-terrace-2", place: "colosseo", js: `await sim(4);` },

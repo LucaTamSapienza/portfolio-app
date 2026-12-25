@@ -1,21 +1,25 @@
 // The book that answers. It leaves the flock flapping like the others, glides down, and opens in front of whoever asked:
-// boards, headbands, two blocks of real pages that bend into the gutter, leaves still turning when it arrives. What is printed on it
-// is printed on it all the way down. It has bones, like the flock, so that the picture rebuilt over time knows where every page was.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Matrix4, Quaternion, SRGBColorSpace, SkinnedMesh, Vector3 } from "three/webgpu";
+// boards, headbands, two blocks of real pages that bend into the gutter, leaves still turning when it arrives. On the way down it is open
+// at some other page: the answer is under the last leaf that turns, and its title on the back of it. It has bones, like the flock, so that the picture rebuilt over time knows where every page was.
+import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Matrix4, Quaternion, DynamicDrawUsage, SRGBColorSpace, SkinnedMesh, Vector3 } from "three/webgpu";
 import { arrange, solid, type Soft } from "../core/matter.ts";
 import { clamp, lerp, smooth } from "../core/math.ts";
 import { FACTS, type Fact } from "../words.ts";
-import { bindings, boundIn, coverAt } from "./bindery.ts";
+import { boundIn, casing, LABEL_AT } from "./bindery.ts";
 import { Wings } from "./flock.ts";
 import { wrapText } from "./kit.ts";
 
 /** Metres: one page, the block of paper on one side, how far the boards stick out. */
-export const PAGE = { w: 0.215, h: 0.29 }; const BLOCK = 0.017, EDGE = 0.005, BOARD = 0.0032, BENDS = 15, LEAVES = 3;
+export const PAGE = { w: 0.215, h: 0.29 }; const BLOCK = 0.017, EDGE = 0.0085, BOARD = 0.0032, BENDS = 15, LEAVES = 4, /** The leaf that carries the title on its back. */ TITLE = LEAVES - 2;
 /** The sheet: two pages side by side above, a strip for everything else below. */
 const PW = 1024, PH = Math.round((PW * PAGE.h) / PAGE.w), STRIP = 512, SW = PW * 2, SH = PH + STRIP;
 /** Where the strip has the label that is stuck on the cover: left, top, width, height. */
 const LABEL = [900, PH + 16, 720, 480] as const;
+/** And where it has the page of another chapter, that nobody will read: left, top, width, height. */
+const OTHER = [1650, PH + 10, 372, 492] as const;
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif", INK = "#2a211a", RED = "#8e2f22";
+/** What the other pages say. Every book of a university library ends up quoting it. */
+const CAESAR = "Gallia est omnis divisa in partes tres, quarum unam incolunt Belgae, aliam Aquitani, tertiam qui ipsorum lingua Celtae, nostra Galli appellantur. Hi omnes lingua, institutis, legibus inter se differunt. Gallos ab Aquitanis Garumna flumen, a Belgis Matrona et Sequana dividit. Horum omnium fortissimi sunt Belgae, propterea quod a cultu atque humanitate provinciae longissime absunt.";
 const roman = (n: number) => { let s = ""; for (const [v, r] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]] as const) while (n >= v) { s += r; n -= v; } return s; };
 
 /** Both pages of an answer, set the way a printer would. */
@@ -44,6 +48,8 @@ export function print(f: Fact, scale: number): CanvasTexture {
   // the strip: edges of many sheets, headband, a page full of lines too small to read
   for (let i = 0; i < 512; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 256; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(512 + i, PH, 16, STRIP); }
   { const [X, Y, W, H] = LABEL; x.fillStyle = "#e4d8bb"; x.fillRect(X, Y, W, H); x.strokeStyle = RED; x.lineWidth = 7; x.strokeRect(X + 26, Y + 26, W - 52, H - 52); x.lineWidth = 2; x.strokeRect(X + 40, Y + 40, W - 80, H - 80); x.fillStyle = INK; x.textAlign = "center"; const name = / /.test(f.title) ? f.title : f.title.replace(/-/g, "-\n"); let px = 128, t: string[]; do { font((px -= 4), "600"); t = wrapText(x, name, W - 130); } while (px > 40 && (t.length * px * 1.06 > H - 120 || (t.length > 2 && name === f.title) || t.some((l) => x.measureText(l).width > W - 130))); t.forEach((l, i) => x.fillText(l, X + W / 2, Y + H / 2 + px * 0.34 + (i - (t.length - 1) / 2) * px * 1.06)); }
+  { const [X, Y, W, H] = OTHER; x.fillStyle = "#e2d6bb"; x.fillRect(X, Y - 10, SW - X, STRIP); const g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, "rgb(142 104 58 / .22)"); g.addColorStop(0.1, "rgb(142 104 58 / 0)"); g.addColorStop(0.9, "rgb(142 104 58 / 0)"); g.addColorStop(1, "rgb(142 104 58 / .24)"); x.fillStyle = g; x.fillRect(X, Y, W, H);
+    x.fillStyle = "rgb(42 33 26 / .8)"; x.font = `13.5px ${SERIF}`; x.textAlign = "left"; const say = CAESAR.split(" "), l0 = X + W * 0.13, l1 = X + W * 0.87; let w = 0; for (let i = 0; i < 25; i++) { let t = "", n = l0 + (i % 8 ? 0 : 14); while (x.measureText(t + say[w % say.length]).width < l1 - n) t += say[w++ % say.length] + " "; if (i % 8 !== 7) (x as any).wordSpacing = `${(l1 - n - x.measureText(t.trimEnd()).width) / Math.max(1, t.trimEnd().split(" ").length - 1)}px`; x.fillText(i % 8 === 7 ? t.slice(0, t.length >> 1) : t, n, Y + 52 + i * 16.6); (x as any).wordSpacing = "0px"; } }
   const tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
 /** A capital that stands on the third line and reaches the top of the first. */
@@ -83,27 +89,29 @@ const HALVES = 2, JOINTS = HALVES + LEAVES * BENDS;
 const room = (fold: number) => 0.0205 * smooth(0.75, 1.35, fold);
 let paperShape: BufferGeometry | null = null;
 
+/** A strip of paper that can be in the shade of a leaf in the air: its first point, which leaf it belongs to (-1 and LEAVES are the two halves), which side of it one sees. */
+interface Shaded { at: number; leaf: number; side: number }
 /** Everything that is paper. The same for every book: only what is printed on it changes. */
 function pages(): BufferGeometry {
-  if (paperShape) return paperShape; const H = PAGE.h / 2, A = new Sheet(), { at: line, run, all } = LINE;
+  if (paperShape) return paperShape; const H = PAGE.h / 2, A = new Sheet(), { at: line, run, all } = LINE, shade: Shaded[] = [], OV = [V(OTHER[1] + OTHER[3] - 2), V(OTHER[1] + 2)], other = (u: number) => (OTHER[0] + 2 + u * (OTHER[2] - 4)) / SW;
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 0 : 1, put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) => A.dot(bone, x * side, y, z, nx * side, ny, nz, u, v), e = (k: number) => (4 + k * 480) / SW;
-    line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(BENDS - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, U = 0.5 + side * (run[i] / all) * 0.4995, k = put(x, -H, z, nx, 0, nz, U, V(PH - 1)); put(x, H, z, nx, 0, nz, U, V(1)); if (i) A.quad(k - 2, k - 1, k, k + 1); });
+    line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(BENDS - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, U = other(run[i] / all), k = put(x, -H, z, nx, 0, nz, U, OV[0]); put(x, H, z, nx, 0, nz, U, OV[1]); if (i) A.quad(k - 2, k - 1, k, k + 1); if (!i) shade.push({ at: k, leaf: side < 0 ? -1 : LEAVES, side }); });
     // the three edges of the block, made of many sheets
     const f = line[BENDS - 1], a = [put(f[0], -H, f[1], 1, 0, 0, e(0), V(PH + 8)), put(f[0], H, f[1], 1, 0, 0, e(0), V(SH - 8)), put(f[0] - 0.0015, -H, 0.0004, 1, 0, 0, e(0.3), V(PH + 8)), put(f[0] - 0.0015, H, 0.0004, 1, 0, 0, e(0.3), V(SH - 8))]; A.quad(a[0], a[1], a[2], a[3]);
     for (const y of [-H, H]) for (let i = 0; i < BENDS; i++) { const [x, z] = line[i], v = V(PH + 8 + (i % 2) * 30), k = put(x, y, z, 0, Math.sign(y), 0, e(z / (BLOCK * 3.2)), v); put(x, y, 0.0004, 0, Math.sign(y), 0, e(0), v); if (i) A.quad(k - 2, k - 1, k, k + 1); }
     // headband
     for (const y of [-H, H]) { const b = [0, 1].flatMap((i) => [put(i * 0.011, y * 1.003, 0.0035 + i * 0.004, 0, 0, 1, (516 + i * 100) / SW, V(PH + 8)), put(i * 0.011, y * 0.985, 0.0062 + i * 0.006, 0, 0, 1, (516 + i * 100) / SW, V(SH - 8))]); A.quad(b[0], b[1], b[2], b[3]); }
   }
-  // the label on the front: the only word on a book that waits
-  { const [X, Y, W, H_] = LABEL, w = PAGE.w * 0.62, h = (w * H_) / W, x0 = PAGE.w * 0.21, y0 = PAGE.h * 0.1, q = [0, 1].flatMap((j) => [0, 1].map((i) => A.dot(0, -(x0 + i * w), y0 + j * h, -BOARD - 0.0006, 0, 0, -1, (X + i * W) / SW, V(Y + (1 - j) * H_)))); A.quad(q[0], q[1], q[2], q[3]); }
-  // the leaves: the answer in front and the title on the back, so that whatever turns, what one reads does not change. They are as large as the page and start from it, or a corner would stick out of the cover
-  for (let l = 0; l < LEAVES; l++) for (const face of [1, -1]) for (let i = 0; i < BENDS; i++) { const b = HALVES + l * BENDS + i, U = 0.5 + face * (run[i] / all) * 0.4995, z = face * 0.00022, k = A.dot(b, 0, -H, z, 0, 0, face, U, V(PH - 1)); A.dot(b, 0, H, z, 0, 0, face, U, V(1)); if (i) A.strip(k, face); }
-  paperShape = A.done(); paperShape.userData.shared = true; return paperShape;
+  // the label on the front: the only word on a book that waits. The binder left a frame of gold for it (bindery.ts)
+  { const [X, Y, W, H_] = LABEL, { x: mx, y: my, w, h } = LABEL_AT, q = [0, 1].flatMap((j) => [0, 1].map((i) => A.dot(0, -(mx + (i - 0.5) * w), my + (j - 0.5) * h, -BOARD - 0.0006, 0, 0, -1, (X + i * W) / SW, V(Y + (1 - j) * H_)))); A.quad(q[0], q[1], q[2], q[3]); }
+  // the leaves, as in any book: the title is on the back of one and the answer on the front of the next, so nobody reads either before the leaf has come down
+  for (let l = 0; l < LEAVES; l++) for (const face of [1, -1]) for (let i = 0; i < BENDS; i++) { const b = HALVES + l * BENDS + i, u = run[i] / all, own = (face < 0 && l === TITLE) || (face > 0 && l === TITLE + 1), U = own ? 0.5 + face * u * 0.4995 : other(u), z = face * 0.0002, k = A.dot(b, 0, -H, z, 0, 0, face, U, own ? V(PH - 1) : OV[0]); A.dot(b, 0, H, z, 0, 0, face, U, own ? V(1) : OV[1]); if (i) A.strip(k, face); else shade.push({ at: k, leaf: l, side: face }); }
+  paperShape = A.done(); paperShape.userData.shade = shade; return paperShape;
 }
 /** Boards and spine, in the cloth or the leather of this one. */
-function boards(kind: number): BufferGeometry {
-  const { w, h } = PAGE, H = h / 2, B = new Sheet(), c = coverAt(kind), X = w + EDGE, Y = H + EDGE, W = (k: number) => lerp(c.y0, c.y1, k);
+function boards(): BufferGeometry {
+  const { w, h } = PAGE, H = h / 2, B = new Sheet(), c = { x0: 0, x1: 1, y0: 0, y1: 1 }, X = w + EDGE, Y = H + EDGE, W = (k: number) => lerp(c.y0, c.y1, k);
   for (const side of [-1, 1]) {
     const bone = side < 0 ? 0 : 1, U = (k: number) => lerp(c.x0, c.x1, 0.5 - side * (0.03 + 0.47 * k)), put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) => B.dot(bone, x * side, y, z, nx * side, ny, nz, u, v);
     const o = [[0.004, -Y, 0, 0], [0.004, Y, 0, 1], [X, -Y, 1, 0], [X, Y, 1, 1]].map(([x, y, u, v]) => put(x, y, -BOARD, 0, 0, -1, U(u), W(v))); B.quad(o[0], o[1], o[2], o[3]);
@@ -115,26 +123,38 @@ function boards(kind: number): BufferGeometry {
 }
 
 export class Book {
-  readonly root = new Group(); private map: CanvasTexture; readonly fact: Fact; private bones = new Wings(JOINTS); private pose = { fold: 0, turn: 0, stir: 0 };
+  readonly root = new Group(); private map: CanvasTexture; readonly fact: Fact; private bones = new Wings(JOINTS); private pose = { fold: 0, turn: 0, stir: 0, last: 0 }; private paper: BufferGeometry; private cover: ReturnType<typeof casing>; private tips = Array.from({ length: LEAVES }, () => ({ e: 0, x: 0, z: 0 })); private runs = new Float32Array(LEAVES * BENDS); private dim = false;
   /** `map`: a page that is printed already, and belongs to whoever printed it. */
   constructor(f: Fact, readonly kind: number, soft: Soft, scale: number, private own?: CanvasTexture) {
     this.fact = f; this.map = own ?? print(f, scale); this.bones.write = (m) => this.write(m); const make = (g: BufferGeometry, m: ReturnType<typeof solid>) => { const o = new SkinnedMesh(g, m); o.bindMode = "detached"; o.bind(this.bones, new Matrix4()); o.receiveShadow = true; o.castShadow = false; o.userData.soft = soft; o.frustumCulled = false; this.root.add(o); return o; };
-    make(pages(), solid({ map: this.map, rough: 0.92, specular: 0.35, shine: 0.4 }, "paper")).userData.pick = this; make(boards(kind), solid({ map: bindings(), rough: boundIn(kind).kind === "leather" ? 0.45 : 0.8, specular: 0.8 }, "binding")); this.root.userData.pick = this;
+    this.paper = pages().clone(); this.paper.userData = pages().userData; const tone = (pages().attributes.color as BufferAttribute).clone(); tone.setUsage(DynamicDrawUsage); this.paper.setAttribute("color", tone);
+    make(this.paper, solid({ map: this.map, rough: 0.92, specular: 0.35, shine: 0.4 }, "paper")).userData.pick = this; const C = (this.cover = casing(kind, scale)); make(boards(), solid({ map: C.map, orm: C.orm, weave: C.weave, weaves: 9, relief: boundIn(kind).kind === "leather" ? 0.1 : 0.34, thread: boundIn(kind).kind === "leather" ? 0.06 : 0.3, metal: 1, specular: 0.7 }, "binding")); this.root.userData.pick = this;
   }
-  dispose() { this.root.removeFromParent(); if (!this.own) this.map.dispose(); this.root.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { if (!m.geometry.userData.shared) m.geometry.dispose(); (m.material as any).dispose(); } }); this.bones.dispose(); }
+  dispose() { this.root.removeFromParent(); if (!this.own) this.map.dispose(); this.cover.map.dispose(); this.cover.orm.dispose(); this.root.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { m.geometry.dispose(); (m.material as any).dispose(); } }); this.bones.dispose(); }
 
-  /** `fold`: radians each half rises towards the reader, a quarter turn and it is shut. `turn`: 0 the leaves are all on the right, 1 they have all fallen. `stir`: how much the wind lifts them while they wait. */
-  shape(fold: number, turn: number, stir = 0) { const p = this.pose; p.fold = fold; p.turn = turn; p.stir = stir; }
+  /** `fold`: radians each half rises towards the reader, a quarter turn and it is shut. `turn`: 0 the leaves are all on the right, 1 they have fallen and the answer is there. `stir`: how much the wind lifts them while they wait. `last`: one more leaf, that hides the answer again. */
+  shape(fold: number, turn: number, stir = 0, last = 0) { const p = this.pose; p.fold = fold; p.turn = turn; p.stir = stir; p.last = last; }
   private write(M: Float32Array) {
-    const { fold, turn, stir } = this.pose, gap = room(fold), bone = (i: number, a: number, x: number, z: number) => { const c = Math.cos(a), s = Math.sin(a), o = i * 16; M.fill(0, o, o + 16); M[o] = c; M[o + 2] = s; M[o + 5] = 1; M[o + 8] = -s; M[o + 10] = c; M[o + 12] = x; M[o + 14] = z; M[o + 15] = 1; };
-    bone(0, -fold, -gap, 0); bone(1, fold, gap, 0); const { at, way, long } = LINE, c = Math.cos(fold), s = Math.sin(fold), x0 = at[0][0] * c - at[0][1] * s + gap, z0 = at[0][0] * s + at[0][1] * c;
+    const { fold, turn, stir, last } = this.pose, gap = room(fold), bone = (i: number, a: number, x: number, z: number) => { const c = Math.cos(a), s = Math.sin(a), o = i * 16; M.fill(0, o, o + 16); M[o] = c; M[o + 2] = s; M[o + 5] = 1; M[o + 8] = -s; M[o + 10] = c; M[o + 12] = x; M[o + 14] = z; M[o + 15] = 1; };
+    bone(0, -fold, -gap, 0); bone(1, fold, gap, 0); const { at, way, long } = LINE, c = Math.cos(fold), s = Math.sin(fold), x0 = at[0][0] * c - at[0][1] * s + gap, z0 = at[0][0] * s + at[0][1] * c, N = LEAVES - 1;
     for (let l = 0; l < LEAVES; l++) {
-      // from one half to the other, the root first and the free edge last
-      const k = clamp(clamp(turn * (1 + (LEAVES - 1) * 0.42) - l * 0.42, 0, 1) + stir * (l === 0 ? 1 : 0.35), 0, 1), e = smooth(0, 1, k), lag = Math.sin(e * Math.PI) * 0.85, lift = 0.0003 * (LEAVES - l) * (1 - 2 * e); let x = lerp(x0, -x0, e), z = z0, was = 0;
+      // from one half to the other, the root first and the free edge last. First of the pile on the right, last of the pile on the left
+      const k = l === N ? last : clamp(clamp(turn * (1 + (N - 1) * 0.42) - l * 0.42, 0, 1) + stir * (l === 0 ? 1 : 0.35), 0, 1), e = smooth(0, 1, k), lag = Math.sin(e * Math.PI) * 1.05, lift = 0.0006 * lerp(LEAVES - l, -(l + 1), e), T = this.tips[l]; let x = lerp(x0, -x0, e), z = z0, was = 0;
       for (let i = 0; i < BENDS; i++) {
-        const j = Math.min(i, BENDS - 2), u = LINE.run[i] / LINE.all, a = lerp(way[j] + fold, Math.PI - way[j] - fold, e) - lag * u * u, /* a leaf in the air is nearer to the eye than the boards: it stays inside their outline */ tall = 1 - clamp((z * c - Math.abs(x) * s) / PAGE.w - 0.03, 0, 1) * 0.24, m = i ? (i === BENDS - 1 ? was : (was + a) / 2) : a; if (i) { x += Math.cos(was) * long[i - 1]; z += Math.sin(was) * long[i - 1]; } was = a; bone(HALVES + l * BENDS + i, m, x - Math.sin(m) * lift, z + Math.cos(m) * lift); M[(HALVES + l * BENDS + i) * 16 + 5] = tall;
+        const j = Math.min(i, BENDS - 2), u = LINE.run[i] / LINE.all, a = lerp(way[j] + fold, Math.PI - way[j] - fold, e) - lag * u * u, /* nearer to the eye than the boards, but by a hand and no more */ tall = 1 - clamp((z * c - Math.abs(x) * s) / PAGE.w - 0.03, 0, 1) * 0.09, m = i ? (i === BENDS - 1 ? was : (was + a) / 2) : a; if (i) { x += Math.cos(was) * long[i - 1]; z += Math.sin(was) * long[i - 1]; } was = a; bone(HALVES + l * BENDS + i, m, x - Math.sin(m) * lift, z + Math.cos(m) * lift); M[(HALVES + l * BENDS + i) * 16 + 5] = tall; this.runs[l * BENDS + i] = x;
       }
+      T.e = e; T.x = x; T.z = Math.max(0, z * c - Math.abs(x) * s);
     }
+    this.darken();
+  }
+  /** A leaf in the air is a roof of paper: what lies under it is in its shade, the more the lower it hangs, and the gutter never sees the lamps. */
+  private darken() {
+    const air = this.tips.map((t, l) => ({ ...t, l })).filter((t) => t.e > 0.004 && t.e < 0.996); if (!air.length && !this.dim) return; this.dim = air.length > 0; const c = this.paper.attributes.color as BufferAttribute, A = c.array as Uint8Array;
+    for (const s of this.paper.userData.shade as Shaded[]) for (let i = 0; i < BENDS; i++) {
+      const half = s.leaf < 0 ? -1 : s.leaf === LEAVES ? 1 : 0, x = half ? half * LINE.at[i][0] : this.runs[s.leaf * BENDS + i]; let k = 1; for (const t of air) if (t.l !== s.leaf && (x > 0 ? t.l < s.leaf : t.l > s.leaf)) { const low = 1 - clamp(t.z / PAGE.w, 0, 1), under = x * t.x > 0 ? smooth(Math.abs(t.x) + 0.03 + 0.05 * (1 - low), Math.abs(t.x) - 0.05, Math.abs(x)) : 0; k *= 1 - under * (0.14 + 0.5 * low) - 0.22 * Math.exp(-Math.abs(x) / 0.03) * Math.min(1, t.z / 0.05); }
+      const o = (s.at + i * 2) * 4, v = Math.round(255 * Math.max(k, 0.3)), w = Math.round(255 * Math.max(k, 0.3) ** 1.12); for (const q of [o, o + 4]) { A[q] = v; A[q + 1] = v; A[q + 2] = w; }
+    }
+    c.needsUpdate = true;
   }
 }
 
@@ -149,24 +169,25 @@ export class Flight {
   /** It waits its turn with its cover shut: 0 open, 1 closed. */ wants = 0; private shut = 0;
   /** Somebody who has only come to look keeps his own pace with the pages, and keeps beating his covers: he has not landed. */ leaf: number | null = null; alive = 0; roll = 0;
   get away() { return this.leave !== null; }
+  /** Called before its turn: it stops circling and comes. */ hurry() { this.wait = Math.min(this.wait, this.t); }
   /** Back up to the others. */
   go() { if (!this.leave) { this.leave = { v: new Vector3(0, 1.2, 1), t: 0 }; this.q0.copy(this.book.root.quaternion); } }
   /** True when it has gone too far to be a thing of ours. */
   update(dt: number, clock: number, i: number, roost: Vector3): boolean {
     const b = this.book, r = b.root; if (this.leave) {
-      const L = this.leave; L.t += dt; const k = smooth(0, 0.7, L.t); this.f.copy(roost).sub(r.position).normalize().multiplyScalar(9); L.v.lerp(this.f, 1 - Math.exp(-1.7 * dt)); r.position.addScaledVector(L.v, dt * k); this.aim(L.v, this.q1); r.quaternion.copy(this.q0).slerp(this.q1, smooth(0.05, 0.8, L.t)); r.scale.setScalar(lerp(this.was, 1.25, smooth(0, 1.2, L.t))); b.shape(lerp(this.shut * SHUT, 0.45 + Math.sin(L.t * 9) * 0.3, k), 1); return r.position.distanceTo(roost) < 3.5 || L.t > 3.2;
+      const L = this.leave; L.t += dt; const k = smooth(0, 0.7, L.t); this.f.copy(roost).sub(r.position).normalize().multiplyScalar(9); L.v.lerp(this.f, 1 - Math.exp(-1.7 * dt)); r.position.addScaledVector(L.v, dt * k); this.aim(L.v, this.q1); r.quaternion.copy(this.q0).slerp(this.q1, smooth(0.05, 0.8, L.t)); r.scale.setScalar(lerp(this.was, 1.25, smooth(0, 1.2, L.t))); b.shape(lerp(this.shut * SHUT, 0.45 + Math.sin(L.t * 9) * 0.3, k), 1, 0, this.leaf ?? 0); return r.position.distanceTo(roost) < 3.5 || L.t > 3.2;
     }
-    this.t += dt; const T = clamp((this.t - this.wait) / this.dur, 0, 1), k = T * T * (3 - 2 * T) * 0.35 + (1 - (1 - T) ** 2.4) * 0.65, near = this.p2.copy(this.to).add(this.x.set(0, 0.35, 1.5).applyQuaternion(UPRIGHT)); this.p1.copy(this.a).addScaledVector(this.va, 0.55);
-    if (this.t < this.wait) this.now.addScaledVector(this.va, dt); else { const j = 1 - k; this.now.set(0, 0, 0).addScaledVector(this.a, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(near, 3 * j * k * k).addScaledVector(this.to, k * k * k); }
+    this.t += dt; const T = clamp((this.t - this.wait) / this.dur, 0, 1), k = T * T * (3 - 2 * T) * 0.35 + (1 - (1 - T) ** 2.4) * 0.65, near = this.p2.copy(this.to).add((this.wants ? this.x.set(0, 1.5, 2.6) : this.x.set(0, 0.35, 1.5)).applyQuaternion(UPRIGHT)); this.p1.copy(this.a).addScaledVector(this.va, 0.55);
+    if (this.t < this.wait) this.now.addScaledVector(this.va.applyAxisAngle(UP, Math.min(1.5, this.wait) * dt * 0.95), dt); /* round and round, until it is called */ else { const j = 1 - k; this.now.set(0, 0, 0).addScaledVector(this.a, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(near, 3 * j * k * k).addScaledVector(this.to, k * k * k); }
     if (this.t < this.wait) this.a.copy(this.now); this.f.copy(this.now).sub(r.position); const hover = smooth(0.8, 1, T); if (this.f.lengthSq() > 1e-8) { this.aim(this.f, this.q1); } r.position.copy(this.now); r.position.y += Math.sin(clock * 1.15 + i * 1.9) * 0.0028 * hover - Math.sin(clock * 7) * 0.012 * hover * this.alive;
-    const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.8 + i) * 0.005 * hover); r.quaternion.multiply(this.q1); if (this.roll) r.quaternion.multiply(this.q1.setFromAxisAngle(FACE, this.roll * hover)); this.was = lerp(1.3, this.size, smooth(0.25, 0.95, T)); r.scale.setScalar(this.was);
+    const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.8 + i) * 0.005 * hover); r.quaternion.multiply(this.q1); if (this.roll) r.quaternion.multiply(this.q1.setFromAxisAngle(FACE, this.roll * hover)); this.was = lerp(1.3, this.size, this.wants ? smooth(0, 0.6, T) : smooth(0.25, 0.95, T)); /* who comes to wait comes down behind the others, small and with his covers shut: he does not cross the page somebody is reading */ r.scale.setScalar(this.was);
     const flap = smooth(0.62, 0.3, T), cup = (0.4 + Math.sin(this.t * 9) * 0.2) * flap + Math.sin(clock * 1.7 + i) * 0.008 * hover + (1 - flap) * 0.75 * smooth(0.8, 0.5, T) + this.alive * hover * (0.24 + 0.16 * Math.sin(clock * 7));
-    // it is open before it stands: a leaf that still turns under the words leaves a ghost behind them
-    b.shape(Math.max(cup, this.shut * SHUT * smooth(0.45, 0.95, T)), this.leaf ?? smooth(0.42, 0.84, T), flap * (0.05 + 0.04 * Math.sin(this.t * 9 - 1))); this.home = T >= 1; return false;
+    // the leaves turn while it brakes, and the last of them, the one with the title on its back, comes down when the book already stands still
+    b.shape(Math.max(cup, this.shut * SHUT * (this.wants ? smooth(0.12, 0.5, T) : smooth(0.45, 0.95, T))), smooth(0.5, 1.16, (this.t - this.wait) / this.dur), flap * (0.05 + 0.04 * Math.sin(this.t * 9 - 1)), this.leaf ?? 0); this.home = T >= 1; return false;
   }
   /** Flying like the others: spine along the way, pages to the sky. */
   private aim(v: Vector3, q: Quaternion) { const f = this.y.copy(v).normalize(), z = new Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), x = this.x.crossVectors(f, z).normalize(); BASIS.makeBasis(x, f, z); q.setFromRotationMatrix(BASIS); }
 }
 /** Boards parallel, paper in between. */
 const SHUT = 1.5;
-const FACE = new Vector3(0, 0, 1), BASIS = new Matrix4(), UPRIGHT = new Quaternion(), AX = new Vector3(0.3, 1, 0).normalize();
+const UP = new Vector3(0, 1, 0), FACE = new Vector3(0, 0, 1), BASIS = new Matrix4(), UPRIGHT = new Quaternion(), AX = new Vector3(0.3, 1, 0).normalize();
