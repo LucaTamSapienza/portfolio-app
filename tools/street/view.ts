@@ -1,5 +1,5 @@
 // A finished place seen from anywhere, with the renderer of the game. Only for judging.
-// ?place=borgata&cam=x,z,yaw,pitch,height&fov=50&wet=0&grey (grey boxes where the level has nothing)
+// ?place=borgata&cam=x,z,yaw,pitch,height&fov=50&wet=0&grey (grey boxes where the level has nothing)&set=garage&door=1 (a room behind its opening)
 import { ACESFilmicToneMapping, DirectionalLight, Frustum, Matrix4, Mesh, MeshBasicNodeMaterial, PerspectiveCamera, SphereGeometry, BackSide, Vector3, type Texture, PlaneGeometry } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
@@ -7,6 +7,7 @@ import { Stage } from "../../src/core/stage.ts";
 import { Ground, type Layout } from "../../src/world/layout.ts";
 import { greybox } from "../../src/world/greybox.ts";
 import { loadLevel, stars, type Level } from "../../src/world/level.ts";
+import { loadSet, type Moment } from "../../src/world/set.ts";
 import { StreetKit, StreetMaterial } from "../../src/world/materials.ts";
 import { SunShadow, asStatic } from "../../src/world/sun.ts";
 void ACESFilmicToneMapping;
@@ -24,6 +25,9 @@ async function main() {
   if (Q.has("mural")) {      // a painted sheet on the named wall, lit by the wall's own baked light
     const S = level.info.walls!.mural, w = S.length * S[0].width, q = S[0], m = new StreetMaterial(); m.metalness = 0; m.openNode = float(0.4); m.colorNode = vec3(0.12, 0.3, 0.5); (m as any).lightMapNode = level.wallLight("mural");
     const o = new Mesh(new PlaneGeometry(w * 0.5, 3), m), at = w * 0.5; o.position.set(q.o[0] + q.u[0] * at + q.n[0] * 0.02, q.ground + 2.6, q.o[2] + q.u[2] * at + q.n[2] * 0.02); o.rotation.y = Math.atan2(q.n[0], q.n[2]); o.receiveShadow = true; scene.add(o);
+  }
+  if (Q.has("set")) {        // the room stands behind its opening: +z goes in, the anchor looks out
+    const name = Q.get("set")!, [x, y, z, a] = level.info.anchors[name] as unknown as number[], room = await loadSet(name, { ktx2 }); room.root.position.set(x, y, z); room.root.rotation.y = a + Math.PI; room.moment((Q.get("moment") ?? "enter") as Moment); if (Q.has("lamps")) for (const l of Object.values(room.lamps)) l.multiplyScalar(num("lamps", 1)); room.relight(); room.door(num("door", 1)); scene.add(room.root); W.room = room;
   }
   if (Q.has("grey")) { const g = greybox(plan, ground, new Set(["ground", "buildings", "walls"])); asStatic(g); scene.add(g); }
   const [cx, cz, yaw, pitch, h] = (Q.get("cam") ?? "0.5,56,0,-0.02,1.6").split(",").map(Number); cam.position.set(cx, ground.height(cx, cz) + (h ?? 1.6), cz); cam.lookAt(cam.position.clone().add(new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)))); cam.updateMatrixWorld();

@@ -96,3 +96,64 @@ Everything here can be redistributed. What is not in this list was made for this
 | Thunder Clap OWB KY 441x16.wav | sound: thunder | Dave Welsh | CC0 1.0 | https://freesound.org/people/Dave%20Welsh/sounds/194364/ |
 | Click of a Motorcycle Helmet Visor | sound: visor | rylandbrooks | CC0 1.0 | https://freesound.org/people/rylandbrooks/sounds/328103/ |
 | Versilian Community Sample Library: Steinway B and Hohner Special 20 | sound: the piano of the crossing, and the reeds of the far barrel organ (the waltz was written for this site) | Versilian Studios and contributors | CC0 1.0 | https://github.com/sgossner/VCSL |
+| Wooden Ladder 02 | thing in the garage | JN_3DPRINTINGNERD | CC0 | https://polyhaven.com/a/wooden_ladder_02 |
+| Worn Metal Rack | thing in the garage | Luca B | CC0 | https://polyhaven.com/a/worn_metal_rack |
+| Adjustable Wrench | thing in the garage | Mateusz Sadek | CC0 | https://polyhaven.com/a/adjustable_wrench |
+| Combination Wrench | thing in the garage | BKS | CC0 | https://polyhaven.com/a/combination_wrench |
+| Pliers | thing in the garage | PierreB3D | CC0 | https://polyhaven.com/a/pliers |
+| Tongue & Groove Pliers | thing in the garage | BKS | CC0 | https://polyhaven.com/a/tongue_groove_pliers |
+| Pipe Wrench | thing in the garage | Will Evarts | CC0 | https://polyhaven.com/a/pipe_wrench |
+| Handsaw Wood | thing in the garage | Konrad Szałankiewicz | CC0 | https://polyhaven.com/a/handsaw_wood |
+| Rusted Hacksaw | thing in the garage | Dabou Master | CC0 | https://polyhaven.com/a/rusted_hacksaw |
+| Cross Pein Hammer | thing in the garage | Tics | CC0 | https://polyhaven.com/a/cross_pein_hammer |
+| Wooden Hammer 01 | thing in the garage | James Ray Cock | CC0 | https://polyhaven.com/a/wooden_hammer_01 |
+| Flathead Screwdriver | thing in the garage | Dylan Detwiller | CC0 | https://polyhaven.com/a/flathead_screwdriver |
+| Screwdriver | thing in the garage | PierreB3D | CC0 | https://polyhaven.com/a/screwdriver |
+| Screwdrivers 02 | thing in the garage | BKS | CC0 | https://polyhaven.com/a/screwdrivers_02 |
+| Measuring Tape 01 | thing in the garage | Kuutti Siitonen | CC0 | https://polyhaven.com/a/measuring_tape_01 |
+| Trowel 01 | thing in the garage | Satyaki Mandal | CC0 | https://polyhaven.com/a/trowel_01 |
+| Oil Tin | thing in the garage | Niklas | CC0 | https://polyhaven.com/a/oil_tin |
+| Small Oil Can 01 | thing in the garage | Raven van de Werken | CC0 | https://polyhaven.com/a/small_oil_can_01 |
+| Cleaner Tin 01 | thing in the garage | Tom Phillips | CC0 | https://polyhaven.com/a/cleaner_tin_01 |
+| Spray Paint Bottles | thing in the garage | James Ray Cock | CC0 | https://polyhaven.com/a/spray_paint_bottles |
+| Metal Jerrycan | thing in the garage | Sean Buckley | CC0 | https://polyhaven.com/a/metal_jerrycan |
+| Garden Hose Wall Mounted 01 | thing in the garage | Kuutti Siitonen | CC0 | https://polyhaven.com/a/garden_hose_wall_mounted_01 |
+| Cardboard Box 01 | thing in the garage and office | Rahul Chaudhary | CC0 | https://polyhaven.com/a/cardboard_box_01 |
+| Wicker Basket 01 | thing in the garage | Kuutti Siitonen | CC0 | https://polyhaven.com/a/wicker_basket_01 |
+| Plastic Crate 01 | thing in the garage | PierreB3D | CC0 | https://polyhaven.com/a/plastic_crate_01 |
+| Plastic Crate 02 | thing in the garage | Fabi_G | CC0 | https://polyhaven.com/a/plastic_crate_02 |
+| Rubber Boots | thing in the garage | L | CC0 | https://polyhaven.com/a/rubber_boots |
+| Old Tyre | thing in the garage | MP | CC0 | https://polyhaven.com/a/old_tyre |
+| Dirty Football | thing in the garage | Rohit Seervi | CC0 | https://polyhaven.com/a/dirty_football |
+| Cement Bag | thing in the garage | PierreB3D | CC0 | https://polyhaven.com/a/cement_bag |
+| Plastic Broom | thing in the garage | L | CC0 | https://polyhaven.com/a/plastic_broom |
+| Power Box 01 | thing in the garage | Rico Cilliers, Yann Kervran | CC0 | https://polyhaven.com/a/power_box_01 |
+| Small Lpg Tank | thing in the garage | Ulan Cabanilla | CC0 | https://polyhaven.com/a/small_lpg_tank |
+| Can Rusted | thing in the garage | Rahul Chaudhary | CC0 | https://polyhaven.com/a/can_rusted |
+| Plastic Monobloc Chair 01 | thing in the garage | Kuutti Siitonen | CC0 | https://polyhaven.com/a/plastic_monobloc_chair_01 |
+| Folding Wooden Stool | thing in the garage | Ulan Cabanilla | CC0 | https://polyhaven.com/a/folding_wooden_stool |
+| Rusted Spade 01 | thing in the garage | Blemonade | CC0 | https://polyhaven.com/a/rusted_spade_01 |
+| Tire Pump | thing in the garage | Garrison Gager | CC0 | https://polyhaven.com/a/tire_pump |
+| Small Plastic Torch | thing in the garage | Abiyyu Panggalih (Abiyyu_xyz) | CC0 | https://polyhaven.com/a/small_plastic_torch |
+| Boombox | thing in the garage | Thomas Paul Mouilleron | CC0 | https://polyhaven.com/a/boombox |
+| Vintage Hand Drill | thing in the garage | Yann Kervran, Benjamin McDonnell | CC0 | https://polyhaven.com/a/vintage_hand_drill |
+| Propane Torch | thing in the garage | Jan W | CC0 | https://polyhaven.com/a/propane_torch |
+| Food Apple 01 | thing in the garage | Oliver Harries | CC0 | https://polyhaven.com/a/food_apple_01 |
+| Television 02 | thing in the garage | Benny Weimer | CC0 | https://polyhaven.com/a/television_02 |
+| Concrete Floor Worn 001 | surface in the garage and office | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/concrete_floor_worn_001 |
+| Garage Floor | surface in the garage | Jenelle van Heerden | CC0 | https://polyhaven.com/a/garage_floor |
+| Grey Plaster 02 | surface in the garage | Rob Tuytel | CC0 | https://polyhaven.com/a/grey_plaster_02 |
+| Beige Wall 001 | surface in the office | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/beige_wall_001 |
+| Wood Table Worn | surface in the garage | Dimitrios Savva, Rico Cilliers | CC0 | https://polyhaven.com/a/wood_table_worn |
+| Raw Wooden Floor 01 | surface in the garage | Charlotte Baglioni | CC0 | https://polyhaven.com/a/raw_wooden_floor_01 |
+| Plywood | surface in the garage and office | Rob Tuytel | CC0 | https://polyhaven.com/a/plywood |
+| Terrazzo Tiles | surface in the office | Amal Kumar | CC0 | https://polyhaven.com/a/terrazzo_tiles |
+| Okoume Veneer | surface in the office | Jenelle van Heerden | CC0 | https://polyhaven.com/a/okoume_veneer |
+| Jersey Melange | surface in the office | colormass, Rico Cilliers | CC0 | https://polyhaven.com/a/jersey_melange |
+| Rusty Metal 02 | surface in the garage | Rob Tuytel | CC0 | https://polyhaven.com/a/rusty_metal_02 |
+| Brown Leather | surface in the office | Rob Tuytel | CC0 | https://polyhaven.com/a/brown_leather |
+| Poly Wool Herringbone | surface in the office | colormass, Rico Cilliers | CC0 | https://polyhaven.com/a/poly_wool_herringbone |
+| Denim Fabric | surface in the garage | Rob Tuytel | CC0 | https://polyhaven.com/a/denim_fabric |
+| MTB Mongoose Tyax | the bicycle in the garage, repainted, without its brand | Saushkin | CC BY 4.0 | https://sketchfab.com/3d-models/mtb-mongoose-tyax-d5c7ab157aa84eb08e2deaee6165e764 |
+| Office Chair | the chairs of the office, in another cloth | projectkaizen | CC BY 4.0 | https://sketchfab.com/3d-models/office-chair-2635389a81df496182569c824f9b8d99 |
+| Clothes | the hoodie and the jackets of the office, hung another way and in other cloth | Naira | CC BY 4.0 | https://sketchfab.com/3d-models/clothes-54646263f96a47be9b3d2befe8d0555e |
