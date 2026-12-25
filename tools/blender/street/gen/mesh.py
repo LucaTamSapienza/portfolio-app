@@ -68,13 +68,11 @@ class Bag:
         for f in faces:
             u, v, n, a, c, d = A[f]; q = O + n * d
             if b <= 0: s.panel(chunk, mat, q - u * a - v * c, u, v, [0, 2 * a], [0, 2 * c], tint=tint, mask=lambda x, y: mask, dens=dens, uv0=uv0, lm=lm); continue
-            # one ring of slanted quads per face: neighbours meet half way round the corner
-            xs, ys = [-a, -a + b, a - b, a], [-c, -c + b, c - b, c]; P, Nn, uvs = [], [], []
-            for j, y in enumerate(ys):
-                for i, x in enumerate(xs):
-                    ex, ey = (-1 if i == 0 else i == 3) * 1.0, (-1 if j == 0 else j == 3) * 1.0; k = 0.29 * b
-                    P.append(q + u * (x - ex * k) + v * (y - ey * k) - n * (k if ex or ey else 0)); Nn.append(unit(n + u * ex + v * ey)); uvs.append((x + a + uv0[0], y + c + uv0[1]))
-            F = [t for j in range(3) for i in range(3) for t in ((j * 4 + i, j * 4 + i + 1, j * 4 + i + 5), (j * 4 + i, j * 4 + i + 5, j * 4 + i + 4))]
+            # a flat face inside a slanted frame: neighbours meet half way round the corner
+            P, Nn, uvs = [], [], []; k = 0.29 * b
+            for ex, ey in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                for x, y, o, nn in ((ex * (a - b), ey * (c - b), 0, n), (ex * (a - k), ey * (c - k), k, unit(n + u * ex + v * ey))): P.append(q + u * x + v * y - n * o); Nn.append(nn); uvs.append((x + a + uv0[0], y + c + uv0[1]))
+            F = [(0, 2, 4), (0, 4, 6)] + [t for i in range(4) for j in [(i + 1) % 4] for t in ((i * 2, i * 2 + 1, j * 2 + 1), (i * 2, j * 2 + 1, j * 2))]
             ch = s.atlas.chart(2 * a, 2 * c, dens) if s.atlas and lm else -1
             s.add(chunk, mat, P, Nn, F, uvs, tint, mask, np.array(uvs) - uv0, ch)
 

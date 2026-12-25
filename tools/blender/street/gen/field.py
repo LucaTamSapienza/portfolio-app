@@ -1,0 +1,137 @@
+"""The open land at the edge of the city: hummocks, a path nobody drew, reeds where the water stands, a vegetable garden on
+land that belongs to somebody else, a fence somebody put up and somebody drove into. Behind it, the first blocks."""
+import numpy as np
+from shapely.geometry import Polygon, LineString, Point, box as sbox
+from shapely.ops import unary_union
+from shapely import contains_xy, distance, points, prepare
+from .mesh import UP, v3, unit
+from . import parts as K
+from .green import CELL, bush, cards, tuft
+
+EARTH, WOOD, RUST = (.30, .235, .17), (.36, .30, .235), (.33, .20, .13)
+PATH = ((177, -3.6), (184, -8), (194, -14), (206, -17.5), (222, -17), (238, -17.5), (252, -13), (268, -8.5), (286, -7), (306, -9.0), (330, -7.6))      # along the road, then across it
+SIDE = ((200, -16), (206, -22), (209, -27))      # to the gate of the garden
+PLOT = (-45.5, 197.0, -27.5, 222.0)
+wood = lambda k=1.0: dict(tint=(*(np.array(WOOD) * k), .5), own=0, rough=.95, grime=.8)
+
+class Field:
+    def __init__(s, S):
+        s.S, P = S, S.plan; s.main = main = P.roads["main"]; line = lambda q: LineString([main.at(d, o)[0] for d, o in q]); walk = lambda l, a: LineString([np.array(l.interpolate(d).coords[0]) + (np.sin(d * .35) * a, np.cos(d * .27) * a) for d in np.arange(0, l.length, 1.0)])
+        s.path = unary_union([walk(line(PATH), .5), walk(line(SIDE), .2)]); s.plot = sbox(*PLOT); prepare(s.path); prepare(s.plot); s.y = lambda x, z: float(P.y(x, z)); s.taken = s.house = None; s.main_line = main.ribbon(-main.width / 2, main.width / 2); s.roads = unary_union([r.ribbon(-r.width / 2, r.width / 2) for r in P.roads.values()]); prepare(s.roads)
+    def worn(s, q):
+        """How a piece of land looks: bald where people walk, dug where they grow things, and never one colour for long."""
+        def feet(W): X = points(W); d = distance(s.path, X); return np.clip(1.15 - d / .75, 0, 1) + .35 * np.clip(1 - d / 2.4, 0, 1), np.clip(1 - distance(s.plot, X) / 1.0, 0, 1)
+        def mask(L, W): a, b = feet(W); o = np.zeros((len(W), 4)); o[:, 0] = np.clip(a + b, 0, 1); return o
+        # by the road the earth is grey with dust, and the red of the scan would glow in a warm shade
+        def tint(L, W): a, b = feet(W); X = points(W); x, z = W[:, 0], W[:, 1]; n = np.sin(x * .19 + 1.3 * np.sin(z * .11)) * np.sin(z * .23 + 1.1 * np.sin(x * .07)); c = np.stack([.93 + .06 * n, .965 + .02 * n, .955 - .08 * n], 1) * (1 - np.clip(1.5 - distance(s.roads, X) / 1.2, 0, 1)[:, None] * np.array([.055, .012, -.03])); a, b = a.clip(0, 1)[:, None], b[:, None]; c = c * (1 - .16 * a) * (1 - b) + b * np.array([.72, .64, .58]); return np.concatenate([np.clip(c, 0, 1), np.full((len(W), 1), .5)], 1)
+        n = distance(q, unary_union([s.path, s.plot])); return dict(mask=mask, tint=tint, **(dict(cell=1.0) if n < .8 else dict(cell=4.0) if q.bounds[3] < 156 and q.distance(s.main_line) > 4 else {}))
+    def free(s, q, r=0): return s.S.near(q) and s.S.plan_inside(q) and not contains_xy(s.taken, *q) and not contains_xy(s.house, *q) and s.path.distance(Point(*q)) > .55 + r and not s.plot.buffer(.6).contains(Point(*q))
+    def at(s, q, dy=0.0): return v3(q[0], s.y(*q) + dy, q[1])
+
+    def grow(s):
+        S, main = s.S, s.main; P = S.plan; rng = np.random.default_rng(123); place = S.parts.place; s.house = unary_union([Polygon(b["poly"]).buffer(9 if b["style"] == "borgata" else 1.5) for b in P.d["buildings"]] + [P.holes.buffer(1)]); s.taken = S.g.covered.buffer(.7); prepare(s.house); prepare(s.taken)
+        lump = lambda x, z: np.sin(x * .23 + 1.7 * np.sin(z * .09)) + np.sin(z * .31 + 1.3 * np.sin(x * .13))
+        for d in np.arange(128, main.length - 14, .42):      # what comes up by itself, thick by the road
+            for sg in (1, -1):
+                for _ in range(rng.poisson(4.4)):
+                    off = main.width / 2 + (main.walkL if sg > 0 else main.walkR) + .6 + rng.exponential(5.5); q = main.at(d + rng.uniform(-.3, .3), sg * off)[0]
+                    if off > 30 or not s.free(q) or lump(*q) < rng.normal(-.35, .5): continue
+                    S.G.rough(s.at(q), rng, 1.0 if off < 14 else 1.25)
+        # short grass over the bare ground, where the eye passes low
+        for _ in range(1500):
+            d, sg = rng.uniform(150, main.length - 30), rng.choice([-1, 1], p=[.72, .28]); q = main.at(d, sg * (main.width / 2 + 1.2 + rng.exponential(9)))[0]
+            if s.free(q, .2) and lump(q[0] + 9, q[1]) > rng.normal(-.5, .4): v = int(rng.integers(3)); place(f"tallow{v}", sward(v), s.at(q), rng.uniform(0, 6), (rng.uniform(.8, 1.4), rng.uniform(.6, 1.3), rng.uniform(.8, 1.4)), "#ffffff", rng.random())
+        for _ in range(420):      # farther, clumps: the field is long and nobody mows it
+            q = np.array([rng.uniform(-55, -14), rng.uniform(158, 344)]) if rng.random() < .7 else np.array([rng.uniform(22, 66), rng.uniform(200, 344)])
+            if s.free(q, .5) and main.project(q[None])[1][0].__abs__() > 11 and lump(*q) > rng.normal(-.2, .5): S.G.rough(s.at(q), rng, 1.3)
+        s.reeds(rng); s.fence(rng); s.garden(rng); s.rubbish(rng)
+    def reeds(s, rng):
+        for d0, o0, n, r in ((186, -30, 30, 3.0), (208, 17, 12, 3.2), (229, -31, 34, 4.2), (258, -20, 26, 3.6), (300, 13, 26, 4.0), (342, -15, 18, 3.0)):      # thick in the middle, never a rectangle
+            for _ in range(n):
+                q = s.main.at(d0 + rng.normal(0, r * 1.25), o0 + rng.normal(0, r * .5))[0]
+                if s.free(q, .5): v = int(rng.integers(3)); k = rng.uniform(.75, 1.2); s.S.parts.place(f"cane{v}", reed(v), s.at(q, -.06), rng.uniform(0, 6), (k, k * rng.uniform(.8, 1.15), k), "#ffffff", rng.random())
+    def fence(s, rng):
+        """Chestnut posts and two wires. Whoever put them up stopped coming, whoever drives through did not stop."""
+        S, bag = s.S, s.S.bag
+        for lo, hi, off, down in ((179.5, 226, -6.2, (3, 4, 11, 12, 13)), (286, 330, 9.6, (4, 5, 9))):
+            prev = None
+            for k, d in enumerate(np.arange(lo, hi, 2.7)):
+                q = s.main.at(d, off + np.sin(d * .4) * .35 - (max(0, d - 196) * .16 if off < 0 else 0))[0]
+                if not S.near(q) or contains_xy(s.taken, *q) or s.path.distance(Point(*q)) < .7: prev = None; continue
+                a = rng.uniform(0, 6); tilt = rng.uniform(.9, 1.25) if k in down else abs(rng.normal(0, .12)); up = unit(v3(np.sin(a) * tilt, 1 - .75 * min(1, tilt), np.cos(a) * tilt)); g = s.at(q); top = g + up * rng.uniform(1.15, 1.5); r = rng.uniform(.035, .055); c = np.array(WOOD) * rng.uniform(.75, 1.1)
+                bag.tube("b_fence", "prop", [g - UP * .15, (g + top) / 2 + v3(rng.normal(0, .015), 0, rng.normal(0, .015)), top], r, 5, tint=tuple(c), mask=(.95, 0, 0, .8))
+                if prev is not None:
+                    for h in (.42, .9): u = np.linspace(0, 1, 6)[:, None]; w = (prev[0] + prev[1] * h) * (1 - u) + (g + (top - g) * h) * u - UP * rng.uniform(.03, .16) * 4 * u * (1 - u); bag.tube("b_fence", "prop", w, .006, 3, tint=RUST, mask=(.8, 0, 0, .6))
+                prev = (g, top - g)
+    def garden(s, rng):
+        """Rows of beans on crossed reeds, cabbages, tomatoes left to dry, a shed made of doors, a bathtub for the water."""
+        S = s.S; x0, z0, x1, z1 = PLOT; place = S.parts.place; put = lambda n, b, x, z, yaw=0.0, k=1.0, col="#ffffff", dy=0.0: place(n, b, v3(x, s.y(x, z) + dy, z), yaw, k, col, rng.random())
+        for i, x in enumerate(np.arange(x0 + 1.6, x1 - 1, 1.75)):
+            kind = ("beans", "cabbage", "beans", "bare", "beans", "cabbage", "stakes", "beans", "bare", "cabbage")[i % 10]
+            for z in np.arange(z0 + (6.5 if x < x0 + 7 else 1.4), z1 - 3.0, 3.0):
+                y = [s.y(x, z), s.y(x, z + 3)]; t = np.arctan2(y[0] - y[1], 3)
+                S.bag.sweep("b_garden", "dirt", [(x, y[0] - .02, z), (x, y[1] - .02, z + 3)], [(-.42, -.05), (-.26, .13), (-.05, .20), (.10, .19), (.28, .11), (.42, -.05)], side=v3(1, 0, 0), smooth=True, tint=(.62, .55, .50, .5), mask=(1, 0, 0, 0), dens=3)
+                if kind == "beans" and rng.random() < .93: v = int(rng.integers(3)); put(f"trellis{v}", trellis(v), x, z + 1.5, rng.normal(0, .02))
+                elif kind == "stakes": put("stakes", stakes, x, z + 1.5)
+                elif kind == "cabbage": [put(f"potcab{int(q * 7) % 2}", bush("shrub", 140 + int(q * 7) % 2, 9, (.17, .12, .17), .26), x + rng.normal(0, .05), z + q, rng.uniform(0, 6), rng.uniform(.7, 1.25), dy=.12) for q in np.arange(.3, 3, .62) if rng.random() < .85]
+        put("shed", shed, x0 + 3.2, z0 + 3.0, .12); put("tub", tub, x0 + 7.6, z0 + 2.2, 1.45); put("drum", drum, x0 + 6.2, z0 + 1.6, 0, 1, "#3d6c93"); put("drum", drum, x0 + 6.0, z0 + 2.35, 1, .96, "#54708a")
+        c = [(x0, z0), (x1, z0), (x1, z1), (x0, z1), (x0, z0)]; col = (.34, .33, .29, .5)      # bed frames, net and posts of three different ages
+        for (ax, az), (bx, bz) in zip(c, c[1:]):
+            l = np.hypot(bx - ax, bz - az); n = int(l / 2.3); prev = None
+            for k in range(n + 1):
+                x, z = ax + (bx - ax) * k / n + rng.normal(0, .05), az + (bz - az) * k / n + rng.normal(0, .05); g = s.at((x, z)); top = g + unit(v3(rng.normal(0, .07), 1, rng.normal(0, .07))) * rng.uniform(1.15, 1.6); S.bag.tube("b_garden", "prop", [g - UP * .1, top], rng.uniform(.022, .045), 5, tint=tuple(np.array(WOOD) * rng.uniform(.7, 1.1)), mask=(.95, 0, 0, .8))
+                if prev is not None and not (ax == x1 == bx and k in (5, 6)): S.bag.add("b_garden", "net", [prev[0], g, g + UP * 1.12, prev[0] + UP * 1.12], unit(np.cross(g - prev[0], UP)), [(0, 1, 2), (0, 2, 3)], [(0, 0), (l / n, 0), (l / n, 1.12), (0, 1.12)], col)
+                prev = (g, top)
+    def rubbish(s, rng):
+        for _ in range(46):
+            d, sg = rng.uniform(130, s.main.length - 20), rng.choice([-1, 1]); q = s.main.at(d, sg * (s.main.width / 2 + 1.6 + rng.exponential(4)))[0]
+            if not s.free(q): continue
+            k = rng.choice(["bag", "tyre", "crate", "bottle"], p=[.4, .15, .15, .3]); s.S.parts.place(k, getattr(K, k), s.at(q), rng.uniform(0, 6), rng.uniform(.85, 1.15), rng.choice(["#e6e3da", "#7fa3b8", "#c9b45a", "#d9d6cc"]) if k == "bag" else "#ffffff", rng.random())
+
+def sward(seed):
+    """A hand of short grass seen from the side: low cards leaning on each other."""
+    def b(p): rng = np.random.default_rng(200 + seed); cards(p, [(v3(rng.uniform(-.55, .55), -.03, rng.uniform(-.55, .55)), v3(np.cos(a), 0, np.sin(a)), unit(v3(rng.normal(0, .35), 1, rng.normal(0, .35))), rng.uniform(.5, .8), rng.uniform(.13, .28), CELL[("grass", "dry", "grass")[seed]]) for a in rng.uniform(0, 3.14, 6)])
+    return b
+def reed(seed):
+    def b(p): rng = np.random.default_rng(300 + seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .3), 0, rng.normal(0, .3)), v3(np.cos(a0 + k * 1.05), 0, np.sin(a0 + k * 1.05)), unit(v3(rng.normal(0, .10), 1, rng.normal(0, .10))), rng.uniform(2.3, 3.0), rng.uniform(3.0, 4.4), CELL["cane"]) for k in range(3)])
+    return b
+def trellis(seed):
+    """Reeds crossed two by two under a pole, and what climbs them."""
+    def b(p):
+        rng = np.random.default_rng(400 + seed); p.tube([(rng.normal(0, .02), 1.62, -1.6), (0, 1.58, 0), (rng.normal(0, .02), 1.63, 1.6)], .013, 4, **wood(1.15)); leaf = []
+        for z in np.arange(-1.35, 1.5, .54):
+            for sg in (-1, 1): z_ = z + rng.normal(0, .04); a, e = v3(sg * rng.uniform(.34, .44), 0, z_), v3(-sg * rng.uniform(.06, .16), rng.uniform(1.8, 2.15), z_ + rng.normal(0, .06)); p.tube([a, e], .010, 3, **wood(rng.uniform(.9, 1.4)))
+            for _ in range(int(rng.integers(1, 5))): t = rng.uniform(.05, .8); r = unit(v3(rng.normal(0, .4), 0, 1)); q = rng.uniform(.22, .38); leaf.append((v3(rng.choice([-1, 1]) * .38 * (1 - t * 1.1), 1.7 * t, z + rng.normal(0, .12)), r, unit(v3(rng.normal(0, .3), 1, .1)), q, q, CELL["ivy" if seed % 2 else "shrub"]))
+        cards(p, leaf, v3(0, .6, 0))
+    return b
+def stakes(p):
+    rng = np.random.default_rng(9); leaf = []
+    for z in np.arange(-1.2, 1.4, .6): p.tube([(0, 0, z), (rng.normal(0, .08), rng.uniform(1.1, 1.5), z + rng.normal(0, .08))], .011, 3, **wood(1.2)); leaf += [(v3(rng.normal(0, .1), rng.uniform(.05, .6), z), unit(v3(np.cos(a), 0, np.sin(a))), UP, .42, .42, CELL["dry" if a < 1 else "shrub"]) for a in rng.uniform(0, 3, 2)]
+    cards(p, leaf)
+def shed(p):
+    """Two doors, a sheet of iron, a roof held down by stones."""
+    rng = np.random.default_rng(12); X = np.linspace(-1.25, 1.25, 11)
+    for i, (a, b) in enumerate(zip(X, X[1:])):
+        for z in (-.95, .95): p.box(((a + b) / 2, .98, z), (b - a - .008, 1.96 - .02 * rng.random(), .025), **{**wood(rng.uniform(.55, 1.2)), "faces": "fblru"})
+    for x in (-1.25, 1.25):
+        for z in np.linspace(-.85, .85, 8): p.box((x, 1.0, z), (.025, 2.0, .235), **{**wood(rng.uniform(.5, 1.1)), "faces": "fblru"})
+    p.box((.35, .93, .985), (.78, 1.86, .035), tint=K.col("#6d8a86"), own=0, rough=.8, grime=.9, faces="fblru"); p.box((.64, .95, 1.01), (.03, .12, .03), tint=K.col("#3a332c"), own=0)
+    for k in range(17): x = -1.6 + k * .2; p.quad((x, 2.02 + .02 * (k % 2), 1.25), (1, .2 if k % 2 else -.2, 0), (0, .10, -1), .205, 2.55, tint=(*(np.array([.42, .33, .27]) * (1.12 if k % 2 else .8)), .5), own=0, rough=.75, metal=.15, grime=.9, N=unit(v3(-.4 if k % 2 else .4, 1, .1)))
+    for x, z in ((-1.0, .6), (.2, .9), (.9, -.5), (-.3, -.7)): p.lathe([(.02, -.06), (.13, -.04), (.15, .03), (.08, .10), (.01, .12)], 6, c=(x, 2.10 - z * .10, z), tint=(.45, .42, .38), own=0, rough=.95, grime=.6)
+def tub(p):
+    E = dict(tint=K.col("#d9d6cc"), own=0, rough=.35, grime=.9); a = np.linspace(0, 2 * np.pi, 17)
+    ring = lambda r, y: [(np.cos(t) * .34 * r, y, np.sin(t) * .80 * r) for t in a]; p.tube(ring(1.02, .58), .025, 5, **E)
+    for (r0, y0), (r1, y1) in (((.72, .12), (.92, .30)), ((.92, .30), (1.0, .58))):
+        A, B = ring(r0, y0), ring(r1, y1)
+        for i in range(16): U = v3(*A[i]) - v3(*A[i + 1]); p.quad(A[i + 1], U, v3(*B[i + 1]) - v3(*A[i + 1]), np.linalg.norm(U) * 1.04, np.linalg.norm(v3(*B[i + 1]) - v3(*A[i + 1])), **E)
+    p.b.panel(p.n, "prop", v3(-.30, .50, .70), K.X, v3(0, 0, -1), [0, .6], [0, 1.4], tint=(.05, .06, .055, .5), mask=lambda u, v: (.08, 0, 0, .1), lm=False)
+    for x, z in ((-.2, .5), (.2, .5), (-.2, -.5), (.2, -.5)): p.box((x, .06, z), (.16, .12, .16), tint=(.40, .38, .35, .5), own=0, rough=.95, faces="fblr")
+def drum(p):
+    p.lathe([(.27, 0), (.29, .02), (.29, .28), (.302, .30), (.29, .32), (.29, .58), (.302, .60), (.29, .62), (.29, .86), (.275, .88), (.25, .86), (.01, .85)], 14, rough=.6, grime=.9)
+def tree(seed):
+    """A broad crown in the haze, down to the ground: what hides the feet of a block."""
+    def b(p):
+        rng = np.random.default_rng(500 + seed); it = []
+        for _ in range(11): d = unit(rng.normal(size=3) + v3(0, .5, 0)); q = unit(d + rng.normal(0, .5, 3)); r = unit(np.cross(UP, q)); u = np.cross(q, r); z = rng.uniform(1.9, 3.0); it.append((d * (1.35, 1.5, 1.35) + UP * 1.6 - u * z / 2, r, u, z, z, CELL[("hedge", "shrub")[seed % 2]]))
+        cards(p, it, UP * 1.2)
+    return b

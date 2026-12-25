@@ -213,15 +213,15 @@ def netpost(h):
     return b
 def pipe(l):
     def b(p):
-        p.tube([(0, 0, .07), (0, l, .07)], .045, 8, rough=.5)
-        for y in (.3, l - .3): p.tube([(0, y - .02, .07), (0, y + .02, .07)], .053, 8, rough=.5, grime=.6); p.box((0, y, .02), (.02, .03, .06), rough=.6)
-        p.tube([(0, l - .06, .07), (0, l, .07)], .052, 8, rough=.5)
+        p.tube([(0, 0, .07), (0, l, .07)], .045, 7, rough=.5)
+        for y in (.3, l - .3): p.tube([(0, y - .02, .07), (0, y + .02, .07)], .053, 6, rough=.5, grime=.6); p.box((0, y, .02), (.02, .03, .06), rough=.6)
+        p.tube([(0, l - .06, .07), (0, l, .07)], .052, 6, rough=.5)
     return b
 def aircon(p):
     p.box((0, .3, .2), (.82, .56, .28), tint=col("#dcd8cd"), rough=.45, own=0, bevel=.02, faces="udlrf", grime=.6)
     p.lathe([(.0, .0), (.23, .0), (.235, .012), (.24, 0)], 18, tint=col("#4a4a47"), own=0) if False else None
     c = v3(-.12, .3, .345)
-    for r in (.06, .11, .16, .21): a = np.linspace(0, 2 * np.pi, 19); p.tube(c + np.stack([np.cos(a) * r, np.sin(a) * r, 0 * a], 1), .005, 3, tint=col("#8d8b84"), own=0)
+    for r in (.07, .14, .21): a = np.linspace(0, 2 * np.pi, 13); p.tube(c + np.stack([np.cos(a) * r, np.sin(a) * r, 0 * a], 1), .005, 3, tint=col("#8d8b84"), own=0)
     a = np.linspace(0, 2 * np.pi, 19)[:-1]; p.b.add(p.n, "prop", np.vstack([c - Z * .003, c - Z * .003 + np.stack([np.cos(a) * .225, np.sin(a) * .225, 0 * a], 1)]), Z, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], (0, 0), col("#2b2b2a"), (.8, 0, 0, .3))
     for x in (-.3, .3): p.box((x, 0, .17), (.035, .04, .34), tint=col("#c9c5bb"), own=0, faces="udlrf")
     p.tube([(.41, .2, .15), (.5, .1, .06), (.52, -.4, .02), (.52, -1.1, .02)], .016, 5, tint=col("#e4e0d5"), own=0)

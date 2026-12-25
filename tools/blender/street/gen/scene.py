@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import campus, borgata, rettorato, far, palazzo, walls, works, portal, parts as K, green
+from . import campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -44,7 +44,7 @@ class Scene:
             if r.surface not in ("asphalt", "sampietrini"): continue
             hw = r.width / 2
             def ok(q): return s.near(q) and contains_xy(s.g.paved, *q) and not s.plan.holes.buffer(1.2).contains(Point(*q))
-            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), .74, .74)
+            for d in np.arange(rng.uniform(4, 14), r.length, 23): q = r.at(d + rng.uniform(-4, 4), rng.choice([-1, 1]) * hw * rng.uniform(.15, .55))[0]; ok(q) and s.lay(int(rng.choice([0, 0, 1])), *q, rng.uniform(0, 3), 1.0, 1.0)
             for d in np.arange(rng.uniform(3, 9), r.length, 17): q = r.at(d, rng.choice([-1, 1]) * hw * rng.uniform(.6, .85))[0]; ok(q) and s.lay(3, *q, rng.uniform(0, 3), .24, .24)
             for d in np.arange(rng.uniform(5, 15), r.length, 31):
                 for sg in (1, -1): q = r.at(d, sg * (hw - .27))[0]; t = r.at(d + .5, sg * (hw - .27))[0] - q; ok(q) and s.lay(2, *q, float(np.arctan2(t[0], t[1])), .48, .48)
@@ -52,17 +52,19 @@ class Scene:
     def hedge(s, *a): s.G.hedge(*a)
     def over(s, *a): s.G.over(*a)
     def build(s):
-        s.g.roads(); s.g.kerbs(); s.g.skirts(); s.g.land()
+        s.g.roads(); s.g.kerbs(); s.g.skirts(); s.field = field.Field(s) if s.plan.name == "borgata" else None; s.g.worn = s.field and s.field.worn; s.g.land()
         for b in s.plan.d["buildings"]:
             if not s.near(np.mean(b["poly"], 0), 12): continue
-            if b["style"] in ("borgata", "school"): borgata.house(s, b)
+            if b["style"] == "borgata": borgata.house(s, b)
+            elif b["style"] == "school": school.school(s, b)
             elif b["style"] == "viaduct": works.viaduct(s, b)
             elif b["style"] == "rettorato": rettorato.rettorato(s, b)
             else: getattr(palazzo, b["style"])(s, b)
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
+            elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)

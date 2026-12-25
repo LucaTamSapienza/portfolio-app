@@ -16,7 +16,9 @@ def garden(S, w, seed):
     style = w['style']; one = shade('#b7ae9c', rng), IRON[rng.integers(len(IRON))]
     want.sort(key=lambda q: q[0]); cuts = [0] + [(a[0] + b[0]) / 2 for a, b in zip(want, want[1:])] + [L]; lots = []
     for a, b, o in zip(cuts, cuts[1:], want or [None]): 
-        while b - a > 22: c = rng.uniform(9, 15); lots.append((a, a + c, None if o and a + c < o[0] + 3 else None)) if not o or a + c < o[0] - 3 else lots.append((a, b, o)); a = lots[-1][1]
+        while b - a > 22:
+            if o and plan.name == 'borgata' and a + 12 > o[0] - 3 and b - o[0] > 15: lots.append((a, o[0] + 8.5, o)); a, o = o[0] + 8.5, None; continue      # nobody paints forty metres of wall in one colour
+            c = rng.uniform(9, 15); lots.append((a, a + c, None if o and a + c < o[0] + 3 else None)) if not o or a + c < o[0] - 3 else lots.append((a, b, o)); a = lots[-1][1]
         if b - a > .3: lots.append((a, b, o))
     for a, b, o in lots:
         q = at((a + b) / 2)
@@ -43,7 +45,8 @@ def garden(S, w, seed):
             def mask(u, v): gy = ga + (gb - ga) * u / l; return (1.0 * float(np.clip(1 - (top - v) / 1.3, 0, 1)) * (kind in ('plaster', 'block')), float(np.clip(1 - (v - gy) / .7, 0, 1)), float(np.clip(1 - (top - v) / .35, 0, 1)), 0)
             vs = sorted({y0, max(ga, gb) + .02, top - .35, top} | ({max(ga, gb) + .7} if h > 1.1 else set())); us = np.linspace(0, l, 3)
             bag.panel(ch, mat, O + N * th / 2, U, UP, us, vs, None, (*tint, age), mask, 10, uv0=uvo); bag.panel(ch, mat, O + U * l - N * th / 2, -U, UP, [0, l], [y0, top], None, (*tint, age), None, 3, uv0=uvo + 5)
-            for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - .5) + N * th / 2 * sg, -N * sg, UP, th, .5, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
+            end = top - y0 if x0 < .01 or x1 > L - .01 else .5
+            for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - end) + N * th / 2 * sg, -N * sg, UP, th, end, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
             bag.box(ch, "sill", O + U * l / 2 + UP * (top + .025 + sag[0]), U, unit(UP + N * .05), N, (l + .02, .055, th + rng.uniform(.06, .12)), bevel=.012, tint=(*hexrgb(rng.choice(["#b3ab9b", "#a9a296", "#beb29a"])), .8), mask=(0, 0, 0, 1), dens=8)
             if kind == "fence":
                 k = max(1, round(l / 1.7))
@@ -53,9 +56,8 @@ def garden(S, w, seed):
             elif kind == "net":
                 parts.place(f"netpost{rh:.1f}", K.netpost(rh), O + UP * (top + .03), yaw, 1, iron, rng.random()); bag.panel(ch, "net", O + UP * (top + .05), U, UP, [0, l], [0, rh], None, (*hexrgb(iron), .5), None, 1, lm=False)
                 if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
-                elif rng.random() < .3: S.over(O, U, N, l, top + rh - .1, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
-            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); S.decal(6 + int(rng.integers(2)), O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)
+            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
         S.lots.append((a, b, kind))
 
 def pier(S, ch, p, U, N, g, top, tint, age, rng):

@@ -7,16 +7,25 @@ from . import parts as K, landmarks
 
 # how the city around looks: distance where it starts, spacing, storeys, how many plots are built, trees per hundred metres
 AROUND = {
-    "borgata": dict(near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d3ab8a", "#cc9a74", "#c9b0a0", "#d9c5b2", "#bd8263", "#bba79a"]),
+    "borgata": dict(open=True, near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d3ab8a", "#cc9a74", "#c9b0a0", "#d9c5b2", "#bd8263", "#bba79a"]),
     "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, colors=["#c98c66", "#d0a483", "#be7a5e", "#cdb6a4", "#b26a50", "#d2a486"]),
     "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#c79a7e", "#b8836a", "#cdaa94", "#a66a50", "#d2b8a6", "#9a5d49"]),
     "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cdbcae", "#b98a72", "#cbb4a2", "#a5735c"]),
     "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99474", "#d0aa8a", "#bd8468", "#cbb6a4"]),
 }
 
+def swell(S, x, z, out):
+    """Open land beyond the plan is not a table either."""
+    if not AROUND[S.plan.name].get("open"): return 0 * out
+    k = np.clip(out / 16, 0, 1) * np.clip(2 - out / 260, 0, 1); return k * (.75 * np.sin(x * .083 + 1.7 * np.sin(z * .041)) * np.sin(z * .071 + 1.3 * np.sin(x * .037)) + .38 * np.sin(x * .27 + z * .11) * np.sin(z * .23 - x * .07) + .25)
+CROPS = np.array([(1, .97, .86), (.80, .92, .70), (.70, .60, .53), (.94, .95, .84), (.88, .86, .72), (.64, .54, .47)])
+def parcel(x, z):
+    """Which strip of field a point is in: long and narrow, as inheritance leaves them."""
+    a = x * .92 + z * .39 + 4 * np.sin(z * .03); b = -x * .39 + z * .92; i = np.floor(a / 34).astype(int); j = np.floor(b / 78 + .37 * (i % 3)).astype(int); return (i * 7 + j * 13) % 6, i * 1000 + j
 def ground(S, A):
-    x0, z0, x1, z1 = S.plan.d["bounds"]; per = [(x, z0) for x in np.arange(x0, x1, 12)] + [(x1, z) for z in np.arange(z0, z1, 12)] + [(x, z1) for x in np.arange(x1, x0, -12)] + [(x0, z) for z in np.arange(z1, z0, -12)]; per = np.array(per, float); c = np.array([(x0 + x1) / 2, (z0 + z1) / 2]); y = S.plan.y(per[:, 0], per[:, 1]) + S.plan.down(per[:, 0], per[:, 1]); base = float(np.median(y)); d = per - c; d /= np.linalg.norm(d, axis=1)[:, None]; k = len(per); P = []
+    x0, z0, x1, z1 = S.plan.d["bounds"]; st = 6 if A.get("open") else 12; per = [(x, z0) for x in np.arange(x0, x1, st)] + [(x1, z) for z in np.arange(z0, z1, st)] + [(x, z1) for x in np.arange(x1, x0, -st)] + [(x0, z) for z in np.arange(z1, z0, -st)]; per = np.array(per, float); c = np.array([(x0 + x1) / 2, (z0 + z1) / 2]); y = S.plan.y(per[:, 0], per[:, 1]) + S.plan.down(per[:, 0], per[:, 1]); base = float(np.median(y)); d = per - c; d /= np.linalg.norm(d, axis=1)[:, None]; k = len(per); P = []
     far_ = ((0, 0), (25, .35), (90, .8), (260, 1), (700, 1)) if not S.plan.d.get("landmarks") else ((0, 0), (12, .1), (25, .35), (50, .6), (90, .8), (260, 1), (700, 1), (1600, 1))
+    if A.get("open"): far_ = tuple((r, min(1, r / 100)) for r in (0, 5, 11, 18, 26, 35, 46, 60, 78, 100, 128, 165, 215, 280, 380, 520, 1600))
     down = S.plan.down
     for off, f in far_: q = per + d * off; P += [v3(a, h * (1 - f) + base * f - z - (.03 if off == 0 else .15), b) for (a, b), h, z in zip(q, y, down(q[:, 0], q[:, 1]))]
     from .ground import earclip, polys, up_facing
@@ -26,7 +35,9 @@ def ground(S, A):
             q = [P[r * k + i], P[r * k + (i + 1) % k], P[(r + 1) * k + (i + 1) % k], P[(r + 1) * k + i]]; cell = Polygon([(a[0], a[2]) for a in q]).buffer(0)
             if not cell.intersects(S.plan.holes): V += q; F += [(n, n + 1, n + 2), (n, n + 2, n + 3)]; n += 4; continue
             for g in polys(cell.difference(S.plan.holes)): v, t = earclip(g); V += [v3(a, ground_y(S, a, b, base) - .06, b) for a, b in v]; F += [tuple(x + n) for x in t]; n += len(v)
-    V = np.array(V); S.bag.add("far", "land", V, UP, up_facing(V[:, [0, 2]], np.array(F)), V[:, [0, 2]], (1, 1, 1, .5))
+    V = np.array(V); tint, up = (1, 1, 1, .5), UP
+    if A.get("open"): out = np.maximum.reduce([x0 - V[:, 0], V[:, 0] - x1, z0 - V[:, 2], V[:, 2] - z1, 0 * V[:, 0]]); V[:, 1] += swell(S, V[:, 0], V[:, 2], out); k = np.clip(out / 10, 0, 1)[:, None]; tint = np.concatenate([1 - k + k * CROPS[parcel(V[:, 0], V[:, 2])[0]], np.full((len(V), 1), .5)], 1); h = lambda a, b: swell(S, V[:, 0] + a, V[:, 2] + b, out); up = unit(np.stack([-(h(1, 0) - h(-1, 0)) / 2, 1 + 0 * out, -(h(0, 1) - h(0, -1)) / 2], 1))
+    S.bag.add("far", "land", V, up, up_facing(V[:, [0, 2]], np.array(F)), V[:, [0, 2]], tint)
     return base
 
 def city(S, A, base):
@@ -54,10 +65,30 @@ def city(S, A, base):
                         for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .95) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
             for _ in range(2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 else None
             if rng.random() < .85: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
+            if A.get("open") and out < 170:      # at its feet: garages, a wall, trees nobody planted
+                for _ in range(7): sg = rng.choice([-1, 1]); t = rng.uniform(-.75, .75); q = v3(cx, 0, cz) + (U * t * w + W * sg * (d / 2 + rng.uniform(3, 9)) if rng.random() < .6 else W * t * d + U * sg * (w / 2 + rng.uniform(3, 9))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.9), rng)
+                if rng.random() < .7: q = v3(cx, 0, cz) - W * (d / 2 + rng.uniform(11, 16)); l = rng.uniform(12, 26); S.bag.box("far", "far", q + UP * (ground_y(S, q[0], q[2], base) + 1.1), U, UP, W, (l, 2.8, 5), tint=(*np.clip(col * .9, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             n += 1
     return n
+def tree(S, q, base, k, rng):
+    from .field import tree as crown
+    v = int(rng.integers(2)); S.parts.place(f"fartree{v}", crown(v), (q[0], ground_y(S, *q, base) - .3 * k, q[1]), rng.uniform(0, 6), (k * rng.uniform(.8, 1.3), k * rng.uniform(.75, 1.2), k * rng.uniform(.8, 1.3)), "#ffffff", rng.random())
+def edge(S, base):
+    """Between the fields and the blocks: hedgerows where one strip ends, a few low houses that were here before everybody."""
+    rng = np.random.default_rng(911); x0, z0, x1, z1 = S.plan.d["bounds"]; keep = unary_union([landmarks.room(S.plan, 9)] + [r.ribbon(-r.width / 2 - 16, r.width / 2 + 16) for r in S.plan.roads.values()])
+    for _ in range(5200):
+        x, z = rng.uniform(x0 - 190, x1 + 190), rng.uniform(90, z1 + 150); out = max(x0 - x, x - x1, z0 - z, z - z1, 0)
+        if out < 6 or keep.contains(Point(x, z)) or np.sin(x * .05 + z * .031) < rng.uniform(-1, .5): continue
+        if parcel(x, z)[1] == parcel(x + 2.2, z)[1] == parcel(x, z + 2.2)[1]: continue
+        tree(S, (x, z), base, rng.uniform(.28, .8) * (1.5 if rng.random() < .14 else 1), rng)
+    for _ in range(60):
+        x, z = rng.uniform(x0 - 170, x1 + 170), rng.uniform(130, z1 + 130); out = max(x0 - x, x - x1, z0 - z, z - z1, 0)
+        if out < 45 or landmarks.room(S.plan, 22).contains(Point(x, z)) or rng.random() < .45: continue
+        a = rng.uniform(0, 3); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); w, d, h = rng.uniform(7, 13), rng.uniform(5.5, 8), rng.choice([3.4, 6.4]); y = ground_y(S, x, z, base) - .4; c = v3(x, y, z); col = np.array(hexrgb(rng.choice(["#d3ab8a", "#cbb6a4", "#c98f78", "#d9c5b2"]))) * rng.uniform(.8, 1); F = dict(lm=False); S.bag.box("far", "far", c + UP * h / 2, U, UP, np.cross(U, UP), (w, h, d), tint=(*col, 0), mask=(1, 0, 0, 0), faces="lrfb", **F); T = (.56, .37, .28, 0)
+        for sg in (-1, 1): n = unit(W * sg + UP * 2.2); S.bag.quad("far", "far", c + UP * (h - .1) + W * sg * (d / 2 + .4) - U * sg * (w / 2 + .3), U * sg, unit(-W * sg * (d / 2 + .4) + UP * d * .19), w + .6, float(np.hypot(d / 2 + .4, d * .19)), tint=T, mask=lambda *_: (1, 0, 0, 0), N=n, **F)
+        for _ in range(3): b = rng.uniform(0, 6.3); tree(S, (x + np.cos(b) * (w * .6 + 2), z + np.sin(b) * (w * .6 + 2)), base, rng.uniform(.6, 1.3), rng)
 def ground_y(S, x, z, base):
-    x0, z0, x1, z1 = S.plan.d["bounds"]; out = max(x0 - x, x - x1, z0 - z, z - z1, 0); q = np.clip(x, x0, x1), np.clip(z, z0, z1); y = float(S.plan.y(*q)) + float(S.plan.down(np.array([q[0]]), np.array([q[1]]))[0]); f = min(1, out / 100); return y * (1 - f) + base * f - float(S.plan.down(np.array([x]), np.array([z]))[0])
+    x0, z0, x1, z1 = S.plan.d["bounds"]; out = max(x0 - x, x - x1, z0 - z, z - z1, 0); q = np.clip(x, x0, x1), np.clip(z, z0, z1); y = float(S.plan.y(*q)) + float(S.plan.down(np.array([q[0]]), np.array([q[1]]))[0]); f = min(1, out / 100); return y * (1 - f) + base * f + float(swell(S, x, z, np.float64(out))) - float(S.plan.down(np.array([x]), np.array([z]))[0])
 
 def pine(seed):
     """A stone pine as a shape in the haze: bare trunk, flat crown in three clumps."""
@@ -69,4 +100,4 @@ def pine(seed):
             g = rng.uniform(.75, 1.15); p.lathe([(.05, -.35), (r * .8, -.55), (r, -.05), (r * .86, .65), (r * .5, 1.15), (0.02, 1.35)], 6, c=c, tint=(G[0] * g, G[1] * g, G[2] * g, .5), own=0, rough=.95, grime=0)
     return b
 def build(S):
-    A = AROUND[S.plan.name]; base = ground(S, A); n = city(S, A, base); landmarks.build(S, base); return n
+    A = AROUND[S.plan.name]; base = ground(S, A); n = city(S, A, base); (A.get('open')) and edge(S, base); landmarks.build(S, base); return n
