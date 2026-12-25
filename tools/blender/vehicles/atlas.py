@@ -22,7 +22,7 @@ if bpy.context.scene.get("vehicle"):
 MESH = list({o.data.name: o for o in reversed(bpy.data.objects) if o.type == "MESH" and not o.name.startswith("sign")}.values())     # four wheels, one mesh; the card has its own picture
 # these stay plain factors: see-through parts, lamps the game switches, mirrors
 PLAIN = tuple(n for n in materials.TABLE if n.startswith(("glass_", "light_", "sign_", "emissive_")) and n not in ("glass_dark", "light_plate", "light_position", "light_turn"))
-COARSE = {"underbody": .25, "trim_": .30, "cloth": .40, "black_hole": .10, "mirror": .30}         # what you hardly see gets fewer pixels
+COARSE = {"underbody": .25, "trim_": .30, "cloth": .40, "black_hole": .45, "mirror": .30}         # what you hardly see gets fewer pixels
 
 
 def activate(objs):

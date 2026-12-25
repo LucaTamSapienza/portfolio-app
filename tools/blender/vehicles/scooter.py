@@ -55,12 +55,13 @@ def assemble(name, lod=0, only=None):
         if lod == 1 and n not in ("steer_mesh", "wheel_front", "wheel_rear"):       # far away only bars and wheels move
             n = "body" if n != "needle" else "steer_mesh"
         by.setdefault("body" if lod == 2 else n, []).extend(ch)
+    materials.orient(by)
     if lod:
         by = {n: materials.slim(ch, lod) for n, ch in by.items()}
         for c in by.get("steer_mesh", ()):
             c.mat = "paint_flat" if c.mat == "paint" else c.mat
         if lod == 2:
-            by = materials.cull(by, need=.14)
+            by = materials.cull(by, need=.12, low=2.2)
     if "needle" in by:
         PIVOT["needle"] = K.META["needle"]
     ob, col = {}, bpy.context.scene.collection

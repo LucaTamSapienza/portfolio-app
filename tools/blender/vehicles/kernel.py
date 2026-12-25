@@ -338,14 +338,18 @@ def loft(stations, out, closed=False, sym=(False, False), ts=None, vsym=False):
     return Surf(f, out, wrap=closed)
 
 
-def lines(S, axis, a, lo=0.0, hi=1.0, hmax=.05, probes=9, fine=240, nmax=34):
-    """Parameter values along one axis, close together where the surface bends."""
+def lines(S, axis, a, lo=0.0, hi=1.0, hmax=.05, probes=9, fine=240, nmax=34, grade=None):
+    """Parameter values along one axis, close together where the surface bends. grade: how fast the spacing may grow
+    away from a bend; without it wide triangles start right at the end of a corner and the highlight zigzags over them."""
     x = np.linspace(lo, hi, fine); o = np.linspace(0.04, .96, probes)
     U, V = np.meshgrid(x, o, indexing="ij")
     P, N, *_ = S.frame(U, V) if axis == 0 else S.frame(V, U)
     turn = np.arccos(np.clip((N[1:] * N[:-1]).sum(-1), -1, 1)).max(1)
     leng = np.linalg.norm(np.diff(P, axis=0), axis=-1).max(1)
-    w = np.concatenate([[0], np.cumsum(np.maximum(turn / a, leng / (hmax / max(Q[0], .1) ** .5)))])
+    dens = np.maximum(turn / a, leng / (hmax / max(Q[0], .1) ** .5))
+    if grade:
+        at = np.cumsum(leng); h = leng / np.maximum(dens, 1e-12); dens = leng / (h[None] + grade * np.abs(at[:, None] - at[None])).min(1); nmax *= 2
+    w = np.concatenate([[0], np.cumsum(dens)])
     n = min(int(math.ceil(w[-1])), max(3, int(nmax * max(Q[0], .1) ** .5)))
     return np.interp(np.linspace(0, w[-1], max(1, n) + 1), w, x)
 
@@ -417,9 +421,10 @@ def dist_loop(p, loop, closed=True):
 
 
 def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05, ds=.03, center=False, rim=True,
-          flange_mat=None, hole_gap=None, crease=False):
+          flange_mat=None, hole_gap=None, crease=False, calm=None, extra=None):
     """Piece of S inside `loop` (parameters), inset by half a gap, with a rolled edge and a flange going in.
-    center: boundary points on x = 0 are a mirror seam, they stay put and get no edge."""
+    center: boundary points on x = 0 are a mirror seam, they stay put and get no edge.
+    calm: the surface without its local swellings, to space the grid; extra: points that describe those swellings."""
     sc = np.array([S.Lu, S.Lv])
     res, edges = [], []
 
@@ -461,7 +466,7 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
     hs = [prep(h, False, gap if hole_gap is None else hole_gap) for h in holes]
     # interior points on lines that crowd where the surface bends
     lo, hi = outer.min(0), outer.max(0)
-    u = lines(S, 0, tol(a), lo[0], hi[0], hmax); v = lines(S, 1, tol(a), lo[1], hi[1], hmax)
+    gr = .5 if crease and LEVEL[0] == 0 else None; u = lines(calm or S, 0, tol(a), lo[0], hi[0], hmax, grade=gr); v = lines(calm or S, 1, tol(a), lo[1], hi[1], hmax, grade=gr)
     L_ = (u, v); tight = [[j for j in range(1, len(w) - 1) if crease and (w[j + 1] - w[j - 1]) * sc[x] < .045] for x, w in enumerate(L_)]
     if tight[0] or tight[1]:                               # pressed lines run right up to the edge: give the outline a point there
         def cross_points(lp, seam):
@@ -476,6 +481,12 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
     ok = inside(G, outer * sc) & (dist_loop(G, outer * sc) > min(.35 * hmax, .008) / max(Q[0], .2) ** .5)
     for h, _ in hs:
         ok &= ~inside(G, h * sc) & (dist_loop(G, h * sc) > .006)
+    if extra is not None:
+        E = np.asarray(extra, float) * sc; E = E[inside(E, outer * sc)]; E = E[dist_loop(E, outer * sc) > .010] if len(E) else E
+        for h, _ in hs:
+            E = E[~inside(E, h * sc) & (dist_loop(E, h * sc) > .012)] if len(E) else E
+        if len(E):
+            ok &= np.linalg.norm(G[:, None] - E[None], axis=2).min(1) > .030
     # neighbours along a crease stay joined, or thin rows get skipped and the sheet looks crumpled
     idx = np.where(ok, np.cumsum(ok) - 1, -1).reshape(len(u), len(v)); rows = []
     if crease:
@@ -490,7 +501,10 @@ def panel(S, loop, mat, holes=(), gap=.0025, r=.0015, depth=.010, a=7, hmax=.05,
                     for h, _ in hs:
                         g &= ~inside(m, h * sc)
                     rows += [(e[i][1], e[i + 1][1]) for i in range(len(m)) if g[i]]
-    X, tri, _, _ = cdt(outer * sc, [h * sc for h, _ in hs], G[ok], rows)
+    if extra is not None and len(E) and rows:              # those lines must not run straight through a swelling
+        B = np.vstack([outer * sc] + [h * sc for h, _ in hs] + [G[ok]]); r_ = np.array(rows); t = np.linspace(0, 1, 7)[None, :, None]; seg = B[r_[:, 0]][:, None] * (1 - t) + B[r_[:, 1]][:, None] * t
+        rows = r_[np.linalg.norm(seg[:, :, None] - E[None, None], axis=3).min((1, 2)) > .028].tolist()
+    X, tri, _, _ = cdt(outer * sc, [h * sc for h, _ in hs], G[ok] if extra is None or not len(E) else np.vstack([G[ok], E]), rows)
     uv = X / sc
     P, N, *_ = S.frame(uv[:, 0], uv[:, 1])
     if center:
@@ -527,7 +541,7 @@ def edge(S, lp, seam, inward, r, depth, mat, sc, steps=None):
         o = -o
     if seam.any():
         o[seam, 0] = 0; o = unit(o)
-    k = steps or (3 if LEVEL[0] == 0 else 1)
+    k = steps or (3 if LEVEL[0] == 0 and r > .0012 else 1)
     rows, nr = [], []
     for i in range(k + 1):
         t = math.pi / 2 * i / k

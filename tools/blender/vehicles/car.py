@@ -41,7 +41,7 @@ class Shell:
     def __init__(self, ys, zf, zr, W, side_z, taper, rf, rr, bf, br, nf, nr):
         st = []
         for y in ys:
-            f, r, w = zf(y), zr(y), W(y); hw = lambda z: w * soft(taper, z)
+            f, r, w = zf(y), zr(y), W(y); hw = lambda z: w * (taper(z, y) if callable(taper) else soft(taper, z))
             s = [(0, y, f), (nf * .55 * w, y, f - bf(y) * .30), (nf * w - (0 if rf(y) else 0), y, f - bf(y), rf(y))]
             a, b = f - bf(y), r + br(y)
             zz = [z for z in side_z if b + rr(y) * 1.3 < z < a - rf(y) * 1.3]
@@ -101,6 +101,24 @@ def light(res, S, loop, lens, depth=.045, bulb=None, bulb_mat="light_head", bowl
         res[group] += both([quads(X, Nx, bowl)] if even else faceted(X, X.mean((0, 1)) + N.mean((0, 1)), bowl))
 
 
+def ribs(S, quad, depth, mat, pitch=.0075):
+    """Tail lamp behind its lens: fine level prisms, two faces each, as every moulded lens has them."""
+    a, b, c, d = map(A, quad); at = lambda s_, t_: (a * (1 - s_) + b * s_) * (1 - t_) + (d * (1 - s_) + c * s_) * t_
+    if LEVEL[0]:
+        q = A([[at(i / 3, t_) for t_ in (0, .5, 1)] for i in range(4)]); P, N, *_ = S.frame(q[..., 0], q[..., 1]); return [quads(P - N * depth, N, mat)]
+    h = np.linalg.norm(S(*at(.5, 0)[:, None]) - S(*at(.5, 1)[:, None])); n = int(max(4, min(44, round(h / pitch)))); m = 6; out = []
+    for j in range(2 * n):
+        q = A([[at(i / (m - 1), min(max((j + k) / (2 * n), .004), .996)) for k in (0, 1)] for i in range(m)]); P, N, *_ = S.frame(q[..., 0], q[..., 1]); X = P - N * (depth + A([0, .0038] if j % 2 else [.0038, 0]))[None, :, None]
+        f = unit(np.cross(X[1:, 0] - X[:-1, 0], X[:-1, 1] - X[:-1, 0])); f = np.vstack([f, f[-1:]]); f = f * np.sign((f * N[:, 0]).sum(1))[:, None]; out.append(quads(X, np.stack([f, f], 1), mat))
+    return [Chunk(np.concatenate([q.P for q in out]), np.concatenate([q.N for q in out]), np.concatenate([q.F + i * 2 * m for i, q in enumerate(out)]), np.concatenate([q.P[:, [0, 1]] + [0, 0] for q in out]), mat)]
+
+
+def dish(c, r, bulb="light_head", ax=(0, 0, 1)):
+    """Round reflector with its chrome ring."""
+    n = 28 if LEVEL[0] == 0 else 12; res = lathe([(r + .007, -.012), (r + .007, .002, .002), (r, .003, .002), (r - .003, -.006)], "chrome", axis=ax, c=c, n=n) + lathe([(r - .003, -.006), (r * .86, -.022), (r * .60, -.038), (r * .3, -.046), (.010, -.049)], "reflector", axis=ax, c=c, n=n)
+    return res + lathe([(.0095, -.050), (.0095, -.026, .005), (0, -.021)], bulb, axis=ax, c=c, n=10)
+
+
 # ------------------------------------------------------------------ wheels
 def steel_wheel(R=.278, W=.145, rim=.168, cap="plastic_grey", x=.68, z=1.0, mat="rim_silver"):
     """Pressed steel disc with round holes and a plain cap."""
@@ -157,7 +175,7 @@ def panda():
     guard = path2([(-.702, .365), (-.722, .470), (-.768, .570), (-.850, .625), (-.945, .6385)], r=0, closed=False)
     bx = B.back(run((lampx, .966), (lampx, .936), 6)); low = B.side([(lampz, .936), (lampz, .672)])
     quarter = chain(fz(run((-.437, .365), (-.437, .966), 30)), run(fz([(-.437, .966)])[0], bx[0], 60), bx, run(bx[-1], low[0], 20), fz(run((lampz, .936), (lampz, .672), 12)), fz(run((lampz, .672), (-1.225, .672), 14)), fz(ra[(ra[:, 0] > -1.232) & (ra[:, 0] < -.945)][::-1]), fz(guard[::-1]), fz(run((-.702, .365), (-.437, .365), 12)))
-    k = dict(gap=.005, r=.0025, depth=.022, a=6, hmax=.16, ds=.06, crease=True)
+    k = dict(gap=.0025, r=.001, depth=.022, a=6, hmax=.16, ds=.045, crease=True, flange_mat="black_hole")
     dcor = [(c, .006) for c in fz([(-.437, .365), (.617, .365)])]
     fuel = fz(ellipse(-.842, .735, .046, n=24))
     if LEVEL[0] < 2:
@@ -175,7 +193,7 @@ def panda():
     def band(y0, y1):                                             # tail lamp slice wrapping the corner
         i, o = B.back([(lampx, y0), (lampx, y1)]), B.side([(lampz, y0), (lampz, y1)]); return chain(run(i[0], o[0], 20), run(o[0], o[1], 6), run(o[1], i[1], 20), run(i[1], i[0], 6))
     for y0, y1, lens, bowl in ((.866, .934, "glass_red", "reflector_red"), (.806, .866, "glass_red", "reflector_red"), (.756, .806, "glass_orange", "reflector_orange"), (.680, .756, "glass_red", "reflector_red")):
-        light(res, S, band(y0, y1), lens, depth=.03, bowl=bowl, gap=.0012, group="lamps")
+        i, o = B.back([(lampx, y0), (lampx, y1)]), B.side([(lampz, y0), (lampz, y1)]); res["lamps"] += both(panel(S, band(y0, y1), lens, gap=.0012, r=.0015, depth=.008, a=9, hmax=.08, ds=.05)) + (both(ribs(S, (i[1], o[1], o[0], i[0]), .013, bowl)) if LEVEL[0] < 2 else [])
     yl, yh = .610, .786
     e0, e1 = B.front([(.607, yl), (.607, yh)]); o0, o1 = B.side([(1.538, yl), (1.538, yh)])
     light(res, S, chain(run(e0, o0, 20), run(o0, o1, 8), run(o1, e1, 20), run(e1, e0, 8)), "glass_orange", depth=.03, bowl="reflector_orange", group="lamps")
@@ -213,7 +231,7 @@ def panda():
     win_r = path2([(-.482, .984), (-1.180, .984)], [(-1.180, .984), (-1.205, 1.03), (-1.178, 1.105)], [(-1.178, 1.105), (-1.130, 1.215), (-1.070, 1.330)], [(-1.070, 1.330), (-1.030, 1.366)], [(-1.030, 1.366), (-.482, 1.366)], [(-.482, 1.366), (-.482, .984)], r=.030)
     ws_x, ws_b, ws_t = lambda y: np.interp(y, [.97, 1.36], [.602, .540]), .972, 1.352
     hx = lambda y: np.interp(y, [.968, 1.388], [.572, .518])
-    kg = dict(gap=.005, r=.0025, depth=.030, a=6, hmax=.16, ds=.05)
+    kg = dict(gap=.0025, r=.001, depth=.030, a=6, hmax=.16, ds=.045, crease=True, flange_mat="black_hole")
     B0 = lambda z: side([(z, .967)])[0]; T0 = lambda z: side([(z, top)])[0]
     # frame of the windscreen: pillar and header in one piece, open at the bottom where the black cowl is
     inner = G.front([(ws_x(y), y) for y in np.linspace(.967, ws_t - .035, 16)]); arc = G.front([(ws_x(ws_t) - .035 + .035 * math.cos(t), ws_t - .035 + .035 * math.sin(t)) for t in np.linspace(.1, math.pi / 2, 7)]); hd = run(arc[-1], (0, G.front([(0, ws_t)])[0][1]), 16)
@@ -317,7 +335,7 @@ def panda():
     # exhaust, tow eye, aerial
     res["black"] += tube([(-.36, .235, -1.20), (-.36, .240, -1.55), (-.36, .238, -1.655)], .019, "metal_heat", n=10)
     res["black"] += tube([(.50, 1.398, .16), (.505, 1.45, .10), (.515, 1.60, -.02), (.523, 1.72, -.115)], lambda t: .0035 - .002 * t, "metal_dark", n=5) + lathe([(.014, 0), (.010, .016, .005), (0, .018)], "plastic_black", axis="y", c=(.50, 1.392, .162), n=10)
-    META["car"] = dict(glass_rear=gin, half=(.45,), wheels={"fl": (.660, .278, 1.075), "fr": (-.660, .278, 1.075), "rl": (.660, .278, -1.10), "rr": (-.660, .278, -1.10)})
+    META["car"] = dict(glass_rear=gin, half=(.45,), wheels={"fl": (.640, .278, 1.075), "fr": (-.640, .278, 1.075), "rl": (.640, .278, -1.10), "rr": (-.640, .278, -1.10)})
     return res
 
 
@@ -339,50 +357,81 @@ def build_car(c):
     from collections import defaultdict
     res = defaultdict(list); top, yB, ys, y0, R = c["top"], c["belt"], c["sill"], c["low"], c["R"]; L = LEVEL[0]; con = lambda v: (v if callable(v) else (lambda y: v)); tab = lambda t: (lambda y: soft(t, y))
     zf, zr, gf, gr = map(tab, (c["nose"], c["back"], c["screen"], c["hatch"])); WB, WG = tab(c["wide"]), tab(c["cabin"]); sz = list(np.linspace(1.4, -1.4, 9))
-    B = Shell(c["ys"], zf, zr, WB, sz, c["taper"], con(c.get("rf", .16)), con(c.get("rr", .12)), con(c.get("bf", .10)), con(c.get("br", .05)), c.get("nf", .86), c.get("nr", .92)); lines_ = c.get("lines", ())
+    nr = c.get("nr", .92); (zF, zR), Ra = c["axles"], c["arch"]; low_, high = c["taper"], c["taper_g"]; mixy = lambda y: (lambda t: t * t * (3 - 2 * t))(float(np.clip((y - yB + .14) / .40, 0, 1))); blend = lambda p_, q_: (lambda y: p_ + (q_ - p_) * mixy(y))
+    # one side from the sill to the roof: doors carry their window frames and the rear quarter has no joint at the belt.
+    # above the belt the nose just goes on, nobody uses that part; the windscreen has its own shell
+    W1, Z1 = tab(c["wide"] + c["cabin"][1:]), tab(c["back"] + c["hatch"][1:])
+    B = Shell(list(c["ys"]) + list(np.linspace(yB, top, 7)[1:]), lambda y: zf(min(y, yB)) - max(0, y - yB) * .5, Z1, W1, sz, lambda z, y: soft(low_, z) * (1 - mixy(y)) + soft(high, z) * mixy(y), con(c.get("rf", .16)), blend(c.get("rr", .12), c.get("grr", .06)), con(c.get("bf", .10)), blend(c.get("br", .05), c.get("gbr", .05)), c.get("nf", .86), nr); lines_ = c.get("lines", ())
 
     def press(P, u, v):
-        y, z = P[..., 1], P[..., 2]; on = np.clip((z - c["press"][0]) / .25, 0, 1) * np.clip((c["press"][1] - z) / .25, 0, 1); h = 0
+        y, z = P[..., 1], P[..., 2]; on = np.clip((z - c["press"][0]) / .25, 0, 1) * np.clip((c["press"][1] - z) / .25, 0, 1) * np.clip((yB - y) / .10, 0, 1); h = 0
         for y_, slope, amp, w in lines_:
             h = h + amp * np.tanh((y - y_ - slope * z) / w)
         return on * h
-    B = B.displaced(press) if L == 0 and lines_ else B; S = B.S; fz = B.side; one = lambda p: B.side([p])[0]; F1 = lambda p: B.front([p])[0]; R1 = lambda p: B.back([p])[0]
-    k = dict(gap=.005, r=.0025, depth=.020, a=7, hmax=.18, ds=.07, crease=True); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
-    (zF, zR), Ra = c["axles"], c["arch"]
+
+    def flare(P, u, v):                                           # the lip round the wheels, or tyres look stuck on
+        h = 0
+        for zc in (zF, zR):
+            r = np.hypot(P[..., 2] - zc, P[..., 1] - R) - Ra; h = h + c.get("flare", .014) * np.exp(-(np.maximum(r, 0) / .055) ** 2)
+        return h * np.clip((P[..., 1] - y0 - .04) / .10, 0, 1) * np.clip(np.abs(P[..., 0]) / .25 - 1.2, 0, 1)
+    plain = B; calm = (B.displaced(press) if L == 0 and lines_ else B).S; B = B.displaced(lambda P, u, v: (press(P, u, v) if L == 0 and lines_ else 0) + flare(P, u, v)); S = B.S; fz = B.side; one = lambda p: B.side([p])[0]; F1 = lambda p: B.front([p])[0]; R1 = lambda p: B.back([p])[0]
+    flared = plain.displaced(flare).S; swell = np.vstack([plain.side([(zc + r * math.cos(t), R + r * math.sin(t)) for t in np.linspace(.12, math.pi - .12, 15 if L == 0 else 8)]) for zc in (zF, zR) for r in ((Ra + .022, Ra + .050, Ra + .085, Ra + .13) if L == 0 else (Ra + .05, Ra + .12))]) if L < 2 else None
+    k = dict(gap=.002, r=.001, depth=.022, a=7, hmax=.18, ds=.045, crease=True, flange_mat="black_hole", calm=calm, extra=swell); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
     def arc(zc, r, a0, a1, n=30): t = np.linspace(a0, a1, n); return np.stack([zc + r * np.cos(t), R + r * np.sin(t)], 1)
     foot = lambda y, r=Ra: math.asin((y - R) / r); HL, (zd1, zb), (Af, Bf, Cf, Df), (Ar, Br, Cr, Dr), yef, yrb, xt = c["hood"], c["doors"], c["lamp"], c["tail"], c["bumper_f"], c["bumper_r"], c["gate"]
     zq = c.get("rear_door"); hood = lambda z: float(lerp(HL, z)); zh = HL[0][0]
-    a_, b_, c_, d_ = F1(Af), one(Bf), one(Cf), F1(Df); hl = A([(z, hood(z)) for z in np.linspace(zh, Bf[0], 16)])
+    a_, b_, c_, d_ = F1(Af), one(Bf), one(Cf), F1(Df); sc_ = A([S.Lu, S.Lv]); mid_ = (a_ + b_ + c_ + d_) / 4
+
+    def bow(p_, q_, h, n=16, centre=mid_):                        # an edge of a lamp, swelling outwards by h metres in the middle
+        t = np.linspace(0, 1, n)[:, None]; e = (q_ - p_) * sc_; o = A([e[1], -e[0]]); o = o / np.linalg.norm(o); o = o * np.sign(o @ (((p_ + q_) / 2 - centre) * sc_)); return p_ + (q_ - p_) * t + o * h * 4 * t * (1 - t) / sc_
+    hb = c.get("lamp_bow", (.010, .016, .022, .008)); top_, out_, bot_, in_ = bow(a_, b_, hb[0]), bow(b_, c_, hb[1]), bow(c_, d_, hb[2]), bow(d_, a_, hb[3])
+    hl = A([(z, hood(z)) for z in np.linspace(zh, Bf[0], 16)])
     ef, er = foot(yef), math.pi - foot(yrb)
-    paint(chain(fz(run((zd1, ys), (zd1, yB - .004), 12)), run(one((zd1, yB - .004)), one(hl[0]), 6), fz(hl), run(b_, c_, 10), run(c_, one(arc(zF, Ra, ef, ef, 1)[0]), 8), fz(arc(zF, Ra, ef, math.pi - foot(ys))), fz(run(arc(zF, Ra, math.pi - foot(ys), 0, 1)[0], (zd1, ys), 5))))
+    paint(chain(fz(run((zd1, ys), (zd1, yB - .004), 12)), run(one((zd1, yB - .004)), one(hl[0]), 6), fz(hl), out_, run(c_, one(arc(zF, Ra, ef, ef, 1)[0]), 8), fz(arc(zF, Ra, ef, math.pi - foot(ys))), fz(run(arc(zF, Ra, math.pi - foot(ys), 0, 1)[0], (zd1, ys), 5))))
     col = c.get("bumper_mat", "paint")
-    paint(chain(run((0, F1((0, y0 + .02))[1]), one((zF + .60, y0)), 20), run(one((zF + .60, y0)), one(arc(zF, Ra, foot(y0), 0, 1)[0]), 8), fz(arc(zF, Ra, foot(y0), ef, 10)), run(one(arc(zF, Ra, ef, 0, 1)[0]), c_, 8), run(c_, d_, 16), run(d_, a_, 8), run(a_, (0, F1((0, c["lip"]))[1]), 14), run((0, F1((0, c["lip"]))[1]), (0, F1((0, y0 + .02))[1]), 10)), center=True, mat=col)
-    door = lambda z0, z1: chain(fz(run((z0, ys), (z1, ys), 20)), fz(run((z1, ys), (z1, yB - .002), 12)), fz(run((z1, yB - .002), (z0, yB - .002), 20)), fz(run((z0, yB - .002), (z0, ys), 12)))
-    paint(door(zb, zd1)); back_edge = A(run((zb, yB - .002), (zb, ys), 12))
-    if zq:                                                        # rear door: straight at the top, round the arch below
-        w = arc(zR, Ra + .055, math.pi * .30, foot(ys, Ra + .055), 14); w = w[w[:, 0] >= zq]; back_edge = np.vstack([run((zq, yB - .002), (zq, w[0, 1] + .02), 8), w]); paint(chain(fz(run((zb, ys), (zb, yB - .002), 12)), fz(run((zb, yB - .002), (zq, yB - .002), 12)), fz(back_edge), fz(run(back_edge[-1], (zb, ys), 10))))
-    xT = lambda y: float(lerp(xt, y)); ta, tb, tc, td = R1(Ar), one(Br), one(Cr), R1(Dr); low = R1((xT(yrb), yrb)); eR = one(arc(zR, Ra, er, 0, 1)[0])
+    paint(chain(run((0, F1((0, y0 + .02))[1]), one((zF + .60, y0)), 20), run(one((zF + .60, y0)), one(arc(zF, Ra, foot(y0), 0, 1)[0]), 8), fz(arc(zF, Ra, foot(y0), ef, 10)), run(one(arc(zF, Ra, ef, 0, 1)[0]), c_, 8), bot_, in_, run(a_, (0, F1((0, c["lip"]))[1]), 14), run((0, F1((0, c["lip"]))[1]), (0, F1((0, y0 + .02))[1]), 10)), center=True, mat=col)
+    yt = top - .001; T1 = lambda z: one((z, yt)); pil = curve(c["pillar"], 30); zt = c["pillar"][-1][0]; wins = [path2(*w, r=c.get("win_r", .030)) for w in c["windows"]]; hole = lambda w: fz(offset(w, .009)); glazed = dict(hole_gap=0)
+    paint(chain(fz(run((zb, ys), (zd1, ys), 20)), fz(run((zd1, ys), (zd1, yB - .004), 12)), fz(pil), run(one(pil[-1]), T1(zt), 3), run(T1(zt), T1(zb), 16), fz(run((zb, yt), (zb, ys), 30))), holes=[hole(wins[0])], **glazed); back_edge = A(run((zb, yt), (zb, ys), 30)); rest_w = wins[1:]
+    if zq:                                                        # rear door: down behind its window, then round the arch
+        w = arc(zR, Ra + .055, math.pi * .30, foot(ys, Ra + .055), 14); w = w[w[:, 0] >= zq]; back_edge = np.vstack([curve(list(c["rear_edge"]) + [(zq, w[0, 1] + .16), (zq, w[0, 1] + .02)], 26), w])
+        paint(chain(fz(run((zb, ys), (zb, yt), 30)), run(T1(zb), one(back_edge[0]), 16), fz(back_edge), fz(run(back_edge[-1], (zb, ys), 10))), holes=[hole(wins[1])], **glazed); rest_w = wins[2:]
+    cx = lambda y: float(lerp(list(xt) + list(c["gate_g"])[1:], y)); Ar, Dr = (cx(Ar[1]), Ar[1]), (cx(Dr[1]), Dr[1]); ta, tb, tc, td = R1(Ar), one(Br), one(Cr), R1(Dr); low = R1((cx(yrb), yrb)); eR = one(arc(zR, Ra, er, 0, 1)[0]); ht = R1((cx(yt), yt))
+    cut = lambda y_0, y_1, n=24: B.back([(cx(y), y) for y in np.linspace(y_0, y_1, n)]); mt_ = (ta + tb + tc + td) / 4; tbow = c.get("tail_bow", (0, .010, 0)); t_top, t_out, t_bot = bow(ta, tb, tbow[0], 16, mt_), bow(tb, tc, tbow[1], 16, mt_), bow(tc, td, tbow[2], 16, mt_)
     lampin = td[1] > low[1] + .004
-    paint(chain(fz(back_edge[::-1]), run(one((back_edge[0, 0], yB - .002)), R1((xT(yB), yB - .002)), 30), run(R1((xT(yB), yB - .002)), ta, 6), run(ta, tb, 14), run(tb, tc, 8), run(tc, td, 14), run(td, low, 5) if lampin else low[None], run(low, eR, 18), fz(arc(zR, Ra, er, foot(ys))), fz(run(arc(zR, Ra, foot(ys), 0, 1)[0], back_edge[-1], 4))))
-    paint(chain(run((1, R1((0, y0 + .04))[1]), one((zR - .52, y0 + .02)), 20), run(one((zR - .52, y0 + .02)), one(arc(zR, Ra, math.pi - foot(y0 + .02), 0, 1)[0]), 6), fz(arc(zR, Ra, math.pi - foot(y0 + .02), er, 10)), run(eR, low, 18), run(low, (1, R1((0, yrb))[1]), 20), run((1, R1((0, yrb))[1]), (1, R1((0, y0 + .04))[1]), 8)), center=True, mat=col)
-    gate = B.back([(xT(y), y) for y in np.linspace(yrb, yB - .002, 16)]); paint(chain(run((1, R1((0, yrb))[1]), gate[0], 20), gate, run(gate[-1], (1, R1((0, yB - .002))[1]), 20), run((1, R1((0, yB - .002))[1]), (1, R1((0, yrb))[1]), 8)), center=True)
+    paint(chain(fz(back_edge[::-1]), run(one(back_edge[0]), ht, 40), cut(yt, Ar[1]), t_top, t_out, t_bot, run(td, low, 5) if lampin else low[None], run(low, eR, 18), fz(arc(zR, Ra, er, foot(ys))), fz(run(arc(zR, Ra, foot(ys), 0, 1)[0], back_edge[-1], 4))), holes=[hole(w) for w in rest_w], **glazed)
+    paint(chain(run((1, R1((0, y0 + .04))[1]), one((zR - .52, y0 + .02)), 20), run(one((zR - .52, y0 + .02)), one(arc(zR, Ra, math.pi - foot(y0 + .02), 0, 1)[0]), 6), fz(arc(zR, Ra, math.pi - foot(y0 + .02), er, 10)), run(eR, low, 18), run(low, (1, R1((0, yrb))[1]), 20), run((1, R1((0, yrb))[1]), (1, R1((0, y0 + .04))[1]), 8)), center=True, mat=c.get("bumper_mat_r", col))
+    rb, rt, xrb, xrt = c["rw"]
+
+    def pane(fn, y_0, y_1, x_0, x_1, d, end, r=c.get("rw_r", .045)):
+        o = poly_r([(-x_0 - d, y_0 - d, r), (x_0 + d, y_0 - d, r), (x_1 + d, y_1 + d, r), (-x_1 - d, y_1 + d, r)]); h = half(o); h = h if h[0, 1] < h[-1, 1] else h[::-1]; q = fn(h); q[0, 0] = q[-1, 0] = end; return q
+    b0, t0_ = (1, R1((0, yrb))[1]), (1, R1((0, yt))[1]); gate = chain(run(b0, low, 20), cut(yrb, yt, 40), run(ht, t0_, 24)); q = pane(B.back, rb, rt, xrb, xrt, .009, 1) if rb else None
+    paint(chain(gate, run(t0_, q[-1], 4), q[::-1], run(q[0], b0, 8)) if rb else chain(gate, run(t0_, b0, 14)), center=True)
     paint(chain(fz(run(arc(zR, Ra, foot(y0), 0, 1)[0], arc(zF, Ra, math.pi - foot(y0), 0, 1)[0], 24)), fz(arc(zF, Ra, math.pi - foot(y0), math.pi - foot(ys), 5)), fz(run(arc(zF, Ra, math.pi - foot(ys), 0, 1)[0], arc(zR, Ra, foot(ys), 0, 1)[0], 24)), fz(arc(zR, Ra, foot(ys), foot(y0), 5))), mat=c.get("sill_mat", "paint"))
     # lamps
-    light(res, S, chain(run(a_, b_, 18), run(b_, c_, 8), run(c_, d_, 18), run(d_, a_, 8)), "glass_clear", depth=.07, group="lamps", quad=(a_, b_, c_, d_), even=True)
-    if L == 0:
-        m = (a_ + d_) / 2 * .62 + (b_ + c_) / 2 * .38; p, n, *_ = S.frame(m[:1], m[1:]); res["lamps"] += both(lathe([(.050, 0), (.050, .010, .003), (.044, .010), (.030, -.02), (0, -.028)], "reflector", axis=(0, 0, 1), c=p[0] - [0, 0, .060], n=20) + lathe([(.012, -.02), (.012, 0, .004), (0, .004)], "light_head", axis="z", c=p[0] - [0, 0, .062], n=10))
-    mix = lambda q0, q1, t: q0 + (q1 - q0) * t
+    res["lamps"] += both(panel(S, chain(top_, out_, bot_, in_), "glass_clear", gap=.002, r=.002, depth=.008, a=9, hmax=.08, ds=.05))
+    if L < 2:
+        n = 9 if L == 0 else 4; s_, t_ = np.meshgrid(np.linspace(.01, .99, n), np.linspace(.01, .99, n), indexing="ij"); q = ((a_ * (1 - s_[..., None]) + b_ * s_[..., None]) * (1 - t_[..., None]) + (d_ * (1 - s_[..., None]) + c_ * s_[..., None]) * t_[..., None]); mm = 4 * A([hb[0], hb[2]])
+        o_ = ((d_ - a_ + c_ - b_) / 2 * sc_); o_ = o_ / np.linalg.norm(o_) / sc_; q = q + o_ * ((s_ * (1 - s_)) * (t_ * mm[1] - (1 - t_) * mm[0]))[..., None]; e = np.maximum(np.abs(2 * s_ - 1), np.abs(2 * t_ - 1)); P, N, *_ = S.frame(q[..., 0], q[..., 1]); X = P - N * (.008 + .110 * (1 - e ** 6))[..., None]
+        Nx = unit(np.cross(np.gradient(X, axis=0), np.gradient(X, axis=1))); res["lamps"] += both([quads(X, Nx * np.sign((Nx * N).sum(-1, keepdims=True) + 1e-9), "lamp_shell")])
+        for f, r_, bulb in c.get("dishes", ((.33, .056, "light_head"), (.66, .036, "lens_orange"))):
+            m = (a_ + d_) / 2 * (1 - f) + (out_[8] + (b_ + c_) / 2) / 2 * f + ((bot_[8] - d_ / 2 - c_ / 2) + (top_[8] - a_ / 2 - b_ / 2)) / 2; P_, N_, *_ = S.frame(m[:1], m[1:]); ax = unit(N_[0] * .5 + A([0, 0, .5])); M_ = aim(ax); t = np.linspace(0, 2 * math.pi, 13)[:-1]; X_ = P_[0] + (r_ + .008) * (np.cos(t)[:, None] * M_[:, 0] + np.sin(t)[:, None] * M_[:, 1]); near = B.front(X_[:, :2]); back = max(0, (X_[:, 2] - S(near[:, 0], near[:, 1])[:, 2]).max()) + .007
+            res["lamps"] += both(dish(P_[0] - ax * back, r_, bulb, ax))
+    mix = lambda q0, q1, t: q0 + (q1 - q0) * t; at_ = lambda e_, t: A([np.interp(t, np.linspace(0, 1, len(e_)), e_[:, i]) for i in (0, 1)])
     for t0, t1, lens, bowl in c.get("tail_cut", ((0, .45, "glass_red", "reflector_red"), (.45, .72, "glass_orange", "reflector_orange"), (.72, 1, "glass_red", "reflector_red"))):
-        i0, i1, o0, o1 = mix(ta, td, t0), mix(ta, td, t1), mix(tb, tc, t0), mix(tb, tc, t1); light(res, S, chain(run(i0, o0, 14), run(o0, o1, 6), run(o1, i1, 14), run(i1, i0, 6)), lens, depth=.03, bowl=bowl, gap=.0015, group="lamps", quad=(i0, o0, o1, i1))
+        if c.get("tail_flat"):                                    # low wide lamps are divided along their length
+            seg = lambda e_: A([at_(e_, x) for x in np.linspace(t0, t1, 8)]); tp, bt = seg(t_top), seg(t_bot[::-1]); lp = chain(tp, seg(t_out)[:0] if t1 < 1 else t_out, bt[::-1]); qd = (tp[0], tp[-1], bt[-1], bt[0])
+        else:
+            i0, i1 = mix(ta, td, t0), mix(ta, td, t1); oo = A([at_(t_out, x) for x in np.linspace(t0, t1, 8)]); lp = chain(t_top if t0 == 0 else run(i0, oo[0], 14), oo, t_bot if t1 == 1 else run(oo[-1], i1, 14), run(i1, i0, 6)); qd = (i0, oo[0], oo[-1], i1)
+        res["lamps"] += both(panel(S, lp, lens, gap=.0012, r=.0015, depth=.008, a=9, hmax=.08, ds=.05)); res["lamps"] += both(ribs(S, qd, .013, bowl)) if L < 2 else []
     # black openings in the nose
-    T = S.displaced(lambda P, u, v: np.full(P.shape[:-1], .006))
+    T = S.displaced(lambda P, u, v: np.full(P.shape[:-1], .006 if not c.get("bands") else (.0105, .021, .028)[L]))
     for x1, yl, yh, taper_, slats in c["mouths"]:
         q = B.front(half(poly_r([(-x1 + taper_, yl, .02), (x1 - taper_, yl, .02), (x1, yh, .02), (-x1, yh, .02)]))); q = q if q[0, 1] < q[-1, 1] else q[::-1]; q[0, 0] = q[-1, 0] = 0
         res["black"] += both(panel(T, q, "black_hole", center=True, gap=0, r=.002, depth=.010, a=8, hmax=.10))
         for y in np.linspace(yl, yh, slats + 2)[1:-1] if L < 2 else ():
             w = B.front(run((0, y), (x1 - taper_ * (yh - y) / (yh - yl) - .012, y), 8)); P, N, *_ = S.frame(w[:, 0], w[:, 1]); res["black"] += both(tube(P + N * .003, .0065, "plastic_black", n=5, a=20))
     # bonnet: from the foot of the windscreen to its lip, crown over soft shoulders
-    lipc = np.vstack([run((0, F1((0, c["lip"]))[1]), a_, 12), run(a_, b_, 14)[1:]]); X = S(lipc[:, 0], lipc[:, 1]); st = []; fr = 1 - (1 - np.linspace(0, 1, 17)) ** 1.35; Xr = lambda q: A([np.interp(q * X[-1, 0], X[:, 0], X[:, i]) for i in range(3)]); fall = c.get("fall", 3.0)
+    lipc = np.vstack([run((0, F1((0, c["lip"]))[1]), a_, 12), top_[1:]]); X = S(lipc[:, 0], lipc[:, 1]); st = []; fr = 1 - (1 - np.linspace(0, 1, 17)) ** 1.35; Xr = lambda q: A([np.interp(q * X[-1, 0], X[:, 0], X[:, i]) for i in range(3)]); fall = c.get("fall", 3.0)
     for t in (0, .22, .45, .68, .86, .955, 1.0):
         zs = zh + (Bf[0] - zh) * t; e = S(*one((zs, hood(zs)))); zc = c["hood_z"] + (X[0, 2] - c["hood_z"]) * t; yc = float(soft(c["crown"], t)); s_ = []
         for q in fr:
@@ -394,31 +443,28 @@ def build_car(c):
     H = loft(st, out=(0, 1, 0), sym=(True, False)); g_ = np.linspace(0, 1, 30); res["paint"] += both(panel(H, A([(0, v) for v in g_] + [(u, 1) for u in g_[1:]] + [(1, v) for v in g_[::-1][1:]] + [(u, 0) for u in g_[::-1][1:-1]]), "paint", center=True, gap=.004, r=.0025, depth=.014, a=6, hmax=.18, ds=.07))
 
     # glasshouse
-    G = Shell(np.linspace(yB - .002, top, 6), gf, gr, WG, sz, c["taper_g"], con(c.get("grf", .06)), con(c.get("grr", .06)), con(c.get("gbf", .11)), con(c.get("gbr", .05)), .945, .93); g = G.S; side = G.side; yt = top - .001; kg = dict(gap=.005, r=.0025, depth=.028, a=7, hmax=.18, ds=.06)
+    G = Shell(np.linspace(yB - .002, top, 6), gf, gr, WG, sz, c["taper_g"], con(c.get("grf", .06)), con(c.get("grr", .06)), con(c.get("gbf", .11)), con(c.get("gbr", .05)), .945, nr); g = G.S; side = G.side; kg = dict(gap=.002, r=.001, depth=.028, a=7, hmax=.18, ds=.045, crease=True, flange_mat="black_hole")
     B0 = lambda z: side([(z, yB - .001)])[0]; T0 = lambda z: side([(z, yt)])[0]; pil = side(curve(c["pillar"], 30)); wb, wt, xb, xtp = c["ws"]; wx = lambda y, d=0: float(np.interp(y, [wb, wt], [xb, xtp])) + d
     inner = G.front([(wx(y), y) for y in np.linspace(yB - .001, wt, 18)]); paint_g = lambda lp, **q: res["paint"].extend(both(panel(g, lp, "paint", **dict(kg, **q)))); zt = c["pillar"][-1][0]
     paint_g(chain(inner, run(inner[-1], (0, G.front([(0, wt)])[0][1]), 16), run((0, G.front([(0, wt)])[0][1]), (0, 1), 3), run((0, 1), T0(zt), 30), run(T0(zt), pil[-1], 3), pil[::-1], run(pil[0], inner[0], 6)), center=True)
-    wins = [path2(*w, r=c.get("win_r", .035)) for w in c["windows"]]; hx = lambda y: float(lerp(c["gate_g"], y)); hb, ht = G.back([(hx(yB), yB - .001)])[0], G.back([(hx(yt), yt)])[0]; hy = np.linspace(yB - .001, yt, 18)
-    paint_g(chain(run(B0(zb), pil[0], 24), pil, run(pil[-1], T0(zt), 3), run(T0(zt), T0(zb), 16), run(T0(zb), B0(zb), 10)), holes=[side(offset(wins[0], .009))], hole_gap=0)
-    rest = chain(run(B0(zb), T0(zb), 10), run(T0(zb), ht, 40), G.back([(hx(y), y) for y in hy[::-1]]), run(hb, B0(zb), 40)); paint_g(rest, holes=[side(offset(w, .009)) for w in wins[1:]], hole_gap=0)
-    rb, rt, xrb, xrt = c["rw"]
-    def pane(fn, y_0, y_1, x_0, x_1, d, end, r=.045):
-        o = poly_r([(-x_0 - d, y_0 - d, r), (x_0 + d, y_0 - d, r), (x_1 + d, y_1 + d, r), (-x_1 - d, y_1 + d, r)]); h = half(o); h = h if h[0, 1] < h[-1, 1] else h[::-1]; q = fn(h); q[0, 0] = q[-1, 0] = end; return q
-    v1 = lambda y: (1, G.back([(0, y)])[0][1]); hatch_ = chain(run(v1(yB - .001), hb, 24), G.back([(hx(y), y) for y in hy]), run(ht, (1, 1), 24))
+    hx = cx; hb_, htg = G.back([(hx(yB), yB - .001)])[0], G.back([(hx(yt), yt)])[0]; hy = np.linspace(yB - .001, yt, 18); he = G.back([(hx(y), y) for y in hy])
+    rest = chain(run(B0(zb), T0(zb), 10), run(T0(zb), htg, 40), he[::-1], run(hb_, B0(zb), 40)); v1 = lambda y: (1, G.back([(0, y)])[0][1]); hatch_ = chain(run(v1(yB - .001), hb_, 24), he, run(htg, (1, 1), 24))
     if rb:
         q = pane(G.back, rb, rt, xrb, xrt, .009, 1); hatch_ = chain(hatch_, run((1, 1), q[-1], 4), q[::-1], run(q[0], v1(yB - .001), 4))
     else:
         hatch_ = chain(hatch_, run((1, 1), v1(yB - .001), 10))
-    paint_g(hatch_, center=True)
-    gin = g.displaced(lambda P, u, v: np.full(P.shape[:-1], -.006)); ring = g.displaced(lambda P, u, v: np.full(P.shape[:-1], .0012)); gl_ = dict(gap=0, r=.001, depth=.004, a=10, hmax=.3, ds=.07); rg = dict(gap=0, r=.002, depth=.010, a=12, hmax=.4, ds=.07)
+    gin = g.displaced(lambda P, u, v: np.full(P.shape[:-1], -.006)); ring = g.displaced(lambda P, u, v: np.full(P.shape[:-1], .0012)); gl_ = dict(gap=0, r=.001, depth=.004, a=10, hmax=.3, ds=.07); rg = dict(gap=0, r=.002, depth=.010, a=12, hmax=.4, ds=.07); sin_, sring = S.displaced(lambda P, u, v: np.full(P.shape[:-1], -.006)), S.displaced(lambda P, u, v: np.full(P.shape[:-1], .0012))
     for w in wins:
-        res["black"] += both(panel(ring, side(offset(w, .010)), "rubber", holes=[side(offset(w, -.006))], **rg)); res["glass"] += both(panel(gin, side(w), "glass_side", **gl_))
+        res["black"] += both(panel(sring, fz(offset(w, .010)), "rubber", holes=[fz(offset(w, -.006))], **rg)); res["glass"] += both(panel(sin_, fz(w), "glass_side", **gl_))
     if rb:
-        res["black"] += both(panel(ring, chain(pane(G.back, rb, rt, xrb, xrt, .010, 1), pane(G.back, rb, rt, xrb, xrt, -.010, 1)[::-1]), "rubber", center=True, **rg)); res["glass_rear"] += both(panel(gin, pane(G.back, rb, rt, xrb, xrt, 0, 1), "glass_side", center=True, **gl_))
+        res["black"] += both(panel(sring, chain(pane(B.back, rb, rt, xrb, xrt, .010, 1), pane(B.back, rb, rt, xrb, xrt, -.010, 1)[::-1]), "rubber", center=True, **rg)); res["glass_rear"] += both(panel(sin_, pane(B.back, rb, rt, xrb, xrt, 0, 1), "glass_side", center=True, **gl_))
+        if L < 2:                                                 # rear wiper, parked to one side
+            rp = lambda x, y, d: (lambda q_: S(*q_)[0] + S.frame(*q_)[1][0] * d)(B.back([(abs(x) + 1e-6, y)]).T) * [1 if x >= 0 else -1, 1, 1]
+            res["black"] += tube([rp(.0, rb - .030, .012), rp(.02, rb - .005, .020), rp(.16, rb + .035, .016)], .006, "plastic_black", n=5) + tube([rp(x, rb + .012 + .16 * x, .008) for x in np.linspace(.03, .34, 6)], .0045, "rubber", n=4)
     res["black"] += both(panel(ring, chain(pane(G.front, wb, wt, xb, xtp, .006, 0), pane(G.front, wb, wt, xb, xtp, -.022, 0)[::-1]), "rubber", center=True, **rg)); res["glass"] += both(panel(gin, pane(G.front, wb, wt, xb, xtp, -.002, 0), "glass_clear", center=True, **gl_))
     # black covers between the side windows
     for lp in c.get("pillars", ()):
-        res["black"] += both(panel(g.displaced(lambda P, u, v: np.full(P.shape[:-1], .004)), side(poly_r(lp)), "plastic_gloss", **rg))
+        res["black"] += both(panel(S.displaced(lambda P, u, v: np.full(P.shape[:-1], .0025)), fz(poly_r(lp)), "plastic_gloss", **rg))
     u = np.linspace(0, 1, 61); rim_ = g(u, np.ones(61)); mid = c["mid"] + (rim_[:, 2] - c["mid"]) * .55; h_ = c.get("dome", .055); st = []
     for k_, dy in ((0, 0), (.03, .24), (.07, .42), (.14, .60), (.28, .80), (.50, .93), (.78, .99), (1.0, 1.0)):
         st.append([(p[0] * (1 - k_), p[1] + dy * h_, p[2] + (m - p[2]) * k_) for p, m in zip(rim_, mid)])
@@ -435,52 +481,59 @@ def build_car(c):
     for z, y in c["handles"]:
         p, n, *_ = S.frame(*fz([(z, y)]).T); Rh = aim(n[0], up=(0, 1, 0)); res["black"] += both(xf(extrude(poly_r([(-.085, -.013, .012), (.085, -.013, .012), (.085, .013, .012), (-.085, .013, .012)]), .010, .026, c.get("handle_mat", "plastic_black"), r=.006, axis="z"), Rh, p[0]) + xf(extrude(ellipse(0, 0, .055, .022, n=16), -.003, .001, "black_hole", r=0, axis="z"), Rh, p[0]))
     for fn, y, w, h, end in ((B.front, c["plate_f"], .26, .056, 1), (B.back, c["plate_r"], .26, .056, -1)):
-        p = S(*fn([(1e-6, y)])[0]); n = A([0, .03, end]); Rn = aim(unit(n)); o = p * [0, 1, 1] + A([0, 0, end * .012])
+        p = S(*fn([(1e-6, y)])[0]); n = A([0, .03, end]); Rn = aim(unit(n)); o = p * [0, 1, 1] + A([0, 0, end * (.012 if not c.get("bands") or end < 0 else (.012, .025, .031)[L])])
         res["black"] += xf(extrude(poly_r([(-w - .008, -h - .008, .008), (w + .008, -h - .008, .008), (w + .008, h + .008, .008), (-w - .008, h + .008, .008)]), -.05, .001, "plastic_black", r=.002, axis="z"), Rn, o); res["plate"] += xf(extrude(poly_r([(-w, -h, .006), (w, -h, .006), (w, h, .006), (-w, h, .006)]), .001, .003, "plate", r=.0006, axis="z"), Rn, o)
         for s_ in (-1, 1):
             res["plate"] += xf(extrude(poly_r([(s_ * (w - .002), -h + .002, .004), (s_ * (w - .002), h - .002, .004), (s_ * (w - .036), h - .002), (s_ * (w - .036), -h + .002)]), .003, .0032, "plate_blue", r=0, axis="z", caps=(False, True)), Rn, o)
     x, y = c.get("reflector", (.50, .40)); q = B.back(poly_r([(x - .06, y - .014, .006), (x + .06, y - .014, .006), (x + .06, y + .014, .006), (x - .06, y + .014, .006)])); res["lamps"] += both(panel(T, q, "reflector_red", gap=0, r=.001, depth=.004, a=20))
     for lp, mt in c.get("trim", ()):                              # rubbing strips and the like, seen from the side
-        res["black"] += both(panel(S.displaced(lambda P, u, v: np.full(P.shape[:-1], .009)), fz(poly_r(lp)), mt, gap=0, r=.004, depth=.012, a=10, hmax=.25, ds=.07))
+        res["black"] += both(panel(plain.S.displaced(lambda P, u, v: np.full(P.shape[:-1], .014)), plain.side(poly_r(lp)), mt, gap=0, r=.004, depth=.020, a=8, hmax=.12, ds=.07))
+    for end, y1_, y2_, mt in c.get("bands", ()):                  # black strips that run round a bumper
+        zc, fn, u0, sg = (zF, B.front, 0, 1) if end == "front" else (zR, B.back, 1, -1); pf = plain.front if end == "front" else plain.back; e_ = lambda y: plain.side([(zc + sg * (math.sqrt(max(Ra ** 2 - (y - R) ** 2, 0)) + .036), y)])[0]; c0_ = lambda y: A([u0, pf([(1e-6, y)])[0][1]])
+        res["black"] += both(panel(flared.displaced(lambda P, u, v: np.full(P.shape[:-1], (.008, .018, .024)[L])), chain(run(c0_(y1_), e_(y1_), 30), run(e_(y1_), e_(y2_), 3), run(e_(y2_), c0_(y2_), 30), run(c0_(y2_), c0_(y1_), 3)), mt, center=True, gap=0, r=.004, depth=.016, a=8, hmax=.14, ds=.06))
     if c.get("split"):                                            # vans open at the back like a wardrobe
-        ys_ = np.linspace(yrb + .01, yB - .004, 8); res["black"] += tube(S(*B.back([(1e-6, y) for y in ys_]).T) * [0, 1, 1], .004, "black_hole", n=4) + tube(g(*G.back([(1e-6, y) for y in np.linspace(yB, yt, 8)]).T) * [0, 1, 1], .004, "black_hole", n=4)
+        ys_ = np.linspace(yrb + .01, yB - .004, 8); res["black"] += tube(S(*B.back([(1e-6, y) for y in ys_]).T) * [0, 1, 1], .003, "black_hole", n=4) + tube(S(*B.back([(1e-6, y) for y in np.linspace(yB - .004, yt, 10)]).T) * [0, 1, 1], .003, "black_hole", n=4)
 
     # inside
-    inn = dict(gap=0, rim=False, a=26, hmax=.45, ds=.14); inv_ = lambda ch, mat: [Chunk(q.P, -q.N, q.F, q.UV, mat) for q in ch]; gi = g.displaced(lambda P, u, v: np.full(P.shape[:-1], -.028)); bi = S.displaced(lambda P, u, v: np.full(P.shape[:-1], -.045))
+    inn = dict(gap=0, rim=False, a=26, hmax=.45, ds=.14); inv_ = lambda ch, mat: [Chunk(q.P, -q.N, q.F, q.UV, mat) for q in ch]; gi, gb = (g.displaced(lambda P, u, v, d=d: np.full(P.shape[:-1], -d)) for d in (.028, .060)); bi = S.displaced(lambda P, u, v: np.full(P.shape[:-1], -.045))
     if L < 2:
-        res["inside"] += both(inv_(panel(gi, chain(run(B0(zb), pil[0], 24), pil, run(pil[-1], T0(zt), 3), run(T0(zt), T0(zb), 16), run(T0(zb), B0(zb), 10)), "x", holes=[side(offset(wins[0], .009))], **inn), "trim_dark")) + both(inv_(panel(gi, rest, "x", holes=[side(offset(w, .009)) for w in wins[1:]], **inn), "trim_light")) + both(inv_(panel(gi, hatch_, "x", center=True, **inn), "trim_light"))
-        res["inside"] += both(inv_([grid(Rf.displaced(lambda P, u, v: np.full(P.shape[:-1], -.03)), "x", a=30, hmax=.5)], "trim_light")) + both(inv_(panel(bi, chain(fz(run((zR - .3, ys + .05), (zd1, ys + .05), 16)), fz(run((zd1, ys + .05), (zd1, yB - .01), 6)), fz(run((zd1, yB - .01), (zR - .3, yB - .01), 16)), fz(run((zR - .3, yB - .01), (zR - .3, ys + .05), 6))), "x", **inn), "trim_dark"))
+        res["inside"] += both(inv_(panel(gi, chain(run(B0(zb), pil[0], 24), pil, run(pil[-1], T0(zt), 3), run(T0(zt), T0(zb), 16), run(T0(zb), B0(zb), 10)), "x", holes=[side(offset(wins[0], .009))], **inn), "trim_dark")) + both(inv_(panel(gb, rest, "x", holes=[side(offset(w, .009)) for w in wins[1:]], **inn), "trim_light")) + both(inv_(panel(gb, hatch_, "x", center=True, **inn), "trim_light"))
+        res["inside"] += both(inv_([grid(Rf.displaced(lambda P, u, v: np.full(P.shape[:-1], -.03)), "x", a=30, hmax=.5)], "trim_light")) + both(inv_(panel(bi, fz(resample(A([(zR + Ra + .09, ys + .05), (zd1, ys + .05), (zd1, yB - .01), (zR - .3, yB - .01), (zR - .3, R + Ra + .09), (zR + Ra + .09, R + Ra + .09)]), ds=.12, closed=True)), "x", **inn), "trim_dark"))
         cabin(res, dash_z=gf(yB) - .10, seat_z=c["seat"], rear_z=c.get("bench"), floor=y0 + .06, width=WB(yB) - .03, belt=yB - .02, roof=top)
-    underbody(res, zF, zR, R, c["W"], floor=y0, front=zf(.4) - .30, rear=zr(.4) + .22, half=WB(.5) - .075, nose=.62, wells=c.get("wells", (-.01, .02)))
-    x = WB(.45) - .085; res["wheel"] += cover_wheel(R, c["W"], c["rim"], c.get("spokes", 7), c.get("wheel_mat", "rim_silver")); META["car"] = dict(wheels={"fl": (x, R, zF), "fr": (-x, R, zF), "rl": (x, R, zR), "rr": (-x, R, zR)})
+    wheel = cover_wheel(R, c["W"], c["rim"], c.get("spokes", 7), c.get("wheel_mat", "rim_silver")); wide = max(q.P[:, 0].max() for q in wheel); res["wheel"] += wheel; xw = {}
+    for zc in (zF, zR):                                           # the tyre stays 14 mm inside the upper half of its arch, where one sees it
+        q = fz(arc(zc, Ra + .002, math.radians(38), math.radians(142))); xw[zc] = float(S(q[:, 0], q[:, 1])[:, 0].min()) - .014 - wide
+    skin = lambda y, z: (lambda q_: S(q_[:, 0], q_[:, 1])[:, 0])(fz(np.stack([z, np.maximum(y, y0 + .02)], 1)))
+    underbody(res, zF, zR, R, c["W"], floor=y0, front=zf(.4) - .30, rear=zr(.4) + .22, half=WB(.5) - .075, nose=.62, skin=skin, inner={zF: xw[zF] - wide - .03, zR: xw[zR] - wide - .03})
+    META["car"] = dict(wheels={"fl": (xw[zF], R, zF), "fr": (-xw[zF], R, zF), "rl": (xw[zR], R, zR), "rr": (-xw[zR], R, zR)})
     return res
 
 
-HATCH = dict(belt=.930, top=1.385, sill=.300, low=.205, R=.295, W=.165, rim=.185, arch=.345, axles=(1.22, -1.28), lip=.735, bumper_f=.565, bumper_r=.620,
+HATCH = dict(belt=.930, top=1.385, sill=.300, low=.205, R=.295, W=.165, rim=.185, arch=.337, axles=(1.22, -1.28), lip=.735, bumper_f=.565, bumper_r=.620,
              ys=[.18, .25, .34, .46, .58, .68, .78, .86, .930], wide=[(.18, .72), (.25, .785), (.34, .812), (.46, .826), (.58, .830), (.68, .826), (.78, .812), (.86, .794), (.93, .770)], cabin=[(.93, .770), (1.1, .724), (1.25, .674), (1.385, .612)],
              nose=[(.18, 1.86), (.30, 1.955), (.45, 1.975), (.60, 1.955), (.74, 1.900), (.93, 1.78)], back=[(.18, -1.80), (.30, -1.90), (.50, -1.935), (.62, -1.925), (.78, -1.895), (.93, -1.850)], screen=[(.93, .985), (1.1, .705), (1.25, .455), (1.385, .215)], hatch=[(.93, -1.850), (1.1, -1.745), (1.25, -1.630), (1.385, -1.500)],
-             taper=[(1.95, .86), (1.6, .925), (1.2, .985), (.7, 1.0), (-.8, 1.0), (-1.3, .985), (-1.9, .93)], taper_g=[(1.0, .97), (.6, 1.0), (-.6, 1.0), (-1.2, .985), (-1.9, .925)], rf=.24, rr=.16, bf=.20, br=.09, nf=.80, nr=.90,
-             lines=((.715, -.018, .0035, .010), (.420, -.01, -.003, .008)), press=(-1.65, 1.35), hood=[(.86, .905), (1.1, .880), (1.3, .848), (1.45, .815)], hood_z=1.02, crown=[(0, .945), (.25, .932), (.5, .905), (.75, .862), (1, .735)], fall=3.4,
-             doors=(.700, -.235), rear_door=-1.02, lamp=((.440, .742), (1.45, .815), (1.60, .640), (.500, .600)), tail=((.560, .945 - .02), (-1.66, .915), (-1.72, .640), (.600, .640)), gate=[(.62, .60), (.75, .585), (.93, .560)], gate_g=[(.93, .560), (1.385, .505)],
-             mouths=((.36, .635, .705, .03, 1), (.52, .270, .390, .07, 2)), pillar=[(.700, .930), (.560, 1.045), (.400, 1.165), (.250, 1.270), (.110, 1.345), (.03, 1.372)], ws=(.955, 1.345, .665, .545), rw=(1.010, 1.330, .535, .475), mid=-.62, dome=.060,
-             windows=[([(-.185, .955), (.600, .955)], [(.600, .955), (.565, 1.000), (.420, 1.115)], [(.420, 1.115), (.270, 1.225), (.100, 1.318)], [(.100, 1.318), (-.185, 1.335)], [(-.185, 1.335), (-.185, .955)]), ([(-1.03, .975), (-.285, .955)], [(-.285, .955), (-.285, 1.335)], [(-.285, 1.335), (-.80, 1.322)], [(-.80, 1.322), (-1.03, 1.20), (-1.13, 1.06)], [(-1.13, 1.06), (-1.03, .975)])],
-             pillars=([(-.276, .957), (-.194, .957), (-.194, 1.334), (-.276, 1.334)],), handles=((-.12, .800), (-.90, .815)), plate_f=.500, plate_r=.560, seat=.02, bench=-.92, mirror_mat="paint", handle_mat="paint", trim=())
-CITY = dict(belt=.945, top=1.420, sill=.290, low=.200, R=.290, W=.165, rim=.190, arch=.342, axles=(1.13, -1.17), lip=.760, bumper_f=.560, bumper_r=.560,
-            ys=[.18, .25, .34, .46, .58, .68, .78, .86, .945], wide=[(.18, .70), (.25, .765), (.34, .795), (.46, .812), (.58, .816), (.68, .808), (.78, .790), (.86, .768), (.945, .735)], wells=(-.075, -.03), cabin=[(.945, .735), (1.1, .700), (1.25, .655), (1.42, .580)],
+             taper=[(1.95, .87), (1.75, .955), (1.56, .990), (1.2, .995), (.7, 1.0), (-.8, 1.0), (-1.3, .995), (-1.62, .985), (-1.9, .94)], taper_g=[(1.0, .97), (.6, 1.0), (-.6, 1.0), (-1.2, .985), (-1.9, .925)], rf=.17, rr=.16, grr=.11, bf=.17, br=.09, nf=.80, nr=.90,
+             lines=((.715, -.018, .0035, .010), (.420, -.01, -.003, .008)), press=(-1.65, 1.35), hood=[(.86, .905), (1.1, .880), (1.3, .848), (1.53, .795)], hood_z=1.02, crown=[(0, .945), (.25, .932), (.5, .905), (.75, .862), (1, .735)], fall=3.4,
+             doors=(.700, -.235), rear_door=-1.02, lamp=((.455, .748), (1.53, .795), (1.60, .655), (.500, .598)), tail=((.6, .930), (-1.70, .940), (-1.74, .650), (.6, .650)), gate=[(.62, .640), (.75, .625), (.93, .600)], gate_g=[(.93, .600), (1.385, .535)],
+             mouths=((.33, .650, .705, .03, 1), (.52, .270, .390, .07, 2)), pillar=[(.700, .930), (.560, 1.045), (.400, 1.165), (.250, 1.270), (.110, 1.345), (.03, 1.372)], ws=(.955, 1.345, .665, .545), rw=(1.005, 1.325, .560, .492), mid=-.62, dome=.060,
+             windows=[([(-.185, .955), (.600, .955)], [(.600, .955), (.565, 1.000), (.420, 1.115)], [(.420, 1.115), (.270, 1.225), (.100, 1.318)], [(.100, 1.318), (-.185, 1.335)], [(-.185, 1.335), (-.185, .955)]), ([(-.975, .975), (-.285, .955)], [(-.285, .955), (-.285, 1.335)], [(-.285, 1.335), (-.745, 1.322)], [(-.745, 1.322), (-.975, .975)])],
+             pillars=([(-.276, .957), (-.194, .957), (-.194, 1.334), (-.276, 1.334)],), handles=((-.12, .800), (-.90, .815)), plate_f=.500, plate_r=.745, seat=.02, bench=-.92, mirror_mat="paint", handle_mat="paint", trim=(), rear_edge=[(-.80, 1.384), (-.90, 1.27), (-1.01, 1.09), (-1.03, .98)], bands=(("front", .470, .530, "plastic_black"), ("rear", .500, .565, "plastic_black")))
+CITY = dict(belt=.945, top=1.420, sill=.290, low=.200, R=.290, W=.165, rim=.190, arch=.332, axles=(1.13, -1.17), lip=.760, bumper_f=.590, bumper_r=.600,
+            ys=[.18, .25, .34, .46, .58, .68, .78, .86, .945], wide=[(.18, .70), (.25, .765), (.34, .795), (.46, .812), (.58, .816), (.68, .808), (.78, .790), (.86, .768), (.945, .735)], cabin=[(.945, .735), (1.1, .700), (1.25, .655), (1.42, .580)],
             nose=[(.18, 1.60), (.30, 1.700), (.45, 1.725), (.60, 1.710), (.76, 1.640), (.945, 1.46)], back=[(.18, -1.60), (.30, -1.705), (.50, -1.735), (.62, -1.715), (.78, -1.675), (.945, -1.620)], screen=[(.945, .850), (1.1, .625), (1.25, .415), (1.42, .150)], hatch=[(.945, -1.620), (1.1, -1.530), (1.25, -1.425), (1.42, -1.260)],
-            taper=[(1.72, .86), (1.4, .935), (1.1, .985), (.6, 1.0), (-.7, 1.0), (-1.2, .975), (-1.7, .90)], taper_g=[(.9, .97), (.5, 1.0), (-.5, 1.0), (-1.1, .974), (-1.7, .895)], rf=.26, rr=.22, bf=.20, br=.12, nf=.78, nr=.86,
-            lines=((.800, .010, .0045, .012),), press=(-1.45, 1.20), hood=[(.72, .925), (.95, .905), (1.12, .875), (1.24, .840)], hood_z=.88, crown=[(0, .965), (.25, .955), (.5, .930), (.75, .885), (1, .760)], fall=2.8,
-            doors=(.560, -.420), lamp=((.470, .765), (1.24, .840), (1.40, .640), (.560, .590)), tail=((.545, .860), (-1.45, .850), (-1.50, .640), (.590, .640)), gate=[(.56, .590), (.75, .570), (.945, .545)], gate_g=[(.945, .545), (1.42, .480)],
-            mouths=((.30, .640, .690, .03, 0), (.46, .270, .380, .06, 1)), pillar=[(.560, .945), (.440, 1.060), (.310, 1.180), (.180, 1.290), (.060, 1.375), (-.02, 1.405)], ws=(.968, 1.378, .640, .520), rw=(1.040, 1.335, .500, .440), mid=-.55, dome=.068,
-            windows=[([(-.365, .970), (.470, .970)], [(.470, .970), (.440, 1.010), (.310, 1.130)], [(.310, 1.130), (.180, 1.245), (.030, 1.345)], [(.030, 1.345), (-.365, 1.368)], [(-.365, 1.368), (-.365, .970)]), ([(-.93, 1.000), (-.475, .970)], [(-.475, .970), (-.475, 1.366)], [(-.475, 1.366), (-.74, 1.350)], [(-.74, 1.350), (-.98, 1.22), (-1.06, 1.09)], [(-1.06, 1.09), (-.93, 1.000)])], win_r=.045,
-            pillars=([(-.466, .972), (-.374, .972), (-.374, 1.366), (-.466, 1.366)],), handles=((-.29, .800),), plate_f=.480, plate_r=.720, seat=.0, bench=-.80, mirror_mat="paint", handle_mat="chrome", tail_cut=((0, .55, "glass_red", "reflector_red"), (.55, .80, "glass_orange", "reflector_orange"), (.80, 1, "glass_clear", "reflector")), spokes=8)
-VAN = dict(belt=1.050, top=1.750, sill=.330, low=.225, R=.305, W=.175, rim=.190, arch=.355, axles=(1.32, -1.36), lip=.840, bumper_f=.560, bumper_r=.470,
+            taper=[(1.72, .87), (1.55, .955), (1.42, .990), (1.1, .995), (.6, 1.0), (-.7, 1.0), (-1.17, .995), (-1.47, .985), (-1.7, .92)], taper_g=[(.9, .97), (.5, 1.0), (-.5, 1.0), (-1.1, .974), (-1.7, .895)], rf=.17, rr=.18, bf=.15, br=.12, nf=.78, nr=.86,
+            lines=((.800, .010, .0045, .012),), press=(-1.45, 1.20), hood=[(.72, .925), (.95, .905), (1.12, .875), (1.33, .825)], hood_z=.88, crown=[(0, .965), (.25, .955), (.5, .930), (.75, .885), (1, .760)], fall=2.8,
+            doors=(.560, -.420), lamp=((.430, .768), (1.33, .825), (1.42, .660), (.480, .612)), tail=((.5, .745), (-1.49, .740), (-1.52, .618), (.5, .618)), gate=[(.56, .505), (.75, .535), (.945, .560)], gate_g=[(.945, .560), (1.42, .505)], grr=.13,
+            mouths=((.26, .655, .690, .03, 0), (.46, .235, .325, .05, 1)), pillar=[(.560, .945), (.440, 1.060), (.310, 1.180), (.180, 1.290), (.060, 1.375), (-.02, 1.405)], ws=(.968, 1.378, .640, .520), rw=(1.010, 1.335, .535, .455), mid=-.55, dome=.068,
+            windows=[([(-.365, .970), (.470, .970)], [(.470, .970), (.440, 1.010), (.310, 1.130)], [(.310, 1.130), (.180, 1.245), (.030, 1.345)], [(.030, 1.345), (-.365, 1.368)], [(-.365, 1.368), (-.365, .970)]), ([(-.985, 1.005), (-.475, .970)], [(-.475, .970), (-.475, 1.366)], [(-.475, 1.366), (-.815, 1.350)], [(-.815, 1.350), (-.985, 1.005)])], win_r=.045,
+            pillars=([(-.466, .972), (-.374, .972), (-.374, 1.366), (-.466, 1.366)],), handles=((-.29, .800),), plate_f=.480, plate_r=.470, seat=.0, bench=-.80, mirror_mat="paint", handle_mat="chrome", tail_cut=((0, .24, "glass_clear", "reflector"), (.24, .52, "glass_orange", "reflector_orange"), (.52, 1, "glass_red", "reflector_red")), spokes=8, lamp_bow=(.012, .022, .030, .012), tail_flat=True, tail_bow=(.006, .012, .004), rw_r=.075, reflector=(.56, .300), bands=(("front", .225, .575, "plastic_black"),), bumper_mat_r="plastic_black")
+VAN = dict(belt=1.050, top=1.750, sill=.330, low=.225, R=.305, W=.175, rim=.190, arch=.345, axles=(1.32, -1.36), lip=.840, bumper_f=.560, bumper_r=.470,
            ys=[.20, .27, .36, .50, .64, .78, .90, .98, 1.050], wide=[(.20, .74), (.27, .815), (.36, .840), (.50, .850), (.64, .852), (.78, .848), (.90, .838), (.98, .826), (1.05, .812)], cabin=[(1.05, .812), (1.25, .800), (1.5, .775), (1.75, .725)],
            nose=[(.20, 1.93), (.32, 2.030), (.48, 2.050), (.62, 2.035), (.84, 1.960), (1.05, 1.80)], back=[(.20, -2.03), (.32, -2.085), (.50, -2.105), (.80, -2.095), (1.05, -2.080)], screen=[(1.05, 1.230), (1.25, 1.010), (1.5, .745), (1.75, .430)], hatch=[(1.05, -2.080), (1.25, -2.062), (1.5, -2.030), (1.75, -1.975)],
-           taper=[(2.05, .88), (1.7, .945), (1.3, .99), (.8, 1.0), (-1.4, 1.0), (-2.1, .975)], taper_g=[(1.2, .975), (.7, 1.0), (-1.5, 1.0), (-2.1, .975)], rf=.20, rr=.07, bf=.16, br=.03, nf=.84, nr=.955, grr=.07, gbr=.025,
-           lines=((.905, .0, -.0040, .010), (.560, 0, .0035, .010)), press=(-1.95, 1.45), hood=[(1.10, 1.020), (1.30, .995), (1.48, .960), (1.60, .925)], hood_z=1.26, crown=[(0, 1.065), (.25, 1.050), (.5, 1.020), (.75, .965), (1, .840)], fall=3.4,
-           doors=(.920, -.120), lamp=((.480, .846), (1.60, .925), (1.74, .660), (.560, .640)), tail=((.735, 1.030), (-1.985, 1.035), (-1.995, .640), (.755, .640)), gate=[(.47, .735), (1.05, .720)], gate_g=[(1.05, .720), (1.75, .640)], bumper_mat="plastic_black", sill_mat="plastic_black",
-           mouths=((.40, .690, .800, .03, 2), (.56, .300, .410, .05, 1)), pillar=[(.920, 1.050), (.790, 1.180), (.640, 1.330), (.480, 1.480), (.320, 1.620), (.22, 1.690)], ws=(1.080, 1.690, .715, .640), rw=(None, None, 0, 0), mid=-.75, dome=.055,
+           taper=[(2.05, .88), (1.85, .955), (1.68, .990), (1.3, .995), (.8, 1.0), (-1.4, 1.0), (-2.1, .975)], taper_g=[(1.2, .975), (.7, 1.0), (-1.5, 1.0), (-2.1, .975)], rf=.20, rr=.07, bf=.16, br=.03, nf=.84, nr=.955, grr=.07, gbr=.025,
+           lines=((.905, .0, -.0040, .010), (.560, 0, .0035, .010)), press=(-1.95, 1.45), hood=[(1.10, 1.020), (1.30, .995), (1.48, .960), (1.66, .900)], hood_z=1.26, crown=[(0, 1.065), (.25, 1.050), (.5, 1.020), (.75, .965), (1, .840)], fall=3.4,
+           doors=(.920, -.120), lamp=((.500, .846), (1.66, .900), (1.74, .690), (.560, .655)), tail=((.7, 1.200), (-2.000, 1.215), (-2.010, .760), (.7, .760)), gate=[(.47, .735), (1.05, .720)], gate_g=[(1.05, .720), (1.75, .640)], bumper_mat="plastic_black", sill_mat="plastic_black",
+           mouths=((.40, .690, .800, .03, 2), (.56, .300, .410, .05, 1)), pillar=[(.920, 1.050), (.790, 1.180), (.640, 1.330), (.480, 1.480), (.320, 1.620), (.22, 1.690), (.137, 1.749)], ws=(1.080, 1.690, .715, .640), rw=(None, None, 0, 0), mid=-.75, dome=.055,
            windows=[([(-.045, 1.080), (.830, 1.080)], [(.830, 1.080), (.800, 1.120), (.660, 1.265)], [(.660, 1.265), (.500, 1.425), (.360, 1.555)], [(.360, 1.555), (-.045, 1.585)], [(-.045, 1.585), (-.045, 1.080)])],
            handles=((.0, .930), (-.24, .930)), plate_f=.500, plate_r=.560, seat=.34, bench=None, trim=(([(-1.00, .560, .01), (.90, .560, .01), (.90, .640, .01), (-1.00, .640, .01)], "plastic_black"),), split=True, reflector=(.62, .380), spokes=6)
 
@@ -598,20 +651,22 @@ def cabin(res, dash_z, seat_z, rear_z, floor, width, belt, roof=1.387):
     if rear_z is not None:
         o += box((1.14, .015, .50), "trim_dark", r=.004, t=(0, belt - .055, rear_z - .40))
     else:                                                         # a van: wall behind the seats
-        o += box((w * 2 - .06, roof - floor - .06, .02), "trim_light", r=.004, t=(0, (roof + floor) / 2, seat_z - .60))
+        o += box((w * 2 - .12, roof - floor - .06, .02), "trim_light", r=.004, t=(0, (roof + floor) / 2, seat_z - .60))
     o += box((w * 2 - .02, .02, 2.2), "trim_dark", r=.002, t=(0, floor, seat_z - .33)) + box((.12, .10, .9), "trim_dark", r=.02, t=(0, floor + .05, .1))
     o += tube([(0, floor + .1, dash_z - .30), (0, floor + .30, dash_z - .36)], .008, "metal_dark", n=6, smooth=False) + lathe([(0, 0), (.020, .004, .004), (.020, .035, .010), (0, .042)], "rubber", axis="y", c=(0, floor + .29, dash_z - .36), n=10)
     # rear-view mirror
     o += box((.20, .055, .02), "trim_dark", r=.008, t=(0, roof - .10, dash_z - .315))
 
 
-def underbody(res, zf, zr, R, W, floor, front, rear, half, nose=.36, wells=(.055, .055)):
+def underbody(res, zf, zr, R, W, floor, front, rear, half, nose=.36, wells=(.055, .055), skin=None, inner=None):
     o = res["under"]
     o += box((half * 2 - .10, .04, zf - zr - 2 * R - .16), "underbody", r=.01, t=(0, floor, (zf + zr) / 2)) + box((half * 2 - nose, .16, front - zf + .30), "underbody", r=.02, t=(0, floor + .08, (front + zf - .30) / 2)) + box((half * 2 - nose, .16, zr - rear + .30), "underbody", r=.02, t=(0, floor + .10, (rear + zr + .30) / 2))
     n = {0: 14, 1: 8, 2: 6}[LEVEL[0]]; rw = R + .072
     for z, out in ((zf, wells[0]), (zr, wells[1])):
         a = np.radians(np.linspace(-12, 192, n + 1)); yy = R + rw * np.sin(a); zz = z + rw * np.cos(a); x0, x1 = half - .24, half + out
-        P = np.stack([np.stack([np.full(n + 1, x), yy, zz], 1) for x in (x0, x1)], 1); N = np.stack([np.stack([0 * a, -np.sin(a), -np.cos(a)], 1)] * 2, 1); o += both([quads(P, N, "underbody")])
+        if skin:                                                  # reach the sheet itself, all along the arch
+            x0 = inner[z]; x1 = skin(yy, zz) - .010
+        P = np.stack([np.stack([np.zeros(n + 1) + x, yy, zz], 1) for x in (x0, x1)], 1); N = np.stack([np.stack([0 * a, -np.sin(a), -np.cos(a)], 1)] * 2, 1); o += both([quads(P, N, "underbody")])
         c = np.vstack([[x0, R, z], P[:, 0]]); o += both([Chunk(c, np.tile([1.0, 0, 0], (n + 2, 1)), [(0, 1 + i, 2 + i) for i in range(n)], c[:, 1:], "underbody")])
     o += tube([(-half + .1, R, zr), (half - .1, R, zr)], .03, "underbody", n=8, smooth=False)
 
@@ -629,6 +684,7 @@ def assemble(name, lod=0):
     parts = SPECS[name](); W = META["car"]["wheels"]; by = {}
     for g, ch in parts.items():
         by.setdefault(g if g.startswith("sign") or g == "wheel" and lod == 0 else "body", []).extend(ch if g != "wheel" or lod == 0 else [c.xf(None if p[0] >= 0 else np.diag([-1.0, 1, -1]), p) for p in W.values() for c in ch])
+    w_ = {"wheel": by.pop("wheel")} if "wheel" in by else {}; materials.orient(by); w_ and materials.orient(w_, outer=True); by.update(w_)
     if lod:
         by = {n: materials.slim(ch, lod) for n, ch in by.items() if not (n.startswith("sign") and lod == 2)}
     wheel = by.pop("wheel", None); by = materials.cull(by, need=(0, .08, .15)[lod]); by.update({"wheel": wheel} if wheel else {})

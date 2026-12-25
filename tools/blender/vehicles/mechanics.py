@@ -240,10 +240,11 @@ def hugger(res):
 
 
 def stands(res):
-    """Both stands folded. side: turn +88 degrees about X to put it down; centre: +96 degrees."""
+    """Both stands folded. The side one goes down with rotation.x = -1.99 and the scooter leaning 7 degrees
+    on it (root rotation.z = -.122); the centre one with rotation.x = -1.92 and the rear wheel off the ground."""
     p = A([.115, .205, -.02]); g = "stand_side"
-    res[g] += tube([p, p + [.012, -.004, -.05], p + [.016, -.006, -.20]], .0095, "metal_dark", n=10) + tube([p + [.016, -.006, -.195], p + [.034, -.002, -.215], p + [.040, .002, -.222]], .008, "metal_dark", n=8)
-    res[g] += box((.034, .006, .040), "metal_dark", r=.0028, t=p + [.036, 0, -.224], R=rot("z", 25)) + lathe([(.017, -.010), (.017, .012, .003), (0, .012)], "metal_dark", c=p, n=14) + bolt(p + [.012, 0, 0], (1, 0, 0), "metal_brushed", r=.007)
+    res[g] += tube([p, p + [.012, -.004, -.05], p + [.016, -.006, -.158]], .0095, "metal_dark", n=10) + tube([p + [.016, -.006, -.153], p + [.034, -.002, -.172], p + [.040, .002, -.178]], .008, "metal_dark", n=8)
+    res[g] += box((.034, .006, .040), "metal_dark", r=.0028, t=p + [.036, 0, -.180], R=rot("z", 25)) + lathe([(.017, -.010), (.017, .012, .003), (0, .012)], "metal_dark", c=p, n=14) + bolt(p + [.012, 0, 0], (1, 0, 0), "metal_brushed", r=.007)
     if LEVEL[0] == 0:
         t = np.linspace(0, 16 * 2 * math.pi, 110); a, b = p + A([.006, .014, .012]), p + A([.014, .004, -.095]); d = b - a; P = a + d * (t / t[-1])[:, None] + (np.cos(t)[:, None] * unit(np.cross(d, (1, 0, 0))) + np.sin(t)[:, None] * A([1, 0, 0])) * .0050
         T, X, Y = frames(P); th = np.linspace(0, 2 * math.pi, 5); N = np.cos(th)[None, :, None] * X[:, None] + np.sin(th)[None, :, None] * Y[:, None]; res[g] += [quads(P[:, None] + N * .0011, N, "metal_brushed")]
