@@ -29,10 +29,10 @@ const KINDS: Record<string, Kind> = {
   ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.75, 0.74, 0.68]] } },
   // forty years old and still under a sheet every night
   cover: { files: ["car_hatch_lod1", "car_hatch_lod1"], size: [0.9, 2.04, 2.5], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
-  // this one leaves the factory painted: these are changes to its grey
   // sheet steel of sixty years ago, and the big one of who crosses the city twice a day: with the one that is ridden, no two in a row are the same
   old: { files: ["scooter_old", "scooter_old_lod1"], size: [0.3, 0.88, 1.2], close: 11, far: 150, paints: { any: [[0.62, 0.57, 0.44], [0.3, 0.45, 0.36], [0.4, 0.035, 0.03], [0.2, 0.36, 0.44], [0.78, 0.78, 0.74], [0.09, 0.16, 0.12]] } },
   maxi: { files: ["scooter_maxi", "scooter_maxi_lod1"], size: [0.34, 1.12, 1.51], close: 11, far: 150, paints: { any: [[0.075, 0.078, 0.084, 0.6], [0.5, 0.51, 0.52, 0.8], [0.74, 0.74, 0.72], [0.035, 0.06, 0.13, 0.5], [0.16, 0.022, 0.026, 0.4]] } },
+  // this one leaves the factory painted: these are changes to its grey
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
 /** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
