@@ -5,7 +5,7 @@
 //   enter(name, plan) · leave()      a place opens and closes; `leave` is a tunnel
 //   ride(scooter, open, rain)        once per frame: engine, wheels, wind, the rooms around them
 //   hear(camera, rider, walls)       once per frame, after `ride`: ears, air, sources in space, steps, the cat
-//   hit(kind, force)                 click thud paper ball rim net switch spray brush shake book sheet visor helmet stand catch throw crash
+//   hit(kind, force)                 click thud paper ball rim net switch spray brush shake book sheet visor helmet stand catch throw crash grate
 //   part(id)                         a piece of the computer goes in: board cooler memory disk graphics power
 //   books()                          the flock of Minerva passes over your head and one opens (hit("paper") there does the same)
 //   wings(at)                        pigeons go up from a point in the street

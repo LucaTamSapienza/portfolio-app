@@ -2,7 +2,7 @@
 import { clamp, smooth } from "../core/math.ts";
 import type { Mixer, Play } from "./mixer.ts";
 
-export type Hit = "click" | "thud" | "paper" | "ball" | "rim" | "net" | "switch" | "spray" | "brush" | "shake" | "book" | "sheet" | "visor" | "helmet" | "stand" | "catch" | "throw" | "crash";
+export type Hit = "click" | "thud" | "paper" | "ball" | "rim" | "net" | "switch" | "spray" | "brush" | "shake" | "book" | "sheet" | "visor" | "helmet" | "stand" | "catch" | "throw" | "crash" | "grate";
 export type Part = "board" | "cooler" | "memory" | "disk" | "graphics" | "power";
 const PARTS: Part[] = ["board", "cooler", "memory", "disk", "graphics", "power"];
 const STEP: Record<string, [string, number]> = { asphalt: ["step", 0.5], sidewalk: ["step", 0.5], sampietrini: ["step_stone", 0.52], travertine: ["step_stone", 0.6], grass: ["step_grass", 0.55], dirt: ["step_grass", 0.6], water: ["step", 0.5] };
@@ -21,6 +21,7 @@ export class Foley {
       case "throw": p("sheet", 0.16, { rate: 1.5 }); break;
       case "thud": p("thud", 0.6); break;
       case "crash": p("thud", 0.8, { rate: 0.85 }); p("plastic", 0.5 * f, { when: 0.02 }); break;
+      case "grate": p("thud", 0.34, { rate: 1.55 }); p("rim", 0.2, { rate: 0.6 + m.r() * 0.06, when: 0.006 }); p("latch", 0.2, { rate: 0.55, when: 0.012 }); break; // iron that never sat quite flat in its frame
       case "catch": p("ball", 0.3, { rate: 1.6 }); break;
       default: p(kind, 0.5);
     }

@@ -5,6 +5,7 @@ import type { Game } from "../game.ts";
 import { raise } from "../play/goddess.ts";
 import { hang } from "../play/mural.ts";
 import { furniture } from "./furniture.ts";
+import { grates } from "./grates.ts";
 import { greybox } from "./greybox.ts";
 import { HOURS } from "./hours.ts";
 import { kerbside } from "./kerbside.ts";
@@ -28,6 +29,7 @@ export async function dress(g: Game, p: Place) {
     const all = await Promise.all([kerbside(p, g.assets, { light: tier.lod === 1 }), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
     for (const k of all) if (k) { k.kinds.forEach((n) => skip.add(n)); p.root.add(k.root); p.watch.push((x, z) => k.update(x, z)); }
   }
+  if (finished) p.root.add(grates(p, tier.aniso));
   if (woods) { p.wind = woods.wind; const grove = woods.place(p.plan.props, p.ground, p.level?.probes ?? null, { beyond: p.level?.farPines, night: p.level?.info.night }); (grove.userData.kinds as Set<string>).forEach((n) => skip.add(n)); p.root.add(grove); p.leave.push(() => woods.leave(grove)); p.watch.push((x, z) => woods.update(x, z, grove)); }
   if (tier.lod === 1) { const t = new Thrift(p.root); p.watch.push((x, z) => t.update(x, z)); }
   if (!grey) await raise(g, p);
