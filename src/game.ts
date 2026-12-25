@@ -165,7 +165,7 @@ export class Game {
   /** Whoever stands on the ground hides some sky from it. */
   private touch() {
     const { bike: b, cat, mode } = this.rider, c = this.contact; c.wheels.set(b.x, b.y, b.z, b.yaw);
-    if (mode === "ride") { c.feet.off(); c.paws.off(); } else { const r = this.rider; c.feet.set(r.x, r.y, r.z, r.yaw); c.paws.set(cat.x, cat.y, cat.z, cat.yaw, cat.out ? 1 : 0); }
+    if (cat.out) c.paws.set(cat.x, cat.y, cat.z, cat.yaw, 1); else c.paws.off(); if (mode === "ride") c.feet.off(); else { const r = this.rider; c.feet.set(r.x, r.y, r.z, r.yaw); }
   }
   /** For the test driver and the curious: where we are, in numbers. */
   get state() { const b = this.rider.bike, j = this.journey; return { place: j.passage ? "tunnel" : j.place?.name, s: this.ride.s, length: j.world.route.length, x: b.x, y: b.y, z: b.z, cam: this.rig.camera.position.toArray().map((v) => +v.toFixed(2)), speed: b.speed, lean: b.lean, mode: this.rider.mode, scene: this.scene, auto: this.auto, near: this.near?.id ?? null, tier: this.stage.tier.name, factor: this.stage.governor.factor, webgpu: this.stage.webgpu, res: this.stage.resolution, calls: this.stage.renderer.info.render.drawCalls, tris: this.stage.renderer.info.render.triangles, time: this.ride.time, light: [this.stage.meter.level, this.stage.look.exposure.value].map((v) => +(v ?? 0).toFixed(3)) }; }

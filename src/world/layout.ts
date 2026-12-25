@@ -30,6 +30,8 @@ const WALK = CODES.indexOf("sidewalk");
 export class Ground {
   private cell = 0.5;
   private nx: number; private nz: number; private grid: Uint8Array;
+  /** What stands on the ground and is ridden over: metres above it at a point. */
+  readonly raised: ((x: number, z: number) => number)[] = [];
   /** `floors` are flat pieces that win over the terrain: tunnels, rooms. */
   constructor(readonly plan: Layout, readonly floors: { x: number; z: number; r: number; y: number; test: (x: number, z: number) => boolean; surface?: Surface }[] = []) {
     const [x0, z0, x1, z1] = plan.bounds;
@@ -61,7 +63,7 @@ export class Ground {
     const [x0, z0] = this.plan.bounds, i = Math.floor((x - x0) / this.cell), j = Math.floor((z - z0) / this.cell);
     return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? "grass" : CODES[this.grid[j * this.nx + i]];
   }
-  height(x: number, z: number): number { return this.floor(x, z)?.y ?? this.terrain(x, z) + this.kerb(x, z); }
+  height(x: number, z: number): number { let y = this.floor(x, z)?.y; if (y === undefined) { y = this.terrain(x, z) + this.kerb(x, z); for (const f of this.raised) y += f(x, z); } return y; }
   /** Pavements stand above the road. The step is spread over one cell, so wheels climb it instead of jumping. */
   private kerb(x: number, z: number): number {
     const [x0, z0] = this.plan.bounds, u = (x - x0) / this.cell - 0.5, v = (z - z0) / this.cell - 0.5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;

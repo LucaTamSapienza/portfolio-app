@@ -83,6 +83,13 @@ export class Rider {
     Object.assign(c, { x: this.x + k * 0.55 + s * 0.35, z: this.z - s * 0.55 + k * 0.35, y: this.y, yaw: this.yaw + 0.5, pace: 0, sit: 0, out: true }); this.root.parent?.add(l); asMoving(l); this.leap = now ? null : { t: 0, up: false, from, yaw: this.yaw + Math.PI };
   }
 
+  /** She jumps down by herself while he waits, and lands at a point. */
+  hop(x: number, y: number, z: number, yaw: number) { const l = this.cast.lulu; l.updateWorldMatrix(true, false); const from = new Vector3().setFromMatrixPosition(l.matrixWorld); Object.assign(this.cat, { x, y, z, yaw, pace: 0, sit: 0, out: true }); this.root.parent?.add(l); asMoving(l); this.leap = { t: 0, up: false, from, yaw: this.facing + Math.PI }; }
+  /** And back into the backpack, from where she is. */
+  home() { const c = this.cat; this.leap = { t: 0, up: true, from: new Vector3(c.x, c.y + this.cast.lift, c.z), yaw: c.yaw }; }
+  /** Where his back is turned to. */
+  private get facing() { return this.mode === "ride" ? this.bike.yaw : this.yaw; }
+
   /** Everything that takes time on its own: getting off, getting on, jumping. */
   advance(dt: number, world: World) {
     if (this.leap) { this.leap.t += dt / 0.46; if (this.leap.t >= 1) { const up = this.leap.up; this.leap = null; this.onLand?.(); if (up) { this.cast.nest.add(this.cast.lulu); this.cast.lulu.position.copy(this.cast.tuck); this.cast.lulu.rotation.set(0, 0, 0); this.cat.out = false; } } }
@@ -94,7 +101,7 @@ export class Rider {
       if ((near && Math.abs(wrap(this.yaw - b.yaw)) < 0.12) || T.t > T.dur) { this.x = tx; this.z = tz; this.yaw = b.yaw; this.pace = 0; const dur = this.cast.step("mount"); this.cast.dress(true); this.transit = { kind: "on", t: 0, dur: Math.max(0.01, dur), then: T.then }; }
       return;
     }
-    if (k > 0.35) b.engineOn = true; if (k > 0.3 && this.cat.out && !this.leap) { const c = this.cat; this.leap = { t: 0, up: true, from: new Vector3(c.x, c.y + this.cast.lift, c.z), yaw: c.yaw }; }
+    if (k > 0.35) b.engineOn = true; if (k > 0.3 && this.cat.out && !this.leap) this.home();
     if (k >= 1) { const then = T.then; this.mode = "ride"; this.seat(); then?.(); }
   }
 
@@ -132,9 +139,11 @@ export class Rider {
     this.lean.rotation.z -= riding ? smooth(0.6, 0, v) * (1 - b.stand) * 0.05 : leaning(b.stand) * RESTING;
     if (!riding) {
       const on = this.transit && this.transit.kind !== "to"; if (on) { c.luca.position.set(b.x, b.y, b.z); c.luca.rotation.set(0, b.yaw, 0); } else { c.luca.position.set(this.x, this.y, this.z); c.luca.rotation.set(0, this.yaw, 0); }
+    }
+    if (this.leap || this.cat.out) {
       if (this.leap) {
         const L = this.leap, k = Math.min(1, L.t), g = this.w; if (L.up) { c.nest.updateWorldMatrix(true, false); g.setFromMatrixPosition(c.nest.matrixWorld); } else g.set(this.cat.x, this.cat.y + c.lift, this.cat.z);
-        c.lulu.position.lerpVectors(L.from, g, k); c.lulu.position.y += Math.sin(k * Math.PI) * (L.up ? 0.42 : 0.2); c.lulu.rotation.set(0, L.yaw + wrap((L.up ? this.yaw + Math.PI : this.cat.yaw) - L.yaw) * smooth(0, 1, k), 0);
+        c.lulu.position.lerpVectors(L.from, g, k); c.lulu.position.y += Math.sin(k * Math.PI) * (L.up ? 0.42 : 0.2); c.lulu.rotation.set(0, L.yaw + wrap((L.up ? this.facing + Math.PI : this.cat.yaw) - L.yaw) * smooth(0, 1, k), 0);
       } else if (this.cat.out) { c.lulu.position.set(this.cat.x, this.cat.y + c.lift, this.cat.z); c.lulu.rotation.set(0, this.cat.yaw, 0); }
     }
     c.pose(this, dt); this.watch(dt, eye);

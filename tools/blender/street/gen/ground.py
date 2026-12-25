@@ -207,7 +207,7 @@ def _marks(M, marks, px, hw, y, cut, fine, mid):
     return np.clip(M, 0, 1)
 
 def marks_of(plan, road):
-    r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for z in plan.d["zones"].values() if isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]
+    r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for n, z in plan.d["zones"].items() if n != "piano" and isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]      # that one is made of keys: src/play/keyboard.ts
     if plan.lines.get(road) == "centre": m.append(("dash", 2, r.length, -.06, .06))
     return m
 # how long since the last repaving: the edge of the city waits longest
