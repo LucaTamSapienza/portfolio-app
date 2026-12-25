@@ -9,10 +9,15 @@ import { mineral } from "./mineral.ts";
 import { bump, lay, type Macro } from "./surface.ts";
 import { tileOf } from "./wall.ts";
 
-const { Break, Fn, If, Loop, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, max, mix, mod, normalViewGeometry, normalWorldGeometry, normalize, positionView, positionWorld, property, round, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Break, Fn, If, Loop, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, fract, hash, log2, max, mix, mod, normalViewGeometry, normalWorldGeometry, normalize, positionView, positionWorld, property, round, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** Which part of the shader a floor uses. */
 export const ASPHALT = 0, SIDEWALK = 1, SOIL = 2, PAVING = 3, COBBLES = 4, BASIN = 5;
+
+/** Cobbles come four courses at a time, eight hands to a sheet (tools/blender/street/stones.py). Each hand is dealt anew and slid sideways: the joint
+ * between two hands runs straight, so nobody sees the cut and no eye finds the sheet. Metres in, place on the sheet out. */
+const HANDS = 8;
+const deal = (q: N, size: N): N => { const y = q.y.div(size).mul(HANDS).toVar(), row = floor(y).toVar(), dice = hash(row.add(4096)).mul(HANDS).toVar(); return vec2(q.x.div(size).add(fract(dice.mul(5.7))), floor(dice).add(y.sub(row)).div(-HANDS)); };
 
 export interface GroundKit { macro: Macro; wet: N; rain: N; contact: N | null; mirror: Mirror | null }
 
@@ -37,13 +42,13 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const bare = mix(vec3(0.112, 0.113, 0.114), d.col, 0.5).mul(t.mul(2.2).add(0.76).clamp(0.3, 1.15)).mul(mix(vec3(0.95, 0.98, 1.04), vec3(1.03, 1.0, 0.94), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.45).add(1)).mul(tyre.mul(-0.14).add(1)); col.assign(mix(mix(bare, vec3(0.17, 0.155, 0.13).mul(d.h.mul(0.4).add(0.8)), grit.mul(0.4)), vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1)));
       rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.17)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(far.r.mul(0.42).add(macro(g.mul(0.083)).r.mul(0.36)).add(tone.oneMinus().mul(0.45)).add(d.h.sub(0.5).mul(-0.07)).add(grit.mul(0.07)).sub(0.09), 0, 1));
       // a rough floor hides most of itself from who skims it: without this a low sun turns all of it into orange sand. The bands still shine, towards the light
-      shy.assign(tyre.mul(-0.24).add(0.86).mul(chalk.mul(-0.5).add(1)));
+      shy.assign(tyre.mul(-0.24).add(0.7).mul(chalk.mul(-0.5).add(1)));
       // damp, not flooded: the stones of the grain stand out of the film dry, and what is left between them breaks a lamp into crumbs
       dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.36, 0.66, macro(g.mul(0.12)).g).mul(0.36).add(0.07)); facet.assign(d.n.mul(0.06));
       // under every asphalt of Rome there is an older street. Along the kerb nobody covers it: a strip of basalt setts laid on the diagonal, and a torn edge
       If(setts.greaterThan(0.01), () => {
-        const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = q.mul(vec2(1, -1)).div(other.size).toVar();
-        const c = texture(other.c, e).toVar(), n = texture(other.n, e).ra.mul(2).sub(1), stone = smoothstep(0.28, 0.6, c.a).toVar(), b = macro(g.mul(0.19)), worn = c.rgb.mul(vec3(0.99, 1, 1.02)).mul(b.r.mul(0.5).add(0.55)), dirt = vec3(0.075, 0.064, 0.05).mul(b.g.mul(0.5).add(0.7));
+        const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = deal(q, other.size).toVar(), k = vec2(1, -1).div(other.size), ex = dFdx(q).mul(k).toVar(), ey = dFdy(q).mul(k).toVar();
+        const c = texture(other.c, e).grad(ex, ey).toVar(), n = texture(other.n, e).grad(ex, ey).ra.mul(2).sub(1), stone = smoothstep(0.28, 0.6, c.a).toVar(), b = macro(g.mul(0.19)), worn = c.rgb.mul(vec3(0.99, 1, 1.02)).mul(b.r.mul(0.5).add(0.55)), dirt = vec3(0.075, 0.064, 0.05).mul(b.g.mul(0.5).add(0.7));
         col.assign(mix(col, mix(dirt, worn, stone.mul(grit.mul(-0.25).add(1))), old).mul(smoothstep(0.07, 0, rim.add(0.03).abs()).mul(-0.42).add(1))); rough.assign(mix(rough, clamp(float(0.9).sub(stone.mul(0.3)), 0.35, 1), old)); normal.assign(normalize(mix(normal, bump(n, q, 1.1), old))); shy.assign(mix(shy, stone.mul(-0.35).add(0.9), old));
       });
     }).ElseIf(kind.lessThan(SIDEWALK + 0.5), () => {
@@ -59,21 +64,23 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
       const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9)); { const b = macro(g.mul(0.17)); col.mulAssign(kit.wet.mul(-0.4).add(1)); dull.assign(smoothstep(0.35, 0.75, b.b).mul(0.6)); gloss.assign(b.g.mul(0.5).add(0.18)); /* stone drinks more than asphalt: it goes dark, and its polish carries every lamp down to your feet */ facet.assign(s.nrm.mul(0.05)); }
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
-      // laid square to the street. The eye skims these stones, so the ray is walked down into the joints
-      const k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
+      // laid square to the street, in courses that wander a hand's breadth. The eye skims these stones, so the ray is walked down into the joints
+      const P = p.add(macro(p.mul(0.06)).rb.sub(0.5).mul(vec2(0.07, 0.17))).toVar(), k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
       // where the plane of the street runs, seen from the pixel: metres of uv per metre of world
-      const dx = dFdx(p).toVar(), dy = dFdy(p).toVar(), wx = dFdx(w.xz), wy = dFdy(w.xz), det = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), inv = float(1).div(det.abs().max(1e-9).mul(det.sign())), v = w.sub(cameraPosition).normalize(), across = v.xz.div(max(v.y.negate(), 0.12));
-      const run = dx.mul(across.x.mul(wy.y).sub(across.y.mul(wy.x))).add(dy.mul(across.y.mul(wx.x).sub(across.x.mul(wx.y)))).mul(inv).mul(0.017).mul(near).toVar(), gx = dx.mul(k).toVar(), gy = dy.mul(k).toVar();
-      const q = p.toVar(), depth = float(0).toVar(), h = float(1).toVar(), was = float(1).toVar(), steps = 10;
-      Loop(steps, () => { h.assign(texture(base.c, q.mul(k)).grad(gx, gy).a); If(depth.greaterThanEqual(h.oneMinus()), () => { Break(); }); was.assign(h); depth.addAssign(1 / steps); q.addAssign(run.mul(1 / steps)); });
+      const dx = dFdx(P).toVar(), dy = dFdy(P).toVar(), wx = dFdx(w.xz), wy = dFdy(w.xz), det = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), inv = float(1).div(det.abs().max(1e-9).mul(det.sign())), v = w.sub(cameraPosition).normalize(), across = v.xz.div(max(v.y.negate(), 0.12));
+      const run = dx.mul(across.x.mul(wy.y).sub(across.y.mul(wy.x))).add(dy.mul(across.y.mul(wx.x).sub(across.x.mul(wx.y)))).mul(inv).mul(0.021).mul(near).toVar(), gx = dx.mul(k).toVar(), gy = dy.mul(k).toVar();
+      const q = P.toVar(), depth = float(0).toVar(), h = float(1).toVar(), was = float(1).toVar(), steps = 10;
+      Loop(steps, () => { h.assign(texture(base.c, deal(q, base.size)).grad(gx, gy).a); If(depth.greaterThanEqual(h.oneMinus()), () => { Break(); }); was.assign(h); depth.addAssign(1 / steps); q.addAssign(run.mul(1 / steps)); });
       const over = depth.sub(h.oneMinus()), under = was.oneMinus().sub(depth.sub(1 / steps)), hit = q.sub(run.mul(clamp(over.div(over.add(under).max(1e-4)), 0, 1).div(steps))).toVar();
-      const t = texture(base.c, hit.mul(k)).grad(gx, gy).toVar(), nn = texture(base.n, hit.mul(k)).grad(gx, gy).ra.mul(2).sub(1), a = macro(w.xz.mul(0.033)).toVar(), b = macro(w.xz.mul(0.19)).toVar(), stone = smoothstep(0.28, 0.6, t.a).toVar();
+      const e = deal(hit, base.size).toVar(), t = texture(base.c, e).grad(gx, gy).toVar(), nn = texture(base.n, e).grad(gx, gy).ra.mul(2).sub(1).toVar(), a = macro(w.xz.mul(0.033)).toVar(), b = macro(w.xz.mul(0.19)).toVar(), stone = smoothstep(0.28, 0.6, t.a).toVar();
       // tyres polish two bands a lane, rubber and oil darken them; sand gathers by the kerb and in the hollows
       const wide = mask.z.mul(20).max(3), x = p.x.div(wide).mul(2).abs(), lane = smoothstep(0.24, 0.0, x.sub(0.28).abs()).max(smoothstep(0.2, 0.0, x.sub(0.72).abs())).mul(b.r.mul(0.6).add(0.5)).clamp(0, 1), edge = smoothstep(0.86, 1.0, x.add(b.r.sub(0.5).mul(0.12)));
       const sand = clamp(stone.oneMinus().mul(0.55).add(edge.mul(0.5)).add(smoothstep(0.62, 0.8, a.b).mul(0.25)), 0, 0.85), moss = smoothstep(0.6, 0.85, b.b.mul(0.6).add(a.g.mul(0.5))).mul(stone.oneMinus()).mul(edge.mul(0.7).add(0.3)).mul(0.6);
-      col.assign(mix(mix(t.rgb.mul(vec3(0.97, 1.0, 1.04)).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.09, 0.08, 0.064).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss).mul(gain));
-      // seen from far the joints melt into the colour, and so does their bump
-      rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn, hit, smoothstep(14, 60, dist).mul(-0.45).add(1))); gloss.assign(stone.mul(0.62).add(0.1)); facet.assign(nn.mul(stone).mul(0.085)); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
+      // the ground under them gave way where the wheels pass, and a little everywhere: slopes of one or two degrees that only show when the light skims them
+      const sink = x.sub(0.5).abs().sub(0.22).clamp(-0.12, 0.12).mul(x.sub(0.5).sign()).mul(p.x.sign()).mul(0.16), sway = vec2(b.r.sub(0.5).mul(0.07).add(sink), macro(w.xz.mul(0.13).add(0.37)).r.sub(0.5).mul(0.07)).toVar();
+      col.assign(mix(mix(t.rgb.mul(vec3(0.97, 1.0, 1.04)).mul(a.r.sub(0.5).mul(0.55).add(1)).mul(lane.mul(-0.16).add(1)), vec3(0.09, 0.08, 0.064).mul(b.g.mul(0.5).add(0.65)), sand.mul(0.6)), vec3(0.055, 0.07, 0.025), moss).mul(gain).mul(stone.mul(0.34).add(0.66)));
+      // seen from far the joints melt into the colour, and so does their bump. A stone mirrors as one piece, not grain by grain: its lean throws the picture up and down, and hardly sideways
+      rough.assign(clamp(float(0.86).sub(stone.mul(0.26)).sub(lane.mul(stone).mul(0.16)).add(sand.mul(0.12)), 0.3, 1)); normal.assign(bump(nn.mul(smoothstep(14, 60, dist).mul(-0.45).add(1)).add(sway), hit)); gloss.assign(stone.mul(smoothstep(0.3, 0.72, macro(P.mul(0.85)).r).mul(0.5).add(0.28)).add(0.08)); facet.assign(clamp(texture(base.n, e).level(log2(max(gx.length(), gy.length()).mul(1024)).max(2.4)).ra.mul(2).sub(1).add(sway).mul(vec2(0.3, 1.3)), vec2(-0.022, -0.09), vec2(0.022, 0.09)).mul(stone)); low.assign(clamp(a.r.mul(0.8).add(t.a.oneMinus().mul(0.28)).add(edge.mul(0.12)).add(lane.mul(0.06)), 0, 1));
     }).Else(() => {
       // a shallow basin with nobody in it: still, a little green, ruffled where the air touches it
       const a = macro(g.mul(vec2(0.05, 0.085)).add(vec2(time.mul(0.006), time.mul(0.004)))), b = macro(g.mul(vec2(0.13, 0.21)).sub(vec2(time.mul(0.009), time.mul(-0.007))));
