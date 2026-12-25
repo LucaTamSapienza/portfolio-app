@@ -19,7 +19,7 @@ export class Mirror {
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {
-    const far = length(cameraPosition.sub(positionWorld)), base = vec2(screenUV.x.oneMinus(), screenUV.y), lean = vec2(slope.x.negate(), slope.y).mul(clamp(float(9).div(far.add(3)), 0.15, 1.4));
+    const far = length(cameraPosition.sub(positionWorld)), base = vec2(screenUV.x, screenUV.y.oneMinus()), lean = slope.mul(clamp(float(9).div(far.add(3)), 0.15, 1.4));
     const r = rough.mul(rough), spread = r.mul(0.42).toVar(), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.16), 1)), 0, 5), n = interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(7.13)).mul(61))).toVar(); let sum: N = vec3(0);
     for (let i = 0; i < 4; i++) { const k = n.add(i).div(4).sub(0.35); sum = sum.add(this.map.sample(clamp(base.add(lean).add(vec2(sin(n.mul(40).add(i * 2.1)).mul(spread).mul(0.1), k.mul(spread))), 0.002, 0.998)).level(level).rgb); }
     // a mirror is true at its own height only: up a slope it would show things where they are not
