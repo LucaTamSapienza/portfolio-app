@@ -1,9 +1,10 @@
 // How a street is lit: the light that Cycles left on it, the sky it reflects, the sun of the engine on top.
-import { Color, DataTexture, HalfFloatType, LightingNode, LinearFilter, Vector2, MeshSSSNodeMaterial, MeshStandardNodeMaterial, NearestFilter, RGBAFormat, Vector4, type Texture } from "three/webgpu";
+import { Color, DataTexture, HalfFloatType, LightingNode, LinearFilter, Vector2, MeshSSSNodeMaterial, MeshStandardNodeMaterial, NearestFilter, PhysicalLightingModel, RGBAFormat, Vector4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { BLACK, knob, slot } from "../../core/family.ts";
 import type { Halo } from "../halo.ts";
 import { HALF } from "../bore.ts";
+import { sunlit } from "../sun.ts";
 import { row } from "../tunnel/glow.ts";
 import { LUMA } from "./surface.ts";
 
@@ -11,7 +12,7 @@ const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, iv
 type N = any;
 
 /** What a finished place gives to its materials. */
-export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down and tinted, white as photographed. */ dim?: Color; /** The mouths of its tunnels, whose lamps light the first metres of street. */ gates?: Gate[] }
+export interface Light { /** Light on every wall and road, in the second UV set. */ lightmap: Texture | null; /** Eight texels for every piece that repeats: six colours of light, its paint, the lamp behind its panes. */ pieces: Texture | null; /** Light on open ground from the sky alone. */ sky: number; /** The sky, for whatever shines. */ dome?: Texture | null; /** People are home in the city far away, too. */ night?: boolean; /** Lamps that come and go. */ halo?: Halo | null; /** What a storm leaves of the baked light, colour by colour. White, or nothing, is a clear day. */ shade?: Color; /** The sky turned down and tinted, white as photographed. */ dim?: Color; /** The mouths of its tunnels, whose lamps light the first metres of street. */ gates?: Gate[]; /** Where a low sun stands on the horizon (x, z) and how low it is, 0 to 1. */ low?: Vector4 }
 /** x, z and the direction that goes in, then the light on the road inside. */
 export interface Gate { at: Vector4; tint: Color }
 
@@ -37,9 +38,11 @@ export const isPiece = spot.y.lessThan(-0.5).and(spot.x.greaterThan(-0.5)) as N;
 export const open = property("float", "StreetOpen") as N, soft = property("vec3", "StreetSoft") as N;
 /** How much of the glare at a grazing angle is lost between the stones: 0 for a smooth thing. */
 const matte = property("float", "StreetMatte") as N;
+/** How much of what this point mirrors is the low sky around the sun. */
+const sunward = property("float", "StreetSunward") as N;
 /** Reads the baked light for a surface that looks along `n` (in the space of the eye). */
 export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
-  matte.assign(dull);
+  matte.assign(dull); sunlit.assign(1);
   const e = vec3(skyE).toVar(), w = n.transformDirection(cameraWorldMatrix).toVar();
   If(spot.y.greaterThan(-0.5), () => { e.assign(texture(lightmap, spot).level(0).rgb); }).ElseIf(spot.x.greaterThan(-0.5), () => {
     const q = w.mul(w), side = (v: N, k: number) => texel(v.greaterThan(0).select(int(k), int(k + 1))); e.assign(side(w.x, 0).mul(q.x).add(side(w.y, 2).mul(q.y)).add(side(w.z, 4).mul(q.z)));
@@ -52,7 +55,7 @@ export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
   const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(shade).mul(alone).mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(h.mul(w.y.max(0)).add(wall).add(faced))).add(spill(gates[0]).add(spill(gates[1])).mul(w.y.max(0).mul(0.6).add(0.4))));
 };
 
-const dim = knob(new Color(1, 1, 1), (l) => light(l)?.dim) as N;
+const dim = knob(new Color(1, 1, 1), (l) => light(l)?.dim) as N, low = knob(new Vector4(0, 1, 0, 0), (l) => light(l)?.low) as N;
 const across = (d: N) => vec2(atan(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(-0.9999, 0.9999)).div(Math.PI)));
 /** Reflections of the sky, dimmed where the baked light says the sky is hidden. */
 class SkyReflection extends LightingNode {
@@ -61,12 +64,18 @@ class SkyReflection extends LightingNode {
     const r = roughness as N, ray = r.pow(4).mix(positionViewDirection.negate().reflect(normalView), normalView).normalize().transformDirection(cameraWorldMatrix), up = vec3(ray.x, ray.y.max(0.004), ray.z).normalize();
     // rough things see a blurred sky: every step down the ladder of smaller pictures doubles the blur
     const sky = texture(dome, across(up)).level(r.mul(r.mul(-0.7).add(1.7)).mul(7)).rgb.mul(this.seen).mul(dim);
+    sunward.assign(smoothstep(-0.1, 0.65, dot(ray.xz.normalize(), low.xy)).mul(smoothstep(1.15, 0.45, ray.y)).mul(low.z));
     // a leaf or a bar of a fence knows how much light it gets, not from where: left to the sky, it would mirror a sunrise that a house stands in front of. Rough as it is, it gives back a little of what it got
     b.context.radiance.addAssign(this.seen === open ? mix(sky, vec3(soft).div(Math.PI), smoothstep(0.5, 0.62, r).mul(spot.y.lessThan(-0.5).select(float(1), float(0)))) : sky); return undefined;
   }
 }
+/** What hides a low sun hides the sky around it too. A road in the shade of a hill has no sunrise to mirror: it mirrors the hill, which is as dark as itself. */
+class Skyline extends PhysicalLightingModel {
+  indirect(b: any) { const r = b.context.radiance; r.assign(mix(r, vec3(soft).mul(0.3 / Math.PI), sunward.mul((sunlit as N).oneMinus()))); (super.indirect as any)(b); }
+}
 export class StreetMaterial extends MeshStandardNodeMaterial {
   openNode: N = open;
+  setupLightingModel(): any { return new Skyline(); }
   setupSpecular() { (super.setupSpecular as any)(); (specularF90 as N).assign(matte.oneMinus()); }
   setupEnvironment(): any { return new SkyReflection(this.openNode); }
 }

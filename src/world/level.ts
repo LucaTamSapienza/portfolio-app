@@ -65,6 +65,8 @@ export function stars(d: N): N {
   const px = length(fwidth(d)).max(1e-5), r = max(px.mul(0.46), 0.0006), size = rnd(4).pow(7).mul(1.7).add(0.07), tint = mix(vec3(1, 0.86, 0.7), vec3(0.78, 0.87, 1), rnd(5));
   return tint.mul(size).mul(smoothstep(r.mul(1.5), r.mul(0.4), length(d.sub(at)))).mul(step(0.9905, rnd(6))).mul(smoothstep(0.1, 0.5, d.y));
 }
+/** Which way a low sun stands, and how low: 0 from twenty degrees up, 1 under nine. */
+function horizon(d?: number[]) { if (!d) return undefined; const l = Math.hypot(d[0], d[2]) || 1; return new Vector4(d[0] / l, d[2] / l, Math.min(1, Math.max(0, (0.34 - d[1] / Math.hypot(l, d[1])) / 0.19)), 0); }
 /** Shared exponent colour, as the graphics card packs it. */
 function e5(r: number, g: number, b: number) {
   const m = Math.max(r, g, b); if (m < 1e-6) return 0; let e = Math.max(-16, Math.floor(Math.log2(m))) + 16, d = 2 ** (e - 24); if (Math.floor(m / d + 0.5) === 512) { d *= 2; e++; }
@@ -117,7 +119,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = e5(r, g, b);
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 
-  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
+  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb), low: horizon(info.sun?.toward) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat(ctx.setts ? "sampietrini" : [])));

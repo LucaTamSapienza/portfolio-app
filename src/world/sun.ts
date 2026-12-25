@@ -1,7 +1,7 @@
 // One sun, three shadow maps: the whole place drawn once, a sharper piece around the rider redrawn every few metres,
 // and a small one every frame for whatever moves. Buildings cost nothing per frame and the scooter still gets a crisp shadow.
 import { DirectionalLight, Object3D, ShadowBaseNode, Vector3 } from "three/webgpu";
-import { Fn, float, mix, positionWorld, shadow, smoothstep, uniform, vec4 } from "three/tsl";
+import { Fn, float, mix, positionWorld, property, shadow, smoothstep, uniform, vec4 } from "three/tsl";
 import { Sheet, penumbra } from "./penumbra.ts";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
@@ -20,6 +20,9 @@ const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
 const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (/^trees/.test(c.name)) c.layers.enable(CROWNS); if (!wet(c) && !speck(c)) c.layers.enable(MIRRORED); if (layer === STATIC && !trinket(c)) { c.layers.enable(BIG); if (!wet(c)) c.layers.enable(DRY); } });
 export const asStatic = (o: Object3D) => join(o, STATIC);
 export const asMoving = (o: Object3D) => join(o, MOVING);
+
+/** 0 to 1: how much of the sun this point sees. Written while the light of the sun is worked out, for whoever comes after. */
+export const sunlit = property("float", "SunLit");
 
 class Caster extends Object3D { sheet = new Sheet(); target = new Object3D(); castShadow = true; shadow: any = null; span = 10; reach = 60; color: any = null; type = "SunCaster"; }
 
@@ -73,7 +76,8 @@ export class SunShadow extends ShadowBaseNode {
       this.setupShadowPosition(b);
       const [far, near, moving] = this.maps, d = positionWorld.sub(this.focus).length();
       const world = mix(float(near), float(far), smoothstep(this.nearR.mul(0.62), this.nearR.mul(0.8), d));
-      return vec4(mix(float(1), world.min(float(moving)), this.strength));
+      const seen = world.min(float(moving)).toVar(); (sunlit as any).assign(seen);
+      return vec4(mix(float(1), seen, this.strength));
     })();
   }
   dispose() { for (const c of this.casters) { c.removeFromParent(); c.target.removeFromParent(); } this.maps.forEach((m) => m.dispose?.()); super.dispose(); }
