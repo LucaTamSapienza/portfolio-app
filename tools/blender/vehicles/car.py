@@ -263,7 +263,7 @@ def panda():
     ring = g.displaced(lambda P, u, v: np.full(P.shape[:-1], .0015))
     def open_ring(o, i):                                          # C-shaped seal meeting the mirror plane at both ends
         return chain(o, i[::-1])
-    res["black"] += both(panel(ring, open_ring(rear_win(.010), rear_win(-.006)), "rubber", center=True, gap=0, r=.003, depth=.012, a=9, hmax=.3, ds=.06)); res["glass_rear"] += both(panel(gin, rear_win(0), "glass_side", center=True, **gl_))
+    res["black"] += both(panel(ring, open_ring(rear_win(.021), rear_win(-.010)), "rubber", center=True, gap=0, r=.003, depth=.012, a=9, hmax=.3, ds=.06)); res["glass_rear"] += both(panel(gin, rear_win(0), "glass_smoke", center=True, **gl_))
     def screen(d):
         o = poly_r([(-ws_x(ws_b) - d, ws_b - d, .02), (ws_x(ws_b) + d, ws_b - d, .02), (ws_x(ws_t) + d, ws_t + d, .035), (-ws_x(ws_t) - d, ws_t + d, .035)]); h = half(o); h = h if h[0, 1] < h[-1, 1] else h[::-1]; q = G.front(h); q[0, 0] = q[-1, 0] = 0; return q
     res["black"] += both(panel(ring, open_ring(screen(.004), screen(-.016)), "rubber", center=True, gap=0, r=.003, depth=.012, a=9, hmax=.3, ds=.06)); res["glass"] += both(panel(gin, screen(-.004), "glass_clear", center=True, **gl_))
@@ -324,6 +324,12 @@ def panda():
     p, n, *_ = S.frame(*fz([(.835, .722)]).T); res["lamps"] += both(xf(lathe([(.019, 0), (.018, .008, .004), (0, .012)], "glass_orange", axis="z", n=16), aim(n[0], up=(0, 1, 0)) @ np.diag([1.25, 1, 1]), p[0]))
     p = S.frame(*B.back([(0.0, .742)]).T)[0][0]; res["black"] += lathe([(.017, 0), (.017, .010, .003), (.008, .011), (.008, .008), (0, .008)], "plastic_black", axis=(0, 0, -1), c=p, n=16)
 
+    # the wiper asleep on the rear window, and the recess where four fingers open the hatch, with its two small lamps for the plate
+    if LEVEL[0] < 2:
+        rp = lambda x, y, d: (lambda q_: g(*q_)[0] + g.frame(*q_)[1][0] * d)(G.back([(abs(x) + 1e-6, y)]).T) * [1 if x >= 0 else -1, 1, 1]
+        res["black"] += tube([rp(-.02, rb - .034, .004), rp(-.02, rb - .032, .022), rp(-.05, rb + .010, .020), rp(-.20, rb + .030, .015)], .0062, "plastic_black", n=6) + tube([rp(x, rb + .022 + .035 * (x + .40), .0085) for x in np.linspace(-.40, -.02, 8)], .0050, "rubber", n=5)
+        p_, n_, *_ = S.frame(*B.back([(1e-6, .826)]).T); p_, n_ = p_[0] * [0, 1, 1], n_[0] * [0, 1, 1]; Rk = aim(unit(n_), up=(0, 1, 0)); box_ = lambda w_, h_, r_, y_=0.0: poly_r([(-w_, y_ - h_, r_), (w_, y_ - h_, r_), (w_, y_ + h_, r_), (-w_, y_ + h_, r_)])
+        res["black"] += xf(extrude(box_(.128, .031, .010), -.004, .009, "plastic_black", holes=[box_(.112, .015, .006, -.006)], r=.003, axis="z"), Rk, p_) + xf(extrude(box_(.114, .017, .006, -.006), -.003, .0008, "black_hole", r=0, axis="z", caps=(False, True)), Rk, p_) + xf(extrude(box_(.108, .0045, .003, .007), .001, .012, "plastic_black", r=.002, axis="z"), Rk, p_)
     # inside: skins facing in, so the car is not hollow seen through its windows
     inn = dict(gap=0, rim=False, a=22, hmax=.35, ds=.12)
     def back_side(ch, mat):
@@ -667,7 +673,7 @@ def underbody(res, zf, zr, R, W, floor, front, rear, half, nose=.36, wells=(.055
     o += box((half * 2 - .10, .04, zf - zr - 2 * R - .16), "underbody", r=.01, t=(0, floor, (zf + zr) / 2)) + box((half * 2 - nose, .16, front - zf + .30), "underbody", r=.02, t=(0, floor + .08, (front + zf - .30) / 2)) + box((half * 2 - nose, .16, zr - rear + .30), "underbody", r=.02, t=(0, floor + .10, (rear + zr + .30) / 2))
     n = {0: 14, 1: 8, 2: 6}[LEVEL[0]]; rw = R + .072
     for z, out in ((zf, wells[0]), (zr, wells[1])):
-        a = np.radians(np.linspace(-12, 192, n + 1)); yy = R + rw * np.sin(a); zz = z + rw * np.cos(a); x0, x1 = half - .24, half + out
+        a = np.radians(np.linspace(14, 166, n + 1)); yy = R + rw * np.sin(a); zz = z + rw * np.cos(a); x0, x1 = half - .24, half + out
         if skin:                                                  # reach the sheet itself, all along the arch
             x0 = inner[z]; x1 = skin(yy, zz) - .010
         P = np.stack([np.stack([np.zeros(n + 1) + x, yy, zz], 1) for x in (x0, x1)], 1); N = np.stack([np.stack([0 * a, -np.sin(a), -np.cos(a)], 1)] * 2, 1); o += both([quads(P, N, "underbody")])
