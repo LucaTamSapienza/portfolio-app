@@ -71,10 +71,10 @@ x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]
 side = P[..., 0]
 near_to = lambda c, s=(1, 1, 1): np.sqrt(((x - c[0]) * s[0]) ** 2 + ((y - c[1]) * s[1]) ** 2 + ((z - c[2]) * s[2]) ** 2)
 over = lambda col, c, k: col * (1 - k[..., None]) + np.array(c) * k[..., None]
-STRAW, DARK, CREAM = (.250, .222, .182), (.030, .027, .025), (.62, .57, .49)
+STRAW, DARK, CREAM = (.165, .142, .112), (.013, .012, .011), (.40, .355, .29)
 
 col = soft(half, 9); l = (col @ LUM)[..., None]
-col = col / np.maximum(l, .01) * (np.clip(l, .06, .3) * .9 + .045)       # the body as a calm middle tone, its own drawing underneath
+col = col / np.maximum(l, .01) * (np.clip(l, .04, .26) * .8 + .02)       # the body as a calm middle tone, its own drawing underneath
 wob = .004 * np.sin(z * 95 + side * 40) + .003 * np.sin(side * 160 + y * 50)
 head = step(-y, .195, .215) * step(z, .235, .262)
 trunk = (1 - head) * step(z, .13, .17)
@@ -84,33 +84,37 @@ col = over(col, DARK, flank * bars(y + wob, .040, .15) * .72)
 col = over(col, DARK, trunk * step(N[..., 2], .5, .85) * step(.016 - x, -.004, .004) * .8)       # line down the back
 leg = (1 - trunk) * (1 - head) * step(z, .035, .055) * (y < .2)
 col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .034, .05) * .82)
-paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.36, .32, .265), paw * .85)
-# bib and throat: the pale patch under the face that says which way she is turned
-bib = step(-y, .150, .178) * step(z, .105, .15) * (1 - step(z, .262, .272)) * step(-N[..., 1], -.15, .45) * (1 - leg)
-col = over(col, (.50, .455, .385), bib * .85)
-for h, k in ((.205, .55), (.163, .45)):                                                          # two necklaces, open at the front
-    col = over(col, DARK, bib * np.exp(-((z - h - 6 * x * x + wob * .5) / .0055) ** 2) * k * step(x, .004, .016))
+paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.24, .21, .165), paw * .85)
+# throat and chest: tawny, a shade above the flanks, and it fades out everywhere: an edge here is a shawl around her neck
+bib = step(-y, .135, .20) * step(z, .09, .19) * (1 - step(z, .255, .275)) * step(-N[..., 1], -.35, .75) * (1 - step(x, .012, .052)) * (1 - leg)
+col = over(col, (.30, .262, .205), bib * .75)
+front = step(-y, .11, .16) * step(z, .10, .14) * (1 - step(z, .255, .27)) * (1 - leg)
+for h, k in ((.232, .55), (.205, .8), (.178, .7), (.150, .6)):                                     # necklaces, broken at the front
+    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0052) ** 2) * k * (.35 + .65 * step(x, .003, .018)))
 # the face
 E_ = (.0155, -.2435, .2925)
 de = near_to(E_)
 face = head * step(-y, .222, .238)
 col = over(col, STRAW, head * .75)
-cap = head * step(z, .306, .318) * (1 - face * .6); col = over(col, DARK, cap * .80)
-brow = head * step(z, .299, .305) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.030 - x, -.004, .004)
-col = over(col, DARK, brow * bars(side + 0.0, .0150, .15) * .85)                                    # the M, as four strokes
+cap = head * step(z, .309, .319); col = over(col, DARK, cap * .88)
+brow = head * step(z, .2985, .3035) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.030 - x, -.004, .004)
+col = over(col, DARK, brow * bars(side, .0125, .1) * .92)                                    # the M, as four strokes
 for a, b in (((.026, -.236, .290), (.046, -.205, .277)), ((.021, -.238, .279), (.043, -.205, .259))):   # two lines across each cheek
-    a, b = np.array(a), np.array(b); Q = np.stack([x, y, z], -1); t = np.clip(((Q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
-    col = over(col, DARK, head * np.exp(-(np.linalg.norm(Q - a - t[..., None] * (b - a), axis=-1) / .0036) ** 2) * .85)
-col = over(col, CREAM, head * step(.0205 - de, -.003, .003) * .75)
-col = over(col, DARK, head * step(.0132 - de, -.0012, .0012))
-col = over(col, (.20, .13, .085), head * np.exp(-(x / .0065) ** 2) * step(-y, .244, .250) * step(z, .278, .284) * .8)       # warm bridge of the nose
-muz = head * step(-y, .246, .254) * step(.279 - z, -.003, .003); col = over(col, (.74, .69, .61), muz * .95)
-chin = step(-y, .222, .24) * step(.268 - z, -.004, .004) * step(z, .238, .250); col = over(col, (.70, .65, .57), chin * .8)
+    a, b = np.array(a)[1:], np.array(b)[1:]; Q = np.stack([y, z], -1); t = np.clip(((Q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
+    col = over(col, DARK, head * step(x, .018, .024) * np.exp(-(np.linalg.norm(Q - a - t[..., None] * (b - a), axis=-1) / .0036) ** 2) * .85)
+col = over(col, CREAM, head * step(.0185 - de, -.0025, .0025) * .7)
+col = over(col, DARK, head * step(.0138 - de, -.0010, .0010))
+col = over(col, (.115, .080, .055), head * np.exp(-(x / .0070) ** 2) * step(-y, .244, .250) * step(z, .276, .282) * (1 - step(z, .296, .303)) * .85)   # warm bridge of the nose
+q = np.stack([x, y, z], -1); a, b = np.array((.0095, -.2525, .286)), np.array((.0065, -.2625, .2745)); t = np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
+col = over(col, DARK, head * np.exp(-(np.linalg.norm(q - a - t[..., None] * (b - a), axis=-1) / .0026) ** 2) * .85)     # from the corner of the eye down to the nose
+muz = head * step(-y, .243, .256) * step(.277 - z + .25 * np.minimum(.010 - x, 0), -.003, .003) * (1 - .8 * step(x, .014, .024)); col = over(col, (.52, .47, .39), muz * .9)
+chin = step(-y, .222, .24) * step(.268 - z, -.004, .004) * step(z, .238, .250); col = over(col, (.50, .45, .37), chin * .8)
 ear = step(z, .318, .328) * step(x, .022, .029)
 inside = ear * step(-N[..., 1], -.05, .35)
-col = over(col, (.022, .020, .020), ear * (1 - inside)); col = over(col, (.52, .42, .36), inside * .9)
+col = over(col, (.022, .020, .020), ear * (1 - inside)); col = over(col, (.36, .27, .21), inside * .9)
 raw = soft(half, 2); red = np.clip((raw[..., 0] / np.maximum(raw[..., 1], 1e-3) - 1.75) / .5, 0, 1) * step(B, .3, .6); col = over(col, (.34, .13, .10), red)
 col = np.clip(soft(col, 2), .02, .85)
+seen = on.ravel().copy(); P0 = P.reshape(-1, 3)[seen]
 for _ in range(14):                                          # bleed over the empty paper, or the small pictures of it go grey
     e = soft(col, 3, on.astype(float)); f = np.zeros((M, M)); f[:] = on
     grown = soft(np.ones((M, M)), 3) > .05; new = grown & ~on; col[new] = e[new]; on |= new
@@ -123,4 +127,16 @@ def write(c, name, px):
     i.pixels.foreach_set(np.dstack([s, np.ones((px, px))]).astype(np.float32).ravel()); i.filepath_raw, i.file_format = os.path.join(OUT, name + ".png"), "PNG"; i.save(); print("COAT", name, px)
 
 
-write(col, "coat_far", 512); write(np.clip(near, .012, .85), "coat_near", S)
+def look(c, name, back=0, w=420):
+    """Seen from the front and from three quarters, in plain colour: enough to judge a drawing."""
+    q = c.reshape(-1, 3)[seen]; out = []
+    for a in (0, .7, -1.57):
+        X, Y = P0[:, 0] * np.cos(a) + P0[:, 1] * np.sin(a), -P0[:, 0] * np.sin(a) + P0[:, 1] * np.cos(a)
+        for x0, z0, s_ in ((0, .27, .16), (0, .19, .32)):
+            cx = -(.21 if a else 0) * np.sin(a); u, v = ((X - cx - x0) / s_ + .5) * w, (.5 - (P0[:, 2] - z0) / s_) * w; ok = (u >= 1) & (u < w - 1) & (v >= 1) & (v < w - 1); o = np.argsort(-Y[ok]); im = np.full((w, w, 3), .18)
+            for dx in (0, 1): im[v[ok][o].astype(int), u[ok][o].astype(int) + dx - 1 + 1 - dx] = q[ok][o]
+            im[v[ok][o].astype(int), u[ok][o].astype(int)] = q[ok][o]; out.append(im)
+    im = np.vstack([np.hstack(out[::2]), np.hstack(out[1::2])]); write(np.pad(im, ((0, 3 * w - 2 * w), (0, 0), (0, 0)))[::-1], name, 3 * w)
+
+
+look(col, "look_far"); write(col, "coat_far", 512); write(np.clip(near, .012, .85), "coat_near", S)

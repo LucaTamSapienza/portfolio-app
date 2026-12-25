@@ -68,7 +68,8 @@ if __name__ == '__main__':                                    # look again at a 
     if opt('dressed'):                                        # after 06_dress: what the game will get
         open_blend('06_' + w)
         t = opt('dressed') if isinstance(opt('dressed'), str) else ''
-        sheet(obj('polo' + t), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj('jeans' + t), obj('collar'), obj('harness')])
+        j = 'jeans' + (t if t != '_high' else '')
+        sheet(obj('polo' + t), os.path.join(PICS, opt('out', 'draft') + '.png'), [obj(j), obj('collar'), obj('harness')])
         sys.exit()
     open_blend('02_patterns')
     for n in ('jeans', 'polo'):

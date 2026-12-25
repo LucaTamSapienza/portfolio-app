@@ -45,7 +45,7 @@ export function furUniforms(): FurUniforms {
 
 /** Hair is not a surface: it shines along rings, scatters sideways and glows when the light is behind it. After Marschner and Karis. */
 class FurLighting extends LightingModel {
-  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any) { super(); }
+  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any) { super(); }
 
   direct({ lightDirection: L, lightColor, reflectedLight }: any) {
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
@@ -73,7 +73,7 @@ class FurLighting extends LightingModel {
     const through = smoothstep(-0.75, 0.15, nl);
     const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(3.2);
 
-    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine)).mul(this.occ).add(TT);
+    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine).mul(this.calm)).mul(this.occ).add(TT);
     const lit = saturate(nl).mul(lightColor);
     const wet = BRDF_GGX({ lightDirection: L, f0: vec3(0.04), f90: float(1), roughness: float(0.38) } as any);
     reflectedLight.directDiffuse.addAssign(mix(fur.mul(lightColor), C.div(Math.PI).mul(lit), this.bare));
@@ -170,7 +170,9 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const strand = normalize(normalize(hairDir).add(jitter));
   // deep in the coat little light arrives; the tips keep all of it
   const occ = skin.select(mix(float(0.42), float(1), bare), mix(mix(0.3, 0.62, away), 1.08, pow(h, 0.8)));
-  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms) as any;
+  // the two highlights belong to single hairs: spread over a tuft they lay a white veil on the black stripes
+  const sheen = mix(float(1), float(0.22), away);
+  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms, sheen) as any;
   // an outline lit from behind is in the shade of its own body unless it is looked up a little outside
   m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.012)) as any;
   return m;

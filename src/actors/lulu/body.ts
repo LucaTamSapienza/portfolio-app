@@ -15,12 +15,15 @@ const SIZE = 1.13;
 /** In the bag she stands up and leans out of one corner, so that her face has the street behind it and not the helmet:
  *  metres to the side and up, metres towards whoever follows, radians of lean shared along the back. */
 const PEEK = { side: 0.052, up: 0.07, back: 0.012, lean: 0.62 };
+/** Beyond this distance a whisker is thinner than a tenth of a pixel, and all it can do is sparkle. */
+const WHISKERS = 1.7;
 const BACKBONE = ["spine_02", "spine_03", "chest", "neck_01"] as const;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, 1);
 
 export class Lulu {
   readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
+  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private near = true;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
   constructor(gltf: GLTF, light: ActorLight, shells: number) {
     this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh; this.fur = growFur(get("body"), { shells }); this.eye = new Eye((get("eyeball_l").material as any).map);
@@ -29,6 +32,10 @@ export class Lulu {
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
     this.chain = ([["neck_01", 0.25], ["neck_02", 0.3], ["head", 0.45]] as const).map(([n, w]) => { const b = this.cat.getObjectByName(n) as Bone; return [b, w, b.quaternion.clone()]; });
     this.trunk = BACKBONE.slice(0, 3).map((n) => { const b = this.cat.getObjectByName(n)!; return [b, b.quaternion.clone()]; }); this.cat.scale.setScalar(SIZE);
+    // lids that rest a little on the eye, more in the sun: wide open all the time is a frightened cat, or a stuffed one
+    const c = gltf.animations.find((a) => a.name === "blink"); if (c) { this.lids = this.mixer.clipAction(AnimationUtils.makeClipAdditive(Object.assign(c.clone(), { name: "lids" }))); this.lids.play(); this.lids.paused = true; this.lids.time = 0.09; this.lids.weight = 0.25; }
+    const hairs = this.cat.getObjectByName("whiskers"), at = new Vector3(), eye = new Vector3(); this.fur.coat.onBeforeRender = (_r: unknown, _s: unknown, cam: any) => { if (hairs && cam.isPerspectiveCamera) this.near = at.setFromMatrixPosition(hairs.matrixWorld).distanceTo(eye.setFromMatrixPosition(cam.matrixWorld)) * Math.tan((cam.fov ?? 50) * Math.PI / 360) / 0.4663 < WHISKERS; };
+    this.whiskers = hairs;
     this.pose("backpack", true);
   }
   /** What she does while she is not walking. */
@@ -48,7 +55,7 @@ export class Lulu {
   /** Radians away from where her body points. */
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** 0 in full sun, 1 in the dark. */
-  pupil(v: number) { this.eye.pupil = v; }
+  pupil(v: number) { this.eye.pupil = v; if (this.lids) this.lids.weight = 0.36 - 0.24 * v; }
   /** Air against the coat, in world space. */
   air(x: number, y: number, z: number, dt: number) { this.wind.set(damp(this.wind.x, x, 6, dt), damp(this.wind.y, y, 6, dt), damp(this.wind.z, z, 6, dt)); this.fur.uniforms.push.value.copy(this.wind); }
 
@@ -73,6 +80,7 @@ export class Lulu {
       if (!b?.parent) continue; b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(this.p).premultiply(this.q.copy(this.r).invert()); // parent as seen from the body
       const inv = PI.copy(this.p).invert(); this.q.setFromAxisAngle(UP, yaw * k).multiply(TMP.setFromAxisAngle(SIDE, -pitch * k)).multiply(TMP.setFromAxisAngle(AHEAD, roll * k)); b.quaternion.premultiply(this.p).premultiply(this.q).premultiply(inv); b.updateMatrixWorld(true);
     }
+    if (this.whiskers) this.whiskers.visible = this.near;
     if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag));
   }
 }

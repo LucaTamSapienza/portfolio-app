@@ -3,7 +3,7 @@ meshes, pack the shared atlas. --pose ride|walk"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
-import fk, patterns, pack, straps, scene, bmesh
+import fk, patterns, pack, straps, scene, bmesh, folds
 import hardware as hw
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
@@ -107,6 +107,14 @@ for o, times in ((jeans, 2), (polo, 1)):
     for _ in range(8):
         c = average(o, np.repeat((chess(o, x) >= .75).astype(float)[:, None], 3, 1), 6)[:, 0]
         x = average(o, x, 3, .5, np.clip(c * 6, 0, 1))
+    if o is jeans and which == 'ride':
+        # behind a bent knee two layers of denim are pressed into each other and their corners come through: that hollow is ironed
+        for s in 'lr':
+            hip, knee, foot = (np.array(rig.pose.bones[n + s].matrix.translation) for n in ('thigh_', 'calf_', 'foot_'))
+            pit = (hip + foot) / 2 - knee; pit /= np.linalg.norm(pit)
+            ids = np.zeros(len(x), bool); ids[sorted({i for r in info['jeans']['legs'][s] for i in r})] = True
+            for _ in range(3):
+                x = average(o, x, 14, .5, ids * np.clip(1.6 - np.linalg.norm(x - knee - pit * .075, axis=1) / .085, 0, 1))
     print('CHESS', o.name, was, 'to', int((chess(o, x) >= .75).sum()), 'vertices')
     set_coords(o, x)
 def ring_fit(x, ids, waves, k):
@@ -120,6 +128,54 @@ def ring_fit(x, ids, waves, k):
     t = np.linspace(0, d[-1], len(ids), endpoint=False)
     q = np.stack([np.interp(t, d, np.r_[q[:, i], q[0, i]]) for i in range(3)], -1)
     x[ids] = p * (1 - k) + q * k
+
+
+# ---- the folds people can see: the simulated ones deeper, then a few laid by hand (see folds.py)
+def deepen():
+    x = coords(polo)
+    low = average(polo, x, 40)
+    rr, rings, cuff = info['polo']['sleeves'], info['polo']['rings'], info['polo']['cuff']
+    gain = np.zeros(len(x))
+    for s in 'lr':
+        for i, r in enumerate(rr[s]):
+            gain[r] = np.interp(i, [3, 9, 18, 28, 34, len(rr[s]) - cuff - 2, len(rr[s]) - cuff], [0, .5, .3, 0, .6, .6, 0])
+    for i, r in enumerate(rings):
+        gain[r] = np.maximum(gain[r], np.interp(i, [6, 9, 18, 26], [0, .7, .7, .3]))
+    x += (x - low) * average(polo, np.repeat(gain[:, None], 3, 1), 4)
+    set_coords(polo, x)
+    nr = np.empty(len(x) * 3)
+    set_coords(polo, low); polo.data.update(); polo.data.vertices.foreach_get('normal', nr); nr = nr.reshape(-1, 3)
+    tree = tree_of(polo)
+    def cast(a, b):
+        co, no, _, d = tree.ray_cast(Vector((a, 1.5, b)), Vector((0, -1, 0)))
+        return None if co is None else np.array(co)
+    J = lambda n: np.array(rig.pose.bones[n].matrix.translation)
+    laid = []
+    for s, seed in (('l', 11), ('r', 29)):
+        sh, el, wr = (J(n + s) for n in ('upperarm_', 'lowerarm_', 'hand_'))
+        R = rr[s]
+        elbow = int(np.argmin(np.linalg.norm(np.array([low[r].mean(0) for r in R]) - el, axis=1)))
+        if which == 'ride':
+            laid += folds.sleeve(low, R, elbow, len(R) - cuff, (sh, el, wr), seed)
+            pit = low[R[0]][np.argmin(low[R[0]][:, 2])]
+            laid += folds.shoulder(cast, pit, seed)
+    if which == 'ride':
+        laid += folds.trunk(cast, float(low[rings[6]][:, 2][low[rings[6]][:, 1] > low[rings[6]][:, 1].mean()].mean()), 5)
+    hold = np.ones(len(x))
+    for s in 'lr':
+        for i, r in enumerate(rr[s][-cuff - 2:]):
+            hold[r] = max(0, .5 - .5 * i)
+    for r in rings[:6]:
+        hold[r] = 0
+    mv = np.zeros_like(x)
+    for line, high, wide, lean in laid:
+        a = folds.ridge(low, nr, line, high, wide, lean)
+        big = np.linalg.norm(a, axis=1) > np.linalg.norm(mv, axis=1)        # where two folds meet the taller one wins: cloth does not add up
+        mv = np.where(big[:, None], a, mv)
+    x += average(polo, mv, 1, .35) * hold[:, None]
+    set_coords(polo, x)
+    print('FOLDS', len(laid), 'by hand, up to', round(float(np.linalg.norm(mv, axis=1).max()) * 1000, 1), 'mm')
+deepen()
 
 
 # A ribbed cuff is elastic: it sits round the wrist, while the sleeve behind it is free to crumple.
@@ -423,10 +479,11 @@ under = (np.abs(inside[:, 0]) < .125) & (inside[:, 2] > -.40) & (inside[:, 2] < 
 trunk_ids = np.zeros(len(x), bool)
 trunk_ids[sorted({i for r in info['polo']['rings'] for i in r} | {i for k in ('front_ids', 'back_ids') for r in info['polo'][k] for i in r})] = True
 chest = trunk_ids & (x[:, 1] < x[trunk_ids, 1].mean())
+spend[~trunk_ids] = .3
 spend[under & trunk_ids] = 1
 spend[chest] = .85
 hems = {i for s in 'lr' for r in info['jeans']['legs'][s][-2:] for i in r}
-thin(jeans, 10500, hems); thin(polo, 11500, set(firm), spend)
+thin(jeans, 9000, hems); thin(polo, 13000, set(firm), spend)
 for o in (jeans, polo):
     o.vertex_groups.remove(o.vertex_groups['thin'])
 thin(obj('jeans_lod1'), 3600); thin(obj('polo_lod1'), 3000)

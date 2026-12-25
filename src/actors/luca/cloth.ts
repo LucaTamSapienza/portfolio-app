@@ -34,9 +34,10 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
   if (w && f) { l.weave = f[w.cloth]; l.weaves = METRES / w.size; l.relief = w.relief; l.thread = w.thread; if (w.fuzz) l.fuzz = new Color(w.fuzz).multiplyScalar(0.6); }
   // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
   // shadow. Asking for the shadow a finger above the cloth hides them.
-  if (kind === "denim" || kind === "knit") l.lift = 0.012;
+  // The folds of the knit are deeper than that, and a fold that shades its neighbour on so coarse a map is a stain.
+  if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
   // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
-  if (kind === "knit") l.specular = 0.45; if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.5;
+  if (kind === "knit") l.specular = 0.45; if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
