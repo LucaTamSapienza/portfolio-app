@@ -65,9 +65,9 @@ class Field:
                 if k in down:      # it is down: all of it on the earth, one end still where it stood, and its wires with it
                     L = np.linalg.norm(top - g); d_ = v3(np.sin(a), 0, np.cos(a)); lie = lambda t: s.at((g + d_ * L * t)[[0, 2]], r * .8); g, top = lie(0), lie(1); path = [lie(0), lie(.5), lie(1)]
                 else: path = [g - UP * .15, (g + top) / 2 + v3(rng.normal(0, .015), 0, rng.normal(0, .015)), top]
-                bag.tube("b_fence", "prop", path, r, 5 if k not in down else 7, tint=tuple(c), mask=(.95, 0, 0, .8)); s.posts.append((k in down, path, r))
+                bag.tube("b_fence", "prop", path, r, 5, tint=tuple(c), mask=(.95, 0, 0, .8)); s.posts.append((k in down, path, r))
                 if prev is not None:
-                    for h in (.42, .9): u = np.linspace(0, 1, 9)[:, None]; w = (prev[0] + prev[1] * h) * (1 - u) + (g + (top - g) * h) * u - UP * rng.uniform(.03, .16) * 4 * u * (1 - u); w[:, 1] = np.maximum(w[:, 1], [s.y(q[0], q[2]) + .012 for q in w]); bag.tube("b_fence", "prop", w, .006, 3, tint=RUST, mask=(.8, 0, 0, .6))
+                    for h in (.42, .9): u = np.linspace(0, 1, 9 if {k, k - 1} & set(down) else 6)[:, None]; w = (prev[0] + prev[1] * h) * (1 - u) + (g + (top - g) * h) * u - UP * rng.uniform(.03, .16) * 4 * u * (1 - u); w[:, 1] = np.maximum(w[:, 1], [s.y(q[0], q[2]) + .012 for q in w]); bag.tube("b_fence", "prop", w, .006, 3, tint=RUST, mask=(.8, 0, 0, .6))
                 prev = (g, top - g)
     def garden(s, rng):
         """Rows of beans on crossed reeds, cabbages, tomatoes left to dry, a shed made of doors, a bathtub for the water."""

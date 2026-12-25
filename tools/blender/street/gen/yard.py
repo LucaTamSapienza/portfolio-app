@@ -41,8 +41,8 @@ class Yard:
             t = base["tint"](L, W) if base else np.tile((.95, .95, .92, .5), (len(W), 1)); l = s.local(W); d = shapely.distance(s.edge, shapely.points(l)); k = np.clip(1 - d / .5, 0, 1)[:, None]; damp = np.exp(-(((l[:, 0] - 12.7) / .6) ** 2 + ((l[:, 1] - 1.2) / 1.6) ** 2))[:, None]; t[:, :3] *= (1 - .16 * k) * (1 - .4 * damp) * np.array([1.0, .97, .92]); return t
         return dict(mask=mask, tint=tint)
     def earth(s):
-        g = s.S.g; hole = Polygon(s.xz(np.array(s.edge.buffer(-.10).exterior.coords)[:-1])); house = Polygon(next(b for b in s.S.plan.d["buildings"] if b["id"] == HOUSE)["poly"]).buffer(-.3); base = g.worn(s.area) if g.worn else None
-        for q in polys(s.area.buffer(.03).difference(unary_union([hole, house]))): g.emit("land_yard", "land", q, lambda L: L, lambda L, W: W, q.bounds, dens=8, cell=.6, lift=LOW, **s.worn(q, base))
+        g = s.S.g; hole = Polygon(s.xz(np.array(s.edge.buffer(-.16).simplify(.05).exterior.coords)[:-1])); house = Polygon(next(b for b in s.S.plan.d["buildings"] if b["id"] == HOUSE)["poly"]).buffer(-.3); base = g.worn(s.area) if g.worn else None
+        for q in polys(s.area.buffer(.03).difference(unary_union([hole, house]))): g.emit("land_yard", "land", q, lambda L: L, lambda L, W: W, q.bounds, dens=8, cell=1.3, lift=LOW, **s.worn(q, base))
 
     # ---- the concrete ----
     def sheet(s, g, tint, up=0.0, chunk=None, mask=None, cell=.17, own=False, mat="cement", tilt=(0, 0), turn=0.0):
@@ -62,7 +62,7 @@ class Yard:
         u, o = V[:, 0], V[:, 1]; wob = lambda a, b, k: np.sin(u * a + 1.7 * np.sin(o * b + k)) * np.sin(o * a * .9 + 1.3 * np.sin(u * b * 1.1 + k * 2)); c = np.tile(tint[:3], (len(V), 1)) * (1 + .055 * wob(1.3, .9, 1) + .045 * wob(3.7, 2.1, 2) + .035 * wob(9, 6, 3))[:, None]
         for x, y, w, h, k, t in s.SPILT: d = np.hypot((u - x) / w, (o - y) / h) + .16 * wob(7, 5, x) + .09 * wob(17, 11, y); q = np.clip(1.15 - d, 0, 1); q = (q * q * (3 - 2 * q))[:, None] * k; c *= 1 - q * (1 - .35 * np.array(t))
         for x in (3.15, 4.72): c *= 1 - (.15 * np.exp(-((u - x - .05 * np.sin(o)) / .13) ** 2) * np.clip(o / 1.2, 0, 1) * (.75 + .25 * wob(2, 1.5, 4)))[:, None]
-        near = np.clip(1 - shapely.distance(s.rim, shapely.points(V)) / (.24 + .16 * wob(4, 2.6, 5)), 0, 1) * (o > .3); k = (near * (.62 + .25 * wob(8, 5, 6)))[:, None]; c = c * (1 - k) + np.array((.40, .355, .29)) * k
+        near = np.clip(1 - shapely.distance(s.rim, shapely.points(V)) / (.13 + .10 * wob(4, 2.6, 5)), 0, 1) * (o > .3); k = (near * (.42 + .25 * wob(8, 5, 6)))[:, None]; c = c * (1 - k) + np.array((.40, .355, .29)) * k
         foot = np.clip(1 - o / (.16 + .09 * wob(3, 2, 7)), 0, 1)[:, None] * .5; c = c * (1 - foot) + np.array((.30, .33, .24)) * foot; return np.concatenate([np.clip(c, .03, .9), np.full((len(V), 1), .75)], 1)
     def dirt(s, V):
         """Rain washes the middle: earth stays along the edges and at the foot of the wall."""
@@ -96,7 +96,8 @@ class Yard:
         steps = sbox(6.95, -.2, 8.15, 1.6); pieces = [p for p in polys(s.edge.difference(unary_union(cuts))) if p.area > .0015]
         for p in pieces:
             c = p.centroid; new = 5.42 < c.x < 8.05 and c.y < 2.3; t = tone * r.normal(1, .035) * (1.10 if new else 1) * np.array([1, 1, 1 + r.normal(0, .012)]); up = float(r.normal(0, .0008)) - (.004 if p.area < .3 else 0); tilt = r.normal(0, .0007 if p.area > .5 else .010, 2); s.sheet(p, (*np.clip(t, 0, 1), .75), up, own=True, tilt=tilt, turn=float(r.uniform(0, .2)) if p.area > 2 else 0); s.skirt(p.simplify(.002), (*(t * .72), .9), up, tilt)
-        s.sheet(s.edge.buffer(-.02), (.17, .145, .115, .8), -.019, mask=(0, 1, 0, 0), cell=1.0)      # what has collected at the bottom of every crack
+        low = s.edge.buffer(-.02); climb = sbox(s.gate[0] - .5, -.2, s.gate[1] + .5, .9)
+        for q, cell in ((low.difference(climb), 1.0), (low.intersection(climb), .17)): s.sheet(q, (.17, .145, .115, .8), -.019, mask=(0, 1, 0, 0), cell=cell)      # what has collected at the bottom of every crack: cut as small as the concrete where this climbs, or it comes out of it
         plain = s.edge.simplify(.12); s.sheet(max(polys(plain), key=lambda q: q.area), (*tone, .75), 0, chunk=s.name.replace("rich_", "lite_"), cell=2.0)
         # what has bitten off lies next to it
         for p, k in (((6.35, 4.35), .13), ((6.62, 4.12), .08), ((9.2, 4.32), .10), ((.62, 3.75), .15), ((.95, 4.05), .09), ((12.3, 3.55), .14), ((12.05, 3.75), .07), ((3.3, 7.62), .09), ((1.9, 4.38), .08)):
@@ -190,8 +191,8 @@ def trail(v):
 PLANTS = {"geranium": geranium, "basil": basil, "succulent": succulent, "tin": tin, "trail": trail}
 def big(v):
     def b(p):
-        clay(p, .20, .36, np.array(TERRA) * (.92, 1.02)[v], n=20); clay_ = (.27, .35, .27)
-        if v: shoots(p, 111, 30, 26, .17, .62, .34, .0075, .036, clay_, .10, 4)      # rosemary
+        clay(p, .20, .36, np.array(TERRA) * (.92, 1.02)[v], n=20); clay_ = (.36, .45, .33)
+        if v: shoots(p, 111, 34, 34, .19, .56, .34, .0125, .042, clay_, .42, 3)      # rosemary
         else: shoots(p, 112, 20, 17, .24, .74, .34, .040, .078, (.21, .33, .13), .30, 6)
     return b
 def planter(p):
