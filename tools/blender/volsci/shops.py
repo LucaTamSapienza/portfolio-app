@@ -129,7 +129,8 @@ def light(r):
         for j in np.nonzero(through)[0]: day[i] += w[j] * (.55 + .45 * max(0, q[j, 1])) * (tree.ray_cast(Vector(o), Vector(q[j]), float(min(t[j], 9) if o[2] < .02 else 9))[0] is None)
         day[i] /= w.sum()
         for s in r.lamps: e = s - o; l = np.linalg.norm(e); e /= l; a = max(0, e @ n); a > 0 and tree.ray_cast(Vector(o), Vector(e), l - .02)[0] is None and lamp.__setitem__(i, lamp[i] + a / (l * l + .12))
-    day = day + .035 * np.clip(1 + V[:, 2] / D, 0, 1); lamp = np.where(own, 1e3, lamp / len(r.lamps) + .10); return V, N, F, T, day, lamp
+    day = day + .035 * np.clip(1 + V[:, 2] / D, 0, 1); lamp = np.where(own, 1e3, lamp / len(r.lamps) + .10); x, y, z = V.T; age = .5 * np.sin(x * 2.9 + z * 2.1 + 1) * np.sin(y * 2.6 - z * 1.7) + .3 * np.sin(x * 7.3 - y * 5.1 + z * 6.1) + .2 * np.sin(y * 13 + x * 11 + z * 9); T = np.clip(T * (.93 + .11 * age - .16 * np.exp(-np.maximum(y, 0) / .22) - .10 * np.exp(-np.maximum(H - y, 0) / .30))[:, None], 0, 1)      # walls that people lean on, and a ceiling over an oven
+    return V, N, F, T, day, lamp
 S = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; mat, glass = bpy.data.materials.new("shop"), bpy.data.materials.new("glass")
 def make(name, V, F, T, uv, m, N=None):
     me = bpy.data.meshes.new(name); me.from_pydata([(v[0], -v[2], v[1]) for v in V], [], [list(map(int, f)) for f in F]); me.update(); idx = np.empty(len(me.loops), "i4"); me.loops.foreach_get("vertex_index", idx); a, b = me.uv_layers.new(name="UVMap"), me.uv_layers.new(name="light"); a.data.foreach_set("uv", np.zeros(len(idx) * 2)); b.data.foreach_set("uv", uv[idx].astype("f4").ravel()); ca = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT"); ca.data.foreach_set("color", np.c_[T, np.ones(len(T))].astype("f4").ravel()); me.color_attributes.active_color = ca; me.materials.append(m)
