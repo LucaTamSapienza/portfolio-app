@@ -89,7 +89,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       // high and far against the sky for whoever arrives, down around her head for whoever stops
       const R = flock.roost; const e = Math.hypot(c.x - X, c.z - Z - 9), wide = clamp(e * 0.12, 5.6, 9); R.at.set(X - (on && set === WIDE ? 2.4 : 0), on && set === TALL ? 6.4 : clamp(1.8 + e * 0.185, 8.2, 18), Z + 9); R.wide = damp(R.wide, wide, 1, dt); R.tall = R.wide * 0.36; R.pace = lerp(8.5, 5.4, near); flock.grown = lerp(1, 1.55, smooth(30, 75, e)); flock.tight = lerp(0, 0.5, near); flock.shun.set(X, WATER + 2.1, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
-      if (she) { she.see(Math.hypot(c.x - X, c.z - Z) * (phone ? 1.4 : 1)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
+      if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
       if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (books.length) arrange();
       for (let i = books.length - 1; i >= 0; i--) { const b = books[i], was = b.home; b.lead(dt); if (b.update(dt, g.clock.t, i, R.at)) { flock.give(b.seat, b.book.root.position, spot.set(0, 2, 4)); b.book.dispose(); books.splice(i, 1); if (front > i) front--; } else if (b.home && !was) g.sound.hit("paper", 0.6); }
     },
