@@ -1,7 +1,7 @@
 // Rome is never empty. A handful of people in each place, each with something to do: a dog that wants to go out at dawn, a carpet
 // that has waited since spring, a shop to close, a wall one photographs even at night. They mind their own business, turn round
 // when a scooter goes by, and step aside if it comes for them.
-import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Mesh, type Object3D, Vector3 } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Folk, Person, Things, Traces, type Look, type Wear } from "../actors/folk.ts";
 import { softAt } from "../actors/lit.ts";
@@ -90,7 +90,8 @@ const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; sto
 };
 const SKIN2: RGB = [0.30, 0.17, 0.11];
 /** Metres beyond which nobody is drawn, and within which one sees a nose: on a computer, on a phone. */
-const SEEN = [120, 34], NOSE = [11, 4.5], CROWD = [99, 7];
+/** By day somebody further than this is a crumb in the haze; at night they stand against the lamps. */
+const SEEN = [120, 34], BY_DAY = 80, NOSE = [11, 4.5], CROWD = [99, 7];
 
 /** The way he would go with his eyes open: poles, trees and bins stand where they stand. */
 function round(place: Place, path: P2[], side: number): Route {
@@ -151,12 +152,13 @@ function still(t: Things, name: string) { const g = new BufferGeometry(); g.setA
 export const folk: PlayMaker = (g: Game, place: Place): Play => {
   const plan = WHO[place.name]?.(place); let off = false; if (!plan) return { spots: [] };
   const small = g.stage.tier.lod === 1 ? 1 : 0, sun = place.plan.sky.sunElevation, soft = () => g.soft, stays: { p: Person; w: Stay; t: number; k: number; hop: number; hx: number; hz: number }[] = [], walks: Walker[] = [], dogs: Dog[] = [], all: { p: Person; nosy: number; lit: number; lx: number; lz: number; own: boolean; sit: boolean }[] = []; let traces: Traces | null = null, screens: Screens | null = null, thump = 0;
+  const seen = sun > 0 ? Math.min(BY_DAY, SEEN[small]) : SEEN[small], things: Object3D[] = [];
   void g.rider.later.then(async () => {
     const F = await Folk.come(); if (!F || off) return; const here: Person[] = [], add = (p: Person, own: boolean, nosy = 0.5, sit = false) => { here.push(p); all.push({ p, nosy, lit: 9, lx: 1e9, lz: 0, own, sit }); return p; };
     plan.go.slice(0, small ? 3 : 99).forEach((w, i) => { const p = add(new Person(F, w, w.move, i + 3), false, w.nosy), k = new Walker(p, w, place); walks.push(k); k.step(0, place, 1e6, 1e6, 0, 0, 1); if (w.dog) { const d = new Dog(add(new Person(F, { cast: "dog", wear: w.dog }, "dog_walk", 2), false, 0.9), k); dogs.push(d); } });
     plan.stay.slice(0, CROWD[small]).forEach((w, i) => { const own = sun > 0 && !small, p = add(new Person(F, w, [w.move].flat()[0], i * 1.7 + 1), own, w.nosy, w.still); [p.x, p.z] = w.at; p.y = w.y ?? place.ground.height(p.x, p.z); p.yaw = w.yaw; p.put(); stays.push({ p, w, t: 3 + ((i * 2.6) % 5), k: 0, hop: 0, hx: 0, hz: 0 }); if (own) asStatic(p.mesh); if (w.carpet) { const r = rug(); r.position.set(p.x + 0.36, p.y - 0.02, p.z + 0.12); r.rotation.y = w.yaw; if (g.soft) r.userData.soft = softAt(g.soft, p.x + 1, p.y, p.z); asStatic(r); place.root.add(r); } });
-    if (plan.bar) { const [x, z, yaw] = plan.bar, b = bar(x, place.ground.height(x, z), z, yaw); b.traverse((o) => { if (g.soft) o.userData.soft = softAt(g.soft, x - 0.8, b.position.y, z); }); asStatic(b); place.root.add(b); }
-    if (plan.stop) { const m = busStop(), [x, z] = plan.stop; m.position.set(x, place.ground.height(x, z), z); m.rotation.y = 2.95; if (g.soft) m.userData.soft = softAt(g.soft, x, m.position.y, z); asStatic(m); place.root.add(m); }
+    if (plan.bar) { const [x, z, yaw] = plan.bar, b = bar(x, place.ground.height(x, z), z, yaw); b.traverse((o) => { if (g.soft) o.userData.soft = softAt(g.soft, x - 0.8, b.position.y, z); }); asStatic(b); place.root.add(b); things.push(b); }
+    if (plan.stop) { const m = busStop(), [x, z] = plan.stop; m.position.set(x, place.ground.height(x, z), z); m.rotation.y = 2.95; if (g.soft) m.userData.soft = softAt(g.soft, x, m.position.y, z); asStatic(m); place.root.add(m); things.push(m); }
     traces = new Traces(place.ground, all.length, place.plan.sky.sunToward as [number, number], sun); for (const p of here) { if (g.soft) p.soft = softAt(g.soft, p.x, p.y, p.z); if (place.plan.sky.sunElevation <= 0) p.mesh.layers.enable(MIRRORED); await g.stage.compile(p.mesh); if (off) return; place.root.add(p.mesh); } for (const m of traces.group) place.root.add(m); screens = new Screens(all.length); if (sun <= 0) place.root.add(screens.mesh); for (const d of dogs) place.root.add(d.leash.mesh);
   });
   return {
@@ -169,9 +171,9 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
         // whoever is about to be run over moves, and goes back to what he was doing
         if (!s.w.still && s.w.y === undefined) { const dx = s.w.at[0] - bx, dz = s.w.at[1] - bz, d = Math.hypot(dx, dz) || 1, need = clamp(1.05 - d, 0, 0.8); s.hop = damp(s.hop, need, need > s.hop ? 9 : 1.2, dt); if (need > 0.01) { s.hx = dx / d; s.hz = dz / d; } s.p.x = s.w.at[0] + s.hx * s.hop; s.p.z = s.w.at[1] + s.hz * s.hop; }
       }
-      traces.begin(); screens!.begin();
+      traces.begin(); screens!.begin(); for (const o of things) o.visible = Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < seen + 5;
       for (const a of all) {
-        const p = a.p, d = Math.hypot(p.x - cam.x, p.z - cam.z), near = Math.hypot(p.x - bx, p.z - bz); p.mesh.visible = d < SEEN[small]; if (!p.mesh.visible) continue; p.detail(d, NOSE[small]);
+        const p = a.p, d = Math.hypot(p.x - cam.x, p.z - cam.z), near = Math.hypot(p.x - bx, p.z - bz); p.mesh.visible = d < seen; if (!p.mesh.visible) continue; p.detail(d, NOSE[small]);
         if (near < 17 && near > 0.8) p.glance(bx, bz, a.nosy * smooth(17, 12, near)); else p.want = 0; p.put(); if (sun <= 0 && p.look.kit && d < 70) screens!.show(p.screen());
         if ((a.lit += dt) > 0.3 && soft() && Math.hypot(p.x - a.lx, p.z - a.lz) > 0.5) { a.lit = 0; a.lx = p.x; a.lz = p.z; p.soft = softAt(soft()!, p.x, p.y, p.z); }
         const dog = p.look.cast === "dog"; traces.mark(p.x, p.y, p.z, p.yaw, dog ? 0.17 : 0.32, dog ? 0.4 : a.sit ? 0.5 : 0.28, dog ? 0.34 : p.size, a.own);
