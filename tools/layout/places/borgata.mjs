@@ -83,8 +83,8 @@ const CAR = { panda: [0.85, 1.75], city: [0.88, 1.87], hatch: [0.92, 2.05], van:
 for (const [kind, s, off] of [["car_city_blue", 63.3, -0.96], ["ape", 70.4, -0.86], ["car_city_wine", 92.2, -0.94], ["car_cover_grey", 103.6, -0.24], ["van_white", 109.7, -0.42], ["car_panda_wine", 115.2, -0.22], ["car_city_white", 145.6, -0.3],
   ["car_panda_sand", 172.4, -0.26], ["ape", 176.9, -0.5], ["car_hatch_blue", 262.5, -0.34], ["car_city_any", 268.2, -0.26]]) p.line(kind, "main", "R", s, s, 9, off, { box: CAR[kind.replace("car_", "").split("_")[0]], extra: true });
 for (const s of [133.2, 166.8]) p.line("scooters_one", "main", "R", s, s, 9, -0.42, { box: [0.5, 0.9], extra: true });
-// along the park, where nobody lives and everybody leaves the car: in twos and threes, with room to swear in between. None from the bus stop on: a car there sends the scooter wide, onto the lady who walks to it, and further up the first scooter waits
-for (const [kind, s, off] of [["car_panda_green", 214.6, -0.3], ["car_hatch_grey", 220.4, -0.22], ["car_city_wine", 231.8, -0.36], ["van_any", 239.2, -0.4], ["car_hatch_white", 225.6, -0.34]])
+// along the park, where nobody lives and everybody leaves the car: in twos and threes, with room to swear in between. None from the bus stop on: a car there sends the scooter wide, onto the lady who walks to it, and further up the first scooter waits. And none on the crossing: the last picture of the piano is taken from there
+for (const [kind, s, off] of [["car_panda_green", 214.6, -0.3], ["car_hatch_grey", 220.4, -0.22], ["van_any", 240.4, -0.4]])
   p.line(kind, "main", "R", s, s, 9, off, { box: CAR[kind.replace("car_", "").split("_")[0]], extra: true });
 // what a road like this has standing on its edge: the stop of the one bus there is, and two signs for the school
 for (const [kind, s, side, off] of [["bus_stop", 246.6, "R", 0.5], ["sign_school", 211.2, "R", 0.4], ["sign_school", 300.5, "R", 0.4]]) p.line(kind, "main", side, s, s, 9, off, { r: 0.05, extra: true });

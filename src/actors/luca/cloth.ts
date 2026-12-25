@@ -110,6 +110,19 @@ export class Rim {
   }
 }
 
+/** A fold of denim is as round as a finger. The ones that fell on him are as thin as the points they are made of, and each caught the lamps along its ridge: satin with
+ *  stripes. The light sees them rounder; the outline stays what it is. */
+export function round(o: Object3D, turns = 4) {
+  o.traverse((c) => {
+    const m = c as Mesh; if (!m.isMesh || !/^(denim|knit)_walk/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, I = g.index!.array, all = new Map<string, number>(), id = new Int32Array(p.count);
+    for (let i = 0; i < p.count; i++) { const key = `${Math.round(p.getX(i) * 2e4)},${Math.round(p.getY(i) * 2e4)},${Math.round(p.getZ(i) * 2e4)}`; let k = all.get(key); if (k === undefined) all.set(key, (k = all.size)); id[i] = k; }
+    let N: Float32Array = new Float32Array(all.size * 3); for (let i = 0; i < p.count; i++) { const k = id[i] * 3; N[k] += n.getX(i); N[k + 1] += n.getY(i); N[k + 2] += n.getZ(i); }
+    const even = (a: Float32Array) => { for (let k = 0; k < a.length; k += 3) { const l = Math.hypot(a[k], a[k + 1], a[k + 2]) || 1; a[k] /= l; a[k + 1] /= l; a[k + 2] /= l; } return a; }; even(N);
+    for (let t = 0; t < turns; t++) { const S = N.map((v) => v * 3); for (let i = 0; i < I.length; i += 3) { const a = id[I[i]] * 3, b = id[I[i + 1]] * 3, d = id[I[i + 2]] * 3; for (let q = 0; q < 3; q++) { const x = N[a + q], y = N[b + q], z = N[d + q]; S[a + q] += y + z; S[b + q] += x + z; S[d + q] += x + y; } } N = even(S); }
+    for (let i = 0; i < p.count; i++) { const k = id[i] * 3; n.setXYZ(i, N[k], N[k + 1], N[k + 2]); } n.needsUpdate = true;
+  });
+}
+
 /** Two wide legs side by side in the same light are a skirt: where one looks at the other, and at the hem of the shirt, it is dark. */
 export function legs(o: Object3D) {
   o.traverse((c) => {
