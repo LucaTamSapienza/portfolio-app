@@ -73,7 +73,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 #ask form button { background: none; border: 0; border-radius: 999px; padding: 8px 13px; cursor: pointer; font-weight: 600; }
 #ask form button:hover { background: rgb(255 247 234 / .14); }
 #ask form .leave { font-weight: 400; color: var(--dim); }
-@media (max-width: 640px) { #ask .chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; white-space: nowrap; } #ask .chips button { padding: 9px 0; } }
+@media (max-width: 640px) { #ask .chips { gap: 0 18px; } #ask .chips button { padding: 9px 0; } }
 .ending #who { transform: scale(1.5); transform-origin: top left; }
 #who { transition: transform 1.2s ease; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
