@@ -5,11 +5,11 @@ import { knob } from "../../core/family.ts";
 import { LeafMaterial, StreetMaterial, settle, soft, spot } from "./light.ts";
 import { bump, pixels, type Macro } from "./surface.ts";
 
-const { Fn, If, attribute, dot, float, fract, max, min, mix, normalViewGeometry, property, round, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, attribute, dot, float, fract, max, min, mix, normalViewGeometry, normalWorldGeometry, property, round, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 export const STICKER = 0, NET = 1;
 
-export function veilGraph(macro: Macro, colours: Texture, normals: Texture): () => StreetMaterial {
+export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet: N): () => StreetMaterial {
   const kind = knob(0, (l) => l.kind), mask = varying(attribute("_mask", "vec4")) as N, paint = varying((attribute("color", "vec4") as N).rgb.pow(2.2)) as N, p = varying(uv()) as N;
   const rough = property("float", "VeilRough") as N, metal = property("float", "VeilMetal") as N, normal = property("vec3", "VeilNormal") as N;
   const colour = Fn(() => {
@@ -17,7 +17,8 @@ export function veilGraph(macro: Macro, colours: Texture, normals: Texture): () 
     If(kind.lessThan(0.5), () => {
       // iron is the only one that shines, and only where feet have polished it
       const t = texture(colours, p), iron = round(mask.x.mul(255)).lessThan(4).select(float(1), float(0)), n = texture(normals, p).ra.mul(2).sub(1), top = dot(t.rgb, vec3(0.333)).mul(6).clamp(0, 1);
-      out.assign(t); rough.assign(mix(float(0.9), mix(0.88, 0.7, top), iron)); metal.assign(iron.mul(top).mul(0.12)); normal.assign(bump(n, vec2(p.x, p.y.negate()), 1));
+      // what lies on the ground gets as wet as the ground
+      const soaked = smoothstep(0, 0.35, wet.mul(1.5).sub(0.3)).mul(smoothstep(0.9, 0.98, normalWorldGeometry.y)); out.assign(vec4(t.rgb.mul(soaked.mul(-0.62).add(1)), t.a.mul(soaked.mul(-0.3).add(1)))); rough.assign(mix(float(0.9), mix(0.88, 0.7, top), iron).mul(soaked.mul(-0.45).add(1))); metal.assign(iron.mul(top).mul(0.12)); normal.assign(bump(n, vec2(p.x, p.y.negate()), 1));
     }).Else(() => {
       // chain link: wires where two families of diagonals pass; far away it is only a veil
       const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(pixels(q), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.25)));

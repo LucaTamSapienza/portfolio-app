@@ -102,7 +102,9 @@ class Ground:
                         # front of the stone looks at the road
                         # earth and mortar show in the joints, never the void
                         s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 - UP * .143 - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
-                        g = rng.uniform(0.5, .82); s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * ((0.006 + rng.uniform(-.006, .008)) * min(1, low * 4) + .002 - 0.13) + W * rng.uniform(-.006, .006), U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()), mask=(0, 0.6, 0, rng.random()), dens=8, faces="fu" if stood(d - .5) and stood(d + l + .5) else "fulr", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
+                        lift, nudge = rng.uniform(-.006, .008), rng.uniform(-.006, .006); g = rng.uniform(0.5, .82); warm = (g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
+                        # tyres and gutter water keep the face that looks at the road twice as dark as the top
+                        for faces, k, foot in (("u" + ends, 1, .6), ("f", rng.uniform(.5, .62), 1)): s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + .002 - 0.13) + W * nudge, U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(*(c * k for c in warm[:3]), warm[3]), mask=(0, foot, 0, worn), dens=8, faces=faces, uv0=uv)
                     d += l
     def underlay(s, cell=6.0):
         """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""
