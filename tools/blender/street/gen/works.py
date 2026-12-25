@@ -68,6 +68,7 @@ def corner(S, pts, H, cope, rng):
     for q, before in ((pts[0], pts[1]), (pts[-1], pts[-2])):
         if not S.near(q, 2) or not any(np.allclose(q, o) for o in others): continue
         d = (q - before) / np.linalg.norm(q - before); W, U = v3(d[0], 0, d[1]), None; U = np.cross(UP, W); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40); y, i = -.3, 0; col = np.array(hexrgb("#8f8470"))
+        S.bag.box(ch, "sill", O + W * .01 + UP * (H / 2 - .15), U, UP, W, (.565, H + .3, .60), tint=(.24, .215, .18, .9), mask=(.4, .5, 0, 0), dens=4, faces="lrf")      # mortar behind the joints, or the sky shows through them
         while y < H - .02:
             h = min(rng.uniform(.38, .46), H - y); h = H - y if H - y - h < .2 else h; long = i % 2; t = (*(col * rng.uniform(.82, 1.08)), .9); m = (.3 * (y > H - 1), max(0, 1 - y / .9), .2, rng.random())
             deep = 1.04 if long else .62; S.bag.box(ch, "sill", O + W * (.32 - deep / 2) + UP * (y + h / 2), U, UP, W, (.58 + rng.uniform(0, .014), h - .008, deep), bevel=.012, tint=t, mask=m, dens=7, faces="lrf", uv0=tuple(rng.uniform(0, 9, 2)))      # flush with the wall, a finger proud of it
@@ -76,7 +77,7 @@ def corner(S, pts, H, cope, rng):
 
 def hoarding(S, w, seed):
     """Corrugated steel round a site that opened years ago, with posters."""
-    rng = np.random.default_rng(700 + seed); pts = np.array(w["pts"], float); H = w["h"]; paint = rng.choice(["#5d6f7c", "#7f8a86", "#8a7f6a"])
+    rng = np.random.default_rng(700 + seed); pts = np.array(w["pts"], float); H = w["h"]; stuck = set(); paint = rng.choice(["#5d6f7c", "#7f8a86", "#8a7f6a"])
     for a, b in zip(pts, pts[1:]):
         L = np.linalg.norm(b - a); U = (b - a) / L; m = (a + b) / 2; r = min(S.plan.roads.values(), key=lambda r: abs(r.project(m[None])[1][0])); c = r.at(r.project(m[None])[0][0])[0]; N = np.array([-U[1], U[0]]); N = -N if N @ (c - m) < 0 else N
         if np.cross(v3(U[0], 0, U[1]), UP) @ v3(N[0], 0, N[1]) < 0: a, b, U = b, a, -U
@@ -84,7 +85,8 @@ def hoarding(S, w, seed):
         for i in range(n):
             q = a + U * (i + .5) * L / n; g = float(S.plan.y(*q)); S.parts.place("sheet", K.sheet, v3(q[0], g + .06 + rng.uniform(-.03, .03), q[1]), yaw + rng.normal(0, .012), (L / n, H + rng.uniform(-.04, .04), 1), tuple(np.clip(np.array(hexrgb(paint)) * rng.uniform(.8, 1.12), 0, 1)), rng.random())
             if i % 3 == 0: S.parts.place(f"netpost{H:.1f}", K.netpost(H), v3(q[0], g, q[1]) - N3 * .06, yaw, 1, "#5a5750", rng.random())
-            if rng.random() < .3: S.decal(int(rng.choice([12, 13, 12, 9])), v3(q[0], g + rng.uniform(1.1, 1.5), q[1]) + N3 * .04, U3, UP, .7, .95)
+            t = int(rng.choice([12, 13, 9, 10, 8]))
+            if rng.random() < .3 and t not in stuck: t > 11 and stuck.add(t); S.decal(t, v3(q[0], g + rng.uniform(1.1, 1.5), q[1]) + N3 * .04, U3, UP, .7, .95)
 
 def viaduct(S, b):
     """A road on stilts over the street: beams, a stained deck, square piers. The rail lines pass above and nobody looks up."""
