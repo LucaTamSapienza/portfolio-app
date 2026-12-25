@@ -32,6 +32,6 @@ for t, S in (("a", A), ("b", B)):
     for k in range(4):
         I = np.zeros((rows * px, cols * px), "u1")
         for i, s in enumerate(S): I[(i // cols) * px:(i // cols + 1) * px, (i % cols) * px:(i % cols + 1) * px] = s[..., k]
-        f = f"light_{t}{k}.webp"; Image.fromarray(I).save(O / f, quality=82, method=5); files.append(f)
+        f = f"light_{t}{k}.webp"; Image.fromarray(I).save(O / f, quality=78, method=5); files.append(f)
 g = np.load(D / "ground.light.npy"); g = np.minimum(g, gaussian_filter(g, 1.2) * 1.5); g = (g + g[:, ::-1]) / 2; g = gaussian_filter(g, .8); gs = float(np.percentile(g, 99.8)); Image.fromarray(q(g, gs)).save(O / "ground.webp", quality=88, method=5)
 json.dump(dict(names=names, px=px, cols=cols, rows=rows, scale=[round(s, 5) for s in scale], ground=dict(file="ground.webp", scale=gs, bays=6, near=-2.5, depth=26)), open(O / "light.json", "w")); print("SHEETS", len(names), "pieces", "scale", np.round(scale, 3), "ground", round(gs, 3), sum((O / f).stat().st_size for f in files) // 1024, "KB")

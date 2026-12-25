@@ -17,4 +17,4 @@ if __name__ == "__main__":
         n = opt("--tris", TRIS[PIECES[name]["kind"]]); v, f = V.astype("f4"), F.astype("i4")
         for c in (max(n * 12, 60000), n):
             if len(f) > c: v, f = fs.simplify(v, f, target_count=c, agg=6)
-        np.savez(out / f"{name}.npz", G=G.astype(np.float16), lo=lo, h=h, V=(v * h + lo).astype("f4"), F=f.astype("i4")); print(f"{name}: grid {G.shape} {t1 - t:.1f}s, mesh {len(F)} {t2 - t1:.1f}s, kept {len(f)} {time.time() - t2:.1f}s, z {(v[:, 2] * h + lo[2]).min():.2f}..{(v[:, 2] * h + lo[2]).max():.2f}", flush=True)
+        np.savez_compressed(out / f"{name}.npz", G=G.astype(np.float16), lo=lo, h=h, V=(v * h + lo).astype("f4"), F=f.astype("i4")); print(f"{name}: grid {G.shape} {t1 - t:.1f}s, mesh {len(F)} {t2 - t1:.1f}s, kept {len(f)} {time.time() - t2:.1f}s, z {(v[:, 2] * h + lo[2]).min():.2f}..{(v[:, 2] * h + lo[2]).max():.2f}", flush=True)
