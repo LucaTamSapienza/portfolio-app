@@ -19,20 +19,18 @@ export interface SetInfo {
 }
 export interface SetContext { ktx2: KTX2Loader; base?: string; gltf?: GLTFLoader }
 const LAMPS: Lamp[] = ["bulb", "screen", "day"], OPEN = { height: 2.4, half: 1.2, lean: (86 * Math.PI) / 180 };
-/** What one sees shining, how much more than the light it throws, and with which lamp it dims. */
-const GLOW: [RegExp, Lamp, number][] = [[/^bulb$/, "bulb", 14], [/^light_ceiling$/, "bulb", 9], [/^(led|key)$/, "screen", 1.6], [/^screen(_\d)?$/, "screen", 0.55]];
 
 export class Room {
   readonly root = new Group(); readonly nodes: Record<string, Object3D> = {};
   /** Colour and strength of each lamp now. Write here, then `relight()`. */
   readonly lamps: Record<Lamp, Color> = { bulb: new Color(0), screen: new Color(0), day: new Color(0) };
   /** Handed to every baked look: one lamp per column. */
-  private readonly bulbs = new Matrix3(); private readonly looks = new Map<string, Record<State, Material>>(); private readonly watched: { s: Soft; p: Vector3; o: Object3D | null }[] = []; private readonly fans: Object3D[] = []; private readonly shining = new Map<any, [Lamp, number]>(); private readonly spot = new Vector3();
+  private readonly bulbs = new Matrix3(); private readonly looks = new Map<string, Record<State, Material>>(); private readonly watched: { s: Soft; p: Vector3; o: Object3D | null }[] = []; private readonly fans: Object3D[] = []; private readonly spot = new Vector3();
   constructor(readonly info: SetInfo, private readonly sheets: Texture[]) { this.root.name = info.name; }
 
   /** Sets the three lamps to a moment, or between two of them. */
   moment(a: Moment, b: Moment = a, k = 0) { const m = this.info.moments; for (const l of LAMPS) this.lamps[l].setRGB(...this.info.lamps[l]).multiplyScalar(m[a][l] + (m[b][l] - m[a][l]) * k); this.relight(); return m[a].exposure + (m[b].exposure - m[a].exposure) * k; }
-  relight() { const { bulb, screen, day } = this.lamps; this.bulbs.set(bulb.r, screen.r, day.r, bulb.g, screen.g, day.g, bulb.b, screen.b, day.b); this.shining.forEach(([l, k], m) => { m.emissive.copy(this.lamps[l]); m.emissiveIntensity = k; }); for (const w of this.watched) this.fill(w.s, w.o ? this.root.worldToLocal(w.o.getWorldPosition(this.spot)) : w.p); }
+  relight() { const { bulb, screen, day } = this.lamps; this.bulbs.set(bulb.r, screen.r, day.r, bulb.g, screen.g, day.g, bulb.b, screen.b, day.b); for (const w of this.watched) this.fill(w.s, w.o ? this.root.worldToLocal(w.o.getWorldPosition(this.spot)) : w.p); }
   private fill(s: Soft, p: Vector3) {
     const P = this.info.soft, w = P.map((q) => 1 / (0.04 + (q.at[0] - p.x) ** 2 + (q.at[2] - p.z) ** 2)), sum = w.reduce((a, b) => a + b, 0), e = [0, 0, 0], y0 = this.root.getWorldPosition(new Vector3()).y; s.y = y0; s.low = P.reduce((a, q, i) => a + (q.y[0] * w[i]) / sum, 0); s.high = P.reduce((a, q, i) => a + (q.y[1] * w[i]) / sum, 0);
     // the six sides are those of the room: a room turned in the world turns them with it
@@ -57,8 +55,6 @@ export class Room {
   /** @internal */
   adopt(scene: Object3D, look: (name: string, l: Look) => void, hero: ((state: State) => Material) | null) {
     outfit(scene, (l, name) => look(name, l)); this.root.add(scene); scene.updateMatrixWorld(true); scene.traverse((o) => { if (o.name) this.nodes[o.name] ??= o; if (o.name.startsWith("fan_")) this.fans.push(o); if (o.name.startsWith("part_") && !(o as Mesh).userData.home) o.userData.home = { p: o.position.clone(), q: o.quaternion.clone() }; });
-    // the matter they have now: a screen that is given a picture of its own is left alone
-    for (const k in this.nodes) for (const [re, l, n] of GLOW) if (re.test(k)) this.nodes[k].traverse((o) => { const m = (o as Mesh).material as any; if (m?.emissive) this.shining.set(m, [l, n]); });
     if (hero) this.looks.set("hero", { rest: hero("rest"), alone: hero("alone"), all: hero("all"), air: hero("air") });
   }
   get matrix() { return this.bulbs; }
