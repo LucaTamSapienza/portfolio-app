@@ -270,7 +270,7 @@ def tail(res, S):
     # walls between the chambers and rim of the housing
     P0, P1 = L(np.linspace(0, 1, 9), vs + .050 * np.linspace(0, 1, 9)), D(np.linspace(0, 1, 9), vs + .050 * np.linspace(0, 1, 9)); bulk.append(quads(np.stack([P0, P1], 1), np.tile([1.0, 0, 0], (9, 2, 1)), "reflector"))
     for u in (0, 1):
-        v = np.linspace(0, 1, 20); P0, P1 = L(np.full(20, u), v), D(np.full(20, u), v); bulk.append(quads(np.stack([P0, P1], 1), np.tile([0, -1.0 if u == 0 else 1.0, 0], (20, 2, 1)), "reflector"))
+        v = np.linspace(0, 1, 20); P0, P1 = L(np.full(20, u), v), D(np.full(20, u), v); bulk.append(quads(np.stack([P0, P1], 1), np.tile([0, -1.0 if u == 0 else 1.0, 0], (20, 2, 1)), "plastic_black"))      # its edge comes out around the lens: of chrome, under a street lamp it was a neon sign
     right = [c.mirror() for c in bulk]
     p = L(.42, .42) + A([-.006, 0, .036])
     for side, sg in (("l", 1), ("r", -1)):

@@ -221,7 +221,7 @@ def exhaust(res, shield_mat="plastic_black", bright=None):
 def shocks(res):
     for s, g in ((1, "shock_l"), (-1, "shock_r")):
         top, bot = A([s * .116, .640, -.530]), A([s * .116, .384, -.648]); d = unit(bot - top); L = np.linalg.norm(bot - top); R = aim(d); q = []
-        q += lathe([(.0065, 0), (.0065, L - .10)], "chrome", axis="z", n=12)
+        q += lathe([(.0065, 0), (.0065, L - .10)], "metal_dark", axis="z", n=12)      # polished it was a row of white dots between the coils, like diodes
         q += lathe([(.012, L - .135), (.0205, L - .130, .003), (.0205, L - .040, .004), (.0125, L - .025, .004), (.0125, L)], "metal_dark", axis="z", n=18)
         q += lathe([(.028, .022), (.030, .024, .002), (.030, .030, .002), (.018, .034)], "metal_dark", axis="z", n=20) + lathe([(.012, 0), (.018, .010, .003), (.018, .024)], "metal_dark", axis="z", n=14)
         q += lathe([(.021, L - .098), (.030, L - .094, .002), (.030, L - .086, .002), (.021, L - .082)], "metal_dark", axis="z", n=20)
