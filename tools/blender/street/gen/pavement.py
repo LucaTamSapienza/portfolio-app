@@ -45,14 +45,14 @@ def drives(plan):
     return unary_union(out) if out else None
 
 def collar(p): p.lathe([(.27, -.02), (.255, .035), (.20, .07), (.115, .085)], 12, tint=K.col("#8d877c"), rough=.95, own=0, grime=.8)
-def needles(seed):
-    """A drift of pine needles, brown and flat, combed one way by the water that left them there."""
+def needles(seed, lean=0.0):
+    """A drift of pine needles, brown and flat, combed one way by the water that left them there. `lean` is the hill under it: a part can turn but not tilt."""
     def b(p):
-        rng = np.random.default_rng(seed); n = 13; a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; r = .5 * rng.uniform(.6, 1.1, n); rim = np.stack([np.cos(a) * r, 0 * a - .004, np.sin(a) * r * .34], 1); mid = rim * [.62, 1, .62] + UP * .008; P = np.vstack([rim, mid, [[0, .007, 0]]]); F = []
+        rng = np.random.default_rng(seed); n = 13; a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; r = .5 * rng.uniform(.6, 1.1, n); rim = np.stack([np.cos(a) * r, 0 * a - .004, np.sin(a) * r * .34], 1); mid = rim * [.62, 1, .62] + UP * .008; P = np.vstack([rim, mid, [[0, .007, 0]]]); P[:, 1] += lean * P[:, 0]; F = []
         for i in range(n): j = (i + 1) % n; F += [(i, n + i, n + j), (i, n + j, j), (n + i, 2 * n, n + j)]
         T = [(*(np.array((.33, .235, .165)) * rng.uniform(.7, 1.1)), .5) for _ in P]; p.b.add(p.n, "prop", P, UP, F, P[:, [0, 2]], T, (.97, 0, 0, .15))
         for _ in range(74):
-            c = v3(rng.normal(0, .27), 0, rng.normal(0, .10)); c[1] = .005 + .006 * np.exp(-(c[0] ** 2 + 6 * c[2] ** 2) * 9); d = unit(v3(1, rng.normal(0, .06), rng.normal(0, .55))) * rng.uniform(.05, .085); w = np.cross(unit(d), UP) * .0028; k = rng.uniform(.6, 1.25); p.b.add(p.n, "prop", [c - d - w, c - d + w, c + d], UP, [(0, 1, 2), (0, 2, 1)], (.3, .3), (.47 * k, .315 * k, .20 * k, .5), (.9, 0, 0, 0))
+            c = v3(rng.normal(0, .27), 0, rng.normal(0, .10)); c[1] = .005 + .006 * np.exp(-(c[0] ** 2 + 6 * c[2] ** 2) * 9); d = unit(v3(1, rng.normal(0, .06), rng.normal(0, .55))) * rng.uniform(.05, .085); w = np.cross(unit(d), UP) * .0028; k = rng.uniform(.6, 1.25); p.b.add(p.n, "prop", [q + UP * lean * q[0] for q in (c - d - w, c - d + w, c + d)], UP, [(0, 1, 2), (0, 2, 1)], (.3, .3), (.47 * k, .315 * k, .20 * k, .5), (.9, 0, 0, 0))
     return b
 
 def lived(S):
@@ -71,13 +71,15 @@ def lived(S):
             P.append(v3(p[0], top(p) + .001, p[1])); a += rng.normal(0, .33); p = p + np.array([np.sin(a), np.cos(a)]) * .11
             if not on(p, .02): break
         if len(P) > 2: bag.tube(S.chunk([q]), "prop", P, rng.uniform(.004, .0075), 3, tint=(.13, .12, .115), mask=(.98, 0, 0, 0))
+    def drift(v, a, y, t, floor, yaw, size, luck):
+        k = round((floor(a + t * size[0] / 2) - floor(a - t * size[0] / 2)) * 100); S.parts.place(f"needles{v}_{k + 50}", needles(v, k / 100), v3(a[0], y + .002, a[1]), yaw, size, "#ffffff", luck)
     for q in g.trees:      # a square of earth, four stones that the roots have pushed out of line
         r, s, o, t = frame(q); n = np.array([t[1], -t[0]]); ch = S.chunk([q]); sheet(q, t, 2 * PIT, 2 * PIT, "cement", (.235, .19, .15, .95), .022, (0, .9, 0, 0))
         for d, e in ((t, n), (-t, n), (n, t), (-n, t)):
             c = q + d * (PIT + .05); a = v3(*(lambda p: (p[0], top(p), p[1]))(c - e * PIT)); b = v3(*(lambda p: (p[0], top(p), p[1]))(c + e * PIT)); U = unit(b - a); k = rng.uniform(.58, .74); bag.box(ch, "kerb", (a + b) / 2 + UP * rng.uniform(-.015, .022), U, unit(UP + U * rng.normal(0, .03)), np.cross(U, UP), (2 * PIT + (.2 if d @ t else -.0), .16, .10), bevel=.014, tint=(k, k * .97, k * .92, .8), mask=(0, .5, 0, .4), dens=7, faces="ulrfb")
         for _ in range(rng.integers(4, 7)): a = rng.uniform(0, 6.28); crack(q + np.array([np.sin(a), np.cos(a)]) * PIT * 1.25, a, rng.uniform(.7, 2.4))
         for _ in range(5): p = q + rng.uniform(-.5, .5, 2); k = int(rng.integers(2)); S.parts.place(f"{'dry' if k else 'grass'}{k}", __import__("gen.green", fromlist=["tuft"]).tuft("dry" if k else "grass", 60 + k, 4), v3(p[0], top(p), p[1]), rng.uniform(0, 6), rng.uniform(.35, .8), "#ffffff", rng.random())
-        for _ in range(9): u, sg = rng.normal(0, 2.6), np.sign(o); e = r.width / 2; f = rng.choice([e - .16, e + .30, e + (r.walkL if sg > 0 else r.walkR) - .22], p=[.5, .2, .3]); a = r.at(np.clip(s + u, 1, r.length - 1), sg * f)[0]; v = int(rng.integers(3)); y = top(a) if f > e else float(plan.y(*a)); plan.holes.buffer(1).contains(Point(*a)) or S.parts.place(f"needles{v}", needles(v), v3(a[0], y + .004, a[1]), float(np.arctan2(-t[1], t[0])) + rng.normal(0, .12), (rng.uniform(.8, 1.9), 1, rng.uniform(.7, 1.3)), "#ffffff", rng.random())
+        for _ in range(9): u, sg = rng.normal(0, 2.6), np.sign(o); e = r.width / 2; f = rng.choice([e - .16, e + .30, e + (r.walkL if sg > 0 else r.walkR) - .22], p=[.5, .2, .3]); a = r.at(np.clip(s + u, 1, r.length - 1), sg * f)[0]; v = int(rng.integers(3)); y = top(a) if f > e else float(plan.y(*a)); plan.holes.buffer(1).contains(Point(*a)) or drift(v, a, y, t, top if f > e else lambda q: float(plan.y(*q)), float(np.arctan2(-t[1], t[0])) + rng.normal(0, .12), (rng.uniform(.8, 1.9), 1, rng.uniform(.7, 1.3)), rng.random())
     for p in plan.d["props"]:
         if p["type"] in ("lamp", "sign_no"): q = np.array([p["x"], p["z"]]); k = 1 if p["type"] == "lamp" else .55; on(q, 0) and S.parts.place("collar", collar, v3(q[0], top(q), q[1]), rng.uniform(0, 3), (k, k, k), "#ffffff", rng.random())
     near = lambda q, d: any(np.linalg.norm(q - t) < d for t in g.trees)
