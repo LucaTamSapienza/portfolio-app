@@ -56,7 +56,6 @@ def garden(S, w, seed):
             elif kind == "net":
                 parts.place(f"netpost{rh:.1f}", K.netpost(rh), O + UP * (top + .03), yaw, 1, iron, rng.random()); bag.panel(ch, "net", O + UP * (top + .05), U, UP, [0, l], [0, rh], None, (*hexrgb(iron), .5), None, 1, lm=False)
                 if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
-                elif rng.random() < .3: S.over(O, U, N, l, top + rh - .1, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
             if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
         S.lots.append((a, b, kind))

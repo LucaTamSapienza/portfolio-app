@@ -34,9 +34,9 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
   const paws: Object3D[] = [], spotOf = new Vector3();
   const shades = (near: boolean) => {
     const r = g.rider, k = r.bike, h = k.spec.wheelbase / 2, s = Math.sin(k.yaw), c = Math.cos(k.yaw), at = (who: string, x: number, z: number, w: number, d: number, yaw: number, on: boolean) => { const p = local(x, z); if (on) K.darken(who, p.u, p.v, w, d, yaw - m.yaw); else K.darken(who); };
-    at("front", k.x + s * h, k.z + c * h, 0.3, 0.62, k.yaw, near); at("rear", k.x - s * h, k.z - c * h, 0.36, 0.7, k.yaw, near); const cat = r.cat.out && !r.leap; at("cat", r.cat.x, r.cat.z, 0.24, 0.5, r.cat.yaw, cat);
+    at("front", k.x + s * h, k.z + c * h, 0.3, 0.62, k.yaw, near); at("rear", k.x - s * h, k.z - c * h, 0.36, 0.7, k.yaw, near); const cat = r.cat.out && !r.leap; at("cat", r.cat.x, r.cat.z, 0.3, 0.6, r.cat.yaw, cat);
     // each paw darkens its own piece of key, all the more the closer it is: a raised one lets the light through
-    PAWS.forEach((n, i) => { const o = cat ? (paws[i]?.parent ? paws[i] : (paws[i] = r.cast.lulu.getObjectByName(n)!)) : null; if (!o) { K.darken(n); return; } o.updateWorldMatrix(true, false); spotOf.setFromMatrixPosition(o.matrixWorld); const p = local(spotOf.x, spotOf.z), high = spotOf.y - (y0 - p.v * Math.tan(pitch) + 0.05 + K.top(p.u, p.v)), w = 0.115 * clamp(1 - (high - 0.012) / 0.05, 0, 1); if (w > 0.02) K.darken(n, p.u, p.v, w, w * 1.15, r.cat.yaw - m.yaw); else K.darken(n); }); at("man", r.x, r.z, 0.6, 0.5, r.yaw, r.mode === "walk");
+    PAWS.forEach((n, i) => { const o = cat ? (paws[i]?.parent ? paws[i] : (paws[i] = r.cast.lulu.getObjectByName(n)!)) : null; if (!o) { K.darken(n); return; } o.updateWorldMatrix(true, false); spotOf.setFromMatrixPosition(o.matrixWorld); const p = local(spotOf.x, spotOf.z), high = spotOf.y - (y0 - p.v * Math.tan(pitch) + 0.05 + K.top(p.u, p.v)), w = 0.14 * clamp(1 - (high - 0.012) / 0.05, 0, 1); if (w > 0.02) K.darken(n, p.u, p.v, w, w * 1.15, r.cat.yaw - m.yaw); else K.darken(n); }); at("man", r.x, r.z, 0.6, 0.5, r.yaw, r.mode === "walk");
   };
   const spot: Spot = { id: "piano", x: m.x, z: m.z, r: 0, s: place.route.project(m.x, m.z).s - 4.7, label: "", act: () => cross() };
   const cross = async () => {

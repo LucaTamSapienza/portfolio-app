@@ -57,7 +57,8 @@ function shade() { const c = document.createElement("canvas"), x = c.getContext(
 function foot() {
   const c = document.createElement("canvas"), x = c.getContext("2d")!, w = (c.width = 96), h = (c.height = 512), im = x.createImageData(w, h), W = THIN + 0.11, D = SHORT + 0.1;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const u = Math.abs(((i + 0.5) / w - 0.5) * W) - THIN / 2, v = D / 2 + 0.028 - ((j + 0.5) / h) * D, out = Math.max(u, 0), front = Math.max(((j + 0.5) / h) * D - (D / 2 + 0.028 + SHORT / 2), 0), far = Math.hypot(out / 0.8, front / 1.5), edge = clamp((v + SHORT / 2 + 0.05) / 0.02, 0, 1) * clamp((W / 2 - Math.abs(((i + 0.5) / w - 0.5) * W)) / 0.02, 0, 1);
+    // the top of the picture is the end towards the rider: `q` metres from there, and the head of the key stands at 0.078
+    const side = Math.abs(((i + 0.5) / w - 0.5) * W), q = ((j + 0.5) / h) * D, out = Math.max(side - THIN / 2, 0), front = Math.max(D / 2 - SHORT / 2 + 0.028 - q, 0), far = Math.hypot(out / 0.8, front / 1.7), edge = clamp(q / 0.02, 0, 1) * clamp((D - q) / 0.03, 0, 1) * clamp((W / 2 - side) / 0.02, 0, 1);
     im.data.set([2, 2, 3, 255 * edge * clamp(0.62 * Math.exp(-far / 0.008) + 0.42 * Math.exp(-far / 0.024), 0, 0.9)], (j * w + i) * 4);
   }
   x.putImageData(im, 0, 0); return new CanvasTexture(c);
@@ -76,7 +77,7 @@ export class Keyboard {
   readonly root = new Group(); readonly keys: Key[] = []; private stains = new Map<string, Mesh>(); private stain = clear({ map: shade(), rough: 1, specular: 0 }, "glass_shade");
   constructor(soft: Soft | undefined, fine: boolean) {
     const grain = grit(), wear = enamel(), on = (x: number, z: number): [number, number] => [0.5 - x / (HALF * 2), z / LONG + 0.5], r = rng(1685);
-    const ivory = solid({ map: wear, rough: 0.36, weave: grain, weaves: 26, relief: 0.05, thread: 0.04 }, "ivory"), ebony = solid({ map: wear, color: new Color(0.02, 0.019, 0.02), rough: 0.62, specular: 0.3, weave: grain, weaves: 26, relief: 0.05, thread: 0.1 }, "ebony");
+    const ivory = solid({ map: wear, rough: 0.36, weave: grain, weaves: 26, relief: 0.05, thread: 0.04 }, "ivory"), ebony = solid({ map: wear, color: new Color(0.02, 0.019, 0.02), rough: 0.5, specular: 0.14, weave: grain, weaves: 26, relief: 0.05, thread: 0.1 }, "ebony");
     const add = (g: BufferGeometry, m: Mesh["material"], to: Group = this.root) => { const o = new Mesh(arrange(g), m); o.receiveShadow = true; o.castShadow = true; if (soft) o.userData.soft = soft; to.add(o); return o; };
     const key = (note: number, u: number, black: boolean) => {
       const hinge = new Group(), d = black ? SHORT : LONG; hinge.position.set(u, 0, LONG / 2); this.root.add(hinge);
