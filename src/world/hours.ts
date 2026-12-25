@@ -21,6 +21,10 @@ export interface Hour {
   dome?: number;
   /** Contrast and colour of the film, 1 and 1 for a flat one. */
   film?: [number, number];
+  /** What this film calls white: with a sun this low, the film of midday paints everything orange. Gold stays where the sun is, shadows go blue. */
+  white?: [number, number, number];
+  /** The shoulder the eye looks over, -1 right (as usual) or 1 left: the other one hides less of what this place is about. */
+  side?: number;
   /** How much of the haze that hangs in the photograph of the sky hangs in the street. */
   veil?: number;
   /** A city lower than the road drowns in its own haze: how much thicker the air is down there. */
@@ -35,9 +39,9 @@ export interface Hour {
   pour?: [number, number, number];
 }
 export const HOURS: Record<PlaceName, Hour> = {
-  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.16, key: 0.18, film: [1.12, 1.16], veil: 0.7, disc: [30, 14, 3.2], shafts: 0.24, pour: [1.75, 0.9, 0.44] },
+  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.085, key: 0.135, film: [1.33, 1.06], white: [0.87, 1, 1.24], veil: 0.7, disc: [30, 14, 3.2], shafts: 0.24, pour: [1.75, 0.9, 0.44] },
   sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.165, film: [1.26, 1.14], veil: 0.35 },
-  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.2, key: 0.13, film: [1.2, 1.22], veil: 0.45, basin: 1.5, dust: [1, 1.2, 0.68], disc: [26, 8.4, 0.9], shafts: 0.18, pour: [1.95, 0.8, 0.36] },
+  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.12, key: 0.128, film: [1.28, 1.13], white: [0.91, 1, 1.18], side: 1, veil: 0.45, basin: 1.5, dust: [1, 1.2, 0.68], disc: [26, 8.4, 0.9], shafts: 0.18, pour: [1.95, 0.8, 0.36] },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.26, key: 0.07, veil: 0.55 },
   colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.04, damp: 0.72, dome: 0.5, veil: 0.55 },
 };
@@ -104,7 +108,7 @@ export class Air {
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } const d = h.disc ?? [0, 0, 0]; u.disc.value.setRGB(d[0], d[1], d[2]); }
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
-    this.stage.look.bloom.value = h.bloom; (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.thin = u.thick.value;
+    this.stage.look.bloom.value = h.bloom; (this.stage.look.white.value as any).set(...(h.white ?? [1, 1, 1])); (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.thin = u.thick.value;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3) {
