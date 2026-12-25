@@ -17,8 +17,11 @@ const {
 } = TSL as any;
 type N = any;
 
-/** The plan, the same numbers as tools/blender/colosseum/plan.py. */
-export const PLAN = { a: 94, b: 78, bays: 80, from: 4, to: 36, inset: 9.4, floors: [0, 10.6, 22.45, 34.05], top: 48.5 };
+/** The plan, the same numbers as tools/blender/colosseum/plan.py. `from` and `to` are what is left of the outer wall: they are turned
+ *  towards the terrace (tools/layout/places/colosseo.mjs), or its end would hide the lower ring behind it. */
+export const PLAN = { a: 94, b: 78, bays: 80, from: 12, to: 41, inset: 9.4, floors: [0, 10.6, 22.45, 34.05], top: 48.5 };
+/** Height of the pavement round it. */
+const STEP = 0.15;
 const LAMPS: [number, number, number][] = [[0, 0.6, -3.5], [0, 1.15, -2.95], [0, 1.1, -2.9], [0, 0.2, 0.8]];
 
 /** Heights on the wall between which a writing lies: from the capitals of the first storey to the parapet of the second. */
@@ -54,8 +57,8 @@ export const bayNear = (x: number, z: number) => ring().bays.reduce((a, b) => ((
 
 export interface Colosseum {
   root: Group; bays: Bay[]; bayAt(i: number): Bay; /** The bay in front of a point of the street. */ bayNear(x: number, z: number): Bay;
-  /** How lit an arch is, 0 to 1 (more is allowed). Storey 0 to 2; the lamps that wash the attic follow storey 2. */ level(bay: number, storey: number, value: number): void; readonly levels: Float32Array;
-  /** What it looks like before anything is lit, and how strong the lamps are. */ base: { value: number }; lamp: { value: number }; warm: { value: Color };
+  /** How lit an arch is, 0 to 1 (more is allowed). Storey 0 to 2, and 3 for the lamps that wash the attic. */ level(bay: number, storey: number, value: number): void; readonly levels: Float32Array;
+  /** What it looks like before anything is lit, and how strong the lamps are. */ base: { value: number }; lamp: { value: number }; warm: { value: Color }; /** The lamps of the ground storey, and what they throw on the street. */ cool: { value: Color };
   /** Irradiance the lit arches throw on the ground, for any material: add it to `lightMapNode`. */ groundLight: N; /** The same without its colour, at any point of the plan. */ pool(xz: N): N;
   /** Light of the arches at a point in the air: how much, and from where. Multiply by `warm` and `lamp`. */ shine(x: number, y: number, z: number, out: Vector3): Vector3;
   projector: { /** Writing thrown on the stone between the first and the second storey, centred on a bay, `width` in bays. */ set(slot: 0 | 1, tex: Texture | null, bay: number, width: number, value: number): void; /** `blur`: how many steps out of focus. */ value(slot: 0 | 1, value: number, blur?: number): void };
@@ -84,10 +87,10 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   let last = ["", "", "", ""];
   const choose = (list: string[], i: number, f: number) => { let c = list[pick(i, f, list.length)]; if (c === last[f]) c = list[(list.indexOf(c) + 1) % list.length]; last[f] = c; return c; };
   // where the top has lost its cornice, as it stands today
-  const broken = (i: number) => (i >= 10 && i <= 12) || (i >= 25 && i <= 30);
-  for (let i = 1; i <= PLAN.to; i++) {
-    const brick = i < PLAN.from ? 1 : 0, m = (f: number) => pick(i, f + 9, 2) === 1, walled = i >= PLAN.to - 1;
-    for (let f = 0; f < 3; f++) if (i > f || !brick) { put(walled ? `s${f + 1}x` : choose([`s${f + 1}a`, `s${f + 1}b`, `s${f + 1}c`], i, f), i, f, { mirror: m(f), brick }); if (!walled) put(`c${f + 1}`, i, f, { mirror: m(f + 4), brick }); }
+  const broken = (i: number) => (i >= 21 && i <= 23) || (i >= 32 && i <= 38);
+  for (let i = PLAN.from - 3; i <= PLAN.to; i++) {
+    const brick = i < PLAN.from ? 1 : 0,  m = (f: number) => pick(i, f + 9, 2) === 1, walled = i >= PLAN.to - 1;
+    for (let f = 0; f < 3; f++) if (i - PLAN.from + 4 > f || !brick) { put(walled ? `s${f + 1}x` : choose([`s${f + 1}a`, `s${f + 1}b`, `s${f + 1}c`], i, f), i, f, { mirror: m(f), brick }); if (!walled) put(`c${f + 1}`, i, f, { mirror: m(f + 4), brick }); }
     if (!brick) {
       const b = broken(i), edge = b && !(broken(i - 1) && broken(i + 1)), high = i % 2 === 0;
       if (edge) put("a3", i, 3, { mirror: broken(i - 1) }); else put(b ? "a4" : high ? "a1" : "a2", i, 3, { mirror: m(3) });
@@ -113,7 +116,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const levels = new Float32Array(n * 4), lit = new DataTexture(levels, n, 4, RedFormat, FloatType); lit.minFilter = lit.magFilter = NearestFilter; lit.needsUpdate = true;
 
   // ---- shader
-  const base = uniform(1), lamp = uniform(1), warm = uniform(new Color(1, 0.5, 0.035)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), black = pixel(0, 0, 0, 0);
+  const base = uniform(1), lamp = uniform(1), warm = uniform(new Color(1, 0.5, 0.035)), cool = uniform(new Color(0.94, 0.62, 0.27)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), black = pixel(0, 0, 0, 0);
   const slots = [0, 1].map(() => ({ tex: texture(pixel(0, 0, 0, 0)) as N, // two different nothings, or the shader would take them for one picture
      at: uniform(new Vector4(0, 1, 0, 0)) }));
   const lookup = (i: N, f: N) => textureLoad(lit, ivec2(int(mod(i.add(n * 2 + 0.5), n)), int(f.add(0.5)))).r, S = info.scale;
@@ -124,10 +127,10 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const along = p.x.mul(B.z), ang = along.mul(A.w), r = float(1).div(A.w).add(p.z), lx = r.mul(sin(ang)), lz = r.mul(cos(ang)).sub(float(1).div(A.w)), c = cos(A.z), s = sin(A.z), turn = A.z.add(ang);
     const world = vec3(A.x.add(lx.mul(c)).add(lz.mul(s)), p.y.add(storeyY), A.y.sub(lx.mul(s)).add(lz.mul(c)));
     m.positionNode = Fn(() => { (TSL as any).positionPrevious.assign(world); return world; })();
-    const f = B.y, i = B.x, side = sign(B.z), f2 = min(f, 2), top = step(2.5, f), below = f.greaterThan(0.5).select(lookup(i, f.sub(1)), 0).mul(top.oneMinus()).add(top.mul(lookup(i, float(2))));
+    const f = B.y, i = B.x, side = sign(B.z), below = f.greaterThan(0.5).select(lookup(i, f.sub(1)), 0);
     // sixteen things can pass from the corners to the pixels, no more: the odd numbers travel as fourth passengers
     const Pw = varying(vec4(p, B.w), "cP"), Nw = varying(vec4(nor, below), "cN"), Tw = varying(vec4(cos(turn), sin(turn), side, length(world.sub(cameraPosition))), "cT"), P = Pw.xyz, Nl = Nw.xyz, T = Tw.xyz, layer = Pw.w, under = Nw.w, away = Tw.w, M = varying(mask, "cM"), kind = varying(vec4(D.x, D.y, D.z, B.y), "cK"), wall = varying(vec2(i.mul(W).sub(along), p.y.add(storeyY)), "cW");
-    const out = varying(vec4(lookup(i, f2), lookup(i.add(side), f2), lookup(i.sub(side), f2), f.lessThan(2.5).select(lookup(i, min(f.add(1), 2)), 0)), "cO");
+    const out = varying(vec4(lookup(i, f), lookup(i.add(side), f), lookup(i.sub(side), f), f.lessThan(2.5).select(lookup(i, f.add(1)), 0)), "cO");
     const q = uv(), lay = int(round(layer)), stone = texture(stoneC, q).depth(lay).rgb, bump = texture(stoneN, q).depth(lay).ra.mul(2).sub(1), near = smoothstep(46, 12, away).toVar();
     // unfolded pieces keep their own frame, in the space they were carved in
     const N0 = normalize(Nl).toVar(), frame = (g: N, xy: N, base: N) => { const d1 = dFdx(P), d2 = dFdy(P), a = cross(d2, base), b = cross(base, d1), u = dFdx(g), v = dFdy(g), e = sign(dot(base, cross(d1, d2))), t = a.mul(u.x).add(b.mul(v.x)).mul(e), w = a.mul(u.y).add(b.mul(v.y)).mul(e); return t.div(max(length(t), 1e-9)).mul(xy.x).add(w.div(max(length(w), 1e-9)).mul(xy.y)); };
@@ -153,7 +156,10 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const relief = (at: N) => { const d = normalize(at.sub(P)), g = dot(N0, d), h = dot(N2, d); return mix(1, clamp(h.div(max(g, 0.14)), 0.12, 2.1), smoothstep(0, 0.22, g).mul(0.9)); };
     const la = texture(lightA, q).depth(lay), lb = texture(lightB, q).depth(lay), a2 = la.mul(la).toVar(), b2 = lb.mul(lb).toVar();
     // a lamp on the floor of a corridor: more fall-off than five bounces of a baker leave. The same curve for every lamp, or two pieces that overlap would disagree on the same stone
-    const shy = (v: N) => v.mul(mix(clamp(pow(v.div(1.3), 0.45), 0.3, 1.25), 1, step(2.5, fk))), lamps = shy(a2.x.mul(S[0]).toVar()).mul(out.x).mul(relief(L0)).add(shy(a2.y.mul(S[1]).toVar()).mul(out.y).mul(relief(L0.sub(vec3(W, 0, 0))))).add(shy(a2.z.mul(S[2]).toVar()).mul(out.z).mul(relief(L0.add(vec3(W, 0, 0))))).add(a2.w.mul(S[3]).mul(out.w)).add(b2.w.mul(S[7]).mul(under));
+    const shy = (v: N) => v.mul(mix(clamp(pow(v.div(1.3), 0.45), 0.3, 1.25), 1, step(2.5, fk))), attic = step(2.5, fk).toVar(),
+      // what washes the attic is a row of narrow lamps, not a ribbon: each opens like a fan and they only meet far up
+      ray = (dx: number) => { const x = P.x.add(dx).div(P.y.max(0).mul(0.3).add(0.75)); return mix(1, x.mul(x).negate().exp().mul(1.25).add(0.05), attic); },
+      lamps = shy(a2.x.mul(S[0]).toVar()).mul(out.x).mul(relief(L0)).mul(ray(0)).add(shy(a2.y.mul(S[1]).toVar()).mul(out.y).mul(relief(L0.sub(vec3(W, 0, 0)))).mul(ray(W))).add(shy(a2.z.mul(S[2]).toVar()).mul(out.z).mul(relief(L0.add(vec3(W, 0, 0)))).mul(ray(-W))).add(a2.w.mul(S[3]).mul(out.w)).add(b2.w.mul(S[7]).mul(under));
     const day = normalize(vec3(0.25, 0.3, 1)), open = mix(1, clamp(dot(N2, day).div(max(dot(N0, day), 0.2)), 0.25, 1.9), smoothstep(0, 0.3, dot(N0, day)).mul(0.8)), city = b2.xyz.mul(vec3(S[4], S[5], S[6])).mul(vec3(0.62, 0.72, 0.92)).mul(open);
     // a cornice that stands out a metre would tear the letters for whoever comes from the side. So every point of the
     // stone shows what lies behind it on the flat wall, seen from the eye: the writing is whole from any place of the street
@@ -161,7 +167,9 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     for (const { tex, at } of slots) { const w = at as N, u = vec2(w.x.sub(flat.x).div(w.y).add(0.5), flat.y.sub(BAND.from).div(BAND.to - BAND.from)), inside = smoothstep(0, 0.01, u.x).mul(smoothstep(1, 0.99, u.x)).mul(step(0.001, u.y)).mul(step(u.y, 0.999)), smp = tex.sample(u).bias(w.w); beam = beam.add(smp.rgb.mul(smp.a).mul(inside).mul(w.z)); }
     // dark crust would eat the letters: the light of the projector is strong enough to show the stone under it
     m.emissiveNode = beam.mul(falls).mul(mix(col, vec3(0.3, 0.27, 0.22), 0.55));
-    const spill = mix(vec3(warm).mul(mix(vec3(1, 0.74, 0.5), vec3(1), smoothstep(0.05, 1.6, lamps))), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(city.mul(base)).mul(Math.PI); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
+    // no two lamps are of the same age: some have gone pale, some red. Those on the ground are newer and colder
+    const age2 = hash(kind.w.mul(97).add(round(wall.x.div(W))).add(40)), hue = mix(mix(vec3(warm), vec3(cool), step(fk, 0.5)), mix(vec3(1, 0.4, 0.03), vec3(1, 0.62, 0.17), age2), 0.45);
+    const spill = mix(hue.mul(mix(vec3(1, 0.74, 0.5), vec3(1), smoothstep(0.05, 1.6, lamps))), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(city.mul(base)).mul(Math.PI); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
     return m;
   };
 
@@ -176,26 +184,26 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const G = info.ground, thrown = Fn(([w]: N[]) => {
     const p = toWall(w).toVar(), i0 = round(p.x), sum = float(0).toVar();
     for (let k = -3; k <= 3; k++) { // each lamp from where it stands: further in where only the inner ring is left, nowhere where the arch is bricked up
-      const i = i0.add(k), at = mod(i.add(n * 2), n), low = step(PLAN.to + 0.5, at).add(step(at, 0.5)), y = p.y.add(low.mul(PLAN.inset)), v = clamp(y.sub(G.near).div(G.depth), 0.002, 0.998), shut = walled.reduce((a: N, w) => a.mul(step(0.5, abs(at.sub(w)))), float(1)), u = p.x.sub(i).div(G.bays).add(0.5), s = texture(fan, vec2(clamp(u, 0, 1), v)).level(0).r,
+      const i = i0.add(k), at = mod(i.add(n * 2), n), low = step(PLAN.to + 0.5, at).add(step(at, PLAN.from - 3.5)), y = p.y.add(low.mul(PLAN.inset)), v = clamp(y.sub(G.near).div(G.depth), 0.002, 0.998), shut = walled.reduce((a: N, w) => a.mul(step(0.5, abs(at.sub(w)))), float(1)), u = p.x.sub(i).div(G.bays).add(0.5), s = texture(fan, vec2(clamp(u, 0, 1), v)).level(0).r,
         // the gate stands between the lamp and the street: its bars open like a fan, and go soft as they get far
         gx = p.x.sub(i).mul(W).mul(1.55).div(max(y.add(3.5), 1.6)), bars = cos(gx.mul((Math.PI * 2) / 0.145)).mul(smoothstep(6.2, 0.5, y)).mul(smoothstep(2.15, 1.9, abs(gx))).mul(low.oneMinus()).mul(0.3).add(1); sum.addAssign(s.mul(s).mul(bars).mul(shut).mul(smoothstep(0.99, 0.8, v)).mul(lookup(i, float(0))).mul(step(0, u)).mul(step(u, 1))); }
     return sum.mul(G.scale);
   });
-  const pool = (xz: N): N => thrown(xz).mul(lamp).mul(throws).mul(Math.PI), groundLight = vec3(warm).mul(pool((positionWorld as N).xz));
+  const pool = (xz: N): N => thrown(xz).mul(lamp).mul(throws).mul(Math.PI), groundLight = vec3(cool).mul(pool((positionWorld as N).xz));
   // the same light for whoever stands in the air: every lit arch is a window, as strong as the ground in front of it says
   const HOLE = 27, from = (b: Bay, f: number, x: number, y: number, z: number, out: Vector3, k: number) => { const dx = b.x - b.nx * 0.8 - x, dy = PLAN.floors[f] + 3.4 - y, dz = b.z - b.nz * 0.8 - z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2), face = -(dx * b.nx + dz * b.nz) / d; if (face > 0) out.add(TO.set(dx, dy, dz).multiplyScalar((k * HOLE * face) / ((d2 + HOLE / 3) * d))); }, TO = new Vector3();
   const strength = (() => { const out = 9, b = bays[20], v = new Vector3(), W1 = sheetGround.width, H1 = sheetGround.height; let t = 0; for (let k = -3; k <= 3; k++) { const u = k / G.bays + 0.5; if (u >= 0 && u <= 1) t += (g1[Math.min(H1 - 1, Math.round(((out - G.near) / G.depth) * H1)) * W1 + Math.min(W1 - 1, Math.round(u * W1))] / 255) ** 2; from(bays[wrap(20 + k)], 0, b.x + b.nx * out, 0, b.z + b.nz * out, v, 1); } return (t * G.scale * throws.value * Math.PI) / v.y; })();
 
-  // ---- travertine at its feet: six metres of worn slabs
+  // ---- travertine at its feet: six metres of worn slabs, one step above the cobbles
   const apron = (() => {
-    const out: number[] = [-9, -5, -2.4, 0, 1, 2.2, 3.6, 5, 6, 6.02], q = n * 4, pos = new Float32Array((q + 1) * out.length * 3), nor = new Float32Array(pos.length), idx: number[] = [];
-    for (let i = 0; i <= q; i++) { const e = E.at((i / q) * E.length); out.forEach((d, j) => { const k = (i * out.length + j) * 3; pos.set([e.x + e.nx * d, j === out.length - 1 ? -0.1 : 0.05, e.z + e.nz * d], k); nor.set([0, 1, 0], k); if (i < q && j < out.length - 1) { const a = i * out.length + j, b = a + out.length; idx.push(a, b, a + 1, b, b + 1, a + 1); } }); }
+    const out: number[] = [-9, -5, -2.4, 0, 1, 2.2, 3.6, 5, 5.93, 5.985, 6, 6], up = out.map((_, j) => (j < 9 ? STEP : j < 10 ? STEP - 0.012 : j < 11 ? STEP - 0.05 : -0.1)), rise = out.map((_, j) => (j < 8 ? 0 : j < 9 ? 0.25 : j < 10 ? 0.8 : 1)), q = n * 4, pos = new Float32Array((q + 1) * out.length * 3), nor = new Float32Array(pos.length), idx: number[] = [];
+    for (let i = 0; i <= q; i++) { const e = E.at((i / q) * E.length); out.forEach((d, j) => { const k = (i * out.length + j) * 3; pos.set([e.x + e.nx * d, up[j], e.z + e.nz * d], k); nor.set([e.nx * rise[j], 1 - rise[j], e.nz * rise[j]], k); if (i < q && j < out.length - 1) { const a = i * out.length + j, b = a + out.length; idx.push(a, b, a + 1, b, b + 1, a + 1); } }); }
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 3)); g.setIndex(idx);
     const m: N = new StreetMaterial(); m.name = "apron"; m.metalness = 0; const w = positionWorld as N, p = toWall(w.xz).toVar(), sx = p.x.mul(W), rowY = p.y.div(1.18), row = floor(rowY), bx = sx.div(1.9).add(fract(row.mul(0.37))), fr = vec2(fract(bx).mul(1.9), fract(rowY).mul(1.18)), joint = min(min(fr.x, float(1.9).sub(fr.x)), min(fr.y, float(1.18).sub(fr.y))), seed = hash(floor(bx).add(row.mul(91)).add(900));
     const c = texture(travC, vec2(sx, p.y).div(1.6).add(seed.mul(3))), nn = texture(travN, vec2(sx, p.y).div(1.6).add(seed.mul(3))).ra.mul(2).sub(1), a = texture(macro, w.xz.mul(0.07)), b = texture(macro, w.xz.mul(0.45)), edge = smoothstep(0.035, 0.006, joint.add(b.r.sub(0.5).mul(0.03))), dirt = smoothstep(0.3, 0.85, a.r.mul(0.7).add(b.r.mul(0.35)));
     m.colorNode = vec4(c.rgb.mul(vec3(0.52, 0.56, 0.66)).mul(seed.mul(0.34).add(0.78)).mul(dirt.mul(-0.5).add(1)).mul(edge.mul(-0.7).add(1)), 1);
     const damp = smoothstep(0.05, 0.85, (ctx.kit.wet as N).mul(1.3).sub(a.g.mul(0.5))); m.colorNode = vec4(m.colorNode.rgb.mul(mix(1, 0.55, damp)), 1); m.roughnessNode = mix(clamp(c.a.mul(-0.2).add(0.72).add(edge.mul(0.2)), 0.3, 1), float(0.16).add(b.r.mul(0.16)).add(edge.mul(0.3)), damp);
-    const nw = normalize(vec3(nn.x.mul(0.5).add(b.r.sub(0.5).mul(0.05)), 1, nn.y.mul(0.5).add(b.g.sub(0.5).mul(0.05)))); m.normalNode = normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz); m.lightMapNode = groundLight.add(vec3(0.074, 0.056, 0.047).mul(base).mul(smoothstep(-1, 4, p.y).mul(0.7).add(0.3)).mul(Math.PI)); m.openNode = smoothstep(-1.5, 5, p.y).mul(0.8).add(0.1);
+    const nw = normalize(vec3(nn.x.mul(0.5).add(b.r.sub(0.5).mul(0.05)), 1, nn.y.mul(0.5).add(b.g.sub(0.5).mul(0.05)))); const lip = varying(normalGeometry as N), front = smoothstep(0.02, 0.6, lip.y.oneMinus()); m.normalNode = normalize(cameraViewMatrix.mul(vec4(mix(nw, normalize(lip.add(nn.x.mul(0.2))), front), 0)).xyz); m.lightMapNode = groundLight.mul(front.mul(-0.75).add(1)).add(vec3(0.074, 0.056, 0.047).mul(base).mul(smoothstep(-1, 4, p.y).mul(0.7).add(0.3)).mul(Math.PI)); m.openNode = smoothstep(-1.5, 5, p.y).mul(0.8).add(0.1);
     const o = new Mesh(g, m); o.name = "apron"; o.receiveShadow = true; return o;
   })();
   root.add(apron);
@@ -204,7 +212,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const ghost = (() => {
     const pos: number[] = [], at: number[] = [], idx: number[] = []; for (let i = 0; i < n; i++) { const tall = bays[i].tall, o = pos.length / 3; for (const e of [i - 0.5, i + 0.5]) { const p = E.at(e * W), d = tall ? 0 : PLAN.inset; for (const y of [0, tall ? PLAN.top : 23]) { pos.push(p.x - p.nx * d, y, p.z - p.nz * d); at.push(e, y); } } idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(at), 2)); g.setIndex(idx);
-    const m: N = new MeshBasicNodeMaterial(); m.name = "ghost"; m.side = DoubleSide; m.colorNode = Fn(() => { const p = uv(), i = round(p.x), x = p.x.sub(i).mul(W), f = step(PLAN.floors[1], p.y).add(step(PLAN.floors[2], p.y)).toVar(), y = p.y.sub(mix(mix(0, PLAN.floors[1], f.min(1)), PLAN.floors[2], step(1.5, f))).toVar(), high = step(PLAN.floors[3], p.y), hole = smoothstep(2.4, 2, length(vec2(x, max(y.sub(4.6), 0)))).mul(high.oneMinus()), on = lookup(i, f).toVar(); return vec3(0.004, 0.0045, 0.006).mul(base).add(vec3(warm).mul(on).mul(lamp).mul(hole.mul(0.75).add(0.03))).add(vec3(wash).mul(on).mul(lamp).mul(high).mul(smoothstep(14, 0, y.sub(11.6))).mul(0.12)); })();
+    const m: N = new MeshBasicNodeMaterial(); m.name = "ghost"; m.side = DoubleSide; m.colorNode = Fn(() => { const p = uv(), i = round(p.x), x = p.x.sub(i).mul(W), f = step(PLAN.floors[1], p.y).add(step(PLAN.floors[2], p.y)).toVar(), y = p.y.sub(mix(mix(0, PLAN.floors[1], f.min(1)), PLAN.floors[2], step(1.5, f))).toVar(), high = step(PLAN.floors[3], p.y), hole = smoothstep(2.4, 2, length(vec2(x, max(y.sub(4.6), 0)))).mul(high.oneMinus()), on = lookup(i, f).toVar(), over = lookup(i, float(3)); return vec3(0.004, 0.0045, 0.006).mul(base).add(vec3(warm).mul(on).mul(lamp).mul(hole.mul(0.75).add(0.03))).add(vec3(wash).mul(over).mul(lamp).mul(high).mul(smoothstep(14, 0, y.sub(11.6))).mul(0.12)); })();
     const o = new Mesh(g, m); o.name = "ghost"; o.userData.unseen = true; o.layers.set(STATIC); return o;
   })();
   root.add(ghost);
@@ -240,11 +248,11 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const spheres = puts.map((p) => { const q = pieces.get(p.piece)!, b = bays[wrap(p.bay)], d = (p.inner ? -PLAN.inset : 0) + q.mid.z, x = q.mid.x * (p.mirror ? -1 : 1); return new Sphere(new Vector3(b.x + b.nx * d + b.nz * x, PLAN.floors[p.f] + q.mid.y, b.z + b.nz * d - b.nx * x), q.r + 0.4); });
   const frustum = new Frustum(), under = new Sphere(), eye = new Vector3(), stats = { tris: 0, draws: 0, bays: 0 }, shift = ctx.light ? 1 : 0, was = levels.slice();
   const api: Colosseum = {
-    root, bays, bayAt: (i) => bays[wrap(i)], levels, base, lamp, warm, groundLight, pool, stats,
+    root, bays, bayAt: (i) => bays[wrap(i)], levels, base, lamp, warm, cool, groundLight, pool, stats,
     shine(x, y, z, out) { out.set(0, 0, 0); const c = bayNear(x, z).i; for (let k = -6; k <= 6; k++) for (let f = 0; f < 3; f++) { const b = bays[wrap(c + k)], v = levels[f * n + b.i]; if (v > 0.003 && (b.tall || f < 2)) from(b, f, x, y, z, out, v * strength); } return out; },
     bayNear,
     level(bay, storey, value) { levels[storey * n + wrap(bay)] = value; },
-    projector: { set(slot, tex, bay, width, value) { slots[slot].tex.value = tex ?? black; (slots[slot].at.value as Vector4).set(wrap(bay) * W, width * W, value, 0); }, value(slot, value, blur = 0) { const v = slots[slot].at.value as Vector4; v.z = value; v.w = blur; } },
+    projector: { set(slot, tex, bay, width, value) { slots[slot].tex.value = tex ?? black; (slots[slot].at.value as Vector4).set((((bay % n) + n) % n) * W, width * W, value, 0); }, value(slot, value, blur = 0) { const v = slots[slot].at.value as Vector4; v.z = value; v.w = blur; } },
     update() {
       const water = ctx.water?.() ?? null;
       for (let i = 0; i < levels.length; i++) if (levels[i] !== was[i]) { was.set(levels); lit.needsUpdate = true; break; }
