@@ -34,6 +34,6 @@ export async function slim(list: BufferGeometry[], share: number): Promise<Buffe
   const { MeshoptSimplifier: S } = await import("meshoptimizer/simplifier"); await S.ready;
   return list.map((g) => {
     const p = g.attributes.position, n = p.count, at = new Float32Array(n * 3), idx = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i); for (let i = 0; i < n; i++) { at[i * 3] = p.getX(i); at[i * 3 + 1] = p.getY(i); at[i * 3 + 2] = p.getZ(i); }
-    const [out] = S.simplify(idx, at, 3, Math.floor((idx.length * share) / 3) * 3, 0.03), r = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) r.setAttribute(k, a); r.setIndex(Array.from(out)); r.userData.arranged = true; r.boundingSphere = g.boundingSphere; return r;
+    const [out] = S.simplify(idx, at, 3, Math.floor((idx.length * share) / 3) * 3, 0.03), r = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) r.setAttribute(k, a); r.setIndex(Array.from(out.length ? out : idx)); r.userData.arranged = true; r.boundingSphere = g.boundingSphere; return r;
   });
 }
