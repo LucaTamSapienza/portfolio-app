@@ -49,7 +49,7 @@ export class Hud {
     if (!p || (this.t < this.unlit && id !== this.marked) || !here) return; if (this.t >= this.unlit) { this.marked = id; c.add("on"); } this.dot.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
   /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. `yes`: somebody has said yes, and he is on his way there. */
-  hint(key: string | null, text = "", told: boolean | "yes" = false) { const on = key !== null, id = `${key}|${text}`, c = this.key.classList; c.toggle("told", !!told); c.toggle("yes", told === "yes"); if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  hint(key: string | null, text = "", told: boolean | "yes" = false) { const on = key !== null, id = `${key}|${text}`, c = this.key.classList; c.toggle("told", !!told); if (on) c.toggle("beside", / GitHub$/.test(text)); c.toggle("yes", told === "yes"); if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
   /** How close he is to saying yes by himself, 0 to 1: the words fill up. */
   soon(k: number) { const v = Math.round(k * 100) / 100; if (v === this.filled) return; this.filled = v; this.key.classList.toggle("soon", v > 0); this.key.style.setProperty("--k", `${v * 100}%`); }
   private filled = 0;
