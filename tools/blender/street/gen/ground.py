@@ -232,17 +232,17 @@ class Ground:
                     g = rng.uniform(.52, .6); L = np.linalg.norm(U); s.b.panel(f"b{int((m[0] + s.p.shift) // s.p.block)}_{int(m[1] // s.p.block)}", "kerb", A - UP * (k + .06), U, UP, [0, L], [0, .07, k + .06], tint=(g, g * .97, g * .92, .7), mask=lambda x, y: (0, .6, 0, .4), dens=8, sunk=.07)
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
-        x0, z0, x1, z1 = s.p.d["bounds"]; bank = s.p.name == "colosseo"; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.3 if bank else -0.02)))
+        x0, z0, x1, z1 = s.p.d["bounds"]; bank = s.p.name == "colosseo"; slope = bank or s.p.name in ("borgata", "martes"); free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.3 if slope else -0.02)))
         free = free.difference(unary_union([Polygon(b["poly"]).buffer(-.45) for b in s.p.d["buildings"] if b.get("solid", True) and not b.get("pilotis") and not b.get("portico")]))  # nobody sees the earth under a house, and a room may want its floor there
         close = s.covered.buffer(1.5); prepare(close)      # what lies by the road is seen from two metres, and there the light of a kerb or a gate is as fine as on the asphalt
-        # on a bank two sheets with cells of different size do not meet: the far one goes on for a metre under the near one, and the near one under the road
-        lap, low = (1.0, (-.02, -.045)) if bank else (.04, (0, 0))
+        # on a slope two sheets with cells of different size do not meet, and the sky came through in white dashes: the far one goes on for a metre under the near one, and the near one under the road
+        lap, low = (1.0, (-.02, -.045)) if bank else (1.0, (-.004, -.02)) if slope else (.04, (0, 0))
         for i in range(int(np.ceil((x1 - x0) / tile))):
             for j in range(int(np.ceil((z1 - z0) / tile))):
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
-                for q, d in [(q, 0) for q in polys(g.intersection(close))] + [(q, 9) for q in polys((free.intersection(sbox(*b).buffer(.06, join_style=2)) if bank else g).difference(close.buffer(-lap)))]:
+                for q, d in [(q, 0) for q in polys(g.intersection(close))] + [(q, 9) for q in polys((free.intersection(sbox(*b).buffer(.06, join_style=2)) if slope else g).difference(close.buffer(-lap)))]:
                     if q.area < 0.02: continue
-                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 or bank else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else None, **(s.worn(q) if s.worn else {})}); k += 1
+                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 or bank else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else (1, 1) if slope else None, **(s.worn(q) if s.worn else {})}); k += 1
 
 FINE, WIDE = .08, .22      # metres on the two sides of a line in which its distance is told: cracks and paint, edges of the patches
 def _paint_road(job):
