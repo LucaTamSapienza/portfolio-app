@@ -238,14 +238,35 @@ def decals():
                 if rng.random() < .45: x_, y_ = float(fx(seg[-1])) * 2 * S, float(fy(seg[-1])) * 2 * S; d.line([x_, y_, x_, y_ + rng.uniform(.03, .13) * 2 * S], fill=240, width=6)
             px0 += wd * (.55 if ch == " " else .98)
         b = np.asarray(im.resize((S, S), Image.LANCZOS)) / 255.; mist = gaussian_filter(b, 7); b = np.clip(b * (.86 + .1 * noise(.8)) + mist * .5 * (rng.random((S, S)) < .28), 0, 1); put(i, np.ones((S, S, 3)) * np.array(col), b * .9, b * 0)
-    # signatures: one wrist, three seconds, no legible name
-    for i, col in ((8, (.012, .012, .014)), (9, (.02, .05, .22)), (10, (.33, .34, .36)), (11, (.25, .02, .03))):
-        im = Image.new("L", (S * 2, S * 2)); d = ImageDraw.Draw(im); x0 = .1
-        for s_ in range(rng.integers(2, 4)):
-            m = rng.integers(7, 12); X = x0 + np.cumsum(np.abs(rng.normal(.055, .04, m)) * np.where(rng.random(m) < .25, -1, 1)); Y = .5 + np.where(np.arange(m) % 2, 1, -1) * rng.uniform(.06, .27, m); X = (X - X.min()) / max(np.ptp(X), .1) * rng.uniform(.35, .72) + .1 + .08 * s_; t = np.linspace(0, m - 1, 900); fx, fy = CubicSpline(np.arange(m), X), CubicSpline(np.arange(m), Y)
-            for u in t: r_ = S * 2 * (.0085 + .003 * np.sin(u * 3)); a_, b_ = float(fx(u)) * 2 * S, float(fy(u)) * 2 * S; d.ellipse([a_ - r_, b_ - r_, a_ + r_, b_ + r_], fill=255)
-            if rng.random() < .7: e = float(fx(m - 1)) * 2 * S, float(fy(m - 1)) * 2 * S; d.line([*e, e[0], e[1] + rng.uniform(.05, .2) * S], fill=230, width=6)
-        d.line([.12 * 2 * S, .83 * 2 * S, .85 * 2 * S, .78 * 2 * S], fill=235, width=16); b = np.asarray(im.resize((S, S), Image.LANCZOS)) / 255.; put(i, np.ones((S, S, 3)) * np.array(col), b * .93, b * 0)
+    # signatures: nobody signs a clean wall alone. Each cell is a corner of one: four or five hands, one over the other, the oldest almost gone. Letters as a wrist makes them, hooks, loops and lightning, and no name that can be read
+    hand = [[(.75, .12), (.3, 0), (.05, .3), (.45, .5), (.72, .75), (.3, 1.02), (-.02, .86)], [(.1, 1), (.18, 0), (.62, .95), (.74, -.04)], [(.62, .1), (.18, .02), (0, .5), (.2, 1), (.66, .86), (.62, .52), (.3, .56)], [(.02, .05), (.7, 0), (.08, .97), (.76, .95)], [(.4, 0), (.04, .3), (.12, .92), (.58, .94), (.68, .3), (.34, .02), (.7, -.08)], [(.05, -.05), (.1, 1.04), (.12, .5), (.55, .1), (.2, .5), (.68, 1.06)], [(0, .1), (.32, 1), (.45, .3), (.62, 1), (.86, -.02)], [(.08, 1.05), (.34, -.04), (.62, 1.05), (.5, .62), (.08, .6)], [(.66, .04), (.1, .06), (.06, .48), (.5, .46), (.07, .52), (.06, .95), (.72, .98)], [(.04, 1), (.08, .02), (.6, .16), (.5, .5), (.1, .52), (.5, .56), (.66, .86), (.06, 1.0)]]
+    INK, BLUE_, SILVER, RED, FADED, GREEN_ = (.012, .012, .014), (.02, .05, .22), (.36, .37, .39), (.25, .02, .03), (.10, .095, .09), (.02, .13, .09)
+    kr = np.random.default_rng(64)
+    def signed(x_, y_, tall, n, pen, lean=.16, up=0.0):
+        """`n` letters from (x_, y_), `tall` high; the pen lifts now and then."""
+        im = Image.new("L", (S * 2, S * 2)); d = ImageDraw.Draw(im); pts = []; X0 = x_; last = -1
+        def stroke(P, r0):
+            P = np.array(P); seg = np.concatenate([[0], np.cumsum(np.maximum(np.hypot(*np.diff(P, axis=0).T), 1e-4))]); fx, fy = CubicSpline(seg, P[:, 0], bc_type="natural"), CubicSpline(seg, P[:, 1], bc_type="natural")
+            for u in np.linspace(0, seg[-1], int(seg[-1] * 1500) + 20): q = r0 * (1 + .22 * np.sin(u * 31 + X0 * 40)) * (1 - .45 * np.clip((u / seg[-1] - .85) / .15, 0, 1)) * 2 * S; a_, b_ = fx(u) * 2 * S, fy(u) * 2 * S; d.ellipse([a_ - q, b_ - q, a_ + q, b_ + q], fill=255)
+            return P
+        for j in range(n):
+            k = int(kr.integers(len(hand))); k = (k + 1) % len(hand) if k == last else k; last = k; g = np.array(hand[k]) + kr.normal(0, .035, (len(hand[k]), 2)); wd = tall * kr.uniform(.62, .86); hh = tall * kr.uniform(.88, 1.12); P = np.stack([x_ + g[:, 0] * wd + (1 - g[:, 1]) * tall * lean, y_ + up * j + g[:, 1] * hh], 1)
+            pts = [*pts, *P] if j and kr.random() < .45 else [*P]
+            if j == n - 1 or kr.random() < .6: stroke(pts, pen); pts = []
+            x_ += wd * kr.uniform(.72, .92)
+        if len(pts) > 2: stroke(pts, pen)
+        if kr.random() < .7: stroke([(X0 - .02, y_ + tall * 1.20), (X0 + (x_ - X0) * .5, y_ + tall * 1.14 + up * n), (x_ + .05, y_ + tall * 1.22 + up * n), (X0 + (x_ - X0) * .7, y_ + tall * 1.30 + up * n)], pen * .8)      # and the flourish under it
+        for _ in range(int(kr.integers(0, 4))): a_ = kr.uniform(X0, x_) * 2 * S; b_ = (y_ + tall * kr.uniform(.8, 1.05)) * 2 * S; d.line([a_, b_, a_, b_ + kr.uniform(.03, .11) * 2 * S], fill=225, width=5)
+        return np.asarray(im.resize((S, S), Image.LANCZOS)) / 255.
+    crowds = {8: [((.06, .10, .15, 4, .0065, .1), FADED, .5), ((.48, .66, .15, 4, .0055), BLUE_, .75), ((.05, .74, .11, 5, .0045), RED, .7), ((.08, .30, .32, 4, .0135), INK, .95), ((.66, .12, .10, 3, .0045), INK, .85)],
+              9: [((.10, .55, .20, 5, .0075), FADED, .45), ((.05, .10, .13, 5, .0050), INK, .85), ((.10, .28, .30, 4, .0125, .22), BLUE_, .93), ((.50, .74, .12, 4, .0050), INK, .9), ((.60, .07, .12, 3, .0050), GREEN_, .7)],
+              10: [((.08, .60, .22, 4, .0080), INK, .55), ((.06, .16, .34, 4, .0190, .10), SILVER, .92), ((.10, .19, .30, 4, .0050, .10), INK, .88), ((.45, .70, .15, 4, .0060), BLUE_, .85), ((.08, .82, .09, 5, .0040), RED, .75)],
+              11: [((.48, .10, .16, 4, .0065), FADED, .5), ((.06, .08, .13, 4, .0055), BLUE_, .65), ((.07, .34, .30, 4, .0120, .2), RED, .92), ((.40, .30, .24, 4, .0070, .05), INK, .85), ((.12, .77, .11, 6, .0045), INK, .9)]}
+    for i, crowd in crowds.items():
+        c, al = np.zeros((S, S, 3)), np.zeros((S, S))
+        for (x_, y_, tall, n_, pen, *lean), ink, dens in crowd:
+            b = signed(x_, y_, tall, n_, pen, *lean); mist = gaussian_filter(b, 5); b = np.clip(b * (.90 + .08 * noise(.8)) + mist * .45 * (rng.random((S, S)) < .30), 0, 1) * dens; o = b + al * (1 - b); c = np.where(o[..., None] > 1e-3, (np.array(ink) * b[..., None] + c * (al * (1 - b))[..., None]) / np.maximum(o, 1e-3)[..., None], np.array(ink)); al = o
+        rim = np.clip(np.minimum(np.minimum(x + 1, 1 - x), np.minimum(y + 1, 1 - y)) / .05, 0, 1); put(i, c, al * rim, al * 0)
     # paper glued on paper: the top sheet torn, the older one showing
     F = lambda z: ImageFont.truetype("/System/Library/Fonts/Supplemental/Arial Black.ttf", z)
     for i, rows, bg, ink in ((12, ["FESTA", "IN CORTILE", "SABATO", "PORTA UNA SEDIA"], (222, 190, 60), (30, 26, 22)), (13, ["AFFITTASI", "STANZA", "LUMINOSA", "NO PERDITEMPO"], (226, 222, 210), (28, 30, 40))):

@@ -76,3 +76,26 @@ def travertino(n, size):
     col = col * (1 - open_[..., None]) + np.array([.125, .098, .066]) * (1 + .25 * fine)[..., None] * open_[..., None]; lime = np.clip(hole * shut * 1.4, 0, 1)[..., None] * .7; col = col * (1 - lime) + np.array([.69, .65, .57]) * lime
     h = -.00016 * lay + .00009 * fine + .00005 * grit - .0042 * open_; print("travertino: holes", round(float((open_ > .5).mean()) * 100, 2), "%"); rough = np.clip(.68 + .26 * open_ + .03 * fine + .02 * lay, .4, 1)
     return np.clip(col, .02, .85).astype("f4"), normal(gaussian_filter(h, .55, mode="wrap"), size).astype("f4"), rough.astype("f4"), h.astype("f4")
+
+def cortina(n, size):
+    """The face of an aqueduct after eighteen centuries: thin bricks, four centimetres, a hand long, almost flush with a pale lime that is as thick as a finger.
+    Edges round, little colour from one to the next. Here and there one is gone and leaves its bed, or the lime has washed out and the joint is a dark line."""
+    rng = np.random.default_rng(41); rows = round(size / .055); cols = round(size / .225); m = rows * cols
+    sd, w, u, v = courses(n, size, rows, cols, .0145, .008, rng, .16, .0030, .20); fine, grit, mid, slow = noise(n, rng, .6, 60), noise(n, rng, .15, 180), noise(n, rng, 1.2, 12, 300), noise(n, rng, 1.6, 2, 26); tone, hue, lift = rng.normal(size=m), rng.random(m), np.clip(rng.normal(size=m), -2, 2)
+    sd = sd + .0011 * mid + .0003 * fine + .004 * np.clip(slow - .4, 0, 2) * (1 + .5 * mid); st = np.clip(-sd / .0035 + .35, 0, 1); ins = np.clip(-sd / .010, 0, 1); gone = (rng.random(m) < .045)[w] & (st > .02); washed = np.clip((noise(n, rng, 1.5, 3, 60) - .75) / .5, 0, 1)
+    k = hue[w][..., None]; col = np.where(k < .50, [.405, .265, .170], np.where(k < .90, [.445, .315, .210], [.330, .195, .125])) * (1 + .075 * tone[w] + .055 * fine + .07 * mid)[..., None]; lime = np.array([.500, .435, .340]) * (1 + .06 * fine + .05 * grit + .09 * mid)[..., None]
+    crust = np.clip((slow + .35 * mid - .55) / 1.1, 0, 1)[..., None] * .55; col = col * (1 - crust) + np.array([.455, .385, .295]) * (1 + .06 * fine)[..., None] * crust; s3 = st[..., None]; course = rng.normal(0, .085, rows)[w // cols] + .06 * np.roll(slow, 40, 0); col = col * (1 + course)[..., None]; lime = lime * (1.10 + .4 * course)[..., None]; c = col * s3 + lime * (1 - s3); under = np.clip((v + .45) / .5, 0, 1)[..., None]; c = c * (1 - .16 * under * s3); dark = np.maximum(washed * (1 - st) * .62, gone * (.42 + .10 * mid) * np.clip(ins * 1.6, 0, 1)); c = c * (1 - np.clip(dark, 0, .8))[..., None]
+    h = st * (.0055 * (1 - (1 - ins) ** 2) + .0022 * lift[w] + .0011 * mid + .0004 * fine) + (1 - st) * (.0012 * mid + .0006 * fine + .0004 * grit - .009 * washed) - gone * ins * (.020 + .004 * mid)
+    return np.clip(c, .02, .8).astype("f4"), normal(gaussian_filter(h, .8, mode="wrap"), size).astype("f4"), np.clip(.93 + .02 * fine, 0, 1).astype("f4"), h.astype("f4")
+
+def nucleo(n, size):
+    """What the bricks were hiding: fist-sized lumps of tuff, of lava and of broken tile, thrown by the shovel into pale lime."""
+    rng = np.random.default_rng(43); N = round(size / .085); g = (np.arange(N) + .5) / N * size; P = np.stack(np.meshgrid(g, g), -1).reshape(-1, 2) + rng.uniform(-.036, .036, (N * N, 2)); P[:, 0] += (np.repeat(np.arange(N), N) % 2) * .042; P %= size; m = len(P); r = rng.uniform(.018, .052, m); flat = rng.uniform(1.15, 1.9, m); rot = rng.normal(0, .35, m)
+    fine, grit, mid, slow = noise(n, rng, .6, 60), noise(n, rng, .15, 170), noise(n, rng, 1.2, 14, 300), noise(n, rng, 1.6, 2, 26); q = (np.arange(n) + .5) * size / n; xx, yy = np.meshgrid(q, q); Q = np.stack([xx + .005 * mid, yy + .005 * noise(n, rng, 1.2, 14, 300)], -1).reshape(-1, 2) % size
+    d, i = cKDTree(P, boxsize=size).query(Q, k=5, workers=4); best = np.full(n * n, 9.); who = np.zeros(n * n, int)
+    for j in range(5):
+        e = Q - P[i[:, j]]; e -= size * np.round(e / size); a = rot[i[:, j]]; x, y = e[:, 0] * np.cos(a) + e[:, 1] * np.sin(a), -e[:, 0] * np.sin(a) + e[:, 1] * np.cos(a); f = flat[i[:, j]]; s = ((np.abs(x / f) ** 2.6 + np.abs(y) ** 2.6) ** (1 / 2.6) - r[i[:, j]]); t = s < best; best[t], who[t] = s[t], i[t, j]
+    sd, w = best.reshape(n, n) + .0016 * mid, who.reshape(n, n); st = np.clip(-sd / .004 + .4, 0, 1); ins = np.clip(-sd / .018, 0, 1); hue, tone, lift = rng.random(m), rng.normal(size=m), rng.normal(size=m); k = hue[w][..., None]; out = (rng.random(m) < .14)[w] & (st > 0)
+    col = np.where(k < .50, [.375, .285, .190], np.where(k < .72, [.300, .265, .215], np.where(k < .90, [.390, .235, .155], [.500, .445, .360]))) * .45 + np.array([.385, .300, .210]) * .55; col = col * (1 + .10 * tone[w] + .07 * fine + .09 * mid)[..., None]; lime = np.array([.465, .400, .310]) * (1 + .07 * fine + .06 * grit + .10 * slow)[..., None]; pit = np.clip(noise(n, rng, .8, 30, 200) - 1.2, 0, 1); s3 = st[..., None]
+    c = (col * s3 + lime * (1 - s3)) * (1 - .55 * np.clip(pit, 0, 1))[..., None] * (1 - .50 * out * ins)[..., None] * (1 - .30 * np.clip(1 - np.abs(sd) / .004, 0, 1))[..., None]; h = st * (.016 * (1 - (1 - ins) ** 2) + .005 * lift[w]) + .004 * mid + .0012 * fine + .0006 * grit + .004 * slow - .012 * pit - .024 * out * ins
+    return np.clip(c, .02, .8).astype("f4"), normal(gaussian_filter(h, .9, mode="wrap"), size).astype("f4"), np.clip(.95 + .02 * fine, 0, 1).astype("f4"), h.astype("f4")

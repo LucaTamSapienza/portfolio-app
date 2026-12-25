@@ -2,7 +2,7 @@
 They share one idea of wall: openings first, then the skin around them, then what sticks out."""
 import numpy as np
 from shapely.geometry import Point, Polygon
-from .mesh import UP, v3, unit, hexrgb
+from .mesh import LENT, UP, v3, unit, hexrgb
 from . import blind, parts as K
 from .audit import Front
 from .borgata import SHUTTER, IRON, shade
@@ -13,12 +13,44 @@ STONES = ["#aea48f", "#a69a82", "#b3a88f", "#9f9581"]
 class Wall(Front):
     """One side of a building. `at(u, y, o)`: metres to the right, height, metres out of the wall."""
     def __init__(s, S, ch, a, U, w, N, tint, age, uvo, dens):
-        s.S, s.ch, s.U, s.w, s.N, s.tint, s.age, s.uvo, s.dens = S, ch, U, w, N, tint, age, uvo, dens; s.O = v3(a[0], 0, a[1]); s.yaw = float(np.arctan2(N[0], N[2])); s.holes = []; s.g0, s.g1 = float(S.plan.y(*a)), float(S.plan.y(*(a + U[[0, 2]] * w))); s.open(S, f"wall at {a[0]:.1f}, {a[1]:.1f}", w, max(s.g0, s.g1))
+        s.S, s.ch, s.U, s.w, s.N, s.tint, s.age, s.uvo, s.dens = S, ch, U, w, N, tint, age, uvo, dens; s.O = v3(a[0], 0, a[1]); s.yaw = float(np.arctan2(N[0], N[2])); s.holes = []; s.skins = []; s.g0, s.g1 = float(S.plan.y(*a)), float(S.plan.y(*(a + U[[0, 2]] * w))); s.open(S, f"wall at {a[0]:.1f}, {a[1]:.1f}", w, max(s.g0, s.g1))
     def at(s, u, y, o=0.0): return s.O + s.U * u + UP * y + s.N * o
     def hole(s, u, y, wd, hg, d=.22): s.holes.append((u - wd / 2, u + wd / 2, y, y + hg, d))
-    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed)
+    def part(s, name, build, u, y, o=0.0, color="#ffffff", scale=1, seed=None, probe=None): s.note(build, u, y, scale, name); s.S.parts.place(name, build, s.at(u, y, o), s.yaw, scale, color, float(s.S.rng.random()) if seed is None else seed, probe)
     def box(s, u, y, o, w, h, d, mat="sill", col="#c4bba8", age=.6, bevel=.012, mask=(.2, 0, .2, 0), dens=6, faces="ulrfd"): s.S.bag.box(s.ch, mat, s.at(u, y, o), s.U, UP, s.N, (w, h, d), bevel=bevel, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, faces=faces, uv0=s.uvo)
-    def band(s, y, prof, u0=0.0, u1=None, col="#c4bba8", mat="sill", age=.6, mask=(0, 0, 0, 0), dens=6): u1 = s.w if u1 is None else u1; s.S.bag.sweep(s.ch, mat, [s.at(u0, y), s.at(u1, y)], prof, side=s.N, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, caps=True, uv0=s.uvo)
+    def corner(s, end):
+        """Does the wall turn here, or does another house go on from it?"""
+        from shapely.geometry import Point, Polygon
+        q = s.at(s.w + .15 if end else -.15, 0, -.15)[[0, 2]]; return not any(len(b["poly"]) > 2 and Polygon(b["poly"]).distance(Point(*q)) < .06 for b in s.S.plan.d["buildings"])
+    def rise(s, name, u, y0, y1, half=.02): s.rises.append((name, u, y0, y1, half))
+    def plinth(s, u0, u1, y): s.feet.append((u0, u1, y))
+    def band(s, y, prof, u0=0.0, u1=None, col="#c4bba8", mat="sill", age=.6, mask=(0, 0, 0, 0), dens=6, worn=False):
+        u1 = s.w if u1 is None else u1; first = len(s.S.bag.atlas.w); s.bands.append((u0, u1, y + min(q[1] for q in prof), y + max(q[1] for q in prof))); s.S.bag.sweep(("lite_" if worn else "") + s.ch, mat, [s.at(u0, y), s.at(u1, y)], prof, side=s.N, tint=(*(hexrgb(col) if isinstance(col, str) else col), age), mask=mask, dens=dens, caps=True, uv0=s.uvo)
+        if worn: s.worn(y, np.array(prof, float), u0, u1, np.array(hexrgb(col) if isinstance(col, str) else col), mat, age, mask, first)
+    def worn(s, y, prof, u0, u1, col, mat, age, mask, chart):
+        """The same cornice after a hundred and thirty years, for whoever passes under it: the nose has lost its edge and here and there a bite, rain has left its
+        black on the top and under the drip, and the wall below lies in its shade. It borrows the light of the clean one, which stays on phones."""
+        rng = np.random.default_rng(int(abs(s.O[0] * 331 + s.O[2] * 173 + y * 59)) + 3); n = max(3, int((u1 - u0) / .62)); u = np.linspace(u0, u1, n + 1); u[1:-1] += rng.uniform(-.19, .19, n - 1); k = len(prof); far = prof[:, 0].max(); nose = np.clip(prof[:, 0] / far, 0, 1) ** 2
+        bite = np.where(rng.random(n + 1) < .13, rng.uniform(.25, .75, n + 1), rng.uniform(.03, .13, n + 1)); bite[[0, -1]] = .05; o = prof[None, :, 0] * (1 - bite[:, None] * nose[None]) - .002 * (prof[None, :, 0] > 0); h = prof[None, :, 1] + rng.normal(0, .003, (n + 1, 1)) - (bite[:, None] > .2) * .02 * nose[None]
+        pl = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))]); wash = np.interp(u, np.arange(u0 - 1, u1 + 2.2, 1.1), rng.uniform(0, 1, len(np.arange(u0 - 1, u1 + 2.2, 1.1)))); P, N, uv, T, M, L, F = [], [], [], [], [], [], []
+        for e in range(k - 1):
+            d = prof[e + 1] - prof[e]; m = np.array([d[1], -d[0]]) / max(1e-6, np.hypot(*d)); dirt = .30 * (m[1] > .5) + .34 * (m[1] < -.4) + .10
+            for i in range(n):
+                j = len(P)
+                for a, q in ((i, e), (i + 1, e), (i + 1, e + 1), (i, e + 1)): P.append(s.at(u[a], y + h[a, q], o[a, q])); N.append(unit(s.N * (m[0] + .5 * nose[q] * (bite[a] > .2)) + UP * m[1])); uv.append((u[a] + s.uvo[0], pl[q] + s.uvo[1])); T.append((*np.clip(col * (1 - dirt * (.35 + .85 * wash[a])) * (.92 if bite[a] > .2 and nose[q] > .5 else 1), 0, 1), age)); M.append(mask); L.append((u[a] - u0, pl[q]))
+                f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ (s.N * m[0] + UP * m[1]) > 0 else [t[::-1] for t in f]
+        for a, g in ((0, -1), (n, 1)):
+            j = len(P); c = prof.mean(0); q_ = [(0, c[1], pl[k // 2])] + [(o[a, q], h[a, q], pl[q]) for q in range(k)]
+            for x, v, l in q_: P.append(s.at(u[a], y + v, x)); N.append(s.U * g); uv.append((x + s.uvo[0], v + s.uvo[1])); T.append((*np.clip(col * .85, 0, 1), age)); M.append(mask); L.append((u[a] - u0, l))
+            for q in range(1, k): f = (j, j + q, j + q + 1); F.append(f if np.cross(P[f[1]] - P[j], P[f[2]] - P[j]) @ s.U * g >= 0 else f[::-1])
+        s.S.bag.add("rich_" + s.ch, mat, P, N, F, uv, T, M, L, chart + LENT)
+        lo = y + prof[:, 1].min(); wall = next((q for q in s.skins if q[0] < lo - .2 and q[1] > lo - .01 and q[4] <= u0 + .01 and q[5] >= u1 - .01), None)
+        if wall is None: return
+        _, _, wm, wt, a0, _, wc, v0 = wall; cuts = sorted([(x[0], x[1]) for x in s.holes if x[2] < lo and x[3] > lo - .17]); at = u0; runs = []
+        for a, b in cuts: a > at + .05 and runs.append((at, a)); at = max(at, b)
+        u1 > at + .05 and runs.append((at, u1))
+        for a, b in runs:
+            V = [(a, lo - .16), (b, lo - .16), (b, lo + .01), (a, lo + .01)]; f = [(0, 1, 2), (0, 2, 3)]; f = f if np.cross(s.U, UP) @ s.N > 0 else [t[::-1] for t in f]; s.S.bag.add("rich_" + s.ch, wm, [s.at(*q, .004) for q in V], s.N, f, [(q[0] + s.uvo[0], q[1] + s.uvo[1]) for q in V], [(*np.array(wt[:3]) * c, wt[3]) for c in (1, 1, .70, .70)], (0, 0, 0, 0), [(q[0] - a0, q[1] - v0) for q in V], wc + LENT)
     def skin(s, y0, y1, mat="plaster", tint=None, courses=None, u0=0.0, u1=None, foot=True, cap=True, dens=None, reveal=None):
         """The wall between two heights, cut by its openings. `courses` = (height of a course, depth) cuts horizontal channels in it."""
         u1 = s.w if u1 is None else u1; tint = (*(tint if tint is not None else s.tint), s.age); H = [h for h in s.holes if h[3] > y0 + .01 and h[2] < y1 - .01 and h[1] > u0 and h[0] < u1]; g = max(s.g0, s.g1); dens = max(dens or s.dens, 5 if H else 2); us, vs = {u0, u1}, {y0, y1}
@@ -43,7 +75,7 @@ class Wall(Front):
             if h[2] > g + .4: M[:, 0] = np.where((a >= h[0] - .03) & (a <= h[1] + .03) & (np.abs(b - h[2]) < .012), 1, M[:, 0])
         if foot: M[:, 1] = np.clip(1 - (b - gy) / .9, 0, 1)
         if cap: M[:, 2] = np.clip(1 - (y1 - b) / .6, 0, 1); M[:, 0] = np.maximum(M[:, 0], M[:, 2] * .35)
-        s.S.bag.add(s.ch, mat, P, Nn, F, np.stack([a + s.uvo[0], b + s.uvo[1]], 1), tint, M, np.stack([a - us[0], b - vs[0]], 1), s.S.bag.atlas.chart(us[-1] - us[0], vs[-1] - vs[0], dens))
+        chart = s.S.bag.atlas.chart(us[-1] - us[0], vs[-1] - vs[0], dens); s.skins.append((y0, y1, mat, tint, us[0], us[-1], chart, vs[0])); s.S.bag.add(s.ch, mat, P, Nn, F, np.stack([a + s.uvo[0], b + s.uvo[1]], 1), tint, M, np.stack([a - us[0], b - vs[0]], 1), chart)
         for h in H:
             lo, hi = max(h[2], y0), min(h[3], y1); d = h[4]; r = dict(tint=h[5] if len(h) > 5 else tint, dens=8 if dens > 5 else 4, uv0=s.uvo); m = reveal or mat; q = s.S.bag.quad
             q(s.ch, m, s.at(h[0], lo), -s.N, UP, d, hi - lo, **r); q(s.ch, m, s.at(h[1], lo, -d), s.N, UP, d, hi - lo, **r)
@@ -118,7 +150,7 @@ def umbertino(S, b):
                 if rng.random() < .19: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
                 elif rng.random() < .10: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
         o.skin(y1 - .12, T, "plaster")
-        o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0)); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
+        o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=True); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0), worn=True)
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
         mo = max(3, round(w / .62)); [o.part("modillion", K.modillion, (k + .5) * w / mo, T - .16, 0, stone) for k in range(mo)]
@@ -129,11 +161,11 @@ def umbertino(S, b):
         # added in a hundred and thirty years
         for u in (.22, w - .22):
             if rng.random() < .75:
-                y = y1 + .1
+                y = min(y1 + .1, o.g0 + 4.4)
                 while y < T - .9: l = min(3.0, T - .75 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#8d7f6c"); y += l
-                o.part("pipe_iron", K.pipe(4.4), u, o.g0 + .05, .05, "#4a4640")
+                o.part("pipe_iron", K.pipe(4.4), u, o.g0 + .05, .05, "#4a4640", probe=o.at(u, o.g0 + 2.4, .27))
         if rng.random() < .8: y = y1 + .55 + rng.uniform(-.1, .1); S.bag.tube(ch, "prop", [o.at(u, y + .02 * np.sin(u * 2.1), .025) for u in np.linspace(.1, w - .1, 9)], .012, 4, tint=(.10, .10, .10), mask=(.7, 0, 0, 0)); S.bag.tube(ch, "prop", [o.at(u, y - .06 + .015 * np.sin(u * 1.3 + 1), .02) for u in np.linspace(.1, w - .1, 9)], .007, 4, tint=(.75, .72, .66), mask=(.7, 0, 0, 0))
-        if rng.random() < .6: u = rng.choice(us) + w / nb / 2; u < w - .5 and S.bag.tube(ch, "prop", [o.at(u, fl + 1.2, .04), o.at(u, T - 1.4, .04)], .014, 5, tint=hexrgb("#b9a23e"), mask=(.5, 0, 0, .5))
+        if rng.random() < .6: u = rng.choice(us) + w / nb / 2; u < w - .5 and S.bag.tube(ch, "prop", [o.at(u, o.g0 + (o.g1 - o.g0) * u / w - .05, .07), o.at(u, T - .5, .07)], .014, 5, tint=hexrgb("#b9a23e"), mask=(.5, 0, 0, .5))
         for u in us[:-1]:
             if rng.random() < .13: o.hang("aircon", K.aircon, u + w / nb / 2, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
         S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2.6], rng, 1.0 if front else 1.4)
@@ -149,6 +181,20 @@ def balcony(o, u, y, w, rng, iron, stone, d=.95):
     for q in (-1, 1): S = o.S; S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u + q * (w / 2 - .02), y + .04, d - .05), o.yaw + np.pi / 2, ((d - .05) / r, 1, 1), iron, rng.random())
     for _ in range(rng.integers(0, 4)): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); o.part("pot", K.pot, x, y + .05, d - .25, scale=rng.uniform(.8, 1.1)); o.S.green(o.at(x, y + .3, d - .25), .35, rng)
 
+def written(S, o, fl, pt, w, us, door):
+    """Travertine does not flake, but in this neighbourhood nobody spares it: names on the plinth, on the pilasters, in the strip next to a window. Each one lies on a single plane, or it would float where the stone steps back. Computers only."""
+    rng = np.random.default_rng(int(abs(o.O[0] * 53 + o.O[2] * 29)) + 3); S.desk = "rich_"; bay = w / len(us); pick = lambda: int(rng.choice([8, 9, 10, 11, 8])); put = lambda u, y, out, q: S.decal(pick(), o.at(u, y, out + .002 * rng.random()), o.U, UP, q, q * .8)
+    free = lambda u, q: q / 2 + .05 < u < w - q / 2 - .05 and (door is None or abs(u - us[door]) > 1.35 + q / 2)
+    u = .3
+    while u < w - .3:      # the plinth, from one end to the other, thick in places and then nothing for two metres
+        q = rng.uniform(.45, (pt - fl) / .8 - .06); free(u, q) and put(u, fl + q * .4 + rng.uniform(.0, max(.01, pt - fl - q * .8 - .02)), .115, q); u += rng.exponential(.55) + .25 if rng.random() < .8 else rng.uniform(1.6, 2.6)
+    for k in range(len(us) + 1):
+        u = float(np.clip(k * bay, .3, w - .3))
+        for y in np.arange(pt + .30, fl + 2.05, .42): rng.random() < .55 and put(u, y + rng.uniform(-.06, .06), .115, rng.uniform(.40, .52))
+        for sg in (-1, 1):      # between the pilaster and the frame of the window
+            x = u + sg * (bay / 2 - .75 - .275) / 2 + sg * .275 - sg * .05; q = min(.62, bay / 2 - .75 - .275 - .16)
+            if q > .3 and .4 < x < w - .4 and (door is None or abs(x - us[door]) > 1.35 + q / 2): [rng.random() < .5 and put(x, y + rng.uniform(-.05, .05), .008, q * rng.uniform(.85, 1)) for y in np.arange(pt + .3, fl + 2.0, .5)]
+    S.desk = ""
 def rationalist(S, b):
     """The university of the thirties: travertine or brick, tall windows in a grid that never moves, no ornament at all."""
     rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .775, .712)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .775, .712); paint = np.random.default_rng(b["seed"] + 71); main = int(paint.integers(4)); ink = lambda: main if paint.random() < .6 else int(paint.integers(4)); age = .72; port = b.get("portico"); deep = b.get("deep"); ww = 1.5
@@ -162,7 +208,7 @@ def rationalist(S, b):
             y = fl + f * H
             for k, u in enumerate(us):
                 if k in bays and y < fl + P: continue
-                if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "glass"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "flat"), u, fl, 0, "#cfc6b2"); continue
+                if f == 0 and front and k == mid: o.hole(u, fl, 2.2, 3.2, .4); o.part("door_uni", K.door(2.2, 3.2, "hall"), u, fl, -.1, "#5b4a34"); o.part("door_frame", K.surround(2.2, 3.2, "shop"), u, fl, 0, "#cfc6b2"); o.box(u, fl - .11, .10, 2.7, .20, .62, col="#b3aa97", mask=(.1, .5, 0, 0), faces="ulrf", bevel=0); continue
                 hg = 2.75 if f else 2.2
                 if deep:      # walls half a metre thick: the glass is far back, the sill is a slab, the blinds stop where somebody left them
                     o.hole(u, y + .85, ww, hg, .46); v = rng.choice([0., .3, .55, .9], p=[.46, .22, .20, .12]); c = ink(); o.part(f"wr_d{hg}_{c}_{v}", K.window(ww, hg, f"grid:{v}:{c}", .40), u, y + .85, 0, frame); o.part("sill_d", K.ledge(ww), u, y + .85, 0, "#c3b9a4"); (rng.random() < .07) and o.hang("aircon", K.aircon, u + ww / 2 + .55, y + 1.5); o.part(f"fr_{hg}", K.surround(ww, hg, "thin"), u, y + .85, 0, "#cfc6b2"); continue
@@ -176,9 +222,11 @@ def rationalist(S, b):
         low = fl + H - .5 if skin != "slab" else T
         if kind != "back" and not bays:
             for f in range(1, n): o.band(fl + f * H + .28, [(0, 0), (.05, .01), (.05, .16), (0, .18)], mat="slab", col=(.74, .71, .65), mask=(.35, 0, .2, 0), dens=5)
-            for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.box(u, fl + H * .5 + (T - fl - H * .5) / 2, .04, .55, T - fl - H * .5 - .2, .14, "slab", (.79, .76, .695), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
-            o.box(w / 2, fl + .45, .05, w, 1.1, .12, "slab", (.70, .672, .62), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fu") if not front else [o.box((x0 + x1) / 2, fl + .45, .05, x1 - x0, 1.1, .12, "slab", (.70, .672, .62), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr") for x0, x1 in ((0, us[mid] - 1.3), (us[mid] + 1.3, w))]
+            pt = fl + .85 - (.10 if deep else .045); ph = pt - fl + .10      # the plinth stops right under the sills: they rest on it, and the frames rest on them
+            for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.rise("pilaster", u, pt, T, .275); o.trims.append((u - .28, u + .28, pt, T, "pilaster")); o.box(u, (pt + T) / 2 - .02, .04, .55, T - pt - .04, .14, "slab", (.79, .76, .695), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
+            for x0, x1 in ((0, w),) if not front else ((0, us[mid] - 1.3), (us[mid] + 1.3, w)): o.plinth(x0, x1, pt); o.box((x0 + x1) / 2, pt - ph / 2, .05, x1 - x0, ph, .12, "slab", (.70, .672, .62), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr" if front else "fu")
+            if S.plan.name == "sanlorenzo": written(S, o, fl, pt, w, us, mid if front else None)
         if skin != "slab": o.skin(y0, low, "slab", trav, cap=False)
         o.skin(low if skin != "slab" else y0, T, skin, tint, foot=skin == "slab", reveal="slab"); o.band(T - .05, [(0, 0), (.10, .01), (.10, .32), (-.2, .34)], mat="slab", col=trav, mask=(.5, 0, .3, 0), dens=4)
-        if skin != "slab": o.band(low - .05, [(0, 0), (.05, .01), (.05, .2), (0, .22)], mat="slab", col=trav, mask=(.4, 0, 0, 0), dens=5)
+        if skin != "slab": o.band(low - .05, [(0, 0), (.05, .01), (.05, .2), (0, .22)], mat="slab", col=trav, mask=(.4, 0, 0, 0), dens=5, worn=True)
     top(S, ch, poly, T + .1, rng)

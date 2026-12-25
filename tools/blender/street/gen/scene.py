@@ -28,7 +28,7 @@ class Scene:
     def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
         U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]) if len(part) == 3 else (cell % 4 + part[0], cell // 4 + part[1], cell % 4 + part[2], cell // 4 + part[3]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / 4) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]
-        s.bag.add(s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
+        s.bag.add(s.__dict__.get("desk", "") + s.chunk([P[0][[0, 2]]]), "decal", P, unit(np.cross(U, V)), [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], s.bag.atlas.chart(w, h, dens))
     def lay(s, cell, x, z, yaw, w, h, lift=.006):
         """The same on the ground, following its slope. What the wind and the trees leave has eight pictures, a quarter of a cell each: 4 and 5 take one that belongs to this place, a name takes that one. Earth and drifts only by name: rain leaves them along a kerb, never in the middle of a road."""
         part = None

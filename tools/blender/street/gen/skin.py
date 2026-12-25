@@ -45,6 +45,8 @@ def zip_strip(A, B):
 def wall(o, y0, y1, mat="plaster", tint=None, holes=None, courses=None, damp=None, fine=0.0, off=0.0, u0=0.0, u1=None, dens=None, eaves=False, reveal=None, foot=.22, dust=None, sides=True):
     """A wall between two heights, `off` metres in front of the wall `o`. `damp` paints it up to `fine` metres, `courses` = (height of a course,
     depth) cuts channels in it. Openings are (left, right, foot, head, depth, colour inside, which corner of the sill drips)."""
+    if off > 0 and u0 == 0 and u1 is None and hasattr(o, "corner"):      # two plinths that stand out of two walls must meet at the corner: a slit as wide as they are thick shows the street behind the house
+        e0, e1 = (off if o.corner(k) else 0 for k in (0, 1)); u0, u1 = -e0, o.w + e1; o.skirts.append((off, u0, u1, e0 > 0, e1 > 0))
     u1 = o.w if u1 is None else u1; g = max(o.g0, o.g1); tint = np.array(tint if tint is not None else o.tint, float); H = [h for h in (o.holes if holes is None else holes) if h[3] > y0 + .01 and h[2] < y1 - .01 and h[1] > u0 and h[0] < u1]; dens = dens or o.dens; EPS = .004
     lines = {y0, y1}; [lines.update((h[2], h[3])) for h in H]; [lines.add(max(y0, h[2] - 1.2)) for h in H if h[2] > g + .4]
     if eaves: lines.add(y1 - .6)
@@ -171,7 +173,7 @@ class Sheet:
 def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
     """Part of a cell of the sheet, from `v0` to `v1` counted from the top."""
     P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
-    S.bag.add(o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
+    S.bag.add(S.__dict__.get("desk", "") + o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
 def ragged(ring, rng, amp=.022, step=.10):
     """A torn edge: short straight breaks, never a curve."""
