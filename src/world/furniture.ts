@@ -28,6 +28,8 @@ export async function furniture(place: Place, assets: Assets, o: { /** Phones on
   const made = new Map<string, MeshStandardNodeMaterial>(), look = (m: Material) => {
     let r = made.get(m.name); if (r) return r; made.set(m.name, (r = matter(m))); if (m.name === "light_lamp" && night) { r.emissive.copy(SODIUM); r.emissiveIntensity = 30; } return r;
   };
+  // whoever has the pictures goes first, or everything seen from close would stay white
+  gltf.scene.traverse((c) => { const m = c as Mesh; if (m.isMesh) look(m.material as Material); });
   const shapes = new Map<string, { geo: BufferGeometry; src: Material }[]>(), shape = (name: string) => { let s = shapes.get(name); if (!s) { const list: { geo: BufferGeometry; src: Material }[] = []; (gltf.scene.getObjectByName(name) ?? close?.scene.getObjectByName(name))?.traverse((c) => { const m = c as Mesh; if (m.isMesh) list.push({ geo: arrange(m.geometry.clone().applyMatrix4(m.matrixWorld)), src: m.material as Material }); }); shapes.set(name, (s = list)); } return s; };
   const q = new Quaternion(), one = new Vector3(1, 1, 1); let bins = 0, x0 = 1e9, z0 = 1e9;
   for (const p of place.plan.props) {

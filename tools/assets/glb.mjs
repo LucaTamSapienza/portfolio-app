@@ -27,8 +27,6 @@ export function needed(json) {
 export function strip(g, folder) {
   const out = []; (g.json.images ?? []).forEach((im, i) => { if (im.bufferView === undefined) return; const v = g.json.bufferViews[im.bufferView], name = `${folder}/${(im.name || `picture_${i}`).replace(/[^\w-]+/g, "_")}.${EXT[im.mimeType]}`; if (out.some((o) => o.name === name)) throw new Error(`two pictures called ${name}`); out.push({ name, data: Buffer.from(g.bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength)) }); delete im.bufferView; im.uri = name; }); return out;
 }
-/** Only the things of the scene that pass. */
-export const only = (g, keep) => { const json = structuredClone(g.json), all = json.scenes[0].nodes.map((i) => json.nodes[i].name); json.scenes[0].nodes = json.scenes[0].nodes.filter((i) => keep(json.nodes[i].name, all)); return { json, bin: g.bin }; };
 
 let io = null;
 async function reader() { await MeshoptEncoder.ready; await MeshoptDecoder.ready; return (io ??= new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder })); }
@@ -41,6 +39,12 @@ export async function lean(b, loose = false) {
   const doc = await (await reader()).readBinary(new Uint8Array(b)), round = rounder(); doc.setLogger(quiet);
   for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) for (const q of [p, ...p.listTargets()]) for (const s of q.listSemantics()) if (s === "POSITION") round(q.getAttribute(s), 65536 / 4 / by); else if (/^TEXCOORD/.test(s)) round(q.getAttribute(s), 16384 / by);
   for (const a of doc.getRoot().listAnimations()) for (const c of a.listChannels()) round(c.getSampler().getOutput(), c.getTargetPath() === "rotation" ? 8192 / by : 16384 / by); pack(doc); return Buffer.from(await io.writeBinary(doc));
+}
+/** Only the things of the scene that pass, and only their own points: some files keep the points of everything in one block. */
+export async function only(b, keep) {
+  const doc = await (await reader()).readBinary(new Uint8Array(b)), scene = doc.getRoot().listScenes()[0], all = scene.listChildren().map((n) => n.getName()), gone = []; doc.setLogger(quiet);
+  for (const n of scene.listChildren()) if (!keep(n.getName(), all)) n.traverse((c) => gone.push(c)); for (const n of gone) n.dispose();
+  await doc.transform(prune({ keepAttributes: true, keepLeaves: true, keepSolidTextures: true, keepExtras: true })); pack(doc); return Buffer.from(await io.writeBinary(doc));
 }
 /** For the still part of a street, which the game keeps with normals of one byte: more would only travel. `drop`: what a phone leaves out. */
 export async function street(b, drop = null) {
