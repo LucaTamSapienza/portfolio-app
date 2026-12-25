@@ -9,18 +9,18 @@ import { asStatic } from "../world/sun.ts";
 import { upright, words } from "./kit.ts";
 
 export const tweet: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.tweet, y = place.ground.height(m.x, m.z); let riding = false, gone = false, hide = () => {}; const under = stains([{ m: new Matrix4().makeRotationY(m.yaw + 0.25).setPosition(m.x, y, m.z), w: 0.3, l: 0.86 }, { m: new Matrix4().makeRotationY(m.yaw + 0.25).setPosition(m.x, y + 0.001, m.z), w: 0.16, l: 0.72 }]);
+  const m = place.plan.markers.tweet, y = place.ground.height(m.x, m.z); let riding = false, gone = false, here = false, hide = () => {}; const under = stains([{ m: new Matrix4().makeRotationY(m.yaw + 0.25).setPosition(m.x, y, m.z), w: 0.3, l: 0.86 }, { m: new Matrix4().makeRotationY(m.yaw + 0.25).setPosition(m.x, y + 0.001, m.z), w: 0.16, l: 0.72 }]);
   // it arrives when the visitor is already riding: until then nobody is close enough to miss it
   void g.rider.later.then(async () => {
     const body = g.rider.garage.tweet?.(); if (!body || gone) return; const shape = body.root; body.pose({ steerAngle: 0.45, fork: 0, shock: 0, wheelF: 0, wheelR: 0, stand: 1, engineOn: false, braking: 0 } as any, 9);
-    shape.position.set(m.x, y, m.z); shape.rotation.set(0, m.yaw + 0.25, -RESTING); await g.stage.compile(shape); if (gone || riding) return; place.root.add(shape, under); asStatic(shape); g.air.shadow.refresh(); hide = () => { shape.visible = under.visible = false; g.air.shadow.refresh(); };
+    shape.position.set(m.x, y, m.z); shape.rotation.set(0, m.yaw + 0.25, -RESTING); await g.stage.compile(shape); if (gone || riding) return; place.root.add(shape, under); here = true; asStatic(shape); g.air.shadow.refresh(); hide = () => { shape.visible = under.visible = false; g.air.shadow.refresh(); };
   });
   const act = async () => {
     if (!g.rider.garage.tweet) return; await g.fade(true, 0.26); const b = g.rider.bike;
     if (!riding) { riding = true; g.rider.ride(TWEET); hide(); b.place(m.x + 1.1 * Math.cos(m.yaw), m.z - 1.1 * Math.sin(m.yaw), m.yaw, place.ground); b.engineOn = true; g.rig.snap(g.rider.subject()); }
     await g.fade(false, 0.42); g.hud.say("My first scooter, a Peugeot Tweet 50. Yes, that's as fast as it goes.");
   };
-  return { spots: [{ id: "tweet", x: m.x, z: m.z, r: 4.2, s: place.route.project(m.x, m.z).s, label: "Take the old one", act, quiet: true }], dispose() { gone = true; under.geometry.dispose(); if (riding) g.rider.ride(SYMPHONY); } };
+  return { spots: [{ id: "tweet", x: m.x, z: m.z, get r() { return here ? 4.2 : 0; }, s: place.route.project(m.x, m.z).s, label: "Take the old one", act, quiet: true, on: () => ({ x: m.x, y: y + 1.16, z: m.z }) }], dispose() { gone = true; under.geometry.dispose(); if (riding) g.rider.ride(SYMPHONY); } };
 };
 
 export const panda: PlayMaker = (g: Game, place: Place): Play => {
@@ -38,5 +38,5 @@ export const panda: PlayMaker = (g: Game, place: Place): Play => {
     }
     g.hud.say("I sold it to buy the scooter I'm on."); await g.clock.wait(1.2);
   };
-  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at the car", act, quiet: true }] };
+  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at the car", act, quiet: true, on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + 1.55, z: m.z }) }] };
 };

@@ -38,8 +38,14 @@ export class Hud {
   update(dt: number) { if (this.left > 0 && (this.left -= dt) <= 0) { this.line.classList.remove("on"); this.body.remove("saying"); this.rest = 0.42; } else if (this.rest > 0 && (this.rest -= dt) <= 0) this.next(); }
   /** The way out of a scene, for whoever has no Escape key. */
   leave(out: (() => void) | null) { this.out.classList.toggle("on", !!out); this.out.tabIndex = out ? 0 : -1; this.out.onclick = out; }
+  /** Hangs the hint over a point of the picture (-1 to 1, as the camera gives it), or puts it back at the bottom when the point is out of sight. */
+  pin(p: { x: number; y: number; z: number } | null, low = false) {
+    const c = this.key.classList, held = c.contains("pin"), w = innerWidth, h = innerHeight, x = p ? (p.x * 0.5 + 0.5) * w : 0, y = p ? (0.5 - p.y * 0.5) * h : 0, out = held ? -40 : 30, on = !!p && p.z < 1 && x > out && x < w - out && y > out && y < h - out; c.toggle("pin", on); c.toggle("low", on && low); if (!on) return;
+    // it stays inside the picture, clear of the name and of what is said at the bottom
+    const half = this.key.offsetWidth / 2 + 14; this.key.style.setProperty("--x", `${Math.min(w - half, Math.max(half, x)).toFixed(1)}px`); this.key.style.setProperty("--y", `${Math.min(h - 150, Math.max(210, y)).toFixed(1)}px`); this.key.style.setProperty("--lean", `${(x - Math.min(w - half, Math.max(half, x))).toFixed(1)}px`);
+  }
   /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. */
-  hint(key: string | null, text = "", told = false) { const on = key !== null, id = `${key}|${text}`; this.key.classList.toggle("told", told); if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  hint(key: string | null, text = "", told = false) { const on = key !== null, id = `${key}|${text}`; this.key.classList.toggle("told", told); if (this.key.dataset.id === id) return; this.key.dataset.id = id; if (on) this.key.classList.remove("pin", "low"); this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
   /** The last frame: the contacts, large. */
   end(on: boolean) { if (!on) this.hush(); this.over = on; this.body.toggle("ending", on); }
   /** How far the engine is, 0 to 1. */

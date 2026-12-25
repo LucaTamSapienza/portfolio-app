@@ -93,7 +93,14 @@ def compose(src, out, size, plain, meshes, seed=1):
         u, v = P @ b * 260, P @ a * 9; q = np.stack([u, v, v * 0 + j], 1)
         s = step(.93, .985, noise(q, 1.0, seed + 60 + j)) * step(.52, .72, fbm(P, 5.5, 2, seed + 80 + j)) * (pa | pl | is_("plastic_gloss", "metal_dark"))
         k = .20 * s; col = col * (1 - k)[:, None] + .30 * k[:, None]; rou = np.clip(rou + .25 * s, 0, 1)
-    finish(out, size, plain, seed, mask, col, met, rou, ao)
+    finish(out, size, plain, seed, mask, rinse(col, pa | (met > .6)), met, rou, ao)
+
+
+def rinse(col, keep):
+    """It is ridden every day and it rains on it: black plastic as pale as the road is a museum piece, not a scooter. What is light stays light."""
+    l = (col @ np.array([.2126, .7152, .0722]))[:, None]; w = (col.max(1) - col.min(1))[:, None]
+    k = .5 + .5 * np.maximum(np.maximum(step(.13, .34, l), step(.12, .3, w)), .5 * keep[:, None]); g = (1 - k) * .7
+    return (col * (1 - g) + l * g) * k
 
 
 NEUTRAL = .80                                                     # cars are painted in neutral grey, the colour is a factor of the material

@@ -23,7 +23,7 @@ export class Contact {
   readonly node: N; private map: N;
   constructor() {
     this.map = texture(pixel(255, 255, 255));
-    const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r;
+    const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r.pow(1.5); // the bake saw one empty road; between the wheels, the stand and four shoes there is less light than that
     const blob = (p: N, half: number, r: number, k: number) => { const d = length(vec2(p.x, max(p.y.abs().sub(half), 0))).div(r); return exp(d.mul(d).negate()).mul(k); };
     const f = this.feet.local(), man = blob(vec2(f.x.abs().sub(0.1), f.y.sub(0.04)), 0.07, 0.085, 0.62).add(blob(f, 0.03, 0.42, 0.34)), c = this.paws.local(), cat = blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2));
     this.node = mix(1, under, this.wheels.near()).mul(float(1).sub(man.mul(this.feet.near()))).mul(float(1).sub(cat.mul(this.paws.near())));

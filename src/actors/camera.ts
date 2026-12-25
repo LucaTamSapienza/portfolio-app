@@ -14,6 +14,9 @@ const FRAME = { side: 0.5, yaw: 0.06, dist: 1.12, up: 0.05 };
  *  `third` is how much of the step aside is left, `rise` radians from above, `drop` how far the picture looks over his head. */
 export const TALL = { third: 0.75, yaw: 1.4, dist: 1.18, rise: 0.07, drop: 0.02, slow: 60, fast: 70 };
 
+/** How much of its distance the eye wants to keep from the rider when something stands behind it. */
+const ROOM = 0.7;
+
 export class CameraRig {
   readonly camera = new PerspectiveCamera(50, 1, 0.08, 1800);
   /** For the test driver: tries other frames on the fly. */
@@ -31,12 +34,12 @@ export class CameraRig {
   /** Somebody has the bars in his hands. */
   riding = false; private now = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
-  private lift = new Spring(0, 1.7, 0.75); private t = 0;
+  private round = 0; private lift = new Spring(0, 1.7, 0.75); private t = 0;
   private shot: Shot | null = null; private mix = 1; private mixRate = 1;
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; if (!this.shot) this.mix = 1; }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = 0; if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {
@@ -78,9 +81,12 @@ export class CameraRig {
     const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = b.side + third * FRAME.side * (1 - Math.min(1, Math.abs(this.c2.yaw) * 1.4)); if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
     const cp = Math.cos(pitch);
-    this.pos.set(this.tgt.x - Math.sin(yaw) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw) * d * cp);
+    const from = (o: number) => { this.pos.set(this.tgt.x - Math.sin(yaw + o) * d * cp, this.tgt.y + Math.sin(pitch) * d, this.tgt.z - Math.cos(yaw + o) * d * cp); return walls ? walls.clear(this.tgt.x, this.tgt.z, this.pos.x, this.pos.z) : 1; };
+    let k = from(0);
     if (walls) {
-      const k = walls.clear(this.tgt.x, this.tgt.z, this.pos.x, this.pos.z);
+      // a wall at his shoulder: before breathing down his neck the eye goes round him, to where there is air
+      let want = 0; if (k < ROOM) { const w = this.round < 0 ? -1 : 1; for (let o = 0.12; o < 1.2 && !want; o += 0.12) want = from(o * w) > ROOM ? o * w : from(-o * w) > ROOM ? -o * w : 0; }
+      this.round = damp(this.round, want, 4, dt); k = from(this.round);
       if (k < 1) { const f = Math.max(0.22, k - 0.09); this.pos.lerpVectors(this.tgt, this.pos, f); this.pos.y += (1 - f) * 0.35; }
     }
     if (ground) this.pos.y = Math.max(this.pos.y, ground.height(this.pos.x, this.pos.z) + 0.28);

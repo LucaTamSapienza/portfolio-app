@@ -56,6 +56,13 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #hint.on { opacity: 1; pointer-events: auto; }
 #hint kbd { margin: 0 .5em 0 0; }
 #hint.told { pointer-events: none; }
+/* hung over the thing it talks about, by a thread */
+#hint.pin { left: 0; top: 0; bottom: auto; font-size: 17px; white-space: nowrap; padding: 9px 20px 9px 12px; background: rgb(18 16 20 / .72); transform: translate(var(--x), calc(var(--y) - 30px)) translate(-50%, -100%); }
+#hint.pin::before { content: ""; position: absolute; left: calc(50% + var(--lean, 0px)); top: 100%; width: 1.5px; height: 30px; margin-left: -.75px; background: linear-gradient(rgb(255 247 234 / .3), rgb(255 247 234 / .9)); }
+#hint.pin::after { content: ""; position: absolute; left: calc(50% + var(--lean, 0px)); top: calc(100% + 30px); width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 4px rgb(255 247 234 / .25), 0 0 12px rgb(0 0 0 / .6); }
+#hint.pin.low { transform: translate(var(--x), calc(var(--y) + 30px)) translate(-50%, 0); }
+#hint.pin.low::before { top: auto; bottom: 100%; background: linear-gradient(rgb(255 247 234 / .9), rgb(255 247 234 / .3)); }
+#hint.pin.low::after { top: auto; bottom: calc(100% + 30px); }
 #leave { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(14px, 2.2vh) + env(safe-area-inset-bottom)); width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgb(18 16 20 / .6); border: 1px solid rgb(255 247 234 / .22); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
 #leave.on { opacity: 1; visibility: visible; transition: opacity .3s; } #leave svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 /* how it is ridden: there until somebody rides, back when somebody has stopped and does not know */

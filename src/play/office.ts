@@ -39,7 +39,7 @@ function picture(blinds: boolean) {
 }
 
 export const office: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.office, b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
+  const m = place.plan.markers.office, door = (m as { door?: number[] }).door ?? [m.x - 3.5, m.z], b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
   // the lit one is on the second floor, right above the door
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], hero = L?.info.anchors.office_lit as [number, number, number] | undefined, far = (w: number[]) => (hero ? Math.hypot(w[2] - hero[0], w[3] - hero[1], w[4] - hero[2]) : Math.abs(w[4] - m.z)), lit = panes.filter((w) => w[1] === LIT).sort((a, c) => far(a) - far(c))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
   const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward) : null; if (glimpse) place.root.add(glimpse.mesh);
@@ -88,7 +88,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
   };
   return {
-    spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up to Martes AI", act }],
+    spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up to Martes AI", act, on: () => ({ x: door[0], y: m.y + 2.5, z: door[1] }) }],
     /** She does not lose sight of the ball. */
     compass: () => (on && room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null),
     dispose() { gone = true; glimpse?.dispose(); g.hud.leave(null); indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); grain.dispose(); },

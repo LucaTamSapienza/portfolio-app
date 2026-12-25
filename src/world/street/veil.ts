@@ -21,8 +21,9 @@ export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet:
       const soaked = smoothstep(0, 0.35, wet.mul(1.5).sub(0.3)).mul(smoothstep(0.9, 0.98, normalWorldGeometry.y)); out.assign(vec4(t.rgb.mul(soaked.mul(-0.62).add(1)), t.a.mul(soaked.mul(-0.3).add(1)))); rough.assign(mix(float(0.9), mix(0.88, 0.7, top), iron).mul(soaked.mul(-0.45).add(1))); metal.assign(iron.mul(top).mul(0.12)); normal.assign(bump(n, vec2(p.x, p.y.negate()), 1));
     }).Else(() => {
       // chain link: wires where two families of diagonals pass; far away it is only a veil
-      const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(pixels(q), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.25)));
-      out.assign(vec4(mix(paint, vec3(0.22, 0.2, 0.17), macro(p.mul(0.2)).b.mul(0.6)), max(l.x, l.y).mul(0.95))); rough.assign(0.55); metal.assign(0.2);
+      const q = vec2(p.x.add(p.y), p.x.sub(p.y)).div(0.07), aa = max(pixels(q), 1e-4), d = min(fract(q), fract(q).oneMinus()), r = 0.022, l = smoothstep(aa.add(r), float(r).sub(aa).max(0), d).mul(min(float(1), float(r * 2).div(aa).add(0.05)));
+      // and a veil darkens what is behind it, by as much as there is wire: one part in twelve. More than that is a sheet of blue glass
+      const melt = smoothstep(0.25, 1.1, max(aa.x, aa.y)).toVar(); out.assign(vec4(mix(paint, vec3(0.22, 0.2, 0.17), macro(p.mul(0.2)).b.mul(0.6)).mul(melt.mul(-0.62).add(1)), max(l.x, l.y).mul(0.95))); rough.assign(mix(0.55, 0.95, melt)); metal.assign(melt.oneMinus().mul(0.2));
     });
     // a lid of iron is darker than the road, also against the light
     settle(normal, undefined, float(0.85).mul(wet.mul(1.6).clamp(0, 1).oneMinus())); return out;

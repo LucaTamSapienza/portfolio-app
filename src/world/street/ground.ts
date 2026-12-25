@@ -29,7 +29,9 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
   const colour = Fn(() => {
     const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), facet = vec2(0).toVar(), /** How much of a mirror a damp floor becomes at the lowest angle: a street that is not under water is never white from end to end. */ grain = float(0.97).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
     // where the ground sinks, whatever it is made of: water runs from the asphalt to the stones without asking whose they are. The last two are the tongues it puts out at its rim
-    const sunk = macro(g.mul(0.033)).r.mul(0.52).add(macro(g.mul(0.083)).r.mul(0.32)).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.12)).add(macro(g.mul(1.7)).b.sub(0.5).mul(0.05)).toVar(), pour = smoothstep(0.74, 0.97, kit.wet).toVar(), drink = float(0.42).toVar();
+    // Ground sinks slowly, over a metre or more: read as fine as it is drawn, the noise would give a puddle the outline of a cloud
+    const span = min(dFdx(g).length(), dFdy(g).length()).toVar(), dip = (k: number, n: number) => { const res = 512 / 2 ** n, q = g.mul(k * res).add(0.5).toVar(), f = fract(q).toVar(); return macro(floor(q).add(f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10))).sub(0.5).div(res)).level(log2(span.mul(k * 512).max(1e-4)).max(n)); };
+    const sunk = dip(0.033, 3).r.mul(0.52).add(dip(0.083, 3).r.mul(0.32)).add(dip(0.47, 4).r.sub(0.5).mul(0.1)).add(macro(g.mul(1.7)).b.sub(0.5).mul(0.03)).toVar(), pour = smoothstep(0.74, 0.97, kit.wet).toVar(), drink = float(0.42).toVar();
     If(kind.lessThan(ASPHALT + 0.5), () => {
       const d = lay(base, g, macro), far = macro(g.mul(0.021)), slow = macro(vec2(p.x.mul(0.31), p.y.mul(0.045))).toVar(), tone = float(0.5).toVar(), crack = float(0).toVar(), white = float(0).toVar(), away = float(0).toVar(), half = float(99).toVar();
       If(paved.greaterThan(0.5), () => {

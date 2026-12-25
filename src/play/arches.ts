@@ -56,13 +56,13 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   /** Seconds since each lamp was switched on: storeys follow one another. */
   const since = new Float32Array(n * 3).fill(-1), force = Float32Array.from({ length: n * 4 }, (_, j) => mood(Math.floor(j / n), j % n)), early = new Float32Array(n * 4); AWAKE.forEach((l, f) => l.forEach((i, k) => { early[f * n + i] = (0.5 + 0.4 * ((k * 0.618) % 1)) * FORCE[f]; })); let lo = 0, hi = -1, all = false, inYard = 0, onTerrace = 0, onSlope = 0, told = false, rest = -1;
   const light = (i: number) => { const b = wrapBay(i); if (since[b] >= 0) return; for (let f = 0; f < 3; f++) since[f * n + b] = 0; if (Math.abs(i - (lo + hi) / 2) < 40) g.sound.hit("switch", 0.16); };
-  const spots: Spot[] = works.map((k) => ({ id: `work-${k.w.id}`, x: k.q.x, z: k.q.z, r: 9.5, s: k.s, label: "See it on GitHub", quiet: true, link: k.w.url, act: () => {} }));
+  const spots: Spot[] = works.map((k) => ({ id: `work-${k.w.id}`, x: k.q.x, z: k.q.z, r: 9.5, s: k.s, label: "See it on GitHub", quiet: true, link: k.w.url, act: () => {}, on: () => ({ x: k.x, y: BAND.from - 0.15, z: k.z, under: true }) }));
   // who made all this, written the way emperors did
   const narrow = innerWidth < innerHeight, signed = C ? inscription("LVCA TAM FECIT", "", narrow ? 4.3 : 7) : null; let sign = 0;
   // the clothes he sits in come along by themselves during the ride, and at the latest behind the black
   let changing: Promise<void> | null = null, changed = false; const change = () => (changing ??= (g.rider.cast.lounge?.() ?? Promise.resolve()).catch(() => {}).then(() => { changed = true; }));
   const m = place.plan.markers.muretto, edge = (() => { const w = place.plan.walls.find((q) => q.id === "muretto")?.pts ?? [[0, 159.6], [1, 159.6]]; for (let i = 0; i + 1 < w.length; i++) { const [a, b] = [w[i], w[i + 1]]; if ((a[0] - m.x) * (b[0] - m.x) <= 0) return a[1] + ((b[1] - a[1]) * (m.x - a[0])) / (b[0] - a[0] || 1); } return w[0][1]; })(), sit: Spot = {
-    id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", act: async () => {
+    id: "muretto", x: m.x, z: m.z + 3, r: 9, s: place.route.length - 90, label: "Sit down", on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + WALL + 0.05, z: edge }), act: async () => {
       void change(); const r = g.rider, y = place.ground.height(m.x, m.z), top = y + WALL, tall = upright(); all = true; if (touch) touch.visible = true; g.rig.play(view([m.x + 2.4, y + 2.1, m.z + 7], [m.x * 0.6, y + 6, 90], 50), 2.6);
       await g.clock.wait(r.dismount(g.journey.world) + 0.5); await g.fade(true, 0.4); await g.clock.until(() => changed, 2.5);
       Object.assign(r, { doing: "sit_wall", x: m.x, z: edge, y: top - SEAT - 0.01, yaw: Math.PI, pace: 0 }); Object.assign(r.cat, { x: m.x + HER, z: edge - 0.02, y: top - 0.012, yaw: Math.PI, pace: 0, sit: 1 }); rest = 0;
