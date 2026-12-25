@@ -26,26 +26,26 @@ export class Room {
   /** Colour and strength of each lamp now. Write here, then `relight()`. */
   readonly lamps: Record<Lamp, Color> = { bulb: new Color(0), screen: new Color(0), day: new Color(0) };
   /** Handed to every baked look: one lamp per column. */
-  private readonly bulbs = new Matrix3(); private readonly looks = new Map<string, Record<State, Material>>(); private readonly watched: { s: Soft; p: Vector3; o: Object3D | null }[] = []; private readonly fans: Object3D[] = []; private readonly spot = new Vector3();
+  private readonly bulbs = new Matrix3(); private readonly looks = new Map<string, Record<State, Material>>(); private readonly watched: { s: Soft; p: Vector3; o: Object3D | null; k: number }[] = []; private readonly fans: Object3D[] = []; private readonly spot = new Vector3();
   private readonly walls = new Box3(); private readonly here = new Vector3();
   private readonly indoors: Indoors = { heart: new Vector3(), holds: (eye) => { const r = this.root; if (!r.visible || !r.parent || !this.walls.containsPoint(r.worldToLocal(this.here.copy(eye)))) return false; r.localToWorld(this.indoors.heart.set(0, 1.45, 3.4)); return true; } };
   constructor(readonly info: SetInfo, private readonly sheets: Texture[]) { this.root.name = info.name; }
 
   /** Sets the three lamps to a moment, or between two of them. */
   moment(a: Moment, b: Moment = a, k = 0) { const m = this.info.moments; for (const l of LAMPS) this.lamps[l].setRGB(...this.info.lamps[l]).multiplyScalar(m[a][l] + (m[b][l] - m[a][l]) * k); this.relight(); return m[a].exposure + (m[b].exposure - m[a].exposure) * k; }
-  relight() { const { bulb, screen, day } = this.lamps; this.bulbs.set(bulb.r, screen.r, day.r, bulb.g, screen.g, day.g, bulb.b, screen.b, day.b); for (const w of this.watched) this.fill(w.s, w.o ? this.root.worldToLocal(w.o.getWorldPosition(this.spot)) : w.p); }
-  private fill(s: Soft, p: Vector3) {
+  relight() { const { bulb, screen, day } = this.lamps; this.bulbs.set(bulb.r, screen.r, day.r, bulb.g, screen.g, day.g, bulb.b, screen.b, day.b); for (const w of this.watched) this.fill(w.s, w.o ? this.root.worldToLocal(w.o.getWorldPosition(this.spot)) : w.p, w.k); }
+  private fill(s: Soft, p: Vector3, k: number) {
     const P = this.info.soft, w = P.map((q) => 1 / (0.04 + (q.at[0] - p.x) ** 2 + (q.at[2] - p.z) ** 2)), sum = w.reduce((a, b) => a + b, 0), e = [0, 0, 0], y0 = this.root.getWorldPosition(new Vector3()).y; s.y = y0; s.low = P.reduce((a, q, i) => a + (q.y[0] * w[i]) / sum, 0); s.high = P.reduce((a, q, i) => a + (q.y[1] * w[i]) / sum, 0);
     // the six sides are those of the room: a room turned in the world turns them with it
     const c = Math.cos(this.root.rotation.y), n = Math.sin(this.root.rotation.y), side = [[c, 0, n], [-c, 0, -n], [0, 1, 0], [0, -1, 0], [-n, 0, c], [n, 0, -c]];
     for (let h = 0; h < 2; h++) for (let i = 0; i < 6; i++) {
       e[0] = e[1] = e[2] = 0; const d = side[i], ways: [number, number][] = [[d[0] > 0 ? 0 : 1, d[0] ** 2], [d[1] > 0 ? 2 : 3, d[1] ** 2], [d[2] > 0 ? 4 : 5, d[2] ** 2]];
       for (let j = 0; j < P.length; j++) for (const [f, a] of ways) if (a > 1e-6) for (let l = 0; l < 3; l++) { const q = this.lamps[LAMPS[l]], v = (P[j].light[h][f][l] * w[j] * a) / sum; e[0] += v * q.r; e[1] += v * q.g; e[2] += v * q.b; }
-      tintOf(s, h * 6 + i, e[0], e[1], e[2]);
+      tintOf(s, h * 6 + i, e[0] * k, e[1] * k, e[2] * k);
     }
   }
-  /** Light for whoever moves in here: give it to `userData.soft`. With an object it follows it at every `relight()`. */
-  soft(at: Vector3 | Object3D): Soft { const s = softly(), o = (at as Object3D).isObject3D ? (at as Object3D) : null; this.watched.push({ s, p: o ? new Vector3() : (at as Vector3).clone(), o }); this.relight(); return s; }
+  /** Light for whoever moves in here: give it to `userData.soft`. With an object it follows it at every `relight()`. `k`: how much of it, for who stands in the shade of what is around. */
+  soft(at: Vector3 | Object3D, k = 1): Soft { const s = softly(), o = (at as Object3D).isObject3D ? (at as Object3D) : null; this.watched.push({ s, p: o ? new Vector3() : (at as Vector3).clone(), o, k }); this.relight(); return s; }
   /** Which of its own pictures of light a piece wears. The shade on the bench goes when the piece leaves. */
   wear(piece: string, state: State) { const o = this.nodes[piece], m = this.looks.get("hero")?.[state]; if (!o || !m) return; o.traverse((c) => { const q = c as Mesh; if (q.isMesh && q.userData.lit) q.material = m; }); const s = this.nodes[piece.replace("part_", "shade_")]; if (s) s.visible = state === "rest"; }
   /** Puts a piece on the bench or in its place, without the flight. */

@@ -86,9 +86,9 @@ export class Rider {
   board(then?: () => void) { if (this.mode !== "walk" || this.transit) return; this.doing = null; this.transit = { kind: "to", t: 0, dur: 3, then }; }
   get toBike() { return Math.hypot(this.x - this.bike.x, this.z - this.bike.z); }
   /** Lulù out of the backpack, next to him. */
-  drop(now: boolean) {
+  drop(now: boolean, world?: World) {
     const c = this.cat, s = Math.sin(this.yaw), k = Math.cos(this.yaw), l = this.cast.lulu; l.updateWorldMatrix(true, false); const from = new Vector3().setFromMatrixPosition(l.matrixWorld);
-    Object.assign(c, { x: this.x + k * 0.55 + s * 0.35, z: this.z - s * 0.55 + k * 0.35, y: this.y, yaw: this.yaw + 0.5, pace: 0, sit: 0, out: true }); this.root.parent?.add(l); asMoving(l); this.leap = now ? null : { t: 0, up: false, from, yaw: this.yaw + Math.PI };
+    Object.assign(c, { x: this.x + k * 0.55 + s * 0.35, z: this.z - s * 0.55 + k * 0.35, y: this.y, yaw: this.yaw + 0.5, pace: 0, sit: 0, out: true }); if (world) c.y = world.ground.height(c.x, c.z); this.root.parent?.add(l); asMoving(l); this.leap = now ? null : { t: 0, up: false, from, yaw: this.yaw + Math.PI };
   }
 
   /** She jumps down by herself while he waits, and lands at a point. */
@@ -102,7 +102,7 @@ export class Rider {
   advance(dt: number, world: World) {
     if (this.leap) { this.leap.t += dt / 0.46; if (this.leap.t >= 1) { const up = this.leap.up; this.leap = null; this.onLand?.(); if (up) { this.cast.nest.add(this.cast.lulu); this.cast.lulu.position.copy(this.cast.tuck); this.cast.lulu.rotation.set(0, 0, 0); this.cat.out = false; } } }
     const T = this.transit, b = this.bike; if (!T) return; T.t += dt; const k = T.t / T.dur;
-    if (T.kind === "off") { if (k > 0.62) b.engineOn = false; if (k > 0.8 && !this.cat.out) this.drop(false); if (k >= 1) { this.transit = null; this.cast.dress(false); } return; }
+    if (T.kind === "off") { if (k > 0.62) b.engineOn = false; if (k > 0.8 && !this.cat.out) this.drop(false, world); if (k >= 1) { this.transit = null; this.cast.dress(false); } return; }
     if (T.kind === "to") {
       const s = Math.sin(b.yaw), c = Math.cos(b.yaw), tx = b.x + c * OFF[0] + s * OFF[1], tz = b.z - s * OFF[0] + c * OFF[1], dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz), near = d < 0.12;
       if (!near) { this.pace = damp(this.pace, clamp(d * 3, 0.6, 2.1), 8, dt); this.yaw = dampAngle(this.yaw, Math.atan2(dx, dz), 12, dt); const m = Math.min(d, this.pace * dt); this.x += (dx / d) * m; this.z += (dz / d) * m; this.step += m; this.y = world.ground.height(this.x, this.z); } else { this.pace = damp(this.pace, 0, 14, dt); this.yaw = dampAngle(this.yaw, b.yaw, 13, dt); }

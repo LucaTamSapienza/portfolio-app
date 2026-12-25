@@ -37,10 +37,11 @@ export async function enrol(g: Game) {
   }
   if (cat) {
     const l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; if (pack) l.edge = rim(pack.scene, r.cast.nest); r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
-    let press = 0;
+    // streets lean, kerbs stick out: every paw finds what is under it. Not through the floor of a room, which the street knows nothing about
+    let press = 0; const street = (x: number, z: number) => { const y = r.cat.y, h = g.journey.world.ground.height(x, z); return Math.abs(h - y) < 0.13 ? h : y; };
     r.cast.pose = (rider, dt) => {
       // a stroke is two people's work: she comes up under the hand, and the fingers go into the coat instead of resting on it
-      press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
+      press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground ?? street; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
       l.through(g.rig.camera.layers.isEnabled(0) ? 1 : 0.12); const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }

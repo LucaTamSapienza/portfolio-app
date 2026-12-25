@@ -161,7 +161,8 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const tone = s.g;
   // From the saddle her head is forty pixels wide. Her own stripes turn to brown noise there, so another drawing takes over:
   // same cat, larger marks. Single hairs stop having a colour of their own, and the coat closes over its dark roots.
-  const away = (o.far ? smoothstep(float(1.3), float(2.5), step) : float(0)).toVar() as any;
+  // Across a room it is still her own drawing that is seen, with hairs that have lost their colour: the other one has white where she is only pale.
+  const away = (o.far ? smoothstep(float(1.3), float(2.5), step) : float(0)).toVar() as any, drawn = (o.far ? smoothstep(float(3.6), float(4.4), step) : float(0)) as any;
   // the same stripes on another cat: rust, orange and cream by how dark they are. One shader for both
   const dye = knob(0, (l) => l.dye), dyed = (c: any): any => { const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(c, mix(mix(vec3(0.296, 0.13, 0.064), vec3(0.531, 0.295, 0.157), smoothstep(0.025, 0.15, l)), vec3(0.82, 0.68, 0.5), smoothstep(0.17, 0.38, l)), dye); };
   const tipColour = dyed((texture(o.map, uv()) as any).rgb).toVar();
@@ -172,10 +173,13 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
   // shells blur the drawing a little, the stripes get their black back here
   const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
-  const close = tipColour.mul(mix(vec3(1), band.mul(pepper).mul(ink), hairy));
+  // The film has blacks of its own now, and with all of these at full strength she was a black cat with white stripes. She is brown with black ones, warm down to her paws:
+  // the palest hair is held back, or it takes the blue of the sky and looks like snow
+  const warm = (c: any): any => c.mul(vec3(1.12, 1, 0.84)).mul(float(1).sub(smoothstep(0.2, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.5)));
+  const close = warm(tipColour).mul(mix(vec3(1), mix(vec3(1), band, 0.6).mul(mix(1, pepper, 0.5)).mul(mix(1, ink, 0.45)), hairy));
   // small pictures of a drawing lose its thin lines first, and in full sun she turned into a beige statuette: the black comes back after them
   const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), 1.6), 0.08, 1.05), hairy));
-  m.colorNode = vec4(o.far ? mix(close, deepen(dyed((texture(o.far, uv()) as any).rgb)).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), away) : close, 1) as any;
+  m.colorNode = vec4(o.far ? mix(close, warm(deepen(dyed((texture(o.far, uv()) as any).rgb))).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), drawn) : close, 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
   const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(mix(0.45, 0.15, away));

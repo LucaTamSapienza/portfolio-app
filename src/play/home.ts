@@ -80,8 +80,8 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   };
 
   const act = async () => {
-    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu); wide = true;
-    r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); g.hud.say("At 12 I built a gaming PC. On my own."); await c.wait(1.3);
+    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu, 0.46); wide = true;
+    r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); void c.wait(2.1).then(() => { if (!gone) g.hud.say("At 12 I built a gaming PC. On my own."); }); await c.wait(1.3);
     // she knows the way, and takes the best seat
     const s = R.nodes.sit_lulu.position, seat = world(s.x + 0.03, s.y, s.z + 0.11), dark = shades([[seat[0], seat[1] + 0.003, seat[2], 0.19, 0.19], ...[[-0.091, -0.012], [-0.045, -0.05], [-0.074, 0.048], [0.011, -0.012]].map(([x, z]) => [...world(s.x + x, s.y + 0.004, s.z + z), 0.062, 0.062]) /* one under each paw, where they come to rest */]); dark.visible = false; R.root.attach(dark); let lit = false; const under = shades([[0, 0.006, 0, 0.15, 0.15]]); /* the floor of a room does not know who runs on it */ under.visible = false; place.root.add(under); const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: seat, yaw: facing + 0.35, each: (x, y, z) => { under.position.set(x, ay, z); under.visible = lit && y - ay < 0.12; if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
     await c.wait(1.35); g.rig.play(bench(), 2.1); await Promise.all([in_.then(() => { under.removeFromParent(); dark.visible = true; }), c.wait(2.15)]); indoors(g, place, R.root); await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together"); g.hud.onAct = next; g.hud.leave(() => g.input.emit("back"));
