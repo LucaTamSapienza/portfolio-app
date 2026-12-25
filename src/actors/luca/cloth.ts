@@ -1,5 +1,5 @@
 // What Luca wears, up close: the weave comes from small tiles laid in metres, the folds from the baked maps.
-import { Color, Matrix4, RepeatWrapping, TextureLoader, type BufferAttribute, type Mesh, type Object3D, type SkinnedMesh, type Texture } from "three/webgpu";
+import { Color, Matrix4, RepeatWrapping, TextureLoader, type BufferAttribute, type Mesh, type Object3D, type SkinnedMesh, type Texture, Vector3 } from "three/webgpu";
 import { clamp, smooth } from "../../core/math.ts";
 import type { Look } from "../../core/matter.ts";
 import { crop } from "./hair.ts";
@@ -55,6 +55,7 @@ export function legs(o: Object3D) {
   });
 }
 
+const SUM = new Vector3();
 /** Cloth that fell on a bent knee balloons when the leg goes straight: another fall brings it back to the leg. Written here
  *  and not by the graphics card, which would want a shader for every mesh that changes shape. */
 export class Fold {
@@ -64,8 +65,19 @@ export class Fold {
     this.at = new Float32Array(pos.array); this.by = list(by); this.n = new Int16Array(nor.array as Int16Array); this.nby = nby ? list(nby) : null;
   }
   /** Takes the changing shapes of a dressed model in its own hands. */
-  static take(o: Object3D) {
-    const out: Fold[] = []; o.traverse((c) => { const m = c as Mesh, g = m.geometry; if (!m.isMesh || !g.morphAttributes.position?.length) return; out.push(new Fold(g.attributes.position as BufferAttribute, g.attributes.normal as BufferAttribute, g.morphAttributes.position[0] as BufferAttribute, g.morphAttributes.normal?.[0] as BufferAttribute | undefined)); g.morphAttributes = {}; m.updateMorphTargets(); }); return out;
+  static take(o: Object3D, iron = false) {
+    const out: Fold[] = []; o.traverse((c) => { const m = c as Mesh, g = m.geometry; if (!m.isMesh || !g.morphAttributes.position?.length) return; out.push(new Fold(g.attributes.position as BufferAttribute, g.attributes.normal as BufferAttribute, g.morphAttributes.position[0] as BufferAttribute, g.morphAttributes.normal?.[0] as BufferAttribute | undefined)); if (iron) out[out.length - 1].iron(m as SkinnedMesh); g.morphAttributes = {}; m.updateMorphTargets(); }); return out;
+  }
+  /** Two layers of denim that were pressed into each other behind the bent knee do not come apart by themselves when the leg goes straight: one stays
+   *  outside like a torn flap. The straight shape is ironed there, and looks where its new triangles look. */
+  private iron(m: SkinnedMesh) {
+    const { at, by, nby } = this, I = m.geometry.index, S = m.skeleton, k = S?.bones.findIndex((b) => b.name === "calf_l") ?? -1; if (!I || !nby || k < 0) return;
+    const knee = new Vector3().setFromMatrixPosition(S.boneInverses[k].clone().invert()), N = at.length / 3, all = new Map<string, number>(), id = new Int32Array(N), x: Vector3[] = [], heat: number[] = [];
+    for (let i = 0; i < N; i++) { const o = i * 3, key = `${Math.round(at[o] * 2e4)},${Math.round(at[o + 1] * 2e4)},${Math.round(at[o + 2] * 2e4)}`; let q = all.get(key); if (q === undefined) { all.set(key, (q = x.length)); const p = new Vector3(at[o] + by[o], at[o + 1] + by[o + 1], at[o + 2] + by[o + 2]); x.push(p); heat.push(Math.hypot(by[o], by[o + 1], by[o + 2]) < 1e-5 ? 0 : smooth(0.24, 0.12, Math.abs(p.y - knee.y)) * smooth(0.16, 0.12, Math.abs(p.x - knee.x))); } id[i] = q; }
+    if (!heat.some((h) => h > 0)) return; const near = x.map(() => new Set<number>()); for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [id[I.getX(i)], id[I.getX(i + 1)], id[I.getX(i + 2)]]; near[a].add(b).add(c); near[b].add(a).add(c); near[c].add(a).add(b); }
+    for (let t = 0; t < 26; t++) { const old = x.map((p) => p.clone()); near.forEach((l, i) => { if (!heat[i] || !l.size) return; SUM.set(0, 0, 0); for (const j of l) SUM.add(old[j]); x[i].lerp(SUM.divideScalar(l.size), (t % 2 ? -0.42 : 0.5) * heat[i]); }); } // in and out: the creases go, the leg keeps its width
+    const n = x.map(() => new Vector3()), e = new Vector3(), f = new Vector3(); for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [id[I.getX(i)], id[I.getX(i + 1)], id[I.getX(i + 2)]]; e.subVectors(x[b], x[a]).cross(f.subVectors(x[c], x[a])); n[a].add(e); n[b].add(e); n[c].add(e); }
+    for (let i = 0; i < N; i++) { const q = id[i], h = Math.min(1, heat[q] * 3); if (!h) continue; const o = i * 3; n[q].normalize(); for (let c = 0; c < 3; c++) { by[o + c] = x[q].getComponent(c) - at[o + c]; const rest = this.n[i * 4 + c] / 32767; nby[o + c] += (n[q].getComponent(c) - rest - nby[o + c]) * h; } }
   }
   /** 0 as it fell, 1 all the way to the other shape. */
   set(k: number) {

@@ -69,7 +69,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-10.7, 78.9], yaw: 1.3, nosy: 0.5 },
       { cast: "man", wear: { skin: BROWN, hair: BLACK, top: NAVY, legs: GREY, shoe: BLACK }, move: "wait", at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
     ],
-    bikes: [[-13.7, 136.4, 1.35], [-13.5, 135.55, 1.5], [10.9, 136.5, -1.25]],
+    bikes: [[-13.7, 136.75, 1.35], [-13.45, 135.45, 1.52], [10.9, 136.5, -1.25]],
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam
     crowd: [
       step({ cast: "woman", wear: { skin: PALE, hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: "step_a", at: [-6.9, 4], yaw: 2.95 }),
