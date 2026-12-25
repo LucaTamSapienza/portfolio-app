@@ -1,14 +1,14 @@
 // Light of lamps that come and go, thrown on the street: drawn from above on a small sheet, read by whatever lies or stands there.
-import { HalfFloatType, LinearFilter, MeshBasicNodeMaterial, QuadMesh, RenderTarget, Vector4, type Color, type Texture, type WebGPURenderer } from "three/webgpu";
+import { HalfFloatType, LinearFilter, MeshBasicNodeMaterial, QuadMesh, RenderTarget, Vector4, type Color, type Vector2, type Texture, type WebGPURenderer } from "three/webgpu";
 import * as TSL from "three/tsl";
 
 const { uv, vec2, vec4 } = TSL as any;
 type N = any;
 /** How a finished place reads it: `(x, z) * at.zw + at.xy` is the point of the picture. */
-export interface Halo { map: Texture; at: Vector4; tint: Color }
+export interface Halo { map: Texture; at: Vector4; tint: Color; /** Lamps all alike: height in the world and light one metre away. With this the walls are lit too. */ lamp?: Vector2 }
 
 export class HaloSheet implements Halo {
-  readonly at: Vector4; private target: RenderTarget; private quad: QuadMesh;
+  readonly at: Vector4; lamp?: Vector2; private target: RenderTarget; private quad: QuadMesh;
   /** `light(xz)` is the irradiance on level ground, without its colour. `box`: x0, z0, x1, z1 in metres. */
   constructor(private renderer: WebGPURenderer, light: (xz: N) => N, [x0, z0, x1, z1]: [number, number, number, number], readonly tint: Color, w = 512, h = 256) {
     this.target = new RenderTarget(w, h, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });

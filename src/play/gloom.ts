@@ -11,7 +11,7 @@ import type { Place } from "../world/place.ts";
 
 const { uniformArray, vec2, float } = TSL as any;
 /** What is left of the light of the day under the thickest cloud, colour by colour. */
-const LEAD = [0.3, 0.355, 0.42] as const, WARM = new Color(1, 0.56, 0.22);
+const LEAD = [0.35, 0.405, 0.475] as const, WARM = new Color(1, 0.56, 0.22);
 /** Height of a wall lamp, and its light one metre away. */
 const HIGH = 4.55, POWER = 7.5;
 
@@ -23,7 +23,7 @@ export class Gloom {
     if (this.at.length && place.level) {
       const xs = this.at.map((p) => p.x), zs = this.at.map((p) => p.y), box: [number, number, number, number] = [Math.min(...xs) - 16, Math.min(...zs) - 16, Math.max(...xs) + 16, Math.max(...zs) + 16]; this.on = this.at.map((p) => new Vector4(p.x, p.y, 0, 0)); const L = uniformArray(this.on);
       const pool = (xz: any) => { let sum: any = float(0); for (let i = 0; i < this.on.length; i++) { const l = L.element(i), d = vec2(xz).sub(l.xy), r2 = d.dot(d).add(HIGH * HIGH); sum = sum.add(l.z.mul(HIGH * POWER).div(r2.mul(r2.sqrt()))); } return sum; };
-      this.halo = new HaloSheet(g.stage.renderer, pool, box, WARM.clone(), 512, 512); place.level.light.halo = this.halo;
+      this.halo = new HaloSheet(g.stage.renderer, pool, box, WARM.clone(), 512, 512); this.halo.lamp = new Vector2(HIGH, POWER); place.level.light.halo = this.halo;
     }
     // everything that stands still was given its light once, for a clear day
     place.root.traverse((o: Object3D) => { const s = o.userData.soft as Soft | undefined; if (s && !this.softs.has(s)) this.softs.set(s, s.at.map((m) => m.clone())); for (const m of [(o as Mesh).material].flat() as any[]) if (m?.name === "light_lamp") this.lens = m; });

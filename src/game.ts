@@ -56,7 +56,7 @@ export class Game {
     const { stage, rig, rider, hud } = this; if (place !== "borgata") hud.still(place);
     await stage.init(rig.camera); hud.progress(0.12); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]);
     this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]); hud.progress(0.34);
-    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
+    this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(stage.tier.temporal); this.rainfall.join(stage.scene);
     stage.onThrift = (n) => { this.surround.rest = Math.max(this.surround.rest, n * 2); if (this.mirror) this.mirror.scale = Math.min(this.mirror.scale, 0.5 / n); };
     const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); this.sound.leave(j.passage?.to); };
@@ -164,7 +164,7 @@ export class Game {
     if (this.soft) { k.veil.value.copy(u.haze.value).lerp(u.gold.value, 0.18); k.thick.value = u.thick.value; } else { k.veil.value.copy(u.horizon.value); k.thick.value = 1 / u.air.value; }
   }
   /** The headlight goes where the bars point. */
-  private beam() { this.air.beam.set(this.rider.bike.engineOn ? this.rider.body.lamp : null, 5200 * (this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 + 0.2 * this.air.cloud : 1)); }
+  private beam() { this.air.beam.set(this.rider.bike.engineOn ? this.rider.body.lamp : null, 5200 * (this.journey.open < 0.5 ? 0.35 : this.air.hour.power > 0 ? 0.05 + 0.12 * this.air.cloud : 1)); }
   /** Whoever stands on the ground hides some sky from it. */
   private touch() {
     const { bike: b, cat, mode } = this.rider, c = this.contact; c.wheels.set(b.x, b.y, b.z, b.yaw);

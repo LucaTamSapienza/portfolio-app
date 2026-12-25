@@ -24,7 +24,7 @@ p.row("volsci", "R", 25, [ { w: 16, floors: 4, color: "yellow", shop: 2 }, { w: 
 // The street ends against the blind side of a palazzo, five storeys of Lulù asleep on it (gen/blind.py, tools/mural/giant.py).
 // Its front looks the other way, over the yard of the railway. Sapienza, the Marco Polo building, stands beside it.
 p.building({ id: "gatta", style: "umbertino", floors: 6, color: "ochre", poly: [[-11.1, 206], [7.9, 206], [7.9, 193], [-11.1, 193]], fronts: [0], blind: 2, seed: 4 });
-p.building({ id: "marcopolo", style: "rationalist", floors: 5, color: "travertine", poly: [[24.4, 194], [7.9, 194], [7.9, 212], [24.4, 212]], seed: 2 });
+p.building({ id: "marcopolo", style: "rationalist", floors: 5, color: "travertine", poly: [[24.85, 188.55], [7.9, 188.55], [7.9, 206], [24.85, 206]], seed: 2 });
 
 // the wall that paints itself
 p.wall({ id: "mural", pts: [[-6.1, 58], [-6.1, 170]], h: 5.2, thick: 0.8, style: "railway" });

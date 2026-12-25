@@ -43,7 +43,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // gravel and trodden earth; where it is wild, dry grass over it, greener here and there
       const a = macro(g.mul(0.037)), b = macro(g.mul(0.21)), d = lay(base, g, macro), e = lay(other, g.mul(mix(float(1.7), float(1), wild)), macro), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)));
       const dry = smoothstep(0.38, 0.62, macro(g.mul(0.013)).g.mul(0.75).add(b.g.mul(0.25))).mul(wild); col.assign(mix(d.col.mul(mix(float(0.9), float(0.6), wild)), e.col.mul(mix(vec3(0.85), vec3(0.5, 0.58, 0.34), wild)), k).mul(b.b.mul(0.25).add(0.8)).mul(mix(vec3(1), vec3(1.42, 1.06, 0.72), dry)).mul(macro(g.mul(0.09)).b.mul(0.5).add(0.72)));
-      rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r);
+      rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r.mul(0.62)); // earth drinks: puddles here and there, never a lake
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
       const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(s.a.r.mul(0.9));
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {

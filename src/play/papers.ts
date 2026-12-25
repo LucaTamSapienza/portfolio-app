@@ -63,7 +63,7 @@ class Sheets {
 }
 
 /** What the light meter aims at under the storm. */
-const DARK = 0.108;
+const DARK = 0.118;
 const n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
 export const storm: PlayMaker = (g: Game, place: Place): Play => {
   const r = rng(11), paper = new Sheets(COUNT), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, Z = [178.0, 186.0]; let said = false, wet = 0, t = 0, ready = false, rustle = 0, gone = false;
@@ -123,10 +123,10 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       g.air.mood = K > 0.01 ? { key: 0.165 + (DARK - 0.165) * K, film: [1.26 + 0.06 * K, 1.14 - 0.1 * K] } : null;
       // the first bolt falls behind the cat, when she is right in front: that is what wakes her. Two strokes, the second one longer
       if (K > 0.72 && !struck && b.x < 8) { next = 0; }
-      if (K > 0.72) { next -= dt; if (next < 0) { next = 9 + d() * 9; bolt = 0; struck++; far = 0.7 + d() * 1.4; const e = b.yaw + (struck === 1 ? 0.13 : (d() - 0.5) * 0.7), D = 330; fire.strike(b.x + Math.sin(e) * D, b.z + Math.cos(e) * D, 210, 6, Math.sin(e), Math.cos(e)); g.sound.thunder(far, 1.15 - far * 0.25); } }
+      if (K > 0.72) { next -= dt; if (next < 0) { next = 9 + d() * 9; bolt = 0; struck++; far = 0.7 + d() * 1.4; /* in the slip of sky between the cat and the long wall, then over the end of the street */ const e = b.yaw + (struck === 1 ? -0.235 : (d() - 0.5) * 0.16), D = 330; fire.strike(b.x + Math.sin(e) * D, b.z + Math.cos(e) * D, 210, 6, Math.sin(e), Math.cos(e)); g.sound.thunder(far, 1.15 - far * 0.25); } }
       bolt += dt; const blaze = Math.exp(-bolt * 22) + (bolt > 0.12 ? 0.85 * Math.exp(-(bolt - 0.12) * 8) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0); g.air.flash = K * blaze; fire.set(blaze); spouts.update(dt, g.rain, g.rig.camera.position.x, g.rig.camera.position.z, blaze); cat?.update(dt, struck ? 1 : 0);
       // what the drops are seen against: the grey air, the nearest lamp, the headlight, a bolt
-      const R = g.rainfall, L_ = g.air.beam, lamp = R.lamp.value as Vector4; dusk.nearest(b.x + Math.sin(b.yaw) * 4, b.z + Math.cos(b.yaw) * 4, lamp); R.floor.value = place.ground.height(b.x, b.z); R.air.value.setRGB(0.42 + 2.4 * blaze, 0.47 + 2.8 * blaze, 0.54 + 3.4 * blaze); (R.head.value as Vector3).copy(L_.position); const to = R.ahead.value as Vector4; n.copy(L_.target.position).sub(L_.position).normalize(); to.set(n.x, n.y, n.z, L_.intensity > 0 ? 1.6 : 0);
+      const R = g.rainfall, L_ = g.air.beam, lamp = R.lamp.value as Vector4; dusk.nearest(b.x + Math.sin(b.yaw) * 4, b.z + Math.cos(b.yaw) * 4, lamp); R.floor.value = place.ground.height(b.x, b.z); R.air.value.setRGB(0.5 + 2.4 * blaze, 0.56 + 2.8 * blaze, 0.64 + 3.4 * blaze); (R.head.value as Vector3).copy(L_.position); const to = R.ahead.value as Vector4; n.copy(L_.target.position).sub(L_.position).normalize(); to.set(n.x, n.y, n.z, L_.intensity > 0 ? 1.6 : 0);
       if (!said && here > 0.6) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); }
       const near = ready && Math.abs(b.x - 75) < 110 && b.z > 120; mesh.visible = paper.under.visible = near; if (!near) return;
       const gust = 1.5 + noise1(t * 0.45) * 2.6 + smooth(0.72, 0.95, noise1(t * 0.8 + 7)) * 2.2, steps = Math.max(1, Math.ceil(dt * 90)), h = dt / steps, eye = g.rig.camera.position; let thrown = 0;
