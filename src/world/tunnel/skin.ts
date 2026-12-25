@@ -42,7 +42,9 @@ export class Skin {
     const pose = attribute("pose", "vec3"), turn = attribute("run", "vec4").w, sn = sin(turn), cs = cos(turn), spin = (v: N) => vec3(v.x.mul(cs).add(v.z.mul(sn)), v.y, v.z.mul(cs).sub(v.x.mul(sn)));
     // for the first metre the tiles lie over the stones of the portal, which end flush with them
     const kind = attribute("tone", "vec4").w, lip = smoothstep(1.7, 1.2, attribute("run", "vec4").z.add(uv().x)).mul(step(-1.5, kind)).mul(step(kind, -0.5)).mul(step(STEP + 0.06, attribute("sect", "vec3").y)).mul(-0.06);
-    const stand = (behind: number) => Fn((_: any, b: any) => { const n = spin(normalLocal).toVar(), at = spin(positionLocal).mul(pose.z).add(vec3(pose.x, 0, pose.y)).sub(n.mul(lip.add(behind))).toVar(); normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(at); return at; })();
+    // the walkways do not begin like the end of a beam: over the first metre and a half they come up from the road
+    const low0 = step(-1.5, kind).mul(step(kind, -0.5)).mul(step(attribute("sect", "vec3").y, STEP + 0.01)), ramp = mix(1, clamp(attribute("run", "vec4").z.add(uv().x).div(1.5), 0, 1), low0), climb = vec3(positionLocal.x, positionLocal.y.mul(ramp), positionLocal.z);
+    const stand = (behind: number) => Fn((_: any, b: any) => { const n = spin(normalLocal).toVar(), at = spin(climb).mul(pose.z).add(vec3(pose.x, 0, pose.y)).sub(n.mul(lip.add(behind))).toVar(); normalLocal.assign(n); if (b.needsPreviousData()) positionPrevious.assign(at); return at; })();
     m.positionNode = stand(0);
     // only seen from inside, but the sun must not get in: the shell that stops it stands well behind the tiles
     m.shadowSide = DoubleSide; (m as any).castShadowPositionNode = stand(0.6);
@@ -118,11 +120,15 @@ export class Skin {
     const own = smoothstep(0.56, 0.86, slow.b.mul(0.8).add(mid.r.mul(0.3)).add(track.mul(0.05)).add(d.h.sub(0.5).mul(-0.25))).mul(dust.mul(-0.5).add(1)).toVar();
     // rain stops under the arch, with a torn edge; wheels carry it further, two dark tracks that dry as they go
     const line = smoothstep(1.7, 0.1, this.depth.add(mid.r.sub(0.5).mul(2.4)).add(slow.r.sub(0.5).mul(1.6))), tracks = track.mul(0.75).add(0.12).mul(smoothstep(26, 1, this.depth.add(slow.g.sub(0.5).mul(16)))), brought = max(line, tracks).mul(smoothstep(0.05, 0.4, kit.wet)).mul(d.h.sub(0.5).mul(-0.3).add(1)).clamp(0, 1).toVar();
+    // where the street ends and the tunnel begins the water of the hill is caught by an iron grating as wide as the road, set in a strip of concrete that lorries have chipped
+    const into = this.depth.toVar(), px = fwidth(into).max(0.001).toVar(), here = step(0, into).mul(step(into, 1)).toVar(), bar = (v: N, every: number, half: number) => { const f = fract(v.div(every)).sub(0.5).abs().mul(every), e = fwidth(v).max(0.001); return mix(smoothstep(float(half).sub(e), float(half).add(e), f), float(1 - (half * 2) / every), smoothstep(every * 0.35, every * 0.9, e)); };
+    const lid = smoothstep(px, px.negate(), into.sub(0.2).abs().sub(0.2)).mul(here).toVar(), rim = smoothstep(px, px.negate(), into.sub(0.2).abs().sub(0.2).abs().sub(0.022)).mul(here), mesh = bar(into.sub(0.2), 0.052, 0.008).mul(bar(side, 0.034, 0.005)).mul(lid).mul(rim.oneMinus()).toVar(), bed = smoothstep(0.02, -0.02, into.sub(0.6).add(mid.b.sub(0.5).mul(0.22)).add(d.h.sub(0.5).mul(0.05))).mul(here).mul(lid.oneMinus()).toVar();
+    col = mix(col, vec3(0.2, 0.19, 0.17).mul(d.col.div(0.13).clamp(0.6, 1.3)).mul(mid.r.mul(0.5).add(0.7)), bed); col = mix(col, mix(vec3(0.075, 0.066, 0.058).mul(mid.g.mul(0.8).add(0.6)), vec3(0.02), mesh), lid);
     const damp = max(own, brought.mul(0.8)).toVar(); col = col.mul(own.mul(-0.45).add(1)).mul(brought.mul(-0.56).add(1));
     const rough = clamp(d.rough.mul(0.62).sub(track.mul(0.13)).sub(oil.mul(0.1)).add(dust.mul(0.25)).add(mid.r.sub(0.5).mul(0.16)).add(paint.mul(0.08)), 0.3, 0.95).mul(damp.mul(-0.72).add(1)).toVar();
     const near = smoothstep(26, 5, this.dist), bump = kit.bump(d.n, vec2(g.x, g.y.negate()), 0.75);
     const wave = d.n.mul(near).mul(damp.mul(-0.13).add(0.16)).add(mid.rg.sub(0.5).mul(0.02)), N1 = normalize(vec3(0, 1, 0).add(this.left.mul(wave.x)).add(this.ahead.mul(wave.y)));
-    return { col, rough, normal: bump, face: N1, shows: slot.oneMinus().mul(dust.mul(-0.6).add(1)).mul(kit.contact ?? 1) };
+    return { col, rough: mix(rough, float(0.42), lid), normal: bump, face: N1, shows: slot.oneMinus().mul(mesh.oneMinus()).mul(dust.mul(-0.6).add(1)).mul(kit.contact ?? 1) };
   }
   private metal(tone: N) {
     // the glass is brighter in the middle, where the tube is
