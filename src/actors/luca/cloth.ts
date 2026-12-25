@@ -1,5 +1,5 @@
 // What Luca wears, up close: the weave comes from small tiles laid in metres, the folds from the baked maps.
-import { Color, Matrix4, RepeatWrapping, TextureLoader, type BufferAttribute, type Mesh, type Object3D, type SkinnedMesh, type Texture, Vector3 } from "three/webgpu";
+import { Color, Matrix4, RepeatWrapping, TextureLoader, type BufferAttribute, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture, Vector3 } from "three/webgpu";
 import { clamp, smooth } from "../../core/math.ts";
 import type { Look } from "../../core/matter.ts";
 import { crop } from "./hair.ts";
@@ -45,6 +45,15 @@ export function hairdresser(o: Object3D, layers: number) {
   const locks: SkinnedMesh[] = []; o.traverse((c) => { const q = c as SkinnedMesh; if (q.isSkinnedMesh && /^hair/.test((q.material as any)?.name)) locks.push(q); }); const body = o.getObjectByName("body") as SkinnedMesh, all = locks.find((q) => q.name === "hair")!;
   const grown = locks.map((q) => { const g = q.geometry, w = g.attributes.skinWeight, k = [w.getX(0), w.getY(0), w.getZ(0), w.getW(0)], j = g.attributes.skinIndex, i = [j.getX(0), j.getY(0), j.getZ(0), j.getW(0)][k.indexOf(Math.max(...k))]; return [q, q.skeleton.bones[i], crop(body, q, all, new Matrix4().multiplyMatrices(q.skeleton.boneInverses[i], q.bindMatrix), layers)] as const; });
   for (const [q, bone, h] of grown) { q.removeFromParent(); q.geometry.dispose(); bone.add(h); }
+}
+
+/** The packer threw the sweater and the jeans into one material, because they share a picture and nothing else told them apart: whatever was written for wool
+ *  went nowhere, and he wore a sweater of denim. Cloth that reaches the shoulders is wool. */
+export function wool(o: Object3D) {
+  const made = new Map<Material, Material>(); o.traverse((c) => {
+    const m = c as Mesh, was = m.material as Material; if (!m.isMesh || !/^denim/.test(was.name)) return; m.geometry.computeBoundingBox(); if (m.geometry.boundingBox!.max.y < 1.3) return;
+    let own = made.get(was); if (!own) { own = was.clone(); own.name = was.name.replace("denim", "knit"); made.set(was, own); } m.material = own;
+  });
 }
 
 /** Two wide legs side by side in the same light are a skirt: where one looks at the other, and at the hem of the shirt, it is dark. */
