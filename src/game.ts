@@ -93,7 +93,7 @@ export class Game {
     i.on("foot", () => { if (this.scene) return; const r = this.rider; if (r.mode === "ride" && Math.abs(r.bike.speed) < 4) { this.auto = false; r.dismount(this.journey.world); } else if (r.mode === "walk" && r.toBike < 4) r.board(); });
     i.on("awake", () => void this.sound.start()); i.on("horn", () => this.sound.horn()); i.on("reset", () => this.rescue()); i.on("colosseum", () => void this.jump("colosseo"));
   }
-  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
+  async perform(s: Spot) { this.near = null; this.hud.hint(null); this.hud.keys(false); this.scene = s.id; const was = this.auto; this.auto = false; try { await s.act(); } finally { this.scene = null; s.done = true; this.rig.play(null, 1.4); if (this.input.touch && was) this.auto = true; } }
   /** Back on the road, facing the right way. */
   rescue() { const w = this.journey.world, b = this.rider.bike, p = w.route.project(b.x, b.z), a = w.route.at(p.s); if (this.rider.mode === "walk") this.rider.mount(); b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.stuck = 0; this.rig.snap(this.rider.subject()); }
   async jump(name: PlaceName, marker = "spawn") {
@@ -118,7 +118,7 @@ export class Game {
   /** Down to black and back, in game time. */
   async fade(on: boolean, s = 0.42) { this.hud.veil(on, s); await this.clock.wait(s); }
   /** Puts the ride at a distance along the route, looking `yaw` radians aside: pictures. */
-  stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; }
+  stand(s: number | null, yaw = 0, far = 1) { const w = this.journey.world, r = w.route, a = r.at(s === null ? this.ride.s : s + (this.journey.place?.open[0] ?? 0)), b = this.rider.bike; b.place(a.x, a.z, a.yaw, w.ground); b.engineOn = true; this.ride.s = r.project(b.x, b.z).s; this.rig.snap(this.rider.subject()); this.rig.yawOff = yaw; this.rig.bias.dist = far; this.stage.meter.reset(); }
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
@@ -170,7 +170,7 @@ export class Game {
   /** Whoever stands on the ground hides some sky from it. */
   private touch() {
     const { bike: b, cat, mode } = this.rider, c = this.contact; c.wheels.set(b.x, b.y, b.z, b.yaw);
-    if (mode === "ride") { c.feet.off(); c.paws.off(); } else { const r = this.rider; c.feet.set(r.x, r.y, r.z, r.yaw); c.paws.set(cat.x, cat.y, cat.z, cat.yaw, cat.out ? 1 : 0); }
+    if (cat.out) c.paws.set(cat.x, cat.y, cat.z, cat.yaw, 1); else c.paws.off(); if (mode === "ride") c.feet.off(); else { const r = this.rider; c.feet.set(r.x, r.y, r.z, r.yaw); }
   }
   /** For the test driver and the curious: where we are, in numbers. */
   get state() { const b = this.rider.bike, j = this.journey; return { place: j.passage ? "tunnel" : j.place?.name, s: this.ride.s, length: j.world.route.length, x: b.x, y: b.y, z: b.z, cam: this.rig.camera.position.toArray().map((v) => +v.toFixed(2)), speed: b.speed, lean: b.lean, mode: this.rider.mode, scene: this.scene, auto: this.auto, near: this.near?.id ?? null, tier: this.stage.tier.name, factor: this.stage.governor.factor, webgpu: this.stage.webgpu, res: this.stage.resolution, calls: this.stage.renderer.info.render.drawCalls, tris: this.stage.renderer.info.render.triangles, time: this.ride.time, light: [this.stage.meter.level, this.stage.look.exposure.value].map((v) => +(v ?? 0).toFixed(3)) }; }

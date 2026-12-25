@@ -4,6 +4,8 @@ const go = (s) => `g.stand(${s}); g.auto = true; g.rider.bike.engineOn = true;`;
 const around = (d, a, h, at = 0.75, fov = 30) => `{ const b = g.rider.bike, V = g.rig.camera.position, y = b.yaw + Math.PI + ${a}; g.rig.play({ pos: V.clone().set(b.x + Math.sin(y) * ${d}, b.y + ${h}, b.z + Math.cos(y) * ${d}), look: V.clone().set(b.x, b.y + ${at}, b.z), fov: ${fov} }, 0.01); await sim(0.1); }`;
 /** A thing of the plan from close by: its type, how many to skip, distance, angle from its front, height of the eye. */
 const thing = (type, skip, d, a, h, at = 0.7, fov = 32) => `{ const q = g.journey.place.plan.props.filter((p) => p.type.startsWith("${type}"))[${skip}], V = g.rig.camera.position, y = q.yaw + ${a}, r = g.journey.place.route.project(q.x, q.z).s - g.journey.place.open[0]; g.stand(r - 7); g.rig.play({ pos: V.clone().set(q.x + Math.sin(y) * ${d}, q.y + ${h}, q.z + Math.cos(y) * ${d}), look: V.clone().set(q.x, q.y + ${at}, q.z), fov: ${fov} }, 0.01); await sim(0.3); }`;
+/** Waits for a room that loads while the ride has already started. */
+const there = (room) => `while (!g.journey.place.root.children.some((c) => c.name === "${room}")) await new Promise((r) => setTimeout(r, 80));`;
 export const SCENES = [
   { name: "car-hatch", place: "sanlorenzo", fresh: true, js: thing("car_hatch", 1, 4.6, 0.65, 1.35) }, { name: "car-panda", place: "sanlorenzo", js: thing("car_panda", 1, 4.4, -0.7, 1.3) }, { name: "car-back", place: "sanlorenzo", js: thing("car_hatch", 2, 4.6, 2.6, 1.2) },
   { name: "car-van", place: "sanlorenzo", js: thing("van", 0, 6, 0.7, 1.5, 0.95) }, { name: "car-ape", place: "sanlorenzo", js: thing("ape", 0, 4, -0.75, 1.2) }, { name: "car-scooters", place: "sanlorenzo", js: thing("scooters", 0, 3.6, -1.5, 1.2, 0.55) },
@@ -18,11 +20,19 @@ export const SCENES = [
   { name: "stop", place: "borgata", fresh: true, js: `g.stand(66); await sim(1.2); ${around(3.1, -0.75, 1.0, 0.7, 42)}` },
   ...[0.45, 0.6, 0.6, 0.5].map((t, i) => ({ name: `off-${i + 1}`, place: "borgata", ...(i ? {} : { fresh: true }), js: `${i ? "" : `g.stand(66); await sim(0.8); ${around(4.2, 0.55, 1.5, 0.8, 42)} key("foot");`} await sim(${t});` })),
   { name: "walk", place: "borgata", js: `g.rig.play(null, 0.01); g.step = ((s) => function (dt) { if (this.rider.mode === "walk" && !this.rider.busy) this.rider.walk(dt, Math.sin(this.rider.bike.yaw), Math.cos(this.rider.bike.yaw), false, this.journey.world); s.call(this, dt); })(g.step); await sim(1.6); g.rig.yawOff = 0.9; await sim(0.05);` },
-  { name: "home-1", place: "borgata", fresh: true, js: `${go(66)} await sim(2.2);` },
-  { name: "home-2", place: "borgata", js: `await sim(1.6);` },
-  { name: "home-3", place: "borgata", js: `g.rig.yawOff = 2.6; await sim(0.05);` },
-  { name: "dawn", place: "borgata", js: `await sim(1.2);` },
-  { name: "piano", place: "borgata", js: `for (const p of g.playing) for (const s of p.spots) s.done = true; ${go(196)} await sim(3.1);` },
+  { name: "home-far", place: "borgata", fresh: true, js: `${there("garage")} g.stand(62); await sim(1.4);` },
+  { name: "home-near", place: "borgata", js: `g.stand(g.playing[0].spots[0].s - g.journey.place.open[0] - 3); g.rig.yawOff = 0.7; await sim(1.6); g.rig.yawOff = 0.7; await sim(0.05);` },
+  { name: "home-door", place: "borgata", js: `g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); await sim(2.1);` },
+  { name: "home-run", place: "borgata", js: `await sim(0.65);` },
+  { name: "home-bench", place: "borgata", js: `await sim(3.4);` },
+  { name: "home-fly", place: "borgata", js: `key("act"); await sim(1.1); key("act"); await sim(0.42);` },
+  { name: "home-most", place: "borgata", js: `for (let i = 0; i < 3; i++) { key("act"); await sim(0.95); } key("act"); await sim(0.36);` },
+  { name: "home-works", place: "borgata", js: `await sim(6);` },
+  { name: "home-back", place: "borgata", js: `await sim(3.6);` },
+  { name: "piano-far", place: "borgata", fresh: true, js: `for (const p of g.playing) for (const s of p.spots) if (s.id !== "piano") s.done = true; ${go(196)} await sim(2.2);` },
+  { name: "piano-stop", place: "borgata", js: `for (let i = 0; i < 40 && g.scene !== "piano"; i++) await sim(0.25); await sim(0.6);` },
+  { name: "piano-down", place: "borgata", js: `await sim(1.0);` }, { name: "piano-first", place: "borgata", js: `await sim(1.35);` }, { name: "piano-mid", place: "borgata", js: `await sim(1.6);` }, { name: "piano-last", place: "borgata", js: `await sim(2.1);` }, { name: "piano-sit", place: "borgata", js: `await sim(1.6);` }, { name: "piano-back", place: "borgata", js: `await sim(1.9);` },
+  { name: "piano-over", place: "borgata", js: `for (let i = 0; i < 40 && g.ride.s - g.journey.place.route.project(g.journey.place.plan.markers.piano.x, g.journey.place.plan.markers.piano.z).s < -0.4; i++) await sim(0.1);` },
   { name: "piano-foot", place: "borgata", js: `const m = g.journey.place.plan.markers.piano, b = g.rider.bike; b.place(m.x + 2.4, m.z - 3, m.yaw, g.journey.place.ground); await sim(0.4); key("foot"); await sim(0.2); g.rider.x = m.x + 1; g.rider.z = m.z - 0.4; await sim(1.4);` },
   { name: "tweet", place: "borgata", fresh: true, js: `const m = g.journey.place.plan.markers.tweet; g.stand(g.journey.place.route.project(m.x, m.z).s - g.journey.place.open[0] - 4); await sim(0.6);` },
   { name: "tweet-ride", place: "borgata", js: `const m = g.journey.place.plan.markers.tweet; g.stand(g.journey.place.route.project(m.x, m.z).s - g.journey.place.open[0]); await sim(0.4); key("act"); await sim(2.4); g.auto = true; await sim(4);` },
@@ -31,6 +41,14 @@ export const SCENES = [
   { name: "storm-1", place: "sanlorenzo", js: `g.rig.yawOff = 0; ${go(176)} await sim(4);` },
   { name: "storm-2", place: "sanlorenzo", js: `await sim(3.4);` },
   { name: "panda", place: "sanlorenzo", js: `const m = g.journey.place.plan.markers.panda; g.stand(g.journey.place.route.project(m.x, m.z).s - g.journey.place.open[0] - 3); g.rig.yawOff = 0.45; await sim(0.05);` },
+  { name: "office-street", place: "martes", fresh: true, js: `${there("office")} g.stand(96); g.rig.yawOff = -0.5; await sim(1); g.rig.yawOff = -0.5; await sim(0.05);` },
+  { name: "office-window", place: "martes", js: `g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); await sim(2.9);` },
+  { name: "office-aim", place: "martes", js: `await sim(2.6);` },
+  { name: "office-hold", place: "martes", js: `g.input.pointer.down = true; await sim(1.06);` },
+  { name: "office-fly", place: "martes", js: `g.input.pointer.down = false; await sim(0.72);` },
+  { name: "office-net", place: "martes", js: `await sim(0.48);` },
+  { name: "office-lamps", place: "martes", js: `await sim(3);` },
+  { name: "office-out", place: "martes", js: `await sim(3.6);` },
   { name: "street-martes", place: "martes", js: `${go(60)} await sim(2);` },
   { name: "street-minerva", place: "minerva", js: `${go(20)} await sim(2);` },
   { name: "minerva-square", place: "minerva", js: `g.stand(72); await sim(6);` },

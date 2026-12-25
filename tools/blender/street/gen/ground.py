@@ -132,6 +132,7 @@ class Ground:
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
         x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
+        free = free.difference(unary_union([Polygon(b["poly"]).buffer(-.45) for b in s.p.d["buildings"] if b.get("solid", True) and not b.get("pilotis") and not b.get("portico")]))  # nobody sees the earth under a house, and a room may want its floor there
         near = s.covered
         for i in range(int(np.ceil((x1 - x0) / tile))):
             for j in range(int(np.ceil((z1 - z0) / tile))):
@@ -206,7 +207,7 @@ def _marks(M, marks, px, hw, y, cut, fine, mid):
     return np.clip(M, 0, 1)
 
 def marks_of(plan, road):
-    r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for z in plan.d["zones"].values() if isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]
+    r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for n, z in plan.d["zones"].items() if n != "piano" and isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]      # that one is made of keys: src/play/keyboard.ts
     if plan.lines.get(road) == "centre": m.append(("dash", 2, r.length, -.06, .06))
     return m
 # how long since the last repaving: the edge of the city waits longest

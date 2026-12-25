@@ -1,43 +1,99 @@
-// Home, at dawn. A garage with the light on, and a PC in pieces on the bench. Twelve years old.
-import { Group, type Mesh, PointLight, Vector3, type Object3D } from "three/webgpu";
+// Home, at dawn. The garage door is half up and the light is on. Inside, a PC in pieces on the bench. I was twelve.
+import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, Quaternion, SRGBColorSpace, Vector3 } from "three/webgpu";
 import type { Game, Play, PlayMaker } from "../game.ts";
+import type { Part as Piece } from "../sound/foley.ts";
 import type { Place } from "../world/place.ts";
-import { at, block, ease, lamps, plain, under, view, words } from "./kit.ts";
+import { arrange, clear, solid } from "../core/matter.ts";
+import { approach, damp, smooth } from "../core/math.ts";
+import { loadSet, type Room } from "../world/set.ts";
+import { bathe, block, prowl, under, view } from "./kit.ts";
 
-interface Part { id: string; node: Object3D; home: Vector3; turn: number; slot: Vector3; slotTurn: number; in: boolean }
+/** The board goes first: half of the others are plugged into it. */
+const ORDER: Piece[] = ["board", "cooler", "memory", "graphics", "disk", "power"], ON_BOARD = new Set<Piece>(["cooler", "memory", "graphics"]);
+/** Half open for whoever is still far away, all the way up for whoever comes closer. */
+const AJAR = 0.4, CLOSE = 13;
 
-/** The garage and its bench. Local axes: +z goes into the house, y 0 is the floor, x along the front. */
-function set(place: Place) {
-  const b = place.plan.buildings.find((q) => q.id === "home")!, [p, q] = b.poly, yaw = Math.atan2(-(q[1] - p[1]), q[0] - p[0]) , cx = p[0] + (q[0] - p[0]) * 0.5, cz = p[1] + (q[1] - p[1]) * 0.5;
-  void yaw; const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]), g = at(cx, place.ground.height(cx - 1, cz), cz, inward);
-  const wall = 0xcfc3ae; g.add(block(5, 4.2, 9, wall, -4.35, 2.1, 4.6), block(5, 4.2, 9, wall, 4.35, 2.1, 4.6), block(3.7, 1.5, 9, wall, 0, 3.45, 4.6), block(3.7, 0.1, 6, 0x6d675e, 0, -0.03, 3), block(3.7, 2.7, 0.2, 0xb7ab97, 0, 1.35, 4.4));
-  g.add(block(1.9, 0.05, 0.8, 0x8a6b4a, 0, 0.8, 3.8)); for (const x of [-0.85, 0.85]) for (const z of [3.5, 4.1]) g.add(block(0.06, 0.8, 0.06, 0x54402c, x, 0.4, z));
-  const lamp = new PointLight(0xffc27a, 9, 9, 1.8); lamp.position.set(0, 2.3, 3.2); lamp.name = "bulb"; g.add(lamp); const bulb = block(0.09, 0.12, 0.09, 0xffe0b0, 0, 2.42, 3.2); (bulb.material as any).emissive.setHex(0xffb870); (bulb.material as any).emissiveIntensity = 8; g.add(bulb);
-  return g;
+/** What the monitor says, one line after the other. */
+class Terminal {
+  readonly face; private c = document.createElement("canvas"); private t: CanvasTexture; private shown = -1;
+  constructor(private readonly lines: string[]) { this.c.width = 1024; this.c.height = 576; this.t = new CanvasTexture(this.c); this.t.colorSpace = SRGBColorSpace; this.t.flipY = false; this.t.anisotropy = 4; this.face = solid({ map: this.t, lit: 0, specular: 0.4, rough: 0.22, shine: 0 }, "screen"); this.draw(0); }
+  /** `k` counts lines, with a cursor that blinks after the last one. */
+  draw(k: number, blink = true) {
+    const n = Math.floor(k) * 2 + (blink ? 1 : 0); if (n === this.shown) return; this.shown = n; const x = this.c.getContext("2d")!, last = this.lines.length - 1; x.fillStyle = "#04080e"; x.fillRect(0, 0, 1024, 576); x.textBaseline = "top";
+    this.lines.slice(0, Math.floor(k)).forEach((l, i) => { const big = i === last; x.font = `${big ? 700 : 500} ${big ? 104 : 40}px Menlo, Consolas, monospace`; x.fillStyle = big ? "#e9f6ff" : "#8fb6d2"; x.fillText(l, 70, big ? 356 : 70 + i * 62); if (big && blink) x.fillRect(70 + x.measureText(l).width + 18, 366, 52, 88); }); this.t.needsUpdate = true;
+  }
+  set light(v: number) { this.face.userData.look.shine = v; }
+  dispose() { this.t.dispose(); this.face.dispose(); }
 }
+
+/** The light of the bulb on the ground in front of the door: a fan that gets wider and weaker. */
+function spill(place: Place, x: number, z: number, facing: number) {
+  const n = 10, deep = 4.4, s = Math.sin(facing), c = Math.cos(facing), P: number[] = [], U: number[] = [], I: number[] = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const v = j / n, w = 1.25 + v * 1.5, a = ((i / n) * 2 - 1) * w, d = v * deep - 0.05, px = x + s * d + c * a, pz = z + c * d - s * a; P.push(px, place.ground.height(px, pz) + 0.012, pz); U.push(i / n, v); if (i < n && j < n) { const k = j * (n + 1) + i; I.push(k, k + 1, k + n + 2, k, k + n + 2, k + n + 1); } }
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(U), 2)); g.setIndex(I); g.computeVertexNormals();
+  const cv = document.createElement("canvas"); cv.width = cv.height = 64; const q = cv.getContext("2d")!, im = q.createImageData(64, 64); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const v = (j + 0.5) / 64, u = Math.abs((i + 0.5) / 32 - 1), soft = 0.03 + v * 0.5; im.data.set([255, 255, 255, 255 * Math.pow(1 - v, 1.5) * (1 - smooth(1 - soft, 1, u))], (j * 64 + i) * 4); } q.putImageData(im, 0, 0);
+  const t = new CanvasTexture(cv); t.flipY = false; const m = new Mesh(arrange(g), clear({ map: t, color: 0xffa25a, lit: 0, specular: 0, rough: 1, shine: 0, opacity: 0.55 }, "spill")); m.name = "spill"; m.receiveShadow = false; m.castShadow = false; return m;
+}
+
 export const home: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.home, room = set(place); place.root.add(room);
-  const top = 0.825, tower = new Group(); tower.position.set(-0.3, top, 3.92); room.add(tower); tower.add(block(0.46, 0.015, 0.22, 0x2a2b2e, 0, 0.0, 0), block(0.46, 0.46, 0.015, 0x2a2b2e, 0, 0.23, 0.11), block(0.015, 0.46, 0.22, 0x2a2b2e, -0.23, 0.23, 0), block(0.015, 0.46, 0.22, 0x2a2b2e, 0.23, 0.23, 0), block(0.46, 0.015, 0.22, 0x2a2b2e, 0, 0.46, 0));
-  const screen = words([{ text: "", size: 0.1 }], { w: 0.5, h: 0.3, paper: "#050608", glow: 1 }); screen.position.set(0.52, top + 0.27, 4.05); screen.rotation.y = Math.PI; room.add(screen, block(0.54, 0.34, 0.03, 0x17181a, 0.52, top + 0.27, 4.07), block(0.06, 0.12, 0.05, 0x17181a, 0.52, top + 0.05, 4.09));
-  const P = (id: string, w: number, h: number, d: number, c: number, home: [number, number, number], turn: number, slot: [number, number, number]): Part => { const n = block(w, h, d, c); n.userData.pick = id; n.position.set(...home); n.rotation.y = turn; room.add(n); return { id, node: n, home: new Vector3(...home), turn, slot: new Vector3(slot[0] - 0.3, slot[1] + top, slot[2] + 3.92), slotTurn: 0, in: false }; };
-  const parts = [P("board", 0.3, 0.3, 0.02, 0x1f4a3a, [0.02, top + 0.02, 3.62], 0.2, [0.02, 0.27, 0.095]), P("cooler", 0.1, 0.1, 0.09, 0x9aa0a6, [0.34, top + 0.05, 3.6], -0.3, [0, 0.33, 0.04]), P("memory", 0.03, 0.12, 0.03, 0x33507a, [0.52, top + 0.02, 3.56], 0.6, [0.1, 0.33, 0.07]), P("disk", 0.1, 0.02, 0.07, 0x60656b, [0.68, top + 0.012, 3.62], -0.5, [0.17, 0.12, 0.02]), P("graphics", 0.27, 0.05, 0.11, 0x18191c, [-0.75, top + 0.03, 3.6], 0.35, [0.0, 0.19, 0.03]), P("power", 0.15, 0.09, 0.14, 0x3b3d42, [-0.78, top + 0.045, 3.95], 0.1, [-0.13, 0.055, 0.02])];
-  parts[0].node.rotation.x = -Math.PI / 2; const flat = new Map(parts.map((p) => [p.id, p.node.rotation.x]));
-  let live = false, moving = 0, over: Object3D | null = null, done: (() => void) | null = null; const nodes = parts.map((p) => p.node);
-  const place1 = async (p: Part) => {
-    if (p.in || !live) return; p.in = true; moving++; const a = p.node.position.clone(), r = p.node.rotation.y, rx = flat.get(p.id)!, mid = a.clone().lerp(p.slot, 0.5).setY(top + 0.55);
-    await g.clock.tween(0.55, (k) => { p.node.position.copy(a).multiplyScalar((1 - k) ** 2).addScaledVector(mid, 2 * k * (1 - k)).addScaledVector(p.slot, k * k); p.node.rotation.set(rx * (1 - k), r * (1 - k), 0); });
-    g.sound.hit("click", 0.8); moving--; if (parts.every((q) => q.in) && !moving) done?.();
+  const m = place.plan.markers.home, from = place.level?.info.anchors.garage as number[] | undefined, [ax, ay, az, facing] = from ?? [m.x + 4.6, place.ground.height(m.x, m.z), m.z - 3.3, -Math.PI / 2], phone = g.stage.tier.lod === 1, sun = Math.sin(facing), side = Math.cos(facing);
+  // a plain shut door until the room behind it is here
+  const shut = block(2.5, 2.4, 0.06, 0x5f6d64); shut.position.set(ax - sun * 0.12, ay + 1.2, az - side * 0.12); shut.rotation.y = facing; place.root.add(shut);
+  const pool = spill(place, ax, az, facing); place.root.add(pool);
+  let room: Room | null = null, been = false, turned = false, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
+  const ready = loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base }).then(async (r) => {
+    if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) r.nodes[p].userData.pick = p.slice(5);
+    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
+  }).catch((e) => console.warn("garage:", e));
+  /** The bulb and the little lights on the case, as bright as the room says they are. */
+  const glow = (r: Room, on: number) => { r.lamps.day.multiplyScalar(0.5); r.lamps.bulb.multiplyScalar(dip); r.relight(); for (const [n, c, k] of [["bulb", r.lamps.bulb, 9], ["led", r.lamps.screen, 1.6 * on], ["key", r.lamps.screen, 1.8 * on]] as const) r.nodes[n]?.traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(c); a.emissiveIntensity = k; } }); };
+  const world = (x: number, y: number, z: number): [number, number, number] => room!.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], eye = (n: string) => view(room!.nodes[n].getWorldPosition(new Vector3()).toArray() as [number, number, number], world(...room!.info.eyes[n].look), room!.info.eyes[n].fov);
+  const bench = () => (innerWidth < innerHeight * 0.8 ? view(world(0.36, 1.78, 2.35), world(0.33, 1.02, 4.95), 46) : eye("cam_bench"));
+
+  /** A piece takes off, goes round the edge of the case and slides in from the open side. */
+  const fit = async (id: Piece) => {
+    const r = room; if (!r || !live || placed.has(id)) return; const n = r.nodes[`part_${id}`]; if (!n) return;
+    if (ON_BOARD.has(id) && !placed.has("board")) { hop(id); await g.clock.wait(0.24); hop("board"); return; }
+    placed.add(id); flying++; g.sound.hit("throw", 0.5); r.wear(`part_${id}`, "air"); const to = n.userData.home as { p: Vector3; q: Quaternion }, p0 = n.position.clone(), q0 = n.quaternion.clone(), p1 = p0.clone().add(v.set(0, 0.34, -0.12)), p2 = to.p.clone().add(new Vector3(0, 0.03, -0.34));
+    await g.clock.tween(0.74, (k, t) => { const i = 1 - k; n.position.copy(p0).multiplyScalar(i * i * i).addScaledVector(p1, 3 * i * i * k).addScaledVector(p2, 3 * i * k * k).addScaledVector(to.p, k * k * k); n.quaternion.slerpQuaternions(q0, to.q, smooth(0.08, 0.72, t)); });
+    r.wear(`part_${id}`, "alone"); g.sound.part(id); g.rig.shake = 0.16; flying--; if (placed.size === ORDER.length && !flying) { for (const p of r.pieces) r.wear(p, "all"); done?.(); }
   };
-  const next = () => { const p = parts.find((q) => !q.in); if (p) void place1(p); };
-  const off = [g.input.on("tap", () => { if (!live) return; const o = under(g, nodes); if (o) void place1(parts.find((q) => q.id === o.userData.pick)!); else if (g.input.touch) next(); }), g.input.on("act", () => live && next())];
-  const glow = new PointLight(0x7db4ff, 0, 3, 2); glow.position.set(-0.3, top + 0.35, 3.75); room.add(glow); lamps(g, [glow, room.getObjectByName("bulb") as PointLight], room);
-  const world = (x: number, y: number, z: number): [number, number, number] => room.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number];
+  const hop = (id: string) => { lifted[id] = 1.9; g.sound.hit("thud", 0.12); };
+  const next = () => { const id = ORDER.find((p) => !placed.has(p)); if (id) void fit(id); };
+  const off = [g.input.on("tap", () => { if (!live) return; const o = pointed(g.input.touch ? 0.1 : 0.05); if (o) void fit(o as Piece); else if (g.input.touch) next(); }), g.input.on("act", () => { if (live) next(); })];
+  /** The piece under the finger, or the closest one: small things are hard to touch. */
+  const pointed = (reach: number) => {
+    const r = room!, free = ORDER.filter((p) => !placed.has(p) && r.nodes[`part_${p}`]), hit = under(g, free.map((p) => r.nodes[`part_${p}`])); if (hit) return hit.userData.pick as string;
+    let best: string | null = null, bd = reach; for (const p of free) { r.nodes[`part_${p}`].getWorldPosition(v).project(g.rig.camera); const d = Math.hypot((v.x - g.input.pointer.nx) * g.rig.camera.aspect, v.y - g.input.pointer.ny); if (d < bd) { bd = d; best = p; } } return best;
+  };
+
   const act = async () => {
-    g.rider.dismount(g.journey.world); g.rig.play(view(world(0.05, 1.62, 2.55), world(0, 0.93, 3.9), 40), 2.2); g.hud.say("At 12 I built a gaming PC. On my own."); await g.clock.wait(1.8); live = true; g.hud.hint(g.input.touch ? "" : "E", g.input.touch ? "Tap the parts" : "Put it together");
-    await new Promise<void>((r) => { done = r; const stop = g.input.on("back", () => { stop(); r(); }); }); live = false; g.hud.hint(null);
-    if (parts.every((p) => p.in)) { await g.clock.wait(0.35); g.sound.hit("switch"); await g.clock.wait(0.4); await g.clock.tween(0.9, (k) => { glow.intensity = 2.2 * k; (screen.material as any).color.setScalar(0.4 + k * 2); }); const s2 = words([{ text: "luca@garage", size: 0.03, weight: 500, font: "Menlo, monospace", gap: 0.02 }, { text: "It works.", size: 0.055, weight: 600, font: "Menlo, monospace" }], { w: 0.5, h: 0.3, paper: "#071019", ink: "#bfe3ff", glow: 2.4, px: 900 }); s2.position.copy(screen.position); s2.position.z -= 0.004; s2.rotation.copy(screen.rotation); room.add(s2); await g.clock.wait(2.6); }
-    g.rider.mount(); g.rig.snap(g.rider.subject());
+    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu); wide = been = true;
+    r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); g.hud.say("At 12 I built a gaming PC. On my own."); await c.wait(1.3);
+    // she knows the way, and takes the best seat
+    const s = R.nodes.sit_lulu.position; let lit = false; const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: world(s.x, s.y, s.z), yaw: facing + 0.35, each: (x, _, z) => { if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
+    await c.wait(1.35); g.rig.play(bench(), 2.1); await in_; await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together");
+    let stop = () => {}; await new Promise<void>((d) => { done = d; stop = g.input.on("back", d); }); stop(); done = null; live = false; over = null; g.stage.canvas.style.cursor = ""; g.hud.hint(null);
+    if (placed.size === ORDER.length) {
+      await c.wait(0.3); if (R.nodes.cables) R.nodes.cables.visible = true; g.sound.hit("click", 0.5); await c.wait(0.55); g.sound.hit("switch"); booted = 0;
+      await c.tween(1.5, (k, t) => { R.moment("during", "end", k); glow(R, k); spin = 26 * t * t; screen.light = 2.1 * smooth(0.35, 0.6, t); dip = 1 - 0.75 * smooth(0.02, 0.06, t) + 0.55 * smooth(0.1, 0.3, t); }); await c.wait(1.9); g.hud.say("Ten years later, same habit."); await c.wait(2.7);
+    }
+    g.rig.play(eye("cam_door"), 1.5); await c.wait(1.25); bathe(lulu, null); inside = 0; g.air.mood = null; g.rider.mount(); g.rig.snap(g.rider.subject());
   };
-  void plain; void ease;
-  return { spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "Go in", act }], update() { if (!live) return; const o = g.input.touch ? null : under(g, nodes); if (o !== over) { for (const n of nodes) ((n as Mesh).material as any).emissive?.setScalar(n === o ? 0.12 : 0); over = o; g.stage.canvas.style.cursor = o ? "pointer" : ""; } }, dispose() { off.forEach((f) => f()); g.stage.canvas.style.cursor = ""; } };
+  return {
+    spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "Go in", act }],
+    /** Lulù follows whatever moves on the bench. */
+    compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
+    update(dt) {
+      const r = room; if (!r) return; const s = g.rider.subject(), d = Math.hypot(s.x - ax, s.z - az); if (d < CLOSE) wide = true; r.root.visible = !phone || d < 26 || inside > 0;
+      pool.material.userData.look.shine = room ? 0.42 * smooth(0, 1, open) : 0;
+      // it is on the left, a little behind the hedge: the eye goes and finds it
+      const call = g.rider.mode === "ride" && !g.scene && !been ? smooth(26, 7, d) * (s.speed < 3 ? 0.95 : 0.4) : 0; if (call > 0 || turned) { g.rig.bias.yaw = call * -Math.sign(sun * Math.cos(s.yaw) - side * Math.sin(s.yaw)); turned = call > 0; }
+      const to = wide ? 1 : AJAR, was = open; open = open < AJAR ? approach(open, AJAR, dt * 0.5) : damp(open, to, 1.7, dt); if (Math.abs(open - was) > 1e-5) r.door(open); if (spin > 0) r.spin(spin * dt);
+      if (booted >= 0) { booted += dt; screen.draw(booted < 0.8 ? 0 : Math.min(5, (booted - 0.8) / 0.24), booted % 1 < 0.55); }
+      if (live && !g.input.touch) { const o = pointed(0.05); if (o !== over) { over = o; g.stage.canvas.style.cursor = o ? "pointer" : ""; if (o) lifted[o] = Math.max(lifted[o] ?? 0, 0.4); } }
+      // what the pointer is on leaves the bench by a finger, and what cannot go in yet jumps
+      if (inside) for (const p of ORDER) { const n = r.nodes[`part_${p}`], b = r.nodes[`rest_${p}`]; if (!n || !b || placed.has(p)) continue; const k = (lifted[p] = damp(lifted[p] ?? 0, live && over === p ? 1 : 0, 9, dt)); n.position.copy(b.position); n.position.y += k * 0.022; n.quaternion.copy(b.quaternion).multiply(q.setFromAxisAngle(v.set(1, 0, 0), -k * 0.07)); }
+    },
+    dispose() { gone = true; g.air.mood = null; g.rig.bias.yaw = 0; off.forEach((f) => f()); done?.(); g.stage.canvas.style.cursor = ""; bathe(g.rider.cast.lulu, null); room?.dispose(); screen.dispose(); },
+  };
 };
