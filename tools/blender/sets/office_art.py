@@ -23,15 +23,20 @@ def thoughts(name, w, h, seed, ink=((26, 30, 52), (150, 30, 34), (24, 74, 140), 
         while t < x + L: l = R.uniform(1.2, 4.2) * s; word(t, y + R.uniform(-2, 2), min(l, x + L - t), s, c); t += l + s * .9
     def box(x, y, a, b, c): stroke([(x, y), (x + a, y + 2), (x + a - 3, y + b), (x + 1, y + b - 2), (x - 2, y - 3)], c); line(x + 12, y + b * .62, a - 26, b * .30, c)
     def arrow(p, q, c): a = math.atan2(q[1] - p[1], q[0] - p[0]); m = ((p[0] + q[0]) / 2 + R.uniform(-9, 9), (p[1] + q[1]) / 2 + R.uniform(-9, 9)); stroke([p, m, q], c); [stroke([q, (q[0] - 15 * math.cos(a + e), q[1] - 15 * math.sin(a + e))], c) for e in (-.5, .5)]
-    for lo, hi in ((.05, .12), (.50, .58)):
-        x = 50
-        while x < w - 260:
-            k = R.choice((0, 0, 1, 2, 3, 0)); y = R.uniform(lo, hi) * h; c = ink[R.choice((0, 0, 0, 1, 2, 3))]
-            if k == 0: line(x, y, 170, 24, c); [line(x + 8 + R.uniform(0, 14), y + 44 + i * 36, R.uniform(110, 230), 16, ink[0]) for i in range(R.randint(4, 8))]
-            elif k == 1: box(x, y, 130, 58, c); box(x + 60, y + 130, 150, 60, ink[0]); box(x - 10, y + 260, 120, 54, c); arrow((x + 70, y + 62), (x + 120, y + 126), ink[0]); arrow((x + 110, y + 194), (x + 60, y + 256), ink[0])
-            elif k == 2: stroke([(x, y), (x, y + 200), (x + 230, y + 202)], ink[0]); stroke([(x + 6 + t * 210, y + 185 - 165 * t ** 2.4 + 9 * math.sin(t * 19)) for t in np.linspace(0, 1, 26)], ink[1], 6); line(x + 20, y + 240, 160, 16, ink[0])
-            else: [(stroke([(x, y + i * 46), (x + 20, y + i * 46), (x + 20, y + 20 + i * 46), (x, y + 20 + i * 46), (x, y + i * 46)], ink[0], 4), line(x + 36, y + 17 + i * 46, R.uniform(90, 190), 18, ink[0]), R.random() < .5 and stroke([(x + 2, y + 8 + i * 46), (x + 9, y + 17 + i * 46), (x + 30, y - 8 + i * 46)], ink[3], 5)) for i in range(R.randint(4, 6))]
-            x += R.uniform(230, 420)
+    # one drawing, as big as whoever made it could reach, so that it reads from the other side of the glass: who asks, what thinks, what it can use, and somebody who checks
+    from PIL import ImageFont
+    pen = lambda px: ImageFont.truetype("/System/Library/Fonts/MarkerFelt.ttc", int(px * S)); k = min(w / 1700, h / 1100); X = lambda x: x * k; T = 11 * k
+    def say(x, y, t, px, c): d.text((X(x) * S, X(y) * S), t, fill=c, font=pen(px * k), anchor="mm")
+    def frame(x, y, a, b, t, c, px=70): x0, y0, x1, y1 = X(x - a / 2), X(y - b / 2), X(x + a / 2), X(y + b / 2); stroke([(x0, y0 + 3), (x1 + 4, y0 - 3), (x1, y1 + 3), (x0 - 3, y1 - 2), (x0 + 2, y0 - 8)], c, T); say(x, y, t, px, c)
+    def go(p, q, c, bend=0): p, q = np.array(p) * k, np.array(q) * k; n = np.array([p[1] - q[1], q[0] - p[0]]); n = n / np.linalg.norm(n) * bend * k; g = [tuple((1 - t) ** 2 * p + 2 * t * (1 - t) * ((p + q) / 2 + n) + t * t * q) for t in np.linspace(0, 1, 9)]; a_ = math.atan2(g[-1][1] - g[-2][1], g[-1][0] - g[-2][0]); stroke(g, c, T); [stroke([g[-1], (g[-1][0] - 36 * k * math.cos(a_ + e), g[-1][1] - 36 * k * math.sin(a_ + e))], c, T) for e in (-.5, .5)]
+    def store(x, y, a, b, t, c): e = [(X(x + a / 2 * math.cos(u)), X(y - b / 2 + 26 * math.sin(u))) for u in np.linspace(0, 2 * math.pi, 22)]; stroke(e, c, T); stroke([(X(x - a / 2), X(y - b / 2)), (X(x - a / 2), X(y + b / 2))] + [(X(x + a / 2 * math.cos(u)), X(y + b / 2 + 26 * math.sin(u))) for u in np.linspace(math.pi, 0, 12)] + [(X(x + a / 2), X(y - b / 2))], c, T); say(x, y + 12, t, 62, c)
+    black, red, blue, green = ink
+    if seed == 4:
+        stroke([(X(190 + 46 * math.cos(u)), X(330 + 46 * math.sin(u))) for u in np.linspace(0, 6.5, 20)], black, T); stroke([(X(190), X(378)), (X(190), X(500)), (X(140), X(590))], black, T); stroke([(X(190), X(500)), (X(240), X(590))], black, T); stroke([(X(120), X(440)), (X(260), X(425))], black, T)
+        go((300, 440), (540, 440), black); frame(760, 440, 400, 210, "agent", black, 104); go((770, 325), (650, 200), blue, 40); go((790, 200), (840, 322), blue, 40); frame(720, 130, 260, 120, "plan", blue); go((965, 440), (1230, 440), black); frame(1420, 440, 350, 180, "tools", black, 92); go((760, 550), (760, 740), black); store(760, 860, 300, 190, "memory", black)
+        go((1420, 540), (1420, 760), red); frame(1420, 850, 330, 160, "check", red, 92); go((1250, 860), (900, 560), red, -70); say(1150, 640, "again", 58, red); stroke([(X(1610), X(830)), (X(1636), X(864)), (X(1690), X(770))], green, T * 1.3)
+    else:
+        stroke([(X(140), X(120)), (X(140), X(800)), (X(1000), X(806))], black, T); stroke([(X(160 + 780 * t), X(770 - 560 * t ** 2.2 + 26 * math.sin(t * 16) * (1 - t))) for t in np.linspace(0, 1, 34)], red, T * 1.3); stroke([(X(160), X(330)), (X(960), X(322))], blue, T * .8); say(560, 270, "good enough", 66, blue); [stroke([(X(1130), X(y)), (X(1190), X(y)), (X(1190), X(y + 60)), (X(1130), X(y + 60)), (X(1130), X(y - 4))], black, T) for y in (220, 380, 540, 700)]; [line(X(1240), X(y + 48), X(300), 52 * k, black) for y in (220, 380, 540, 700)]; [stroke([(X(1136), X(y + 26)), (X(1158), X(y + 52)), (X(1214), X(y - 14))], green, T * 1.2) for y in (220, 380)]
     im = im.resize((w, h), Image.LANCZOS); a = np.asarray(im).astype("f4"); smear = gaussian_filter(np.random.default_rng(seed).normal(size=(h, w)), (10, 34)); a -= np.clip(smear / smear.std(), 0, 2)[..., None] * 2.2; Image.fromarray(a.clip(0, 255).astype("u1")).save(OUT / name)
 def label(name, w, h, a, b):
     im = Image.new("RGB", (w, h), a); d = ImageDraw.Draw(im); [d.arc((x - 60, h * .3, x + 60, h * .9), 180, 360, fill=b, width=9) for x in range(0, w + 60, 90)]; d.rectangle((0, 0, w, h * .10), fill=b); d.rectangle((0, h * .9, w, h), fill=b); d.rectangle((w * .62, h * .2, w * .9, h * .8), fill=(214, 214, 210)); [d.rectangle((w * .64 + i * 7, h * .25, w * .64 + i * 7 + 2 + i % 3, h * .75), fill=(20, 20, 24)) for i in range(int(w * .24 / 7))]; im.save(OUT / name)

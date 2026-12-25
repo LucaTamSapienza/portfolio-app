@@ -20,16 +20,21 @@ const SUNSET = 8.5;
 /** Seconds of the throw: hands at their lowest, and hands empty. */
 const WIND = 0.3, RELEASE = 0.57;
 
+/** For what moves point by point: where each one was a frame ago is in `was`. Without it the picture is mixed with the one before in the wrong place, and a cord
+ *  or a dot of chalk leaves crumbs behind. One graph for both, so it is one shader. */
+const trailed = (m: Mesh["material"]) => { (m as any).positionNode = Fn((_: any, b: any) => { if (b.needsPreviousData()) positionPrevious.assign(attribute("was", "vec3")); return positionLocal; })(); };
+
 /** The net: it swells while the ball goes through, then swings and settles. */
 class Net {
-  private still: Float32Array; private at: BufferAttribute; private v: Float32Array; private kick = 0; private t = 9;
+  private still: Float32Array; private at: BufferAttribute; private was: BufferAttribute; private v: Float32Array; private kick = 0; private t = 9; private quiet = true;
   constructor(mesh: Mesh) {
     const g = mesh.geometry as BufferGeometry, p = g.getAttribute("position"), u = g.getAttribute("uv"), n = p.count; this.still = new Float32Array(n * 3); this.v = new Float32Array(n);
-    for (let i = 0; i < n; i++) { this.still.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); this.v[i] = u.getY(i); } this.at = new BufferAttribute(this.still.slice(), 3); g.setAttribute("position", this.at); mesh.frustumCulled = false;
+    for (let i = 0; i < n; i++) { this.still.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); this.v[i] = u.getY(i); } this.at = new BufferAttribute(this.still.slice(), 3); g.setAttribute("position", this.at); mesh.frustumCulled = false; this.was = new BufferAttribute(this.still.slice(), 3); g.setAttribute("was", this.was);
+    const old = mesh.material as any, own = solid({ ...old.userData.look }, "net"); own.color.copy(old.color); own.vertexColors = old.vertexColors; own.side = old.side; trailed(own); mesh.material = own;
   }
-  hit(k: number) { this.kick = k; this.t = 0; }
+  hit(k: number) { this.kick = k; this.t = 0; this.quiet = false; }
   update(dt: number) {
-    if (this.t > 2.2) return; this.t += dt; const t = this.t, a = this.at.array as Float32Array, s = this.still, swell = this.kick * Math.exp(-t * 9) * smooth(0, 0.05, t), flip = this.kick * Math.exp(-t * 3.4) * Math.sin(t * 17) * smooth(0, 0.08, t);
+    if (this.quiet) return; (this.was.array as Float32Array).set(this.at.array as Float32Array); this.was.needsUpdate = true; if (this.t > 2.2) { this.quiet = true; return; } this.t += dt; const t = this.t, a = this.at.array as Float32Array, s = this.still, swell = this.kick * Math.exp(-t * 9) * smooth(0, 0.05, t), flip = this.kick * Math.exp(-t * 3.4) * Math.sin(t * 17) * smooth(0, 0.08, t);
     for (let i = 0; i < this.v.length; i++) { const v = this.v[i], b = v * v, r = 1 + swell * 0.5 * Math.sin(v * Math.PI) - flip * 0.24 * b; a[i * 3] = s[i * 3] * r + flip * 0.1 * b; a[i * 3 + 1] = s[i * 3 + 1] + (flip * 0.42 - swell * 0.5) * b; a[i * 3 + 2] = s[i * 3 + 2] * r + flip * 0.06 * b; } this.at.needsUpdate = true;
   }
 }
@@ -43,8 +48,7 @@ class Arc {
     const { DOTS, SIDES } = Arc, each = 1 + SIDES * 3, c = new Float32Array(DOTS * each * 3), ix: number[] = [];
     for (let i = 0; i < DOTS; i++) { const o = i * each; for (let k = 0; k < each; k++) c.fill(k <= SIDES ? 1 : 0.03, (o + k) * 3, (o + k) * 3 + 3); for (let k = 0; k < SIDES; k++) { const n = (k + 1) % SIDES, a = o + 1 + SIDES + k, b = o + 1 + SIDES + n; ix.push(o, o + 1 + k, o + 1 + n, a, a + SIDES, b + SIDES, a, b + SIDES, b); } }
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(DOTS * each * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(DOTS * each * 3).fill(1), 3)); /* without a normal the chalk is black */ g.setAttribute("color", new BufferAttribute(c, 3)); g.setIndex(ix); arrange(g); this.at = g.getAttribute("position") as BufferAttribute; this.was = new BufferAttribute(new Float32Array(this.at.array.length), 3); g.setAttribute("was", this.was); this.mesh = new Mesh(g, material);
-    // where every dot was a frame ago, or they drag a tail of crumbs behind them
-    (material as any).positionNode = Fn((_: any, b: any) => { if (b.needsPreviousData()) positionPrevious.assign(attribute("was", "vec3")); return positionLocal; })(); this.mesh.name = "arc"; this.mesh.frustumCulled = this.mesh.castShadow = this.mesh.visible = false; this.mesh.receiveShadow = true;
+    trailed(material); this.mesh.name = "arc"; this.mesh.frustumCulled = this.mesh.castShadow = this.mesh.visible = false; this.mesh.receiveShadow = true;
   }
   /** `show`: how big they are, 0 to 1. `eye`: where they are looked at from, in the room. */
   draw(from: Vector3, v: Vector3, eye: Vector3, show: number) {

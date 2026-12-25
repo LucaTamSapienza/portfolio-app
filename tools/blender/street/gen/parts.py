@@ -171,7 +171,7 @@ def cellar(p):
 def modillion(p): p.box((0, -.05, .22), (.17, .16, .42), rough=.85, grime=.6, faces="lrfd", mat="stone"); p.box((0, .05, .27), (.22, .05, .5), rough=.85, grime=.6, faces="lrfd", mat="stone")
 def bracket(p): p.box((0, -.07, .30), (.15, .14, .6), rough=.85, grime=.7, faces="lrfd", mat="stone"); p.box((0, -.21, .17), (.13, .16, .34), rough=.85, grime=.7, faces="lrfd", mat="stone"); p.box((0, -.34, .08), (.11, .12, .16), rough=.85, grime=.7, faces="lrfd", mat="stone")
 def awning(p):
-    w, d, dr = 3.1, 1.75, .95; n = 9; P, N, F, uv = [], [], [], []
+    w, d, dr = 3.1, 1.75, .95; n = 7; P, N, F, uv = [], [], [], []
     for i in range(n):
         x = -w / 2 + w * i / (n - 1)
         for y, z in ((0, .05), (-dr * .55 - .025 * np.sin(i * 1.7), d * .55), (-dr, d), (-dr - .2 - .02 * (i % 2), d + .01)): P.append(v3(x, y, z)); N.append(unit(v3(0, d, dr)) if z < d else Z); uv.append((x, z))
@@ -300,10 +300,11 @@ def aircon(p):
     p.box((0, .3, .2), (.82, .56, .28), tint=col("#dcd8cd"), rough=.45, own=0, bevel=.02, faces="udlrf", grime=.6)
     p.lathe([(.0, .0), (.23, .0), (.235, .012), (.24, 0)], 18, tint=col("#4a4a47"), own=0) if False else None
     c = v3(-.12, .3, .345)
-    for r in (.07, .14, .21): a = np.linspace(0, 2 * np.pi, 13); p.tube(c + np.stack([np.cos(a) * r, np.sin(a) * r, 0 * a], 1), .005, 3, tint=col("#8d8b84"), own=0)
+    for r in (.10, .19):      # wire seen from the street: flat, for a third of the triangles of a round one
+        a = np.linspace(0, 2 * np.pi, 11)[:-1]; d = np.stack([np.cos(a), np.sin(a), 0 * a], 1); p.b.add(p.n, "prop", np.vstack([c + d * (r - .006), c + d * (r + .006)]) + Z * .006, Z, [q for i in range(10) for q in ((i, 10 + i, 10 + (i + 1) % 10), (i, 10 + (i + 1) % 10, (i + 1) % 10))], (0, 0), col("#8d8b84"), (.8, 0, 0, .3))
     a = np.linspace(0, 2 * np.pi, 19)[:-1]; p.b.add(p.n, "prop", np.vstack([c - Z * .003, c - Z * .003 + np.stack([np.cos(a) * .225, np.sin(a) * .225, 0 * a], 1)]), Z, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], (0, 0), col("#2b2b2a"), (.8, 0, 0, .3))
     for x in (-.3, .3): p.box((x, 0, .17), (.035, .04, .34), tint=col("#c9c5bb"), own=0, faces="udlrf")
-    p.tube([(.41, .2, .15), (.5, .1, .06), (.52, -.4, .02), (.52, -1.1, .02)], .016, 5, tint=col("#e4e0d5"), own=0)
+    p.tube([(.41, .2, .15), (.5, .1, .06), (.52, -.4, .02), (.52, -1.1, .02)], .016, 4, tint=col("#e4e0d5"), own=0)
 def hook(p):
     """An iron arm in the wall and two porcelain bells: what holds a wire."""
     T = dict(tint=col("#3a3532"), own=0, rough=.7, grime=.6); p.box((0, 0, .012), (.07, .20, .024), faces="lrfud", **T); p.tube([(0, 0, 0), (0, 0, .24), (0, .06, .24)], .011, 5, **T); p.tube([(0, -.07, .01), (0, 0, .19)], .007, 4, **T)
@@ -314,18 +315,18 @@ def aerial(p):
     for a, b, w in (((0, 0, 0), (0, 2.6, 0), .035), ((0, 2.42, -.5), (0, 2.45, .7), .028), ((-.3, 1.9, 0), (.45, 1.9, 0), .028), *(((-l, 2.43, z), (l, 2.43, z), .022) for z, l in ((-.42, .34), (-.1, .28), (.25, .22), (.6, .16))), ((-.2, 1.62, 0), (-.2, 2.2, 0), .022), ((.35, 1.62, 0), (.35, 2.2, 0), .022)):
         a, b = v3(*a), v3(*b); d = b - a; n = v3(1, 0, 0) if abs(d[0]) < .01 and abs(d[2]) > .01 else v3(0, 0, 1); s = unit(np.cross(n, d)) * w; p.quad(a - s / 2, d, s, np.linalg.norm(d), w, **T)
 def antenna(p):
-    p.tube([(0, 0, 0), (0, 2.6, 0)], .018, 5, tint=col("#8f908d"), rough=.4, metal=.7, own=0); p.tube([(0, 2.4, -.5), (0, 2.45, .7)], .009, 4, tint=col("#a5a6a3"), metal=.7, own=0)
-    for k in range(9): z = -.45 + k * .13; l = .34 - k * .022; p.tube([(-l, 2.41 + z * .04, z), (l, 2.41 + z * .04, z)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
-    p.tube([(-.2, 1.9, 0), (.5, 1.9, 0)], .009, 4, tint=col("#a5a6a3"), metal=.7, own=0)
-    for k in range(5): x = -.15 + k * .15; p.tube([(x, 1.5 + k * .03, 0), (x, 2.3 - k * .03, 0)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
+    p.tube([(0, 0, 0), (0, 2.6, 0)], .018, 3, tint=col("#8f908d"), rough=.4, metal=.7, own=0); p.tube([(0, 2.4, -.5), (0, 2.45, .7)], .009, 3, tint=col("#a5a6a3"), metal=.7, own=0)
+    for k in range(7): z = -.45 + k * .17; l = .34 - k * .028; p.tube([(-l, 2.41 + z * .04, z), (l, 2.41 + z * .04, z)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
+    p.tube([(-.2, 1.9, 0), (.5, 1.9, 0)], .009, 3, tint=col("#a5a6a3"), metal=.7, own=0)
+    for k in range(4): x = -.15 + k * .2; p.tube([(x, 1.5 + k * .04, 0), (x, 2.3 - k * .04, 0)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)
 def dish(p):
-    c = v3(0, .55, .32); ax = unit(v3(.25, .5, 1)); u = unit(np.cross(Y, ax)); v = np.cross(ax, u); n = 16; Pp, Nn, F = [], [], []
-    for j in range(4):
-        r = .4 * j / 3
-        for i in range(n): a = 2 * np.pi * i / n; Pp.append(c + (u * np.cos(a) + v * np.sin(a) * 1.08) * r + ax * (r * r * .5)); Nn.append(unit(ax - (u * np.cos(a) + v * np.sin(a)) * r))
+    c = v3(0, .55, .32); ax = unit(v3(.25, .5, 1)); u = unit(np.cross(Y, ax)); v = np.cross(ax, u); n = 12; Pp, Nn, F = [], [], []
     for j in range(3):
+        r = .4 * j / 2
+        for i in range(n): a = 2 * np.pi * i / n; Pp.append(c + (u * np.cos(a) + v * np.sin(a) * 1.08) * r + ax * (r * r * .5)); Nn.append(unit(ax - (u * np.cos(a) + v * np.sin(a)) * r))
+    for j in range(2):
         for i in range(n): a, b2 = j * n + i, j * n + (i + 1) % n; F += [(a, a + n, b2 + n), (a, b2 + n, b2), (a, b2 + n, a + n), (a, b2, b2 + n)]
-    p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), col("#cfccc4"), (.5, 0, 0, .7)); p.tube([(0, .1, 0), (0, .4, .1), c - ax * .02], .02, 5, tint=col("#777672"), own=0); p.tube([c - v * .36 + ax * .05, c + ax * .42], .009, 4, tint=col("#777672"), own=0); p.box(c + ax * .44, (.05, .05, .1), tint=col("#b9b6ac"), own=0, faces="udlrfb")
+    p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), col("#cfccc4"), (.5, 0, 0, .7)); p.tube([(0, .1, 0), (0, .4, .1), c - ax * .02], .02, 4, tint=col("#777672"), own=0); p.tube([c - v * .36 + ax * .05, c + ax * .42], .009, 3, tint=col("#777672"), own=0); p.box(c + ax * .44, (.05, .05, .1), tint=col("#b9b6ac"), own=0, faces="udlrfb")
 def chimney(p):
     p.box((0, .55, 0), (.45, 1.1, .45), rough=.9, faces="lrfb", bevel=.015, mat="stone"); p.box((0, 1.13, 0), (.56, .06, .56), tint=col("#a49c8c"), rough=.9, own=0, faces="udlrfb", bevel=.01, mat="stone")
     for x in (-.17, .17):
@@ -345,13 +346,35 @@ def lamp(p):
 def tank(p):
     p.lathe([(0, 0), (.45, 0), (.46, .05), (.46, .95), (.42, 1.0), (0, 1.06)], 18, tint=col("#9fa09a"), rough=.4, metal=.6, own=0)
     for y in (.3, .6): p.lathe([(.462, y - .015), (.475, y), (.462, y + .015)], 18, tint=col("#9fa09a"), rough=.4, metal=.6, own=0)
+def hung(p, shape, x, y, z, tint, seed, pegs=2, dip=.022, stripe=None):
+    """A thing on a line. `shape`: rows of (depth, left, right). The hem sags between one peg and the next, every fold starts from a peg and opens going
+    down, and what is wet and heavy pulls the middle lower than the corners."""
+    rng = np.random.default_rng(seed); w = shape[0][2] - shape[0][1]; n = max(5, int(round(w / .09)) + 1); t = np.linspace(0, 1, n); f, g = rng.uniform(15, 23), rng.uniform(0, 6); deep = shape[-1][0]; P, T = [], []
+    away = np.abs(((t * (pegs - 1)) % 1) - .5) * 2      # 1 at a peg, 0 half way between two
+    for d, a, b in shape:
+        u = a + (b - a) * t; k = d / deep; fold = .62 * np.sin(u * f + g + 1.1 * k) + .38 * np.sin(u * f * 1.9 + g * 2 + .5 * k); wide = .004 + .034 * k ** .7 * (1 - .35 * away * (1 - k))
+        low = dip * (1 - away) * (1 - .55 * k) + .018 * k * np.sin(t * 5 + g); c = np.array(tint) * (1 + .20 * fold[:, None] * (.35 + .65 * k)) * (.93 + .07 * k); c = c if stripe is None or not stripe[0] < d < stripe[1] else c * np.array(stripe[2])
+        P += [v3(x + q, y - d - l, z + o + .03 * k * k) for q, l, o in zip(u, low, wide * fold)]; T += [(*np.clip(e, .03, .84), .5) for e in c]
+    F = [q for r in range(len(shape) - 1) for i in range(n - 1) for m in [r * n + i] for q in ((m, m + n, m + n + 1), (m, m + n + 1, m + 1))]; P = np.array(P); N = np.zeros_like(P)
+    for q in F:
+        m = np.cross(P[q[1]] - P[q[0]], P[q[2]] - P[q[0]])
+        for i in q: N[i] += m
+    N = np.array([unit(q) for q in N])
+    for sg in (1, -1): p.b.add(p.n, "prop", P, N * sg, F if sg > 0 else [q[::-1] for q in F], (0, 0), T, (.95, 0, 0, .1))
+    for q in np.linspace(shape[0][1] + .02, shape[0][2] - .02, pegs): p.box((x + q, y + .006, z), (.011, .048, .015), tint=((.55, .42, .28), (.30, .45, .60), (.75, .35, .30))[int(rng.integers(3))], own=0, rough=.8, faces="lrf")
+def shirt(k): return [(0, -.20 * k, .20 * k), (.05, -.30 * k, .30 * k), (.16, -.30 * k, .30 * k), (.165, -.19 * k, .19 * k), (.40 * k, -.19 * k, .19 * k), (.58 * k, -.20 * k, .20 * k)]
+def leg(a, b): return [(0, a, b), (.25, a, b - .01), (.5, a + .01, b - .02), (.78, a + .015, b - .03)]
+def flat(w, h): return [(0, -w / 2, w / 2), (h * .2, -w / 2, w / 2), (h * .65, -w / 2 + .008, w / 2 - .006), (h, -w / 2 + .006, w / 2 - .012)]
+LINEN, CREAM, SKY, NAVY, BRICK, SAND, SAGE = (.80, .785, .74), (.76, .71, .61), (.50, .60, .70), (.20, .24, .32), (.58, .28, .23), (.70, .58, .40), (.52, .60, .53)
 def washing(seed):
+    """Four days of the week on two lines: sheets, the shirts of who works, the small things on the line nearer to the wall."""
     def b(p):
-        rng = np.random.default_rng(seed); L = 2.6
-        for z in (0, .22): p.tube([(-L / 2, .0, .12 + z), (0, -.03, .12 + z), (L / 2, 0, .12 + z)], .003, 3, tint=col("#e5e2d8"), own=0)
-        x = -L / 2 + .1
-        while x < L / 2 - .25:
-            w, h = rng.choice([.3, .5, .75, .42]), rng.uniform(.35, .85); c = rng.choice(["#e8e4da", "#d9d6cf", "#8fa3b8", "#a34b42", "#c9b483", "#5f6b73", "#e2d3c6", "#3d4756"]); z = .12 + .22 * rng.integers(0, 2); n = 7; us = np.linspace(0, min(w, L / 2 - x), n); Pp = [v3(x + u, -.02 - t * h, z + (.02 + .035 * t) * np.sin(u * 19 + seed + t * 1.5)) for t in (0, .5, 1) for u in us]; F = [q for j in range(2) for i in range(n - 1) for q in ((j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1), (j * n + i, (j + 1) * n + i + 1, j * n + i + 1))]
-            for sg in (1, -1): p.b.add(p.n, "prop", Pp, [unit(v3(-np.cos(q[0] * 19 + seed) * .5, 0, 1)) * sg for q in Pp], F if sg > 0 else [f[::-1] for f in F], (0, 0), col(c), (.95, 0, 0, .1))
-            x += w + rng.uniform(.03, .12)
+        L = 2.6; far, near = .34, .12
+        for z in (near, far): p.tube([(q, .12 - .022 * (1 - (q / (L / 2)) ** 2) - .12, z) for q in np.linspace(-L / 2, L / 2, 5)], .003, 3, tint=col("#e5e2d8"), own=0)
+        for q in (-L / 2, L / 2): p.tube([(q, 0, near - .10), (q, 0, far + .03)], .008, 3, tint=(.36, .34, .31), own=0, rough=.6, metal=.4)
+        put = lambda shape, x, tint, z=far, pegs=2, **k: hung(p, shape, x, -.012, z, tint, seed * 31 + int(x * 100) + 200, pegs, **k)
+        if seed % 4 == 1: put(flat(1.15, .92), -.62, LINEN, pegs=4, stripe=(.60, .95, (.80, .88, 1.0))); put(shirt(.95), .34, SKY); put(shirt(.70), .92, BRICK); put(flat(.34, .5), -.95, CREAM, near); put(flat(.34, .5), .62, SAGE, near)
+        elif seed % 4 == 2: put(shirt(1), -.92, LINEN); put(leg(-.17, 0), -.30, NAVY); put(leg(-.005, .17), -.30, NAVY); put(flat(.62, .78), .30, CREAM, pegs=3); put(shirt(.9), .96, SAND); put(flat(.30, .42), .0, BRICK, near); put(flat(.30, .42), .36, LINEN, near)
+        elif seed % 4 == 3: put(flat(.74, .84), -.84, SAGE, pegs=3); put(shirt(.62), -.14, SAND); put(shirt(.62), .28, LINEN); put(flat(.86, .70), .82, LINEN, pegs=3, stripe=(.45, .72, (1.0, .82, .74))); put(flat(.36, .46), -.35, SKY, near)
+        else: put(leg(-.17, 0), -.98, (.30, .31, .30)); put(leg(-.005, .17), -.98, (.30, .31, .30)); put(shirt(1), -.44, SKY); put(flat(.40, .62), .06, LINEN); put(shirt(.95), .55, LINEN); put(flat(.36, .58), 1.03, BRICK); put(flat(.5, .5), -.70, CREAM, near); put(flat(.3, .4), .80, SAGE, near)
     return b

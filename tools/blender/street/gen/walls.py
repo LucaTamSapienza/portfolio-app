@@ -69,7 +69,7 @@ def garden(S, w, seed):
                 if green: clip.append(rng.uniform(.9, 1.6)); S.hedge(O - N * .5, U, l, top, clip[0], g, rng, on)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
             if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); u_, y_ = rng.uniform(w / 2, l - w / 2), rng.uniform(.75, 1.1); said.append(k); word = SAID[(len(said) - 1) % len(SAID)] if plan.name == "borgata" else None; k = k if k not in said[:-1] else 8 + (len(said) - 1) % 4; scrawl(S, "rich_" + ch, *word, O + U * u_ + UP * (g + y_) + N * (th / 2), U, N, w, np.random.default_rng(len(said))) if word else S.decal(k, O + U * u_ + UP * (g + y_) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
-            if long and kind in ('plaster', 'block') and l > 1.6: story(S, "rich_" + ch, O + N * th / 2, U, N, l, lambda u: ga + (gb - ga) * u / l, y0, top, front_, np.array(tint), 'cement' if kind == 'block' else 'plaster', uvo)
+            if (long or (plan.name == 'martes' and np.random.default_rng(int(abs(O[0] * 71 + O[2] * 37))).random() < .5)) and kind in ('plaster', 'block') and l > 1.6: story(S, "rich_" + ch, O + N * th / 2, U, N, l, lambda u: ga + (gb - ga) * u / l, y0, top, front_, np.array(tint), 'cement' if kind == 'block' else 'plaster', uvo)
         # a hedge ends where the mason built something for it to end against: a return as deep as the hedge and as high. Without it one looks into its dark side
         if kind in ('fence', 'net') and green:
             for e, sg in ((a, 1), (b, -1)):
@@ -97,7 +97,10 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo, only=None):
             V, F = earclip(p); a = V[F]; turn = ((a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 1, 1] - a[:, 0, 1]) * (a[:, 2, 0] - a[:, 0, 0]) < 0) ^ flip; F = np.where(turn[:, None], F[:, ::-1], F); bag.add(ch, mat_, [at(u, y, o) for u, y in V], N, F, V + uvo, (*np.clip(col, 0, 1), age), mask, V - [0, y0], chart + LENT)
     def crowd(u, n):
         S.desk = "rich_"
-        for _ in range(n): q = rng.uniform(.55, 1.45); x = float(np.clip(u + rng.normal(0, .45), q / 2 + .05, l - q / 2 - .05)); q < l - .15 and S.decal(int(rng.choice([8, 9, 10, 11, 8])), at(x, ground(x) + float(np.clip(rng.normal(1.05, .36), q * .4 + .05, 1.9)), (.022 if what < .42 else .007) + .001 * rng.random()), U if not flip else -U, UP, q, q * .8)
+        for _ in range(n):
+            q = min(rng.uniform(.55, 1.45), l - .2, (top - max(ground(0), ground(l)) - .12) / .8); x = float(np.clip(u + rng.normal(0, .45), q / 2 + .05, l - q / 2 - .05)); roof = top - ground(x) - q * .4 - .05      # nobody writes on the air above a wall
+            if q < .35: continue
+            S.decal(int(rng.choice([8, 9, 10, 11, 8])), at(x, ground(x) + float(np.clip(rng.normal(1.05, .36), q * .4 + .05, max(q * .4 + .05, min(1.9, roof)))), (.022 if what < .42 else .007) + .001 * rng.random()), U if not flip else -U, UP, q, q * .8)
         S.desk = ""
     u, what = rng.uniform(.8, l - .8), rng.random()
     if only: u, what = (only[0] + only[1]) / 2, 0      # between two windows there is room for posters and nothing else

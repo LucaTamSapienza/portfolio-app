@@ -344,6 +344,12 @@ def _paint_road(job):
     for _ in range(int(L / 9 * wear)): c, r = (U(0, L), U(-hw, hw)), U(.13, .42); t = np.arange(11) / 11 * 2 * np.pi; k = r * (1 + .28 * np.interp(np.arange(11), np.arange(0, 12, 2.2), rng.normal(size=6))); new.append(patch(np.stack([c[0] + np.cos(t) * k * 1.25, c[1] + np.sin(t) * k], 1), .5 + rng.choice([-.2, -.16, -.1])))
     for _ in range(int(L / 5)):        # oil
         cx, cy, q = U(0, L), rng.normal(0, .3) + rng.choice([-1, 1]) * hw * .48, U(.03, .16); i0, i1 = max(0, int((cx - .6) * px)), min(w, int((cx + .6) * px)); X = ((np.arange(i0, i1) + .5) / px)[None]; T[:, i0:i1] -= .13 * np.exp(-(((X - cx) ** 2 + (y - cy) ** 2) / q ** 2) ** 1.4)
+    late = np.random.default_rng(seed + 4040)
+    for _ in range(int(L / 26)):      # somebody braked: two bands a car apart, faint where they start and black where it stopped
+        s0, l, c, k = late.uniform(0, L), late.uniform(2.2, 8.5), late.choice([-1, 1]) * hw * late.uniform(.36, .6), late.normal(0, .02); i0, i1 = max(0, int(s0 * px)), min(w, int((s0 + l) * px))
+        if i1 - i0 < 8: continue
+        X = ((np.arange(i0, i1) + .5) / px - s0)[None]; t = X / l; t = t if c < 0 else 1 - t      # each lane brakes its own way
+        for e in (-.68, .68): (late.random() < .85) and np.subtract(T[:, i0:i1], late.uniform(.15, .25) * np.clip(t * 1.3, 0, 1) * np.clip((1 - t) * 9, 0, 1) * np.exp(-((y - c - e - k * X) / .075) ** 2), out=T[:, i0:i1], casting="unsafe")
     dust = np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10; T += dust; P += dust * .6      # along the edges
     T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .13; M = _marks(np.zeros_like(C), marks, px, hw, y)
     for q in new:      # who digs through a zebra does not paint it again
