@@ -72,7 +72,7 @@ def lived(S):
             if not on(p, .02): break
         if len(P) > 2: bag.tube(S.chunk([q]), "prop", P, rng.uniform(.004, .0075), 3, tint=(.13, .12, .115), mask=(.98, 0, 0, 0))
     def drift(v, a, y, t, floor, yaw, size, luck):
-        k = round((floor(a + t * size[0] / 2) - floor(a - t * size[0] / 2)) * 100); S.parts.place(f"needles{v}_{k + 50}", needles(v, k / 100), v3(a[0], y + .002, a[1]), yaw, size, "#ffffff", luck)
+        k = round((floor(a + t * size[0] / 2) - floor(a - t * size[0] / 2)) * 100); S.parts.place(f"drift{v}_{k + 50}", needles(v, k / 100), v3(a[0], y + .002, a[1]), yaw, size, "#ffffff", luck)
     for q in g.trees:      # a square of earth, four stones that the roots have pushed out of line
         r, s, o, t = frame(q); n = np.array([t[1], -t[0]]); ch = S.chunk([q]); sheet(q, t, 2 * PIT, 2 * PIT, "cement", (.235, .19, .15, .95), .022, (0, .9, 0, 0))
         for d, e in ((t, n), (-t, n), (n, t), (-n, t)):
