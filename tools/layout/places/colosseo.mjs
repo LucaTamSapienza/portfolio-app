@@ -1,5 +1,5 @@
 // Night. You come out on the terrace above, see it whole, then ride down and along the arches.
-import { Place } from "../lib.mjs";
+import { Place, along } from "../lib.mjs";
 const p = new Place("colosseo");
 p.sky({ hdri: "st_peters_square_night", sunToward: [0.4, 0.6], sunElevation: -20, time: "night" });
 const A = 94, B = 78;
@@ -18,7 +18,7 @@ const climb = (d, was) => { const k = Math.max(0, d - END), line = 0.084 * (k < 
 p.road("anello", { width: 9, surface: "sampietrini", walkL: 0, walkR: 0, pts: ring(168, 12, 15, 0) });
 p.road("salita_o", { profile: (s, y, L) => climb(L - s, y), width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[-44, 163, 8.2], [-72, 156, 7.6], [-101, 137, 5.6], [-119, 106, 3], [-120, 70, 0.9], [-113, 40, 0.1], [...E(162, 15), 0]] });
 p.road("salita_e", { profile: climb, width: 6.4, surface: "sampietrini", walkL: 1.6, pts: [[...E(18, 15), 0], [116, 42, 0.1], [124, 72, 0.9], [121, 108, 3], [103, 138, 5.6], [76, 156, 7.6], [46, 163, 8.2]] });
-p.road("terrazza", { width: 7.5, surface: "sampietrini", walkL: 0, walkR: 0, pts: [[46, 163, 8.2], [0, 166, 8.4], [-44, 163, 8.2]] });
+p.road("terrazza", { width: 7.5, surface: "sampietrini", walkL: 1.6, walkR: 0, pts: [[46, 163, 8.2], [0, 166, 8.4], [-44, 163, 8.2]] });
 p.road("arrivo", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[30, 240, 9], [30, 206, 9], [27, 186, 8.7], [18, 172, 8.45], [2, 166, 8.4]] });
 p.road("uscita", { width: 7, surface: "asphalt", walkL: 1.5, walkR: 1.5, pts: [[-2, 166, 8.4], [-20, 172, 8.45], [-29, 186, 8.7], [-32, 206, 9], [-32, 240, 9]] });
 // a floor of cobbles right up to the step of the monument, and three beds of grass in it: from the terrace they are what tells how far away the arches are
@@ -30,6 +30,28 @@ const RUIN = { x: 4, z: 142.5, inner: 10.5, outer: 15.5, from: 196, to: 344, flo
 // people have walked there before any gardener decided where: along the bench, down to the ruins and in circles inside them, across the corner. Trodden grass, not a road: [half a width, points]
 p.zone("ruin", RUIN); p.zone("trod", { lines: [[0.8, arc(48, 131, 41.4)], [0.75, [[4.4, 117], [3.6, 121], [4.6, 125], [4, 130], [3.4, 136]]], [2.4, round(6.2, 205, 335)], [0.55, [[-32.5, 114], [-28, 119], [-24, 124.5], [-20.5, 128], [-14, 128.5], [-6, 125], [3.8, 122.5]]], [0.6, [[56, 104], [50, 112], [41, 119], [30, 126], [24, 134]]]] });
 BEDS.forEach(([a, b], i) => p.square(`bed${i}`, "grass", band(a, b, LAWN[0], LAWN[1])));
+// past the barriers the paving goes on round the monument, out of sight. Stopped there it ended in two ruled lines in the middle of a field
+const ROUND = [-30, 211], RIM = 36.5;
+p.square("round_e", "sampietrini", band(ROUND[0], 8.1, 5.6, RIM)).square("round_w", "sampietrini", band(172.9, ROUND[1], 5.6, RIM));
+p.walk(band(ROUND[0], 30, RIM, RIM + 1.6)).walk(band(151, ROUND[1], RIM, RIM + 1.6));
+// where two edges meet a mason turns the kerb round a wheel three and a half metres wide, and the pavement goes round with it. Lines run with the pavement on their left
+const TURN = 3.5, KERBS = [], line = (id, off, a = 0, b = p.curves[id].length) => { const n = Math.ceil((b - a) / 0.5); return Array.from({ length: n + 1 }, (_, i) => { const q = along(p.curves[id], a + ((b - a) * i) / n, off); return [q.x, q.z]; }); };
+const cross = (A, B) => { for (let i = 1; i < A.length; i++) for (let j = 1; j < B.length; j++) { const [a, b, c, d] = [A[i - 1], A[i], B[j - 1], B[j]], ux = b[0] - a[0], uz = b[1] - a[1], vx = d[0] - c[0], vz = d[1] - c[1], k = ux * vz - uz * vx; if (Math.abs(k) < 1e-9) continue; const s = ((c[0] - a[0]) * vz - (c[1] - a[1]) * vx) / k, t = ((c[0] - a[0]) * uz - (c[1] - a[1]) * ux) / k; if (s >= 0 && s <= 1 && t >= 0 && t <= 1) return { at: [a[0] + ux * s, a[1] + uz * s], i: i - 1 + s, j: j - 1 + t }; } throw new Error("two kerbs that never meet"); };
+/** `edge(off)` and `next(off)`: the two edges, moved `off` metres into the pavement. Returns the kerb, from the first to the second. */
+const corner = (id, edge, next) => {
+  const P = cross(edge(0), next(0)).at, M = cross(edge(TURN), next(TURN)).at, foot = (l) => l.reduce((a, q) => (Math.hypot(q[0] - M[0], q[1] - M[1]) < Math.hypot(a[0] - M[0], a[1] - M[1]) ? q : a)), [a0, a1] = [edge(0), next(0)].map((l) => { const f = foot(l); return Math.atan2(f[1] - M[1], f[0] - M[0]); }), turn = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), n = Math.max(6, Math.ceil(Math.abs(turn) * 9));
+  const arc_ = (r) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (turn * i) / n; return [M[0] + r * Math.cos(a), M[1] + r * Math.sin(a)]; }), kerb = arc_(TURN), core = P.map((v, k) => v + (v - (kerb[n >> 1][k])) * 0.02);
+  p.square(`turn_${id}`, "sampietrini", [core, ...kerb]).walk([...kerb, ...arc_(TURN - 1.6).reverse()]); return kerb;
+};
+const tEdge = (off) => line("terrazza", 3.75 + off), dense = (l) => l.flatMap((q, i) => { if (!i) return [q]; const a = l[i - 1], n = Math.max(1, Math.ceil(Math.hypot(q[0] - a[0], q[1] - a[1]) / 0.5)); return Array.from({ length: n }, (_, k) => [a[0] + ((q[0] - a[0]) * (k + 1)) / n, a[1] + ((q[1] - a[1]) * (k + 1)) / n]); }), rimE = (off) => dense(arc(-30, 60, RIM + off)), rimW = (off) => dense(arc(120, 211, RIM + off));
+{ const e = corner("arrivo", tEdge, (off) => line("arrivo", -3.5 - off)), w = corner("uscita", (off) => line("uscita", -3.5 - off), tEdge), re = corner("ring_e", rimE, (off) => line("salita_e", 3.2 + off, 0, 60)), rw = corner("ring_w", (off) => line("salita_o", 3.2 + off, 100), rimW), from = (l, q) => l.slice(l.reduce((b, v, i) => (Math.hypot(v[0] - q[0], v[1] - q[1]) < Math.hypot(l[b][0] - q[0], l[b][1] - q[1]) ? i : b), 0) + 1);
+  KERBS.push(e, w, [...rimE(0).slice(0, rimE(0).length - from(rimE(0), re[0]).length - 1), ...re], [...rw, ...from(rimW(0), rw.at(-1))]);
+  // the ramps come up to the terrace a little askew: the wedge between the two is stone and pavement too
+  for (const [k, a, sa, b, sb, wa, wb] of [["e", "salita_e", p.curves.salita_e.length, "terrazza", 0, 3.2, 3.75], ["o", "terrazza", p.curves.terrazza.length, "salita_o", 0, 3.75, 3.2]]) { const q = (id, s, off) => { const v = along(p.curves[id], s, off); return [v.x, v.z]; }, A = q(a, sa, wa), B = q(b, sb, wb); p.square(`elbow_${k}`, "sampietrini", [q(a, sa, 0), A, B, q(b, sb, 0)]).walk([A, q(a, sa, wa + 1.6), q(b, sb, wb + 1.6), B]); KERBS.push([A, B]); }
+}
+p.zone("kerbs", { lines: KERBS.map((l) => l.map((q) => q.map((v) => Math.round(v * 1000) / 1000))) });
+/** Metres along the two asphalt streets where the cobbles take over: square to the street, behind a row of slabs. */
+p.zone("sills", { arrivo: [p.curves.arrivo.length - 23, 1], uscita: [25, -1] });
 p.zone("beds", { spans: BEDS, near: LAWN[0], far: LAWN[1] });
 p.height(ring(0, 350, 4, 0)); p.height(ring(0, 350, -14, 0));
 
@@ -63,7 +85,7 @@ const ground = (x, z, toe) => {
   return r < RUIN.outer + 5 ? mix(RUIN.floor, lump * k, ease(mix(0, 1, (r - RUIN.inner + 0.8) / 2.5))) : lump * k;
 };
 p.mould((x, z, y) => {
-  if (off(x, z) < 38) return y; // the square stays flat
+  if (off(x, z) < 38) return off(x, z) < -6 ? 0 : y * mix(0, 1, (z - 8) / 24); // the square stays flat, and level as a table under the monument and behind the barriers: hollows of a centimetre where nobody looks cost ten thousand triangles
   if (inside(x, z)) { const [d, h] = away(rim, x, z), f = foot(h), low = Math.min(TOE, h * 0.6); return d < 1.9 ? Math.min(h, y) : d < f ? mix(h, low, ease(Math.min(1, (d - 1.9) / Math.max(0.1, f - 1.9))) * 0.5 + ((d - 1.9) / Math.max(0.1, f - 1.9)) * 0.5) : d < f + 1.4 ? low : ground(x, z, d - f); }
   // behind the high wall the hill goes on up, with its pines
   const d = Math.min(...holds.map((l) => away(l, x, z)[0])), side = Math.min(...["salita_o", "salita_e"].map((id) => { const c = p.curves[id].pts; return Math.min(...c.map((q) => Math.hypot(q[0] - x, q[1] - z))); }));
@@ -80,11 +102,12 @@ const fences = [bend(p.offsetLine("salita_e", "L", 26, 30, 0.1)[0], E(10, 21), E
 fences.forEach((l) => l.forEach((q, i) => i && p.segment(l[i - 1], q))); p.zone("barriers", { lines: fences, step: [[74, 83], [110, 121]] });
 
 // who works here at night has to leave the car somewhere: two short rows at the ends of the arches, where the ride has not begun to look up or has stopped,
-// and two by the kerb where the day arrives. Iron posts keep them off the step of the monument, and the stall that sells water is shut
+// and nobody by the kerb where the day arrives. Iron posts keep them off the step of the monument, and the stall that sells water is shut
 const by = (type, deg, out, box = [0.9, 2.05], turn = 0) => { const [x, z] = E(deg, out), [a, b] = [E(deg - 0.5, out), E(deg + 0.5, out)]; p.prop(type, x, z, Math.atan2(b[0] - a[0], b[1] - a[1]) + turn, { box, /* a phone does without them */ extra: 1 }); };
 by("car_hatch_grey", 13.5, 10.4); by("car_panda_white", 17.4, 10.3, [0.82, 1.75]); by("car_hatch_blue", 21.3, 10.5, undefined, Math.PI);
 by("car_hatch_white", 156.5, 10.3); by("scooters", 160.2, 10.2, [1, 1.3], Math.PI / 2); by("car_panda_red", 164, 10.4, [0.82, 1.75], Math.PI);
-p.line("car", "arrivo", "L", 47, 55, 6.2, -1.0, { box: [0.85, 1.9], kinds: ["car_hatch_grey", "car_panda_blue"], extra: 1 });
+// two bicycles on the pavement where the day arrives, drawn by src/play/folk.ts. A car stood here, and it was the first thing one saw of the Colosseum
+for (const d of [46.5, 47.7]) { const q = along(p.curves.arrivo, d, 4.45); p.out.colliders.circles.push([Math.round(q.x * 100) / 100, Math.round(q.z * 100) / 100, 0.4]); }
 { const posts = [[128, 143], [38, 50]].flatMap(([a, b]) => Array.from({ length: 8 }, (_, i) => E(a + ((b - a) * i) / 7, 7.4))); p.zone("posts", posts.map((q) => q.map((v) => Math.round(v * 100) / 100))); posts.forEach(([x, z]) => p.out.colliders.circles.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 0.14])); }
 { const [x, z] = E(117, 30.2), a = Math.atan2(-x, -z); p.zone("kiosk", [x, z, a].map((v) => Math.round(v * 1000) / 1000)); p.out.colliders.boxes.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 1.5, 1.2, Math.round(a * 1000) / 1000]); }
 

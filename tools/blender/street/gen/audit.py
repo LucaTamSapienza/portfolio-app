@@ -128,5 +128,9 @@ def check(S):
     torn = [P[0].round(1).tolist() for (c, m), q in S.bag.items.items() if m == "decal" for P, _, _, uv, *_ in q if len(P) == 4 and np.floor(uv[:, 1] * ROWS - 1e-6).max() > np.floor(uv[:, 1] * ROWS + 1e-6).min()]; print(f"walls: {len(torn)} pictures across two rows of the sheet")
     if torn: raise SystemExit("pictures cut across two rows of the sheet: " + str(torn[:12]))
     if twins: raise SystemExit(f"the same hand twice within forty metres, {len(twins)} times")
+    stones = np.array(getattr(S, "stones", None) or [1.0])      # blocks of one wall come from one quarry: two tones side by side are a chessboard
+    if np.abs(stones / stones.mean() - 1).max() > .09: raise SystemExit("a low wall made of stones of different colours")
+    holes = S.g.gaps() if hasattr(S.g, "laid") else []
+    if holes: raise SystemExit(f"pavements without a kerb (metres, x, z): {holes[:30]}")
     from .potted import check as pots; bad = faults(S.fronts) + wires(S) + pots(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))
