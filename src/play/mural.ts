@@ -1,0 +1,67 @@
+// San Lorenzo. A hundred metres of wall that paint themselves while you ride along: first the rollers, then the shapes, the
+// lines, the letters, and last the drips. The pictures come from tools/mural. They lie on the real wall like paint does:
+// where there is none, or where it came off, the plaster is still there.
+import { Mesh, PlaneGeometry, RepeatWrapping, SRGBColorSpace, type Texture } from "three/webgpu";
+import * as TSL from "three/tsl";
+import { FLAT, WHITE, slot } from "../core/family.ts";
+import { clamp, damp } from "../core/math.ts";
+import type { Game, Play, PlayMaker } from "../game.ts";
+import type { Place } from "../world/place.ts";
+import { StreetMaterial } from "../world/materials.ts";
+import { bump } from "../world/street/surface.ts";
+
+const { Fn, float, mix, positionWorld, property, smoothstep, texture, uniform, uv, vec2, vec3, vec4, clamp: within } = TSL as any;
+type N = any;
+/** Metres between the first roller and the last drip, how far ahead of the rider the first roller is, height of the paint above the ground. */
+const SPAN = 15, LEAD = 31, FOOT = 0.64, TALL = 4.52;
+
+interface Cans { art: Texture[]; under: Texture[]; order: Texture[]; relief: Texture }
+let cans: Promise<Cans | null> | null = null;
+/** The pictures, fetched once: whoever comes back finds them ready. */
+const open = (g: Game) => (cans ??= (async () => {
+  if (!(await g.assets.has("mural/art_1.ktx2"))) return null;
+  const get = (f: string, colour = false) => g.assets.ktx2.loadAsync(`${g.assets.base}mural/${f}.ktx2`).then((t) => { if (colour) t.colorSpace = SRGBColorSpace; t.anisotropy = g.stage.tier.aniso; t.userData.shared = true; return t as Texture; }), three = (n: string, colour = false) => Promise.all([1, 2, 3].map((i) => get(`${n}_${i}`, colour)));
+  const [art, under, order, relief] = await Promise.all([three("art", true), three("under", true), three("order"), get("relief")]); relief.wrapS = relief.wrapT = RepeatWrapping; return { art, under, order, relief };
+})());
+
+/** Where the brushes are and how far the paint has dried, both in metres along the street. */
+interface Wet { brush: { value: number }; dry: { value: number } }
+const walls = new WeakMap<Place, Wet>();
+
+/** Puts the painting on its wall, before the place is shown, so that its shader is ready with the others. */
+export async function hang(g: Game, place: Place) {
+  const z = place.plan.zones.mural as { from: number; to: number } | undefined, strip = place.level?.info.walls?.mural?.[0]; if (!z || !strip) return; const paint = await open(g); if (!paint) return;
+  const brush = uniform(z.from - SPAN), dry = uniform(z.from - SPAN), art = slot((l) => l.art, WHITE), under = slot((l) => l.under, WHITE), order = slot((l) => l.order, FLAT), rough = property("float", "PaintRough") as N, normal = property("vec3", "PaintNormal") as N, { macro } = g.kit;
+  const colour = Fn(() => {
+    const at = vec2(uv().x, uv().y.oneMinus()), p = vec2((positionWorld as N).z.negate(), (positionWorld as N).y).toVar(), z_ = (positionWorld as N).z, when = texture(order, at).rgb.toVar(), a = macro(p.mul(0.37)).toVar(), b = macro(p.mul(2.1)).toVar(), wall = g.kit.surface("plaster_old", p), skin = texture(paint.relief, p.mul(2)).ra.mul(2).sub(1).toVar();
+    // a loaded brush does not arrive everywhere at once
+    const now = (brush as N).sub(z_).div(SPAN).add(b.b.sub(0.5).mul(0.035)).toVar(), set = (dry as N).sub(z_).div(SPAN), ground = smoothstep(0, 0.018, now.sub(when.r)), last = smoothstep(0, 0.014, now.sub(when.g)).toVar();
+    // the high grains of the plaster wear first
+    const cover = smoothstep(0.3, 0.7, when.b.add(b.b.sub(0.5).mul(0.3)).sub(smoothstep(0.78, 1.02, wall.h.mul(0.6).add(a.b.mul(0.5))).mul(0.5))).toVar(), col = mix(texture(under, at).rgb, texture(art, at).rgb, last).toVar();
+    // two years of sun and rain: chalky in places, streaks under the coping, dust at the foot
+    const run = macro(p.mul(vec2(0.52, 0.05))).g, high = p.y.sub(FOOT).div(TALL), streak = smoothstep(0.45, 0.8, run.add(high.mul(0.3)).add(a.r.mul(0.1))).mul(smoothstep(0.45, 1, high)), foot = smoothstep(0.35, 0.9, a.r.mul(0.5).add(float(1).sub(high.mul(5)).max(0).mul(0.6)));
+    const old = within(set.sub(when.g).mul(1.4), 0, 1).toVar(), tone = a.r.sub(0.5).mul(0.2).add(1).mul(wall.h.sub(0.5).mul(0.16).add(1)); col.mulAssign(tone); col.assign(mix(col, mix(col, vec3(0.42, 0.39, 0.34), 0.13), smoothstep(0.35, 0.75, a.g).mul(old))); col.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.56), streak.mul(0.45))); col.assign(mix(col, vec3(0.3, 0.27, 0.22), foot.mul(0.32)));
+    // fresh paint is dark and shines, for a couple of seconds
+    const fresh = old.oneMinus().pow(1.4).toVar(); col.mulAssign(mix(float(1), float(0.62), fresh)); rough.assign(mix(wall.h.mul(-0.12).add(0.86), float(0.2), fresh)); normal.assign(bump(skin.mul(fresh.mul(0.35).add(0.32)).add(wall.n.mul(mix(0.75, 0.4, fresh))), p));
+    return vec4(within(col, 0.02, 0.85), cover.mul(ground.max(last)));
+  })();
+  const light = place.level!.wallLight("mural"), nodes = { colorNode: colour, roughnessNode: rough, normalNode: normal, lightMapNode: light, openNode: float(0.45) }, one = (z.to - z.from) / 3;
+  for (let i = 0; i < 3; i++) {
+    const m = new StreetMaterial(); Object.assign(m, nodes, { metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }); m.name = "mural"; m.userData.look = { art: paint.art[i], under: paint.under[i], order: paint.order[i] };
+    const o = new Mesh(new PlaneGeometry(one, TALL), m); o.name = `mural_${i + 1}`; o.position.set(strip.o[0] + 0.008, FOOT + TALL / 2, z.from + one * (i + 0.5)); o.rotation.y = Math.PI / 2; o.receiveShadow = true; place.root.add(o);
+  }
+  walls.set(place, { brush, dry } as Wet);
+}
+
+export const mural: PlayMaker = (g: Game, place: Place): Play => {
+  const z = place.plan.zones.mural as { x: number; from: number; to: number }, w = walls.get(place); let far = z.from - SPAN, said = false, hiss = 0;
+  return { spots: [], update(dt) {
+    const r = g.rider, riding = r.mode === "ride", x = riding ? r.bike.x : r.x, at = riding ? r.bike.z : r.z;
+    if (x > z.x - 1 && x < 6 && at > z.from - LEAD && at < z.to + 12) {
+      const want = clamp(at + LEAD, far, z.to + SPAN + 2);
+      if (want > far) { far = want; hiss -= dt; if (hiss < 0 && r.bike.speed > 1 && far < z.to + SPAN) { g.sound.hit("spray"); hiss = 0.34; } }
+      if (!said && at > z.from - 4) { said = true; g.hud.say("My first two years at Sapienza."); }
+    }
+    if (w) { w.brush.value = damp(w.brush.value, far, 5, dt); w.dry.value = damp(w.dry.value, w.brush.value, 0.9, dt); }
+  } };
+};

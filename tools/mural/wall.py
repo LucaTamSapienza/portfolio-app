@@ -1,0 +1,164 @@
+"""The wall in San Lorenzo, 106 metres in the direction of the ride: a long table, a long scooter, a relay. One cable runs
+through all of it, from a laptop between the glasses to the socket at the end.
+    python wall.py look out.png 0 36 60          a stretch, from the left of the wall, pixels per metre
+    python wall.py make outdir                   the pictures for the game, see pack.sh"""
+import sys
+
+sys.dont_write_bytecode = True
+import numpy as np
+from figures import SKINS, draw_hand, head, shaded
+from letters import letter, write
+from paint import BONE, BRICK, CELADON, INK, LONG, NIGHT, PETROL, ROSE, SAFFRON, SHADE, TALL, UMBER, Wall, picture
+from pen import Move, box, limb, oval, poly, sharp, smooth, solid
+from shapely import affinity
+from shapely.ops import unary_union
+from things import *
+
+DARK = {BRICK: "#8a2f20", NIGHT: "#182a48", PETROL: "#143f45", SAFFRON: "#ad7220", CELADON: "#6d917f", ROSE: "#ab6148", BONE: SHADE, UMBER: "#4c2a20", INK: "#14161c"}
+two = lambda c: (c, DARK[c])
+LINE = 3.2      # where the writing stands
+
+
+def ragged(x0, x1, y0, y1, seed=0, wide=.62, rough=.1):
+    """What a roller on a pole leaves: strips that do not all end at the same height."""
+    r = np.random.default_rng(seed + 90); xs = np.arange(x0, x1, wide); top, low = [], []
+    for x in xs: t = y1 + r.uniform(-rough, rough * .5); e = min(x + wide, x1); top += [(x, t), (e, t + r.uniform(-.015, .015))]; low += [(x, y0), (e, y0)]
+    return sharp(top + low[::-1])
+
+
+def melting(x0, x1, y0, y1, seed=0, wide=.62, into=1):
+    """One colour arriving in another: single strips of roller, then more of them, then all."""
+    r = np.random.default_rng(seed + 40); n = int((x1 - x0) / wide); out = []
+    for i in range(n):
+        t = (i + .5) / n; t = t if into > 0 else 1 - t; x = x0 + i * wide
+        if r.random() < t * 1.15: h = (y1 - y0) * min(1, .35 + t * .75 + r.uniform(-.12, .2)); low = i % 2 == 0; out.append(box(x, y0 if low else y1 - h, x + wide * 1.01, y0 + h if low else y1 + r.uniform(-.09, .05)))
+    return unary_union(out)
+
+
+def say(w, text, x, y, size, colour=BONE, seed=0, when=(.62, .82), inside=None, **k):
+    """Writes on the wall as it is read: x from the left of the picture. For metres of ride, x = LONG - s."""
+    L, end = write(text, x, y, size, seed=seed, **k); drips = np.random.default_rng(seed + 11); was, w.flip = w.flip, False
+    for i, l in enumerate(L):
+        letter(w, l, colour, when=when, inside=inside)
+        if drips.random() < .45: a = l[1].bounds; u = drips.uniform(a[0] + .05, a[2] - .1); w.drip(u, a[1] + .02, drips.uniform(.15, .8), INK if drips.random() < .6 else colour, drips.uniform(.014, .028))
+    w.flip = was; return end
+
+
+def poster(w, rows, s, y0, y1, seed=0, gap=.13, inside=None, **k):
+    """Rows of different sizes and the same width, as high as asked, centred on `s` metres of ride: to be read in one look."""
+    one = [write(t, 0, 0, 1, seed=seed + i)[1] for i, t in enumerate(rows)]; wide = (y1 - y0 - gap * (len(rows) - 1)) / sum(1 / o for o in one); x = LONG - s - wide / 2; y = y1
+    for i, (t, o) in enumerate(zip(rows, one)): y -= wide / o; say(w, t, x, y, wide / o, seed=seed + i, inside=inside[i] if inside else None, **k); y -= gap
+    return s - wide / 2, s + wide / 2
+
+
+def small(w, text, s, y, size, colour, seed, when=(.7, .84), **k):
+    """A caption that ends at `s` metres of ride."""
+    was, w.flip = w.flip, False; [w.fill(l[1], colour, when, dry=.05, rough=.35) for l in write(text, LONG - s, y, size, seed=seed, **k)[0]]; w.flip = was
+
+
+def band(w, x0, x1, y, h, colour, when=(.2, .32), seed=0): w.fill(ragged(x0, x1, y, y + h, seed, 3.1, .012), colour, when, sweep=0, dry=.45)
+
+
+def grounds(w):
+    """Rollers on poles, before anybody draws a line."""
+    w.roll(ragged(.5, 37.8, .0, 4.34, 1), SAFFRON); w.roll(ragged(.0, .5, .9, 3.6, 2, .25, .5), SAFFRON)
+    w.roll(ragged(58.4, 71.3, .0, 4.32, 4), ROSE, (.0, .24)); w.roll(ragged(55.2, 58.6, .0, 4.3, 5), "#4a5a7d", (.0, .24)); w.roll(melting(58.4, 62.1, .0, 4.3, 5, into=-1), "#4a5a7d", (.04, .26)); w.roll(ragged(37.2, 53.0, .0, 4.34, 6), NIGHT); w.roll(melting(53.0, 56.7, .0, 4.3, 8, into=-1), NIGHT, (.04, .26)); w.roll(melting(35.6, 37.4, .0, 4.3, 3), NIGHT, (.04, .26)); w.roll(ragged(53.0, 55.3, .0, 4.3, 5), "#4a5a7d", (.0, .22)); w.roll(melting(53.0, 55.4, .0, 4.3, 8, into=-1), NIGHT, (.06, .28))
+    w.roll(ragged(71.6, 106, .0, 4.34, 9), CELADON); w.roll(melting(68.5, 71.7, .0, 4.3, 12), CELADON, (.04, .26))
+
+
+def table(w):
+    """Picture one. Everybody adds something. Somebody takes the fish."""
+    for x0, x1, y0, y1, c in ((1.2, 2.9, 2.2, 3.5, "#e0a544"), (30.6, 32.0, .5, 1.7, "#d3912a")): w.fill(box(x0, y0, x1, y1), c, (.24, .3), dry=.3, op=.7)      # somebody has been here with another tin
+    poster(w, ["IF IT'S NOT", "OPEN", "SOURCE,"], 3.95, .42, 4.2, 1, inside=[None, BRICK, BRICK]); T0, T1 = 7.0, 29.0
+    faces = [dict(skin="dark", hair="curls", beard=True), dict(skin="rose", hair="bun", tone="#8a3a22", glasses=True), dict(skin="olive", hair="short", shut=True, glad=1.0), dict(skin="brown", hair="long"), dict(skin="pale", hair="curls", tone="#b5702c"), dict(skin="dark", hair="bun", glasses=SAFFRON)]; cloth = [PETROL, BRICK, NIGHT, CELADON, BONE, BRICK]; X = [9.0, 12.15, 15.05, 18.6, 21.75, 24.7]; flips = [False, True, False, True, False, True]
+    for i in range(6): diner(w, X[i], 3.05 + .05 * (i % 3), 1.12, two(cloth[i]), faces[i], flip=flips[i])
+    # a string of bulbs between one head and the next, as in every garden where people eat in June
+    wire = smooth([(6.7, 4.12), (8.7, 4.3), (10.6, 3.98), (12.4, 4.28), (13.6, 4.02), (15.2, 4.3), (16.9, 3.95), (18.6, 4.28), (20.2, 4.0), (21.8, 4.3), (23.3, 4.0), (24.9, 4.28), (27.0, 3.86), (29.4, 4.2)])
+    for x in (10.2, 10.95, 13.35, 13.95, 16.5, 17.25, 19.85, 20.55, 22.95, 23.6, 26.2, 27.0, 27.8): y = float(np.interp(x, wire[:, 0], wire[:, 1])); w.shape(oval(x, y - .13, .085, .1), "#f6e7b4", .026, fill=(.5, .6), draw=(.62, .72)); w.shape(box(x - .035, y - .05, x + .035, y + .03), INK, 0, fill=(.6, .66))
+    w.line(wire[(wire[:, 0] > 7.05) & (wire[:, 0] < 8.55)], .026, INK, (.5, .6)); [w.line(wire[(wire[:, 0] > a) & (wire[:, 0] < b)], .026, INK, (.5, .62)) for a, b in ((9.55, 11.6), (12.75, 14.6), (15.55, 18.1), (19.1, 21.3), (22.3, 24.2), (25.2, 29.4))]
+    # the cloth, tilted up as in the old tombs, and its hem in squares
+    n = 28; pitch = (T1 - T0) / n; top = sharp([(T0, .78), (T0 + .42, 2.66), (T1 - .5, 2.66), (T1, .78)]).buffer(.03); hem = poly([(T0 - .03, .78, "c"), (T1 + .03, .78, "c"), (T1, .40, "c"), *[(T1 - (i + .5) * pitch, .40 + (.045 if i % 2 else -.03)) for i in range(n)], (T0, .40, "c")]); w.fill(top, "#ece2cb", (.24, .4), dry=.12, sweep=0); w.fill(hem, "#ece2cb", (.26, .42), dry=.12, sweep=0); s = .19
+    w.fill(unary_union([box(T0 + i * s, .40 + j * s, T0 + (i + 1) * s, .40 + (j + 1) * s) for i in range(int((T1 - T0) / s) + 1) for j in range(2) if (i + j) % 2]).intersection(hem), BRICK, (.36, .5), sweep=0, dry=.5); w.fill(sharp([(T0 + .41, 2.6), (T1 - .5, 2.6), (T1 - .47, 2.46), (T0 + .38, 2.46)]), SAFFRON, (.36, .5), sweep=0, op=.85); w.edge(unary_union([top, hem]).buffer(.002), .05); w.line([(T0, .78), (T1, .78)], .04, INK, (.5, .66)); w.dots(sharp([(T0 + .1, .82), (T0 + .2, 1.35), (T1 - .2, 1.35), (T1 - .06, .82)]), "#d8c9a6", .1, .036, 0, (0, 1), 0.0, (.42, .5))
+    # the cable starts here
+    cable(w, [(17.95, 1.32), (18.7, 1.0), (19.7, 1.2), (21.0, .96), (22.4, 1.14), (24.0, .95), (26, .9), (27.6, 1.0), (T1 + .02, .98)], SAFFRON, .075, when=(.5, .68))
+    up = lambda x, k, skin, pose, c, turn=1.5708, dx=0, y=.74, cuff=None, **q: draw_hand(w, Move(x, y, k, turn), skin, pose, sleeve=two(c), reach=[(x + dx * 1.7 - np.cos(turn) * .3, -.62), (x + dx, .05)], cuff=cuff, **q)
+    plate(w, 8.5, 1.98, .44, BRICK, "pasta", 1); up(8.3, .56, "brown", "open", NIGHT, 1.45, -.12)
+    carafe(w, 9.6, 1.15, .95); glass(w, 10.1, 1.0, 1.0); bread(w, 10.0, 1.95, .85)
+    plate(w, 12.0, 1.72, .44, PETROL, "olives"); up(11.05, .56, "dark", "pinch", CELADON, 1.25, -.1); w.shape(oval(11.4, 1.87, .07, .055), "#5f7046", .02, fill=(.64, .7), draw=(.7, .78))
+    plate(w, 13.35, 1.42, .44, NIGHT, "gear"); up(13.5, .5, "pale", "reach", BRICK, 1.75, .3, y=.5); lemon(w, 12.75, 1.05, .15); cheese(w, 13.9, 2.1, .8)
+    laptop(w, Move(16.6, 1.36, 1.0)); draw_hand(w, Move(15.35, .84, .5, .75), "rose", "reach", sleeve=two(NIGHT), reach=[(14.5, -.5), (14.9, .3)]); draw_hand(w, Move(17.9, .82, .5, 2.4, True), "dark", "reach", sleeve=two(BRICK), reach=[(18.8, -.5), (18.35, .3)])
+    glass(w, 14.7, 1.6, 1.05, SAFFRON); braces(w, 18.9, 1.62, .62); driver(w, Move(14.35, 2.35, .7, -.5))
+    plate(w, 20.3, 1.95, .46, SAFFRON, "pasta", 4); fork(w, Move(20.12, 1.52, 1.0, 1.35)); up(19.75, .56, "olive", "fist", PETROL, 1.1, -.25)
+    plate(w, 22.35, 1.8, .46, PETROL, "artichoke"); up(22.6, .54, "rose", "open", BRICK, 1.72, .22, y=.62); gear(w, 21.35, 1.35, .24, SAFFRON); gear(w, 21.62, 1.66, .17, PETROL, 8); driver(w, Move(21.0, 2.2, .8, -.3)); lemon(w, 23.35, 1.3, .13)
+    # the diners' own hands, coming over the far edge
+    for i, (dx, tx, ty, pose, f) in enumerate(((-.5, -.95, 2.0, "reach", 0), (.52, .9, 2.12, "pinch", 0), (-.5, -.95, 2.08, "open", 1), (.52, .95, 2.0, "reach", 1), (-.5, -.62, 2.2, "open", 2), (.5, .95, 2.05, "reach", 3), (-.5, -.8, 2.15, "pinch", 3), (.5, .75, 2.1, "open", 4), (-.5, -.85, 2.1, "reach", 4), (-.5, -.95, 2.05, "pinch", 5))):
+        x = X[f]; a = np.arctan2(ty - 2.72, tx - dx); wx, wy = x + tx * .8, 2.72 + (ty - 2.72) * .55; draw_hand(w, Move(wx, wy, .42, a, i % 2 == 0), faces[f]["skin"], pose, w=.038, sleeve=two(cloth[f]), reach=[(x + dx * .95, 3.0), (x + dx * 1.1, 2.82)], thick=.56)
+    # a plate with nothing on it, spilled wine, and the reason for both
+    plate(w, 24.05, 1.62, .42, NIGHT); [w.fill(oval(24.05 + a, 1.62 + b, .02, .012), PETROL, (.7, .76), dry=0) for a, b in ((-.1, .06), (.05, -.08), (.12, .05), (-.02, .12))]; w.fill(poly([(24.75, 1.0), (25.1, 1.12), (25.5, 1.04), (25.7, .9), (25.3, .84), (24.9, .86)]), BRICK, (.5, .58), op=.8)
+    cat(w, Move(26.75, .98, 1.08)); up(28.45, .52, "pale", "open", PETROL, 1.95, .35, y=.55, spread=1.6)
+    poster(w, ["I'M ONLY", "MILDLY", "INTERESTED"], 32.55, .5, 4.2, 4, inside=[None, BRICK, None])
+
+
+def pine(w, x, y, k, c):
+    w.fill(unary_union([limb([(x, y), (x + .04 * k, y + .7 * k), (x - .03 * k, y + 1.15 * k)], [.05 * k, .04 * k, .035 * k]), *[oval(x + a * k, y + b * k, r * k, r * .5 * k) for a, b, r in ((-.42, 1.18, .36), (.38, 1.2, .38), (0, 1.34, .52), (-.02, 1.16, .5))]]), c, (.24, .32), dry=.1)
+
+
+def night(w):
+    """Picture two. People who had never met, on the same scooter, towards the morning."""
+    sun = (66.35, 1.15)
+    sky = unary_union([ragged(59.6, 68.6, .3, 4.3, 7), melting(68.5, 72.4, .3, 4.3, 21, into=-1)]); rays = []
+    for i in range(15): a = np.pi * (i + .5) / 15 - .0; rays.append(sharp([sun, (sun[0] + np.cos(a - .055) * 9, sun[1] + np.sin(a - .055) * 9), (sun[0] + np.cos(a + .055) * 9, sun[1] + np.sin(a + .055) * 9)]))
+    w.fill(unary_union(rays).intersection(sky), SAFFRON, (.24, .36), dry=.3); w.dots(box(55.2, .7, 59.8, 4.25), ROSE, .15, 0.0, .075, (1, 0), .35, (.3, .42)); w.dots(box(51.5, .7, 55.6, 4.25), "#4a5a7d", .15, 0.0, .07, (1, 0), .35, (.3, .42))
+    # the city asleep: an aqueduct, umbrella pines, a dome
+    far = "#152540"; w.fill(poly([(36.6, .5, "c"), (36.6, 1.2, "c"), (40, 1.42), (44, 1.2), (49, 1.5), (54, 1.25), (59.8, 1.0), (59.8, .5, "c")]), far, (.22, .32), sweep=0)
+    arches = box(44.6, .7, 52.8, 2.34).difference(unary_union([box(44.85 + i * .9, .7, 45.45 + i * .9, 1.72).union(oval(45.15 + i * .9, 1.72, .3)) for i in range(9)])); w.fill(arches, far, (.24, .32), dry=.1); [pine(w, *p, far) for p in ((37.6, 1.1, 1.25), (39.2, 1.2, .95), (37.0, 1.0, .8))]; w.fill(unary_union([box(41.6, 1.2, 43.0, 1.85), oval(42.3, 1.85, .62, .74), box(42.2, 2.5, 42.4, 2.84)]), far, (.24, .32), dry=.1)
+    R = np.random.default_rng(8)
+    for x, y, r in ((37.3, 2.95, .1), (39.9, 3.1, .07), (44.6, 3.3, .09), (47.9, 3.4, .07), (51.0, 3.7, .1), (42.6, 3.8, .08), (46.0, 3.9, .07), (49.3, 3.1, .06), (53.4, 3.3, .07), (37.0, 4.0, .07), (41.0, 3.4, .06)):
+        w.fill(oval(x, y, r * .55), BONE, (.4, .48), dry=0); [w.fill(oval(x + np.cos(a) * r * 1.25, y + np.sin(a) * r * 1.25, r * .27), BONE, (.42, .5), dry=0) for a in np.arange(8) * np.pi / 4]
+    moon = oval(38.3, 3.62, .5).difference(oval(38.56, 3.74, .43)); shaded(w, solid(moon), BONE, None, w=.036)
+    w.fill(sharp([(53.4, 2.16), (62.4, 4.3), (62.4, .7), (60, .7)]), "#f2d07a", (.3, .4), dry=.5, op=.6)
+    # the sun is a medal nobody expected
+    w.shape(oval(*sun, 1.72), SAFFRON, .06, fill=(.36, .46)); w.fill(oval(*sun, 1.42), BRICK, (.42, .52)); w.dots(oval(*sun, 1.42), "#8a2f20", .12, .055, 0, (0, 1), .5, (.5, .6)); w.edge(oval(*sun, 1.42), .035); w.edge(oval(*sun, 1.57), .022, BRICK, (.6, .7))
+    # the road, and the cable that paints its middle line
+    road = poly([(36.3, .0, "c"), (36.6, .62), (45, .66), (55, .62), (63, .68), (71, .62), (71.4, .0, "c")]); w.fill(road, INK, (.24, .38), dry=.4, sweep=0); w.line(smooth([(36.6, .63), (45, .67), (55, .63), (63, .69), (71, .63)]), .045, BONE, (.44, .56), load=.9)
+    cable(w, [(29.0, .99), (29.4, .82), (29.7, .4), (30.6, .24), (33, .3), (36, .24), (38, .33), (42, .3), (48, .34), (54, .3), (60, .34), (66, .3), (71.5, .32)], SAFFRON, .075, when=(.5, .74))
+    # who is on board
+    x0, x1, y = 39.5, 53.6, .16; seat = scooter(w, x0, x1, y)
+    crew = [(dict(skin="olive", helmet=(BONE, BRICK)), BRICK, NIGHT), (dict(skin="dark", helmet=(SAFFRON, INK), beard=True), CELADON, UMBER), (dict(skin="rose", helmet=(PETROL, BONE), glasses=True, tone="#8a3a22"), SAFFRON, NIGHT), (dict(skin="brown", helmet=(BRICK, SAFFRON)), BONE, PETROL), (dict(skin="pale", helmet=(BONE, PETROL), shut=True), ROSE, UMBER), (dict(skin="dark", helmet=(CELADON, INK), glasses=True), BRICK, NIGHT), (dict(skin="olive", helmet=(INK, SAFFRON), beard=True), PETROL, UMBER), (dict(skin="rose", helmet=(SAFFRON, BRICK), glad=1), CELADON, NIGHT)][:6] + [(dict(skin="rose", helmet=(SAFFRON, BRICK), glad=1), CELADON, NIGHT)]; n = len(crew); step = (x1 - 3.05 - x0 + .05) / (n - 1)
+    for i, (face, c, t) in enumerate(crew): rider(w, x1 - 3.05 - i * step, seat + .2, .93 + .025 * np.sin(i * 2.1), two(c), two(t), dict(face), bars=(x1 - 1.05, y + 2.16) if i == 0 else None, lean=.1 + .04 * np.sin(i * 1.7))
+    w.shape(sharp([(x0 - 1.52, y + .60), (x0 - .74, y + .56), (x0 - .73, y + .86), (x0 - 1.5, y + .90)]), BONE, .03, fill=(.5, .56)); small(w, "04.2024", x0 - .8, y + .66, .15, INK, 9, gap=.07)
+    poster(w, ["NEVER MET", "BEFORE."], 58.75, 1.1, 4.1, 6, inside=[None, SAFFRON]); poster(w, ["THIRD", "PLACE."], 66.35, 1.0, 4.2, 8, inside=[BRICK, BRICK])
+
+
+def relay(w):
+    """Picture three. A flame from hand to hand, and at the end it is a plug."""
+    w.fill(ragged(71.0, 106, .0, .66, 10, 1.4, .02), BRICK, (.24, .38), sweep=0, dry=.4); [w.line(smooth([(71.2, h), (85, h + .02), (97, h - .01), (105.8, h)]), .035, BONE, (.44, .58), load=.85) for h in (.62, .47, .14)]
+    end = (102.9, 1.95); w.fill(unary_union([sharp([end, (end[0] + np.cos(a - .07) * 8, end[1] + np.sin(a - .07) * 8), (end[0] + np.cos(a + .07) * 8, end[1] + np.sin(a + .07) * 8)]) for a in np.arange(18) * np.pi / 9 + .1]).intersection(unary_union([ragged(98.6, 105.9, .68, 4.3, 12), melting(94.9, 98.7, .68, 4.3, 14)])), "#d9c27c", (.26, .38), dry=.35)
+    cable(w, [(71.5, .32), (73.6, .3), (75.0, .09), (80, .07), (84.6, .09), (86.4, .3), (92, .33), (96.4, .28), (97.6, .5), (98.2, 1.15), (98.7, 1.8), (99.6, 1.98)], SAFFRON, .075, when=(.5, .74))
+    k = 1.0; faces = [dict(skin="rose", hair="bun", tone="#8a3a22"), dict(skin="dark", hair="curls"), dict(skin="olive", hair="short", beard=True), dict(skin="brown", hair="long"), dict(skin="pale", hair="curls", tone="#b5702c", glasses=True), dict(skin="dark", hair="bald", beard=True), dict(skin="olive", hair="bun"), dict(skin="brown", hair="short", glasses=True)]; shirts = [PETROL, BRICK, SAFFRON, NIGHT, BONE, PETROL, BRICK, SAFFRON]; shorts = [NIGHT, UMBER, PETROL, BRICK, NIGHT, SAFFRON, UMBER, PETROL]
+    for i in range(4, -1, -1):
+        f = faces[i]; x, y = 73.1 + i * 2.5, 1.68 + (.05 if i % 2 == 0 else -.02); e = runner(w, x, y, k, f, two(shirts[i]), two(shorts[i]), i, back=(-.72, .62), front=(.98, .92)); grip(w, e["back"], f["skin"], k, "open", far=True); q = e["front"][0] + np.array([.12, .02]) * k; torch(w, *q, .62, k * .84); grip(w, e["front"], f["skin"], k, "fist", .2)
+        w.line([(x - .85, .56), (x + .65, .565)], .07, "#8a2f20", (.44, .56), load=.8)
+    # the whole change, as it was typed: one line goes, one line comes
+    x = LONG - 97.3; y = 3.42; e = say(w, "import torch", x, y, .84, seed=12); was, w.flip = w.flip, False; w.line(smooth([(x - .2, y + .2), (x + 1.6, y + .38), (x + 3.8, y + .24), (e + .25, y + .42)]), .17, BRICK, (.86, .97), load=1.0, ends=(1, .5)); w.flip = was
+    say(w, "import torch_adapter", x, y - 1.02, .84, seed=13); say(w, "as torch", x, y - 1.98, .84, seed=17); say(w, "CHANGE ONE IMPORT", x, .62, .62, SAFFRON, seed=14, when=(.7, .86))
+    small(w, "GOOGLE SUMMER OF CODE 2024, WITH OPENVINO", 84.6, .185, .24, BONE, 16, weight=.2)
+    socket(w, 104.1, 1.98, 1.08); plug(w, Move(102.75, 1.98, 1.38))
+    for d in (-.58, 0, .58): [w.line([(102.98 + np.cos(t) * .07, 1.98 + d * .9 + np.sin(t) * .07), (102.98 + np.cos(t) * l, 1.98 + d * .9 + np.sin(t) * l)], .045, BONE, (.86, .96), ends=(1, .6)) for t, l in ((1.57, .2), (.9, .15), (2.25, .15), (-1.57, .2), (-.9, .15), (-2.25, .15))]
+    draw_hand(w, Move(100.42, 1.30, .74, 1.57), "olive", "fist", sleeve=two(NIGHT), reach=[(99.6, -.8), (100.15, .0)], fill=(.56, .66), draw=(.68, .8))
+
+
+def wall():
+    w = Wall(); grounds(w); table(w); night(w); relay(w)
+    # two places where the plaster has been opened and closed again
+    for x, y, a, b, n in ((44.4, 2.72, .34, .2, 7), (85.8, 1.2, .3, .24, 8)): r = np.random.default_rng(int(x * 10)); w.lose(sharp([(x + np.cos(t) * a * r.uniform(.45, 1.25), y + np.sin(t) * b * r.uniform(.45, 1.25)) for t in np.linspace(0, 6.28, n, endpoint=False)]))
+    return w
+
+
+if __name__ == "__main__":
+    from PIL import Image
+    if sys.argv[1] == "make":      # one of the three pictures: make outdir 1
+        d, i = sys.argv[2], int(sys.argv[3]); a = (3 - i) * LONG / 3; r = wall().render(a, a + LONG / 3, 7168 * 3 / LONG, 1024); from paint import srgb; import cv2
+        flat = lambda c: Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8)); small = lambda c, n: cv2.resize(c, (7168 // n, 1024 // n), interpolation=cv2.INTER_AREA)
+        c = r["art"]; flat(srgb(c)).save(f"{d}/art_{i}.png"); flat(srgb(small(r["under"], 8))).save(f"{d}/under_{i}.png"); flat(small(r["when"].astype(np.float32), 4)).save(f"{d}/when_{i}.png"); print(i, "light", float(c.min()), float(c.max()))
+    if sys.argv[1] == "look": a, b, p = map(float, sys.argv[3:6]); Image.fromarray(picture(wall().render(a, b, p))).save(sys.argv[2])

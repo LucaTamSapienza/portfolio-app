@@ -5,7 +5,8 @@ import { minerva } from "./play/minerva.ts";
 import { office } from "./play/office.ts";
 import { panda, tweet } from "./play/parked.ts";
 import { piano } from "./play/piano.ts";
-import { mural, storm } from "./play/street.ts";
+import { mural } from "./play/mural.ts";
+import { storm } from "./play/papers.ts";
 import type { PlaceName } from "./world/place.ts";
 
 const q = new URLSearchParams(location.search), game = new Game(document.querySelector<HTMLCanvasElement>("#game")!);
