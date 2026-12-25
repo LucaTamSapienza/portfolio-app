@@ -8,6 +8,8 @@ import { flares } from "../fx/flares.ts";
 import type { Place } from "./place.ts";
 import type { Foot } from "./stains.ts";
 
+/** Light of each kind of lamp one metre away, as it was baked (`HEAD` in tools/blender/street/bake.py), and the radius of its glass. */
+const LAMPS: Record<string, { light: Color; r: number }> = { lamp: { light: new Color(85, 56, 31), r: 0.13 }, lamp_low: { light: new Color(23, 16.6, 10.1), r: 0.11 }, lamp_roman: { light: new Color(95, 46.5, 14.2), r: 0.13 }, lamp_wall: { light: new Color(7.5, 4.2, 1.65), r: 0.1 } };
 interface Kind { /** Half width and half length of what hides the ground. */ foot: [number, number]; /** Metres within which it is drawn in full, and beyond which nobody would see it. */ near: number; far: number }
 const KINDS: Record<string, Kind> = {
   lamp: { foot: [0.16, 0.16], near: 20, far: 300 }, pole: { foot: [0.16, 0.16], near: 16, far: 300 }, lamp_roman: { foot: [0.2, 0.2], near: 16, far: 300 }, lamp_low: { foot: [0.09, 0.09], near: 14, far: 200 }, lamp_wall: { foot: [0, 0], near: 18, far: 200 },
@@ -41,7 +43,7 @@ export async function furniture(place: Place, assets: Assets, o: { /** Phones on
     const y = place.ground.height(p.x, p.z); q.setFromEuler(new Euler(0, p.yaw, 0)); if (LOW.test(p.type)) { const h = (x: number, z: number) => place.ground.height(x, z), e = 0.35; q.premultiply(lean.setFromUnitVectors(UP, n.set(h(p.x - e, p.z) - h(p.x + e, p.z), 2 * e, h(p.x, p.z - e) - h(p.x, p.z + e)).normalize())); } m.compose(new Vector3(p.x, y, p.z), q, one); const soft: Soft | undefined = light ? softAt(light, p.x, y, p.z) : undefined, tint = p.type === "dumpster" ? PLASTIC[bins++ % 2] : null;
     const put = (name: string, rough: boolean) => shape(name).map(({ geo, src }) => { const o = new Mesh(geo, look(src)); o.name = name; o.matrixAutoUpdate = false; o.matrix.copy(m); o.matrixWorldNeedsUpdate = true; o.userData.soft = soft; if (tint && src.name === "tint") o.userData.tint = tint; o.receiveShadow = true; o.castShadow = !(o.material as Material).transparent; if (!rough) { o.userData.unseen = true; o.visible = false; } root.add(o); return o; });
     const simple = shape(`${p.type}_lod1`).length ? `${p.type}_lod1` : p.type; const t: Thing = { x: p.x, z: p.z, near: o.light ? 0 : kind.near, far: kind.far * (o.light ? 0.4 : 1), fine: o.light ? [] : put(p.type, false), rough: put(simple, true), shown: -1 }; things.push(t);
-    if (night && o.light) for (const { geo, src } of shape(simple)) if (src.name === "light_lamp") { geo.computeBoundingSphere(); lit.push(geo.boundingSphere!.center.clone().applyMatrix4(m)); }
+    if (LAMPS[p.type]) for (const { geo, src } of shape(simple)) if (src.name === "light_lamp") { geo.computeBoundingSphere(); const at = geo.boundingSphere!.center.clone().applyMatrix4(m); place.bulbs.push({ at, ...LAMPS[p.type], on: night ? 1 : 0 }); if (night && o.light) lit.push(at); break; }
     if (kind.foot[0]) under.push({ m: m.clone(), w: kind.foot[0], l: kind.foot[1] });
     if (p.type === "nasone") { const a = socket(gltf.scene, "socket_water"), b = socket(gltf.scene, "socket_drain"); if (a && b) for (const w of water(a, b, m, soft)) root.add(w); }
     if (p.type === "traffic_light") place.spots.set("lights", m.clone());

@@ -1,5 +1,6 @@
 // How whoever moves is lit: six colours of soft light read from the place under his feet, a little late, as eyes are.
 import { Color, type Light, type Mesh, type Object3D } from "three/webgpu";
+import { bulbs } from "../core/bulbs.ts";
 import { damp } from "../core/math.ts";
 import { here, setLights, softly, tintOf, type Look, type Soft } from "../core/matter.ts";
 import type { LevelInfo } from "../world/level.ts";
@@ -20,7 +21,7 @@ export class ActorLight {
   favour(o: Object3D, k = 1.7) { o.traverse((c) => { for (const m of [(c as Mesh).material].flat()) if (m) ((m.userData.look ??= {}) as Look).card = k; }); }
 
   update(dt: number, soft: SoftLight | null, x: number, z: number, y: number, open: number, lamp: Color, snap = false) {
-    const W = this.want, t = 1 - open; here.y = y; if (soft) { [here.low, here.high] = soft.info.heights; sample(soft, x, z, W); } else for (const w of W) w.setRGB(0, 0, 0); if (open > 0.02) this.extra?.(x, y, z, W);
+    const W = this.want, t = 1 - open; bulbs.open = open; bulbs.stamp++; here.y = y; if (soft) { [here.low, here.high] = soft.info.heights; sample(soft, x, z, W); } else for (const w of W) w.setRGB(0, 0, 0); if (open > 0.02) this.extra?.(x, y, z, W);
     // inside, lit tiles on both sides, soot above and asphalt below
     for (let i = 0; i < 12; i++) { const c = i % 6, k = (c === 2 ? 0.26 : c === 3 ? 0.17 : 0.4) * t, w = W[i], n = this.now[i]; w.setRGB(w.r * open + lamp.r * k, w.g * open + lamp.g * k, w.b * open + lamp.b * k); if (snap) n.copy(w); else n.setRGB(damp(n.r, w.r, 9, dt), damp(n.g, w.g, 9, dt), damp(n.b, w.b, 9, dt)); tintOf(here, i, n.r, n.g, n.b); }
   }

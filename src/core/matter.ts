@@ -4,6 +4,7 @@ import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LightingNode, Matrix3, MeshPhysicalNodeMaterial, Mesh, MeshStandardNodeMaterial, SRGBColorSpace, Vector3, type Light, type Material, type Object3D, type Texture,
 } from "three/webgpu";
 import * as TSL from "three/tsl";
+import { glint } from "./bulbs.ts";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
 
 const {
@@ -29,7 +30,7 @@ export const tintOf = (s: Soft, i: number, r: number, g: number, b: number) => {
 /** Sharp where a surface is smooth, blurred where it is rough: smaller pictures of the same cube. */
 class Around extends LightingNode {
   constructor(readonly cube: N, readonly mips: number) { super(); }
-  private see(dir: N, r: N): N { return cubeTexture(this.cube, dir, max(float(this.mips - 1).add(log2(max(r, 0.004)).mul(1.2)), 0)).rgb; }
+  private see(dir: N, r: N): N { const d = dir.toVar(); return cubeTexture(this.cube, d, max(float(this.mips - 1).add(log2(max(r, 0.004)).mul(1.2)), 0)).rgb.add(glint(d, r)); }
   setup(b: any): any {
     const ray = (r: N, n: N) => r.pow(4).mix(positionViewDirection.negate().reflect(n), n).normalize().transformDirection(cameraWorldMatrix); b.context.radiance.addAssign(this.see(ray(roughness, normalView), roughness));
     const coat = b.context.lightingModel.clearcoatRadiance; if (coat) coat.addAssign(this.see(ray(clearcoatRoughness, clearcoatNormalView), clearcoatRoughness)); return undefined;

@@ -1,5 +1,6 @@
 // One place in memory: its map, everything drawn on it, and its two tunnels.
 import { Color, Group, type Matrix4 } from "three/webgpu";
+import type { Bulb } from "../core/bulbs.ts";
 import type { Colosseum } from "./colosseum.ts";
 import type { Layout } from "./layout.ts";
 import type { Level } from "./level.ts";
@@ -27,6 +28,8 @@ export class Place extends PlaceMap {
   colosseum: Colosseum | null = null;
   /** Light of lamps that come and go, for whoever moves at a point: adds to twelve colours. */
   lamps: ((x: number, y: number, z: number, out: Color[]) => void) | null = null;
+  /** Its street lamps, for whatever shines. */
+  readonly bulbs: Bulb[] = [];
   /** How hard the wind pulls at the trees: 0 still, 1 a breeze, 3 before a storm. */
   wind: { value: number } | null = null;
   /** What has to be let go of with the place. */
