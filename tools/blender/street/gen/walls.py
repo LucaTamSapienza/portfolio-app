@@ -1,7 +1,7 @@
 """Garden walls, one owner at a time: plaster with a coping, or a low wall with an iron fence and green behind it.
 The same hand builds the railing of a school, a chain-link fence and a plain hedge."""
 import numpy as np
-from .mesh import UP, v3, unit, hexrgb
+from .mesh import LENT, UP, v3, unit, hexrgb
 from . import parts as K
 from .borgata import PLASTER, IRON, shade
 
@@ -53,7 +53,7 @@ def garden(S, w, seed):
             y0 = min(ga, gb) - .35; sag = [rng.normal(0, .012) for _ in range(2)]; mat = {"block": "block", "net": "cement", "hedge": "cement"}.get(kind, "plaster")
             def mask(u, v): gy = ga + (gb - ga) * u / l; return (1.0 * float(np.clip(1 - (top - v) / 1.3, 0, 1)) * (kind in ('plaster', 'block')), float(np.clip(1 - (v - gy) / .7, 0, 1)), float(np.clip(1 - (top - v) / .35, 0, 1)), 0)
             vs = sorted({y0, max(ga, gb) + .02, top - .35, top} | ({max(ga, gb) + .7} if h > 1.1 else set())); us = np.linspace(0, l, 3)
-            bag.panel(ch, mat, O + N * th / 2, U, UP, us, vs, None, (*tint, age), mask, 10, uv0=uvo); bag.panel(ch, mat, O + U * l - N * th / 2, -U, UP, [0, l], [y0, top], None, (*tint, age), None, 3, uv0=uvo + 5)
+            bag.panel(ch, mat, O + N * th / 2, U, UP, us, vs, None, (*tint, age), mask, 10, uv0=uvo); front_ = len(bag.atlas.w) - 1; bag.panel(ch, mat, O + U * l - N * th / 2, -U, UP, [0, l], [y0, top], None, (*tint, age), None, 3, uv0=uvo + 5)
             end = top - y0 if x0 < a + .01 or x1 > b - .01 else .5      # where the owner changes too: two walls never meet well enough to hide the light between them
             for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - end) + N * th / 2 * sg, -N * sg, UP, th, end, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
             bag.box(ch, "sill", O + U * l / 2 + UP * (top + .025 + sag[0]), U, unit(UP + N * .05), N, (l + .02, .055, th + rng.uniform(.06, .12)), bevel=.012, tint=(*hexrgb(rng.choice(["#b3ab9b", "#a9a296", "#beb29a"])), .8), mask=(0, 0, 0, 1), dens=8)
@@ -67,9 +67,53 @@ def garden(S, w, seed):
                 if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
             if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
+            if long and kind in ('plaster', 'block') and l > 1.6: story(S, "rich_" + ch, O + N * th / 2, U, N, l, lambda u: ga + (gb - ga) * u / l, y0, top, front_, np.array(tint), 'cement' if kind == 'block' else 'plaster', uvo)
+        # a hedge ends where the mason built something for it to end against: a return as deep as the hedge and as high. Without it one looks into its dark side
+        if kind in ('fence', 'net') and green:
+            for e, sg in ((a, 1), (b, -1)):
+                if .3 < e < L - .3 and not (e == a and S.lots and S.lots[-1][2] == 'plaster'): continue
+                q = at(e + sg * .20); d = at(min(e + .5, L)) - at(max(e - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); tall = h + (1.85 if style != 'railing' else rh + .1); low = g - .3
+                bag.box("rich_" + S.chunk([q]), "plaster", v3(q[0], 0, q[1]) + UP * ((low + g + tall) / 2) - n * .36, U, UP, n, (.40, g + tall - low, 1.10), bevel=.02, tint=(*tint, age), mask=(.35, .25, .3, 0), dens=9, faces="lrfb", uv0=rng2.uniform(0, 30, 2)); bag.box("rich_" + S.chunk([q]), "sill", v3(q[0], g + tall + .035, q[1]) - n * .36, U, UP, n, (.50, .07, 1.20), bevel=.015, tint=(*hexrgb("#b0a794"), .8), mask=(.3, 0, .4, .4), dens=8, faces="ulrfbd")
         if long and a > .3 and kind != 'hedge':      # where one owner ends and the next begins: a pier, or two walls look like two sheets of paper
             q = at(a); d = at(min(a + .5, L)) - at(max(a - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); pier(S, "rich_" + S.chunk([q]), v3(q[0], 0, q[1]), np.cross(UP, n), n, g, g + max(h, was) + .10, (.62, .585, .52), .8, rng2)
         was = h; S.lots.append((a, b, kind))
+
+PAPER = [(.60, .57, .50), (.56, .53, .45), (.50, .42, .22), (.46, .20, .15), (.30, .36, .42), (.62, .60, .55), (.42, .46, .38)]
+def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo):
+    """What forty years leave on a wall nobody looks after: names over names from the pavement to the reach of an arm, posters torn off posters, a hole filled
+    with another plaster, the pipe of a drain. Drawn on the light of the wall behind (`chart`), and only on a computer."""
+    import shapely
+    from shapely.geometry import Polygon, Point, box as sbox
+    from shapely.affinity import rotate
+    from .ground import earclip, polys
+    from .skin import lost
+    rng = np.random.default_rng(int(abs(O[0] * 577 + O[2] * 263)) + 17); bag = S.bag; at = lambda u, y, o: O + U * u + UP * y + N * o; flip = np.cross(U, UP) @ N < 0
+    def sheet(g, mat_, col, o, mask=(.1, .1, 0, 0), age=.4):
+        for p in polys(g.intersection(sbox(.02, y0, l - .02, top - .04))):
+            if p.area < .002: continue
+            V, F = earclip(p); a = V[F]; turn = ((a[:, 1, 0] - a[:, 0, 0]) * (a[:, 2, 1] - a[:, 0, 1]) - (a[:, 1, 1] - a[:, 0, 1]) * (a[:, 2, 0] - a[:, 0, 0]) < 0) ^ flip; F = np.where(turn[:, None], F[:, ::-1], F); bag.add(ch, mat_, [at(u, y, o) for u, y in V], N, F, V + uvo, (*np.clip(col, 0, 1), age), mask, V - [0, y0], chart + LENT)
+    def crowd(u, n):
+        S.desk = "rich_"
+        for _ in range(n): q = rng.uniform(.55, 1.45); x = float(np.clip(u + rng.normal(0, .45), q / 2 + .05, l - q / 2 - .05)); q < l - .15 and S.decal(int(rng.choice([8, 9, 10, 11, 8])), at(x, ground(x) + float(np.clip(rng.normal(1.05, .36), q * .4 + .05, 1.9)), .007 + .001 * rng.random()), U if not flip else -U, UP, q, q * .8)
+        S.desk = ""
+    u, what = rng.uniform(.8, l - .8), rng.random()
+    if what < .42:      # posters. Somebody tears them, somebody glues others on what is left
+        W, H = .70, 1.00; n = int(rng.integers(2, 5)); x = u - (n - 1) * W / 2
+        sheet(shapely.unary_union([rotate(sbox(x + k * W - W * .56, ground(u) + .62, x + k * W + W * .56, ground(u) + .72 + H * rng.uniform(.9, 1.15)), rng.normal(0, 2)) for k in range(n)]), mat, tint * .80, .0025, age=.3)      # the glue has kept the dirt
+        for layer in range(3):
+            for k in range(n):
+                if rng.random() < (.25, .35, .5)[layer]: continue
+                cx, cy = x + k * W + rng.normal(0, .03), ground(u) + .68 + H / 2 + rng.normal(0, .04); g = rotate(sbox(cx - W * .49, cy - H * .49, cx + W * .49, cy + H * .49), rng.normal(0, 1.6)); bite = []
+                for _ in range(int(rng.integers(1, 3 + layer))):      # torn from a corner, in strips, downwards
+                    s, t = rng.choice([-1, 1]), rng.choice([-1, 1], p=[.4, .6]); r = rng.uniform(.18, .55); c = np.array([cx + s * W * .5, cy + t * H * .5]); m = 13; ang = np.linspace(0, 2 * np.pi, m, endpoint=False); rad = r * rng.uniform(.55, 1.15, m); bite.append(Polygon([(c[0] + np.cos(w) * q * .8, c[1] + np.sin(w) * q * 1.3) for w, q in zip(ang, rad)]).buffer(0))
+                col = np.array(PAPER[rng.integers(len(PAPER))]) * rng.uniform(.78, 1.0); sheet(g.difference(shapely.unary_union(bite)), "cement", col, .0045 + .0022 * layer + .0004 * k, age=.5)
+                if rng.random() < .45: bar = g.difference(shapely.unary_union(bite)).intersection(sbox(cx - W * .42, cy + H * rng.uniform(.0, .2), cx + W * .42, cy + H * rng.uniform(.26, .42))); sheet(bar, "cement", col * rng.choice([.25, .45, 1.35]) * [1, rng.uniform(.6, 1), rng.uniform(.5, 1)], .0052 + .0022 * layer + .0004 * k)      # there was a title
+        crowd(u + rng.choice([-1, 1]) * n * W * .6, int(rng.integers(1, 3)))
+    elif what < .68: sheet(lost(u, ground(u) + rng.uniform(.15, .8), rng.uniform(1.0, 1.9), rng.uniform(.6, 1.3), rng, 11), "cement", np.array((.50, .475, .43)) * rng.uniform(.82, 1.12), .004, age=.6); crowd(u, int(rng.integers(1, 4)))
+    else: crowd(u, int(rng.integers(3, 6)))
+    if rng.random() < .16:      # a drain of the garden behind, that comes over the wall and goes into the pavement
+        x = float(np.clip(u + 1.1, .25, l - .25)); g = ground(x); T = dict(tint=hexrgb("#6f675b"), mask=(.7, .1, 0, .8)); bag.tube(ch, "prop", [at(x, g - .1, .07), at(x, top - .30, .07), at(x, top - .20, .045), at(x, top - .17, -.05)], .042, 7, **T); [bag.tube(ch, "prop", [at(x, g + q, .07), at(x, g + q + .05, .07)], .052, 7, **T) for q in (.5, 1.5, top - g - .5)]
+    if rng.random() < .55: S.desk = ""; sheet(lost(u - 1.0 if u > l / 2 else u + 1.0, ground(u) - .02, rng.uniform(.8, 1.8), rng.uniform(.25, .6), rng, 8), "cement", np.array((.43, .405, .365)) * rng.uniform(.85, 1.1), .0035, age=.7)      # and at the foot it falls by itself
 
 def apron(S, ch, O, U, N, l, g, road):
     """What a mason pours in front of a gate: level under it, then down to the road, a little rounded where feet and wheels pass."""

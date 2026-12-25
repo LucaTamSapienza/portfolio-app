@@ -171,7 +171,7 @@ class Sheet:
 def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
     """Part of a cell of the sheet, from `v0` to `v1` counted from the top."""
     P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
-    S.bag.add(o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
+    S.bag.add(S.__dict__.get("desk", "") + o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
 def ragged(ring, rng, amp=.022, step=.10):
     """A torn edge: short straight breaks, never a curve."""
