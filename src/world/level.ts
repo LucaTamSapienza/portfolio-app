@@ -135,9 +135,9 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
     if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/.test(g.name)) continue;
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
-      const mat = matOf(src), far = g.name.startsWith("far");
+      const mat = matOf(src), far = g.name.startsWith("far"); if (ctx.light && /^hedge\d.?x$/.test(g.name)) break; // the second half of the leaves of a hedge
       for (let i = g.from; i < g.from + g.count; i++) {
-        if (ctx.light && (far ? i % 3 : g.name.startsWith("creeper") && i % 3 === 0)) continue; // a tuft of ivy out of three: its leaves are small and many
+        if (ctx.light && (far ? i % 3 : g.name.startsWith("creeper") && (g.name[7] === "s" || i % 2 === 0))) continue; // half of the ivy, and no single shoots: its leaves are small and many
         const key = `${far ? "far" : `${HOLE.test(g.name) ? (ctx.light ? "hole" : "") : TINY.test(g.name) ? "tiny" : ""}${Math.floor((floats[i * W] + (info.shift ?? 0)) / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
