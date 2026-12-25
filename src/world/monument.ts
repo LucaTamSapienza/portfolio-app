@@ -1,12 +1,14 @@
 // The Colosseum set in its place: its light falls on the street and on whoever rides by, it lies in the puddles and slides over the paint.
 import { Color, Vector3, type Matrix3, type Mesh } from "three/webgpu";
-import { tintOf, type Soft } from "../core/matter.ts";
+import { tintOf, type Look, type Soft } from "../core/matter.ts";
 import type { Game } from "../game.ts";
 import { loadColosseum } from "./colosseum.ts";
 import { HaloSheet } from "./halo.ts";
 import type { Place } from "./place.ts";
 
 const MIX = new Color();
+/** How much of the light around an edge of the scooter gives back: warm, as from the arches. */
+const EDGE = new Color(0.11, 0.085, 0.06);
 /** The stretch of ground where its lamps are felt. */
 const YARD: [number, number, number, number] = [-150, -30, 150, 180];
 
@@ -29,5 +31,13 @@ export async function monument(g: Game, p: Place): Promise<boolean> {
     side(0, v.x); side(1, -v.x); side(2, v.y); side(3, v.y * 0.18); side(4, v.z); side(5, -v.z); // a little comes back from the ground
   };
   p.lamps = (x, y, z, out) => { add(out, 0, x, y + 0.6, z); add(out, 6, x, y + 3, z); };
-  p.leave.push(() => { halo.dispose(); C.dispose(); }); p.colosseum = C; p.root.add(C.root); return true;
+  // Against a lit monument a black scooter is a hole in the picture: a hair of that light runs along every edge that turns away from
+  // the eye, seat, fairing and tyres, as it already does on cloth. Not on glass, nor on the veil of a wheel that turns: they are all edge
+  const lined = new Map<Look, Color | undefined>(); let ridden: unknown = null;
+  const bare = () => { lined.forEach((c, l) => (l.fuzz = c)); lined.clear(); };
+  p.watch.push(() => {
+    const b = g.rider.body.root; if (ridden === b) return; ridden = b; bare();
+    b.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) { const l = m.userData.look as Look | undefined; if (l && !lined.has(l) && /^(atlas|paint)$/.test(m.name)) { lined.set(l, l.fuzz); l.fuzz = EDGE; } } });
+  });
+  p.leave.push(() => { bare(); halo.dispose(); C.dispose(); }); p.colosseum = C; p.root.add(C.root); return true;
 }
