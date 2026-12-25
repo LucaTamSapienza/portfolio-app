@@ -165,8 +165,8 @@ class Ground:
                     for t in polys(q.intersection(s.trod[1])) if s.trod else []:
                         if t.area > .02: s.emit(f"farbland{int(x // 120)}_{int(z // 120)}", "grass", t, lambda L: L, lambda L, W: W, q.bounds, lift=.02, dens=2.5, cell=.75, big=(.75, .75), mask=s.steps, chart=ch + LENT if ch >= 0 else -1, on=lawn)
     def kerbs(s, stone="kerb", width=0.13):
-        """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""
-        rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk")
+        """Kerb stones about a metre long, laid along a string, wherever a pavement meets the road."""
+        rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk"); s.string = []      # how far each stone is from the mason's string, for the audit
         if walk is None: return
         prepare(walk)
         s.underlay()
@@ -180,12 +180,12 @@ class Ground:
                     if low > .02 and contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
                         a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2 - .012))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2 - .012))[0]
                         A, B = (np.array([q[0], s.p.y(q[0], q[1]) + .8 * float(s.heave(q[0], q[1])) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
-                        # front of the stone looks at the road
+                        # front of the stone looks at the road. The mason pulled a string: seen from the saddle, along the line, six millimetres from a stone to the next are a kerb that jerks
                         # stones of one quarry, laid by one hand: the colour drifts slowly along the street, and from a stone to the next it hardly moves
-                        lift, nudge = rng.uniform(-.006, .008), rng.uniform(-.006, .006); g = .60 + .035 * np.sin(d * .11 + sg * 2) + .02 * np.sin(d * .43) + rng.uniform(-.035, .035); g *= .84 if s.p.name == "colosseo" else 1; warm = (g, g * rng.uniform(.97, 1), g * rng.uniform(.93, .97), rng.uniform(.3, .8)); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
+                        lift, nudge = rng.uniform(-.003, .004), rng.uniform(-.0015, .0015); g = .60 + .035 * np.sin(d * .11 + sg * 2) + .02 * np.sin(d * .43) + rng.uniform(-.035, .035); g *= .84 if s.p.name == "colosseo" else 1; warm = (g, g * rng.uniform(.97, 1), g * rng.uniform(.93, .97), rng.uniform(.3, .8)); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
                         # on a hill the pavement leans: two millimetres were not enough to keep it under the stone
                         along, up = U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)); mid = (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + (.006 if s.trees else .002) - 0.13) + W * nudge; round_ = rng.uniform(.016, .03); gap = rng.uniform(.001, .004)
-                        s.b.box(s.cell(r, d // ROW), stone, mid, along, up, W, (L - gap * 2, 0.26, width + 0.02), bevel=round_, tint=warm, mask=(0, .6, 0, worn), dens=8, faces="u" + ends, uv0=uv)
+                        s.b.box(s.cell(r, d // ROW), stone, mid, along, up, W, (L - gap * 2, 0.26, width + 0.02), bevel=round_, tint=warm, mask=(0, .6, 0, worn), dens=8, faces="u" + ends, uv0=uv); s.string.append(abs(nudge))
                         # earth and mortar show in the joints, never the void. A crack measured from inside would be black: it borrows the light of the stone over it
                         ch = s.cell(r, d // ROW); lent = int(s.b.items[(ch, stone)][-1][7][0]) + LENT if s.b.atlas else -1; e, m0 = along * (L / 2 + .02), (A + B) / 2 - UP * .015; f0, r0 = W * (width / 2 + .001), -W * .09
                         s.b.add(ch, "cement", [m0 - e + f0, m0 + e + f0, m0 + e + r0, m0 - e + r0, m0 - e + f0 - UP * .24, m0 + e + f0 - UP * .24], [UP, UP, UP, UP, W, W], [(0, 1, 2), (0, 2, 3), (4, 5, 1), (4, 1, 0)], (0, 0), (.23, .21, .185, .9), (0, 1, 0, 0), (L / 2, .07), lent)

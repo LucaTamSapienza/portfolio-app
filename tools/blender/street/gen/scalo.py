@@ -175,9 +175,17 @@ def kiosk(S, x, z, yaw):
         for k in range(n): y = y1 - (k + .5) * (y1 - y0) / n; b.box((c[0], y, c[1]), (ww, (y1 - y0) / n - .006, .022), np.array(hexrgb(G)) * rng.uniform(.9, 1.08), .5, .1, .8, bevel=.007, faces="fud", rot=(U, (0, 1, 0), W), dens=5)
     curtain((0, d / 2 - .08), (1, 0, 0), w - .2, 1.72, 2.55, (0, 0, 1)); [curtain((s * (w / 2 - .06), 0), (0, 0, -s), d - .2, .14, 2.55, (s, 0, 0)) for s in (-1, 1)]
     b.box((0, 1.4, -.2), (w - .22, 1.1, .02), "#1d1b18", .9, faces="f"); shelf = ["#b8443a", "#3c5f8f", "#d9c98a", "#e3ded2", "#5b8a6a", "#c98a3a", "#8a4a6a", "#cfcac0"]
-    for r_ in range(3):      # what is left on the racks
-        x0 = -w / 2 + .2
-        while x0 < w / 2 - .4: ww = rng.uniform(.17, .24); hh = ww * 1.3; rng.random() < .8 and b.box((x0 + ww / 2, .97 + r_ * .20 + hh / 2, d / 2 - .42 - r_ * .16), (ww, hh, .012), np.array(hexrgb(str(rng.choice(shelf)))) * rng.uniform(.75, 1), .4, grime=.1, faces="fu", rot=((1, 0, 0), (0, .94, -.34), (0, .34, .94)), dens=5); x0 += ww + rng.uniform(.01, .05)
+    tilt = ((1, 0, 0), (0, .94, -.34), (0, .34, .94)); lean = lambda x, y, z, u, v, out: (x + u, y + v * .94 + out * .34, z - v * .34 + out * .94)
+    for r_ in range(4):      # what is left on the racks: magazines one half over the other, each with its band, its picture and two lines of shouting. A cover all of one colour is a brick
+        x0 = -w / 2 + .17
+        while x0 < w / 2 - .40:
+            ww = rng.uniform(.20, .235); hh = ww * rng.uniform(1.26, 1.38); X0, Y0, Z0 = x0 + ww / 2, .955 + r_ * .165, d / 2 - .36 - r_ * .13; out = float(rng.uniform(0, .012)); paper, band, pic = (np.array(hexrgb(str(rng.choice(q)))) * rng.uniform(.85, 1) for q in (("#dcd6c8", "#cfc6b2", "#d9cfae", "#b9c4c8", "#c9b0a4"), shelf, ("#5a5048", "#7c6a58", "#4d5a66", "#8b6f5a", "#6b7a63", "#a08a72")))
+            if rng.random() < .93:
+                T = dict(grime=.12, faces="f", rot=tilt, dens=5); b.box(lean(X0, Y0, Z0, 0, hh / 2, out), (ww, hh, .008), paper, .42, grime=.12, faces="flru", rot=tilt, dens=5); b.box(lean(X0, Y0, Z0, -.01, hh * .88, out + .005), (ww * .78, hh * .13, .002), band, .42, **T)
+                pw, ph = ww * rng.uniform(.55, .86), hh * rng.uniform(.42, .60); b.box(lean(X0, Y0, Z0, rng.uniform(-.5, .5) * (ww * .9 - pw), hh * .47, out + .005), (pw, ph, .002), pic, .42, **T); b.box(lean(X0, Y0, Z0, -.02, hh * .40, out + .0065), (ww * .5, hh * .035, .002), band if rng.random() < .5 else paper, .42, **T)
+            x0 += ww * rng.uniform(.66, .92)
+    for k, x_ in enumerate((-.95, -.62, -.28, .10, .44, .83)):      # the papers of the day, in piles that went down unevenly
+        n_ = int(rng.integers(2, 7)); b.box((x_, .945 + n_ * .006, d / 2 + .10), (.29, n_ * .012, .36), "#cdc8ba", .9, grime=.2, faces="udlrf", rot=(unit(v3(1, 0, rng.normal(0, .05))), (0, 1, 0), (0, 0, 1))); b.box((x_, .9465 + n_ * .012, d / 2 + .02), (.25, .002, .05), "#33312e" if k % 3 else "#8f3029", .9, faces="u"); b.box((x_ - .06, .9465 + n_ * .012, d / 2 + .15), (.12, .002, .15), "#8b867b", .9, faces="u")
     for y, e, t, c in ((2.62, .0, .16, D), (2.72, .42, .07, G), (2.80, .30, .10, D), (2.90, .10, .12, G), (2.99, -.35, .10, D)): b.box((0, y, 0), (w + 2 * e, t, d + 2 * e), c, .5, bevel=.02, faces="udlrfb")
     b.box((0, 2.62, d / 2 + .02), (w - .5, .15, .03), "#c9c3ae", .5, faces="f")      # its board, blank since the sun ate it
     b.box((w / 2 + .34, .52, .55), (.42, .80, .34), "#5f6a66", .5, .2, bevel=.02, faces="udlrf"); b.box((-w / 2 - .30, .40, .4), (.34, .56, .30), "#a8322a", .5, bevel=.02, faces="udlrf")

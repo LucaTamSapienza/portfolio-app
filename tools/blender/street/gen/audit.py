@@ -42,6 +42,7 @@ def faults(fronts):
         for v in f.voids:      # where there is no wall, whatever was meant for the wall floats
             for q in f.bars():
                 if q[0] < v[1] - .01 and q[1] > v[0] + .01 and q[2] < v[3] - .01 and q[3] > v[2] + .01: out.append(f"{f.name}: something at u {q[0]:.2f}..{q[1]:.2f}, height {q[2]:.2f} hangs where the wall is open")
+        if not .6 < getattr(f, "foot", .7) < .8: out.append(f"{f.name}: the plinth has {f.foot:.2f} of the light of its wall: a black band, or none at all")
         for h in f.holes:      # a sill stands on what is under it: a plinth that climbs over it cuts the frame in two and leaves the sill alone in the middle of the stone
             for a, b, y in f.feet:
                 if h[2] > f.ground + .4 and a < (h[0] + h[1]) / 2 < b and h[2] - .001 < y + .02: out.append(f"{f.name}: the plinth, {y:.2f}, covers the sill of the window at u {h[0]:.2f}, height {h[2]:.2f}")
@@ -117,5 +118,7 @@ def check(S):
         if (over < .002).any(): raise SystemExit(str(Q[over < .002][:20].round(2).tolist()))
         gaps = seams(S); print(f"ground: {len(gaps)} cracks")
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
+    jerk = max(getattr(S.g, "string", None) or [0]); print(f"kerbs: {len(getattr(S.g, 'string', []))} stones, at most {jerk * 1000:.1f} mm out of line")
+    if jerk > .0025: raise SystemExit("a kerb that jerks from stone to stone")
     bad = faults(S.fronts) + wires(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

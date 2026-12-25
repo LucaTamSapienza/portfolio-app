@@ -7,7 +7,7 @@ from shapes import *
 
 def cover(L):
     """The sheet from cover.py: the game gets every second or sixth thread, the folds in between go to the normal map."""
-    d = np.load(os.path.join(os.environ["WORK"], "cover.npz")); P, rest = d["P"], d["rest"]; k = 8 if L else 2; full = skin(P, "sheet").N.reshape(P.shape); n = full if full[..., 1].mean() > 0 else -full; UV = np.stack([rest[..., 1], rest[..., 0]], -1)
+    d = np.load(os.path.join(os.environ["WORK"], "cover.npz")); P, rest = d["P"], d["rest"]; k = 12 if L else 2; full = skin(P, "sheet").N.reshape(P.shape); n = full if full[..., 1].mean() > 0 else -full; UV = np.stack([rest[..., 1], rest[..., 0]], -1)
     c = quads(P[::k, ::k], unit(n[::k, ::k]), "sheet" if not L else "sheet_far", UV[::k, ::k]); return [c], {}
 
 
