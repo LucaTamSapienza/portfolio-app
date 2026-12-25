@@ -48,7 +48,7 @@ function fans(p: BufferAttribute, tris: number[]) {
     const [a, b, c] = [tris[t], tris[t + 1], tris[t + 2]], ay = p.getY(a), az = p.getZ(a), by = p.getY(b) - ay, bz = p.getZ(b) - az, cy = p.getY(c) - ay, cz = p.getZ(c) - az, k = Math.min(40, Math.ceil(Math.max(Math.hypot(by, bz), Math.hypot(cy, cz)) / 0.0018));
     for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const y = ay + (by * i + cy * j) / k, z = az + (bz * i + cz * j) / k, v = (Math.hypot(y, z) - HUB) / (RIM - HUB); if (v >= 0 && v < 1) hit[Math.floor(v * H) * W + (Math.floor((Math.atan2(y, z) / (Math.PI * 2) + 1) * W) % W)] = 1; }
   }
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let q = 0, w = 0; for (let k = -n; k <= n; k++) { const f = smooth(1, 0.5, Math.abs(k) / n); q += f * hit[j * W + ((i + k + W) % W)]; w += f; } const o = (j * W + i) * 4; px[o] = px[o + 1] = px[o + 2] = 30 + 14 * smooth(0.55, 1, j / H); px[o + 3] = 255 * Math.min(0.9, (q / w) * 1.1); }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let q = 0, w = 0; for (let k = -n; k <= n; k++) { const f = smooth(1, 0.5, Math.abs(k) / n); q += f * hit[j * W + ((i + k + W) % W)]; w += f; } const o = (j * W + i) * 4; px[o] = px[o + 1] = px[o + 2] = 5 + 3 * smooth(0.55, 1, j / H); /* black satin: at a tenth of grey the sun made them brown wedges on the black of the mudguard */ px[o + 3] = 255 * Math.min(0.9, (q / w) * 1.1); }
   const m = new DataTexture(px, W, H, RGBAFormat); m.minFilter = m.magFilter = LinearFilter; m.wrapS = RepeatWrapping; m.needsUpdate = true; return m;
 }
 /** The tyre without its cuts: on the road they run into each other, and all that a picture keeps of them is a comb of white dashes. */
