@@ -54,6 +54,13 @@ if lids:
     P, F = [], []
     for b in lids: q = np.array(b["poly"], "f4"); k = sum(map(len, P)); P.append(np.stack([q[:, 0], np.full(len(q), b.get("y", 0) - .45, "f4"), q[:, 1]], 1)); F += [[k, k + i, k + i + 1] for i in range(1, len(q) - 1)]
     P = np.concatenate(P); mesh("lids", P, np.array(F), np.full_like(P, .03)).data.materials.append(solid)
+# behind every mouth the tunnel is drawn by the game: here it is a dark sack, or the sun would come in from under the hill and set the arch on fire
+if plan["portals"]:
+    P, F = [], []
+    for q in plan["portals"].values():
+        s, c = np.sin(q["yaw"]), np.cos(q["yaw"]); k = sum(map(len, P)); at = lambda u, y, d: (q["x"] + u * c + d * s, q["y"] + y, q["z"] - u * s + d * c)
+        P.append(np.array([at(u, y, d) for d in (.09, 40) for u, y in ((-6, -.6), (6, -.6), (6, 7.6), (-6, 7.6))], "f4")); F += [[k + i, k + (i + 1) % 4, k + 4 + (i + 1) % 4] for i in range(4)] + [[k + i, k + 4 + (i + 1) % 4, k + 4 + i] for i in range(4)] + [[k + 4, k + 5, k + 6], [k + 4, k + 6, k + 7]]
+    P = np.concatenate(P); mesh("sacks", P, np.array(F), np.full_like(P, .06)).data.materials.append(solid)
 if "colosseum" in plan:      # the monument is not mine, its shadow and its light are: a shell that hides the sky, and gold in the arches
     q = plan["colosseum"]; n = q["arches"]; t = np.arange(n + 1) / n * 2 * np.pi; ring = lambda r, y: np.stack([np.cos(t) * (q["a"] - r), np.full(n + 1, y), np.sin(t) * (q["b"] - r)], 1); high = np.where((np.degrees(t) >= q["outerFrom"]) & (np.degrees(t) <= q["outerTo"]), q["height"], 32.0)
     lo, hi = ring(0, -1), ring(0, 0); hi[:, 1] = high; i = np.arange(n); F = np.concatenate([np.stack([i, i + 1, i + n + 2], 1), np.stack([i, i + n + 2, i + n + 1], 1)]); P = np.concatenate([lo, hi]); mesh("shell", P, F, np.full_like(P, .4)).data.materials.append(solid)

@@ -2,7 +2,7 @@
 import { Color, Vector3 } from "three/webgpu";
 import { CameraRig } from "./actors/camera.ts";
 import { enrol, enrolLater } from "./actors/cast.ts";
-import { ActorLight, facing, type SoftLight } from "./actors/lit.ts";
+import { ActorLight, above, facing, type SoftLight } from "./actors/lit.ts";
 import { Rider } from "./actors/rider.ts";
 import { Assets } from "./core/assets.ts";
 import { Instinct, type Oncoming } from "./actors/instinct.ts";
@@ -43,7 +43,7 @@ export class Game {
   readonly stage: Stage; readonly input: Input; readonly hud = new Hud(); readonly clock = new Clock(); readonly rig = new CameraRig(); readonly rider = new Rider(); readonly pilot = new Autopilot(); readonly hands = new Instinct(); readonly sound = new Sound(); readonly contact = new Contact();
   assets!: Assets; surround!: Surround; mirror: Mirror | null = null; light!: ActorLight; kit!: StreetKit; tunnels!: TunnelKit;
   /** What shines into each tunnel from outside. */
-  private mouths: { x: number; z: number; light: Color }[] = [];
+  private mouths: { x: number; z: number; light: Color; /** What falls on the road there. */ floor: Color }[] = [];
   /** Baked light of the place, once it has some. */
   soft: SoftLight | null = null;
   rainfall!: Rain;
@@ -82,7 +82,7 @@ export class Game {
     const j = this.journey; j.dress = (p) => dress(this, p); j.onSoon = (n) => pack.ahead(n); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
     j.onLeave = () => { this.playing.forEach((p) => p.dispose?.()); this.playing = []; this.near = null; this.hud.hint(null); this.sound.leave(j.passage?.to); };
     j.onEnter = (p) => { this.sound.enter(p.name, p.plan); this.playing = (this.plays[p.name] ?? []).map((f) => f(this, p)); this.ride.s = 0; this.pilot.reset(); this.rain = 0; const l = p.level; this.light.extra = p.lamps; this.soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null;
-      const h = this.air.hour; this.rig.side = h.side ?? -1; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); return { x: m.x, z: m.z, light: this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6) }; });
+      const h = this.air.hour; this.rig.side = h.side ?? -1; this.mouths = Object.values(p.mouths).map(({ portal: m }) => { const dx = -Math.sin(m.yaw), dz = -Math.cos(m.yaw); const light = this.soft ? facing(this.soft, m.x + dx * 6, m.z + dz * 6, dx, dz) : new Color(h.horizon[0], h.horizon[1], h.horizon[2]).multiplyScalar(0.6); return { x: m.x, z: m.z, light, floor: this.soft ? above(this.soft, m.x + dx * 3, m.z + dz * 3) : light }; });
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); bar(0.5); pack.onArrival = null;
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => this.rest(this.resting));
@@ -201,7 +201,7 @@ export class Game {
   /** Daylight at the nearest mouth, and how much of the air outside is between the eye and the tiles. */
   private gloom(x: number, z: number) {
     const k = this.tunnels.skin, u = this.air.u; let best = Infinity; k.out.value = this.journey.passage ? 0 : this.journey.open; if (this.journey.passage) return;
-    for (const m of this.mouths) { const d = Math.hypot(m.x - x, m.z - z); if (d < best) { best = d; k.outside.value.copy(m.light).multiplyScalar(1 - this.air.cloud * 0.5); } }
+    for (const m of this.mouths) { const d = Math.hypot(m.x - x, m.z - z); if (d < best) { best = d; for (const [u, c] of [[k.outside, m.light], [k.floor, m.floor]] as const) u.value.copy(c).multiplyScalar(1 - this.air.cloud * 0.5); } }
     if (this.soft) { k.veil.value.copy(u.haze.value).lerp(u.gold.value, 0.18); k.thick.value = u.thick.value; } else { k.veil.value.copy(u.horizon.value); k.thick.value = 1 / u.air.value; }
   }
   /** The headlight goes where the bars point. */

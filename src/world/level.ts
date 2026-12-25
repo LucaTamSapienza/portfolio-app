@@ -82,7 +82,8 @@ function settle(m: Mesh, worn = false) {
     nor[i * 4] = Math.round(a.normal.getX(i) * 127); nor[i * 4 + 1] = Math.round(a.normal.getY(i) * 127); nor[i * 4 + 2] = Math.round(a.normal.getZ(i) * 127); uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
     for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
   }
-  if (worn) for (let i = 0; i < n * 4; i += 4) if (msk[i + 1] > 250 && Math.abs(nor[i + 1]) < 90) { const x = nor[i], y = nor[i + 1] + 127 * 2.6, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
+  // and the round edge of its top would draw an orange line around every stone
+  if (worn) for (let i = 0; i < n * 4; i += 4) { const lean = msk[i + 1] > 250 ? (Math.abs(nor[i + 1]) < 90 ? 2.6 : 0) : nor[i + 1] < 122 ? 2.2 : 0; if (!lean) continue; const x = nor[i], y = nor[i + 1] + 127 * lean, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
   m.geometry.dispose(); return assemble(pos, nor, uvs, spot, col, msk, idx);
 }
 

@@ -1,5 +1,5 @@
 // How a place gets its looks: the finished level when it is on disk, grey boxes for whatever is still missing.
-import { Vector3, type Camera, type Mesh } from "three/webgpu";
+import { Vector3, Vector4, type Camera, type Mesh } from "three/webgpu";
 import { Starlings } from "../fx/starlings.ts";
 import type { Game } from "../game.ts";
 import { raise } from "../play/goddess.ts";
@@ -10,17 +10,18 @@ import { HOURS } from "./hours.ts";
 import { kerbside } from "./kerbside.ts";
 import { loadLevel, type Behind } from "./level.ts";
 import { monument } from "./monument.ts";
-import type { Place } from "./place.ts";
+import { lampOf, type Place } from "./place.ts";
 import { stains } from "./stains.ts";
 import { Sweep } from "./sweep.ts";
 import { Thrift } from "./thrift.ts";
 import { loadTrees } from "./trees.ts";
+import { onRoad } from "./tunnel/glow.ts";
 
 export async function dress(g: Game, p: Place) {
   const skip = new Set(["home"]), grey = new URLSearchParams(location.search).has("grey"), tier = g.stage.tier;
   const finished = !grey && (await g.assets.has(`levels/${p.name}/level.json`)), woods = grey ? null : await loadTrees(g.assets, { light: tier.lod === 1, soft: tier.temporal });
   if (finished) {
-    const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods, shade: HOURS[p.name].shade, setts: p.plan.zones.setts as number | undefined }); l.covers.forEach((c) => skip.add(c)); p.level = l; l.behind = p.plan.zones.behind as Behind[] | undefined; p.root.add(l.root); if (tier.lod === 1) { const s = new Sweep(l.root.children as Mesh[], l.root), f = (c: Camera) => s.update(c); g.stage.before.add(f); p.leave.push(() => { g.stage.before.delete(f); s.dispose(); }); } if (!g.started) g.stage.ahead(l.root); for (const [x, z, r] of l.info.anchors.piers ?? []) p.walls.add([x, z, x, z, r]); await hang(g, p);
+    const l = await loadLevel(p.name, { ktx2: g.assets.ktx2, kit: g.kit, light: tier.lod === 1, pines: !!woods, shade: HOURS[p.name].shade, setts: p.plan.zones.setts as number | undefined }); l.covers.forEach((c) => skip.add(c)); p.level = l; l.light.gates = Object.values(p.mouths).map(({ id, portal: q }) => ({ at: new Vector4(q.x, q.z, Math.sin(q.yaw), Math.cos(q.yaw)), tint: lampOf(p.name, id).multiplyScalar(onRoad()) })); l.behind = p.plan.zones.behind as Behind[] | undefined; p.root.add(l.root); if (tier.lod === 1) { const s = new Sweep(l.root.children as Mesh[], l.root), f = (c: Camera) => s.update(c); g.stage.before.add(f); p.leave.push(() => { g.stage.before.delete(f); s.dispose(); }); } if (!g.started) g.stage.ahead(l.root); for (const [x, z, r] of l.info.anchors.piers ?? []) p.walls.add([x, z, x, z, r]); await hang(g, p);
   }
   if (!grey && p.plan.colosseum && (await monument(g, p))) skip.add("colosseum");
   if (!grey) {

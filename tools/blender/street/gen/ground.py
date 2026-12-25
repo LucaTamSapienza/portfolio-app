@@ -110,11 +110,11 @@ class Ground:
                     l = min(rng.uniform(0.8, 1.15), r.length - d); m = d + l / 2; c = r.at(m, sg * (r.width / 2 + 0.3))[0]; f = r.at(m, sg * (r.width / 2 - 0.3))[0]
                     low = float(s.fall(c)[0])
                     if low > .02 and contains_xy(walk, *c) and contains_xy(s.paved, *f) and (s.only is None or contains_xy(s.only, *c)):
-                        a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2))[0]
+                        a, b = r.at(d + 0.0015, sg * (r.width / 2 + width / 2 - .012))[0], r.at(d + l - 0.0015, sg * (r.width / 2 + width / 2 - .012))[0]      # a little over the edge of the road: straight stones on a bend
                         A, B = (np.array([q[0], s.p.y(q[0], q[1]) + KERB * float(s.fall(r.at(e, sg * (r.width / 2 + .3))[0])[0]), q[1]]) for q, e in ((a, d + .01), (b, d + l - .01))); U = B - A; L = np.linalg.norm(U); U = U / L; W = unit(np.cross(U, UP)) * (1 if sg > 0 else -1)
                         # front of the stone looks at the road
                         # earth and mortar show in the joints, never the void
-                        s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 - UP * .143 - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
+                        s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 - UP * .143 - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.23, .21, .185, .9), mask=(0, 1, 0, 0), dens=1, faces="fu", lm=False)      # a crack sees a slice of sky: measured from inside the stone it would be black
                         lift, nudge = rng.uniform(-.006, .008), rng.uniform(-.006, .006); g = rng.uniform(0.5, .82); warm = (g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
                         # tyres and gutter water keep the face that looks at the road twice as dark as the top
                         for faces, k, foot in (("u" + ends, 1, .6), ("f", rng.uniform(.5, .62), 1)): s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + .002 - 0.13) + W * nudge, U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(*(c * k for c in warm[:3]), warm[3]), mask=(0, foot, 0, worn), dens=8, faces=faces, uv0=uv)
@@ -125,7 +125,7 @@ class Ground:
         for x in np.arange(x0, x1, cell):
             for z in np.arange(z0, z1, cell):
                 for q in polys(near.intersection(sbox(x, z, x + cell, z + cell))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
-        P = np.array(P); s.b.add("under", "cement", np.stack([P[:, 0], s.p.y(P[:, 0], P[:, 1]) - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.16, .145, .125, .9), (0, 1, 0, 0))
+        P = np.array(P); s.b.add("under", "cement", np.stack([P[:, 0], s.p.y(P[:, 0], P[:, 1]) - .13, P[:, 1]], 1), UP, up_facing(P, np.array(F)), P, (.27, .245, .21, .9), (0, 1, 0, 0))
     def skirts(s):
         """Where a pavement ends without a kerb its thickness shows: at the head of a street, along a lawn."""
         walk = s.p.areas.get("sidewalk")
