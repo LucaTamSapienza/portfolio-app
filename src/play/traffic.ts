@@ -4,15 +4,16 @@ import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, PlaneGeom
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Folk, Person, type Look } from "../actors/folk.ts";
 import { softAt } from "../actors/lit.ts";
-import { arrange, clear, outfit, solid, type Soft } from "../core/matter.ts";
-import { approach, damp, rng, smooth } from "../core/math.ts";
+import { arrange, clear, here, outfit, solid, type Soft } from "../core/matter.ts";
+import { approach, clamp, damp, rng, smooth } from "../core/math.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Oncoming } from "../actors/instinct.ts";
 import { glare, pool, smear } from "../fx/patches.ts";
+import { Vapour } from "../fx/vapour.ts";
 import type { Passer as Voice } from "../sound/passer.ts";
 import type { Route } from "../world/layout.ts";
 import { otherLane } from "../world/oncoming.ts";
-import { undercoat } from "../world/kerbside.ts";
+import { undercoat, worn } from "../world/kerbside.ts";
 import type { Place } from "../world/place.ts";
 import { plateOn } from "../world/plates.ts";
 import { stains } from "../world/stains.ts";
@@ -38,11 +39,11 @@ export function lampsOf(model: Object3D): Vector3[] {
 }
 
 class Vehicle implements Oncoming {
-  readonly root = new Group(); x = 0; z = 0; vx = 0; vz = 0; r = 1.5; s = 0; v = 0; gone = false; private yaw = 0; private y = 0; private pull = 0.4; private wait = 0; private wheels: Object3D[] = []; private body: Object3D | null = null; private lamps: Mesh[] = []; private glow = new Vector3(); private shade: Mesh; private skins: Mesh[] = []; private voice: Voice | null = null; private lightAge = 9; private flash = 0; private pitch = 0; private t = 0; private horned = 0; private eyes: Vector3[] = []; private to = new Vector3(); readonly driver: Person | null; onBump: (() => void) | null = null;
+  readonly root = new Group(); x = 0; z = 0; vx = 0; vz = 0; r = 1.5; s = 0; v = 0; gone = false; private yaw = 0; private y = 0; private pull = 0.4; private wait = 0; private wheels: Object3D[] = []; private body: Object3D | null = null; private lamps: Mesh[] = []; private glow = new Vector3(); private shade: Mesh; private skins: Mesh[] = []; private voice: Voice | null = null; private lightAge = 9; private flash = 0; private pitch = 0; private roll = 0; private was = 0; private rims: Mesh[] = []; private smoke: Vapour | null = null; private puff = 0; private breath = new Vector3(); private t = 0; private horned = 0; private eyes: Vector3[] = []; private to = new Vector3(); readonly driver: Person | null; onBump: (() => void) | null = null;
   constructor(readonly g: Game, readonly place: Place, readonly lane: Route, readonly what: Passing, model: Object3D, start: number, crew: Folk | null) {
     const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
     outfit(shape, (l, n, m) => { if (n === "paint") undercoat(l, m, what.paint[3], what.paint[4]); if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
-    const tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) this.wheels.push(o); if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") m.userData.tint = tint; } });
+    const wear = worn(what.at + 3.3, k.axle, 0.8), tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) { this.wheels.push(o); o.traverse((q) => { if ((q as Mesh).isMesh) this.rims.push(q as Mesh); }); } if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") { m.userData.tint = tint; m.userData.wear = wear; } } });
     plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "city" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye
     const flare = clear({ map: glare(), lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 5 : 16) }, "flare"); this.eyes = lampsOf(shape); for (const e of this.eyes) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.copy(e); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
@@ -52,6 +53,8 @@ class Vehicle implements Oncoming {
     const g2 = new PlaneGeometry(1, 1, 1, 6); g2.rotateX(Math.PI / 2); g2.translate(0, 0, 0.5); this.shade = new Mesh(arrange(g2), clear({ map: smear(), lit: 0, specular: 0 }, "stain")); this.shade.matrixAutoUpdate = false; this.shade.renderOrder = 1; this.shade.userData.unseen = true; this.shade.visible = place.plan.sky.sunElevation > 0;
     // nobody has invented the van that goes to the market by itself
     this.driver = crew ? new Person(crew, what.who, k.drives, start % 1) : null; if (this.driver) { const d = this.driver.mesh; d.position.set(k.seat[0], k.seat[1], k.seat[2]); d.userData.unseen = false; (this.body ?? this.root).add(d); }
+    // two strokes, forty years: it announces itself, and leaves a blue thread behind
+    if (what.kind === "ape") { this.smoke = new Vapour(g.stage.tier.lod === 1 ? 10 : 26); place.root.add(this.smoke.mesh); }
     this.move(0); this.voice = null;
   }
   /** Metres ahead of him and to his left, for a point on the ground. */
@@ -61,6 +64,8 @@ class Vehicle implements Oncoming {
     const want = blocked ? 0 : this.what.speed * (1 - 0.35 * smooth(16, 6, Math.abs(this.lane.length - this.s))), was = this.v; this.v = approach(this.v, want, dt * (blocked ? 7.5 : 1.7)); this.pull = damp(this.pull, this.v < want - 0.1 ? 1 : 0.35, 3, dt); this.pitch = damp(this.pitch, (this.v - was) / Math.max(dt, 1e-3) * -0.006, 6, dt);
     this.wait = blocked && this.v < 1 ? this.wait + dt : 0; this.horned -= dt; if (blocked && this.horned <= 0 && (this.v > 2 || this.wait > 1.6)) { this.horned = 4.5; this.answer(this.v > 2 ? 2 : 1); }
     this.s += this.v * dt; if (this.s > this.lane.length - k.l) { this.gone = true; return; } this.move(dt); this.push(q, k);
+    for (const m of this.rims) m.userData.fast = 3.2 * smooth(2.5, 9, this.v);
+    if (this.smoke) { const q = this.smoke, up = here.at[1].elements; q.light.set(up[3] + 0.02, up[4] + 0.022, up[5] + 0.03).multiplyScalar(0.55); this.puff -= dt * (0.4 + this.pull); if (this.puff < 0) { this.puff = 0.085; this.to.set(0.24, 0.27, -k.l - 0.02).applyMatrix4(this.root.matrixWorld); q.emit(this.to, this.breath.set(this.vx * 0.35 + (Math.random() - 0.5) * 0.3, 0.1, this.vz * 0.35 + (Math.random() - 0.5) * 0.3), 0.09, 0.75, 1.5 + Math.random() * 0.7, 0.12); } q.update(dt, g.rig.camera); }
     this.voice ??= g.sound.passer(k.voice); this.voice?.at(this.x, this.y + 0.7, this.z, this.v, this.pull, g.rain, dt);
     const cam = g.rig.camera; this.flash = Math.max(0, this.flash - dt); const on = this.flash > 0 ? (Math.sin(this.flash * 26) > 0 ? 2.2 : 0.5) : 1; this.glow.set(30, 27, 21).multiplyScalar(on); const d = cam.position.distanceTo(this.root.position), front = smooth(0.04, 0.6, (Math.sin(this.yaw) * (cam.position.x - this.x) + Math.cos(this.yaw) * (cam.position.z - this.z)) / Math.max(d, 1));
     const inv = this.root.quaternion.clone().invert().multiply(cam.quaternion); this.lamps.forEach((m, i) => { m.visible = front > 0.01; m.quaternion.copy(inv); this.to.copy(cam.position); this.root.worldToLocal(this.to); m.position.copy(this.eyes[i]).add(this.to.sub(this.eyes[i]).setLength(Math.min(0.12, this.to.length() * 0.3))); /* in front of its own glass, along the line of sight and never aside */ m.scale.setScalar((0.24 + d * 0.0125) * (0.4 + 0.6 * front) * (0.7 + 0.3 * on)); });
@@ -70,7 +75,7 @@ class Vehicle implements Oncoming {
   private move(dt: number) {
     const k: Kind = KINDS[this.what.kind], G = this.place.ground, a = this.lane.at(this.s + k.axle / 2), c = this.lane.at(this.s - k.axle / 2), yaw = Math.atan2(a.x - c.x, a.z - c.z), ya = G.height(a.x, a.z), yc = G.height(c.x, c.z); this.x = (a.x + c.x) / 2; this.z = (a.z + c.z) / 2; this.y = (ya + yc) / 2; this.yaw = yaw; this.vx = Math.sin(yaw) * this.v; this.vz = Math.cos(yaw) * this.v;
     const o = this.root; o.position.set(this.x, this.y, this.z); o.rotation.set(-Math.atan2(ya - yc, k.axle), yaw, 0, "YXZ"); for (const w of this.wheels) w.rotation.x += (this.v * dt) / k.r;
-    if (this.body) { const n = this.v * 0.1; this.body.rotation.x = this.pitch + Math.sin(this.t * 13.1) * 0.0022 * n; this.body.rotation.z = Math.sin(this.t * 9.3 + 1) * 0.0032 * n; this.body.position.y = Math.sin(this.t * 17.7) * 0.0026 * n; }
+    if (this.body) { const n = this.v * 0.1; if (dt > 0) { const bend = Math.atan2(Math.sin(yaw - this.was), Math.cos(yaw - this.was)) / dt; this.roll = damp(this.roll, clamp(bend * this.v * 0.011, -0.05, 0.05), 3.5, dt); } this.was = yaw; this.body.rotation.x = this.pitch + Math.sin(this.t * 13.1) * 0.0022 * n; this.body.rotation.z = this.roll + Math.sin(this.t * 9.3 + 1) * 0.0032 * n; this.body.position.y = Math.sin(this.t * 17.7) * 0.0026 * n; }
     if (this.shade.visible) { // away from the sun, over whatever the road does
       const [sx, sz] = this.place.plan.sky.sunToward, l = Math.hypot(sx, sz), fx = -sx / l, fz = -sz / l, long = 9.5, wide = Math.abs(Math.cos(yaw) * fz - Math.sin(yaw) * -fx) * k.w * 2 + Math.abs(Math.sin(yaw) * fz + Math.cos(yaw) * -fx) * k.l * 2, y1 = G.height(this.x + fx * long, this.z + fz * long); this.shade.matrix.set(fz * wide, 0, fx * long, this.x, 0, 1, y1 - this.y, this.y + 0.02, -fx * wide, 0, fz * long, this.z, 0, 0, 0, 1); this.shade.matrixWorldNeedsUpdate = true;
     }
@@ -82,7 +87,7 @@ class Vehicle implements Oncoming {
   }
   /** Horn and lights. */
   answer(times = 1) { this.flash = 0.5; this.voice?.horn(times); }
-  leave() { this.voice?.rest(); this.root.removeFromParent(); this.shade.removeFromParent(); }
+  leave() { this.voice?.rest(); this.smoke?.dispose(); this.root.removeFromParent(); this.shade.removeFromParent(); }
 }
 
 /** Oranges: some stay in the van, some decide to see the city. */

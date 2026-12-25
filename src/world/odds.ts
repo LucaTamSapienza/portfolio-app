@@ -1,0 +1,82 @@
+// What tells one parked car from the next: what is behind its glass, what somebody left under a wiper, wheels that were
+// not straightened, a rack, a trade written on the side by a sign painter who has retired.
+import { BufferAttribute, BufferGeometry, CanvasTexture, Float32BufferAttribute, Matrix4, Mesh, SRGBColorSpace, Vector3 } from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { arrange, clear } from "../core/matter.ts";
+import { rng } from "../core/math.ts";
+
+const canvas = (w: number, h: number, draw: (x: CanvasRenderingContext2D) => void) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d")!); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t; };
+let glass: CanvasTexture | null = null;
+/** All the glass of a car on one sheet: windscreen above; side windows, coloured lenses and clear ones below. How opaque it is, is how much of it one sees before what is behind. */
+export function panes() {
+  return (glass ??= canvas(1024, 1024, (x) => {
+    const r = rng(8), haze = (a: number, b: number, w: number, h: number, n: number, c: string) => { x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.fillStyle = c; for (let i = 0; i < n; i++) { const R = 8 + r() * 60, u = a + r() * w, v = b + r() * h, g = x.createRadialGradient(u, v, 0, u, v, R); g.addColorStop(0, c); g.addColorStop(1, "rgba(150,144,132,0)"); x.fillStyle = g; x.fillRect(u - R, v - R, R * 2, R * 2); } x.restore(); };
+    // windscreen: green in its thickness, dust everywhere but where the wipers go, a black band baked on its edge that ends in dots
+    x.fillStyle = "rgba(12,19,17,.3)"; x.fillRect(0, 0, 1024, 512); x.fillStyle = "rgba(142,136,124,.2)"; x.fillRect(0, 0, 1024, 512); haze(0, 0, 1024, 512, 160, "rgba(150,144,132,.05)");
+    for (const u of [330, 730]) { x.save(); x.beginPath(); x.moveTo(u, 520); x.arc(u, 520, 400, -Math.PI * 0.94, -Math.PI * 0.12); x.closePath(); x.globalCompositeOperation = "destination-out"; x.fillStyle = "#000"; x.fill(); x.globalCompositeOperation = "destination-over"; x.fillStyle = "rgba(12,19,17,.3)"; x.fill(); x.globalCompositeOperation = "source-over"; x.strokeStyle = "rgba(160,152,138,.3)"; x.lineWidth = 5; x.stroke(); x.restore(); }
+    const band = x.createLinearGradient(0, 0, 0, 120); band.addColorStop(0, "rgba(14,24,30,.6)"); band.addColorStop(1, "rgba(14,24,30,0)"); x.fillStyle = band; x.fillRect(0, 0, 1024, 120);
+    x.fillStyle = "rgba(4,4,5,.96)"; x.fillRect(0, 0, 1024, 20); x.fillRect(0, 0, 18, 512); x.fillRect(1006, 0, 18, 512); x.fillRect(0, 488, 1024, 24); for (let i = 0; i < 4; i++) for (let k = 0; k < 86; k++) { x.beginPath(); x.arc(k * 12 + (i % 2) * 6, 25 + i * 9, 4.6 - i, 0, 7); x.fill(); } for (let k = 0; k < 5; k++) x.fillRect(470 + k * 18, 20, 12, 34 - Math.abs(k - 2) * 6);
+    x.fillStyle = "rgba(196,200,190,.95)"; x.fillRect(916, 400, 44, 58); x.fillStyle = "rgba(60,110,80,.95)"; x.fillRect(921, 405, 34, 20);
+    // side windows: darker, rain has dried on them, somebody never winds them all the way up
+    const side = x.createLinearGradient(0, 512, 0, 1024); side.addColorStop(0, "rgba(10,14,14,.42)"); side.addColorStop(0.7, "rgba(20,24,23,.44)"); side.addColorStop(1, "rgba(92,88,80,.56)"); x.fillStyle = side; x.fillRect(0, 512, 512, 512); haze(0, 512, 512, 512, 70, "rgba(150,144,132,.05)");
+    for (let k = 0; k < 90; k++) { const u = r() * 512, v = 520 + r() * 300, l = 40 + r() * 180; x.fillStyle = `rgba(165,158,145,${0.03 + r() * 0.07})`; x.fillRect(u, v, 1.5 + r() * 2, Math.min(l, 1020 - v)); }
+    x.fillStyle = "rgba(255,255,255,.66)"; x.fillRect(512, 512, 512, 512); x.clearRect(768, 768, 256, 256); x.fillStyle = "rgba(170,178,180,.14)"; x.fillRect(768, 768, 256, 256);
+  }));
+}
+/** Where a point of the glass of a car is on that sheet. */
+export function paneAt(name: string, x: number, y: number, z: number, front: { low: number; high: number; wide: number }): [number, number] {
+  if (name === "glass_clear") return y > front.low - 0.02 && front.high > front.low ? [Math.min(0.996, Math.max(0.004, x / front.wide / 2 + 0.5)), 0.504 + 0.492 * Math.min(1, Math.max(0, (y - front.low) / (front.high - front.low)))] : [0.87, 0.13];
+  if (name === "glass_side" || name === "glass_smoke") return [0.004 + 0.492 * (((Math.abs(x) < 0.45 ? x : z) * 0.42 + 9.5) % 1), 0.006 + 0.488 * Math.min(1, Math.max(0, (y - 0.95) / 0.5))]; return [0.6, 0.4];
+}
+
+/** Turned front wheels, and tyres of the grey that tyres are: `at` is half the track and the two axles, `R` the wheel. */
+export function wheels(g: BufferGeometry, at: [number, number, number, number], R: number, turn: number) {
+  const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, c = Math.cos(turn), s = Math.sin(turn);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), side = Math.sign(x), front = z > 0, d = Math.hypot(z - (front ? at[1] : at[2]), y - R); if (d > R + 0.016 || Math.abs(x) < at[0] - 0.115) continue;
+    if (d > R * 0.7) C.setXYZ(i, C.getX(i) * 0.8, C.getY(i) * 0.86, C.getZ(i) * 0.94); if (!front || !turn) continue;
+    const X = x - side * at[0], Z = z - at[1]; P.setXYZ(i, side * at[0] + X * c + Z * s, y, at[1] + Z * c - X * s); const a = N.getX(i), b = N.getZ(i); N.setXYZ(i, a * c + b * s, N.getY(i), b * c - a * s);
+  }
+}
+
+/** Steel tube bent into a rack, tied planks and a folded tarpaulin on it: a van that goes to the market never goes empty. */
+export function rack(uv: [number, number]): BufferGeometry {
+  const list: BufferGeometry[] = [], bar = (a: number[], b: number[], w: number, h: number, dye: number[]) => {
+    const A = new Vector3(...a), B = new Vector3(...b), t = B.clone().sub(A).normalize(), u = Math.abs(t.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0), s = new Vector3().crossVectors(t, u).normalize(); u.crossVectors(s, t); const pos: number[] = [], nor: number[] = [], idx: number[] = [], face = (n: Vector3, q: Vector3[]) => { const o = pos.length / 3; for (const v of q) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); } idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }, at = (e: Vector3, i: number, j: number) => e.clone().addScaledVector(s, i * w).addScaledVector(u, j * h);
+    for (const [i, j, k, l] of [[1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1], [-1, -1, 1, -1]]) face(s.clone().multiplyScalar((i + k) / 2).addScaledVector(u, (j + l) / 2).normalize(), [at(A, i, j), at(B, i, j), at(B, k, l), at(A, k, l)]); face(t.clone().negate(), [at(A, -1, -1), at(A, 1, -1), at(A, 1, 1), at(A, -1, 1)]); face(t, [at(B, 1, -1), at(B, -1, -1), at(B, -1, 1), at(B, 1, 1)]);
+    const g = new BufferGeometry(), n = pos.length / 3; g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => uv[i % 2]), 2)); g.setAttribute("uv1", g.attributes.uv.clone()); g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => dye[i % 3]), 3)); g.setIndex(idx); list.push(arrange(g));
+  }, iron = [0.13, 0.125, 0.12], y = 1.9;
+  for (const s of [-1, 1]) { bar([s * 0.6, y, 0.3], [s * 0.6, y, -1.92], 0.012, 0.012, iron); for (const z of [0.15, -0.6, -1.3, -1.85]) bar([s * 0.6, y, z], [s * 0.645, 1.755, z], 0.009, 0.013, iron); } for (let k = 0; k < 7; k++) bar([-0.6, y - 0.012, 0.25 - k * 0.35], [0.6, y - 0.012, 0.25 - k * 0.35], 0.01, 0.01, iron); bar([-0.6, y + 0.1, 0.3], [0.6, y + 0.1, 0.3], 0.01, 0.01, iron); for (const s of [-1, 1]) bar([s * 0.6, y, 0.3], [s * 0.6, y + 0.1, 0.3], 0.01, 0.01, iron);
+  for (const [x, w, z0, z1, c] of [[-0.42, 0.075, 0.2, -1.95, 0.3], [-0.25, 0.07, 0.28, -1.8, 0.24], [-0.33, 0.08, 0.1, -1.7, 0.27]] as const) bar([x, y + (c === 0.27 ? 0.044 : 0.014), z0], [x + 0.03, y + (c === 0.27 ? 0.044 : 0.014), z1], w, 0.014, [c, c * 0.74, c * 0.5]); bar([0.12, y + 0.07, -1.0], [0.4, y + 0.075, -1.03], 0.24, 0.07, [0.05, 0.11, 0.085]);
+  const g = mergeGeometries(list)!; g.userData.arranged = true; return g;
+}
+
+let paper: ReturnType<typeof clear> | null = null;
+/** Lettering (above), a silver sunshade, papers that nobody asked for. */
+const sheet = () => (paper ??= clear({ map: canvas(1024, 512, (x) => {
+  const r = rng(5); x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "rgba(36,84,56,.8)"; x.font = "800 124px 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif"; x.setTransform(1, 0, 0, 1.1, 0, 0); x.fillText("ORTOFRUTTA", 512, 84, 960); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "rgba(122,44,30,.72)"; x.font = "italic 600 54px 'Helvetica Neue', Arial, sans-serif"; x.fillText("dal campo al mercato", 512, 208, 800);
+  x.globalCompositeOperation = "destination-out"; for (let i = 0; i < 1500; i++) { x.fillStyle = `rgba(0,0,0,${0.2 + r() * 0.6})`; const u = r() * 1024, v = r() * 256; x.fillRect(u, v, 1 + r() ** 4 * 26, 1 + r() ** 3 * 5); } const g = x.createLinearGradient(0, 0, 1024, 0); g.addColorStop(0, "rgba(0,0,0,.12)"); g.addColorStop(0.45, "rgba(0,0,0,.3)"); g.addColorStop(0.75, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,.35)"); x.fillStyle = g; x.fillRect(0, 0, 1024, 256); x.globalCompositeOperation = "source-over";
+  for (let k = 0; k < 10; k++) { const s = x.createLinearGradient(k * 51.2, 0, (k + 1) * 51.2, 0); s.addColorStop(0, "#6d7174"); s.addColorStop(0.12, "#a9aeb1"); s.addColorStop(0.85, "#8f9497"); s.addColorStop(1, "#5c6063"); x.fillStyle = s; x.fillRect(k * 51.2, 256, 52, 256); } x.fillStyle = "rgba(40,42,44,.9)"; x.beginPath(); x.ellipse(256, 262, 34, 22, 0, 0, 7); x.fill();
+  [["#d9c84a", "SGOMBERO", "CANTINE"], ["#d8d4c8", "CERCO", "CASA"], ["#c98b9c", "PIZZA", "AL TAGLIO"], ["#d8d4c8", "MULTA", ""]].forEach(([c, a, b], i) => { const u = 512 + i * 128; x.fillStyle = c; x.fillRect(u, 256, 128, 256); x.fillStyle = "#26272a"; x.font = "800 25px Arial, sans-serif"; if (b) { x.fillText(a, u + 64, 300, 116); x.fillText(b, u + 64, 332, 116); } for (let k = 0; k < 7; k++) x.fillRect(u + 14, (b ? 372 : 290) + k * 18, 40 + r() * 60, 4); });
+}), rough: 0.7, specular: 0.4 }, "notes"));
+
+/** Height of a surface above a plane, read off its triangles: `from` 2 looks along z, 0 along x. */
+function relief(g: BufferGeometry, from: 0 | 2, sign: 1 | -1, keep: (p: Vector3) => boolean) {
+  const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, T: Vector3[][] = [], v = (i: number) => new Vector3().fromBufferAttribute(P, I ? I.getX(i) : i); for (let i = 0; i < n; i += 3) { const t = [v(i), v(i + 1), v(i + 2)]; if (t.every(keep)) T.push(t); } const a = from === 2 ? "x" : "z", d = from === 2 ? "z" : "x";
+  return (p: number, y: number): number | null => { let best: number | null = null; for (const [A, B, C] of T) { const e = (B[a] - A[a]) * (C.y - A.y) - (C[a] - A[a]) * (B.y - A.y); if (Math.abs(e) < 1e-9) continue; const u = ((p - A[a]) * (C.y - A.y) - (C[a] - A[a]) * (y - A.y)) / e, w = ((B[a] - A[a]) * (y - A.y) - (p - A[a]) * (B.y - A.y)) / e; if (u < -0.02 || w < -0.02 || u + w > 1.02) continue; const h = A[d] + (B[d] - A[d]) * u + (C[d] - A[d]) * w; if (best === null || h * sign > best * sign) best = h; } return best; };
+}
+export interface Parked { kind: string; m: Matrix4; seed: number; glass?: BufferGeometry; paint?: BufferGeometry }
+/** All of it for a whole street, in one thing to draw. */
+export function odds(list: Parked[]): Mesh | null {
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [], v = new Vector3(), seen = new Map<BufferGeometry, { at: (x: number, y: number) => number | null; low: number; high: number }>();
+  const stick = (m: Matrix4, nu: number, nv: number, point: (a: number, b: number) => [number, number, number] | null, cell: [number, number, number, number]) => { const o = pos.length / 3, P: number[] = [], U: number[] = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = point(i / nu, j / nv); if (!q) return; v.set(...q).applyMatrix4(m); P.push(v.x, v.y, v.z); U.push(cell[0] + (cell[2] * i) / nu, cell[1] + (cell[3] * j) / nv); } pos.push(...P); uv.push(...U); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = o + j * (nu + 1) + i; idx.push(k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1); } };
+  for (const { kind, m, seed, glass, paint } of list) {
+    const r = rng(Math.floor(seed * 1e5) + 3), dice = r();
+    if (kind === "van" && paint) for (const side of [1, -1] as const) { const at = relief(paint, 0, side, (p) => p.x * side > 0.5 && p.y > 0.98 && p.z < 0.2); stick(m, 14, 4, (a, b) => { const z = side > 0 ? -0.22 - a * 1.66 : -1.88 + a * 1.66, y = 1.13 + b * 0.4, x = at(z, y); return x === null ? null : [x + side * 0.007, y, z]; }, [0, 0.5, 1, 0.5]); }
+    if (!glass || kind === "ape") continue; let s = seen.get(glass); if (!s) { const P = glass.attributes.position; let low = 9, high = 0; for (let i = 0; i < P.count; i++) if (P.getZ(i) > 0.1 && Math.abs(P.getX(i)) < 0.3) { low = Math.min(low, P.getY(i)); high = Math.max(high, P.getY(i)); } seen.set(glass, (s = { at: relief(glass, 2, 1, (p) => p.z > 0.05 && p.y > 0.9), low, high })); } if (s.high < s.low) continue;
+    const { at, low, high } = s, on = (x: number, y: number, out: number): [number, number, number] | null => { const z = at(x, y); return z === null ? null : [x, y + out * 0.7, z + out * 0.7]; };
+    if (dice < 0.22) stick(m, 8, 3, (a, b) => on((a - 0.5) * 0.98, low + 0.05 + (high - low - 0.1) * b, 0.004), [0, 0, 0.5, 0.5]);
+    if (dice > 0.62) { const x = -0.3 + r() * 0.5, lean = (r() - 0.5) * 0.12, k = Math.floor(r() * 4); stick(m, 1, 2, (a, b) => on(x + (a - 0.5) * 0.105 + lean * b, low + 0.03 + b * 0.17, 0.008 + 0.006 * b), [0.5 + k * 0.125, 0, 0.125, 0.5]); }
+  }
+  if (!pos.length) return null; const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); g.computeVertexNormals(); const o = new Mesh(arrange(g), sheet()); o.name = "odds"; o.renderOrder = -1; o.receiveShadow = true; o.userData.unseen = true; return o;
+}
