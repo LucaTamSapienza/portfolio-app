@@ -36,8 +36,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const arrange = () => {
     const a = innerWidth / innerHeight, tall = set === TALL, fov = (FOV * lerp(1, 1.25, smooth(1.25, 0.55, a)) * Math.PI) / 180, foot = ((box.hidden ? 0 : box.offsetHeight) + innerHeight * 0.04) / innerHeight, wide = PAGE.w * 2; let q = 0;
     books.forEach((b, i) => {
-      if (b.away) return; const me = i === front, k = me ? 0 : q++, d = me ? 0.92 : 1.2 + k * 0.12, H = 2 * d * Math.tan(fov / 2), W = H * a, hp = me ? (tall ? Math.min(0.385 * H, (0.84 * W * PAGE.h) / PAGE.w) : Math.min(0.47 * H, (0.435 * W * PAGE.h) / wide)) : tall ? Math.min(0.11 * H, (0.31 * W * PAGE.h) / wide) : Math.min(0.21 * H, (0.24 * W * PAGE.h) / wide), s = hp / PAGE.h; b.big = s; b.wants = me ? 0 : 1;
-      const x = me ? (tall ? -(PAGE.w * s) / 2 : -0.235 * W) : tall ? (k ? 0.32 : -0.32) * W : (k ? -0.32 : -0.17) * W - (PAGE.w * s) / 2, y = me ? (tall ? (foot - 0.5) * H + hp * 0.54 : Math.max(-0.02 * H, (foot - 0.5) * H + hp * 0.54)) : tall ? (foot - 0.5) * H + 0.475 * H : (k ? 0.335 : 0.345) * H;
+      if (b.away) return; const me = i === front, k = me ? 0 : q++, d = me ? 0.92 : 1.2 + k * 0.12, H = 2 * d * Math.tan(fov / 2), W = H * a, hp = me ? (tall ? Math.min(0.385 * H, (0.84 * W * PAGE.h) / PAGE.w) : Math.min(0.47 * H, (0.435 * W * PAGE.h) / wide)) : tall ? Math.min(0.11 * H, (0.31 * W * PAGE.h) / wide) : Math.min(0.19 * H, (0.24 * W * PAGE.h) / wide), s = hp / PAGE.h; b.big = s; b.wants = me ? 0 : 1;
+      const x = me ? (tall ? -(PAGE.w * s) / 2 : -0.235 * W) : tall ? (k ? 0.32 : -0.32) * W : (k ? -0.29 : -0.188) * W - (PAGE.w * s) / 2, y = me ? (tall ? (foot - 0.5) * H + hp * 0.54 : Math.max(-0.02 * H, (foot - 0.5) * H + hp * 0.54)) : tall ? (foot - 0.5) * H + 0.475 * H : (k ? 0.335 : 0.345) * H;
       b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.19 : 0.12)); if (!me) b.look.multiply(tilt.setFromAxisAngle(UP, k ? 1.3 : 1.18)); else if (!tall) b.look.multiply(tilt.setFromAxisAngle(UP, 0.2)); /* held in the air, not hung on the glass */
     });
   };
