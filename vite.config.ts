@@ -57,6 +57,8 @@ function parcels(): Plugin {
 
 export default defineConfig({
   plugins: [workingAssets(), basis(), parcels(), text()],
+  // asked for only when a phone thins a street out: found that late, it made the page start again in the middle of a ride
+  optimizeDeps: { include: ["meshoptimizer/simplifier"] },
   build: {
     target: "es2023",
     assetsDir: "app", // /assets is for the world, /app for the code

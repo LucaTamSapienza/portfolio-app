@@ -16,7 +16,7 @@ else:
     n = len(np.load(DIR / "probes.npy")); per = 64; tot = 0
     for k in ("sky", "sun", "lamps"):
         f = DIR / f"probes_{k}.npy"
-        if f.exists(): a = np.load(f).astype("f4")[..., :3]; h = a.shape[0] // 2; tot = tot + a.reshape(h, 2, per, 6, 2, 3).mean((1, 4)).reshape(-1, 6, 3)[:n]
+        if f.exists(): a = np.load(f).astype("f4")[..., :3] * np.array(meta["sky"].get("grade", {}).get(k, (1, 1, 1)), "f4"); h = a.shape[0] // 2; tot = tot + a.reshape(h, 2, per, 6, 2, 3).mean((1, 4)).reshape(-1, 6, 3)[:n]
     # a point that ended up inside a wall is black: it reads what the nearest one in the open reads
     if (DIR / "probes_inside.npy").exists():
         from scipy.spatial import cKDTree

@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import binary_dilation, distance_transform_edt, label
 sys.path.insert(0, str(Path(__file__).parent)); from sheets import write_hdr
-D = Path(sys.argv[1]); passes = [D / f"{k}.npy" for k in ("sky", "sun", "lamps")]; A = [np.load(p).astype("f4") for p in passes if p.exists()]
+D = Path(sys.argv[1]); grade = json.loads((D / "scene.json").read_text())["sky"].get("grade", {})      # who lights what, and in which colour, is decided here: no need to bake again to turn a lamp from straw to gold
+A = [np.load(D / f"{k}.npy").astype("f4") * np.array([*grade.get(k, (1, 1, 1)), 1], "f4") for k in ("sky", "sun", "lamps") if (D / f"{k}.npy").exists()]
 a = sum(x[..., :3] for x in A); ok = A[0][..., 3] > 0
 # texels cut by the edge of a window were half measured inside the wall, in the dark: they take the light of the wall next to them
 lab, k = label(~ok); size = np.bincount(lab.ravel()); hole = (lab > 0) & (size[lab] < 6000) & (lab != np.argmax(np.r_[0, size[1:]])); near = binary_dilation(hole, np.ones((3, 3))) & ok; good = ok & ~near; i = distance_transform_edt(~good, return_distances=False, return_indices=True); a = np.where((near & (a.sum(2) < .8 * a[i[0], i[1]].sum(2)))[..., None], a[i[0], i[1]], a)
