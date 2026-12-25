@@ -36,6 +36,7 @@ a, button { touch-action: manipulation; }
 #me:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 #who p { margin: 3px 0 9px; font-size: 16px; }
 #who nav { display: flex; gap: 14px; }
+@media (pointer: fine) and (min-width: 641px) { #who nav { width: fit-content; margin: 0 0 0 -13px; padding: 4px 14px 5px 13px; border-radius: 999px; background: rgb(18 16 20 / .5); } }
 a, button { color: inherit; font: inherit; }
 #who a, #ways a { text-decoration: none; border-bottom: 1px solid rgb(255 247 234 / .45); }
 #who a:hover, #ways a:hover { border-color: currentColor; }
@@ -56,7 +57,8 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #hint:hover { background: rgb(18 16 20 / .82); }
 #hint.on { opacity: 1; pointer-events: auto; }
 #hint kbd { margin: 0 .5em 0 0; }
-#hint.told { pointer-events: none; }
+/* an answer already given still catches the second half of a double click: let through, it would tell him to stop */
+#hint.told:not(.yes) { pointer-events: none; }
 /* somebody said yes: he is going there */
 #hint.yes { background: rgb(255 247 234 / .94); color: #1b161a; border-color: transparent; }
 #hint.on.hop { opacity: 0; transition: opacity .14s; }

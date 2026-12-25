@@ -36,7 +36,12 @@ if (phone) await page.touchscreen.tap(W * 0.5, H * 0.45); else await page.mouse.
 const did = new Set(), skip = new Set((opt.skip === true ? "" : opt.skip ?? "").split(",").filter(Boolean)), act = async () => { if (phone) await page.evaluate(() => document.querySelector("#hint button, #hint")?.click()); else await key("KeyE"); };
 const part = {
   home: async () => { for (let i = 0; i < 9; i++) { await wait(1.15); if ((await state()).scene !== "home") return; await act(); } },
-  office: async () => { for (let i = 0; i < 3; i++) { await wait(1.2); await page.keyboard.down("KeyE"); await wait(0.92); await page.keyboard.up("KeyE"); await wait(2.2); } await wait(2.4); await key("Escape"); },
+  // he gets there when the picture does, and holds the ball until the line of chalk lights up, as anybody would
+  office: async () => {
+    const can = () => page.waitForFunction(() => /aim/.test(document.querySelector("#hint")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => {}); await can(); await wait(1.4);
+    for (let i = 0; i < 3 && (await state()).scene; i++) { if (phone) await page.evaluate(() => { window.roma.input.pointer.down = true; }); else await page.keyboard.down("KeyE"); await wait(1.06); if (phone) await page.evaluate(() => { window.roma.input.pointer.down = false; }); else await page.keyboard.up("KeyE"); await wait(2.7); }
+    await wait(4.6); if ((await state()).scene) await key("Escape");
+  },
   ask: async () => {
     await wait(1.5); await page.fill("#ask input", "").catch(() => {}); await page.type("#ask input", "What did you do at Babelscape?", { delay: 55 }).catch(() => {}); await key("Enter"); await wait(7);
     for (const i of [1, 3]) { await page.evaluate((i) => document.querySelectorAll("#ask .chips button")[i]?.click(), i); await wait(6.5); } await page.evaluate(() => document.querySelector("#ask .leave")?.click());

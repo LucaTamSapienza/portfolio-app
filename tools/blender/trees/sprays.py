@@ -91,7 +91,7 @@ def oleander(name, petal, eye, seed):
         for j in range(5): a = a0 + j * 1.2566; d = e * np.cos(a) + g * np.sin(a) + f * .18; blade(c, p, d, R, R * .47, f + (e * np.sin(a) - g * np.cos(a)) * .3, petal_, petal_ * .9, .85, lambda t: np.sin(np.pi * np.clip(t, .06, 1) ** 1.35 * .93 + .08) ** .6, -.12, -.1, 6)
         k = 9; a = np.linspace(0, 2 * np.pi, k + 1)[:-1]; put(c(np.concatenate([[p + f * .012], p + f * .01 + (e * np.cos(a)[:, None] + g * np.sin(a)[:, None]) * R * .2])), [[0, i + 1, (i + 1) % k + 1] for i in range(k)], eye, .4, f)
 pine("pine0", 30, 0, 1); pine("pine1", 34, .5, 2); pine("pine2", 26, -.5, 3); pine_top(); cypress("cypress0", 4); cypress("cypress1", 6)
-leafy("plane", "palm", 210, 7, (.075, .115, .036), (.12, .145, .072), .125); leafy("lemon", "egg", 95, 8, (.050, .092, .024), (.105, .14, .055), .2, .25)
+leafy("plane", "palm", 190, 7, (.072, .104, .036), (.11, .135, .070), .135); leafy("lemon", "egg", 95, 8, (.050, .092, .024), (.105, .14, .055), .2, .25)
 oleander("pink", (.66, .155, .24), (.55, .08, .16), 9); oleander("white", (.74, .72, .66), (.62, .60, .34), 10)
 # lemon skin: a full swatch, pitted
 c = Cell("lemon_skin"); g = 64; x, y = np.meshgrid(np.linspace(-.5, .5, g), np.linspace(0, 1, g)); h = rng.normal(0, 1, (g, g)); col = np.array([.68, .47, .045]) * (1 + .10 * np.clip(h, -2, 1))[..., None]; nn = unit(np.stack([np.gradient(h, axis=1) * .16, np.gradient(h, axis=0) * .16, np.ones((g, g))], -1)); i, j = np.meshgrid(np.arange(g - 1), np.arange(g - 1), indexing="ij"); q = (i * g + j).ravel(); f = np.concatenate([np.stack([q, q + 1, q + g + 1], 1), np.stack([q, q + g + 1, q + g], 1)]); k = count; put(c(np.stack([x, y, 0 * x], -1).reshape(-1, 3)), f, col.reshape(-1, 3), .3, [0, 0, 1.]); NRM[-1] = nn.reshape(-1, 3)

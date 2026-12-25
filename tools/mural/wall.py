@@ -136,13 +136,14 @@ def relay(w):
     end = (102.9, 1.95); w.fill(unary_union([sharp([end, (end[0] + np.cos(a - .07) * 8, end[1] + np.sin(a - .07) * 8), (end[0] + np.cos(a + .07) * 8, end[1] + np.sin(a + .07) * 8)]) for a in np.arange(18) * np.pi / 9 + .1]).intersection(unary_union([ragged(98.6, 105.9, .68, 4.3, 12), melting(94.9, 98.7, .68, 4.3, 14)])), "#d9c27c", (.26, .38), dry=.35)
     cable(w, [(71.5, .32), (73.6, .3), (75.0, .09), (80, .07), (84.6, .09), (86.4, .3), (92, .33), (96.4, .28), (97.6, .5), (98.2, 1.15), (98.7, 1.8), (99.6, 1.98)], SAFFRON, .075, when=(.5, .74))
     k = 1.0; faces = [dict(skin="rose", hair="bun", tone="#8a3a22"), dict(skin="dark", hair="curls"), dict(skin="olive", hair="short", beard=True), dict(skin="brown", hair="long"), dict(skin="pale", hair="curls", tone="#b5702c", glasses=True), dict(skin="dark", hair="bald", beard=True), dict(skin="olive", hair="bun"), dict(skin="brown", hair="short", glasses=True)]; shirts = [PETROL, BRICK, SAFFRON, NIGHT, BONE, PETROL, BRICK, SAFFRON]; shorts = [NIGHT, UMBER, PETROL, BRICK, NIGHT, SAFFRON, UMBER, PETROL]
-    for i in range(4, -1, -1):
-        f = faces[i]; x, y = 73.1 + i * 2.5, 1.68 + (.05 if i % 2 == 0 else -.02); e = runner(w, x, y, k, f, two(shirts[i]), two(shorts[i]), i, back=(-.72, .62), front=(.98, .92)); grip(w, e["back"], f["skin"], k, "open", far=True); q = e["front"][0] + np.array([.12, .02]) * k; torch(w, *q, .62, k * .84); grip(w, e["front"], f["skin"], k, "fist", .2)
+    for i in range(3, -1, -1):
+        f = faces[i]; x, y = 72.75 + i * 2.4, 1.68 + (.05 if i % 2 == 0 else -.02); e = runner(w, x, y, k, f, two(shirts[i]), two(shorts[i]), i, back=(-.72, .62), front=(.98, .92)); grip(w, e["back"], f["skin"], k, "open", far=True); q = e["front"][0] + np.array([.12, .02]) * k; torch(w, *q, .62, k * .84); grip(w, e["front"], f["skin"], k, "fist", .2)
         w.line([(x - .85, .56), (x + .65, .565)], .07, "#8a2f20", (.44, .56), load=.8)
-    # the whole change, as it was typed: one line goes, one line comes
-    x = LONG - 97.3; y = 3.42; e = say(w, "import torch", x, y, .84, seed=12); was, w.flip = w.flip, False; w.line(smooth([(x - .2, y + .2), (x + 1.6, y + .38), (x + 3.8, y + .24), (e + .25, y + .42)]), .17, BRICK, (.86, .97), load=1.0, ends=(1, .5)); w.flip = was
-    say(w, "import torch_adapter", x, y - 1.02, .84, seed=13); say(w, "as torch", x, y - 1.98, .84, seed=17); say(w, "CHANGE ONE IMPORT", x, .62, .62, SAFFRON, seed=14, when=(.7, .86))
-    small(w, "GOOGLE SUMMER OF CODE 2024, WITH OPENVINO", 84.6, .185, .24, BONE, 16, weight=.2)
+    # what the race was called, as tall as the wall: whoever rides past has one second for it
+    poster(w, ["GOOGLE", "SUMMER", "OF CODE"], 84.35, 1.5, 4.24, 21, inside=[None, SAFFRON, None], colour=NIGHT, shade=BONE); small(w, "2024, WITH OPENVINO", 86.5, .93, .375, NIGHT, 22, weight=.24)
+    # the whole change, as it was typed, on the screen it was typed on: one line goes, one line comes
+    w.roll(ragged(87.1, 97.9, .76, 4.32, 31, .6, .05), NIGHT, (.2, .36)); x = LONG - 97.3; y = 3.42; e = say(w, "import torch", x, y, .78, seed=12); was, w.flip = w.flip, False; w.line(smooth([(x - .2, y + .2), (x + 1.6, y + .38), (x + 3.8, y + .24), (e + .25, y + .42)]), .17, BRICK, (.86, .97), load=1.0, ends=(1, .5)); w.flip = was
+    say(w, "import torch_adapter", x, y - .98, .78, seed=13); say(w, "as torch", x, y - 1.86, .78, seed=17); say(w, "CHANGE ONE IMPORT", x, .9, .44, SAFFRON, seed=14, when=(.7, .86))
     socket(w, 104.1, 1.98, 1.08); plug(w, Move(102.75, 1.98, 1.38))
     for d in (-.58, 0, .58): [w.line([(102.98 + np.cos(t) * .07, 1.98 + d * .9 + np.sin(t) * .07), (102.98 + np.cos(t) * l, 1.98 + d * .9 + np.sin(t) * l)], .045, BONE, (.86, .96), ends=(1, .6)) for t, l in ((1.57, .2), (.9, .15), (2.25, .15), (-1.57, .2), (-.9, .15), (-2.25, .15))]
     draw_hand(w, Move(100.42, 1.30, .74, 1.57), "olive", "fist", sleeve=two(NIGHT), reach=[(99.6, -.8), (100.15, .0)], fill=(.56, .66), draw=(.68, .8))
@@ -151,7 +152,7 @@ def relay(w):
 def wall():
     w = Wall(); grounds(w); table(w); night(w); relay(w)
     # two places where the plaster has been opened and closed again
-    for x, y, a, b, n in ((85.6, 3.0, .34, .2, 7), (41.7, 3.72, .3, .24, 8)): r = np.random.default_rng(int(x * 10)); w.lose(sharp([(x + np.cos(t) * a * r.uniform(.45, 1.25), y + np.sin(t) * b * r.uniform(.45, 1.25)) for t in np.linspace(0, 6.28, n, endpoint=False)]))
+    for x, y, a, b, n in ((99.35, 3.62, .34, .2, 7), (41.7, 3.72, .3, .24, 8)): r = np.random.default_rng(int(x * 10)); w.lose(sharp([(x + np.cos(t) * a * r.uniform(.45, 1.25), y + np.sin(t) * b * r.uniform(.45, 1.25)) for t in np.linspace(0, 6.28, n, endpoint=False)]))
     return w
 
 

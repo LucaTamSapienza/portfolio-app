@@ -1,37 +1,7 @@
-"""What makes the university square a place where people are: beds for the pines, bicycles at a rack, bays for three cars."""
+"""What makes the university square a place where people are: bicycles at a rack, bays for three cars."""
 import numpy as np
 from .mesh import UP, v3, unit
-from .green import tuft, cards, CELL
 from .parts import col
-
-def collar(seed):
-    """Where a stone pine meets the earth it opens like a foot: five toes, and bark that has been stepped on."""
-    def b(p):
-        rng = np.random.default_rng(seed); H = np.array([-.04, .01, .05, .10, .17, .27, .42]); n = 25; ph = rng.uniform(0, 6); P, N, F = [], [], []
-        for h in H:
-            for j in range(n + 1):
-                a = 2 * np.pi * j / n; toe = .5 + .5 * np.cos(5 * a + ph + .6 * np.sin(2 * a)); r = .19 + (.13 + .36 * toe ** 3) * np.exp(-max(h, 0) / (.07 + .06 * toe)) + rng.normal(0, .006); P.append(v3(np.cos(a) * r, h, np.sin(a) * r)); N.append(unit(v3(np.cos(a), .55 * np.exp(-max(h, 0) / .15), np.sin(a))))
-        for i in range(len(H) - 1):
-            for j in range(n): q = i * (n + 1) + j; F += [(q, q + n + 1, q + n + 2), (q, q + n + 2, q + 1)]
-        p.b.add(p.n, "prop", P, N, F, (0, 0), (*col("#705848")[:3], .5), (1, 0, 0, .9))
-    return b
-def needles(seed):
-    def b(p):
-        rng = np.random.default_rng(seed); it = []
-        for _ in range(15): a, r = rng.uniform(0, 6.28), .30 + .42 * rng.random() ** .7; t = rng.uniform(0, 6.28); u = unit(v3(np.cos(t), rng.normal(0, .06), np.sin(t))); w = unit(np.cross(u, UP + rng.normal(0, .08, 3))); it.append((v3(np.cos(a) * r, .008 + rng.random() * .02, np.sin(a) * r) - w * .16, u, w, .34, .32, CELL["dry"]))
-        cards(p, it, v3(0, -2, 0))
-    return b
-def beds(S):
-    """A metre and a half of earth round every trunk, with a kerb that the roots have started to move."""
-    rng = np.random.default_rng(61); B, w = S.bag.box, .75
-    for q in S.plan.d["props"]:
-        if q["type"] != "pine" or not S.near((q["x"], q["z"])): continue
-        c = v3(q["x"], float(S.plan.y(q["x"], q["z"])) + .11, q["z"]); ch = S.chunk([(q["x"], q["z"])])
-        S.bag.quad(ch, "dirt", c + v3(-w, .035, w), v3(1, 0, 0), v3(0, 0, -1), 2 * w, 2 * w, tint=(.30, .255, .205, .8), dens=10, uv0=(rng.uniform(0, 5), rng.uniform(0, 5)))
-        for k in range(4):
-            a = k * np.pi / 2; n = v3(np.round(np.sin(a)), 0, np.round(np.cos(a))); u = np.cross(UP, n); tilt = rng.normal(0, .012); g = rng.uniform(.52, .74); B(ch, "kerb", c + n * w + UP * (-.02 + rng.uniform(-.008, .012)), unit(u + UP * tilt), UP, n, (2 * w + .12 * (1 - k % 2), .20, .12), bevel=.016, tint=(g, g * .97, g * .92, rng.random()), mask=(0, .5, 0, float(rng.random())), dens=8, faces="uflr", uv0=(rng.uniform(0, 9), 0))
-        s = int(rng.integers(2)); S.parts.place(f"collar{s}", collar(5 + s), c + UP * .035, rng.uniform(0, 6), rng.uniform(.95, 1.1), "#ffffff", rng.random()); S.parts.place(f"needles{s}", needles(15 + s), c + UP * .04, rng.uniform(0, 6), 1, "#ffffff", rng.random())
-        for _ in range(4): a = rng.uniform(0, 6.28); v = int(rng.integers(2)); S.parts.place(f"grass{v}", tuft("grass", 60 + v, 4), c + v3(np.cos(a), 0, np.sin(a)) * .62 + UP * .02, rng.uniform(0, 6), rng.uniform(.35, .8), "#ffffff", rng.random())
 
 def bike(kind):
     """A city bicycle that has slept outside for three winters. Its front looks at +z, its wheels touch the ground."""
@@ -62,7 +32,7 @@ def rack(p):
     for z in (-.22, .22): p.box((0, .012, z), (2.4, .024, .06), tint=col("#7c7f7b"), rough=.5, metal=.6, own=0, grime=.9)
 
 def furnish(S):
-    beds(S); rng = np.random.default_rng(4)
+    rng = np.random.default_rng(4)
     for q in S.plan.d["props"]:
         if q["type"] != "bikes": continue
         yaw, c = q["yaw"], v3(q["x"], float(S.plan.y(q["x"], q["z"])), q["z"]); U = v3(np.cos(yaw), 0, -np.sin(yaw)); W = v3(np.sin(yaw), 0, np.cos(yaw)); S.parts.place("bike_rack", rack, c, yaw)

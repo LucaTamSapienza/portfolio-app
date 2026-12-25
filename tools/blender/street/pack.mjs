@@ -9,6 +9,7 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { reorder, quantize, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
+import { roadmaps } from "./roadmaps.mjs";
 
 const [DIR, OUT] = process.argv.slice(2); mkdirSync(OUT, { recursive: true });
 /** The little of the npy/npz format that numpy writes here. */
@@ -70,8 +71,7 @@ for (const name of meta.parts) {
 writeFileSync(join(OUT, "instances.bin"), Buffer.concat(rows)); writeFileSync(join(OUT, "probes.bin"), Buffer.from(e5(L.grid.data).buffer));
 const basis = (...a) => execFileSync("nice", ["basisu", ...a], { stdio: "ignore" });
 basis("-file", join(DIR, "lightmap.hdr"), "-hdr", "-uastc_level", "1", "-ktx2", "-output_file", join(OUT, "light.ktx2"));
-if (existsSync(join(DIR, "road.png"))) basis("-file", join(DIR, "road.png"), "-etc1s", "-q", "220", "-comp_level", "1", "-linear", "-mipmap", "-ktx2", "-output_file", join(OUT, "road.ktx2"));
-if (existsSync(join(DIR, "marks.png"))) basis("-file", join(DIR, "marks.png"), "-uastc", "-uastc_level", "1", "-uastc_rdo_l", "2", "-linear", "-mipmap", "-ktx2", "-output_file", join(OUT, "marks.ktx2"));
+roadmaps(DIR, OUT);
 const skyinfo = JSON.parse(readFileSync(new URL(`../../../.lavoro/tmp/strade/tex/sky_${meta.place}.json`, import.meta.url))), s = meta.sky, h = Math.hypot(...s.sunToward), el = (s.sunElevation * Math.PI) / 180, E = Math.max(...skyinfo.sunE);
 const at = (n, i) => groups.find((g) => g.name === n).from + i;
 const files = ["still.glb", "parts.glb", "instances.bin", "probes.bin", "light.ktx2", "road.ktx2", "marks.ktx2"].filter((f) => existsSync(join(OUT, f)));

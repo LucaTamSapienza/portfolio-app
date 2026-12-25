@@ -82,7 +82,7 @@ function nodes() {
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0)));
     const edge = clamp(dot(bump, positionViewDirection), 0, 1).oneMinus().pow(3); dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
-    return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)));
+    return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)).mul(colour.a)); // the fourth colour of a vertex is how much of it there is: `arrange` fills it, only who writes it by hand uses it
   });
   const three = texture(bake, b).rgb, soft = mix(world!.soft, bulbs.mul(three.mul(vec3(1, dance, 1))), knob(0, (l: Look) => (l.bake ? 1 : 0)));
   return (graph = {

@@ -5,7 +5,7 @@ import { knob } from "../../core/family.ts";
 import { LeafMaterial, StreetMaterial, settle, soft, spot } from "./light.ts";
 import { bump, pixels, type Macro } from "./surface.ts";
 
-const { Fn, If, attribute, dot, float, fract, max, min, mix, normalViewGeometry, normalWorldGeometry, property, round, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, attribute, dot, float, fract, log2, max, min, mix, normalViewGeometry, normalWorldGeometry, property, round, sin, smoothstep, texture, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 export const STICKER = 0, NET = 1;
 
@@ -33,12 +33,16 @@ export function veilGraph(macro: Macro, colours: Texture, normals: Texture, wet:
 }
 
 export function leafGraph(leaves: Texture): () => LeafMaterial {
-  const mask = varying(attribute("_mask", "vec4")) as N, t = texture(leaves, uv()) as N, v = fract(sin(spot.x.mul(78.233)).mul(43758.5453));
+  // mask: y how bright along the leaf, z how deep inside the plant. The body of a hedge is 1: the same leaves, in the dark behind the others, so that a gap shows shade and never the wall
+  const mask = varying(attribute("_mask", "vec4")) as N, p = uv() as N, t = texture(leaves, p) as N, v = fract(sin(spot.x.mul(78.233)).mul(43758.5453)), deep = mask.z.oneMinus() as N;
+  // a small picture of a leaf is thinner than the leaf: every step down the ladder gives some of it back, or a hedge would turn to lace as one rides away
+  const small = log2(max(pixels(p.mul(vec2(2048, 1024))).x, pixels(p.mul(vec2(2048, 1024))).y).max(1)).min(5), a = t.a.mul(small.mul(0.16).add(1));
   // the scans are redder than a leaf is, and a low sun makes embers of them. Hardly any shine: with one normal for a whole card, against the light all of it would flash at once
-  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), tone = mix(vec3(0.6, 1.18, 0.4).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)); // chlorophyll first, and then what the summer has done to it
+  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), tone = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(deep.mul(0.68).add(0.32)); // chlorophyll first, and then what the summer has done to it
   const nodes = {
-    colorNode: Fn(() => { settle(normalViewGeometry); return vec4(tone, t.a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(vec3(1.25, 1.6, 0.4)),
-    thicknessDistortionNode: float(0.3), thicknessAmbientNode: float(0), thicknessAttenuationNode: float(1), thicknessPowerNode: float(3), thicknessScaleNode: float(0.13),
+    // light that falls on a crown goes in, turns round among the leaves and comes out where it is wanted: on the side in the shade there is more of it than a wall would have
+    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(1.45); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(vec3(1.3, 1.5, 0.45)).mul(deep.mul(deep)),
+    thicknessDistortionNode: float(0.3), thicknessAmbientNode: float(0), thicknessAttenuationNode: float(1), thicknessPowerNode: float(3), thicknessScaleNode: float(0.3),
   };
   return () => { const m = new LeafMaterial(); Object.assign(m, nodes, { side: DoubleSide, shadowSide: DoubleSide, alphaTest: 0.42, specularIntensity: 0.1, vertexColors: false }); return m; };
 }

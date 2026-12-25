@@ -19,7 +19,8 @@ export const TAKES: Record<PlaceName, Take[]> = {
   sanlorenzo: [
     { from: -118, to: -52, yaw: 0.55, dist: 0.98, low: 0.25, side: -0.35, lens: -4 },
     { from: 10, to: 50, yaw: 0.5, dist: 1, low: 0.1, side: -0.3, lens: -3 },
-    { from: 58, to: 114, yaw: -0.86, dist: 0.87, low: 0.12, side: 0.5, lens: 1 },
+    { from: 58, to: 112, yaw: -0.86, dist: 0.87, low: 0.12, side: 0.5, lens: 1 },
+    { from: 112, to: 184, yaw: 0.05, dist: 1.2, low: 0.42, up: 0.17, side: -0.2, lens: 5 },
     { from: 206, to: 262, yaw: 0.46, dist: 1.04, low: 0.38, up: 0.03, side: -0.3, lens: -3 },
     { from: 270, to: 316, yaw: -0.42, dist: 1, low: 0.3, side: 0.35, lens: -3 },
   ],

@@ -244,10 +244,12 @@ class Ground:
                     if q.area < 0.02: continue
                     s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 or bank else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else None, **(s.worn(q) if s.worn else {})}); k += 1
 
+FINE, WIDE = .08, .22      # metres on the two sides of a line in which its distance is told: cracks and paint, edges of the patches
 def _paint_road(job):
-    """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""
+    """One road, in road coordinates. Tone: repaving, wheel polish, drips. Everything with an edge is kept as a distance, so that the shader cuts it
+    sharp at any zoom: patches (their edge, and the tone inside), cracks (how near, and on which side: a ridge between two texels would come out in dashes), paint."""
     from scipy.ndimage import gaussian_filter, zoom
-    length, width, seed, (W, H), marks, wear = job; px = W / ROW; n = int(np.ceil(length / ROW)); w, hw, py = W * n, width / 2, H / width; rng = np.random.default_rng(seed)
+    length, width, seed, (W, H), marks, wear, shade = job; px = W / ROW; n = int(np.ceil(length / ROW)); w, hw, py = W * n, width / 2, H / width; rng = np.random.default_rng(seed)
     def noise(sx, sy, o, cols):
         a = np.zeros((H, cols), np.float32); amp = 1.0; L = cols / px
         for k in range(o):
@@ -256,69 +258,93 @@ def _paint_road(job):
     # noise is drawn once on a stretch and slid around: cheap, and nobody can tell
     stretch = min(w, 4 * W); big = noise(6, 3, 3, w); mid = noise(1.2, .8, 3, stretch); fine = noise(.35, .25, 2, stretch); slow = noise(8, 60, 2, w)[:1]; wob = noise(1.5, 50, 2, w)[:1]
     def cut(a, i0, i1): o = int(rng.integers(0, max(1, a.shape[1] - (i1 - i0)))) if i1 - i0 < a.shape[1] else 0; return a[:, np.arange(o, o + i1 - i0) % a.shape[1]]
-    T = 0.5 + 0.030 * big + 0.020 * mid[:, np.arange(w) % stretch]; C = np.zeros((H, w), np.float32); y = ((np.arange(H) + 0.5) / py - hw)[:, None]
+    T = 0.5 + 0.034 * big + 0.022 * mid[:, np.arange(w) % stretch]; y = ((np.arange(H) + 0.5) / py - hw)[:, None]; C = np.zeros((H, w), np.float32); V = np.ones((H, w), np.float32); F = np.full((H, w), -9, np.float32); P = np.full((H, w), .5, np.float32)
     # wheels polish two lines per lane, the middle of the lane keeps the oil
-    for c, a, k in ((-hw * .72, .05, .25), (-hw * .24, .05, .25), (hw * .24, .05, .25), (hw * .72, .05, .25), (-hw * .48, -.055, .2), (hw * .48, -.055, .2)): T += a * np.exp(-((y - c - wob * .05) / k) ** 2) * (0.7 + 0.3 * slow)
-    # cracks are kept as a distance (1 on the line, 0 at REACH texels): the shader cuts a sharp edge out of it at any zoom
-    REACH = 3.5; near = np.array([(i, j) for i in range(-4, 5) for j in range(-4, 5)])
-    def crack(x0, y0, dx, dy, l, wd=0.012, a=0.9, turn=0.35):
+    for c, a, k in ((-hw * .72, .062, .25), (-hw * .24, .062, .25), (hw * .24, .062, .25), (hw * .72, .062, .25), (-hw * .48, -.07, .2), (hw * .48, -.07, .2)): T += a * np.exp(-((y - c - wob * .05) / k) ** 2) * (0.7 + 0.3 * slow)
+    rx, ry = int(np.ceil(FINE * px)) + 1, int(np.ceil(FINE * py)) + 1; near = np.array([(i, j) for i in range(-rx, rx + 1) for j in range(-ry, ry + 1)])
+    def crack(x0, y0, dx, dy, l, wd=0.012, turn=0.35, deep=0):
         m = max(2, int(l / .02)); aim = np.arctan2(dy, dx); e = rng.normal(size=m) * turn * .35; g = np.empty(m); v = 0.0
         for i in range(m): v = v * .94 + e[i]; g[i] = v
-        X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; t = np.linspace(0, 1, m)
-        half = (wd / 2 * (1 + .6 * np.interp(t, np.linspace(0, 1, max(3, int(l / .25))), rng.normal(size=max(3, int(l / .25))))) - .010 * (1 - np.clip(np.minimum(t, 1 - t) * l / .3, 0, 1)) - .008 * (1 - a)) * px
-        fx, fy = X * px - .5, (Y + hw) * py - .5; ix, iy = np.round(fx).astype(int), np.round(fy).astype(int); gx, gy = ix[:, None] + near[:, 0], iy[:, None] + near[:, 1]
-        d = 1 - np.maximum(np.hypot(gx - fx[:, None], gy - fy[:, None]) - half[:, None], -.8) / REACH; k = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < H) & (d > 0); np.maximum.at(C, (gy[k], gx[k]), np.minimum(d[k], 1.2))
-        for i in np.nonzero(rng.random(m) < .0025)[0]:
-            if l > .4: t_ = aim + g[i] + rng.choice([-1, 1]) * 1.1; crack(X[i], Y[i], np.cos(t_), np.sin(t_), min(1.5, (l - i * .02) * .5), wd * .7, a * .8, turn)
-    def patch(s0, s1, a, b, tone, skew=0.0):
-        i0, i1 = max(0, int((s0 - 1) * px)), min(w, int((s1 + 1) * px))
-        if i1 - i0 < 4: return
-        X = ((np.arange(i0, i1) + .5) / px)[None]; e, f = cut(fine, i0, i1), cut(mid, i0, i1); m = np.minimum(np.minimum(X - s0 - skew * y, s1 + skew * y - X), np.minimum(y - a, b - y)) + e * .012; k = np.clip(m * 90 + .5, 0, 1); S = np.s_[:, i0:i1]
-        T[S] = T[S] * (1 - k) + k * (tone + .018 * f); C[S] = np.maximum(C[S] * (1 - k), np.clip(1 - (np.abs(m) * px + .9 - .7 * np.clip(f, -1, 1.4)) / REACH, 0, 1))
-    L, s0, U = length, 0.0, rng.uniform
+        X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; t = np.linspace(0, 1, m); q = max(3, int(l / .3))
+        half = wd / 2 * np.interp(t, np.linspace(0, 1, q), rng.uniform(.35, 1.25, q)) * np.clip(np.minimum(t, 1 - t) * l / .25, .15, 1)
+        ix, iy = np.round(X * px - .5).astype(int), np.round((Y + hw) * py - .5).astype(int); gx, gy = ix[:, None] + near[:, 0], iy[:, None] + near[:, 1]; ox, oy = (gx + .5) / px - X[:, None], (gy + .5) / py - hw - Y[:, None]
+        far = np.maximum(np.hypot(ox, oy) - half[:, None], 0) / FINE; side = np.where(np.cos(aim + g)[:, None] * oy - np.sin(aim + g)[:, None] * ox >= 0, 1, -1); k = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < H) & (far < 1); k[k] &= 1 - far[k] > C[gy[k], gx[k]]
+        o = np.argsort(-far[k], kind="stable"); gx, gy, far, side = (a[k][o] for a in (gx, gy, far, side)); C[gy, gx] = 1 - far; V[gy, gx] = side * far      # the nearest is written last, and stays
+        if deep < 3:
+            for i in np.nonzero(rng.random(m) < .003)[0]:
+                if l > .4: t_ = aim + g[i] + rng.choice([-1, 1]) * rng.uniform(.6, 1.3); crack(X[i], Y[i], np.cos(t_), np.sin(t_), min(1.5, (l - i * .02) * .5), wd * .7, turn, deep + 1)
+    def patch(pts, tone, over=False):
+        """A piece of asphalt laid later, from the corners of the cut. Never over another one: where they would cross, no patch."""
+        pts = np.asarray(pts, float); i0, i1 = max(0, int((pts[:, 0].min() - .5) * px)), min(w, int((pts[:, 0].max() + .5) * px))
+        if i1 - i0 < 6: return None
+        X = ((np.arange(i0, i1) + .5) / px)[None]; d = np.full((H, i1 - i0), 9.0); inside = np.zeros((H, i1 - i0), bool)
+        for a, b in zip(pts, np.roll(pts, -1, 0)):
+            e = b - a; t = np.clip(((X - a[0]) * e[0] + (y - a[1]) * e[1]) / max(1e-9, e @ e), 0, 1); d = np.minimum(d, np.hypot(X - a[0] - t * e[0], y - a[1] - t * e[1]))
+            if e[1]: inside ^= ((a[1] > y) != (b[1] > y)) & (X < a[0] + (y - a[1]) / e[1] * e[0])
+        d = np.where(inside, d, -d); S = np.s_[:, i0:i1]; zone = d > -WIDE - .1
+        if (F[S][zone] > -WIDE - .1).any(): return None
+        F[S] = np.where(zone, d, F[S]); P[S] = np.where(zone, tone + .02 * cut(mid, i0, i1), P[S]); C[S] = np.where(d > 0, 0, C[S]); return S, d
+    L, s0, U = length, 0.0, rng.uniform; new = []
     while s0 < L:      # repaving in long pieces, one half older than the other
-        l = U(18, 60); d = rng.normal(0, .035); T[:, int(s0 * px):int(min(L, s0 + l) * px)] += np.where(y > .1, d, -d * .6)
-        if s0 > 0: crack(s0, -hw, 0, 1, width, .018, .8, .1)
+        l = U(18, 60); d = rng.normal(0, .045); T[:, int(s0 * px):int(min(L, s0 + l) * px)] += np.where(y > .1, d, -d * .6)
+        if s0 > 0: crack(s0, -hw, 0, 1, width, .012, .1)
         s0 += l
-    for s0 in np.arange(0, L, 9): (rng.random() < .8 * wear) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .02, .85, .12)
-    for _ in range(int(L / 7 * wear)): s0 = U(0, L); l = rng.choice([U(.6, 1.8), U(2, 7)]); a = U(-hw, hw - .6); patch(s0, s0 + l, a, a + U(.6, 1.9), .5 + rng.choice([-.17, -.12, -.08, .06, .09]) + rng.normal(0, .02), U(-.06, .06))
-    for _ in range(int(L / 45)): s0 = U(4, L - 4); patch(s0, s0 + U(.45, .7), -hw, hw, .5 + rng.choice([-.15, -.1, .05]), U(-.15, .15))      # pipes across the road
-    for _ in range(max(1, int(L / 130))): s0 = U(0, L * .7); a = U(-hw * .6, hw * .4); patch(s0, s0 + U(25, 50), a, a + U(.4, .55), .5 + rng.choice([-.11, -.07]))    # a trench along it
-    for _ in range(int(L / 4 * wear)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .011, .75)
+    for s0 in np.arange(0, L, 9): (rng.random() < .8 * wear) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .012, .12)
+    for _ in range(int(L / 4 * wear)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .008)
     for _ in range(int(L / 16 * wear)):       # crocodile skin
         cx, cy = U(0, L), rng.choice([-1, 1]) * hw * U(.45, .95)
-        for _ in range(26): crack(cx + rng.normal() * .5, cy + rng.normal() * .28, rng.normal(), rng.normal(), U(.2, .7), .009, .7, .5)
+        for _ in range(26): crack(cx + rng.normal() * .5, cy + rng.normal() * .28, rng.normal(), rng.normal(), U(.2, .7), .007, .5)
+    # who dug here: a crew for the gas, with a saw; one for the water, in a hurry; and the rain, that needs nobody
+    fresh = lambda: .5 + rng.choice([-.19, -.15, -.12, -.09, .07, .1], p=[.2, .25, .2, .1, .15, .1]) + rng.normal(0, .015); quad = lambda s0, s1, a, b, k=0.0, r=.03: [(s + k * v + rng.normal(0, r), v + rng.normal(0, r)) for s, v in ((s0, a), (s1, a), (s1, b), (s0, b))]
+    for _ in range(int(L / 45)): s0 = U(4, L - 4); new.append(patch(quad(s0, s0 + U(.5, .85), -hw - .3, hw + .3, U(-.15, .15), .02), fresh()))      # pipes across the road
+    for _ in range(max(1, int(L / 130))): s0 = U(0, L * .7); a = U(-hw * .6, hw * .4); new.append(patch(quad(s0, s0 + U(18, 40), a, a + U(.45, .6), 0, .04), fresh()))    # a trench along it
+    for _ in range(int(L / 24 * max(.6, wear))):      # a whole corner of the lane, from the kerb inwards: many short sides, none of them square
+        s0, l, d, sg = U(0, L), U(2.6, 7), U(1.1, min(2.6, hw * 1.1)), rng.choice([-1, 1]); q = np.sort(U(0, l, rng.integers(2, 5))); new.append(patch([(s0 - .1, sg * (hw + .4)), *((s0 + k, sg * (hw - d * U(.62, 1.05))) for k in (0, *q, l)), (s0 + l + U(-.3, .5), sg * (hw + .4))], fresh()))
+    for _ in range(int(L / 8 * wear)): s0 = U(0, L); l = rng.choice([U(.6, 1.8), U(2, 6)]); a = U(-hw, hw - .6); new.append(patch(quad(s0, s0 + l, a, a + U(.6, 1.7), U(-.06, .06)), fresh()))
+    for _ in range(int(L / 9 * wear)): c, r = (U(0, L), U(-hw, hw)), U(.13, .42); t = np.arange(11) / 11 * 2 * np.pi; k = r * (1 + .28 * np.interp(np.arange(11), np.arange(0, 12, 2.2), rng.normal(size=6))); new.append(patch(np.stack([c[0] + np.cos(t) * k * 1.25, c[1] + np.sin(t) * k], 1), .5 + rng.choice([-.2, -.16, -.1])))
     for _ in range(int(L / 5)):        # oil
         cx, cy, q = U(0, L), rng.normal(0, .3) + rng.choice([-1, 1]) * hw * .48, U(.03, .16); i0, i1 = max(0, int((cx - .6) * px)), min(w, int((cx + .6) * px)); X = ((np.arange(i0, i1) + .5) / px)[None]; T[:, i0:i1] -= .13 * np.exp(-(((X - cx) ** 2 + (y - cy) ** 2) / q ** 2) ** 1.4)
-    T += np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10      # dust along the edges
-    T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .16
-    return np.clip(T, 0, 1), np.clip(C, 0, 1), _marks(np.zeros_like(C), marks, px, hw, y, cut, fine, mid)
+    dust = np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10; T += dust; P += dust * .6      # along the edges
+    T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .13; M = _marks(np.zeros_like(C), marks, px, hw, y)
+    for q in new:      # who digs through a zebra does not paint it again
+        if q and rng.random() < .6: M[q[0]] = np.minimum(M[q[0]], np.clip(.5 - q[1] / (2 * FINE), 0, 1))
+    return [np.clip(a, 0, 1) for a in (T + shade, .5 + F / (2 * WIDE), P + shade * .5, C, .5 + V / 2, M)]
 
-def _marks(M, marks, px, hw, y, cut, fine, mid):
+def _marks(M, marks, px, hw, y):
     """White paint: crossings, centre lines, stop lines. The wear is left to the shader, which knows the stones."""
     w = M.shape[1]
     for kind, s0, s1, a, b in marks:
         i0, i1 = max(0, int((s0 - .2) * px)), min(w, int((s1 + .2) * px))
         if i1 - i0 < 2: continue
-        X = ((np.arange(i0, i1) + .5) / px)[None]; e = cut(fine, i0, i1) * .008; bar = lambda u0, u1, v0, v1: np.clip(np.minimum(np.minimum(X - u0, u1 - X), np.minimum(y - v0, v1 - y)) * px + .5 + e * px, 0, 1); q = np.zeros((M.shape[0], i1 - i0), np.float32)
+        X = ((np.arange(i0, i1) + .5) / px)[None]; bar = lambda u0, u1, v0, v1: np.clip(.5 + np.minimum(np.minimum(X - u0, u1 - X), np.minimum(y - v0, v1 - y)) / (2 * FINE), 0, 1); q = np.zeros((M.shape[0], i1 - i0), np.float32)
         if kind == "zebra":
             for v in np.arange(a + .25, b - .4, 1.0): q = np.maximum(q, bar(s0, s1, v, v + .5))
         elif kind == "dash":
             for u in np.arange(s0, s1 - 3, 7.5): q = np.maximum(q, bar(u, u + 3, a, b))
         else: q = bar(s0, s1, a, b)
-        M[:, i0:i1] = np.maximum(M[:, i0:i1], q * (.62 + .13 * np.clip(cut(mid, i0, i1), -2, 2)))
-    return np.clip(M, 0, 1)
+        M[:, i0:i1] = np.maximum(M[:, i0:i1], q)
+    return M
 
 def marks_of(plan, road):
     r = plan.roads[road]; m = [("zebra", z["from"], z["to"], -r.width / 2, r.width / 2) for n, z in plan.d["zones"].items() if n != "piano" and isinstance(z, dict) and z.get("road") == road and "half" in z and "from" in z]      # that one is made of keys: src/play/keyboard.ts
-    m += bays(plan, road)
+    m += bays(plan, road) + [("zebra", d, d + 3.5, -r.width / 2 + .1, r.width / 2 - .1) for d in CROSSINGS.get((plan.name, road), ())]
     if plan.lines.get(road) == "centre": m.append(("dash", 2, r.length, -.06, .06))
     return m
-# how long since the last repaving: the edge of the city waits longest
-WEAR = {"martes": .55, "minerva": .22, "colosseo": .5}
+# where people cross, in metres along the road
+CROSSINGS = {("sanlorenzo", "arrivo"): (54.5,), ("martes", "viale"): (82,), ("minerva", "viale"): (103.2,)}
+# how long since the last repaving: the edge of the city waits longest. And how far from the common grey: laid yesterday, or bleached by ten summers
+WEAR = {"martes": .85, "minerva": .5, "colosseo": .5}
+SHADE = {"sanlorenzo": -.085, "minerva": .03}
 def painting(plan, rows, seed=1, res=(1024, 216)):
-    """(tone, crack, white paint) of every strip of road in `rows`, 0..1 with 0.5 as untouched asphalt. One process per road."""
+    """(tone, edge of the patches, tone inside them; nearness of a crack, side of it, white paint) of every strip of road in `rows`, all 0..1. 0.5 is untouched asphalt, or a line. One process per road."""
     from concurrent.futures import ProcessPoolExecutor
-    ids = list(dict.fromkeys(r for r, _ in rows)); jobs = [(plan.roads[i].length, plan.roads[i].width, seed * 97 + sum(map(ord, i)), res, marks_of(plan, i), WEAR.get(plan.name, 1.0)) for i in ids]
+    ids = list(dict.fromkeys(r for r, _ in rows)); jobs = [(plan.roads[i].length, plan.roads[i].width, seed * 97 + sum(map(ord, i)), res, marks_of(plan, i), WEAR.get(plan.name, 1.0), SHADE.get(plan.name, 0)) for i in ids]
     with ProcessPoolExecutor(min(3, len(jobs))) as ex: full = dict(zip(ids, ex.map(_paint_road, jobs)))
     W = res[0]; return [tuple(a[:, k * W:(k + 1) * W] for a in full[r]) for r, k in rows]
+def sheet_cols(n): return 4 if n > 12 else 2
+def save_road(strips, out):
+    """The strips side by side in two pictures. `road.png`: tone, edge and tone of the patches, all of them slow, at half the size. `marks.png`: cracks and paint."""
+    from PIL import Image
+    cols = sheet_cols(len(strips)); R = -(-len(strips) // cols); sheet = np.zeros((R * 224, cols * 1024, 6), np.float32); sheet[..., [0, 2]] = .5; sheet[..., 4] = 1
+    for i, maps in enumerate(strips): r, c = divmod(i, cols); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = np.pad(np.dstack(maps), ((4, 4), (0, 0), (0, 0)), mode="edge")
+    half = sheet[..., :3].reshape(R * 112, 2, cols * 512, 2, 3).mean((1, 3)); byte = lambda a: Image.fromarray((a * 255 + .5).astype("u1")); byte(half).save(out / "road.png"); byte(np.ascontiguousarray(sheet[..., [3, 4, 4, 5]])).save(out / "marks.png")

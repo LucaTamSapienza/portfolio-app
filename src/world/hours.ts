@@ -5,6 +5,7 @@ import { pixel } from "../core/family.ts";
 import { clamp, damp, lerp } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
 import { Beam } from "./beam.ts";
+import { DISC } from "./penumbra.ts";
 import { SunShadow } from "./sun.ts";
 import type { Layout } from "./layout.ts";
 import { stars, type Level } from "./level.ts";
@@ -54,6 +55,8 @@ export interface Hour {
   dusk?: [number, number];
   /** How much of the glare of a low sun the road throws back at who rides towards it. */
   skim?: number;
+  /** Haze makes the sun wider: metres of soft edge for every metre between who casts a shadow and who receives it. */
+  mist?: number;
   /** How much light pours between the things that stand in front of the sun. */
   shafts?: number;
   /** And its colour. */
@@ -64,11 +67,11 @@ export interface Hour {
   shade?: [number, number, number];
 }
 export const HOURS: Record<PlaceName, Hour> = {
-  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.145, film: [1.4, 0.94], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.7, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.6, 0.55, 0.5] },
-  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.172, film: [1.21, 1.09], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.6, 1.37, 1.03] },
-  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.16, film: [1.37, 0.94], white: [0.94, 1.03, 1.08], side: 1, veil: 0.22, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [60, 40, 22, 0.02], dusk: [0.5, 0.45], skim: 1, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [0.8, 0.98, 0.86] },
-  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.045, key: 0.128, damp: 0.7, film: [1.3, 1.4], white: [1.02, 1, 0.88], shade: [1.15, 0.98, 0.58], dye: [0.6, 1.7, 3.7], wet: [0.3, 0.39, 0.4], cold: 0.75, veil: 0.55 },
-  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.031, amber: 1, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
+  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.145, film: [1.4, 0.94], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.45, mist: 0.03, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.6, 0.55, 0.5] },
+  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.172, film: [1.21, 1.09], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.35, light: [1, 0.86, 0.68], shade: [1.72, 1.39, 0.92], wet: [1.04, 0.95, 0.76] },
+  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.042, key: 0.16, film: [1.37, 0.94], white: [0.94, 1.03, 1.08], side: 1, veil: 0.22, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [60, 40, 22, 0.02], dusk: [0.5, 0.45], skim: 0.8, mist: 0.022, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.5, 0.22], shade: [0.8, 0.98, 0.86] },
+  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.045, key: 0.128, damp: 0.7, film: [1.3, 1.4], white: [1.02, 1, 0.88], shade: [1.15, 0.98, 0.58], dye: [0.8, 1.5, 2.7], wet: [0.3, 0.39, 0.4], cold: 0.75, veil: 0.55 },
+  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.13, key: 0.031, amber: 1, damp: 0.72, cold: 0.6, dome: 0.5, veil: 0.55 },
 };
 export const TUNNEL_EXPOSURE = 2.1, TUNNEL_KEY = 0.14;
 /** The air under a storm, far away. */
@@ -128,7 +131,7 @@ export class Air {
     this.sky = sky;
     const across = (d: any) => vec2((atan as any)(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(0.004, 0.9999)).div(Math.PI)));
     const pd = normalize(dir) as any, shot = this.photo.sample(across(pd)).level(0).rgb.mul(u.dome);
-    const above = Fn(() => { const off = pd.dot(u.dir).oneMinus().max(0).mul(2).sqrt().toVar(), c = vec3(shot).mul(mix(u.dusk.x, float(1), exp(off.div(u.dusk.y).pow(2).negate()))).add(u.aura.mul(pow(off.div(u.wide).pow(2).add(1), float(-1.35)))).add(u.disc.mul(smoothstep(float(0.999975), float(0.999982), pd.dot(u.dir)))).toVar(); If(u.front.greaterThan(0.002), () => { const l = lid(pd).toVar(), k = arriving(pd, u.front, u.ahead).toVar(); l.addAssign(vec3(0.62, 0.62, 0.6).mul(k.y).mul(u.cloud.oneMinus())); c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), k.x)); }); return c; });
+    const above = Fn(() => { const off = pd.dot(u.dir).oneMinus().max(0).mul(2).sqrt().toVar(), c = vec3(shot).mul(mix(u.dusk.x, float(1), exp(off.div(u.dusk.y).pow(2).negate()))).add(u.aura.mul(pow(off.div(u.wide).pow(2).add(1), float(-1.35)))).add(u.disc.mul(smoothstep(float(0.999975), float(0.999982), pd.dot(u.dir)))).toVar(); If(u.front.greaterThan(0.002), () => { const l = lid(pd).toVar(), k = arriving(pd, u.front, u.ahead).toVar(); l.assign(l.mul(u.cloud.oneMinus().mul(2.2).add(1)).add(vec3(0.62, 0.62, 0.6).mul(k.y).mul(u.cloud.oneMinus()))); /* as long as the sun is out it lights the cloud too */ c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), k.x)); }); return c; });
     (stage.scene as any).backgroundNode = mix(sky(pd), above(), u.photo).add(stars(pd).mul(u.stars)).mul(u.inside.oneMinus());
     const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
     // haze over a finished place: cool away from the sun, gold towards it
@@ -149,7 +152,7 @@ export class Air {
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...(h.light ?? s.color)); } const d = h.disc ?? [0, 0, 0], a = h.aura ?? [0, 0, 0, 0.03]; u.disc.value.setRGB(d[0], d[1], d[2]); u.aura.value.setRGB(a[0], a[1], a[2]); u.wide.value = a[3]; u.dusk.value.set(...(h.dusk ?? [1, 1])); }
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
     this.sun.position.copy(this.toSun); this.sun.updateMatrixWorld(true); // the shadows know where it is, the light itself has to be told: left alone it falls from straight above
-    const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
+    const [x0, z0, x1, z1] = plan.bounds; this.shadow.disc = this.hour.mist ?? DISC; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
     this.stage.look.bloom.value = h.bloom; (this.stage.look.white.value as any).set(...(h.white ?? [1, 1, 1])); (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.front = null; this.haste = 1; this.thin = u.thick.value;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
