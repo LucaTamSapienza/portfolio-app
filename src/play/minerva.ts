@@ -5,7 +5,7 @@ import { softAt } from "../actors/lit.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { softly, tintOf, type Soft } from "../core/matter.ts";
-import { clamp, damp, lerp, smooth } from "../core/math.ts";
+import { clamp, damp, lerp, smooth, wrap } from "../core/math.ts";
 import { ASK, type Fact } from "../words.ts";
 import { asMoving } from "../world/sun.ts";
 import { bindings } from "./bindery.ts";
@@ -83,9 +83,11 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask her something", act }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
-    dispose() { box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; she?.dispose(); },
+    dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; she?.dispose(); },
     update(dt) {
       const s = g.rider.subject(), d = Math.hypot(s.x - X, s.z - Z), c = g.rig.camera.position; near = damp(near, on ? 1 : smooth(62, 20, d) * 0.62, 0.8, dt);
+      // the road goes round the water: whoever rides keeps looking at her, as anybody would
+      const away = wrap(Math.atan2(X - s.x, Z - s.z) - s.yaw); g.rig.bias.yaw = on || g.rider.mode !== "ride" ? 0 : clamp(away, -1.3, 1.3) * 0.72 * smooth(40, 20, d) * smooth(2.5, 1.5, Math.abs(away));
       // high and far against the sky for whoever arrives, down around her head for whoever stops
       const R = flock.roost; const e = Math.hypot(c.x - X, c.z - Z - 9), wide = clamp(e * 0.12, 5.6, 9); R.at.set(X - (on && set === WIDE ? 2.4 : 0), on && set === TALL ? 6.4 : clamp(1.8 + e * 0.185, 8.2, 18), Z + 9); R.wide = damp(R.wide, wide, 1, dt); R.tall = R.wide * 0.36; R.pace = lerp(8.5, 5.4, near); flock.grown = lerp(1, 1.55, smooth(30, 75, e)); flock.tight = lerp(0, 0.5, near); flock.shun.set(X, WATER + 2.1, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
