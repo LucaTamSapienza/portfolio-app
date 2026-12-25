@@ -82,7 +82,7 @@ HIGH = {'polo': (D['polo_high'], E['polo_high']), 'collar': (full, E['collar'])}
 if LOD:
     thin(D['collar'], 1100); thin(D['jeans'], 3000); thin(D['polo'], 5200); thin(D['buttons'], 40)
 else:
-    thin(D['jeans'], 6000); thin(D['polo'], 8600); thin(D['collar'], 1500)
+    thin(D['jeans'], 6000); thin(D['polo'], 8400); thin(D['collar'], 1500)
 turned = {}
 for n in ('polo', 'collar'):
     o, (h, p) = D[n], HIGH[n]
