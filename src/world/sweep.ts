@@ -41,7 +41,7 @@ export class Sweep {
       const own = new BufferGeometry(); for (const [k, b] of parts) own.setAttribute(k, b); own.setIndex(still); own.setDrawRange(from, idx.length); own.boundingSphere = g.boundingSphere; g.dispose(); o.geometry = own; o.layers.disable(0); const whole: Block = { o, ball: own.boundingSphere!, lists: [all.subarray(from, i)], at: v - n, n, cut: false }; return whole.ball.radius > CELL && idx.length > 1500 ? this.split(whole, parts[0][1].array as Float32Array) : [whole];
     });
     const now = new BufferAttribute(new Uint32Array(ni), 1); now.usage = DynamicDrawUsage; shared.setIndex(now); shared.setDrawRange(0, 0);
-    const mesh = new Mesh(shared, list[0].material); mesh.name = `sweep:${(list[0].material as { name: string }).name}`; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = list[0].renderOrder; mesh.userData.unseen = true; this.root.add(mesh);
+    const mesh = new Mesh(shared, list[0].material); mesh.name = `sweep:${(list[0].material as { name: string }).name}`; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = list[0].renderOrder; mesh.userData.unseen = true; mesh.visible = false; /* until there is something in the list: an empty draw is still a call */ this.root.add(mesh);
     return { blocks, now, shape: shared, mesh, in: new Map(), age: 0 };
   }
   /** A large block in squares of a few metres, so that only the near ones are drawn with all they have. */
