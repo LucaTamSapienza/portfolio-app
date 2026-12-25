@@ -184,13 +184,13 @@ class Sheet:
 def plinth(A, x0, x1, y0, top, tint, rng, out=.022):
     """The cement at the foot of a house, thrown on with a trowel by whoever was there: its upper edge wanders, here and there a piece has come off, and the first
     forty centimetres are the colour of the road. A straight edge and one grey is a panel leaning against the wall."""
-    o = A.o; n = max(3, int((x1 - x0) / .11)); u = np.linspace(x0, x1, n); s_ = float(rng.uniform(0, 60)); y = top + (noise(u / 1.3, 0, s_) - .5) * .11 + (noise(u / .22, 0, s_ + 3, 2) - .5) * .045
-    for _ in range(rng.poisson((x1 - x0) * .55)): c, w, d = rng.uniform(x0, x1), rng.uniform(.10, .42), rng.uniform(.04, .17); y -= d * np.clip(1.15 - ((u - c) / w) ** 2, 0, 1) * (.7 + .6 * noise(u / .09, 0, s_ + 7, 2))
+    o = A.o; n = max(3, int((x1 - x0) / .055)); u = np.linspace(x0, x1, n); s_ = float(rng.uniform(0, 60)); y = top + (noise(u / 1.3, 0, s_) - .5) * .055 + (noise(u / .22, 0, s_ + 3, 2) - .5) * .03 + rng.normal(0, .0045, n)
+    for _ in range(rng.poisson((x1 - x0) * .75)): c, w, d = rng.uniform(x0, x1), rng.uniform(.06, .24), rng.uniform(.03, .13); b_ = np.clip(1.15 - ((u - c) / w) ** 2, 0, 1); y -= d * np.clip(b_ * 3, 0, 1) * (.55 + .9 * noise(u / .07, 0, s_ + 7, 2)) * (b_ > 0)      # it breaks off, it does not melt
     g = A.free(Polygon([(x0, y0), (x1, y0), *zip(u[::-1], y[::-1])]).buffer(0)); base = np.asarray(tint, float); spots = [(rng.uniform(x0, x1), rng.uniform(.10, .30), rng.uniform(.25, .6)) for _ in range(max(1, int((x1 - x0) * .7)))]
     def ink(V):
         h = V[:, 1] - (o.g0 + (o.g1 - o.g0) * V[:, 0] / o.w); u = V[:, 0]; reach = .30 + .26 * noise(u / .55, 0, s_ + 11); mud = smooth(reach, -.02, h + (noise(u / .16, h / .16, s_ + 13, 2) - .5) * .16)[:, None]; k = 1 + .22 * (noise(u / .9, h / .5, s_ + 17) - .5) + .12 * (noise(u / .2, h / .3, s_ + 19, 2) - .5)
         for c, w, d in spots: k = k * (1 - d * .55 * np.exp(-((u - c - .03 * np.sin(h * 7)) / w) ** 2) * smooth(-.1, .5, h))      # what ran down from the wall above
-        lip = np.exp(-((np.interp(u, np.linspace(x0, x1, n), y) - V[:, 1]) / .035) ** 2)[:, None]; C = base * k[:, None]; C = C * (1 - .72 * mud) + np.array((.33, .275, .205)) * .72 * mud; return np.concatenate([np.clip(C * (1 - .16 * lip), .03, .9), np.full((len(V), 1), .8)], 1)
+        lip = np.exp(-((np.interp(u, np.linspace(x0, x1, n), y) - V[:, 1]) / .035) ** 2)[:, None]; C = base * k[:, None]; C = C * (1 - .82 * mud) + np.array((.185, .150, .108)) * .82 * mud; return np.concatenate([np.clip(C * (1 - .16 * lip), .03, .9), np.full((len(V), 1), .8)], 1)
     for p in polys(g):
         if p.area < .01: continue
         a, b, c, d = p.bounds; X, Y = np.linspace(a, c, max(2, round((c - a) / .20)) + 1), np.r_[b, np.arange(max(b + .06, max(o.g0, o.g1) + .01), d - .05, .13), d]; V, F, m = [], [], 0
