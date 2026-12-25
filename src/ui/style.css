@@ -57,7 +57,8 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #hint:hover { background: rgb(18 16 20 / .82); }
 #hint.on { opacity: 1; pointer-events: auto; }
 #hint kbd { margin: 0 .5em 0 0; }
-#hint.told { pointer-events: none; }
+/* an answer already given still catches the second half of a double click: let through, it would tell him to stop */
+#hint.told:not(.yes) { pointer-events: none; }
 /* somebody said yes: he is going there */
 #hint.yes { background: rgb(255 247 234 / .94); color: #1b161a; border-color: transparent; }
 #hint.on.hop { opacity: 0; transition: opacity .14s; }

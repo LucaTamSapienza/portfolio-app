@@ -64,7 +64,7 @@ export class Game {
   /** What the words on screen are talking about. */
   private about: Spot | null = null;
   /** Asked for from far away: he goes there, stops, and does it. */
-  private bound: Spot | null = null; private agreed = false;
+  private bound: Spot | null = null; private agreed = false; /** Seconds in which a hasty second tap means nothing. */ private hasty = 0;
   /** Seconds without moving, and whether anybody has moved yet. */
   private still = 0; private gone = false; private sky: [number, number] = [0.6, 0.6];
   plays: Partial<Record<PlaceName, PlayMaker[]>> = {};
@@ -109,13 +109,13 @@ export class Game {
   }
 
   /** What was asked for from the road: the scooter goes there and stops by itself, whatever is still pressed. */
-  private act = () => { const s = this.near; if (!s || this.scene) return; if (!s.link && !this.reached(s)) { this.bound = s; this.auto = this.led = true; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
+  private act = () => { const s = this.near; if (!s || this.scene) return; if (!s.link && !this.reached(s)) { this.bound = s; this.auto = this.led = true; this.hasty = 1.2; return; } this.buzz(12); if (s.link) { s.done = true; window.open(s.link, "_blank", "noopener"); return; } void this.perform(s); };
   /** Close and slow enough to get off here. */
   private reached(s: Spot, slack = 0) { const b = this.rider.bike, r = this.rider; return r.mode !== "ride" || (Math.abs(b.speed) < 3.2 && Math.hypot(s.x - b.x, s.z - b.z) < s.r + slack); }
   /** A phone answers in the hand, where it can. */
   buzz(ms: number) { if (this.input.touch) try { navigator.vibrate?.(ms); } catch { /* no motor */ } }
   /** He rides, or whoever is looking does. */
-  private swap = () => { if (this.scene) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; if (!this.auto && this.near && this.reached(this.near)) this.near.passed = true; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
+  private swap = () => { if (this.scene) return; if (this.bound && this.auto && (this.hasty > 0 || Math.abs(this.rider.bike.speed) < 0.6)) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; if (!this.auto && this.near && this.reached(this.near)) this.near.passed = true; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
   /** Whoever lets him ride and does not answer is not left in front of a door for ever. */
   private wait(dt: number) {
     const s = this.near; this.patience = s && !s.link && this.alone && !this.auto && !this.scene && this.rider.mode === "ride" && !this.input.dragging && this.reached(s) ? this.patience + dt : 0;
@@ -175,7 +175,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
+    this.hasty -= dt; this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
   }
 
   /** Whatever goes wrong with a cat or a book, the ride goes on: the mistake is told aside, once the picture is drawn. */
@@ -218,6 +218,8 @@ export class Game {
     // Whoever is on the move hears of the next thing in time to think about it, and does not have to brake: he says yes, and the scooter takes him there.
     // Told only to who was already slow, half of the visitors crossed the whole of Rome without knowing there was anything to do
     if (!this.scene && !best && r.mode === "ride" && !this.journey.passage) for (const p of this.playing) for (const s of p.spots) { const d = s.s - this.ride.s; if (s.label && s.r > 0 && !s.done && !s.passed && !s.link && d > 2 && d < Math.max(34, 12 + v * 3) * (s.quiet ? 0.6 : 1) && d < bd) { best = s; bd = d; } }
+    // on the way to what he said yes to, nothing else calls him
+    if (this.bound && this.auto && !this.scene) best = this.bound;
     const yes = !!best && best === this.bound; if (best !== this.near || yes !== this.agreed) { this.near = best; this.agreed = yes; if (best) { this.about = best; this.hud.hint(this.input.touch || yes ? "" : "E", best.label, yes && "yes"); } else if (!this.scene) this.hud.hint(null); }
     // the compass: the next thing to do, or the road ahead
     const own = this.playing.map((p) => p.compass?.()).find(Boolean); if (own) this.gaze.set(own.x, own.y, own.z);
