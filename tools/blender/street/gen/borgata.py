@@ -3,7 +3,7 @@ import numpy as np
 from .mesh import UP, v3, unit, hexrgb
 from . import parts as K
 
-PLASTER = {"yellow": "#d6ae6a", "ochre": "#c48a4c", "pink": "#cb967a", "white": "#d3ccbd", "cream": "#d9c79f", "red": "#a5503a", "brick": "#a2664c", "grey": "#b0a99b", "salmon": "#cf987c"}
+PLASTER = {"yellow": "#d6ae6a", "ochre": "#c48a4c", "pink": "#cb967a", "white": "#d3ccbd", "cream": "#dcc4a5", "red": "#a5503a", "brick": "#a2664c", "grey": "#b0a99b", "salmon": "#cf987c"}
 SHUTTER = ["#3f5a45", "#4b3a2c", "#5d4633", "#35523f", "#6b5a48", "#7d7f78", "#54634f"]
 IRON = ["#33372f", "#3c4a3e", "#4a3b30", "#2e2f30", "#6a6d66"]
 STONE = "#c9c0ae"
