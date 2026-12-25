@@ -125,14 +125,14 @@ def close(S, G, axes, h, fields, ground, frame, chunk, span, bays, spring, rng):
     at = np.meshgrid((x - X[0]) / h, (y - Y[0]) / h, (w - W[0]) / h, indexing="ij"); g_ = map_coordinates(G, at, order=1, mode="nearest").astype("f4"); sh = g_.shape; r2 = np.random.default_rng(4100)
     low = {k: v if k in ("blot",) else map_coordinates(np.asarray(v, "f4"), at, order=1, mode="nearest").astype("f4") for k, v in fields.items() if k not in ("blot", "eye")}; low["blot"] = map_coordinates(np.asarray(fields["blot"], "f4"), at, order=1, mode="nearest").astype("f4"); core = low["core"]
     # a smooth field first: the coarse grid left steps of its own
-    g_ = gaussian_filter(g_, 1.2); fade = (ease(0, .9, np.minimum(x - span[0], span[1] - x)))[:, None, None]; soil = low["soil"] > .5
+    fade = (ease(0, .9, np.minimum(x - span[0], span[1] - x)))[:, None, None]; soil = low["soil"] > .5; g_ = g_ + .13 * soil * fade; g_ = gaussian_filter(g_, 1.2) * (1 - fade) + gaussian_filter(g_, 3.2) * fade      # a wall goes straight into the pavement, it does not melt into it
     big, mid, small = fbm(r2, sh, f, 1.5, 2), fbm(r2, sh, f, .55, 2), fbm(r2, sh, f, .20, 2); high = (y - g)[None, :, None]
     # corners: worn to an arc, more where carts and goats pass, never all along
     for s, k in ((2.2, .75), (5.0, .55)): g_ = g_ + np.clip(gaussian_filter(g_, s) - g_, 0, .25) * (k + .9 * np.clip(big + .5 * mid + .25 * np.exp(-np.maximum(high, 0) / 2), 0, 1.4)) * fade
     # the face stays in one plane, a finger in or out by the brick; where it is gone it is gone by the brick too, and what is left behind is rubble
     j = np.arange(sh[1]); brick = lambda along: r2.uniform(-1, 1, (int(along.max() / .25) + 4, sh[1])).astype("f4")[np.clip(((along[:, None] - along.min()) / .25 + .5 * (j % 2)[None]).astype(int), 0, None), j[None]]
     bx, bw = brick(x)[:, :, None], brick(w - w.min())[:, :, None].transpose(2, 1, 0); one = .5 * (bx + bw)
-    lack = big + .55 * mid + .30 * one + .30 * np.exp(-np.maximum(high, 0) / 2.5) + .25 * core; hole = ease(.62, .74, lack); depth = .055 + .15 * np.clip(.5 + .7 * small + .5 * mid, 0, 1.3)
+    lack = big + .55 * mid + .30 * one + .30 * np.exp(-np.maximum(high, 0) / 2.5) + .25 * core; hole = ease(.64, .69, lack); depth = .055 + .15 * np.clip(.5 + .7 * small + .5 * mid, 0, 1.3)
     cut = hole * depth + core * (.055 * small + .045 * mid) + (1 - np.maximum(hole, core)) * (.010 * mid + .009 * one); core = np.maximum(core, np.minimum(1, hole * 1.4))
     # scaffolding: a square hole every five feet, and the row above over the gaps of the row below
     face = np.abs(np.abs(w) - DEPTH / 2) < .55
@@ -245,13 +245,13 @@ def holes(S, i, r, L, spring, top, floor, span):
                 o = DEPTH / 2 + .3
                 while o > DEPTH / 2 - .45 and probe(x, v, s * o) > 0: o -= .03
                 if o <= DEPTH / 2 - .42 or max(probe(x + a, v + b, s * (o - .12)) for a in (-.25, .25) for b in (-.25, .25)) > 0: continue
-                j = len(P); P += [at(x + a * e, v + b * e * 1.15, s * (o + .045)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; N += [W3 * s] * 4; f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [t[::-1] for t in f]
+                j = len(P); P += [at(x + a * e, v + b * e * 1.15, s * (o + (.045 if r["h"] < .3 else .16))) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; N += [W3 * s] * 4; f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [t[::-1] for t in f]
     if F: P = np.array(P); S.bag.add(f"rich_aqueduct{i}", "core", P, N, F, P[:, :2], (.20, .16, .13, .7), (.9, 0, .1, 0)); r["tris"] += len(F)
 def rings(S, i, r, bays, rng, phone=True, span=None):
     """Two rows of bricks on edge around every arch that still has its face: they fan out, and that is how one knows it is an arch."""
     at, probe, W3 = r["at"], r["probe"], r["W3"]; mean = np.array(REG()["sets"]["laterizio"]["mean"])
     for k, (p, q, sp) in enumerate(bays):
-        c, r0 = (p + q) / 2, (q - p) / 2 + .02; r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
+        c, r0 = (p + q) / 2, (q - p) / 2 + .02; lift = .035 if r["h"] < .3 else .15; r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
         for s in (-1, 1):
             shade = r["shade"][int(s > 0)]; P, N, F, uv = [], [], [], []
             for a, b in zip(t, t[1:]):
@@ -259,7 +259,7 @@ def rings(S, i, r, bays, rng, phone=True, span=None):
                 while o > DEPTH / 2 - .16 and probe(g[0], g[1], s * o) > 0: o -= .04
                 if o <= DEPTH / 2 - .15 or probe(c - np.cos(m) * (r0 + .12), sp + np.sin(m) * (r0 + .12), s * (o - .25)) > .02: continue
                 j = len(P)
-                for ang, rad in ((a, r0), (b, r0), (b, r1), (a, r1)): P.append(at(c - np.cos(ang) * rad, sp + np.sin(ang) * rad, s * (o + .035))); N.append(W3 * s); uv.append((rad, ang * r1))
+                for ang, rad in ((a, r0), (b, r0), (b, r1), (a, r1)): P.append(at(c - np.cos(ang) * rad, sp + np.sin(ang) * rad, s * (o + lift))); N.append(W3 * s); uv.append((rad, ang * r1))
                 f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [x[::-1] for x in f]
             here = span is not None and span[0] - .1 < c < span[1] + .1
             if here:      # beside the road one counts them: brick by brick, lime in between
