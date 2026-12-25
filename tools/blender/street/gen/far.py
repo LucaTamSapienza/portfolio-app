@@ -1,6 +1,6 @@
 """What lies beyond the plan: the ground that carries on, the city in the haze, a line of pines. Few triangles, no lightmap."""
 import numpy as np
-from shapely.geometry import box as sbox, Polygon, Point
+from shapely.geometry import box as sbox, LineString, Polygon, Point
 from shapely.ops import unary_union
 from .mesh import UP, v3, unit, hexrgb
 from . import block, parts as K, landmarks
@@ -40,7 +40,10 @@ def ground(S, A):
     S.bag.add("far", "land", V, up, up_facing(V[:, [0, 2]], np.array(F)), V[:, [0, 2]], tint)
     return base
 
-SEEN = 78.0      # metres from the road
+SEEN = 78.0      # metres from the road the ride follows
+def open_(plan, eyes, q):
+    """From how many of these places on the road (one every three metres) a block stands in the open. Behind a row of low houses only its top shows, and a painted one will do."""
+    H = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"]]); return sum(not LineString([e, q]).intersects(H) for e in eyes)
 def garden(S, cx, cz, U, W, w, d, base, rng):
     """At its feet: a few trees nobody planted, never against a door."""
     for _ in range(6): sg = rng.choice([-1, 1]); q = v3(cx, 0, cz) + (U * rng.uniform(-.7, .7) * w + W * sg * (d / 2 + rng.uniform(5, 10)) if rng.random() < .6 else W * rng.uniform(-.7, .7) * d + U * sg * (w / 2 + rng.uniform(5, 10))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.7), rng)
@@ -60,8 +63,8 @@ def city(S, A, base):
             if keep.intersects(foot) or (S.only is not None and S.only.distance(foot) > 200): continue
             fl_ = int(rng.integers(A["floors"][0], A["floors"][1] + 1)); h = fl_ * 3.15 + 1; y = ground_y(S, cx, cz, base) - .5; col = np.array(hexrgb(rng.choice(A["colors"]))) * rng.uniform(.85, 1.08); uv = rng.integers(0, 40, 2) * np.array([3.0, 3.15])
             if A.get("open"):      # the few that whoever rides past looks at are built, not painted
-                line = np.concatenate([r.at(np.arange(0, r.length, 3.0)) for r in S.plan.roads.values()]); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
-                if gap[i] < SEEN: block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue
+                line = np.concatenate([r.at(np.arange(0, r.length, 3.0)) for k, r in S.plan.roads.items() if k == "main"]); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
+                if gap[i] < SEEN and open_(S.plan, line[gap < SEEN + 25], (cx, cz)) >= 5: print(f"  built block at {cx:.0f} {cz:.0f}, {gap[i]:.0f} m from the road"); block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue
             if out < 75:      # a house stands on something: a darker foot, painted when the rest was, and splashed since. It ends a finger under the lowest sills: any higher it cut the windows in half
                 S.bag.box("farb", "far", v3(cx, y + .05, cz), U, UP, np.cross(U, UP), (w + .10, 1.9, d + .10), tint=(*np.clip(col * [.60, .60, .62], 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             seed = rng.random(); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
