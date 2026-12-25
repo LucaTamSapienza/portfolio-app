@@ -62,11 +62,12 @@ def spread(c, s, k):
 
 
 free = hold(tall.copy(), [-.185, -.440, 2.010], UP * .93 + FW * .30, FW * .95 - UP * .25, elbow=(-.25, -.6, -1), guide=.55, left=LEFT)
-# The follow-through everybody has seen: the arm goes on straight, the wrist breaks forward over the rim and the fingers hang from it, open.
-# From behind that is the back of a hand that falls away; it leans a little inwards, as a right hand does, and the fingers read on both sides of the wrist.
+# The follow-through everybody has seen: the arm goes on, the wrist breaks forward over the rim by a third of a right angle more than a half, and stops. At twice that
+# the fingers hung along the sleeve, and from behind, where the camera is, it was a stump. The forearm turns in as it does in life, so the hand falls away
+# across the picture and not behind its own wrist: the back of it, four fingers open, the thumb.
 end = tall.copy()
-end.hand('r', pos=[-.205, -.400, 1.985], fingers=n1(FW * .74 - UP * .60 + IN * .40), palm=n1(-FW * .62 - UP * .78 + IN * .06), elbow=(-.60, -.1, -1)).fingers('r', .13, .10)
-spread(end, 'r', 1.3)
+end.hand('r', pos=[-.235, -.400, 1.965], fingers=n1(FW * .44 + UP * .50 + IN * .74), palm=n1(FW * .88 - UP * .46 - IN * .06), elbow=(-.60, -.1, -1)).fingers('r', -.06, -.22)
+spread(end, 'r', 1.7)
 end.hand('l', pos=AWAY, fingers=n1([.10, -.62, .78]), palm=n1([-.72, -.45, -.30]), elbow=[.8, .25, -1]).fingers('l', .16, .1)
 spread(end, 'l', .7)
 stay = end.copy().move(z=-.030, y=.015)

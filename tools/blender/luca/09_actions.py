@@ -113,53 +113,14 @@ if want('mount') or want('dismount'):
         record(rig, 'dismount', T + 4, lambda i: play(back, i).pose())
 
 # ---------------------------------------------------------------- on the wall. Its top is 0.48 m up, its front edge 12 cm ahead of the hips.
-WALL = .48
-def wall():
-    c = stand.copy()
-    c.v['pelvis'] = np.array([0, .0, WALL + .096]) - hip
-    c.r['pelvis'] = act.q(rot(X, -12))
-    for n, p in (('spine_01', 12), ('spine_02', 11), ('spine_03', 9)):
-        c.r[n] = act.q(rot(X, p))
-    c.r['neck_01'], c.r['head'] = act.q(rot(X, -5)), act.q(rot(X, -8))
-    for s, sg in (('l', 1), ('r', -1)):
-        c.foot(s, pos=[sg * .150, -.455 + (.05 if s == 'l' else 0), .101], yaw=sg * 9, knee=[sg * .22, -1, .5])
-        # forearms on the thighs, hands loose between the knees
-        c.hand(s, pos=[sg * .085, -.400, WALL + .135], fingers=[-sg * .45, -.62, -.62], palm=[-sg * .55, .10, -.60], elbow=[sg * .9, .35, -.25])
-        c.fingers(s, .22, .35)
-    return c
 if want('sit_wall') or want('pet'):
-    w0 = wall()
-    def sit(i, N):
-        t = i / N
-        b, s = math.sin(W * 3 * t), math.sin(W * t)
-        c = w0.copy()
-        c.spine(pitch=-1.0 * b, yaw=1.6 * s, roll=.8 * s)
-        c.bend('head', yaw=9 * math.sin(W * t + .5), pitch=2.5 * math.sin(W * 2 * t) - 2)
-        for sd, sg in (('l', 1), ('r', -1)):
-            c.hand(sd, by=[.004 * s, .002 * b, .0015 * b])
-        c.foot('r', by=[0, 0, 0], yaw=-9, pitch=max(0, math.sin(W * 4 * t)) * 5 * mound(t, .45, .85))
-        return c
+    # the two poses belong to the clothes that fell on them: one place says what they are
+    import seat
+    w0 = seat.rest(sk)
     if want('sit_wall'):
-        record(rig, 'sit_wall', 240, lambda i: sit(i, 240).pose(), 3)
+        record(rig, 'sit_wall', 240, lambda i: seat.sitting(w0, i / 240).pose(), 3)
     if want('pet'):
-        # The cat sits on his right, 36 cm away, looking the same way: head about 30 cm above the wall.
-        N = 120
-        def f(i):
-            t = i / N
-            c = sit(i, N)
-            c.spine(yaw=-14, roll=-9, pitch=2).bend('head', yaw=-30, pitch=16)
-            k = (t * 2) % 1                              # two strokes: head to lower back, then lift and return
-            if k < .66:
-                u = act.ease(k / .66)
-                y, z, lift = -.10 + .27 * u, WALL + .305 - .115 * u ** 1.3, 0
-            else:
-                u = act.ease((k - .66) / .34)
-                y, z, lift = .17 - .27 * u, WALL + .19 + .115 * u, .06 * math.sin(math.pi * u)
-            sl = -.35 - .25 * math.sin(math.pi * min(k / .66, 1))
-            c.hand('r', pos=[-.335, y + .085, z + .052 + lift], fingers=[-.12, -.9, sl + .15], palm=[0, sl * .5, -1], elbow=[-.42, .75, -.62])
-            c.fingers('r', .16 + .05 * math.sin(W * k), .15)
-            return c.pose()
-        record(rig, 'pet', N, f, 2)
+        record(rig, 'pet', 120, lambda i: seat.petting(w0, i / 120).pose(), 2)
 
 # ---------------------------------------------------------------- basketball. The ball is 24 cm wide; it leaves the hands at frame 17 of the throw.
 if want('hoop_aim') or want('hoop_throw'):

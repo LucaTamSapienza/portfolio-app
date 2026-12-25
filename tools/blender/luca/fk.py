@@ -5,8 +5,8 @@ Children inherit their parent's rotation unless told otherwise, so poses read li
 pitch the pelvis back, round the spine, put the left hand on the grip."""
 from common import *
 
-PALM = .0425              # from the bones of the hand to the middle of the grip
-DROP = 14                 # degrees the hand bends down from the line of the forearm
+PALM = .0405              # from the bones of the hand to the middle of the grip: the palm is on the rubber
+DROP = 2                  # degrees the hand bends down from the line of the forearm: the knuckles stay high, or the fingers are a rake in front of the bar
 
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 
@@ -186,7 +186,7 @@ _grip = {}
 
 
 def ride_pose(sk, lean=0.0, breath=0.0, look=0.0, sway=0.0):
-    """Relaxed city riding: pelvis rolled back on the seat, soft back, elbows loose, two fingers on each brake."""
+    """Relaxed city riding: pelvis rolled back on the seat, soft back, elbows loose, four fingers around the rubber."""
     p = Pose(sk)
     hip = (sk.head['thigh_l'] + sk.head['thigh_r']) / 2
     # The seat contact is under the sit bones, about 9 cm below the hip joints on a soft saddle.
@@ -209,7 +209,7 @@ def ride_pose(sk, lean=0.0, breath=0.0, look=0.0, sway=0.0):
             palm = (Vector((0, f.z, -f.y)) if f.y > 0 else Vector((0, -f.z, f.y))).normalized()
             set_hand(p, s, f, palm)
             fd, pn = p.absolute['hand_' + s] @ fr, p.absolute['hand_' + s] @ nr
-            wrist = grip - fd * (knuckle * 0.80) - pn * PALM
+            wrist = grip - fd * (knuckle * 0.74) - pn * PALM
             p.arm(s, wrist, pole)
             fore = (wrist - p.joint('lowerarm_' + s)).normalized()
             up = math.degrees(math.asin(fore.z)) - DROP

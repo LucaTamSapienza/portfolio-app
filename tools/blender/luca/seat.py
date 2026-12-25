@@ -71,8 +71,12 @@ def petting(c0, t):
     fing = np.array([-.80, 0, 0]) - away * .55 - n * .22
     at = np.array([CAT[0], CAT[1] + p[0], WALL + p[1]])
     f = fing / np.linalg.norm(fing)
-    c.hand('r', pos=at - f * .085 + n * (.034 + lift), fingers=f, palm=-n, elbow=[-.10, .50, -.86])
-    c.fingers('r', .16 + .05 * math.sin(W * k), .10)
+    # the palm rests on her and the fingers close on what is under them, one after the other: held straight they were a rake over a cat
+    c.hand('r', pos=at - f * .098 + n * (.022 + lift), fingers=f, palm=-n, elbow=[-.10, .50, -.86])
+    soft = .05 * math.sin(W * k) - .12 * lift / .055
+    c.fingers('r', .27 + soft, .16)
+    for i, (name, side, more) in enumerate((('index', -6, 5), ('middle', -2, 1), ('ring', 3, -2), ('pinky', 8, -5))):
+        j = f'{name}_01_r'; c.r[j] = act.q(Quaternion(c.r[j]).to_matrix() @ rot(X, more) @ rot(Z, side))
     return c
 
 
