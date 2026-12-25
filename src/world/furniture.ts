@@ -23,30 +23,34 @@ interface Thing { x: number; z: number; near: number; far: number; fine: Mesh[];
 export interface Furniture { root: Group; kinds: Set<string>; under: Foot[]; update(x: number, z: number): void }
 
 export async function furniture(place: Place, assets: Assets, o: { /** Phones only see the simple version. */ light?: boolean } = {}): Promise<Furniture | null> {
-  const gltf = await assets.model("props/street.glb"); if (!gltf) return null; gltf.scene.updateMatrixWorld(true);
+  // a lamp post is the closest thing to the camera when the ride begins: its detail is there from the start, except on phones
+  const [gltf, close] = await Promise.all([assets.model("props/street.glb"), o.light ? null : assets.near("props/street")]); if (!gltf) return null; gltf.scene.updateMatrixWorld(true); close?.scene.updateMatrixWorld(true);
   const l = place.level, night = !!l?.info.night, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, root = new Group(), under: Foot[] = [], kinds = new Set<string>(), things: Thing[] = []; root.name = "furniture";
-  const made = new Map<Material, MeshStandardNodeMaterial>(), look = (m: Material) => {
-    let r = made.get(m); if (r) return r; made.set(m, (r = matter(m))); if (m.name === "light_lamp" && night) { r.emissive.copy(SODIUM); r.emissiveIntensity = 30; } return r;
+  // by name: the close-up versions come in a file of their own, without pictures, and wear the same paint
+  const made = new Map<string, MeshStandardNodeMaterial>(), look = (m: Material) => {
+    let r = made.get(m.name); if (r) return r; made.set(m.name, (r = matter(m))); if (m.name === "light_lamp" && night) { r.emissive.copy(SODIUM); r.emissiveIntensity = 30; } return r;
   };
-  const shapes = new Map<string, { geo: BufferGeometry; src: Material }[]>(), shape = (name: string) => { let s = shapes.get(name); if (!s) { const list: { geo: BufferGeometry; src: Material }[] = []; gltf.scene.getObjectByName(name)?.traverse((c) => { const m = c as Mesh; if (m.isMesh) list.push({ geo: arrange(m.geometry.clone().applyMatrix4(m.matrixWorld)), src: m.material as Material }); }); shapes.set(name, (s = list)); } return s; };
-  const m = new Matrix4(), q = new Quaternion(), one = new Vector3(1, 1, 1), lean = new Quaternion(), n = new Vector3(), UP = new Vector3(0, 1, 0); let bins = 0;
+  // whoever has the pictures goes first, or everything seen from close would stay white
+  gltf.scene.traverse((c) => { const m = c as Mesh; if (m.isMesh) look(m.material as Material); });
+  const shapes = new Map<string, { geo: BufferGeometry; src: Material }[]>(), shape = (name: string) => { let s = shapes.get(name); if (!s) { const list: { geo: BufferGeometry; src: Material }[] = []; (gltf.scene.getObjectByName(name) ?? close?.scene.getObjectByName(name))?.traverse((c) => { const m = c as Mesh; if (m.isMesh) list.push({ geo: arrange(m.geometry.clone().applyMatrix4(m.matrixWorld)), src: m.material as Material }); }); shapes.set(name, (s = list)); } return s; };
+  const q = new Quaternion(), one = new Vector3(1, 1, 1), lean = new Quaternion(), n = new Vector3(), UP = new Vector3(0, 1, 0); let bins = 0, x0 = 1e9, z0 = 1e9;
   for (const p of place.plan.props) {
-    const kind = KINDS[p.type]; if (!kind || !shape(p.type).length) continue; kinds.add(p.type);
+    const m = new Matrix4();
+    const kind = KINDS[p.type]; if (!kind || !(shape(`${p.type}_lod1`).length || shape(p.type).length)) continue; kinds.add(p.type);
     const y = place.ground.height(p.x, p.z); q.setFromEuler(new Euler(0, p.yaw, 0)); if (LOW.test(p.type)) { const h = (x: number, z: number) => place.ground.height(x, z), e = 0.35; q.premultiply(lean.setFromUnitVectors(UP, n.set(h(p.x - e, p.z) - h(p.x + e, p.z), 2 * e, h(p.x, p.z - e) - h(p.x, p.z + e)).normalize())); } m.compose(new Vector3(p.x, y, p.z), q, one); const soft: Soft | undefined = light ? softAt(light, p.x, y, p.z) : undefined, tint = p.type === "dumpster" ? PLASTIC[bins++ % 2] : null;
     const put = (name: string, rough: boolean) => shape(name).map(({ geo, src }) => { const o = new Mesh(geo, look(src)); o.name = name; o.matrixAutoUpdate = false; o.matrix.copy(m); o.matrixWorldNeedsUpdate = true; o.userData.soft = soft; if (tint && src.name === "tint") o.userData.tint = tint; o.receiveShadow = true; o.castShadow = !(o.material as Material).transparent; if (!rough) { o.userData.unseen = true; o.visible = false; } root.add(o); return o; });
-    const simple = shape(`${p.type}_lod1`).length ? `${p.type}_lod1` : p.type; things.push({ x: p.x, z: p.z, near: o.light ? 0 : kind.near, far: kind.far, fine: o.light ? [] : put(p.type, false), rough: put(simple, true), shown: -1 });
+    const simple = shape(`${p.type}_lod1`).length ? `${p.type}_lod1` : p.type; const t: Thing = { x: p.x, z: p.z, near: o.light ? 0 : kind.near, far: kind.far * (o.light ? 0.4 : 1), fine: o.light ? [] : put(p.type, false), rough: put(simple, true), shown: -1 }; things.push(t);
     if (kind.foot[0]) under.push({ m: m.clone(), w: kind.foot[0], l: kind.foot[1] });
     if (p.type === "nasone") { const a = socket(gltf.scene, "socket_water"), b = socket(gltf.scene, "socket_drain"); if (a && b) for (const w of water(a, b, m, soft)) root.add(w); }
     if (p.type === "traffic_light") place.spots.set("lights", m.clone());
   }
   if (!things.length) return null;
   // nobody has fixed the lights: they have been blinking for years
-  const amber = [...made].find(([s]) => s.name === "light_amber")?.[1], blink = (t: number) => { if (amber) amber.emissive.copy(AMBER).multiplyScalar(t % 1.2 < 0.6 ? 7 : 0); };
-  let x0 = 1e9, z0 = 1e9;
+  const blink = (t: number) => { const amber = made.get("light_amber"); if (amber) amber.emissive.copy(AMBER).multiplyScalar(t % 1.2 < 0.6 ? 7 : 0); };
   return { root, kinds, under, update(x, z) {
     blink(performance.now() / 1000); if (Math.hypot(x - x0, z - z0) < 0.5) return; x0 = x; z0 = z;
     for (const t of things) {
-      const d = Math.hypot(t.x - x, t.z - z), k = d < t.near ? 0 : d < t.far ? 1 : 2; if (k === t.shown) continue; t.shown = k;
+      const d = Math.hypot(t.x - x, t.z - z); const k = d < t.near ? 0 : d < t.far ? 1 : 2; if (k === t.shown) continue; t.shown = k;
       for (const o of t.fine) o.visible = k === 0; for (const o of t.rough) if (k === 1) o.layers.enable(0); else o.layers.disable(0);
     }
   } };

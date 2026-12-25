@@ -63,7 +63,7 @@ export class Room {
   get matrix() { return this.bulbs; }
   /** @internal From now on what shines in here mirrors the room, also for who stands `door` metres in front of it. */
   settle(door = 4) { this.walls.setFromObject(this.nodes.room); this.walls.min.z = -door; ROOMS.add(this.indoors); }
-  dispose() { ROOMS.delete(this.indoors); const seen = new Set<Material>(); this.root.traverse((o) => { const q = o as Mesh; if (q.isMesh) { q.geometry.dispose(); seen.add(q.material as Material); } }); this.looks.forEach((l) => Object.values(l).forEach((m) => seen.add(m))); seen.forEach((m) => m.dispose()); this.sheets.forEach((t) => t.dispose()); this.root.removeFromParent(); }
+  dispose() { ROOMS.delete(this.indoors); const seen = new Set<Material>(); this.root.traverse((o) => { const q = o as Mesh; if (q.isMesh) { (q as any).dispose(); q.geometry.dispose(); seen.add(q.material as Material); } }); this.looks.forEach((l) => Object.values(l).forEach((m) => seen.add(m))); seen.forEach((m) => m.dispose()); this.sheets.forEach((t) => t.dispose()); this.root.removeFromParent(); }
 }
 
 export async function loadSet(name: string, ctx: SetContext): Promise<Room> {

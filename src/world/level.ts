@@ -7,7 +7,7 @@ import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
 import { STATIC } from "./sun.ts";
 
-const { normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step, fract, sin, dot, vec3, normalize, length, fwidth, max, smoothstep } = TSL as any;
+const { float, normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step, fract, sin, dot, vec3, normalize, length, fwidth, max, smoothstep } = TSL as any;
 type N = any;
 export interface WallStrip { o: number[]; u: number[]; n: number[]; width: number; height: number; ground: number; slope: number; map: number[][] }
 export interface LevelInfo {
@@ -46,8 +46,13 @@ export class Probes {
   /** Height of the ground under a point; the engine sets it for the rider, flat places leave it alone. */
   readonly ground = uniform(0);
 }
-export interface Level { root: Group; /** What its materials read their light from. */ light: Light; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Pieces whose name matches, standing in a rectangle of the plan: windows and shops that somebody will light. */ rooms(name: RegExp, x0: number, z0: number, x1: number, z1: number): number[]; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
-  /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. */ wallLight(name: string, p?: N): N;
+/** Too small to be missed seventy metres away. */
+const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_)/;
+
+/** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
+export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
+export interface Level { root: Group; behind?: Behind[]; /** What its materials read their light from. */ light: Light; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Pieces whose name matches, standing in a rectangle of the plan: windows and shops that somebody will light. */ rooms(name: RegExp, x0: number, z0: number, x1: number, z1: number): number[]; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
+  /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. With several names `which` says the wall, so that paint on all of them is one shader. */ wallLight(name: string | string[], p?: N, which?: N): N;
   /** The eye opens in a dark street and closes in the open: exposure for somebody at x, z looking along `yaw`. Follow it over a second or so. */ exposure(x: number, z: number, yaw?: number): number; dispose(): void }
 /** The few stars that a city leaves in its sky, to be added to the dome of a place where `info.skyE` is under 0.1. `d` is the direction looked at. */
 export function stars(d: N): N {
@@ -74,7 +79,7 @@ function settle(m: Mesh, worn = false) {
   const a = m.geometry.attributes, n = a.position.count, e = m.matrixWorld.elements, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), spot = new Float32Array(n * 2).fill(-1), col = new Uint8Array(n * 4), msk = new Uint8Array(n * 4), idx = Uint32Array.from(m.geometry.index!.array);
   for (let i = 0; i < n; i++) {
     const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); pos[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-    nor[i * 4] = a.normal.getX(i) * 127; nor[i * 4 + 1] = a.normal.getY(i) * 127; nor[i * 4 + 2] = a.normal.getZ(i) * 127; uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
+    nor[i * 4] = Math.round(a.normal.getX(i) * 127); nor[i * 4 + 1] = Math.round(a.normal.getY(i) * 127); nor[i * 4 + 2] = Math.round(a.normal.getZ(i) * 127); uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
     for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
   }
   if (worn) for (let i = 0; i < n * 4; i += 4) if (msk[i + 1] > 250 && Math.abs(nor[i + 1]) < 90) { const x = nor[i], y = nor[i + 1] + 127 * 2.6, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
@@ -117,8 +122,10 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
-  const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = 48;
-  const farPines: FarPine[] = [];
+  const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : 48; // on a phone cells cost nothing, see sweep.ts
+  // walls are built with holes for these: hidden far away like the small things, they would let the sky through the house
+  const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
+  const farPines: FarPine[] = [], minute = new Set<Mesh>();
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
     if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/.test(g.name)) continue;
@@ -126,7 +133,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {
         if (ctx.light && far && i % 3) continue;
-        const key = `${far ? "far" : `${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
+        const key = `${far ? "far" : `${HOLE.test(g.name) ? (ctx.light ? "hole" : "") : TINY.test(g.name) ? "tiny" : ""}${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }
@@ -150,17 +157,18 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         uvs.set(T, v * 2); col.set(C, v * 4); msk.set(K, v * 4); for (let i = 0; i < I.length; i++) idx[k + i] = I[i] + v; k += I.length; v += n;
       }
     }
-    const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o);
+    const far = key.startsWith("far"), o = add(assemble(pos, nor, uvs, at, col, msk, idx), list[0].mat, `pieces:${key}`, !far); if (!far) small.push(o); if (key.startsWith("tiny")) minute.add(o);
   }
   P.forEach((m) => m.geometry.dispose());
-  return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld) {
-    const S = info.walls![name], first = S[0], A = uniformArray(S.map(({ map: [a, b], width }) => new Vector4(a[0], a[1], (b[0] - a[0]) / width, (b[1] - a[1]) / width))), B = uniformArray(S.map(({ map: [a, , c], height, ground, slope }) => new Vector4((c[0] - a[0]) / (height + 0.5), (c[1] - a[1]) / (height + 0.5), ground, slope)));
-    const s = p.x.sub(first.o[0]).mul(first.u[0]).add(p.z.sub(first.o[2]).mul(first.u[2])), i = clamp(floor(s.div(first.width)), 0, S.length - 1).toInt(), a = A.element(i), b = B.element(i), u = clamp(s.sub(i.toFloat().mul(first.width)), 0, first.width), v = p.y.sub(b.z).sub(b.w.mul(u)).add(0.5);
+  return { root, light, farPines, covers: new Set(info.covers), probes, info, sky, glow(i, r, g, b) { px[slot(i)] = e5(r, g, b); pieces.needsUpdate = true; }, wallLight(name, p = positionWorld, which = float(0)) {
+    const names = [name].flat().filter((n) => info.walls?.[n]), S = names.flatMap((n) => info.walls![n]), A = uniformArray(S.map(({ map: [a, b], width }) => new Vector4(a[0], a[1], (b[0] - a[0]) / width, (b[1] - a[1]) / width))), B = uniformArray(S.map(({ map: [a, , c], height, ground, slope }) => new Vector4((c[0] - a[0]) / (height + 0.5), (c[1] - a[1]) / (height + 0.5), ground, slope)));
+    let past = 0; const F = uniformArray(names.map((n) => { const f = info.walls![n][0]; return new Vector4(f.o[0], f.o[2], f.u[0], f.u[2]); })), C = uniformArray(names.map((n) => { const l = info.walls![n], c = new Vector4(l[0].width, l.length, past, 0); past += l.length; return c; })), f = F.element(which.toInt()), c = C.element(which.toInt());
+    const s = p.x.sub(f.x).mul(f.z).add(p.z.sub(f.y).mul(f.w)), k = clamp(floor(s.div(c.x)), 0, c.y.sub(1)), i = k.add(c.z).toInt(), a = A.element(i), b = B.element(i), u = clamp(s.sub(k.mul(c.x)), 0, c.x), v = p.y.sub(b.z).sub(b.w.mul(u)).add(0.5);
     return texture(lightmap, a.xy.add(a.zw.mul(u)).add(b.xy.mul(v))).rgb;
   }, exposure(x, z, yaw) {
     let t = 0, n = 0; for (const d of yaw === undefined ? [0] : [0, 7, 15, 25]) { t += Math.log(Math.max(1e-3, probes.level(x + Math.sin(yaw ?? 0) * d, z + Math.cos(yaw ?? 0) * d))); n++; }
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, look(x, z, reach = ctx.light ? 60 : 240) { const away = (this as Level).behind?.filter(({ from: [x0, z0, x1, z1] }) => x > x0 && x < x1 && z > z0 && z < z1); for (const m of small) { const c = m.geometry.boundingSphere!, { x: X, z: Z } = c.center; m.visible = !away?.some(({ hide: [x0, z0, x1, z1] }) => X > x0 && X < x1 && Z > z0 && Z < z1) && Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (minute.has(m) ? Math.min(reach, 70) : m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

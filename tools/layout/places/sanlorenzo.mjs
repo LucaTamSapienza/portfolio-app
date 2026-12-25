@@ -21,12 +21,14 @@ p.row("equi", "L", 17, [ { w: 15, floors: 4, color: "red" }, { w: 17, floors: 4,
 p.row("volsci", "L", 68, [ { w: 15, floors: 5, color: "ochre", shop: 3, pharmacy: true }, { w: 17, floors: 4, color: "grey", door: true }, { w: 15, floors: 5, color: "salmon", shop: 2 }, { w: 16, floors: 4, color: "cream", door: true }, { w: 14, floors: 4, color: "yellow", shop: 1 } ], U);
 p.row("volsci", "R", 25, [ { w: 16, floors: 4, color: "yellow", shop: 2 }, { w: 18, floors: 5, color: "red", door: true }, { w: 15, floors: 5, color: "cream", shop: 2 }, { w: 17, floors: 4, color: "ochre", door: true }, { w: 15, floors: 5, color: "salmon", shop: 3 }, { w: 16, floors: 4, color: "grey", door: true }, { w: 20, floors: 4, color: "yellow", shop: 1 } ], U);
 
-// Sapienza, the Marco Polo building, closes the view
-p.building({ id: "marcopolo", style: "rationalist", floors: 5, color: "travertine", poly: [[22, 194], [-34, 194], [-34, 214], [22, 214]], seed: 2 });
+// The street ends against the blind side of a palazzo, five storeys of Lulù asleep on it (gen/blind.py, tools/mural/giant.py).
+// Its front looks the other way, over the yard of the railway. Sapienza, the Marco Polo building, stands beside it.
+p.building({ id: "gatta", style: "umbertino", floors: 6, color: "ochre", poly: [[-11.1, 206], [7.9, 206], [7.9, 193], [-11.1, 193]], fronts: [0], blind: 2, seed: 4 });
+p.building({ id: "marcopolo", style: "rationalist", floors: 5, color: "travertine", poly: [[24.85, 188.55], [7.9, 188.55], [7.9, 206], [24.85, 206]], seed: 2 });
 
 // the wall that paints itself
 p.wall({ id: "mural", pts: [[-6.1, 58], [-6.1, 170]], h: 5.2, thick: 0.8, style: "railway" });
-p.wall({ pts: [[-6.1, 170], [-10, 176], [-10, 193]], h: 5.2, style: "railway" });
+p.wall({ pts: [[-6.1, 170], [-12.2, 177], [-12.2, 193]], h: 5.2, style: "railway" });
 p.zone("mural", { x: -6.1, from: 62, to: 168, h: 5.2 });
 p.wall({ pts: [[-5.8, -34], [-5.8, 58]], h: 4.2, style: "railway" });
 p.wall({ pts: [[6, -34], [6, 5], [31, 7]], h: 4.2, style: "railway" });
@@ -45,7 +47,8 @@ p.prop("nasone", 12, 57.4, 0, { r: 0.25 }).prop("dumpster", 18, 9.2, 1.57, { box
 p.prop("tree_plane", 11.4, 12.6, 0, { r: 0.3 }).prop("tree_plane", 24.6, 14.2, 1, { r: 0.3 }).prop("tree_plane", 12, 34, 2, { r: 0.3 }).prop("tree_plane", 21, 35, 3, { r: 0.3 });
 p.prop("traffic_light", 5.4, 177.2, 0, { r: 0.12 });
 
-p.zone("cloud", { from: [0, 150], to: [30, 183] });
+// one street cannot see into the other: what is small there is not drawn from here
+p.zone("behind", [{ from: [-6, -60, 6, 165], hide: [44, 166, 300, 300] }, { from: [-6, 66, 6, 165], hide: [40, -100, 300, 300] }, { from: [34, 172, 300, 200], hide: [-60, -100, 30, 158] }]);
 p.zone("rain", { road: "volsci", from: 12, to: 150 });
 p.marker("panda", 4.2, 43, 0);
 p.portal("entry", "arrivo", 34, -1, { to: "borgata", at: "exit" });

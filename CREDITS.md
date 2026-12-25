@@ -5,7 +5,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | What | Where it is used | Author | Licence | Source |
 |---|---|---|---|---|
 | Three.js | engine. `src/core/taau.ts` is its `TAAUNode`, with one change | mrdoob and contributors | MIT | https://threejs.org |
-| Basis Universal | unpacks the textures in the browser | Binomial LLC | Apache 2.0 | https://github.com/BinomialLLC/basis_universal |
+| Basis Universal 2.1.0 | unpacks the textures in the browser | Binomial LLC | Apache 2.0 | https://github.com/BinomialLLC/basis_universal |
 | meshoptimizer | unpacks the shapes in the browser | Arseny Kapoulkine | MIT | https://github.com/zeux/meshoptimizer |
 | Keyboard Sonata in G minor, K. 30, "The Cat's Fugue" | the notes Lulù walks on, in front of the school | Domenico Scarlatti, published 1738 | public domain | https://imslp.org/wiki/Keyboard_Sonata_in_G_minor,_K.30_(Scarlatti,_Domenico) |
 | MakeHuman base mesh, rig and "young caucasian male" skin, through MPFB 2 | Luca's body, hands and head, reshaped and repainted | MakeHuman Community | CC0 1.0 | https://static.makehumancommunity.org/mpfb.html |
@@ -28,6 +28,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | Foliage002 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage002 |
 | Foliage003 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage003 |
 | Foliage007 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage007 |
+| Plastic Monobloc Chair 01 | the chair outside the gate, at dawn | Kuutti Siitonen | CC0 | https://polyhaven.com/a/plastic_monobloc_chair_01 |
 | umhlanga_sunrise | sky of `borgata`, the land and the lamp posts painted out | Greg Zaal | CC0 | https://polyhaven.com/a/umhlanga_sunrise |
 | kloofendal_43d_clear_puresky | sky of `sanlorenzo` | Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_43d_clear_puresky |
 | the_sky_is_on_fire | sky of `martes`, the buildings on the horizon painted out | Greg Zaal, Rico Cilliers | CC0 | https://polyhaven.com/a/the_sky_is_on_fire |

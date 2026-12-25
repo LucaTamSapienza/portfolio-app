@@ -1,0 +1,1336 @@
+{
+ "files": {
+  "actors/backpack.glb": [
+   "desk"
+  ],
+  "actors/backpack_lod1.glb": [
+   "phone"
+  ],
+  "actors/luca.glb": [
+   "desk"
+  ],
+  "actors/luca_lod1.glb": [
+   "phone"
+  ],
+  "actors/lulu.glb": [
+   "desk"
+  ],
+  "actors/lulu_lod1.glb": [
+   "phone"
+  ],
+  "colosseum/colosseum.json": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/ground.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_a0.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_a1.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_a2.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_a3.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_b0.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_b1.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_b2.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/light_b3.webp": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/pieces.bin": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/stains.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/stone_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "colosseum/stone_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/instances.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/level.json": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/marks.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/parts.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/probes.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/road.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/borgata/still.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/instances.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/level.json": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/marks.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/parts.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/probes.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/road.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/colosseo/still.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/instances.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/level.json": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/marks.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/parts.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/probes.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/road.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/martes/still.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/instances.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/level.json": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/marks.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/parts.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/probes.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/road.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/minerva/still.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/instances.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/level.json": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/marks.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/parts.glb": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/probes.bin": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/road.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "levels/sanlorenzo/still.glb": [
+   "desk",
+   "phone"
+  ],
+  "minerva/head.glb": [
+   "desk",
+   "phone"
+  ],
+  "minerva/head.json": [
+   "desk",
+   "phone"
+  ],
+  "minerva/head_bake.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/head_color.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/head_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "minerva/head_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/art_1.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/art_2.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/art_3.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/order_1.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/order_2.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/order_3.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/papers.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/papers_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/relief.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/under_1.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/under_2.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "mural/under_3.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "props/bark_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "props/bark_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "props/leaf_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "props/leaf_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "props/street.glb": [
+   "desk",
+   "phone"
+  ],
+  "props/trees.glb": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/hero_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/hero_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/hero_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light_all.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light_alone.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/light_rest.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/room_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/room_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/room_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/set.glb": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/set.json": [
+   "desk",
+   "phone"
+  ],
+  "sets/garage/shade.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/hero_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/hero_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/hero_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/light.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/light_all.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/room_colour.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/room_normal.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/room_orm.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/set.glb": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/set.json": [
+   "desk",
+   "phone"
+  ],
+  "sound/bed_a.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/bed_b.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/bed_c.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/dawn.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/dusk.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/hands.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/night.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/piano.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/ride.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/storm.m4a": [
+   "desk",
+   "phone"
+  ],
+  "sound/town.m4a": [
+   "desk",
+   "phone"
+  ],
+  "stills/borgata-tall.webp": [
+   "page"
+  ],
+  "stills/borgata.webp": [
+   "page"
+  ],
+  "stills/colosseo-tall.webp": [
+   "page"
+  ],
+  "stills/colosseo.webp": [
+   "page"
+  ],
+  "stills/martes-tall.webp": [
+   "page"
+  ],
+  "stills/martes.webp": [
+   "page"
+  ],
+  "stills/minerva-tall.webp": [
+   "page"
+  ],
+  "stills/minerva.webp": [
+   "page"
+  ],
+  "stills/sanlorenzo-tall.webp": [
+   "page"
+  ],
+  "stills/sanlorenzo.webp": [
+   "page"
+  ],
+  "tex/asphalt_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/asphalt_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/asphalt_new_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/asphalt_new_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/concrete_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/concrete_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/coppi_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/coppi_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/decals_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/decals_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/dirt_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/dirt_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/fabric/ballistic.webp": [
+   "desk",
+   "phone"
+  ],
+  "tex/fabric/denim.webp": [
+   "desk",
+   "phone"
+  ],
+  "tex/fabric/knit.webp": [
+   "desk",
+   "phone"
+  ],
+  "tex/fabric/leather.webp": [
+   "desk",
+   "phone"
+  ],
+  "tex/fabric/webbing.webp": [
+   "desk",
+   "phone"
+  ],
+  "tex/grass_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/grass_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/laterizio_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/laterizio_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/leaves.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/macro.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/paint_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/paint_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/plaster_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/plaster_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/plaster_old_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/plaster_old_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sampietrini_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sampietrini_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sky_borgata.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sky_colosseo.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sky_martes.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sky_minerva.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/sky_sanlorenzo.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/travertine_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/travertine_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/tufo_c.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "tex/tufo_n.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/ape.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/ape_lod1.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/car_city.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/car_city_lod1.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/car_hatch.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/car_hatch_lod1.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/contact.png": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/panda.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/panda_lod1.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/scooter.glb": [
+   "desk"
+  ],
+  "vehicles/scooter_lod1.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/scooter_lod2.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/scooter_tweet.glb": [
+   "desk"
+  ],
+  "vehicles/scooter_tweet_lod1.glb": [
+   "phone"
+  ],
+  "vehicles/van.glb": [
+   "desk"
+  ],
+  "vehicles/van_lod1.glb": [
+   "desk",
+   "phone"
+  ]
+ },
+ "first": {
+  "borgata|desk": [
+   "vehicles/contact.png",
+   "vehicles/scooter.glb",
+   "actors/lulu.glb",
+   "actors/luca.glb",
+   "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/borgata/level.json",
+   "levels/borgata/still.glb",
+   "levels/borgata/parts.glb",
+   "levels/borgata/instances.bin",
+   "levels/borgata/probes.bin",
+   "levels/borgata/light.ktx2",
+   "levels/borgata/road.ktx2",
+   "levels/borgata/marks.ktx2",
+   "tex/sky_borgata.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/coppi_c.ktx2",
+   "tex/coppi_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "vehicles/panda_lod1.glb",
+   "vehicles/car_hatch_lod1.glb",
+   "props/street.glb"
+  ],
+  "borgata|phone": [
+   "vehicles/contact.png",
+   "vehicles/scooter_lod1.glb",
+   "actors/lulu_lod1.glb",
+   "actors/luca_lod1.glb",
+   "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/borgata/level.json",
+   "levels/borgata/still.glb",
+   "levels/borgata/parts.glb",
+   "levels/borgata/instances.bin",
+   "levels/borgata/probes.bin",
+   "levels/borgata/light.ktx2",
+   "levels/borgata/road.ktx2",
+   "levels/borgata/marks.ktx2",
+   "tex/sky_borgata.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/coppi_c.ktx2",
+   "tex/coppi_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "vehicles/panda_lod1.glb",
+   "vehicles/car_hatch_lod1.glb",
+   "props/street.glb"
+  ],
+  "colosseo|desk": [
+   "vehicles/contact.png",
+   "vehicles/scooter.glb",
+   "actors/lulu.glb",
+   "actors/luca.glb",
+   "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/colosseo/level.json",
+   "levels/colosseo/still.glb",
+   "levels/colosseo/parts.glb",
+   "levels/colosseo/instances.bin",
+   "levels/colosseo/probes.bin",
+   "levels/colosseo/light.ktx2",
+   "levels/colosseo/road.ktx2",
+   "levels/colosseo/marks.ktx2",
+   "tex/sky_colosseo.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/sampietrini_c.ktx2",
+   "tex/sampietrini_n.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
+   "colosseum/colosseum.json",
+   "colosseum/pieces.bin",
+   "colosseum/stone_c.ktx2",
+   "colosseum/stone_n.ktx2",
+   "colosseum/stains.ktx2",
+   "colosseum/ground.webp",
+   "colosseum/light_a0.webp",
+   "colosseum/light_a1.webp",
+   "colosseum/light_a2.webp",
+   "colosseum/light_a3.webp",
+   "colosseum/light_b0.webp",
+   "colosseum/light_b1.webp",
+   "colosseum/light_b2.webp",
+   "colosseum/light_b3.webp",
+   "props/street.glb"
+  ],
+  "colosseo|phone": [
+   "vehicles/contact.png",
+   "vehicles/scooter_lod1.glb",
+   "actors/lulu_lod1.glb",
+   "actors/luca_lod1.glb",
+   "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/colosseo/level.json",
+   "levels/colosseo/still.glb",
+   "levels/colosseo/parts.glb",
+   "levels/colosseo/instances.bin",
+   "levels/colosseo/probes.bin",
+   "levels/colosseo/light.ktx2",
+   "levels/colosseo/road.ktx2",
+   "levels/colosseo/marks.ktx2",
+   "tex/sky_colosseo.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/sampietrini_c.ktx2",
+   "tex/sampietrini_n.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/tufo_c.ktx2",
+   "tex/tufo_n.ktx2",
+   "colosseum/colosseum.json",
+   "colosseum/pieces.bin",
+   "colosseum/stone_c.ktx2",
+   "colosseum/stone_n.ktx2",
+   "colosseum/stains.ktx2",
+   "colosseum/ground.webp",
+   "colosseum/light_a0.webp",
+   "colosseum/light_a1.webp",
+   "colosseum/light_a2.webp",
+   "colosseum/light_a3.webp",
+   "colosseum/light_b0.webp",
+   "colosseum/light_b1.webp",
+   "colosseum/light_b2.webp",
+   "colosseum/light_b3.webp",
+   "props/street.glb"
+  ],
+  "martes|desk": [
+   "vehicles/contact.png",
+   "vehicles/scooter.glb",
+   "actors/lulu.glb",
+   "actors/luca.glb",
+   "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/martes/level.json",
+   "levels/martes/still.glb",
+   "levels/martes/parts.glb",
+   "levels/martes/instances.bin",
+   "levels/martes/probes.bin",
+   "levels/martes/light.ktx2",
+   "levels/martes/road.ktx2",
+   "levels/martes/marks.ktx2",
+   "tex/sky_martes.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/panda_lod1.glb",
+   "vehicles/scooter_lod2.glb",
+   "vehicles/car_city_lod1.glb",
+   "props/street.glb"
+  ],
+  "martes|phone": [
+   "vehicles/contact.png",
+   "vehicles/scooter_lod1.glb",
+   "actors/lulu_lod1.glb",
+   "actors/luca_lod1.glb",
+   "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/martes/level.json",
+   "levels/martes/still.glb",
+   "levels/martes/parts.glb",
+   "levels/martes/instances.bin",
+   "levels/martes/probes.bin",
+   "levels/martes/light.ktx2",
+   "levels/martes/road.ktx2",
+   "levels/martes/marks.ktx2",
+   "tex/sky_martes.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/panda_lod1.glb",
+   "vehicles/scooter_lod2.glb",
+   "vehicles/car_city_lod1.glb",
+   "props/street.glb"
+  ],
+  "minerva|desk": [
+   "vehicles/contact.png",
+   "vehicles/scooter.glb",
+   "actors/lulu.glb",
+   "actors/luca.glb",
+   "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/minerva/level.json",
+   "levels/minerva/still.glb",
+   "levels/minerva/parts.glb",
+   "levels/minerva/instances.bin",
+   "levels/minerva/probes.bin",
+   "levels/minerva/light.ktx2",
+   "levels/minerva/road.ktx2",
+   "levels/minerva/marks.ktx2",
+   "tex/sky_minerva.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "props/street.glb",
+   "minerva/head.glb",
+   "minerva/head.json",
+   "minerva/head_color.ktx2",
+   "minerva/head_bake.ktx2",
+   "minerva/head_orm.ktx2",
+   "minerva/head_normal.ktx2"
+  ],
+  "minerva|phone": [
+   "vehicles/contact.png",
+   "vehicles/scooter_lod1.glb",
+   "actors/lulu_lod1.glb",
+   "actors/luca_lod1.glb",
+   "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/minerva/level.json",
+   "levels/minerva/still.glb",
+   "levels/minerva/parts.glb",
+   "levels/minerva/instances.bin",
+   "levels/minerva/probes.bin",
+   "levels/minerva/light.ktx2",
+   "levels/minerva/road.ktx2",
+   "levels/minerva/marks.ktx2",
+   "tex/sky_minerva.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "props/street.glb",
+   "minerva/head.glb",
+   "minerva/head.json",
+   "minerva/head_color.ktx2",
+   "minerva/head_bake.ktx2",
+   "minerva/head_orm.ktx2",
+   "minerva/head_normal.ktx2"
+  ],
+  "sanlorenzo|desk": [
+   "vehicles/contact.png",
+   "vehicles/scooter.glb",
+   "actors/lulu.glb",
+   "actors/luca.glb",
+   "actors/backpack.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/sanlorenzo/level.json",
+   "levels/sanlorenzo/still.glb",
+   "levels/sanlorenzo/parts.glb",
+   "levels/sanlorenzo/instances.bin",
+   "levels/sanlorenzo/probes.bin",
+   "levels/sanlorenzo/light.ktx2",
+   "levels/sanlorenzo/road.ktx2",
+   "levels/sanlorenzo/marks.ktx2",
+   "tex/sky_sanlorenzo.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/sampietrini_c.ktx2",
+   "tex/sampietrini_n.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "mural/art_1.ktx2",
+   "mural/art_2.ktx2",
+   "mural/art_3.ktx2",
+   "mural/under_1.ktx2",
+   "mural/under_2.ktx2",
+   "mural/under_3.ktx2",
+   "mural/order_1.ktx2",
+   "mural/order_2.ktx2",
+   "mural/order_3.ktx2",
+   "mural/relief.ktx2",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/car_city_lod1.glb",
+   "vehicles/scooter_lod2.glb",
+   "vehicles/panda_lod1.glb",
+   "vehicles/van_lod1.glb",
+   "vehicles/ape_lod1.glb",
+   "props/street.glb",
+   "mural/papers.ktx2",
+   "mural/papers_orm.ktx2"
+  ],
+  "sanlorenzo|phone": [
+   "vehicles/contact.png",
+   "vehicles/scooter_lod1.glb",
+   "actors/lulu_lod1.glb",
+   "actors/luca_lod1.glb",
+   "actors/backpack_lod1.glb",
+   "tex/fabric/knit.webp",
+   "tex/fabric/denim.webp",
+   "tex/fabric/ballistic.webp",
+   "tex/fabric/webbing.webp",
+   "tex/fabric/leather.webp",
+   "tex/macro.ktx2",
+   "tex/asphalt_c.ktx2",
+   "tex/asphalt_n.ktx2",
+   "tex/concrete_c.ktx2",
+   "tex/concrete_n.ktx2",
+   "tex/plaster_old_c.ktx2",
+   "tex/plaster_old_n.ktx2",
+   "props/trees.glb",
+   "props/leaf_c.ktx2",
+   "props/leaf_n.ktx2",
+   "props/bark_c.ktx2",
+   "props/bark_n.ktx2",
+   "levels/sanlorenzo/level.json",
+   "levels/sanlorenzo/still.glb",
+   "levels/sanlorenzo/parts.glb",
+   "levels/sanlorenzo/instances.bin",
+   "levels/sanlorenzo/probes.bin",
+   "levels/sanlorenzo/light.ktx2",
+   "levels/sanlorenzo/road.ktx2",
+   "levels/sanlorenzo/marks.ktx2",
+   "tex/sky_sanlorenzo.ktx2",
+   "tex/decals_c.ktx2",
+   "tex/decals_n.ktx2",
+   "tex/leaves.ktx2",
+   "tex/sampietrini_c.ktx2",
+   "tex/sampietrini_n.ktx2",
+   "tex/asphalt_new_c.ktx2",
+   "tex/asphalt_new_n.ktx2",
+   "tex/travertine_c.ktx2",
+   "tex/travertine_n.ktx2",
+   "tex/plaster_c.ktx2",
+   "tex/plaster_n.ktx2",
+   "tex/paint_c.ktx2",
+   "tex/paint_n.ktx2",
+   "tex/laterizio_c.ktx2",
+   "tex/laterizio_n.ktx2",
+   "tex/grass_c.ktx2",
+   "tex/grass_n.ktx2",
+   "tex/dirt_c.ktx2",
+   "tex/dirt_n.ktx2",
+   "mural/art_1.ktx2",
+   "mural/art_2.ktx2",
+   "mural/art_3.ktx2",
+   "mural/under_1.ktx2",
+   "mural/under_2.ktx2",
+   "mural/under_3.ktx2",
+   "mural/order_1.ktx2",
+   "mural/order_2.ktx2",
+   "mural/order_3.ktx2",
+   "mural/relief.ktx2",
+   "vehicles/car_hatch_lod1.glb",
+   "vehicles/car_city_lod1.glb",
+   "vehicles/scooter_lod2.glb",
+   "vehicles/panda_lod1.glb",
+   "vehicles/van_lod1.glb",
+   "vehicles/ape_lod1.glb",
+   "props/street.glb",
+   "mural/papers.ktx2",
+   "mural/papers_orm.ktx2"
+  ]
+ }
+}
