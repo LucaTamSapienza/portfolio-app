@@ -45,7 +45,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
     q = q.trim(); if (!q) return; g.hud.hush(); field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
-    if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
+    if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer. Try one of these."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
       g.sound.note([64, 67, 71][i], 0.35, i * 0.3 + 1.4); const li = document.createElement("li"), p = document.createElement("span"), a = document.createElement(x.url ? "a" : "span"); p.className = "sr"; p.textContent = `${x.title}. ${x.text} Source: `; a.textContent = x.source; a.className = "source"; if (a instanceof HTMLAnchorElement) { a.href = x.url!; if (!x.url!.startsWith("mailto")) a.target = "_blank"; a.rel = "noopener"; }
@@ -84,7 +84,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   flock.perches.push(...([[-2.3, 0.47, 91.5, 2.7], [-1.25, WATER + 0.02, 94.6, -2.4, 1], [2.9, WATER + 0.02, 95.6, 2.2, 1], [-3.7, WATER + 0.02, 96.2, 0.6, 1], [-4.4, 0.47, 91.5, 3.4], [4.6, 0.47, 91.5, -2.9], [0.9, WATER + 0.02, 97.2, 1.2, 1]] as const).map(([x, y, z, yaw, wet]) => ({ at: new Vector3(x, y, z), yaw, wet: !!wet })));
   const at = m.z - 4, SWOOP = 5.2, spear = new Vector3(); let met = false, swoop = 0;
   return {
-    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva", act, on: () => ({ x: X, y: 1.5, z: Z - 5.6 }) }],
+    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva", act, on: () => ({ x: X, y: 0.75, z: Z - 9.4, under: true }) }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
     dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; she?.dispose(); },

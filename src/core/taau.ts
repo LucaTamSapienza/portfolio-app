@@ -443,7 +443,11 @@ class TAAUNode extends Node {
 			const seen = known.mul( turned.oneMinus() ).add( sampleWeight.mul( this.currentFrameWeight ) ).toConst();
 			const currentWeight = hasValidHistory.and( known.greaterThan( 1e-4 ) ).select( sampleWeight.mul( this.currentFrameWeight ).div( seen.max( 1e-4 ) ).add( motionFactor ).saturate(), 1 ).toConst();
 
-			return vec4( mix( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, plain.rgb.div( plain.a.max( 1e-4 ) ), turned ), seen.clamp( 0, 1 ) );
+			// Ours: a road that runs under the wheels gets no second look, and one narrow look leaves a comb: every other pixel sharp, the
+			// others made up. What goes by that fast is drawn from one frame, as softly as one frame can: a real shutter would do worse.
+			const rushing = motionFactor.smoothstep( 0.08, 0.32 ).toConst();
+
+			return vec4( mix( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, plain.rgb.div( plain.a.max( 1e-4 ) ), turned.max( rushing ) ), seen.clamp( 0, 1 ) );
 
 		} );
 

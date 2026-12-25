@@ -233,7 +233,12 @@ export class Game {
     if (this.soft) { k.veil.value.copy(u.haze.value).lerp(u.gold.value, 0.18); k.thick.value = u.thick.value; } else { k.veil.value.copy(u.horizon.value); k.thick.value = 1 / u.air.value; }
   }
   /** Words about a thing hang over that thing: a door, a cat, a name on the wall. A thumb wants them at the bottom, where it is. */
-  private point() { const o = this.about?.on?.(); if (this.about) this.hud.pin(o && !this.input.touch ? this.pinned.set(o.x, o.y, o.z).project(this.rig.camera) : null, o?.under); }
+  private point() {
+    if (!this.about) return; const o = this.about.on?.(), c = this.rig.camera; let at = o && !this.input.touch ? this.pinned.set(o.x, o.y, o.z).project(c) : null;
+    // never over his back: what is hidden behind him has its words at the bottom until it comes out
+    if (at && !this.scene && this.rider.mode === "ride") { const s = this.rider.subject(), far = Math.hypot(c.position.x - s.x, c.position.z - s.z), top = this.back.set(s.x, s.y + 1.85, s.z).project(c), half = 0.46 / (Math.max(far, 0.5) * Math.tan((c.fov * Math.PI) / 360) * c.aspect); if (Math.abs(at.x - top.x) < half && at.y < top.y) at = null; }
+    this.hud.pin(at, o?.under);
+  }
   private readonly pinned = new Vector3();
   /** The headlight goes where the bars point. */
   private beam() { this.air.beam.set(this.rider.bike.engineOn ? this.rider.body.lamp : null, 5200 * lerp(0.2, this.air.hour.power > 0 ? 0.05 + 0.12 * this.air.cloud : 1, smooth(0.4, 1, this.journey.open))); } // under the lamps of a tunnel nobody sees his own

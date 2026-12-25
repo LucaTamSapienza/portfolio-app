@@ -36,6 +36,7 @@ a, button { touch-action: manipulation; }
 #me:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 #who p { margin: 3px 0 9px; font-size: 16px; }
 #who nav { display: flex; gap: 14px; }
+@media (pointer: fine) and (min-width: 641px) { #who nav { width: fit-content; margin: 0 0 0 -13px; padding: 4px 14px 5px 13px; border-radius: 999px; background: rgb(18 16 20 / .5); } }
 a, button { color: inherit; font: inherit; }
 #who a, #ways a { text-decoration: none; border-bottom: 1px solid rgb(255 247 234 / .45); }
 #who a:hover, #ways a:hover { border-color: currentColor; }
