@@ -28,7 +28,7 @@ export function mineral(base: Tile, under: Tile, macro: Macro, p: N, paint: N, a
   });
   // rain: streaks under sills and copings, splashes at the foot, soot under the eaves
   const streak = smoothstep(0.32, 0.72, run.add(mask.x.mul(0.35)).add(b.r.mul(0.1))).mul(mask.x).mul(age.mul(0.6).add(0.4)), foot = smoothstep(0.35, 1.0, mask.y.add(a.r.mul(0.45)).add(b.b.mul(0.2)).sub(0.35)), cap = smoothstep(0.35, 0.9, mask.z.add(b.r.mul(0.5)).sub(0.25)).mul(age.mul(0.7).add(0.3));
-  col.mulAssign(mix(vec3(1), vec3(0.45, 0.43, 0.39), streak.mul(0.62)).mul(mix(vec3(1), vec3(0.55, 0.51, 0.43), foot.mul(0.65))).mul(mix(vec3(1), vec3(0.52, 0.5, 0.45), cap.mul(0.5))).mul(smoothstep(0.45, 0.8, b.b.mul(0.6).add(a.g.mul(0.5))).mul(dim).oneMinus()));
+  col.mulAssign(mix(vec3(1), vec3(0.45, 0.43, 0.39), streak.mul(0.62)).mul(mix(vec3(1), vec3(0.55, 0.51, 0.43), foot.mul(0.65))).mul(mix(vec3(1), vec3(0.52, 0.5, 0.45), cap.mul(0.5))).mul(smoothstep(0.45, 0.8, b.b.mul(0.6).add(a.g.mul(0.5))).mul(dim).mul(smoothstep(0.15, 0.29, age)).oneMinus())); // stone that says it is young has no patches: they have an outline, and on a long low wall they are camouflage
   If(joints.greaterThan(0.5), () => {
     const q = vec2(p.x.div(size.x).add(mod(floor(p.y.div(size.y)), 2).mul(0.5)), p.y.div(size.y)).toVar(), f = fract(q).toVar(), one = dice(floor(q)), side = min(f, f.oneMinus()).mul(size).toVar();
     If(joints.lessThan(1.5), () => { col.mulAssign(max(smoothstep(0.03, 0.0, side.x), smoothstep(0.02, 0.0, side.y)).mul(-0.35).add(1).mul(one.mul(0.2).add(0.9))); }).Else(() => {
