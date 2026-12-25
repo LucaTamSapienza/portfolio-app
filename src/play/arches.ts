@@ -10,25 +10,25 @@ import { moonlight } from "../core/matter.ts";
 import { moon } from "../world/moon.ts";
 import type { Place } from "../world/place.ts";
 import { gather, shades, traffic } from "./crowd.ts";
-import { upright, view, wrapText } from "./kit.ts";
+import { upright, view } from "./kit.ts";
 
 const n = PLAN.bays, SERIF = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'Noto Serif', Georgia, serif";
 const wrapBay = (i: number) => ((Math.round(i) % n) + n) % n, apart = (a: number, b: number) => { const d = (((a - b) % n) + n) % n; return d > n / 2 ? d - n : d; };
 
+/** Thrown under the name: one row, in letters as tall as an arm, or nobody reads it from a saddle. Cut from what the page says about that thing, never written anew. */
+const ROW: Record<string, string> = { bench: "bad lines inside real agent skills", injection: "Finds text hidden in quotes", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 of my pull requests are in it", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
+const under = (w: (typeof WORK)[number]) => { const r = ROW[w.id]; return r && w.line.includes(r) ? r[0].toUpperCase() + r.slice(1) : ""; };
+
 /** Cut as the Romans did: capitals, and a dot where we would leave a space. `width` is in bays. */
 function inscription(title: string, line = "", width = 0) {
-  const c = document.createElement("canvas"), x = c.getContext("2d")!, name = title.toUpperCase().replace(/[-_ ]+/g, "\u2009\u00b7\u2009"), H = line ? 512 : 256; width ||= clamp(1.5 + name.length * 0.07, 2.2, 2.38); c.height = H; c.width = Math.min(4096, Math.round((H * width * ring().W) / (BAND.to - BAND.from) / 4) * 4);
-  x.textAlign = "center"; x.fillStyle = "#ffe8c6"; const mid = c.width / 2, room = c.width * 0.95, set = (weight: number, size: number) => { x.font = `${weight} ${size}px ${SERIF}`; }, wide = (s: string) => x.measureText(s).width;
-  let big = line ? 238 : 250; set(700, big); big *= Math.min(1, room / wide(name)); set(700, big); const cap = big * 0.7, GAP = 38;
-  // light leaks round the edge of every letter and settles on the stone about it: without this it looks like white paint
-  const throws = (put: () => void) => { x.shadowColor = "rgba(255, 214, 160, 0.34)"; x.shadowBlur = H * 0.13; put(); x.shadowColor = "transparent"; put(); };
-  if (!line) throws(() => x.fillText(name, mid, (H + cap) / 2));
-  else {
-    // two lines as long as each other; the letters take whatever room the name leaves them
-    set(500, 100); const half = wide(line) / 2; let rows = [line]; if (half * 2 > room) for (let w = half; rows.length !== 2 || w === half; w += 12) { rows = wrapText(x, line, w); if (rows.length <= 2) break; }
-    const size = Math.min(100 * (room / Math.max(...rows.map(wide))), 124, (H - cap - GAP * 1.8) / (rows.length * 1.14)); set(600, size); const tall = cap + GAP + rows.length * size * 1.14, top = (H - tall) / 2;
-    throws(() => { set(700, big); x.fillText(name, mid, top + cap); set(600, size); rows.forEach((r, i) => x.fillText(r, mid, top + cap + GAP + size * (0.84 + i * 1.14))); });
-  }
+  const c = document.createElement("canvas"), x = c.getContext("2d")!, name = title.toUpperCase().replace(/[-_ ]+/g, "\u2009\u00b7\u2009"), H = line ? 512 : 256; width ||= clamp(1.6 + name.length * 0.07, 2.3, 2.62); c.height = H; c.width = Math.min(4096, Math.round((H * width * ring().W) / (BAND.to - BAND.from) / 4) * 4);
+  x.textAlign = "center"; const mid = c.width / 2, room = c.width * (line ? 0.86 : 0.95), set = (weight: number, size: number) => { x.font = `${weight} ${size}px ${SERIF}`; }, wide = (s: string) => x.measureText(s).width;
+  let big = line ? 268 : 250; set(700, big); big *= Math.min(1, room / wide(name)); set(700, big); const cap = big * 0.7, GAP = 46; let size = 0; if (line) { set(600, 100); size = Math.min(100 * (room / wide(line)), 168, H * 0.86 - cap - GAP); }
+  const top = (H - cap - (line ? GAP + size * 0.95 : 0)) / 2, write = () => { set(700, big); x.fillText(name, mid, top + cap); if (line) { set(600, size); x.fillText(line, mid, top + cap + GAP + size * 0.76); } };
+  // light leaks round the edge of every letter and settles on the stone about it: without this it looks like white paint. It is gone before the edge of the picture, or the wall would show the frame of a slide
+  x.shadowColor = "rgba(255, 214, 160, 0.3)"; x.shadowBlur = H * 0.12; x.fillStyle = "#ffe8c6"; write(); x.shadowColor = "transparent"; x.globalCompositeOperation = "destination-in";
+  for (const [w, h] of [[c.width, 0], [0, H]]) { const g = x.createLinearGradient(0, 0, w, h), e = w ? 0.07 : 0.1; for (const [at, a] of [[0, 0], [e * 0.5, 0.3], [e, 1], [1 - e, 1], [1 - e * 0.5, 0.3], [1, 0]]) g.addColorStop(at, `rgba(0, 0, 0, ${a})`); x.fillStyle = g; x.fillRect(0, 0, c.width, H); }
+  x.globalCompositeOperation = "source-over"; x.fillStyle = "#ffe8c6"; write();
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return { t, width };
 }
 /** A sodium lamp: it stutters, gives up, then warms from ember to gold in a couple of seconds. */
@@ -52,7 +52,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   const works = WORK.map((w, k) => {
     // names stand where the plan says, between one bay and the next if need be
     const t = ((place.plan.zones.arches as { projects: number[] }).projects[k] * Math.PI) / 180, x = oval.a * Math.cos(t), z = oval.b * Math.sin(t), b = bayNear(x, z), bay = b.i + ((x - b.x) * -b.nz + (z - b.z) * b.nx) / ring().W, s = place.route.project(b.x + b.nx * 15, b.z + b.nz * 15).s - 11, q = place.route.at(s); // the name is read while it is still ahead
-    return { w, b, bay, x, z, nx: b.nx, nz: b.nz, q, s, sheet: C ? inscription(w.name, w.line) : null, on: 0, under: false, shown: false, seen: false };
+    return { w, b, bay, x, z, nx: b.nx, nz: b.nz, q, s, sheet: C ? inscription(w.name, under(w)) : null, on: 0, leaving: false, under: false, shown: false, seen: false };
   });
   /** Seconds since each lamp was switched on: storeys follow one another. */
   const since = new Float32Array(n * 3).fill(-1), force = Float32Array.from({ length: n * 4 }, (_, j) => mood(Math.floor(j / n), j % n)), early = new Float32Array(n * 4); AWAKE.forEach((l, f) => l.forEach((i, k) => { early[f * n + i] = (0.5 + 0.4 * ((k * 0.618) % 1)) * FORCE[f]; })); let lo = 0, hi = -1, all = false, inYard = 0, onTerrace = 0, onSlope = 0, told = false, rest = -1;
@@ -74,7 +74,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
 
   if (C) void g.rider.later.then(() => pack.later(change));
   // the moon has just come up where the wall is broken, and nobody has mentioned it
-  let silver = 0; const luna = C ? moon(11, 17, 0.2) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
+  let silver = 0; const luna = C ? moon(11, 17, 0.42) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
 
   const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0095 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.34, 0.1, 0.15, 0.12), shade(-0.6, -0.09, 0.27, 0.21), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
 
@@ -96,12 +96,12 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
     return x0 < desk.right + 40 && x1 > desk.left && y0 < desk.bottom + 24 && y1 > desk.top; };
   // one name at a time: the next one waits until this has gone by, and lights up as it goes out
   let read = -1; const names = (dt: number, x: number, z: number, here: number, way: number) => { let next = -1, best = 1e9; works.forEach((k, i) => { const a = apart(k.bay, here) * way; if (a > 1.2 && a < 5.2 && a < best && !k.under) { best = a; next = i; } }); if (next !== read && (read < 0 || works[read].on < 0.3 || next < 0)) read = next; if ((measured += dt) > 1) { measured = 0; desk = document.getElementById("who")?.getBoundingClientRect() ?? null; } works.forEach((k, i) => {
-    const ahead = apart(k.bay, here) * way, d = Math.hypot(k.q.x - x, k.q.z - z), lit = since[k.b.i] > 1.1, near = ahead > -1.4 && ahead < 5.2; if (!near) k.under = false; else if (k.on > 0 && hides(k)) k.under = true; const want = lit && inYard > 0.2 && near && !k.under && i === read && i === next; k.on = clamp(k.on + (want ? dt / 0.9 : -dt / 0.55), 0, 1); spots[i].r = k.on > 0.5 ? 14 : 0; /* the button speaks of the name one is reading, or it is not there */
+    const ahead = apart(k.bay, here) * way, d = Math.hypot(k.q.x - x, k.q.z - z), lit = since[k.b.i] > 1.1, near = ahead > -1.4 && ahead < 5.2; if (!near) k.under = false; else if (k.on > 0 && hides(k)) k.under = true; const want = lit && inYard > 0.2 && near && !k.under && i === read && i === next; k.leaving = !want; k.on = clamp(k.on + (want ? dt / 0.9 : -dt / 0.55), 0, 1); spots[i].r = k.on > 0.5 ? 14 : 0; /* the button speaks of the name one is reading, or it is not there */
     if (want && !k.shown) { k.shown = true; g.sound.note([57, 60, 64, 67, 69, 72, 76, 81][i], 0.42); } if (!k.seen && k.on > 0.6 && d < 24) { k.seen = true; if (works.every((q) => q.seen) && !told) { told = all = true; g.hud.say("That's the lot, for now."); } }
   });
     // two projectors for eight names: each serves whoever is nearest among its own. The last night belongs to the signature
     sign = clamp(sign + (rest > 3.2 ? dt / 2.2 : -dt), 0, 1); if (C && signed && sign > 0) { C.projector.set(0, signed.t, narrow ? 14.4 : 15.7, signed.width, 0); C.projector.value(0, 1.5 * smooth(0, 1, sign), 6 * (1 - smooth(0, 1, sign)) ** 2); C.projector.value(1, 0); }
-    else if (C) for (const slot of [0, 1] as const) { const k = works.reduce((a, q, i) => (i % 2 === slot && q.on > a.on ? q : a), works[slot]), focus = smooth(0, 1, k.on); if (k.on > 0) C.projector.set(slot, k.sheet!.t, k.bay, k.sheet!.width, 0); C.projector.value(slot, 1.7 * focus * (k.on < 1 ? 0.85 + 0.15 * Math.sin(k.on * 61) : 1), 6.5 * (1 - focus) ** 2); }
+    else if (C) for (const slot of [0, 1] as const) { const k = works.reduce((a, q, i) => (i % 2 === slot && q.on > a.on ? q : a), works[slot]), focus = smooth(0, 1, k.on); if (k.on > 0) C.projector.set(slot, k.sheet!.t, k.bay, k.sheet!.width, 0); /* it comes into focus, but goes out sharp: a blur without letters is a stain */ C.projector.value(slot, 1.7 * focus * (k.on < 1 ? 0.85 + 0.15 * Math.sin(k.on * 61) : 1), k.leaving ? 0 : 6.5 * (1 - focus) ** 2); }
   };
   return {
     spots, compass: () => { const k = works.find((w) => !w.seen); return k && g.ride.s > works[0].s - 160 ? { x: k.b.x, y: 5, z: k.b.z } : null; },
@@ -113,7 +113,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       if (C) { C.base.value = damp(C.base.value, 0.36 + 0.04 * onTerrace - 0.08 * inYard, 0.8, dt); C.lamp.value = damp(C.lamp.value, 1.25 + 0.35 * inYard, 0.8, dt); }
       // from below the hill hides the two tunnels, but not from the machine that draws: forty calls for nothing
       if (C) { const v = g.rig.camera.position, below = v.z < 120 || (v.z < 152 && Math.abs(v.x) > 60); for (const t of Object.values(place.runs)) t.root.visible = !below; }
-      luna?.follow(g.rig.camera.position);
+      luna?.follow(g.rig.camera);
       // on the road it is a thread of cold light on a shoulder; on the wall, where nothing else moves, it is what draws the three of them
       if (luna) { silver = damp(silver, g.journey.open * (rest >= 0 ? 2.1 : 0.4), 1.2, dt); moonlight.colour.value.setRGB(0.34, 0.47, 0.72).multiplyScalar(silver); moonlight.from.value.set(0.52, 0.4, -0.75).normalize(); }
       cars?.(dt, g.rig.camera.position); lamps(dt, bay.i); names(dt, x, z, bay.i, way);

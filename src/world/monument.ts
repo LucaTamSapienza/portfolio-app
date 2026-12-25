@@ -1,5 +1,6 @@
 // The Colosseum set in its place: its light falls on the street and on whoever rides by, it lies in the puddles and slides over the paint.
-import { Color, Vector3 } from "three/webgpu";
+import { Color, Vector3, type Matrix3, type Mesh } from "three/webgpu";
+import { tintOf, type Soft } from "../core/matter.ts";
 import type { Game } from "../game.ts";
 import { loadColosseum } from "./colosseum.ts";
 import { HaloSheet } from "./halo.ts";
@@ -7,14 +8,22 @@ import type { Place } from "./place.ts";
 
 const MIX = new Color();
 /** The stretch of ground where its lamps are felt. */
-const YARD: [number, number, number, number] = [-136, -4, 136, 132];
+const YARD: [number, number, number, number] = [-150, -30, 150, 180];
 
 export async function monument(g: Game, p: Place): Promise<boolean> {
   if (!(await g.assets.has("colosseum/colosseum.json"))) return false;
   const water = () => (g.mirror && (g.mirror.on.value as number) > 0 ? g.mirror.y : null), C = await loadColosseum({ ktx2: g.assets.ktx2, kit: g.kit, camera: g.rig.camera, light: g.stage.tier.lod === 1, water });
-  C.lamp.value = 1.25; const halo = new HaloSheet(g.stage.renderer, C.pool, YARD, C.cool.value); if (p.level) p.level.light.halo = halo;
-  const was = new Float32Array(C.levels.length).fill(-1), v = new Vector3(); let rest = 0, force = 0;
-  p.watch.push(() => { C.update(0); if (rest-- > 0) return; if (Math.abs(C.lamp.value - force) > 0.02) was.fill(-1), (force = C.lamp.value); for (let i = 0; i < was.length; i++) if (Math.abs(was[i] - C.levels[i]) > 2e-3) { was.set(C.levels); halo.draw(); rest = 1; return; } });
+  C.lamp.value = 1.25; const fine = g.stage.tier.lod !== 1, halo = new HaloSheet(g.stage.renderer, C.pool, YARD, C.cool.value, fine ? 1280 : 640, fine ? 896 : 448, C.facade); if (p.level) p.level.light.halo = halo;
+  const K = C.knobs, was = new Float32Array(C.levels.length).fill(-1), v = new Vector3(); let rest = 0, force = 0;
+  p.watch.push(() => { C.update(0); if (rest-- > 0) return; const now = C.lamp.value + K.fans.value + K.throws.value + K.veil.value; if (Math.abs(now - force) > 0.02) was.fill(-1), (force = now); for (let i = 0; i < was.length; i++) if (Math.abs(was[i] - C.levels[i]) > 2e-3) { was.set(C.levels); halo.draw(); rest = 1; return; } });
+  // whoever stands about by the arches is lit by them too, and keeps the light of the street underneath
+  const base = new WeakMap<Soft, Matrix3[]>(), twelve = Array.from({ length: 12 }, () => new Color()), P = new Vector3(); let last = 0;
+  const crowd = () => p.root.traverse((o) => {
+    const s = o.userData.soft as Soft | undefined; if (!s || !(o as Mesh).isMesh) return; const e = o.matrixWorld.elements, b = C.bayNear(e[12], e[14]); if ((e[12] - b.x) * b.nx + (e[14] - b.z) * b.nz > 40) return;
+    let own = base.get(s); if (!own) base.set(s, (own = s.at.map((m) => m.clone()))); P.set(e[12], s.y, e[14]); for (const c of twelve) c.setRGB(0, 0, 0); p.lamps!(P.x, P.y, P.z, twelve);
+    twelve.forEach((c, i) => { const m = own[Math.floor(i / 3)].elements, k = (i % 3) * 3; tintOf(s, i, m[k] + c.r, m[k + 1] + c.g, m[k + 2] + c.b); });
+  });
+  p.watch.push(() => { const t = performance.now(); if (t - last > 320) { last = t; crowd(); } });
   const add = (out: Color[], o: number, x: number, y: number, z: number) => {
     C.shine(x, y, z, v).multiplyScalar(C.lamp.value); const w = MIX.copy(C.warm.value).lerp(C.cool.value, 0.6), side = (i: number, e: number) => { if (e > 0) { const c = out[o + i]; c.r += w.r * e; c.g += w.g * e; c.b += w.b * e; } };
     side(0, v.x); side(1, -v.x); side(2, v.y); side(3, v.y * 0.18); side(4, v.z); side(5, -v.z); // a little comes back from the ground
