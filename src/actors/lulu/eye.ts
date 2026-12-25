@@ -1,5 +1,5 @@
 import { AdditiveBlending, type Texture } from "three";
-import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
+import { MeshStandardNodeMaterial } from "three/webgpu";
 import { Fn, cameraPosition, dot, float, length, mix, modelWorldMatrix, normalize, positionWorld, pow, smoothstep, specularColor, specularColorBlended, specularF90, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
 
 /** The iris reaches this fraction of the polar map (see tools/blender/lulu/iris.py). */
@@ -35,7 +35,7 @@ export function eyeMaterial(map: Texture) {
 
 /** Only the reflections of the cornea: added on top of the iris, so it never greys it. */
 export function corneaMaterial() {
-  const m = new MeshPhysicalNodeMaterial({ color: 0x000000, roughness: 0.03, metalness: 0, ior: 1.376, transparent: true, depthWrite: false });
+  const m = new MeshStandardNodeMaterial({ color: 0x000000, roughness: 0.03, metalness: 0, transparent: true, depthWrite: false });
   m.blending = AdditiveBlending;
   m.name = "cornea";
   return m;

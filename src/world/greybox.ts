@@ -1,25 +1,14 @@
 // The whole place in grey boxes, straight from its plan. Everything is playable before a single material exists,
 // and any piece still missing falls back to this.
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, ExtrudeGeometry, Path, Shape,
-  MeshStandardNodeMaterial, NearestFilter, Object3D, RGBAFormat, ShapeUtils, SphereGeometry, Vector2,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, Group, Matrix4, Mesh, ExtrudeGeometry, Path, Shape,
+  NearestFilter, Object3D, RGBAFormat, ShapeUtils, SphereGeometry, Vector2,
 } from "three/webgpu";
-import { Fn, abs, fract, fwidth, max, mix, normalWorld, positionWorld, smoothstep, vec3 } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { arrange, solid } from "../core/matter.ts";
 import type { Ground, Layout, P2, Surface } from "./layout.ts";
 
-/** Grey with a one-metre grid, to feel scale and speed. */
-export function grey(color: number, grid = 0.12) {
-  const m = new MeshStandardNodeMaterial({ color, roughness: 0.95 });
-  m.colorNode = Fn(() => {
-    const p = positionWorld, n = abs(normalWorld);
-    const line = (v: any) => smoothstep(fwidth(v).mul(1.6), 0, abs(fract(v.add(0.5)).sub(0.5)));
-    const g = max(max(line(p.x).mul(n.x.lessThan(0.7).select(1, 0)), line(p.y).mul(n.y.lessThan(0.7).select(1, 0))), line(p.z).mul(n.z.lessThan(0.7).select(1, 0)));
-    const c = new Color(color);
-    return mix(vec3(c.r, c.g, c.b), vec3(c.r, c.g, c.b).mul(0.45), g.mul(grid * 4));
-  })();
-  return m;
-}
+const grey = (color: number) => solid({ color, rough: 0.95 }, "grey");
 const TINT: Record<Surface, number> = { grass: 0x6c7560, asphalt: 0x4d4f53, sampietrini: 0x5b5751, sidewalk: 0x8b877e, travertine: 0xa79f8f, dirt: 0x857860, water: 0x3a5566 };
 
 export function terrain(plan: Layout, ground: Ground, contact: any = null, step = 2) {
@@ -39,7 +28,7 @@ export function terrain(plan: Layout, ground: Ground, contact: any = null, step 
     px.set([c.r * 255, c.g * 255, c.b * 255, 255], (j * tw + i) * 4);
   }
   const t = new DataTexture(px, tw, th, RGBAFormat); t.colorSpace = "srgb"; t.magFilter = NearestFilter; t.needsUpdate = true;
-  const m = new Mesh(g, new MeshStandardNodeMaterial({ map: t, roughness: 0.95 })); m.material.aoNode = contact; m.receiveShadow = true; m.name = "ground";
+  const m = new Mesh(arrange(g), solid({ map: t, rough: 0.95 })); void contact; m.receiveShadow = true; m.name = "ground";
   return m;
 }
 
@@ -67,6 +56,8 @@ const PROP: Record<string, [BufferGeometry[], number]> = {
   van: [[box(1.9, 1.9, 4.9, 0, 0.35, 0)], 0x9a9a9a], ape: [[box(1.3, 1.5, 2.9, 0, 0.2, 0)], 0x8a9a8a], scooters: [[box(0.35, 1, 1.8, 0, 0.1, -0.9), box(0.35, 1, 1.8, 0, 0.1, 0.9)], 0x7a7a80],
   car: [[box(1.6, 0.75, 3.6, 0, 0.3, 0), box(1.4, 0.6, 2, 0, 1.0, -0.2)], 0x8f8f94], panda_sale: [[box(1.5, 0.75, 3.4, 0, 0.3, 0), box(1.4, 0.62, 2.1, 0, 1.0, -0.2)], 0x8fb4cf],
 };
+/** One mesh written out as many times as it is needed. */
+const many = (g: BufferGeometry, colour: number, at: Matrix4[]) => { const m = new Mesh(arrange(mergeGeometries(at.map((x) => g.clone().applyMatrix4(x)))), grey(colour)); m.castShadow = m.receiveShadow = true; return m; };
 export const kindOf = (type: string) => (type in PROP ? type : type.split("_")[0]);
 
 export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Set(), contact: any = null) {
@@ -82,20 +73,20 @@ export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Se
   if (!skip.has("walls")) for (const w of plan.walls) for (let i = 1; i < w.pts.length; i++) {
     const a = w.pts[i - 1], b = w.pts[i]; walls.push(bar(a, b, Math.min(ground.height(...a), ground.height(...b)) - 0.4, w.h + 0.4, w.thick ?? 0.25));
   }
-  for (const [list, color] of [[solids, 0xb9b2a6], [walls, 0x9d978c]] as const) if (list.length) { const m = new Mesh(mergeGeometries(list as BufferGeometry[]), grey(color)); m.castShadow = m.receiveShadow = true; (m.material as any).side = DoubleSide; root.add(m); }
+  for (const [list, color] of [[solids, 0xb9b2a6], [walls, 0x9d978c]] as const) if (list.length) { const m = new Mesh(arrange(mergeGeometries(list as BufferGeometry[])), grey(color)); m.castShadow = m.receiveShadow = true; root.add(m); }
 
   const kinds = new Map<string, Matrix4[]>(), o = new Object3D();
   if (!skip.has("props")) for (const p of plan.props) {
     const k = kindOf(p.type); if (!PROP[k] || skip.has(k)) continue;
     o.position.set(p.x, p.y, p.z); o.rotation.y = p.yaw; o.updateMatrix(); let l = kinds.get(k); if (!l) kinds.set(k, (l = [])); l.push(o.matrix.clone());
   }
-  for (const [k, ms] of kinds) { const m = new InstancedMesh(mergeGeometries(PROP[k][0]), grey(PROP[k][1], 0.05), ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; m.name = k; root.add(m); }
+  for (const [k, ms] of kinds) { const m = many(mergeGeometries(PROP[k][0]), PROP[k][1], ms); m.name = k; root.add(m); }
 
   // the mouths: a wall with an arch in it
   if (!skip.has("portals")) for (const p of Object.values(plan.portals)) {
     const g = new Group(), stone = grey(0xa89f90), W = 11, H = 8.4; g.position.set(p.x, p.y, p.z); g.rotation.y = p.yaw; g.name = "portal";
     const face = new Shape([[-W, -1], [W, -1], [W, H], [-W, H]].map(([x, y]) => new Vector2(x, y))), arch = new Path(); arch.moveTo(-4.4, -1); arch.lineTo(-4.4, 2.6); for (let i = 1; i < 16; i++) { const a = Math.PI - (Math.PI * i) / 16; arch.lineTo(Math.cos(a) * 4.4, 2.6 + Math.sin(a) * 2.9); } arch.lineTo(4.4, 2.6); arch.lineTo(4.4, -1); face.holes.push(arch);
-    const m = new Mesh(new ExtrudeGeometry(face, { depth: 1, bevelEnabled: false }), stone); m.castShadow = m.receiveShadow = true; g.add(m); root.add(g);
+    const m = new Mesh(arrange(new ExtrudeGeometry(face, { depth: 1, bevelEnabled: false })), stone); m.castShadow = m.receiveShadow = true; g.add(m); root.add(g);
   }
 
   if (plan.colosseum && !skip.has("colosseum")) {
@@ -106,7 +97,7 @@ export function greybox(plan: Layout, ground: Ground, skip: Set<string> = new Se
       const d = (i / bays) * 360, t = (d * Math.PI) / 180, tall = d >= c.outerFrom && d <= c.outerTo;
       o.position.set(c.a * Math.cos(t) * (tall ? 1 : 0.9), 0, c.b * Math.sin(t) * (tall ? 1 : 0.88)); o.rotation.y = Math.atan2(Math.cos(t) / c.a, Math.sin(t) / c.b); o.updateMatrix(); (tall ? A : B).push(o.matrix.clone());
     }
-    for (const [geo, ms] of [[g, A], [low, B]] as const) { const m = new InstancedMesh(geo, grey(0xb8ab93), ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; root.add(m); }
+    for (const [geo, ms] of [[g, A], [low, B]] as const) root.add(many(geo, 0xb8ab93, ms));
   }
   return root;
 }

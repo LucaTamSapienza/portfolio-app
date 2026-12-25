@@ -1,14 +1,9 @@
-// The scooter's body: the modelled one when it is on disk, a few boxes until then. The physics only knows how to pose it.
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, Object3D, Quaternion, TorusGeometry, Vector3, type MeshPhysicalNodeMaterial } from "three/webgpu";
+// The scooter's body. The physics only knows how to pose it.
+import { Group, Object3D, Quaternion, Vector3 } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
-import * as TSL from "three/tsl";
-import { damp } from "../core/math.ts";
-import type { ActorLight } from "./lit.ts";
+import { clamp, damp } from "../core/math.ts";
+import { outfit } from "../core/matter.ts";
 import type { Scooter } from "./scooter.ts";
-
-const { uniform, vec3 } = TSL as any;
-const mat = (c: number, r = 0.8) => new MeshStandardNodeMaterial({ color: c, roughness: r });
-const put = (p: Object3D, g: any, m: any, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
 
 /** The scooter's moving parts, whatever model they come from. */
 export interface ScooterBody {
@@ -18,40 +13,28 @@ export interface ScooterBody {
   /** Where the headlight is and points (+z). */
   lamp?: Object3D;
 }
+export const noBody = (): ScooterBody => ({ root: new Group(), pose() {} });
 
-export function greyScooter(color: number): ScooterBody {
-  const root = new Group(), body = mat(color, 0.4), dark = mat(0x1c1c1e), grey = mat(0x8a8a8a, 0.5), steer = new Group(), front = new Group(), rear = new Group();
-  put(root, new BoxGeometry(0.3, 0.32, 0.9), body, 0, 0.6, -0.45); put(root, new BoxGeometry(0.27, 0.1, 0.72), dark, 0, 0.79, -0.33); put(root, new BoxGeometry(0.3, 0.07, 0.44), dark, 0, 0.27, 0.12); put(root, new BoxGeometry(0.4, 0.62, 0.08), body, 0, 0.62, 0.4, -0.3);
-  put(root, new BoxGeometry(0.2, 0.09, 0.05), mat(0x992018, 0.4), 0, 0.68, -0.92);
-  steer.position.set(0, 0.9, 0.32); root.add(steer); put(steer, new BoxGeometry(0.24, 0.2, 0.2), body, 0, 0.1, -0.02); put(steer, new CylinderGeometry(0.018, 0.018, 0.66, 8), dark, 0, 0.16, -0.12, 0, 0, Math.PI / 2); put(steer, new CylinderGeometry(0.03, 0.03, 0.7, 8), grey, 0, -0.28, 0.17, -0.45);
-  for (const s of [-1, 1]) put(steer, new BoxGeometry(0.1, 0.06, 0.02), dark, 0.27 * s, 0.34, -0.06);
-  const tyre = (r: number) => new TorusGeometry(r - 0.05, 0.05, 10, 26);
-  front.position.set(0, 0.283 - 0.9, 0.667 - 0.32); steer.add(front); put(front, tyre(0.283), dark, 0, 0, 0, 0, Math.PI / 2); put(front, new BoxGeometry(0.03, 0.42, 0.05), grey); put(front, new BoxGeometry(0.03, 0.05, 0.42), grey);
-  rear.position.set(0, 0.3, -0.667); root.add(rear); put(rear, tyre(0.3), dark, 0, 0, 0, 0, Math.PI / 2); put(rear, new BoxGeometry(0.03, 0.44, 0.05), grey); put(rear, new BoxGeometry(0.03, 0.05, 0.44), grey);
-  return { root, pose(b) { steer.rotation.set(0, b.steerAngle, 0); front.rotation.set(b.wheelF, 0, 0); rear.rotation.set(b.wheelR, 0, 0); } };
-}
-
-/** How far the side stand swings to touch the ground. */
-const STAND = 0;
+/** How far the side stand swings to touch the ground, and how far the scooter leans on it. */
+const STAND = -1.99; export const RESTING = 0.122;
 const RAKE = Math.cos((26.5 * Math.PI) / 180), SWING = 0.452, Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0);
-export function realScooter(gltf: GLTF, light: ActorLight): ScooterBody {
+/** `stand` goes from 0 to 1 in a third of a second: the leg swings first, the weight follows and settles. */
+export const legOut = (k: number) => clamp(k / 0.42, 0, 1);
+export function leaning(k: number) { const t = clamp((k - 0.42) / 0.58, 0, 1); return t < 1 ? 1 - Math.exp(-5.2 * t) * Math.cos(t * 8.5) : 1; }
+
+export function realScooter(gltf: GLTF): ScooterBody {
   const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), side = get("stand_side"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone(), qk = side?.quaternion.clone();
   // every lamp has its own switch
-  const lamp = { tail: uniform(1), brake: uniform(0), head: uniform(1), dash: uniform(1) }, glow = (m: MeshPhysicalNodeMaterial, c: [number, number, number], u: any) => { (m as any).emissiveNode = vec3(...c).mul(u); };
-  light.dress(root, (m, n) => {
-    if (n === "paint") { m.clearcoat = 1; m.clearcoatRoughness = 0.035; }
-    if (n === "light_tail") glow(m, [5.5, 0.12, 0.04], lamp.tail); if (n === "light_brake") glow(m, [26, 0.7, 0.25], lamp.brake); if (n === "light_plate") glow(m, [2.4, 2.1, 1.6], lamp.tail);
-    if (n === "light_head") glow(m, [30, 28, 22], lamp.head); if (n === "light_position") glow(m, [5, 5, 5], lamp.head); if (n === "emissive_dash") glow(m, [0.35, 0.5, 0.42], lamp.dash);
-    if (/^glass/.test(n)) m.depthWrite = false;
-  });
-  let brake = 0;
+  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [[5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[2.4, 2.1, 1.6], "tail"], light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
+  const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
+  outfit(root, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
   return {
     root, lamp: root.getObjectByName("socket_headlight"),
     straight() { steer.quaternion.copy(qs); front.position.copy(pf); root.updateMatrixWorld(true); },
     pose(b, dt) {
       steer.quaternion.copy(qs).multiply(q.setFromAxisAngle(Y, b.steerAngle)); front.position.copy(pf); front.position.y += b.fork / RAKE; front.quaternion.copy(qf).multiply(q.setFromAxisAngle(X, b.wheelF));
-      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * b.stand));
-      const on = b.engineOn ? 1 : 0; brake = damp(brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); lamp.brake.value = brake; for (const l of [lamp.tail, lamp.head, lamp.dash]) l.value = damp(l.value, on, 12, dt);
+      swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
+      const on = b.engineOn ? 1 : 0; level.brake = damp(level.brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); for (const k of ["tail", "head", "dash"] as const) level[k] = damp(level[k], on, 12, dt); for (const [g, c, k] of wired) g.copy(c).multiplyScalar(level[k]);
     },
   };
 }

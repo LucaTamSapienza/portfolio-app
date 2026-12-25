@@ -1,6 +1,7 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
 import { Box3, Group, NoColorSpace, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
+import { outfit } from "../core/matter.ts";
 import { asMoving } from "../world/sun.ts";
 import { realScooter } from "./bodies.ts";
 import { Luca } from "./luca/body.ts";
@@ -12,9 +13,9 @@ export async function enrol(g: Game) {
   new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
   const r = g.rider, far = g.stage.tier.lod === 1, best = async (n: string) => (far ? await g.assets.model(`${n}_lod1.glb`) : null) ?? (await g.assets.model(`${n}.glb`));
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
-  if (symphony) { r.garage.symphony = () => realScooter(symphony, g.light); r.ride(); }
+  if (symphony) { r.garage.symphony = () => realScooter(symphony); r.ride(); }
   if (man && pack) {
-    const l = new Luca(man, g.light, cloth), lid = resting(l.helmet); g.light.dress(pack.scene, (m, n) => tailor(m, n, cloth)); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const l = new Luca(man, cloth), lid = resting(l.helmet); outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     r.cast = {
       ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => l.dress(on), step: (k) => l.play(k, { speed: 1.3 }),
       pose(rider, dt) {
@@ -37,5 +38,5 @@ function resting(helmet: Object3D) { const c = helmet.clone(true), out = new Gro
 
 /** What can arrive while the visitor is already riding. */
 export async function enrolLater(g: Game) {
-  const tweet = await g.assets.model("vehicles/scooter_tweet.glb"); if (tweet) g.rider.garage.tweet = () => realScooter(tweet, g.light);
+  const tweet = await g.assets.model("vehicles/scooter_tweet.glb"); if (tweet) g.rider.garage.tweet = () => realScooter(tweet); g.rider.arrived();
 }

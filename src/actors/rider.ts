@@ -4,9 +4,8 @@ import { Group, Object3D, Vector3 } from "three/webgpu";
 import { approach, clamp, damp, dampAngle, lerp, smooth, wrap } from "../core/math.ts";
 import type { World } from "../world/journey.ts";
 import { asMoving } from "../world/sun.ts";
-import { greyScooter, type ScooterBody } from "./bodies.ts";
+import { RESTING, leaning, noBody, type ScooterBody } from "./bodies.ts";
 import type { Subject } from "./camera.ts";
-import { greyCast } from "./grey.ts";
 import { SYMPHONY, Scooter } from "./scooter.ts";
 
 /** Who is playing the parts. In the saddle the origin of Luca is the scooter's: on the ground, halfway between the wheels. */
@@ -24,13 +23,15 @@ export interface Cast {
   step(kind: "mount" | "dismount"): number;
   pose(r: Rider, dt: number): void;
 }
+/** Nobody yet: the ride starts when the real ones are here. */
+const nobody = (): Cast => { const luca = new Group(), lulu = new Group(), nest = new Group(); luca.add(nest); return { luca, lulu, nest, tuck: new Vector3(), lift: 0, look() {}, dress() {}, step: () => 0, pose() {} }; };
 export type Mode = "ride" | "walk" | "still";
 /** Where he stands once he is off, from the scooter: to the left, ahead. */
 const OFF = [0.56, -0.1] as const;
 
 export class Rider {
   readonly bike = new Scooter(SYMPHONY); readonly root = new Group(); readonly lean = new Group();
-  body: ScooterBody; cast: Cast = greyCast(); mode: Mode = "ride";
+  body: ScooterBody; cast: Cast = nobody(); mode: Mode = "ride";
   /** On foot. */
   x = 0; y = 0; z = 0; yaw = 0; pace = 0; step = 0; private yawR = 0;
   /** What he does instead of walking: sitting on a wall, throwing a ball. */
@@ -43,7 +44,7 @@ export class Rider {
   private transit: { kind: "off" | "to" | "on"; t: number; dur: number; then?: () => void } | null = null;
   /** What Lulù looks at, in world space. Null means whoever is playing. */
   gaze: Vector3 | null = null; private head = { yaw: 0, pitch: 0 }; private t = 0; private glance = 0; private v = new Vector3(); private w = new Vector3();
-  constructor() { this.body = greyScooter(0x4a5057); this.root.add(this.lean); this.lean.add(this.body.root); this.seat(); asMoving(this.root); }
+  constructor() { this.body = noBody(); this.root.add(this.lean); this.lean.add(this.body.root); this.seat(); asMoving(this.root); }
   /** Hands are busy: he is getting on or off. */
   get busy() { return this.transit !== null; }
   get getting() { return this.transit?.kind ?? null; }
@@ -53,9 +54,11 @@ export class Rider {
     const c = this.cast; this.transit = null; this.leap = null; this.doing = null; c.dress(true); this.lean.add(c.luca); c.luca.position.set(0, 0, 0); c.luca.rotation.set(0, 0, 0);
     c.nest.add(c.lulu); c.lulu.position.copy(c.tuck); c.lulu.rotation.set(0, 0, 0); this.cat.out = false; asMoving(this.root);
   }
-  /** Where scooters come from: boxes until the real ones are loaded. */
-  garage: Record<string, () => ScooterBody> = { symphony: () => greyScooter(0x4a5057), tweet: () => greyScooter(0x141416) };
-  ride(spec = SYMPHONY) { this.lean.remove(this.body.root); this.body = this.garage[spec.name](); this.lean.add(this.body.root); this.bike.spec = spec; asMoving(this.root); }
+  /** Where scooters come from. */
+  garage: Record<string, () => ScooterBody> = {};
+  /** Settles when what can wait has arrived. */
+  arrived!: () => void; readonly later = new Promise<void>((r) => { this.arrived = r; });
+  ride(spec = SYMPHONY) { this.lean.remove(this.body.root); this.body = this.garage[spec.name]?.() ?? noBody(); this.lean.add(this.body.root); this.bike.spec = spec; asMoving(this.root); }
 
   /** Gets off on the left, the way everybody does. With `show` off, or a wall in the way, he is simply there. */
   dismount(world: World, show = true) {
@@ -122,7 +125,7 @@ export class Rider {
     this.root.position.set(b.x, b.y - 0.02 * Math.abs(b.lean), b.z); this.root.rotation.set(0, b.yaw, 0); this.lean.rotation.order = "YXZ"; this.lean.rotation.set(b.pitch, 0, -b.lean); this.lean.position.y = -(b.fork + b.shock) * 0.5;
     B.root.position.y = b.engineOn ? Math.sin(this.t * 88) * 0.0012 * smooth(4, 0, v) : 0; B.pose(b, dt);
     // resting on the side stand, or on the rider's foot
-    this.lean.rotation.z -= riding ? smooth(0.6, 0, v) * (1 - b.stand) * 0.05 : b.stand * 0.13;
+    this.lean.rotation.z -= riding ? smooth(0.6, 0, v) * (1 - b.stand) * 0.05 : leaning(b.stand) * RESTING;
     if (!riding) {
       const on = this.transit && this.transit.kind !== "to"; if (on) { c.luca.position.set(b.x, b.y, b.z); c.luca.rotation.set(0, b.yaw, 0); } else { c.luca.position.set(this.x, this.y, this.z); c.luca.rotation.set(0, this.yaw, 0); }
       if (this.leap) {

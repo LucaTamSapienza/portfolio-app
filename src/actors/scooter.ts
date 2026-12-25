@@ -156,7 +156,7 @@ export class Scooter {
     const target = !this.engineOn ? 0 : go > 0.02 ? Math.max(cruise, sp.red * (0.5 + 0.28 * go)) : Math.max(idle, lerp(idle, sp.red * 0.62, smooth(3, sp.vmax, v)));
     this.rpm = damp(this.rpm, target, go > 0.02 ? 5.5 : 3.2, dt);
     this.load = damp(this.load, go, 9, dt);
-    this.stand = approach(this.stand, this.engineOn ? 0 : 1, dt * 3);
+    this.stand = approach(this.stand, this.engineOn ? 0 : 1, dt / 0.6);
   }
 }
 

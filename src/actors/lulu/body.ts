@@ -2,6 +2,7 @@
 import { AnimationMixer, AnimationUtils, Group, LoopOnce, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { damp, smooth } from "../../core/math.ts";
+import { outfit, underSky } from "../../core/matter.ts";
 import type { ActorLight } from "../lit.ts";
 import { corneaMaterial, eyeMaterial } from "./eye.ts";
 import { growFur } from "./fur.ts";
@@ -16,7 +17,7 @@ export class Lulu {
   constructor(gltf: GLTF, light: ActorLight, shells: number) {
     this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh; this.fur = growFur(get("body"), { shells }); this.eye = eyeMaterial((get("eyeball_l").material as any).map);
     const clear = corneaMaterial(); for (const s of ["l", "r"]) { get(`eyeball_${s}`).material = this.eye.material as any; get(`cornea_${s}`).material = clear as any; }
-    light.dress(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/cornea|shells|whiskers/.test(o.name); o.receiveShadow = true; } });
+    for (const m of [this.fur.skin.material, this.fur.shells.material, this.eye.material, clear]) { underSky(m as any); (m as any).userData.look = {}; } outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/cornea|shells|whiskers/.test(o.name); o.receiveShadow = true; } });
     this.mixer = new AnimationMixer(this.cat); for (const c of gltf.animations) { const extra = /^(blink|ear_|meow)/.test(c.name), a = this.mixer.clipAction(extra ? AnimationUtils.makeClipAdditive(c.clone()) : c); this.clips.set(c.name, a); if (!extra) { a.play(); a.weight = 0; } }
     this.chain = ([["neck_01", 0.25], ["neck_02", 0.3], ["head", 0.45]] as const).map(([n, w]) => { const b = this.cat.getObjectByName(n) as Bone; return [b, w, b.quaternion.clone()]; });
     this.pose("backpack", true);

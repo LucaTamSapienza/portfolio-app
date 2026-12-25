@@ -1,5 +1,5 @@
 // One place in memory: its map, everything drawn on it, and its two tunnels.
-import { Color, Group } from "three/webgpu";
+import { Color, Group, type Matrix4 } from "three/webgpu";
 import type { Layout } from "./layout.ts";
 import type { Level } from "./level.ts";
 import { PlaceMap } from "./map.ts";
@@ -24,6 +24,8 @@ export class Place extends PlaceMap {
   level: Level | null = null;
   /** Whatever changes detail with the distance from the ride. */
   readonly watch: ((x: number, z: number) => void)[] = [];
+  /** Where to find the things that a scene is about. */
+  readonly spots = new Map<string, Matrix4>();
   constructor(plan: Layout, kit: TunnelKit) {
     super(plan); this.root.name = plan.name;
     for (const m of Object.values(this.mouths)) { const r = (this.runs[m.id] = kit.run(m.bore, lampOf(this.name, m.id), true)); this.root.add(r.root); }

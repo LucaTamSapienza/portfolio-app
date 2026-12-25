@@ -54,7 +54,7 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider, hud } = this; if (place !== "borgata") hud.still(place);
-    await stage.init(rig.camera); hud.progress(0.12); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, this.air.fill, ...this.air.lamps]);
+    await stage.init(rig.camera); hud.progress(0.12); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]);
     this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]); hud.progress(0.34);
     this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     const j = this.journey; j.dress = (p) => dress(this, p); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
@@ -64,7 +64,7 @@ export class Game {
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); hud.progress(0.5);
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => { this.paused = document.hidden; this.last = 0; });
-    this.wire(); this.pose(1 / 60); (window as any).step?.('before compile'); await this.warm(); (window as any).step?.('compiled'); this.reflect(true); (window as any).step?.('cube'); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else hud.still(null); }; requestAnimationFrame(seen);
+    this.wire(); this.pose(1 / 60); await this.warm(); this.reflect(true); void enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else hud.still(null); }; requestAnimationFrame(seen);
     if (!this.input.touch) this.hud.keys(true);
   }
   /** Shaders are compiled before anybody sees the first frame. */
@@ -91,7 +91,7 @@ export class Game {
   frame(now: number) {
     if (this.paused || !this.started || this.manual) return; const ms = this.last ? now - this.last : 16.7; this.last = now; const dt = clamp(ms / 1000, 0.001, 0.05);
     this.times.push(ms); if (this.times.length > 1200) this.times.shift();
-    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.reflect(); this.stage.render(); if (this.times.length < 4) (window as any).step?.('frame ' + this.times.length);
+    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.reflect(); this.stage.render();
   }
   tick(dt: number) { this.input.update(); this.step(dt); this.reflect(); this.stage.render(); }
   /** The surroundings, as paint and puddles see them. */
