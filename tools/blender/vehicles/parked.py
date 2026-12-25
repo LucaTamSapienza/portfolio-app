@@ -45,8 +45,9 @@ def fender(R, z, a0, a1, wide, crown, drop, mat, R0=0, nose=0.0):
 
 
 def mirror_(x, y, z, stalk, big=.058):
-    o = tube([stalk, (stalk[0] + (x - stalk[0]) * .55, y - .05, stalk[2] + .01), (x, y - .01, z + .012)], .0052, "chrome", n=6)
-    R = aim(A([.05, .05, -1])); return o + xf(lathe([(0, .030), (big * .8, .022, .012), (big, .004, .004), (big - .004, 0)], "plastic_black", axis="z", n=20)[::1], R @ np.diag([1., 1, -1.]), (x, y, z)) + xf(lathe([(big - .004, 0), (0, .0)], "mirror", axis="z", n=20), R, (x, y, z))
+    far = LEVEL[0] > 1; N = 12 if far else 20                     # from afar a stalk as thin as the real one is the first thing to be simplified away, and the mirror floats
+    o = tube([stalk, (stalk[0] + (x - stalk[0]) * .55, y - .05, stalk[2] + .01), (x, y - .01, z + .012)], .0095 if far else .0052, "chrome", n=4 if far else 6)
+    R = aim(A([.05, .05, -1])); return o + xf(lathe([(0, .030), (big * .8, .022, .012), (big, .004, .004), (big - .004, 0)], "plastic_black", axis="z", n=N)[::1], R @ np.diag([1., 1, -1.]), (x, y, z)) + xf(lathe([(big - .004, 0), (0, .0)], "mirror", axis="z", n=N), R, (x, y, z))
 
 
 def grips(x, y, z, r=.0155, lever=True):
@@ -199,7 +200,8 @@ def assemble(name, lod):
     import materials
     LEVEL[0], Q[0] = max(1, lod), LODQ[lod]; by = {"body": SPECS[name]()}; by.update({"helmet": helmet()} if name == "old" else {}); full = K.tris(by["body"]); floor = min(c.P[:, 1].min() for c in by["body"]); assert -.02 < floor < .02, f"stands {floor:.3f} m off the road"
     materials.orient(by); by = {n: materials.slim(ch, max(1, lod)) for n, ch in by.items()}
-    by = materials.cull(by, need=.08 if lod < 2 else .15); root = bpy.data.objects.new("root", None); bpy.context.scene.collection.objects.link(root)
+    # each part on its own: most of these have no helmet, and what it hides has to be there when it is gone
+    by = {n: materials.cull({n: ch}, need=.08 if lod < 2 else .15)[n] for n, ch in by.items()}; root = bpy.data.objects.new("root", None); bpy.context.scene.collection.objects.link(root)
     for n, ch in by.items(): x = bpy.data.objects.new(n, K.to_mesh(n, ch)); bpy.context.scene.collection.objects.link(x); x.parent = root
     materials.variant(name); bpy.context.scene["vehicle"] = name; P = np.concatenate([c.P for c in by["body"]]); print("TRIS", name, "lod", lod, full, "->", K.tris(by["body"]), "size", np.ptp(P, axis=0).round(2))
 
