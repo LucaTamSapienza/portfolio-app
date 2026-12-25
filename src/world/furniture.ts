@@ -5,6 +5,7 @@ import { softAt, type SoftLight } from "../actors/lit.ts";
 import type { Assets } from "../core/assets.ts";
 import { arrange, clear, matter, type Soft } from "../core/matter.ts";
 import { flares } from "../fx/flares.ts";
+import { star } from "../fx/patches.ts";
 import type { Place } from "./place.ts";
 import type { Foot } from "./stains.ts";
 
@@ -48,7 +49,7 @@ export async function furniture(place: Place, assets: Assets, o: { /** Phones on
     if (p.type === "nasone") { const a = socket(gltf.scene, "socket_water"), b = socket(gltf.scene, "socket_drain"); if (a && b) for (const w of water(a, b, m, soft)) root.add(w); }
     if (p.type === "traffic_light") place.spots.set("lights", m.clone());
   }
-  if (!things.length) return null; if (lit.length) root.add(flares(lit, SODIUM, 11));
+  if (!things.length) return null; if (lit.length) root.add(flares(lit, SODIUM, 11, undefined, 0.75, star()));
   // nobody has fixed the lights: they have been blinking for years
   const blink = (t: number) => { const amber = made.get("light_amber"); if (amber) amber.emissive.copy(AMBER).multiplyScalar(t % 1.2 < 0.6 ? 7 : 0); };
   return { root, kinds, under, update(x, z) {

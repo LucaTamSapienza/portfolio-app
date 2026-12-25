@@ -1,5 +1,5 @@
 // Soft patches of light and shade, painted once: the glare of a lamp, the long shadow of something small, a puff of vapour.
-import { DataTexture, LinearFilter, RGBAFormat } from "three/webgpu";
+import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three/webgpu";
 import { clamp, noise2, smooth } from "../core/math.ts";
 
 const made = new Map<string, DataTexture>();
@@ -10,6 +10,12 @@ const paint = (name: string, w: number, h: number, rgb: number, f: (u: number, v
 };
 /** A round patch of light around a lamp. */
 export const glare = () => paint("glare", 48, 48, 255, (u, v) => { const d = Math.hypot(u - 0.5, v - 0.5) * 2; return Math.max(0, 1 - d) ** 3 * 0.55 + smooth(0.16, 0.05, d); });
+/** A street lamp in the lens at night: all of it in the middle, a quarter every time one goes twice as far. By night the eye is so open that what counts is the last hundredth of it, and in eight bits that would be a disc with rings. */
+export const star = () => {
+  let t = made.get("star"); if (t) return t; const n = 64, core = 0.0005, px = new Uint16Array(n * n * 4).fill(DataUtils.toHalfFloat(1));
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = Math.hypot((i + 0.5) / n - 0.5, (j + 0.5) / n - 0.5) * 2; px[(j * n + i) * 4 + 3] = DataUtils.toHalfFloat((core / (d * d + core)) * Math.max(0, 1 - d) ** 2); }
+  t = new DataTexture(px, n, n, RGBAFormat, HalfFloatType); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; t.userData.shared = true; made.set("star", t); return t;
+};
 /** What a headlight leaves on the road, from the car (v = 0) outwards: no edges anywhere. */
 export const pool = () => paint("pool", 32, 48, 255, (u, v) => { const x = (u - 0.5) * 2, w = 0.42 + 0.55 * v; return smooth(1, 0, Math.abs(x) / w) ** 1.5 * smooth(0, 0.3, v) * (1 - v) ** 1.4 * 1.5; });
 /** Shade that starts sharp at the feet (v = 0) and gets lost. */
