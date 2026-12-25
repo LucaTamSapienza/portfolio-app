@@ -2,7 +2,7 @@
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
 import { AgXToneMapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
-import { taau } from "three/addons/tsl/display/TAAUNode.js";
+import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
