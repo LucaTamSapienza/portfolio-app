@@ -20,8 +20,10 @@ await page.evaluate(([w, h, mbps]) => {
   document.querySelector("#__rec").onclick = async (e) => {
     e.stopPropagation(); e.target.remove(); const s = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60 }, width: { ideal: w }, height: { ideal: h }, cursor: "never" }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" });
     const c = new AudioContext(), mix = c.createMediaStreamDestination(); window.__ear = { c, mix }; const all = new MediaStream([...s.getVideoTracks(), ...mix.stream.getAudioTracks()]), type = ["video/mp4;codecs=avc1.64002A,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus"].find((t) => MediaRecorder.isTypeSupported(t));
-    const r = (window.__tape = new MediaRecorder(all, { mimeType: type, videoBitsPerSecond: mbps * 1e6, audioBitsPerSecond: 256000 })); let line = Promise.resolve();
-    r.ondataavailable = (ev) => { line = line.then(async () => { const a = new Uint8Array(await ev.data.arrayBuffer()); let t = ""; for (let i = 0; i < a.length; i += 32768) t += String.fromCharCode(...a.subarray(i, i + 32768)); await window.__reel(btoa(t)); }); }; r.onstop = () => { void line.then(() => (window.__done = true)); };
+    const r = (window.__tape = new MediaRecorder(all, { mimeType: type, videoBitsPerSecond: mbps * 1e6, audioBitsPerSecond: 256000 })), kept = [];
+    // the pieces wait in the browser and travel when the day is over: turned into text while the game runs, each of them holds it still for a tenth of a second
+    r.ondataavailable = (ev) => { kept.push(ev.data); };
+    r.onstop = async () => { for (const b of kept) { const a = new Uint8Array(await b.arrayBuffer()); let t = ""; for (let i = 0; i < a.length; i += 32768) t += String.fromCharCode(...a.subarray(i, i + 32768)); await window.__reel(btoa(t)); } window.__done = true; };
     r.start(1000); window.__rolling = { type, ...s.getVideoTracks()[0].getSettings() };
   };
 }, [W * dpr, H * dpr, +(opt.mbps ?? 24)]);
@@ -56,5 +58,5 @@ let last = null, idle = 0, over = 0; while (now() < secs) {
   idle = Math.abs(s.speed) < 0.2 ? idle + 1 : 0; if (idle > 8) { idle = 0; await page.evaluate(() => { window.roma.auto = true; }); }
 }
 const slow = await page.evaluate(() => window.__slow); const pace = await page.evaluate(() => { const a = [...window.roma.times].sort((x, y) => x - y), q = (k) => +(a[Math.floor(a.length * k)] ?? 0).toFixed(1); return { frames: a.length, p50: q(0.5), p95: q(0.95), p99: q(0.99) }; });
-await page.evaluate(() => window.__tape.stop()); await page.waitForFunction(() => window.__done, null, { timeout: 60000 }); await new Promise((r) => out.end(r));
+await page.evaluate(() => window.__tape.stop()); await page.waitForFunction(() => window.__done, null, { timeout: 300000 }); await new Promise((r) => out.end(r));
 report({ file, secs: now(), MB: +(size / 1e6).toFixed(1), did: [...did], pace, slow: { n: slow.length, list: slow.slice(0, 60) }, wrong: [...new Set(wrong)].slice(0, 6) }); await browser.close(); await server.close(); process.exit(0);
