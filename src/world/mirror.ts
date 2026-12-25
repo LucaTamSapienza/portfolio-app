@@ -1,12 +1,14 @@
 // The street upside down: what puddles, wet cobbles and the basin show. The place is drawn a second time from below the
 // ground, only while there is something wet to look at.
-import { LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, Vector2, Vector3, Vector4, WebGPUCoordinateSystem, type RenderTarget } from "three/webgpu";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, MeshBasicNodeMaterial, PerspectiveCamera, Plane, QuadMesh, RenderTarget, Vector2, Vector3, Vector4, WebGPUCoordinateSystem } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Stage } from "../core/stage.ts";
 import { DRY, MIRRORED, MOVING } from "./sun.ts";
 
-const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, min, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3 } = TSL as any;
+const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, min, mix, positionWorld, screenCoordinate, screenSize, screenUV, select, sin, smoothstep, texture, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type N = any;
+/** The ground looks at one sheet with two pictures: the street upside down, and under it the same street smeared by a wet road. */
+const CUT = 0.8, TAPS = 60, REACH = 0.46;
 
 export class Mirror {
   readonly target: RenderTarget;
@@ -15,21 +17,27 @@ export class Mirror {
   /** Height of the water. */
   y = 0; private level = uniform(0);
   private cam = new PerspectiveCamera(); private map: N; private size = new Vector2(); private plane = new Plane(); private clip = new Vector4(); private q = new Vector4(); private at = new Vector3(); private up = new Vector3(0, 1, 0); private to = new Vector3(); private rot = new Matrix4();
-  constructor(readonly stage: Stage, public scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(stage.tier.lod === 1 ? DRY : MIRRORED); if (stage.tier.lod === 1) this.cam.layers.enable(MOVING); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.textures[0]); }
+  private sheet: RenderTarget; private smear: QuadMesh;
+  constructor(readonly stage: Stage, public scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(stage.tier.lod === 1 ? DRY : MIRRORED); if (stage.tier.lod === 1) this.cam.layers.enable(MOVING); this.cam.matrixAutoUpdate = true;
+    this.sheet = new RenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.map = texture(this.sheet.texture);
+    // on a road that is only damp a lamp is not a spot but a streak that comes all the way to the feet of who looks: low light spreads up and down, hardly sideways.
+    // Drawn here once with many looks, or every stone would have to look for the lamp by itself, and find it one time in ten
+    const m = new MeshBasicNodeMaterial(), src = texture(this.target.textures[0]), at = uv() as N, y = at.y.sub(CUT).div(1 - CUT), turn = interleavedGradientNoise(screenCoordinate.xy).toVar(), dice = turn.sub(0.5).mul(1 / TAPS); m.name = "smear"; let sum: N = vec3(0), all = 0;
+    for (let i = 0; i < TAPS; i++) { const k = (i + 0.5) / TAPS * 2 - 1, d = Math.sign(k) * Math.abs(k) ** 1.6, w = Math.exp(-Math.abs(d) * 3.4) * (0.35 + Math.abs(k) ** 0.6); all += w; sum = sum.add(min(src.sample(vec2(at.x.add(fract(turn.mul(5).add(i * 0.618)).sub(0.5).mul(0.004 + Math.abs(d) * 0.075)), clamp(y.add(dice.mul(3.2 * Math.abs(k) ** 0.6).add(d).mul(REACH)), 0.004, 0.996))).level(1.6 + Math.abs(d) * 2.6).rgb, vec3(14)).mul(w)); }
+    (m as any).fragmentNode = vec4(select(at.y.lessThan(CUT), src.sample(vec2(at.x, at.y.div(CUT))).level(0).rgb, sum.div(all)), 1); this.smear = new QuadMesh(m);
+  }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {
-    const far = length(cameraPosition.sub(positionWorld)), base = vec2(screenUV.x, screenUV.y.oneMinus()), lean = slope.mul(clamp(float(9).div(far.add(3)), 0.15, 1.4));
-    // on a road that is only damp a lamp is not a spot but a streak that comes all the way to the feet of who looks: low light spreads up and down, hardly sideways
-    const r = rough.mul(rough), spread = r.mul(0.95).toVar(), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3.6), n = interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(7.13)).mul(61))).toVar(); let sum: N = vec3(0), all = 0;
-    for (let i = 0; i < 6; i++) { const w = 1 - Math.abs(i - 2.2) / 5, k = n.add(i).div(6).sub(0.42); all += w; sum = sum.add(min(this.map.sample(clamp(base.add(lean).add(vec2(sin(n.mul(40).add(i * 2.1)).mul(spread).mul(0.055), k.mul(spread))), 0.002, 0.998)).level(level).rgb, vec3(9)).mul(w)); }
+    const far = length(cameraPosition.sub(positionWorld)), at = clamp(vec2(screenUV.x, screenUV.y.oneMinus()).add(slope.mul(clamp(float(9).div(far.add(3)), 0.15, 1.4))), 0.003, 0.997).toVar(), r = rough.mul(rough), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3);
+    const clear = this.map.sample(vec2(at.x, at.y.mul(CUT).min(CUT - 0.012))).level(level).rgb, streak = this.map.sample(vec2(at.x, at.y.mul(1 - CUT).add(CUT).clamp(CUT + 0.004, 0.998))).level(0).rgb;
     // a mirror is true at its own height only: up a slope it would show things where they are not
-    return sum.div(all).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
+    return mix(min(clear, vec3(9)), streak, smoothstep(0.02, 0.3, r)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */
   render(camera: PerspectiveCamera) {
-    const r = this.stage.renderer, c = this.cam, h = this.y; r.getDrawingBufferSize(this.size); const w = Math.max(2, Math.round(this.size.x * this.scale)), t = Math.max(2, Math.round(this.size.y * this.scale)); if (this.target.width !== w || this.target.height !== t) this.target.setSize(w, t);
+    const r = this.stage.renderer, c = this.cam, h = this.y; r.getDrawingBufferSize(this.size); const w = Math.max(2, Math.round(this.size.x * this.scale)), t = Math.max(2, Math.round(this.size.y * this.scale)); if (this.target.width !== w || this.target.height !== t) { this.target.setSize(w, t); this.sheet.setSize(w, Math.round(t / CUT)); }
     if (camera.position.y < h + 0.05) { this.on.value = 0; return; } this.level.value = h;
     const flip = (v: Vector3) => v.setY(2 * h - v.y); this.rot.extractRotation(camera.matrixWorld);
     this.at.setFromMatrixPosition(camera.matrixWorld); this.to.set(0, 0, -1).applyMatrix4(this.rot).add(this.at); flip(this.to); flip(this.at);
@@ -37,9 +45,9 @@ export class Mirror {
     // everything under the water stays out of the picture (Lengyel, Oblique View Frustum)
     const P = c.projectionMatrix.elements, L = this.clip; this.plane.setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), new Vector3(0, h - 0.02, 0)).applyMatrix4(c.matrixWorldInverse); L.set(this.plane.normal.x, this.plane.normal.y, this.plane.normal.z, this.plane.constant);
     this.q.set((Math.sign(L.x) + P[8]) / P[0], (Math.sign(L.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14]); L.multiplyScalar(1 / L.dot(this.q)); P[2] = L.x; P[6] = L.y; P[10] = r.coordinateSystem === WebGPUCoordinateSystem ? L.z : L.z + 1; P[14] = L.w; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    this.stage.draw(c, this.target); this.on.value = 1;
+    this.stage.draw(c, this.target); const t0 = r.getRenderTarget(), m = r.getMRT(); r.setMRT(null); r.setRenderTarget(this.sheet); this.smear.render(r); r.setRenderTarget(t0); r.setMRT(m); this.on.value = 1;
   }
-  dispose() { this.target.dispose(); }
+  dispose() { this.target.dispose(); this.sheet.dispose(); (this.smear.material as any).dispose(); }
 }
 
 /** Rings where drops land, as a slope. Two sizes of cells so that nobody sees the grid. */
