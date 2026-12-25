@@ -1,9 +1,12 @@
 """Triangles by chunk and material, in the game's own axes (Y up, metres), plus the charts of the lightmap.
 
 Per vertex: position, normal, uv in metres, tint (sRGB + age), mask (see each material), chart coordinates in metres."""
+import re
 import numpy as np
 
 UP = np.array([0.0, 1.0, 0.0])
+# added to the number of a chart: this face reads light that was measured on another one, and is not measured itself
+LENT = 1 << 24
 def v3(*a): return np.array(a, float)
 def unit(a): a = np.asarray(a, float); return a / max(1e-9, np.linalg.norm(a))
 def hexrgb(h): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
@@ -39,6 +42,11 @@ class Bag:
         P = np.asarray(P, float).reshape(-1, 3); n = len(P); full = lambda a, k: np.broadcast_to(np.asarray(a, float), (n, k)).copy()
         t = np.asarray(tint, float); t = np.concatenate([t, [0.5]]) if t.ndim == 1 and len(t) == 3 else t
         s.items.setdefault((chunk, mat), []).append((P, full(N, 3), np.asarray(F, int).reshape(-1, 3), full(uv, 2), full(t, 4), full(mask, 4), full(L if L is not None else (0, 0), 2), np.full(n, chart)))
+    def coarse(s, mats, by=3):
+        """Blocks of a street are kept apart so that what is behind the rider is not drawn. For a material with few triangles that costs more than it saves: join them, `by` blocks at a time."""
+        for (c, m) in list(s.items):
+            k = re.fullmatch(r"(b|land)(-?\d+)_(-?\d+)", c)
+            if m in mats and k: s.items.setdefault((f"{k[1]}{int(k[2]) // by}_{int(k[3]) // by}w", m), []).extend(s.items.pop((c, m)))
     def merged(s):
         for key, parts in s.items.items():
             k = np.cumsum([0] + [len(p[0]) for p in parts]); F = np.concatenate([p[2] + o for p, o in zip(parts, k)])

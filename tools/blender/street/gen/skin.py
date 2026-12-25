@@ -1,0 +1,156 @@
+"""The two metres of wall that pass closest to the eye: damp that climbs from the ground, plaster that comes off in flakes
+with a lip, a plinth mended in other years, names that somebody sprayed across both.
+
+A wall is cut by its openings, and its points are only where something changes: a shade, a corner, a channel. The shades are
+on the points, so none of this asks the graphics card for a new shader."""
+import numpy as np
+from shapely.geometry import Polygon, LineString, box as sbox
+from shapely.ops import unary_union
+from .ground import earclip, polys
+from .mesh import UP, LENT, unit, v3, hexrgb
+
+def smooth(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+def noise(x, y, seed=0, octaves=3):
+    """Slow noise, 0 to 1 with 0.5 in the middle, one lump per unit."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float)); out, amp, tot = np.zeros(x.shape), 1.0, 0.0
+    for k in range(octaves):
+        X, Y = x * 2 ** k + 17.3 * k + seed * 3.71, y * 2 ** k - 9.1 * k + seed * 1.37; i, j = np.floor(X), np.floor(Y); f, g = X - i, Y - j; f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g)
+        h = lambda a, b: np.modf(np.abs(np.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453))[0]; out += amp * ((h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g); tot += amp; amp *= .5
+    return out / tot
+
+BRICKS, SMALL = 1.45, {"brick": 1.45, "tuff": 1.9}      # the photograph has larger bricks than the ones of 1890
+class Damp:
+    """What water does to a wall. `tide`: how high it has climbed, in metres. Returns what the colour is multiplied by, point by point."""
+    def __init__(s, seed, tide=.75, salt=.5, soot=.5): s.seed, s.tide, s.salt, s.soot = seed, tide, salt, soot; s.runs = []
+    def high(s, u): return s.tide * (.25 + 1.5 * noise(u / 2.3, 0, s.seed, 4) ** 1.4)
+    def run(s, u, top, long, wide=.09, dark=.5, rust=0.0): s.runs.append((u, top, long, wide, dark, rust)); return s
+    def __call__(s, u, h):
+        """`h` is the height over the pavement."""
+        u, h = np.asarray(u, float), np.asarray(h, float); t = s.high(u); ragged = (noise(u / .35, h / .35, s.seed + 5, 2) - .5) * .35; wet = smooth(.16, -.30, h - t + ragged); line = np.exp(-((h - t + ragged - .06) / .10) ** 2) * s.salt * noise(u / 1.1, 0, s.seed + 9)
+        k = np.ones(u.shape + (3,)) * (1 - .46 * wet[..., None] * np.array([.86, 1.0, 1.16])); k = k * (1 - line[..., None] * .55) + line[..., None] * .55 * np.array([1.30, 1.34, 1.42])
+        k *= (1 - .55 * smooth(.40, .0, h + (noise(u / .6, 0, s.seed + 2) - .5) * .3))[..., None] * np.array([1.0, .985, .95]) ** smooth(.5, 0, h)[..., None]      # what wheels and brooms throw at it
+        k *= (.86 + .28 * noise(u / 3.1, h / 1.7, s.seed + 3))[..., None]
+        for c, top, long, wide, dark, rust in s.runs:
+            d = np.clip((top - h) / long, 0, 1); a = np.exp(-((u - c - .02 * np.sin(h * 5 + c)) / (wide * (.7 + .9 * d))) ** 2) * (h < top + .01) * (1 - d) ** .8; k *= 1 - (a * dark)[..., None] * (np.array([.35, .82, 1.12]) if rust else np.array([.92, 1.0, 1.08]))
+        return np.clip(k, .18, 1.6)
+
+def zip_strip(A, B):
+    """Triangles between two rows of points sorted along u: indices of the lower row, then of the upper."""
+    (ia, ua), (ib, ub) = A, B; i = j = 0; F = []
+    while i < len(ia) - 1 or j < len(ib) - 1:
+        if j == len(ib) - 1 or (i < len(ia) - 1 and ua[i + 1] <= ub[j + 1]): F.append((ia[i], ia[i + 1], ib[j])); i += 1
+        else: F.append((ia[i], ib[j + 1], ib[j])); j += 1
+    return F
+
+def wall(o, y0, y1, mat="plaster", tint=None, holes=None, courses=None, damp=None, fine=0.0, off=0.0, u0=0.0, u1=None, dens=None, eaves=False, reveal=None, foot=.22, dust=None):
+    """A wall between two heights, `off` metres in front of the wall `o`. `damp` paints it up to `fine` metres, `courses` = (height of a course,
+    depth) cuts channels in it. Openings are (left, right, foot, head, depth, colour inside, which corner of the sill drips)."""
+    u1 = o.w if u1 is None else u1; g = max(o.g0, o.g1); tint = np.array(tint if tint is not None else o.tint, float); H = [h for h in (o.holes if holes is None else holes) if h[3] > y0 + .01 and h[2] < y1 - .01 and h[1] > u0 and h[0] < u1]; dens = dens or o.dens; EPS = .004
+    lines = {y0, y1}; [lines.update((h[2], h[3])) for h in H]; [lines.add(max(y0, h[2] - 1.2)) for h in H if h[2] > g + .4]
+    if eaves: lines.add(y1 - .6)
+    if damp is not None and fine > y0: lines |= set(np.arange(max(y0, g), min(fine, y1), .24 if fine - g < 3 else .3))
+    cut = {}
+    if courses:
+        for y in np.arange(y0 + courses[0], y1 - .1, courses[0]):
+            lines = {v for v in lines if abs(v - y) > .03 or any(abs(v - e) < 1e-6 for h in H for e in h[2:4]) or v in (y0, y1)}
+            for dy, dp in ((-.022, 0), (-.010, 1), (.010, 1), (.022, 0)): lines.add(y + dy); cut[round(y + dy, 5)] = (dp, dy)
+    L = sorted(v for v in lines if y0 - 1e-6 <= v <= y1 + 1e-6); lines = [y for i, y in enumerate(L) if i == 0 or y - L[i - 1] > EPS]; rows = []
+    for lo, hi in zip(lines, lines[1:]):      # what is left of each row between the openings
+        c = (lo + hi) / 2; gaps = sorted((max(u0, h[0]), min(u1, h[1])) for h in H if h[2] < c < h[3]); x, seg = u0, []
+        for a, b in gaps:
+            if a - x > EPS: seg.append((x, a))
+            x = max(x, b)
+        if u1 - x > EPS: seg.append((x, u1))
+        rows.append(seg)
+    P, F, at = [], [], []
+    for k, y in enumerate(lines):
+        near = (rows[k - 1] if k else []) + (rows[k] if k < len(rows) else []); us = {q for s in near for q in s}
+        if damp is not None and y < fine + .01: us |= {q for q in np.arange(u0 + .45, u1 - .1, .45) if any(a < q < b for a, b in near)}
+        for h in H:      # where the water that drips from a sill is
+            if h[2] > g + .4 and h[2] - 1.21 < y < h[2] + .01: c = drip(h); us |= {q for q in (c - .22, c - .05, c + .05, c + .22) if any(a <= q <= b for a, b in near)}
+        us = sorted(us); us = [q for i, q in enumerate(us) if i == 0 or q - us[i - 1] > EPS or any(abs(q - e) < 1e-9 for s in near for e in s)]; at.append((np.arange(len(us)) + len(P), np.array(us))); P += [(q, y, k) for q in us]
+    for k, seg in enumerate(rows):
+        for a, b in seg:
+            A, B = ((i[m], u[m]) for i, u in (at[k], at[k + 1]) for m in [(u > a - 1e-7) & (u < b + 1e-7)]); F += zip_strip(A, B)
+    if not F: return None
+    P = np.array(P); a, b = P[:, 0], P[:, 1]; deep = np.array([courses[1] * cut.get(round(v, 5), (0, 0))[0] if courses else 0 for v in lines])[P[:, 2].astype(int)]; tilt = np.array([-np.sign(cut[round(v, 5)][1]) * cut[round(v, 5)][0] if round(v, 5) in cut else 0 for v in lines])[P[:, 2].astype(int)]
+    gy = o.g0 + (o.g1 - o.g0) * a / o.w; M = np.zeros((len(a), 4)); M[:, 3] = deep > 0; M[:, 1] = foot * np.clip(1 - (b - gy) / .9, 0, 1)      # the shader has a camouflage of its own for the foot of a wall: here the points know better
+    if eaves: M[:, 2] = np.clip(1 - (y1 - b) / .6, 0, 1); M[:, 0] = M[:, 2] * .35
+    for h in H:
+        if h[2] > g + .4: d = np.abs(a - drip(h)); M[:, 0] = np.maximum(M[:, 0], np.clip(1.3 - d / .17, 0, 1) * np.clip((b - h[2] + 1.2) / 1.2, 0, 1) * (b < h[2] + .01))
+    T = np.tile(np.append(tint, o.age), (len(a), 1))
+    if damp is not None: T[:, :3] = np.clip(T[:, :3] * damp(a, b - gy) ** (1 / 2.2), .02, 1)
+    if dust is not None: T[:, :3] = np.clip(T[:, :3] * dust(a, b), .02, 1)
+    N = o.N + tilt[:, None] * UP * .9; N /= np.linalg.norm(N, axis=1)[:, None]; chart = o.S.bag.atlas.chart(u1 - u0, y1 - y0, dens)
+    o.S.bag.add(o.ch, mat, o.O + a[:, None] * o.U + b[:, None] * UP + (off - deep)[:, None] * o.N, N, F, np.stack([a + o.uvo[0], b + o.uvo[1]], 1), T, M, np.stack([a - u0, b - y0], 1), chart)
+    for h in H:
+        lo, hi = max(h[2], y0), min(h[3], y1); d = h[4] + off; ink = h[5] if len(h) > 5 and h[5] is not None else (*(tint * .84), o.age); r = dict(tint=ink, dens=8 if dens > 5 else 4, uv0=o.uvo); m = reveal or mat; q = o.S.bag.quad; p = lambda u, y, w=0.0: o.at(u, y, off + w)
+        q(o.ch, m, p(h[0], lo), -o.N, UP, d, hi - lo, **r); q(o.ch, m, p(h[1], lo, -d), o.N, UP, d, hi - lo, **r)
+        if hi == h[3]: q(o.ch, m, p(h[0], hi, -d), o.U, o.N, h[1] - h[0], d, **r)
+        if lo == h[2]: q(o.ch, m, p(h[0], lo), o.U, -o.N, h[1] - h[0], d, **r)
+    return Sheet(o, off, u0, y0, chart, tint, H, damp)
+def drip(h): return h[0] + .04 if (h[6] if len(h) > 6 else (h[0] * 7.3 + h[2] * 3.1) % 1 > .5) else h[1] - .04
+
+class Sheet:
+    """A wall that has been built, for whatever lies on it: flakes and mends read the light that was measured on the wall itself."""
+    def __init__(s, o, off, u0, y0, chart, tint, holes, damp): s.o, s.off, s.u0, s.y0, s.chart, s.tint, s.holes, s.damp = o, off, u0, y0, chart, tint, holes, damp
+    def free(s, g, room=.0):
+        for h in s.holes: g = g.difference(sbox(h[0] - room, h[2] - room, h[1] + room, h[3] + room))
+        return g
+    def lay(s, g, mat, tint, out=.004, age=.5, cell=.3, mask=(0, 0, 0, 0), damp=True):
+        """A flat patch of something else, cut in cells so that the damp shows on it too."""
+        o = s.o
+        for p in polys(g):
+            x0, y0, x1, y1 = p.bounds; nx, ny = max(1, round((x1 - x0) / cell)), max(1, round((y1 - y0) / cell)); X, Y = np.linspace(x0, x1, nx + 1), np.linspace(y0, y1, ny + 1); V, F, n = [], [], 0
+            for i in range(nx):
+                for j in range(ny):
+                    for q in polys(p.intersection(sbox(X[i], Y[j], X[i + 1], Y[j + 1]))): v, f = earclip(q); f = f[np.abs(area(v, f)) > 1e-9]; f = np.where((area(v, f) < 0)[:, None], f[:, ::-1], f); V.append(v); F.append(f + n); n += len(v)
+            if V: V = np.vstack(V); s.put(mat, V, out, np.vstack(F), o.N, s.shade(V, tint, age, damp), mask)
+    def own(s, g, mat, tint, age=.45, cell=.42, foot=.12):
+        """The wall itself, when its outline is not a rectangle: this is what the light is measured on."""
+        s.first = True; s.lay(g, mat, tint, 0, age, cell, (.1, foot, .1, 0)); s.first = False
+    def lie(s, rng, c, g, sp):
+        for _ in range(3): s.flake(lost(c + rng.uniform(-1.3, 1.3), g + rng.uniform(.0, 1.4), rng.uniform(.6, 1.5), rng.uniform(.4, .9), rng, 7).intersection(sbox(c - 1.95, g, c + 1.95, sp)), rng, (("brick", (.62, .62, .60)),), lip=.005)
+    def shade(s, V, tint, age, damp=True):
+        T = np.tile(np.append(np.asarray(tint, float)[:3], age), (len(V), 1)); d = s.damp
+        if d is not None and damp: T[:, :3] = np.clip(T[:, :3] * d(V[:, 0], V[:, 1] - s.o.g0) ** (1 / 2.2), .02, 1)
+        return T
+    def put(s, mat, V, out, F, N, T, mask=(0, 0, 0, 0)):
+        o = s.o; out = np.broadcast_to(np.asarray(out, float), len(V)); o.S.bag.add(o.ch, mat, o.O + V[:, :1] * o.U + V[:, 1:2] * UP + (s.off + out)[:, None] * o.N, N, F, (V + o.uvo) * SMALL.get(mat, 1), T, mask, np.stack([V[:, 0] - s.u0, V[:, 1] - s.y0], 1), s.chart + (0 if getattr(s, "first", False) else LENT))
+    def flake(s, g, rng, coats=(("cement", (.50, .46, .40)),), lip=.011, curl=.030):
+        """Plaster that has come off. Under it another coat, or the bricks; round it a lip that lifts from the wall and catches the light."""
+        o = s.o; g = s.free(g, .02)
+        for p in polys(g.buffer(0)):
+            if p.area < .004: continue
+            p = Polygon(ragged(p.exterior, rng)).buffer(0)
+            for q in polys(p):
+                s.lay(q, coats[0][0], coats[0][1], .004); deep = q.buffer(-.05 - .05 * rng.random())
+                for k, (mat, tint) in enumerate(coats[1:]):
+                    for r in polys(deep): r = Polygon(ragged(r.exterior, rng, .02)).buffer(0).intersection(q.buffer(-.02)); s.lay(r, mat, tint, .0055 + k * .0015); deep = r.buffer(-.09) if not r.is_empty else r
+                R = np.array(q.exterior.coords)[:-1]; R = R if q.exterior.is_ccw else R[::-1]; n = len(R)
+                if n < 4: continue
+                t = np.roll(R, -1, 0) - np.roll(R, 1, 0); t /= np.maximum(np.linalg.norm(t, axis=1), 1e-6)[:, None]; m = np.stack([t[:, 1], -t[:, 0]], 1); lift = lip * (.35 + 1.1 * noise(np.arange(n) / 5.0, 0, float(rng.random()) * 50)); N3 = lambda k: m[:, :1] * k * o.U + m[:, 1:] * k * UP + o.N * np.sqrt(max(0, 1 - k * k))
+                rim = np.vstack([R - m * .003, R + m * .001, R + m * curl]); outs = np.concatenate([np.full(n, .003), .004 + lift, np.full(n, .0015)]); i = np.arange(n); j = (i + 1) % n; F = np.concatenate([np.stack([i + a, j + a, j + a + n], 1) for a in (0, n)] + [np.stack([i + a, j + a + n, i + a + n], 1) for a in (0, n)])
+                V = np.vstack([rim[:2 * n], rim[n:]]); O = np.concatenate([outs[:2 * n], outs[n:]]); F = np.vstack([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1), np.stack([i, j, j + n], 1) + 2 * n, np.stack([i, j + n, i + n], 1) + 2 * n])[:, ::-1]
+                edge = np.clip(np.array(s.tint) * 1.0 + .06, 0, .92); T = s.shade(V, s.tint, o.age); T[:2 * n, :3] = np.clip(T[:2 * n, :3] * .5 + edge * .5, 0, 1); s.put("plaster", V, O, F, np.vstack([N3(-.86), N3(-.86), N3(.30), N3(.12)]), T)
+    def tag(s, cell, u, y, w, h, step=None):
+        """A word sprayed on the wall. `step` = (height, metres): below that height the wall comes forward, and the paint with it."""
+        o = s.o; S = o.S
+        if not step or y - h / 2 > step[0]: S.decal(cell, o.at(u, y, s.off + .006), o.U, UP, w, h); return
+        k = (step[0] - (y - h / 2)) / h
+        for a, b, out in ((0, k, step[1]), (k, 1, s.off)): sprayed(S, cell, o, u, y - h / 2 + a * h, w, h * (b - a), out + .006, 1 - b, 1 - a)
+def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
+    """Part of a cell of the sheet, from `v0` to `v1` counted from the top."""
+    P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
+    S.bag.add(o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
+def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
+def ragged(ring, rng, amp=.022, step=.10):
+    """A torn edge: short straight breaks, never a curve."""
+    C = np.array(LineString(ring.coords).simplify(.012).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
+def lost(u, y, w, h, rng, n=9):
+    """The outline of a piece of plaster that fell: slabs that broke one next to the other, wider at the foot."""
+    P = []
+    for _ in range(n):
+        t = rng.random() ** 1.6; c = (u + rng.normal(0, .30) * w * (1 - .55 * t), y + t * h); r = rng.uniform(.10, .26) * min(w, h) * (1.15 - .5 * t); a = np.sort(rng.uniform(0, 2 * np.pi, int(rng.integers(6, 10)))); q = Polygon([(c[0] + np.cos(k) * r * rng.uniform(.8, 1.25) * 1.6, c[1] + np.sin(k) * r * rng.uniform(.7, 1.2)) for k in a]).buffer(0)
+        if not q.is_empty: P.append(q.buffer(.02, join_style="mitre"))
+    g = unary_union(P).buffer(-.028).buffer(.05, quad_segs=1).intersection(sbox(-99, y, 999, 99)); return unary_union([p for p in polys(g) if p.area > .07] or [max(polys(g), key=lambda p: p.area)] if not g.is_empty else [])      # crumbs look like confetti
