@@ -107,7 +107,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       }
       if (ball) ball.position.copy(pos);
       // three in a row: the whole floor finds out. The ceiling beats like an arena, and Lulù gets up
-      if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? Math.exp(-beat * 3.2) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 9 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
+      if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? smooth(0, 0.26, beat) * Math.exp(-Math.max(0, beat - 0.26) * 3.4) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 4 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
       R.relight();
     },
   };

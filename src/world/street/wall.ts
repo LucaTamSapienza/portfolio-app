@@ -23,12 +23,14 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
   const rough = property("float", "WallRough") as N, metal = property("float", "WallMetal") as N, normal = property("vec3", "WallNormal") as N, glow = property("vec3", "WallGlow") as N;
 
   const colour = Fn(() => {
-    const col = vec3(0.5).toVar(); rough.assign(1); metal.assign(0); normal.assign(normalViewGeometry); glow.assign(vec3(0));
+    const col = vec3(0.5).toVar(), shy = float(0).toVar(); rough.assign(1); metal.assign(0); normal.assign(normalViewGeometry); glow.assign(vec3(0));
     /** Rain on a porous wall: darker, then a little shiny. `low` is 1 in the hollows. */
     const soak = (low: N) => { const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(); col.mulAssign(mix(1, 0.42, damp)); rough.assign(mix(rough, rough.mul(0.35).add(0.08), damp)); };
     If(kind.lessThan(MINERAL + 0.5), () => {
       const s = mineral(base, kit.under, macro, p, paint, age, mask);
       col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, s.plaster.mul(0.2).add(0.9))); soak(mask.y.mul(0.4).add(0.35));
+      // kerbs, copings and sills are worn and dusty on top: skimmed by a low sun they catch it here and there, they do not become a neon tube
+      const top = smoothstep(0.5, 0.9, normalWorldGeometry.y).mul(kit.wet.mul(1.6).clamp(0, 1).oneMinus()); shy.assign(top.mul(0.88)); rough.assign(max(rough, top.mul(0.86)));
     }).ElseIf(kind.lessThan(ROOF + 0.5), () => {
       const d = lay(base, p, null), a = macro(p.mul(0.06)), b = macro(p.mul(0.4)), lichen = smoothstep(0.55, 0.8, a.r.mul(0.6).add(b.b.mul(0.45)));
       col.assign(mix(d.col.mul(vec3(1.05, 1.35, 1.7)).mul(a.r.mul(0.7).add(0.62)), vec3(0.2, 0.185, 0.13), lichen.mul(0.55))); rough.assign(d.rough); normal.assign(bump(d.n, p, 1.4)); soak(float(0.2));
@@ -37,7 +39,7 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       const d = lay(base, p.add(w.xy.mul(0.37)).add(w.z.mul(0.21)), null), at = w.xz.add(w.y.mul(vec2(0.7, 0.4))).toVar(), a = macro(at.mul(0.35)), own = vec3(1).toVar(); If(isPiece, () => { own.assign(texel(int(6))); });
       const fade = macro(at.mul(0.12)), ground = paint.mul(mix(vec3(1), own, mask.z)).mul(fade.r.sub(0.5).mul(0.35).add(1)), dirt = smoothstep(0.35, 1.05, a.r.mul(0.6).add(mask.w.mul(0.5)).add(a.g.mul(0.2))), fine = macro(p.mul(1.1).add(w.y.mul(0.13)));
       const chip = smoothstep(0.78, 0.84, fine.b.mul(0.5).add(a.r.mul(0.42))).mul(smoothstep(0.2, 0.45, mask.w)).mul(mask.z).mul(smoothstep(0.9, 0.8, mask.x)), bare = mix(vec3(0.11, 0.06, 0.036), vec3(0.3, 0.27, 0.22), cut);
-      col.assign(mix(mix(ground.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), ground.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip)); rough.assign(clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1)); metal.assign(mask.y.mul(dirt.mul(0.6).oneMinus())); normal.assign(bump(d.n, p, cut.mul(0.35).add(0.35))); rounded(normal, kit.sun);
+      col.assign(mix(mix(ground.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), ground.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip)); rough.assign(clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1)); metal.assign(mask.y.mul(dirt.mul(0.6).oneMinus())); normal.assign(bump(d.n, p, cut.mul(0.35).add(0.35))); const slim = rounded(normal, kit.sun); rough.assign(mix(rough, max(rough, 0.9), slim)); shy.assign(slim.mul(0.9)); metal.mulAssign(slim.oneMinus());
       // the slats of a shutter against a low sun are twenty mirrors two pixels tall: from afar what is so finely cut only shines a little, everywhere
       rough.assign(mix(rough, max(rough, 0.92), smoothstep(0.008, 0.028, distance(cameraPosition, w).mul(grain))));
     }).ElseIf(kind.lessThan(PANE + 0.5), () => {
@@ -48,7 +50,7 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       const lamp = vec3(0).toVar(), at = p.sub(vec2(seed.mul(0.7).add(0.2), 1.5)), pool = float(1).div(dot(at, at).mul(1.6).add(1)); If(isPiece, () => { lamp.assign(texel(int(7))); });
       If(lamp.r.greaterThan(0.004), () => { const shop = step(mask.x, 0.055).toVar(); glow.assign(lamp.mul(mix(room_(shop, seed), vec3(fold.mul(0.3).add(0.6).mul(pool.mul(0.5).add(0.5)).mul(0.75)), curtain.mul(shop.oneMinus())))); });
     }).Else(() => { city(col); });
-    settle(normal); If(kind.greaterThan(PANE - 0.5).and(kind.lessThan(PANE + 0.5)), () => { open.assign(max(open, 0.35)); });
+    settle(normal, undefined, shy); If(kind.greaterThan(PANE - 0.5).and(kind.lessThan(PANE + 0.5)), () => { open.assign(max(open, 0.35)); });
     return vec4(col, 1);
   });
 

@@ -34,8 +34,10 @@ function smoothly(t: N, at: N, size: N, level: number): N {
 /** Back to crisp after frames are averaged over time: AMD's contrast adaptive sharpening, on light squeezed between 0 and 1. */
 function crisp(t: N, exposure: N, amount: number): N {
   const p = ivec2(floor(uv().mul(vec2(textureSize(textureLoad(t)))))).toVar(), squeeze = (c: N) => { const e = max(c, 0).mul(exposure).toVar(); return e.div(luminance(e).add(1)).sqrt(); }, tap = (x: number, y: number) => squeeze(textureLoad(t, p.add(ivec2(x, y))).rgb).toVar();
+  // where there is no past yet the picture is one frame old: sharpening it would draw a dark outline around every pixel of it
+  const known = smoothstep(0.02, 0.35, textureLoad(t, p).a).mul(0.8).add(0.2);
   const e = tap(0, 0), b = tap(0, -1), d = tap(-1, 0), f = tap(1, 0), h = tap(0, 1), lo = min(min(b, d), min(f, h)).toVar(), hi = max(max(b, d), max(f, h)).toVar();
-  const under = min(lo, e).div(max(hi.mul(4), 1e-4)), over = max(hi, e).oneMinus().div(min(lo.mul(4).sub(4), -1e-4)), k = max(under.negate(), over), lobe = clamp(max(k.r, max(k.g, k.b)), -0.1875, 0).mul(amount).toVar();
+  const under = min(lo, e).div(max(hi.mul(4), 1e-4)), over = max(hi, e).oneMinus().div(min(lo.mul(4).sub(4), -1e-4)), k = max(under.negate(), over), lobe = clamp(max(k.r, max(k.g, k.b)), -0.1875, 0).mul(known.mul(amount)).toVar();
   const s = b.add(d).add(f).add(h).mul(lobe).add(e).div(lobe.mul(4).add(1)).max(0).toVar(), q = s.mul(s).toVar(); return q.div(max(luminance(q).oneMinus(), 0.02)); // squeezed light, let go again: it comes back already exposed
 }
 
@@ -109,7 +111,7 @@ export class Stage {
       col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);
       col = renderOutput(vec4(film(col.mul(L.white), L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
       // and a last touch that every place shares
-      const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006);
+      const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006).add(smoothstep(0.86, 1, col).mul(0.087)); // paper stays paper, only what burns is white
       const g = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1920)).add(time.fract().mul(4096))).sub(0.5);
       return vec4(col.add(g.mul(L.grain).mul(float(1).sub(l.mul(0.7)))).max(0), 1);
     });
