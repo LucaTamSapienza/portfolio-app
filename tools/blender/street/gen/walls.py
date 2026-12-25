@@ -45,7 +45,7 @@ def garden(S, w, seed):
             if t != "wall":
                 gh = 1.95 if t == "ped" else 1.85; parts.place(f"gate_{t}{int(kind == 'fence')}", K.gate(round(l, 1), gh, ["sheet", "full"][rng.integers(2)] if kind not in ("fence", "net") else "sheet"), O + U * l / 2 + UP * (g + .04), yaw, (l / round(l, 1), 1, 1), iron, rng.random())
                 for x in (0, l): pier(S, ch, O + U * (x + (.17 if x else -.17)), U, N, min(ga, gb), g + max(h, 1.95) + .12, tint, age, rng)
-                bag.quad(ch, "cement", O + UP * (g + .02) + N * .3, U, -N, l, .6, tint=(.6, .57, .53, .7), dens=8)
+                apron(S, ch, O, U, N, l, g, road)
                 if t == "ped": parts.place("buzzer", K.buzzer, O + U * (l + .18) + UP * (g + 1.35) + N * .18, yaw); parts.place("letterbox", K.letterbox, O - U * .55 + UP * (g + 1.0) + N * .12, yaw, 1, rng.choice(["#6d2f2a", "#3f5a45", "#8a8b86"]))
                 continue
             y0 = min(ga, gb) - .35; sag = [rng.normal(0, .012) for _ in range(2)]; mat = {"block": "block", "net": "cement", "hedge": "cement"}.get(kind, "plaster")
@@ -66,6 +66,16 @@ def garden(S, w, seed):
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
             if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
         S.lots.append((a, b, kind))
+
+def apron(S, ch, O, U, N, l, g, road):
+    """What a mason pours in front of a gate: level under it, then down to the road, a little rounded where feet and wheels pass."""
+    us = np.r_[-.012, 0, .02, np.linspace(0, l, max(2, int(np.ceil(l / .5))) + 1)[1:-1], l - .02, l, l + .012]; Q = O[[0, 2]] + us[:, None] * U[[0, 2]]; T = road.project(Q)[1]; free = np.abs(T) - road.width / 2 - (road.walkL if T.mean() > 0 else road.walkR); y = lambda X: S.plan.y(X[..., 0], X[..., 1])
+    if free.max() < .15 or free.min() < 0: S.bag.quad(ch, "cement", O + UP * (g + .02) + N * .3, U, -N, l, .6, tint=(.5, .485, .46, .8), dens=8); return
+    road_ = free.max() < 2.6; R = free + .04 if road_ else np.full(len(us), 1.0); f = np.array([0, .1, .3, .55, .8, 1]); D = np.concatenate([np.full((len(us), 1), -.3), f * (R[:, None] - .03), R[:, None], R[:, None] + .012], 1)      # how far from the line of the wall
+    X = Q[:, None] + D[..., None] * N[[0, 2]]; low = y(X); k = np.clip((D - .12) / np.maximum(.1, R[:, None] - .12), 0, 1); H = (g + .02) * (1 - k ** 1.2) + (low + (.013 if road_ else -.03)) * k ** 1.2; H = np.maximum(H, low + (.013 if road_ else -.03)); H[:, -1] = low[:, -1] - .06; H[0] = low[0] - .06; H[-1] = low[-1] - .06
+    P = np.stack([X[..., 0], H, X[..., 1]], -1); g_ = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); g_ /= np.maximum(1e-9, np.linalg.norm(g_, axis=-1))[..., None]; g_ *= np.sign(np.median(g_[..., 1])); a, b = D.shape; i, j = (q.ravel() for q in np.meshgrid(np.arange(a - 1), np.arange(b - 1), indexing="ij")); q = i * b + j
+    F = np.concatenate([np.stack([q, q + 1, q + b + 1], 1), np.stack([q, q + b + 1, q + b], 1)]); V = P.reshape(-1, 3); c = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); F = F[:, ::-1] if np.median(c[:, 1]) < 0 else F; L = np.stack([np.repeat(us - us[0], b), (D + .3).ravel()], 1)
+    S.bag.add(ch, "cement", V, g_.reshape(-1, 3), F, L + O[[0, 2]] % 7, (.5, .485, .46, .8), (0, .5, 0, .3), L, S.bag.atlas.chart(l + .024, L[:, 1].max(), 10))
 
 def pier(S, ch, p, U, N, g, top, tint, age, rng):
     h = top - g + .3; S.bag.box(ch, "plaster", p + UP * (top - h / 2), U, UP, N, (.34, h, .34), bevel=.02, tint=(*tint, age), mask=(.3, .1, .1, 0), dens=9, faces="lrfb", uv0=rng.uniform(0, 30, 2)); S.bag.box(ch, "sill", p + UP * (top + .035), U, UP, N, (.44, .07, .44), bevel=.015, tint=(*hexrgb("#b9b09e"), .8), dens=8)

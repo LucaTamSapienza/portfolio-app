@@ -167,13 +167,13 @@ class Ground:
         """Everything else, down to the edge of the plan."""
         x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
         free = free.difference(unary_union([Polygon(b["poly"]).buffer(-.45) for b in s.p.d["buildings"] if b.get("solid", True) and not b.get("pilotis") and not b.get("portico")]))  # nobody sees the earth under a house, and a room may want its floor there
-        near = s.covered
+        close = s.covered.buffer(1.5); prepare(close)      # what lies by the road is seen from two metres, and there the light of a kerb or a gate is as fine as on the asphalt
         for i in range(int(np.ceil((x1 - x0) / tile))):
             for j in range(int(np.ceil((z1 - z0) / tile))):
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
-                for q in polys(g):
+                for q, d in [(q, 0) for q in polys(g.intersection(close))] + [(q, 9) for q in polys(g.difference(close.buffer(-.04)))]:
                     if q.area < 0.02: continue
-                    d = near.distance(Point(q.centroid)); s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
+                    s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
 
 def _paint_road(job):
     """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""

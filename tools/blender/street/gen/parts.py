@@ -44,10 +44,11 @@ def leaf(p, x0, w, h, z, angle, side, pitch=.052):
     for u in (f / 2, w - f / 2): p.box(at(u, h / 2), (f, h, t), rough=.55, rot=rot, faces="lrfb")
     for y in (f / 2, h * .46, h - f / 2): p.box(at(w / 2, y), (w - 2 * f, f, t), rough=.55, rot=rot, faces="udfb")
     for y0, y1 in ((f, h * .46 - f / 2), (h * .46 + f / 2, h - f)):
-        n = int((y1 - y0) / pitch); s = pitch / .052
+        n = int((y1 - y0) / pitch); s = pitch / .052; gap = (y1 - y0) / n - .048 * s      # between two slats nothing shows, or from the street a shutter is a sieve
         for k in range(n):
             y = y0 + (k + .5) * (y1 - y0) / n; a0, a1 = at(f if side < 0 else w - f, y - .024 * s, .014), at(f if side < 0 else w - f, y + .024 * s, -.014)
             p.quad(a0, U2, a1 - a0, w - 2 * f, np.linalg.norm(a1 - a0), rough=.55, grime=.5); s == 1 and p.quad(at(w - f if side < 0 else f, y - .024, -.014), -U2, unit(Y * .048 + W * .028), w - 2 * f, .056, rough=.55, grime=.8)
+            k < n - 1 and p.quad(a1, U2, unit(W * .028 + Y * gap), w - 2 * f, float(np.hypot(.028, gap)), rough=.9, grime=1)
 def window(w, h, state, d=.2):
     def b(p):
         kind, _, v = state.partition(":"); far = kind.endswith("~"); kind = kind.rstrip("~"); pitch = .13 if far else .052
