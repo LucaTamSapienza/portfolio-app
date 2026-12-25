@@ -63,7 +63,7 @@ _sky = {}
 def sky(S, n=72):
     """The dome of this place as `n` directions with their light, 1 being open ground under all of it."""
     if S.plan.name in _sky: return _sky[S.plan.name]
-    k = np.arange(n) + .5; y = 1 - 2 * k / n; r = np.sqrt(1 - y * y); a = np.pi * (1 + 5 ** .5) * k; D = np.stack([r * np.cos(a), y, r * np.sin(a)], 1); f = Path(__file__).resolve().parents[4] / f".lavoro/tmp/strade/tex/sky_{S.plan.name}_1k.hdr"
+    k = np.arange(n) + .5; y = 1 - 2 * k / n; r = np.sqrt(1 - y * y); a = np.pi * (1 + 5 ** .5) * k; D = np.stack([r * np.cos(a), y, r * np.sin(a)], 1); f = Path(__file__).resolve().parents[4] / f".lavoro/tmp/strade/tex/sky_{S.plan.name}_lit.hdr"
     if f.exists():
         q = f.read_bytes(); i = q.index(b"\n\n") + 2; j = q.index(b"\n", i); h, w = int(q[i:j].split()[1]), int(q[i:j].split()[3]); q = np.frombuffer(q, "u1", h * w * 4, j + 1).reshape(h, w, 4)[::4, ::4]; im = q[..., :3] * np.exp2(q[..., 3:].astype("f4") - 136); h, w = im.shape[:2]; el = (.5 - (np.arange(h) + .5) / h) * np.pi; az = ((np.arange(w) + .5) / w - .5) * 2 * np.pi; E, Z = np.meshgrid(el, az, indexing="ij"); d = np.stack([np.cos(E) * np.cos(Z), np.sin(E), np.cos(E) * np.sin(Z)], -1).reshape(-1, 3); near = (d @ D.T).argmax(1); wt = np.cos(E).ravel(); L = np.stack([np.bincount(near, wt * im[..., c].ravel(), n) / np.maximum(np.bincount(near, wt, n), 1e-6) for c in range(3)], 1)
     else: L = np.ones((n, 3))

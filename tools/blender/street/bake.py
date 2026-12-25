@@ -96,7 +96,7 @@ if PASS.startswith("probes"):
     for v in ("diffuse", "glossy", "shadow", "transmission", "camera"): setattr(obj, "visible_" + v, False)
 kind = PASS.replace("probes_", ""); w = bpy.data.worlds.new("w"); scene.world = w; w.use_nodes = True; bg = w.node_tree.nodes["Background"]
 if kind == "sky":
-    e = w.node_tree.nodes.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(str(ROOT / f".lavoro/tmp/strade/tex/sky_{meta['place']}_1k.hdr")); w.node_tree.links.new(e.outputs[0], bg.inputs[0])
+    e = w.node_tree.nodes.new("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(str(ROOT / f".lavoro/tmp/strade/tex/sky_{meta['place']}_lit.hdr")); w.node_tree.links.new(e.outputs[0], bg.inputs[0])
 else: bg.inputs[1].default_value = 0
 if kind == "sun":
     from mathutils import Vector
