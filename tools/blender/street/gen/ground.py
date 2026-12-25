@@ -1,5 +1,5 @@
 """The ground: carriageways and pavements unrolled along their road, kerbs, yards, and the land behind the walls."""
-import numpy as np, mapbox_earcut as earcut
+import numpy as np, shapely, mapbox_earcut as earcut
 from shapely.geometry import Polygon, box as sbox, Point
 from shapely.ops import unary_union
 from shapely import prepare, contains_xy, distance, points
@@ -17,6 +17,11 @@ def earclip(p):
 def up_facing(V, F):
     a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]; s = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]); F = F[np.abs(s) > 1e-9]; s = s[np.abs(s) > 1e-9]
     return np.where((s > 0)[:, None], F[:, ::-1], F)     # x right, z up on paper: counter-clockwise there looks down
+
+def heights(P, F, Q):
+    """How high a sheet made of these triangles is at some points: what lies on it has to follow its flat cells, not the hill they stand for."""
+    T = np.asarray(P)[np.asarray(F).reshape(-1, 3)]; k = shapely.STRtree(shapely.polygons(T[:, :, [0, 2]])).nearest(shapely.points(Q)); a, b, c = T[k, 0], T[k, 1], T[k, 2]; u, v, w = b - a, c - a, Q - a[:, [0, 2]]
+    D = u[:, 0] * v[:, 2] - u[:, 2] * v[:, 0]; return a[:, 1] + ((w[:, 0] * v[:, 2] - w[:, 1] * v[:, 0]) * u[:, 1] + (u[:, 0] * w[:, 1] - u[:, 2] * w[:, 0]) * v[:, 1]) / np.where(np.abs(D) < 1e-9, 1e-9, D)
 
 class Ground:
     def __init__(s, plan, bag, only=None):
@@ -57,19 +62,23 @@ class Ground:
         """Where a street cuts the pavement of another."""
         R = list(s.p.roads.values()); cuts = [r.ribbon(*((r.width / 2, r.width / 2 + w) if sg > 0 else (-r.width / 2 - w, -r.width / 2)), 0, r.length).intersection(q.ribbon(-q.width / 2, q.width / 2, 0, q.length)) for r in R for q in R if q is not r for sg, w in ((1, r.walkL), (-1, r.walkR)) if w]
         g = unary_union([c for c in cuts if not c.is_empty and c.area > .5] or [Point(1e6, 1e6)]); prepare(g); return None if g.geom_type == "Point" else g
-    def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None, big=None):
+    def emit(s, chunk, mat, poly, to_xz, to_uv, chart_box, lift=0.0, dens=8, tint=(1, 1, 1, 0.5), mask=None, cell=1.0, edge=None, big=None, chart=None, on=None):
         """Fills `poly`, given in flat local coordinates, with cells; `to_xz` puts them in the world. Where the ground is level cells join up to `big`, so many across and so many along: triangles are for slopes."""
-        V, F, n = [], [], 0; prepare(poly)
+        V, F, n = [], [], 0; prepare(poly); under = None if on is None else shapely.STRtree(shapely.polygons(on[0][on[1]][:, :, [0, 2]]))
         for a, b, c, d in s.cells(poly.bounds, cell, big, to_xz):
             q = sbox(a, b, c, d)
+            if on is not None:      # folded where the sheet under it folds
+                for k in under.query(q):
+                    for t in polys(poly.intersection(q).intersection(under.geometries[k])): v, f = earclip(t); V.append(v); F.append(f + n); n += len(v)
+                continue
             if poly.covers(q): V.append(np.array([[a, b], [c, b], [c, d], [a, d]])); F.append(np.array([[0, 1, 2], [0, 2, 3]]) + n); n += 4; continue
             if not poly.intersects(q): continue
             for p in polys(poly.intersection(q)): v, f = earclip(p); V.append(v); F.append(f + n); n += len(v)
         if not V: return
         L = np.vstack(V); F = np.vstack(F); _, k, inv = np.unique(np.round(L, 4), axis=0, return_index=True, return_inverse=True); L = L[k]; F = inv.reshape(-1)[F]
-        W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]); e = 0.25
+        W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]) if on is None else heights(*on, W); e = 0.25
         N = np.stack([-(s.p.y(W[:, 0] + e, W[:, 1]) - s.p.y(W[:, 0] - e, W[:, 1])) / (2 * e), np.ones(len(W)), -(s.p.y(W[:, 0], W[:, 1] + e) - s.p.y(W[:, 0], W[:, 1] - e)) / (2 * e)], 1); N /= np.linalg.norm(N, axis=1)[:, None]
-        bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens)
+        bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens) if chart is None else chart
         if lift > 0 and s.trees: h = s.heave; y = y + h(W[:, 0], W[:, 1]); N = N - np.stack([h(W[:, 0] + .1, W[:, 1]) - h(W[:, 0] - .1, W[:, 1]), 0 * y, h(W[:, 0], W[:, 1] + .1) - h(W[:, 0], W[:, 1] - .1)], 1) / .2; N /= np.linalg.norm(N, axis=1)[:, None]
         s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint(L, W) if callable(tint) else tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch); return ch
     def cells(s, b, cell, big, to_xz):
@@ -147,10 +156,14 @@ class Ground:
         if s.p.name == "colosseo": x0, z0 = np.floor(x0 / tile) * tile, np.floor(z0 / tile) * tile      # tiles end on the grid of their cells
         for x in np.arange(x0, x1, tile):
             for z in np.arange(z0, z1, tile):
-                here = g.intersection(sbox(x, z, x + tile, z + tile)); parts = [(here, 1.5)] if s.trod is None else [(here.difference(s.trod[1].buffer(-.4)), 1.5), (g.intersection(sbox(x, z, x + tile, z + tile).buffer(.06, join_style=2)).intersection(s.trod[1]), .75)]      # where a path is worn the cells are as small as a step
-                for piece, cell in parts:
-                    for q in polys(piece):
-                        if q.area > .02: s.emit(f"land{int(x // 120)}_{int(z // 120)}", "grass", q, lambda L: L, lambda L, W: W, q.bounds, lift=-.004 if cell > 1 else -.001, dens=2.5, cell=cell, big=((9, 9) if cell > 1 else (cell, cell)) if s.p.name == "colosseo" else None, mask=s.steps if cell < 1 else None)
+                for q in polys(g.intersection(sbox(x, z, x + tile, z + tile))):
+                    if q.area <= .02: continue
+                    ch = s.emit(f"land{int(x // 120)}_{int(z // 120)}", "grass", q, lambda L: L, lambda L, W: W, q.bounds, lift=-.004, dens=2.5, cell=1.5, big=(9, 9) if s.p.name == "colosseo" else None)
+                    if ch is None: continue
+                    lawn = s.b.items[(f"land{int(x // 120)}_{int(z // 120)}", "grass")][-1]; lawn = lawn[0], lawn[2]
+                    # a trodden path is a sheet of its own on the lawn, with cells as small as a step and the light of what it lies on: a phone does without it (chunks called farb, see level.ts)
+                    for t in polys(q.intersection(s.trod[1])) if s.trod else []:
+                        if t.area > .02: s.emit(f"farbland{int(x // 120)}_{int(z // 120)}", "grass", t, lambda L: L, lambda L, W: W, q.bounds, lift=.02, dens=2.5, cell=.75, big=(.75, .75), mask=s.steps, chart=ch + LENT if ch >= 0 else -1, on=lawn)
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""
         rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk")

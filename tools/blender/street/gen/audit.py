@@ -71,6 +71,11 @@ def check(S):
     if S.plan.name == "colosseo" and S.only is None:
         up = np.concatenate([q[0][q[2]] for q in S.bag.items[("under", "cement")]]); mid = np.concatenate([up.mean(1), *(up[:, [i, j]].mean(1) for i, j in ((0, 1), (1, 2), (2, 0)))]); high = mid[mid[:, 1] - S.plan.y(mid[:, 0], mid[:, 2]) > -.02]; print(f"ground: the earth comes up through the paving in {len(high)} places")
         if len(high): raise SystemExit(str(high[:20].round(2).tolist()))
+        # a trodden path lies on the lawn: where the lawn comes up through it one sees a green tooth in the earth
+        from .ground import heights
+        sheet = lambda name: [(q[0], q[2]) for (c, m), v in S.bag.items.items() if m == "grass" and c.startswith(name) for q in v]; whole = lambda v: np.concatenate([p[f] for p, f in v]); path, lawn = whole(sheet("farbland")), whole(sheet("land"))
+        Q = np.einsum("kj,tjc->tkc", np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [1, 1, 0], [0, 1, 1], [1, 0, 1]]) / np.array([3, 6, 6, 6, 2, 2, 2])[:, None], path).reshape(-1, 3); over = Q[:, 1] - heights(lawn.reshape(-1, 3), np.arange(len(lawn) * 3), Q[:, [0, 2]]); print(f"ground: the lawn comes up through a path in {(over < .002).sum()} places of {len(over)}, lowest {over.min():.3f}")
+        if (over < .002).any(): raise SystemExit(str(Q[over < .002][:20].round(2).tolist()))
         gaps = seams(S); print(f"ground: {len(gaps)} cracks")
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
     bad = faults(S.fronts); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
