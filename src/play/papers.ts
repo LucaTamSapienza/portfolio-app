@@ -131,13 +131,14 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   };
 
   return {
-    spots: [], dispose() { gone = true; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
+    spots: [], dispose() { gone = true; g.rig.bias.up = 0; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
-      t += dt; const b = g.rider.bike, s = b.z < 50 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(94, 156, s), here = smooth(146, 206, s), K = g.air.cloud;
+      t += dt; const b = g.rider.bike, s = b.z < 50 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(80, 142, s), here = smooth(146, 206, s), K = g.air.cloud;
+      // whoever holds the bars gets a small lift of the chin: what is about to open its eyes is six storeys tall
       // the cloud is over the roofs in front long before it is over the sun, and the eye knows what is coming
-      g.air.front = damp(g.air.front ?? 0, clamp((s - 56) / 74, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
-      g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
+      g.air.front = damp(g.air.front ?? 0, clamp((s - 46) / 70, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
+      g.rig.bias.up = g.auto ? 0 : 0.1 * smooth(100, 122, s) * smooth(176, 158, s); g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
       gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
       // a photographer would not open the lens to turn this into day
       const noon = g.air.hour, [hard, full] = noon.film ?? [1, 1]; g.air.mood = K > 0.01 ? { key: noon.key + (DARK - noon.key) * K, film: [hard + (FILM[0] - hard) * K, full + (FILM[1] - full) * K] } : null;

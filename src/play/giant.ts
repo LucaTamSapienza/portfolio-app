@@ -57,8 +57,8 @@ export async function giantWall(g: Game, place: Place, coat: (look: Paint) => Ma
     if (t < 0) { if (storm > 0) t = 0; else return; } t += dt;
     EYES.forEach(([, v], i) => {
       // the left one first, a little; a rest; then both, the second a breath later, as anybody does who was sleeping well
-      const s = t - i * 0.55, up = 0.24 * smooth(0, 0.7, s) + 0.76 * smooth(1.5, 3.1, s), on = smooth(0.15, 0.3, s) * (0.6 + 0.4 * smooth(0.42, 0.5, s)) * (s > 0.3 && s < 0.38 ? 0.25 : 1);
-      lids[i].position.y = v + up * (HIGH + 0.12); lids[i].visible = up < 0.995; irises[i].shine = 1.1 * on; slits[i].scale.x = 2 - 1.1 * smooth(1.2, 3.4, s) + 0.06 * Math.sin(t * 0.7); // the light makes the pupils close
+      const s = t - i * 0.4, up = 0.24 * smooth(0, 0.6, s) + 0.76 * smooth(1.05, 2.3, s), on = smooth(0.15, 0.3, s) * (0.6 + 0.4 * smooth(0.42, 0.5, s)) * (s > 0.3 && s < 0.38 ? 0.25 : 1);
+      lids[i].position.y = v + up * (HIGH + 0.12); lids[i].visible = up < 0.995; irises[i].shine = 1.1 * on; slits[i].scale.x = 2 - 1.1 * smooth(0.9, 2.7, s) + 0.06 * Math.sin(t * 0.7); // the light makes the pupils close
     });
   } });
 }
