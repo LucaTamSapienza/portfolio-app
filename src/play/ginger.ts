@@ -16,7 +16,8 @@ interface Seat { x: number; z: number; r: number; lo: number; hi: number; yaw?: 
 const SHADE: Partial<Record<PlaceName, [number, number, number]>> = { colosseo: [0.205, 0.275, 0.24], minerva: [0.5, 0.56, 0.6] };
 const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
   borgata: () => ({ x: -3.24, z: -3.7, r: 0, lo: 0, hi: 0, y: CHAIR, chair: 1.05, yaw: 1.75 }),
-  sanlorenzo: (p) => ({ x: p.plan.markers.panda.x, z: p.plan.markers.panda.z, r: 0.45, lo: 1.15, hi: 1.8 }),
+  // the roof of the car for sale. The marker is where one stops to look at it, three metres away
+  sanlorenzo: (p) => { const q = p.plan.props.find((o) => o.type === "panda_sale") ?? p.plan.markers.panda; return { x: q.x, z: q.z, r: 0.45, lo: 1.15, hi: 1.8 }; },
   // the bonnet of a car that has just been parked, which is warm
   martes: () => ({ x: -5.45, z: 53.8, r: 0.55, lo: 0.6, hi: 1.1 }),
   minerva: () => ({ x: 3.72, z: 91.58, r: 0, lo: 0, hi: 0, y: 0.562, yaw: Math.PI - 0.35 }),
