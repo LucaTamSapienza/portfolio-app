@@ -100,12 +100,12 @@ export const pigeons: PlayMaker = (g: Game, place: Place): Play => {
 /** Rome at night: the gulls sail over whatever is lit, white from below, and never seem to sleep. */
 export const gulls: PlayMaker = (g: Game, place: Place): Play => {
   const r = rng(12), light = softly(); for (let i = 0; i < 12; i++) { const k = i % 6; if (k === 3) tintOf(light, i, 1.5, 0.86, 0.42); else if (k === 2) tintOf(light, i, 0.012, 0.016, 0.03); else tintOf(light, i, 0.34, 0.2, 0.11); }
-  const c = { x: 0, z: 52 }, list = Array.from({ length: g.stage.tier.lod === 1 ? 5 : 9 }, (_, i) => { const b = new Bird("gull", 1.9 + r() * 0.35); b.mesh.userData.soft = light; b.mesh.castShadow = false; b.air = 1; b.open = 1; place.root.add(b.mesh); return { b, a: r() * 6.28, way: i % 4 === 3 ? -1 : 1, R: 34 + r() * 40, h: 37 + r() * 22, wide: 0.72 + r() * 0.5, v: 7.5 + r() * 2.5, next: r() * 5, burst: 0, t: r() * 50 }; });
+  const c = { x: 0, z: 52 }, list = Array.from({ length: g.stage.tier.lod === 1 ? 5 : 9 }, (_, i) => { const b = new Bird("gull", 1.9 + r() * 0.35); b.mesh.userData.soft = light; b.mesh.castShadow = false; b.mesh.userData.shutter = 0.3; b.air = 1; b.open = 1; b.droop = 0.5; place.root.add(b.mesh); return { b, a: r() * 6.28, way: i % 4 === 3 ? -1 : 1, R: 34 + r() * 40, h: 37 + r() * 22, wide: 0.72 + r() * 0.5, v: 7.5 + r() * 2.5, next: r() * 5, burst: 0, t: r() * 50 }; });
   return {
     spots: [], update(dt) {
       for (const q of list) {
         q.t += dt; const R = q.R * (1 + 0.16 * Math.sin(q.t * 0.13)), w = (q.v / R) * q.way; q.a += w * dt; const x = c.x + Math.cos(q.a) * R * 1.25, z = c.z + Math.sin(q.a) * R * q.wide, dx = -Math.sin(q.a) * 1.25 * q.way, dz = Math.cos(q.a) * q.wide * q.way; q.next -= dt; if (q.next < 0) { q.burst = 1 + r() * 1.6; q.next = 4 + r() * 7; } q.burst = Math.max(0, q.burst - dt);
-        const k = smooth(0, 0.35, q.burst), b = q.b; b.beat += dt * 2.5 * k; b.reach = damp(b.reach, 0.52 * k + 0.015, 6, dt); b.held = damp(b.held, k ? 0.06 : 0.13, 4, dt); b.fan = 0.2; b.mesh.position.set(x, q.h + Math.sin(q.t * 0.31) * 3.5, z); b.mesh.rotation.set(-0.04 - 0.12 * k, Math.atan2(dx, dz), q.way * -0.3 + Math.sin(q.t * 0.7) * 0.05); b.shape();
+        const k = smooth(0, 0.35, q.burst), b = q.b; b.beat += dt * 2.5 * k; b.reach = damp(b.reach, 0.52 * k + 0.015, 6, dt); b.held = damp(b.held, k ? 0.2 : 0.36, 4, dt); b.fan = 0.2; b.mesh.position.set(x, q.h + Math.sin(q.t * 0.31) * 3.5, z); b.mesh.rotation.set(-0.04 - 0.12 * k, Math.atan2(dx, dz), q.way * -0.3 + Math.sin(q.t * 0.7) * 0.05); b.shape();
       }
     },
     dispose() { list.forEach((q) => q.b.dispose()); },

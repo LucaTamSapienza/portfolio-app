@@ -43,7 +43,7 @@ function crisp(t: N, exposure: N, amount: number): N {
 /** Looks along the way a thing travels while the shutter is open. */
 const PATH = 11;
 /** That way, across the picture: never longer than seven hundredths of its height. */
-const path = (velocity: N, shutter: N, size: N): N => { const way = velocity.sample(uv()).xy.mul(vec2(0.5, -0.5)).mul(shutter).toVar(); way.mulAssign(min(float(size.y).mul(0.07).div(length(way.mul(size)).max(1e-3)), 1)); return way; };
+const path = (velocity: N, shutter: N, size: N): N => { const seen = velocity.sample(uv()).toVar(), way = seen.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(seen.w).toVar(); way.mulAssign(min(float(size.y).mul(0.07).div(length(way.mul(size)).max(1e-3)), 1)); return way; };
 /** What moves across the picture leaves a trace on it, as on film: the road under the wheels, the wall that goes by. Who rides along with the camera stays sharp,
  *  and what lies behind him does not drag him along. */
 function trail(sharp: N, t: N, velocity: N, way: N, size: N, shutter: N, exposure: N): N {

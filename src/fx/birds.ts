@@ -47,7 +47,7 @@ const coat = (k: Species) => { let m = coats.get(k); if (!m) { coats.set(k, (m =
 
 export class Bird {
   readonly mesh: Mesh; readonly soft: Soft = softly();
-  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12; /** How much the front edge stands above the back one, and how much broader the wing is drawn: seen from behind, or from far, a wing is a line. */ twist = 0; wide = 1;
+  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12; /** How much the hand hangs below the arm: a pigeon keeps its wings flat, a gull is an M. */ droop = 0; /** How much the front edge stands above the back one, and how much broader the wing is drawn: seen from behind, or from far, a wing is a line. */ twist = 0; wide = 1;
   /** The tail as a fan: braking, turning. */ fan = 0; /** Neck pushed ahead while walking, metres. */ bob = 0; /** Steps, in turns. */ step = 0; stride = 0;
   private pos: Float32Array; private nor: Int16Array; private zy = new Float32Array(RINGS * 2);
   constructor(readonly kind: Species, readonly size = 1, tint = 0xffffff) {
@@ -68,7 +68,7 @@ export class Bird {
       for (let i = 0; i < SIDES; i++) { const q = (i / (SIDES - 1)) * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), o = (r * SIDES + i); pos[o * 3] = c * w; pos[o * 3 + 1] = zy[r * 2 + 1] + s * t * ny; pos[o * 3 + 2] = zy[r * 2] + s * t * nz; const m = 32767 / Math.hypot(c * t, s * w); nor[o * 4] = c * t * m; nor[o * 4 + 1] = s * w * ny * m; nor[o * 4 + 2] = s * w * nz * m; }
     }
     // down is quicker than up, and the hand always comes after the arm
-    const turn = this.beat * Math.PI * 2, wave = (p: number) => Math.sin(p + 0.35 * Math.sin(p)), arm = this.held + this.reach * wave(turn), hand = arm + this.reach * 0.55 * wave(turn - 1.15) - 0.16 * this.reach, push = this.reach * Math.cos(turn), flat = this.open;
+    const turn = this.beat * Math.PI * 2, wave = (p: number) => Math.sin(p + 0.35 * Math.sin(p)), arm = this.held + this.reach * wave(turn), hand = arm + this.reach * 0.55 * wave(turn - 1.15) - 0.16 * this.reach - this.droop, push = this.reach * Math.cos(turn), flat = this.open;
     const drop = Math.sin(this.twist), back = Math.cos(this.twist);
     for (const w of [0, 1]) {
       const side = w ? -1 : 1, o = BODY + w * WING; let x = 0.03, y = zy[9] - 0.004;

@@ -289,7 +289,10 @@ class TAAUNode extends Node {
 			const isEdge = farthestDepth.sub( closestDepth ).greaterThan( this.edgeDepthDiff );
 			// Ours: when nobody moves the camera a finger of depth is enough to know that something was in front. A ball that fell along a wall left itself on it.
 			const still = uvNode.sub( historyUV ).mul( inputSizeF ).length().smoothstep( 0.05, 0.5 ).oneMinus(), finger = motion.z.negate().div( 12 ).clamp( 0.4, 1 );
-			const isDisocclusion = surfaceDepth.sub( previousDepth ).greaterThan( mix( 1, finger, still ).mul( this.depthThreshold ) );
+			// Ours: and in the middle of an unbroken surface the old picture has to show that very surface, a tenth of its distance more or less: neither
+			// something in front of it nor something behind. A man who had just stepped in front of a palace wore one of its windows on his back.
+			const off = surfaceDepth.sub( previousDepth ).toConst(), tenth = surfaceDepth.oneMinus().mul( 0.1 ).clamp( 0.00012, this.depthThreshold ).toConst(), unbroken = farthestDepth.sub( closestDepth ).lessThan( tenth );
+			const isDisocclusion = off.greaterThan( mix( 1, finger, still ).mul( this.depthThreshold ) ).or( unbroken.and( off.abs().greaterThan( tenth ) ) );
 			const hasValidHistory = isValidUV.and( isEdge.or( isDisocclusion.not() ) );
 
 			// 9-tap Lanczos2 reconstruction and moment accumulation.
@@ -521,11 +524,14 @@ velocity.update = function ( frame ) {
 
 };
 
+/** How much of its way across the picture the shutter sees: less for what is small and has to be read while it flies. `userData.shutter` of the object. */
+const hold = uniform( 1 ).onObjectUpdate( ( { object } ) => object?.userData.shutter ?? 1 );
+
 /** What one can look through leaves nothing of its own: a puff from the exhaust, still in the air, told the number plate behind it to run away with the road. */
 const counts = Fn( ( _, builder ) => {
 
 	const m = builder.material;
-	return ! m?.transparent ? float( 1 ) : m.blending === AdditiveBlending ? float( 0 ) : step( 0.5, output.a );
+	return ! m?.transparent ? hold : m.blending === AdditiveBlending ? float( 0 ) : step( 0.5, output.a );
 
 } );
 
