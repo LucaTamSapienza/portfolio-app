@@ -38,7 +38,7 @@ export function leafGraph(leaves: Texture): () => LeafMaterial {
   // a small picture of a leaf is thinner than the leaf: every step down the ladder gives some of it back, or a hedge would turn to lace as one rides away
   const small = log2(max(pixels(p.mul(vec2(2048, 1024))).x, pixels(p.mul(vec2(2048, 1024))).y).max(1)).min(5), a = t.a.mul(small.mul(0.16).add(1));
   // the scans are redder than a leaf is, and a low sun makes embers of them. Hardly any shine: with one normal for a whole card, against the light all of it would flash at once
-  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), tone = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(deep.mul(0.68).add(0.32)); // chlorophyll first, and then what the summer has done to it
+  const scan = t.rgb.mul(mix(vec3(0.82, 0.9, 0.8), vec3(1.18, 1.06, 0.92), v)), grey = dot(scan, vec3(0.2126, 0.7152, 0.0722)), tone = mix(vec3(0.7, 1.13, 0.46).mul(grey), scan, 0.36).mul(mask.y.mul(0.45).add(0.55)).mul(deep.mul(0.68).add(0.32)).mul(mix(vec3(1), vec3(0.4, 0.38, 0.62), mask.w)); // chlorophyll first, and then what the summer has done to it. After sunset (w) the yellow goes first
   const nodes = {
     // light that falls on a crown goes in, turns round among the leaves and comes out where it is wanted: on the side in the shade there is more of it than a wall would have
     colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(1.45); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(vec3(1.3, 1.5, 0.45)).mul(deep.mul(deep)),

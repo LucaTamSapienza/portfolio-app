@@ -13,6 +13,8 @@ CELL = {"hedge": 0, "ivy": 1, "shrub": 2, "weed": 3, "grass": 4, "dry": 5, "flow
 # the ivy cell holds two pictures: a curtain, and one shoot alone. And some cells are solid in the middle, for the dark inside of a plant: x0, y0, x1, y1
 CURTAIN, SHOOT, BODY = (.0, .0, .66, 1.), (.70, .0, 1., 1.), {"hedge": (.36, .34, .64, .62), "ivy": (.20, .14, .46, .46), "shrub": (.38, .36, .62, .60), "flower": (.38, .36, .62, .60)}
 WHOLE = (0., 0., 1., 1.)
+# how much of its yellow a leaf has lost with the light: under a blue sky after sunset grass is darker than stone, not a lamp. Set by `Green` for the place it grows in
+DUSK = {"minerva": .85}; dusk = 0.
 
 def leaves(p, items):
     """items: (centre of the foot, right, up, width, height, cell, picture in the cell, how deep in the shade 0-1, normal or a function of the point)."""
@@ -20,7 +22,7 @@ def leaves(p, items):
     for c, r, u, w, h, cell, (x0, y0, x1, y1), deep, look in items:
         b = len(P); cx, cy = cell % 4, cell // 4; flip = r[0] < 0
         for x, y in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1)):
-            q = c + r * x * w + u * y * h; t = x + .5; P.append(q); N.append(unit(look(q) if callable(look) else look)); uv.append(((cx + .02 + .96 * (x0 + (x1 - x0) * (1 - t if flip else t))) / 4, (cy + .02 + .96 * (y1 + (y0 - y1) * y)) / 2)); M.append((.8, y if deep < .6 else .4, deep, 0))
+            q = c + r * x * w + u * y * h; t = x + .5; P.append(q); N.append(unit(look(q) if callable(look) else look)); uv.append(((cx + .02 + .96 * (x0 + (x1 - x0) * (1 - t if flip else t))) / 4, (cy + .02 + .96 * (y1 + (y0 - y1) * y)) / 2)); M.append((.8, y if deep < .6 else .4, deep, dusk))
         F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
     p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
 def cards(p, items, n_from=None):
@@ -32,7 +34,7 @@ def body(p, cell, C, close=True):
     for i in range(k - 1):
         for j in range(m if close else m - 1):
             q = [C[i, j], C[i, (j + 1) % m], C[i + 1, (j + 1) % m], C[i + 1, j]]; b = len(P); P += q; N += [unit(unit(a - mid) + UP * .2) for a in q]; uv += [((cx + x) / 4, (cy + y) / 2) for x, y in ((x0, y1), (x1, y1), (x1, y0), (x0, y0))]; F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
-    p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), (.8, .3, 1., 0))
+    p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), (.8, .3, 1., dusk))
 def turned(n, rng, wild=.35, spin=.15):
     """A card that looks along n, more or less: its right and its up."""
     q = unit(n + rng.normal(0, wild, 3)); r = unit(np.cross(UP, q) + rng.normal(0, spin, 3)); return r, unit(np.cross(q, r))
@@ -65,6 +67,36 @@ def clipped(seed, more=False, foot=True, top=True):
         for _ in range(2 if top and more else 0):      # what grew since June
             x = rng.uniform(-.42, .42); r = unit(v3(1, 0, rng.normal(0, .7))); u = unit(v3(rng.normal(0, .3), 1, rng.normal(0, .3))); h = rng.uniform(.22, .32); it.append((v3(x, .80, rng.uniform(-.12, .12)), r, u, h * .8, h * rng.uniform(1., 1.25), CELL["hedge"], WHOLE, 0., look))
         leaves(p, it)
+    return b
+def blade(P, N, F, uv, M, c, n, along, w, l, cell, rng, deep=0., ivy=False):
+    """One leaf with an outline of its own, folded along its rib. It wears the solid middle of the sheet, so nothing of it is ever cut by a pixel."""
+    n = unit(n); a = unit(along - n * (n @ along)); b = np.cross(n, a); x0, y0, x1, y1 = BODY[cell]; cx, cy = CELL[cell] % 4, CELL[cell] // 4; u0, v0 = x0 + (x1 - x0 - .05) * rng.random(), y0 + (y1 - y0 - .05) * rng.random(); i = len(P); up = w * .22; bright = rng.uniform(.35, 1.25)
+    if ivy: R = [(0, 0), (-.06, .5), (.36, .42), (.45, .20), (1, 0), (.45, -.20), (.36, -.42), (-.06, -.5)]; T = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5), (0, 5, 6), (0, 6, 7)]
+    else: R = [(0, 0), (.32, .5), (.72, .34), (1, 0), (.72, -.34), (.32, -.5)]; T = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
+    for x, y in R: P.append(c + a * x * l + b * y * w + n * (abs(y) * up * 2 - x * x * l * .16)); N.append(unit(n + b * y * .7 + a * x * .15)); uv.append(((cx + u0 + .05 * x) / 4, (cy + v0 + .05 * (y + .5)) / 2)); M.append((.8, bright * (.8 + .25 * x), deep, dusk))
+    F += [tuple(i + k for k in t) for t in T]
+def fringe(seed, end=False, foot=True, top=True):
+    """What an eye two metres away needs to believe in a hedge: a skin of single leaves that stick out of it, each its own way, and among them the holes.
+    `end`: the short side of a hedge, where the shears never go: twigs a hand or two long come out of it, leaves all along them. It looks towards +x."""
+    def b(p):
+        rng = np.random.default_rng(1300 + seed + 50 * end); P, N, F, uv, M = [], [], [], [], []; put = lambda c, n, d, k=1.: blade(P, N, F, uv, M, c, n, d, .024 * k * rng.uniform(.8, 1.3), .046 * k * rng.uniform(.75, 1.3), "hedge", rng); hi = .97 if top else 1.02
+        if not end:
+            for i in range(110):      # in handfuls on their shoots, not one here and one there
+                if i % 5 == 0: x, y, roof = rng.uniform(-.5, .5), rng.uniform(0, hi), top and rng.random() < .24; s_ = unit(v3(rng.normal(0, .8), rng.uniform(.2, 1.2), 1.1 if not roof else rng.normal(0, .6)) + (UP * 1.2 if roof else 0)); q = v3(x, .93, rng.uniform(-.22, .24)) if roof else v3(x, y, .235 - .05 * max(0, y - .6)); reach = rng.uniform(.05, .15)
+                t = (i % 5) / 4; e = i * 2.4; c = q + s_ * reach * t; o = unit(v3(np.cos(e), np.sin(e), .3)); put(c, unit(v3(0, .7, .7) + rng.normal(0, .45, 3)), unit(s_ * .7 + o), 1.15 - .35 * t)
+        else:
+            body(p, "hedge", np.array([[v3(.02 + x, y, z * w) for z, w in ((-1, .13), (-.4, .17), (.4, .17), (1, .13))] for x, y in ((0, -.06), (.05, .4), (.03, hi - .1))]), close=False)
+            for _ in range(19):
+                y, z = rng.uniform(.02, hi), rng.uniform(-.2, .2); s_ = unit(v3(1, rng.normal(.25, .4), rng.normal(0, .55) + z * 1.5)); l = rng.uniform(.10, .23); q = v3(.02, y, z); k = q + s_ * l + UP * rng.normal(0, .02); p.tube([q, (q + k) / 2 + UP * .008, k], .0022, 3, tint=(.22, .18, .12), own=0, rough=.95, grime=.2)
+                for j in range(7): t = .14 + .86 * j / 6; e = j * 2.4 + y * 20; c = q + (k - q) * t; o = unit(np.cross(s_, v3(np.cos(e), np.sin(e), .4))); put(c, unit(v3(.5, .7, 0) + rng.normal(0, .5, 3)), unit(s_ * .6 + o), 1.25 - .4 * t)
+        p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
+    return b
+def ivyskin(seed):
+    """A few real leaves over a hand of curtain: they stand off the wall by two fingers, one over the other like tiles."""
+    def b(p):
+        rng = np.random.default_rng(1500 + seed); P, N, F, uv, M = [], [], [], [], []
+        for i in range(15): x, y = rng.uniform(-.17, .17), rng.uniform(-.34, .04); k = rng.uniform(.55, 1.25); blade(P, N, F, uv, M, v3(x, y, .085 + .035 * rng.random()), v3(rng.normal(0, .35), rng.uniform(.1, .8), 1), v3(rng.normal(0, .5), -1, .15), .062 * k, .062 * k, "ivy", rng, 0., True)
+        p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
     return b
 def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
@@ -135,8 +167,11 @@ ROOTED = re.compile(r"(weed|grass|dry|tall|straw|bramble|hedge\dl?$)")
 # what a tree lets fall: quarter of the sheet, see S.lay
 DROPS = {"pine": "pine", "cypress": "pine", "tree_plane": "plane", "lemon": "crumbs", "oleander": "robinia"}
 class Green:
-    def __init__(s, S): s.S, s.rng, s.runs, s.nth = S, np.random.default_rng(77), [], 0
+    def __init__(s, S): global dusk; dusk = DUSK.get(S.plan.name, 0.); s.S, s.rng, s.runs, s.nth, s.tips = S, np.random.default_rng(77), [], 0, []
     def tuft(s, pos, size, rng): k = int(rng.integers(3)); s.S.parts.place(f"potgreen{k}", bush("shrub" if k else "flower", 40 + k, 12, (.2, .22, .2), .3), pos, rng.uniform(0, 6), size / .35 * rng.uniform(.8, 1.2), "#ffffff", rng.random())
+    def close(s, q, most=5.5):
+        """Whether whoever rides past ever comes near enough to tell one leaf from another."""
+        return any(abs(r.project(q[None][:, [0, 2]])[1][0]) < r.width / 2 + most for r in s.S.plan.roads.values())
     def hedge(s, O, U, l, top, h, g, rng):
         dice = max(1, round(max(l - .44, .3) / .8))
         # twigs stick out by a forearm: at the end of the wall there is no twig hanging in the air. Where the wall only bends, the hedge goes on
@@ -150,6 +185,9 @@ class Green:
             tiers = max(1, round(sc[1] / 1.02)); step = sc[1] / tiers
             for t in range(tiers):
                 kind = "" if tiers == 1 else "l" if t == 0 else "t" if t == tiers - 1 else "m"; k_ = (k + t) % 4; o = at + UP * (y + step * t)
+                light = UP * step * .7 + N * .95; s.close(o) and s.S.parts.place(f"skin_hedge{k_}{kind}", fringe(k_, False, kind in ("", "l"), kind in ("", "t")), o, float(np.arctan2(N[0], N[2])), (abs(sc[0]), step, sc[2]), "#ffffff", luck, probe=light)
+                for w_, tip in ((-1, i == 0 and a > 0), (1, i == n - 1 and b > 0)):
+                    if tip: e_ = U * w_; s.tips.append((O + U * (l if w_ > 0 else 0) - e_ * .05 + UP * (y + step * t), (f"hedge{k_}{kind or 'w'}end", fringe(k_, True, kind in ("", "l"), kind in ("", "t"))), (float(np.arctan2(-e_[2], e_[0])), (1, step, sc[2]), "#ffffff", luck), light))
                 for more in (False, True): s.S.parts.place(f"hedge{k_}{kind}{'x' if more else ''}", clipped(k_, more, kind in ("", "l"), kind in ("", "t")), o, yaw, (sc[0], step, sc[2]), "#ffffff", luck, probe=UP * step * .7 + N * .95)      # light is asked for well in front of the leaves, on the side of the road: in among them, or in the tall grass behind, it is what other leaves let through, and that is orange
             if bare and i % 2: s.S.lay(4, *(at + unit(np.cross(U, UP)) * mine.uniform(-.35, .35))[[0, 2]], mine.uniform(0, 6), 1.1, .9)      # what it dropped last autumn
     def over(s, O, U, N, l, top, rng, many=.8):
@@ -184,6 +222,7 @@ class Green:
                 nonlocal left; v = int(rng.integers(4)); q = at(x, y, z)
                 if not s.clings(solid, kind, q, N, k): return
                 S.parts.place(f"creeper{kind}{v}", CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=N * .62 + UP * .05); left += 1
+                if kind == "c" and left % 2 and s.close(q): S.parts.place(f"skin_ivy{v}", ivyskin(v), q, float(np.arctan2(N[0], N[2])), k, "#ffffff", S.parts.items[f"creeper{kind}{v}"][-1][4], probe=N * .62 + UP * .05)
             def fall(x, l_, lean, k, thick):
                 """One way down the wall, tile after tile, thinner and thinner, until it is a single shoot."""
                 e = edge(x)
@@ -320,6 +359,10 @@ class Green:
         pos, yaw, sc = q[:3]; n, r = v3(np.sin(yaw), 0, np.cos(yaw)), v3(np.cos(yaw), 0, -np.sin(yaw)); return sum(bool(solid.cast(pos + r * x * sc[0] + UP * y * sc[1] + n * .5, -n, 1.0)) or bool(solid.cast(pos + r * x * sc[0] + UP * .3, -UP, .5)) for x, y in ((0, -.05), (-.3, -.1), (.3, -.1))) >= need
     def finish(s):
         """Last of all, when every stone is in its place."""
+        at = np.array([q[0][[0, 2]] for q in s.tips] or np.zeros((0, 2)))
+        for i, (q, piece, how, light) in enumerate(s.tips):      # a hedge is built a stretch at a time: its short side is where no other stretch goes on
+            o = np.hypot(*(at - at[i]).T); same = np.array([z[2][0] == how[0] for z in s.tips])
+            if not ((o < .9) & ~same).any(): s.S.parts.place(*piece, q, *how, probe=light)
         solid = Solid(s.S.bag); s.feet(solid); solid = Solid(s.S.bag); a = s.grow(solid); b = s.settle(solid); c = s.prune(solid); s.check(solid); print(f"green: {a} tufts of ivy on {len(s.runs)} walls, {b[0]} weeds moved off a ramp, {b[1]} lost, {c} taken away, {len(s.rooted)} trees rooted")
     def check(s, solid):
         """What gives a street away before anything else. If one of these comes back, nothing is built."""

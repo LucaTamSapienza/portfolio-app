@@ -66,10 +66,29 @@ def garden(S, w, seed):
                 parts.place(f"netpost{rh:.1f}", K.netpost(rh), O + UP * (top + .03), yaw, 1, iron, rng.random()); bag.panel(ch, "net", O + UP * (top + .05), U, UP, [0, l], [0, rh], None, (*hexrgb(iron), .5), None, 1, lm=False)
                 if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
-            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); k = k if k not in said else 8 + len(said) % 4; said.append(k); S.decal(k, O + U * rng.uniform(w / 2, l - w / 2) + UP * (g + rng.uniform(.75, 1.1)) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
+            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); u_, y_ = rng.uniform(w / 2, l - w / 2), rng.uniform(.75, 1.1); said.append(k); word = SAID[(len(said) - 1) % len(SAID)] if plan.name == "borgata" else None; k = k if k not in said[:-1] else 8 + (len(said) - 1) % 4; scrawl(S, "rich_" + ch, *word, O + U * u_ + UP * (g + y_) + N * (th / 2), U, N, w, np.random.default_rng(len(said))) if word else S.decal(k, O + U * u_ + UP * (g + y_) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
         if long and a > .3 and kind != 'hedge':      # where one owner ends and the next begins: a pier, or two walls look like two sheets of paper
             q = at(a); d = at(min(a + .5, L)) - at(max(a - .5, 0)); U = unit(v3(d[0], 0, d[1])); n = np.cross(U, UP); c = road.at(road.project(q[None])[0][0])[0]; n = n if (c - q) @ n[[0, 2]] > 0 else -n; g = float(plan.y(*q)); pier(S, "rich_" + S.chunk([q]), v3(q[0], 0, q[1]), np.cross(UP, n), n, g, g + max(h, was) + .10, (.62, .585, .52), .8, rng2)
         was = h; S.lots.append((a, b, kind))
+
+# strokes of a hand with a can: every letter in a box one high
+HAND = {"A": [[(0, 1), (.33, 0), (.68, 1.02)], [(.1, .62), (.62, .58)]], "B": [[(.02, 1), (0, 0), (.45, .08), (.42, .42), (.05, .5), (.55, .6), (.5, .95), (0, 1)]], "C": [[(.62, .12), (.3, 0), (.02, .4), (.12, .9), (.6, .93)]], "D": [[(0, 0), (0, 1)], [(0, .02), (.55, .15), (.7, .5), (.5, .9), (-.05, 1)]],
+    "E": [[(.62, .02), (.05, .05), (.04, .5), (.02, .98), (.66, .96)], [(.05, .5), (.5, .47)]], "I": [[(.12, 0), (.1, 1)]], "J": [[(.1, .02), (.75, 0)], [(.48, 0), (.5, .75), (.3, 1), (.02, .85)]], "M": [[(0, 1), (.1, 0), (.4, .6), (.72, 0), (.84, 1)]], "N": [[(0, 1), (.04, 0), (.6, .98), (.64, 0)]], "O": [[(.35, 0), (.02, .4), (.2, .98), (.62, .7), (.55, .1), (.3, .02)]],
+    "R": [[(0, 1), (.03, 0)], [(.02, .03), (.6, .12), (.55, .45), (.05, .52), (.66, 1.02)]], "S": [[(.6, .1), (.25, 0), (.08, .28), (.55, .6), (.45, .95), (0, .92)]], "T": [[(0, .04), (.72, 0)], [(.36, .02), (.33, 1)]], "U": [[(.02, 0), (.05, .8), (.35, 1), (.6, .75), (.62, 0)]], "V": [[(0, 0), (.32, 1), (.66, -.02)]]}
+SAID = (("A MARE", (.33, .07, .06)), ("DAJE", (.10, .12, .30)), ("TI AMO", (.42, .10, .20)), ("SCUSA", (.11, .11, .12)), ("TORNO SUBITO", (.13, .25, .17)), ("CIAO", (.10, .12, .30)), ("ESTATE", (.52, .27, .08)), ("NO", (.11, .11, .12)))
+def scrawl(S, ch, word, tint, O, U, N, w, rng):
+    """One word on one wall, once: written by a wrist that starts big, runs out of wall and slants. `O` is the middle of it."""
+    from scipy.interpolate import CubicSpline
+    n = len(word); step = w / n; tall = min(.62, step * 1.75); x = -w / 2; tilt = rng.normal(0, .05); V = np.cross(N, U)
+    for i, ch_ in enumerate(word):
+        k = (1.12 - .24 * i / n) * rng.uniform(.93, 1.07); up = rng.normal(0, .025) + tilt * x
+        for st in HAND.get(ch_, []):
+            q = np.array(st, float) + rng.normal(0, .03, (len(st), 2)); X, Y = x + q[:, 0] * step * 1.05 * k + (.5 - q[:, 1]) * .10 * tall, up + (.5 - q[:, 1]) * tall * k; t = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; m = max(3, int(t[-1] / .05)); u = np.linspace(0, t[-1], m); L = np.stack([CubicSpline(t, X, bc_type="natural")(u), CubicSpline(t, Y, bc_type="natural")(u)], 1); lines = [(L, .017)]
+            if rng.random() < .4: e = L[-1]; lines.append((np.array([e, e - (0, .05), e - (.002, rng.uniform(.09, .26))]), .0045))      # it runs where the hand slowed down
+            for L, r in lines:
+                d = np.gradient(L, axis=0); d /= np.maximum(1e-9, np.linalg.norm(d, axis=1))[:, None]; g = np.stack([-d[:, 1], d[:, 0]], 1) * r * (1 + .22 * np.sin(np.arange(len(L)) * 1.3))[:, None]; a = np.vstack([L + g, L - g]); c = len(L); P = O + a[:, :1] * U + a[:, 1:] * V + N * .004; F = [z for j in range(c - 1) for z in ((j, j + c, j + c + 1), (j, j + c + 1, j + 1))]; f = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if f @ N > 0 else [z[::-1] for z in F]
+                S.bag.add(ch, "prop", P, N, F, a, (*tint, .5), (.8, 0, 0, .35))
+        x += step * (.6 if ch_ == " " else 1)
 
 def apron(S, ch, O, U, N, l, g, road):
     """What a mason pours in front of a gate: level under it, then down to the road, a little rounded where feet and wheels pass."""

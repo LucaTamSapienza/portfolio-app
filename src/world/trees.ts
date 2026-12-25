@@ -75,7 +75,7 @@ function openSky(p: Probes | null, night: boolean) {
     all.sort((a, b) => a[0] - b[0]); const from = Math.floor(all.length * 0.6), to = Math.max(from + 1, Math.floor(all.length * 0.9)), c = out[f].setRGB(0, 0, 0); for (const [, v] of all.slice(from, to)) { const e = 2 ** ((v >>> 27) - 24) / (to - from); c.r += (v & 511) * e; c.g += ((v >>> 9) & 511) * e; c.b += ((v >>> 18) & 511) * e; }
   }
   // after dark the lamps are below: they reach the underside of a crown and little else
-  if (night) { const under = out[3].clone().lerp(out[0], 0.5); out.forEach((c, f) => c.multiplyScalar([0.42, 0.42, 0.16, 1, 0.42, 0.42][f])); out[3].copy(under).multiplyScalar(1.15);
+  if (night) { const under = out[3].clone().lerp(out[0], 0.5), blue = Math.min(1, Math.max(0, (out[2].b / Math.max(out[2].r, 1e-4) - 1) / 0.8)); /* an hour after sunset the sky still lights a crown from above, later only the lamps are left */ out.forEach((c, f) => c.multiplyScalar(f === 3 ? 1 : f === 2 ? 0.16 + 0.74 * blue : 0.42 + 0.48 * blue)); out[3].copy(under).multiplyScalar(1.15);
     // and the sky over a city is never black
     const glow = new Color(0.55, 0.75, 1.25).multiplyScalar((under.r * 0.21 + under.g * 0.72 + under.b * 0.07) * 0.22); out.forEach((c, f) => c.add(glow.clone().multiplyScalar(f === 2 ? 1 : f === 3 ? 0 : 0.6))); }
   return out;
@@ -123,7 +123,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
   const still = varying(cameraViewMatrix.transformDirection(normalLocal)) as N;
 
   const dress = (probes: Probes | null, night: boolean): Material => {
-    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x);
+    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x.mul(0.8).add(0.2)); // the heart of a crown is dark, never black: light goes round among the leaves
     // old wood is grey, the limbs up in the light are pink
     const q = p.mul(vec2(1, BARK_V)), Bc = texture(barkC, q).rgb, Bn = texture(barkN, q), Bxy = Bn.xy.mul(2).sub(1), barkCol = Bc.mul(mix(vec3(0.94, 0.98, 1.02), vec3(1.16, 0.96, 0.82), tint.z)).mul(tint.x.mul(0.35).add(0.65)), barkN1 = face.add(t.mul(Bxy.x)).add(b.mul(Bxy.y.negate()));
     // sprays take the shape of the crown and only ruffle it; the flat pictures of whole trees carry their own shape
