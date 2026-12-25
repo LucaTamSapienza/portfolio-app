@@ -12,7 +12,7 @@ import { glare, pool, smear } from "../fx/patches.ts";
 import type { Passer as Voice } from "../sound/passer.ts";
 import type { Route } from "../world/layout.ts";
 import { otherLane } from "../world/oncoming.ts";
-import { MATT } from "../world/kerbside.ts";
+import { undercoat } from "../world/kerbside.ts";
 import type { Place } from "../world/place.ts";
 import { plateOn } from "../world/plates.ts";
 import { stains } from "../world/stains.ts";
@@ -41,7 +41,7 @@ class Vehicle implements Oncoming {
   readonly root = new Group(); x = 0; z = 0; vx = 0; vz = 0; r = 1.5; s = 0; v = 0; gone = false; private yaw = 0; private y = 0; private pull = 0.4; private wait = 0; private wheels: Object3D[] = []; private body: Object3D | null = null; private lamps: Mesh[] = []; private glow = new Vector3(); private shade: Mesh; private skins: Mesh[] = []; private voice: Voice | null = null; private lightAge = 9; private flash = 0; private pitch = 0; private t = 0; private horned = 0; private eyes: Vector3[] = []; private to = new Vector3(); readonly driver: Person | null; onBump: (() => void) | null = null;
   constructor(readonly g: Game, readonly place: Place, readonly lane: Route, readonly what: Passing, model: Object3D, start: number, crew: Folk | null) {
     const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
-    outfit(shape, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.05; l.metal = what.paint[3] ?? 1; l.rough = (what.paint[4] ?? 1) * MATT; } if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
+    outfit(shape, (l, n, m) => { if (n === "paint") undercoat(l, m, what.paint[3], what.paint[4]); if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
     const tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) this.wheels.push(o); if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") m.userData.tint = tint; } });
     plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "city" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye

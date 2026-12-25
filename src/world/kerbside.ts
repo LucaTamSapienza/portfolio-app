@@ -6,7 +6,7 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { RESTING } from "../actors/bodies.ts";
 import { softAt, type SoftLight } from "../actors/lit.ts";
 import type { Assets } from "../core/assets.ts";
-import { arrange, matter, type Soft } from "../core/matter.ts";
+import { arrange, matter, type Look, type Soft } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
@@ -28,8 +28,8 @@ const KINDS: Record<string, Kind> = {
   // this one leaves the factory painted: these are changes to its grey
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
-/** Under its lacquer paint is matt: with a shine of its own as well, a low sun smears over the whole side of a car and a red one turns cream. */
-export const MATT = 1.9;
+/** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
+export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; (m as { specularIntensity: number }).specularIntensity = 0.1; }
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
 const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[36, 0.42], [75, 0.14]] as const;
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
@@ -91,7 +91,7 @@ class Fleet {
   private weigh() { if (!this.slim) return; this.spots.forEach((s, i) => { const d = Math.hypot(s.x - this.x, s.z - this.z), far = this.at.filter(([at]) => d > at).length; if (far === (this.thinned.get(i) ?? 0)) return; this.thinned.set(i, far); this.rough[i].forEach((m, k) => { m.geometry = (far ? this.slim![far - 1] : this.full)[k]; }); }); }
   private look(p: Piece, [, , , metal = 1, rough = 1]: Paint) {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
-    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) { l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * MATT; l.specular = 0.4; }
+    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) undercoat(l, x, metal, rough);
       // from the street the window of a car is a dark mirror: seats are barely a guess behind it
       if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } if (p.src === PANE) l.specular = 2; }))); return m;
   }

@@ -8,7 +8,7 @@ import { arrange, clear, outfit, solid } from "../core/matter.ts";
 import { flares } from "../fx/flares.ts";
 import { under } from "../fx/patches.ts";
 import type { Place } from "../world/place.ts";
-import { MATT } from "../world/kerbside.ts";
+import { undercoat } from "../world/kerbside.ts";
 import { stains } from "../world/stains.ts";
 
 /** Dark where something touches the ground: x, y, z, half width, half depth. One mesh for all of them. */
@@ -33,7 +33,7 @@ export async function gather(g: Game, place: Place) {
   await g.rider.later; const list = bodies.get(place); if (!list) return; const crew = await Folk.come(), small = g.stage.tier.lod === 1;
   for (const [i, b] of (small ? BODIES.slice(0, 2) : BODIES).entries()) {
     const m = await g.assets.model(`vehicles/${b.file}_lod1.glb`); if (!m || bodies.get(place) !== list) return; const root = m.scene.clone(true), out: Body = { root, wheels: [], driver: null, lit: 9, skins: [] }, tint = new Color(...b.paint);
-    outfit(root, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.05; l.metal = b.metal; l.rough = MATT; } }, new Map<Material, any>()); root.traverse((o) => { const q = o as Mesh; if (/^wheel/.test(o.name)) out.wheels.push(o); if (!q.isMesh) return; out.skins.push(q); q.castShadow = false; q.receiveShadow = true; if ((q.material as Material).name === "paint") q.userData.tint = tint; });
+    outfit(root, (l, n, m) => { if (n === "paint") undercoat(l, m, b.metal); }, new Map<Material, any>()); root.traverse((o) => { const q = o as Mesh; if (/^wheel/.test(o.name)) out.wheels.push(o); if (!q.isMesh) return; out.skins.push(q); q.castShadow = false; q.receiveShadow = true; if ((q.material as Material).name === "paint") q.userData.tint = tint; });
     if (b.hire) { const s = new Mesh(arrange(new BoxGeometry(0.42, 0.11, 0.13)), solid({ color: 0xffffff, lit: 0.2, glow: new Vector3(1.5, 1.25, 0.8) }, "taxi")); s.name = "taxi_sign"; s.position.set(0, 1.45, 0.05); root.add(s); }
     root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: 0.82, l: 1.85 }])); if (crew) { out.driver = new Person(crew, b.who, "drive", i * 0.3); out.driver.mesh.position.set(...b.seat); root.add(out.driver.mesh); }
     await g.stage.compile(root); root.visible = false; root.name = "passing"; place.root.add(root); list[i] = out;
