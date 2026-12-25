@@ -156,7 +156,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // same cat, larger marks. Single hairs stop having a colour of their own, and the coat closes over its dark roots.
   const away = (o.far ? smoothstep(float(1.3), float(2.5), step) : float(0)).toVar() as any;
   // the same stripes on another cat: rust, orange and cream by how dark they are. One shader for both
-  const dye = knob(0, (l) => l.dye), dyed = (c: any): any => { const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(c, mix(mix(vec3(0.33, 0.122, 0.04), vec3(0.58, 0.285, 0.112), smoothstep(0.025, 0.15, l)), vec3(0.82, 0.68, 0.5), smoothstep(0.17, 0.38, l)), dye); };
+  const dye = knob(0, (l) => l.dye), dyed = (c: any): any => { const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(c, mix(mix(vec3(0.296, 0.13, 0.064), vec3(0.531, 0.295, 0.157), smoothstep(0.025, 0.15, l)), vec3(0.82, 0.68, 0.5), smoothstep(0.17, 0.38, l)), dye); };
   const tipColour = dyed((texture(o.map, uv()) as any).rgb).toVar();
   const hairy = float(1).sub(bare);
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;

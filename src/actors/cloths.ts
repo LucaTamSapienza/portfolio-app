@@ -13,9 +13,9 @@ import { here, moonlight, type Look } from "../core/matter.ts";
 interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: RGB; night: [number, number]; low: [number, number]; eye: number; grey: number; sun?: [number, number, number] }
 type RGB = [number, number, number];
 const KINDS: Kind[] = [
-  { test: /^knit/, fibres: [0.06, 0.11], dark: 0.72, rough: 0.82, specular: 0.7, day: [1.75, 1.62, 1.4], night: [1.8, 2.5], low: [1.6, 2.6], eye: 0.72, grey: 0.6, sun: [0.34, 0.8, 0.8] },
+  { test: /^knit/, fibres: [0.06, 0.11], dark: 0.72, rough: 0.9, specular: 0.42, day: [1.75, 1.62, 1.4], night: [1.8, 2.5], low: [1.6, 2.6], eye: 0.72, grey: 0.6, sun: [0.34, 0.8, 0.8] },
   { test: /^denim/, fibres: [0.05, 0.08], dark: 0.62, rough: 0.7, specular: 0.7, day: [0.42, 0.53, 0.72], night: [0.9, 1.3], low: [1.25, 1.2], eye: 0.5, grey: 0.5 },
-  { test: /^(backpack_fabric|strap)/, fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.55, 1.55], night: [1.6, 1.3], low: [1.6, 2], eye: 0.6, grey: 0, sun: [0.24, 0.4, 0.4] },
+  { test: /^(backpack_fabric|strap)/, fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4] },
   { test: /^(plastic|lining|zip|reflective)/, fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
 ];
 

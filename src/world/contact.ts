@@ -18,15 +18,15 @@ class Spot {
   near(): N { return smoothstep(0.45, 0.12, positionWorld.y.sub(this.y).abs()).mul(this.k); }
 }
 export class Contact {
-  readonly wheels = new Spot(); readonly feet = new Spot(); readonly paws = new Spot();
+  readonly wheels = new Spot(); /** One for each shoe, where the shoe is: a foot in the air has none, wherever the man himself may be. */ readonly soles = [new Spot(), new Spot()] as const; readonly paws = new Spot();
   /** 1 in the open, less where something stands. */
   readonly node: N; private map: N;
   constructor() {
     this.map = texture(pixel(255, 255, 255));
     const w = this.wheels.local(), under = this.map.sample(clamp(vec2(w.x.div(WIDE).add(0.5), w.y.div(-LONG).add(0.5)), 0.004, 0.996)).r.pow(1.5); // the bake saw one empty road; between the wheels, the stand and four shoes there is less light than that
     const blob = (p: N, half: number, r: number, k: number) => { const d = length(vec2(p.x, max(p.y.abs().sub(half), 0))).div(r); return exp(d.mul(d).negate()).mul(k); };
-    const f = this.feet.local(), man = blob(vec2(f.x.abs().sub(0.1), f.y.sub(0.04)), 0.07, 0.085, 0.62).add(blob(f, 0.03, 0.42, 0.34)), c = this.paws.local(), cat = blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2));
-    this.node = mix(1, under, this.wheels.near()).mul(float(1).sub(man.mul(this.feet.near()))).mul(float(1).sub(cat.mul(this.paws.near())));
+    const shoe = (s: Spot) => { const f = s.local(); return float(1).sub(blob(f, 0.075, 0.075, 0.66).add(blob(f, 0.05, 0.34, 0.2)).mul(s.near())); }, c = this.paws.local(), cat = blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2));
+    this.node = mix(1, under, this.wheels.near()).mul(shoe(this.soles[0])).mul(shoe(this.soles[1])).mul(float(1).sub(cat.mul(this.paws.near())));
   }
   set picture(t: Texture) { t.minFilter = t.magFilter = LinearFilter; t.generateMipmaps = false; this.map.value = t; }
 }

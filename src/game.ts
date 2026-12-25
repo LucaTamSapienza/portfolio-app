@@ -237,10 +237,11 @@ export class Game {
   private readonly pinned = new Vector3();
   /** The headlight goes where the bars point. */
   private beam() { this.air.beam.set(this.rider.bike.engineOn ? this.rider.body.lamp : null, 5200 * lerp(0.2, this.air.hour.power > 0 ? 0.05 + 0.12 * this.air.cloud : 1, smooth(0.4, 1, this.journey.open))); } // under the lamps of a tunnel nobody sees his own
+  private readonly shoe = new Vector3();
   /** Whoever stands on the ground hides some sky from it. */
   private touch() {
     const { bike: b, cat, mode } = this.rider, c = this.contact; c.wheels.set(b.x, b.y, b.z, b.yaw);
-    if (cat.out) c.paws.set(cat.x, cat.y, cat.z, cat.yaw, 1); else c.paws.off(); if (mode === "ride") c.feet.off(); else { const r = this.rider; c.feet.set(r.x, r.y, r.z, r.yaw); }
+    if (cat.out) c.paws.set(cat.x, cat.y, cat.z, cat.yaw, 1); else c.paws.off(); const r = this.rider, y = mode === "ride" ? b.y : r.y; c.soles.forEach((s, i) => { const v = r.cast.sole?.(i as 0 | 1, this.shoe); if (!v) return s.off(); s.set(v.x, y, v.z, mode === "ride" || r.getting === "on" || r.getting === "off" ? b.yaw : r.yaw, smooth(0.2, 0.05, v.y - y)); });
   }
   /** For the test driver and the curious: where we are, in numbers. */
   get state() { const b = this.rider.bike, j = this.journey; return { place: j.passage ? "tunnel" : j.place?.name, s: this.ride.s, length: j.world.route.length, x: b.x, y: b.y, z: b.z, cam: this.rig.camera.position.toArray().map((v) => +v.toFixed(2)), speed: b.speed, lean: b.lean, mode: this.rider.mode, scene: this.scene, auto: this.auto, near: this.near?.id ?? null, tier: this.stage.tier.name, factor: this.stage.governor.factor, webgpu: this.stage.webgpu, res: this.stage.resolution, calls: this.stage.renderer.info.render.drawCalls, tris: this.stage.renderer.info.render.triangles, time: this.ride.time, light: [this.stage.meter.level, this.stage.look.exposure.value].map((v) => +(v ?? 0).toFixed(3)) }; }

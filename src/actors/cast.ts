@@ -26,7 +26,7 @@ export async function enrol(g: Game) {
     // on a wall nobody keeps a backpack on: it stands next to him, open, the way she left it
     const drop = () => { if (l.sitting === off) return; off = l.sitting; if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     r.cast = {
-      ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), drips: (a, b) => l.drips(a, b),
+      ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), drips: (a, b) => l.drips(a, b), sole: (i, a) => l.sole(i, a),
       async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
@@ -38,7 +38,7 @@ export async function enrol(g: Game) {
     const l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; if (pack) l.edge = rim(pack.scene, r.cast.nest); r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
     r.cast.pose = (rider, dt) => {
       before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
-      const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
+      l.through(g.rig.camera.layers.isEnabled(0) ? 1 : 0.12); const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }
   r.seat();

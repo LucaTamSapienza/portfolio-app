@@ -24,7 +24,7 @@ PIECES = dict(female_casualsuit01=("top", "legs"), female_casualsuit02=("legs", 
 FOLDS = {"male_casualsuit01": "diffuse", "male_casualsuit05": "diffuse", "male_worksuit01": "diffuse"}
 CAST = {
     "man":     dict(g=1, age=.52, weight=.52, muscle=.5, suit="male_casualsuit01", hair="short02", shoes="shoes04"),
-    "jacket":  dict(g=1, age=.66, weight=.62, muscle=.45, suit="male_casualsuit05", hair="short04", shoes="shoes05"),
+    "jacket":  dict(g=1, age=.66, weight=.62, muscle=.45, suit="male_casualsuit05", hair="short02", shoes="shoes05"),
     "big":     dict(g=1, age=.72, weight=1.0, muscle=.42, suit="male_worksuit01", hair=None, shoes="shoes01", bald=True, beard=.55),
     "elder":   dict(g=1, age=.96, weight=.66, muscle=.3, suit="male_casualsuit02", hair="short04", shoes="shoes02", cap=True, thick=.012),
     "youth":   dict(g=1, age=.41, weight=.36, muscle=.45, suit="male_casualsuit02", hair="afro01", shoes="shoes06", hood=True, thick=.013),
@@ -35,7 +35,7 @@ CAST = {
     "girl":    dict(g=0, age=.38, weight=.42, muscle=.45, suit="female_casualsuit01", hair="ponytail01", shoes="shoes06", pack=True, sleeves=True, thick=.010),
     "tourist": dict(g=0, age=.5, weight=.56, muscle=.45, suit="female_casualsuit02", hair="bob02", shoes="shoes05", bare=True),
 }
-TRIS = dict(head=(520, 190), hand=(110, 34), limb=(260, 90), suit=(1050, 420), shoe=(180, 64), hair=(330, 130), extra=(1, .4))
+TRIS = dict(head=(760, 190), hand=(170, 34), limb=(300, 90), suit=(1700, 420), shoe=(220, 64), hair=(620, 130), extra=(1, .4))
 _px = {}
 
 
@@ -109,16 +109,43 @@ def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2
 def ball(n=2):
     import bmesh
     b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=n, radius=1); V = np.array([v.co for v in b.verts]); F = np.array([[v.index for v in f.verts] for f in b.faces]); b.free(); return V, F
-def shell(p, c, reach=.17):
-    """Hair as one skin: seen from the middle of the head, how far it goes in each direction. Cards one sees through become a mass."""
-    V, F = ball(5); d = p.V - c; l = np.linalg.norm(d, axis=1); d /= l[:, None]; r, seen, sh = np.zeros(len(V)), np.zeros(len(V), bool), np.ones(len(V))
+def shell(p, c, skull, brow, short=False, reach=.17):
+    """Hair as one skin: seen from the middle of the head, how far it goes in each direction. Cards one sees through become a mass.
+    It is one mass: whatever hole the cards leave is closed, bone never shows through, and the rim lies down on the head
+    instead of ending in splinters. `skull(direction)`: how far the bone is that way, or None; `brow`: how high above `c` the forehead begins; `short`: ears and nape are out."""
+    V, F = ball(5); d = p.V - c; l = np.linalg.norm(d, axis=1); d /= l[:, None]; r, seen, sh = np.zeros(len(V)), np.zeros(len(V), bool), np.ones(len(V)); near = [set() for _ in V]
+    for a, b, e in F: near[a].update((b, e)); near[b].update((a, e)); near[e].update((a, b))
+    near = [np.array(sorted(x)) for x in near]; even = lambda q, n: [q := np.array([.4 * q[i] + .6 * q[k].mean(0) for i, k in enumerate(near)]) for _ in range(n)][-1]
     for i, v in enumerate(V):
         k = d @ v; on = k > math.cos(reach)
         if on.sum() < 3: continue
         w = np.exp((k[on] - k.max()) * 260); far = l[on]; q = np.quantile(far, .8); r[i] = (w * np.minimum(far, q)).sum() / w.sum() * .35 + q * .65 + .004; sh[i] = (w * p.sh[on, 0]).sum() / w.sum(); seen[i] = k.max() > math.cos(reach * .55)
-    f = F[seen[F].all(1)]; q = Piece(c + V * r[:, None], F, REG["hair"], sh); q = q.keep(seen[F].all(1)); n = [set() for _ in q.V]; [(n[a].update((b, e)), n[b].update((a, e)), n[e].update((a, b))) for a, b, e in q.F]
-    for _ in range(3): q.V = np.array([.5 * q.V[i] + .5 * q.V[list(n[i])].mean(0) for i in range(len(q.V))])
+    bone = np.array([skull(v) or 0 for v in V]); up = V[:, 2] * np.where(bone > 0, bone, .1); front = np.abs(np.arctan2(V[:, 0], -V[:, 1])); seen = even(seen.astype(float), 5) > .5; seen[(front < .98 - .25 * smooth(0, brow, up)) & (up < brow)] = False
+    if short: seen[((front < 1.95) & (up < brow - .034 + .02 * smooth(1.2, .98, front))) | (up < brow - .105)] = False
+    left = set(np.nonzero(~seen)[0]); face = int(np.argmax(-V[:, 1] - .2 * V[:, 2]))    # the only way out is the one for the face: every other gap is a hole
+    while left:
+        a = left.pop(); one, todo = [a], [a]
+        while todo:
+            for k in near[todo.pop()]:
+                if k in left: left.remove(k); one.append(k); todo.append(k)
+        if face not in one: seen[one] = True
+    known = r > 0
+    for _ in range(40): r = np.where(known, r, [(r[k].sum() / max((r[k] > 0).sum(), 1)) for k in near])
+    r = even(r, 4); deep = even(seen.astype(float), 6); r = np.maximum(r, bone + .009); lie = smooth(.80, .50, deep) * (bone > 0); r = r * (1 - lie) + (bone + .003) * lie
+    f = F[seen[F].all(1)]; q = Piece(c + V * r[:, None], f, REG["hair"], sh).keep(np.ones(len(f), bool)); e = np.sort(np.vstack([q.F[:, [0, 1]], q.F[:, [1, 2]], q.F[:, [2, 0]]]), 1); e, n = np.unique(e, axis=0, return_counts=True); e = e[n == 1]    # the rim is cut by a barber, not by the triangles
+    for _ in range(14): m, n = np.zeros_like(q.V), np.zeros(len(q.V)); [(np.add.at(m, e[:, i], q.V[e[:, 1 - i]]), np.add.at(n, e[:, i], 1)) for i in (0, 1)]; on = n > 0; q.V[on] = .5 * q.V[on] + .5 * m[on] / n[on][:, None]
     return q
+def cloth_map(p, H, floor):
+    """Where each point of the clothes lies on the one picture of folds every stranger shares (folds.py): a sleeve, a trouser leg, a
+    chest. From the front to the back and no further, the other side is its mirror, so there is no seam to hide. A point between two
+    pieces, or two colours, becomes two points: a shirt ends where the trousers begin. Returns the piece and the picture coordinates."""
+    b = BONES.index; lim = {0: [f"{k}_l" for k in ("upperarm", "lowerarm", "hand")], 1: [f"{k}_r" for k in ("upperarm", "lowerarm", "hand")], 2: [f"{k}_l" for k in ("thigh", "calf", "foot", "ball")], 3: [f"{k}_r" for k in ("thigh", "calf", "foot", "ball")]}
+    w = np.stack([p.W[:, [b(k) for k in v]].sum(1) for v in lim.values()], 1); own = np.where(w.max(1) > .5, w.argmax(1), 4); cloth = np.isin(p.reg, [REG["top"], REG["legs"], REG["second"]]) & (p.W[:, b("head")] < .4); own = np.where((own >= 2) & (own < 4) & (p.reg != REG["legs"]), 4, own); own[~cloth] = 5
+    k = own[p.F]; part = np.where(k[:, 1] == k[:, 2], k[:, 1], k[:, 0]); g = p.reg[p.F]; g = np.where(g[:, 1] == g[:, 2], g[:, 1], g[:, 0]); key = p.F * 48 + part[:, None] * 8 + g[:, None]; u, inv = np.unique(key, return_inverse=True); at, cls = u // 48, u % 48 // 8; q = Piece(p.V[at], inv.reshape(-1, 3), u % 8, p.sh[at], p.W[at]); uv = np.zeros((len(at), 2)); uv[:] = (.97, .5)
+    for c, (a, e, u0, u1) in {0: ("upperarm_l", "hand_l", .01, .24), 1: ("upperarm_r", "hand_r", .01, .24), 2: ("thigh_l", "foot_l", .26, .49), 3: ("thigh_r", "foot_r", .26, .49)}.items():
+        on = cls == c; A, m, E = H[a], H[a.replace("upperarm", "lowerarm").replace("thigh", "calf")], H[e]; v = q.V[on]; t0 = ((v - A) @ (m - A)) / ((m - A) @ (m - A)); t1 = ((v - m) @ (E - m)) / ((E - m) @ (E - m)); t = np.where(t0 < 1, t0 * .5, .5 + np.clip(t1, 0, 2) * .5); axis = np.where((t0 < 1)[:, None], A + (m - A) * t0[:, None], m + (E - m) * t1[:, None]); d = v - axis; k = (E - A) / np.linalg.norm(E - A); front = np.array([0, -1., 0]) - k * -k[1]; front /= np.linalg.norm(front); side = np.cross(k, front); a_ = np.abs(np.arctan2(d @ side, d @ front)) / math.pi; uv[on] = np.stack([u0 + (u1 - u0) * a_, .02 + .96 * np.clip((t + .08) / 1.14, 0, 1)], 1)
+    on = cls == 4; v = q.V[on]; mid = H["spine_02"][1]; a_ = np.abs(np.arctan2(v[:, 0] * .72, -(v[:, 1] - mid))) / math.pi; uv[on] = np.stack([.51 + .38 * a_, .02 + .96 * np.clip((H["neck_01"][2] + .06 - v[:, 2]) / .95, 0, 1)], 1)
+    return q, uv, at
 def grid(P, close=True):
     """Rings of points, one under the other, stitched."""
     n, m = P.shape[:2]; F = []
@@ -164,13 +191,16 @@ def build(name, c, seed):
     if c.get("beard"): chin = near & (h < eye - .050 + .35 * np.maximum(np.abs(s_) - .02, 0)) & (h > eye - .135) & (f_ > .005) & ~((np.abs(h - eye + .072) < .008) & (np.abs(s_) < .022)); body.reg[chin] = REG["hair"]; body.sh[chin] = .9; body.V[chin] += N[chin] * .007
     if c.get("bald"): crown = near & (h > eye - .045) & (h < eye + .055) & (f_ < .02) & (h - 1.2 * f_ > eye + .01); body.reg[crown] = REG["hair"]; body.sh[crown] = 1.; body.V[crown] += N[crown] * .006
     if hair:
-        K, uv, _ = read(hair); K.reg[:] = REG["hair"]; t = look_up(glob.glob(f"{WARD}/hair/{c['hair']}/*diffuse.png")[0], uv, 3).mean(1); K.sh = np.clip(t / max(t.mean(), 1e-3), .5, 1.5)[:, None] * np.ones(3); K0 = K.V.copy(); K = shell(K, np.array([0, H["head"][1] + .012, H["head"][2] + .09])); low = smooth(H["neck_01"][2] + .03, H["neck_01"][2] - .10, K.V[:, 2]); K.hang("head"); K.W[:, BONES.index("head")] = 1 - low; K.W[:, BONES.index("spine_03")] = low; o = np.array([0, H["head"][1] + .012, H["head"][2] + .09]); tr = BVHTree.FromPolygons(K.V.tolist(), K.F.tolist()); cards = KDTree(len(K0)); [cards.insert(v, i) for i, v in enumerate(K0)]; cards.balance()
+        K, uv, _ = read(hair); K.reg[:] = REG["hair"]; t = look_up(glob.glob(f"{WARD}/hair/{c['hair']}/*diffuse.png")[0], uv, 3).mean(1); K.sh = np.clip(t / max(t.mean(), 1e-3), .5, 1.5)[:, None] * np.ones(3); K0 = K.V.copy(); o = np.array([0, H["head"][1] + .012, H["head"][2] + .09]); bone = BVHTree.FromPolygons(body.V.tolist(), body.F[inside[body.F].all(1)].tolist()); K = shell(K, o, lambda v: bone.ray_cast(Vector(o), Vector(v), .3)[3] if v[2] > -.55 else None, eye - .09 + .040, short=c["g"] == 1 and c["hair"].startswith("short")); 
+        if c["hair"] == "long01": end = H["neck_01"][2] - .11; low = K.V[:, 2] < end; K.V[low, 2] = end - .10 * (end - K.V[low, 2]) - .012 * np.cos(K.V[low, 0] * 40); K = K.keep((K.V[K.F][:, :, 2] > end - .020).any(1))
+        low = smooth(H["neck_01"][2] + .03, H["neck_01"][2] - .10, K.V[:, 2]); K.hang("head"); K.W[:, BONES.index("head")] = 1 - low; K.W[:, BONES.index("spine_03")] = low; o = np.array([0, H["head"][1] + .012, H["head"][2] + .09]); tr = BVHTree.FromPolygons(K.V.tolist(), K.F.tolist()); cards = KDTree(len(K0)); [cards.insert(v, i) for i, v in enumerate(K0)]; cards.balance()
         for i in np.nonzero(near & inside)[0]:
             d = body.V[i] - o; l = np.linalg.norm(d); g_ = tr.ray_cast(Vector(o), Vector(d / l), .4); close = cards.find(body.V[i])[2] < .022 and (h[i] > eye + .042 or f_[i] < .015) and h[i] > eye - .09
             if g_[0] is not None: body.V[i] = o + d / l * min(l, max(g_[3] - .004, l - .012))
             if close: body.reg[i] = REG["hair"]; body.sh[i] = .85
     more = []; crown = body.V[inside][:, 2].max(); hc = np.array([0, body.V[near & inside][:, 1].mean() + .0, 0]); R = lambda P, reg, sh=None, bone="head": Piece(P[0], P[1], REG[reg], sh).hang(bone)
     if c.get("cap"):
+        K.V[:, 2] = np.minimum(K.V[:, 2], crown - .050); K.V *= np.where(K.V[:, 2:] > crown - .085, [.90, .97, 1], 1)
         for i in np.nonzero(near & inside & (body.V[:, 2] > crown - .075))[0]: body.V[i] = body.V[i] * [.93, .93, 1] - [0, 0, .010 + .1 * max(0, body.V[i][2] - crown + .06)]
         b = ball(3); V, F = b; F = F[(V[F][:, :, 2] > -.12).all(1)]; yb, yf = body.V[near & inside][:, 1].max(), body.V[near & inside & (body.V[:, 2] > crown - .09)][:, 1].min(); cy = (yb + yf) / 2; ry = (yb - yf) / 2 + .020; w = V * [.098, ry, .062] + [0, cy - .006, crown - .052]; w[:, 2] += -.16 * np.maximum(cy - w[:, 1], 0); more.append(R((w, F), "second", 1 - .3 * smooth(.1, -.1, V[:, 2])))
         a = np.linspace(-1.15, 1.15, 9); rim = np.stack([np.sin(a) * .088, cy - np.cos(a) * (ry - .012), np.full(9, crown - .062)], 1); out = np.stack([np.sin(a) * .086, cy - np.cos(a) * (ry + .042) - .004, np.full(9, crown - .083)], 1); more += [R(grid(np.stack(x), False), "second", .8) for x in ((rim, out), (out - [0, 0, .004], rim - [0, 0, .004]))]
@@ -213,7 +243,7 @@ def build(name, c, seed):
         tr = BVHTree.FromPolygons(p.V.tolist(), p.F.tolist()); r0 = np.random.default_rng(3); D = r0.normal(size=(40, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; ao = np.ones(len(p.V))
         for i in range(len(p.V)):
             n = N[i]; d = D * np.sign(D @ n)[:, None]; c_ = np.abs(D @ n); o = Vector(p.V[i] + n * .004); ao[i] = 1 - sum(k * (1 - (h[3] / .30)) for q, k in zip(d, c_) for h in [tr.ray_cast(o, Vector(q), .30)] if h[0] is not None) / max(c_.sum(), 1e-9)
-        p.sh = np.clip(p.sh * (.30 + .70 * ao)[:, None] * (1 + .035 * rng.normal(size=(len(p.V), 1))), .06, 1.95); W = p.W.copy(); o = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9); out.update({f"V{L}": p.V - lift, f"N{L}": N, f"F{L}": p.F, f"R{L}": p.reg, f"S{L}": p.sh, f"J{L}": o, f"W{L}": w}); print("CAST", name, "lod", L, len(p.F), "triangles", len(p.V), "points")
+        p.sh = np.clip(p.sh * (.30 + .70 * ao)[:, None] * (1 + .035 * rng.normal(size=(len(p.V), 1))), .06, 1.95); p, uv, at = cloth_map(p, H, floor); N = N[at]; W = p.W.copy(); o = np.argsort(-W, axis=1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9); out.update({f"V{L}": p.V - lift, f"N{L}": N, f"F{L}": p.F, f"R{L}": p.reg, f"S{L}": p.sh, f"U{L}": uv, f"J{L}": o, f"W{L}": w}); print("CAST", name, "lod", L, len(p.F), "triangles", len(p.V), "points")
     hd = {s: fk.hand_axes(sk, s) for s in "lr"}
     np.savez_compressed(f"{OUT}/{name}.npz", H=np.array([H[b] - lift for b in BONES]), hand=np.array([[(H["hand_" + s] - lift), *[np.array(x) for x in hd[s]], (H["middle_01_" + s] - lift)] for s in "lr"]), tall=crown - floor, **out)
 

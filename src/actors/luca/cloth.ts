@@ -51,7 +51,7 @@ export function hairdresser(o: Object3D, layers: number) {
 export function legs(o: Object3D) {
   o.traverse((c) => {
     const m = c as Mesh; if (!m.isMesh || !/^denim_walk/.test((m.material as any).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, k = g.attributes.color as BufferAttribute;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.93) continue; const side = p.getX(i) > 0 ? 1 : -1, inward = clamp(-n.getX(i) * side, 0, 1), d = 1 - 0.82 * smooth(0.18, 0.8, inward) * smooth(0.13, 0.05, Math.abs(p.getX(i))) * smooth(0.12, 0.4, y); k.setXYZ(i, k.getX(i) * d, k.getY(i) * d, k.getZ(i) * d); } k.needsUpdate = true;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.93) continue; const side = p.getX(i) > 0 ? 1 : -1, inward = clamp(-n.getX(i) * side, 0, 1), x = Math.abs(p.getX(i)), d = (1 - 0.82 * smooth(0.18, 0.8, inward) * smooth(0.13, 0.05, x) * smooth(0.12, 0.4, y)) * (1 - 0.8 * smooth(0.045, 0.012, x) * smooth(0.88, 0.78, y)); k.setXYZ(i, k.getX(i) * d, k.getY(i) * d, k.getZ(i) * d); } k.needsUpdate = true;
   });
 }
 

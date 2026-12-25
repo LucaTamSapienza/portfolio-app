@@ -41,3 +41,9 @@ export function facing(soft: SoftLight, x: number, z: number, dx: number, dz: nu
   const c = twelve(); sample(soft, x, z, c); const a = c[dx > 0 ? 0 : 1], b = c[dz > 0 ? 4 : 5], l = dx * dx + dz * dz || 1;
   return a.clone().multiplyScalar((dx * dx) / l).add(b.clone().multiplyScalar((dz * dz) / l)).multiplyScalar(1 / Math.PI);
 }
+/** The light of a room as fur takes it: a bulb a metre away, on one side only, painted that side of her legs orange. No side much brighter than the
+ *  others, and none so coloured that a grey hair stops being grey. */
+export function calm(s: Soft): Soft {
+  const L = (e: number[], k: number) => 0.2126 * e[k] + 0.7152 * e[k + 1] + 0.0722 * e[k + 2], all = s.at.flatMap((m) => [0, 3, 6].map((k) => L(m.elements, k))), most = (all.reduce((a, b) => a + b, 0) / all.length) * 1.35;
+  for (const m of s.at) for (const k of [0, 3, 6]) { const e = m.elements, l = L(e, k) || 1e-6, red = e[k] / l, grey = red > 1.4 ? 1 - 0.4 / (red - 1) : 0, less = Math.min(1, most / l); for (let i = 0; i < 3; i++) e[k + i] = (e[k + i] * (1 - grey) + l * grey) * less; } return s;
+}
