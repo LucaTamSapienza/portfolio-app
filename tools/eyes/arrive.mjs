@@ -3,6 +3,7 @@
 // Always an empty cache. `--slow` makes the processor that many times slower, `--after` waits for what comes later.
 import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
+setTimeout(() => { console.log("stuck: stopped after 90 s"); process.exit(1); }, 90000).unref();
 const argv = process.argv.slice(2), opt = Object.fromEntries(argv.filter((a) => a.startsWith("--")).map((a) => { const [k, ...v] = a.slice(2).split("="); return [k, v.join("=") || true]; })), place = argv.find((a) => !a.startsWith("--"));
 const s = await serve(opt), b = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal", "--mute-audio"] });
 const ctx = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1512, height: 945 }, deviceScaleFactor: opt.phone ? 3 : 2, hasTouch: !!opt.phone, isMobile: !!opt.phone }), p = await ctx.newPage(), cdp = await ctx.newCDPSession(p), wire = new Map(), names = new Map(); let bad = 0;

@@ -2,11 +2,12 @@
 //   node tools/eyes/weigh.mjs [place] [--q=high] [--phone] [--webgl] [--url=...] [--dist=dist --assets=folder]
 import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
+setTimeout(() => { console.log("stuck: stopped after 90 s"); process.exit(1); }, 90000).unref();
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v ?? true]; })), place = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "borgata";
 const server = await serve(opt), url = server.url;
 process.on("uncaughtException", (e) => { console.log("failed", e); void server.close(); process.exit(1); });
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal", "--mute-audio"] });
-const ctx = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1512, height: 945 }, deviceScaleFactor: opt.phone ? 3 : 2, hasTouch: !!opt.phone, isMobile: !!opt.phone }), p = await ctx.newPage(); p.setDefaultTimeout(100000);
+const ctx = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1512, height: 945 }, deviceScaleFactor: opt.phone ? 3 : 2, hasTouch: !!opt.phone, isMobile: !!opt.phone }), p = await ctx.newPage(); p.setDefaultTimeout(40000);
 p.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 400))); p.on("pageerror", (e) => console.log("crash", String(e).slice(0, 500)));
 const files = []; let open = true; p.on("response", async (r) => { if (!open) return; const path = new URL(r.url()).pathname; if (/^\/(src|node_modules|@)/.test(path)) return; try { files.push([(await r.body()).length, path]); } catch { /* streamed */ } });
 await p.addInitScript(() => {

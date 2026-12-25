@@ -1,7 +1,7 @@
 // What everything but the street is made of: people, scooters, cars, lamps, papers, furniture. Three shaders for all of
 // it (solid, lacquered, see-through), and a look for each thing. See core/family.ts for why.
 import {
-  BufferAttribute, Color, DoubleSide, LightingNode, Matrix3, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, SRGBColorSpace, Vector3, type BufferGeometry, type Light, type Material, type Mesh, type Object3D, type Texture,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LightingNode, Matrix3, MeshPhysicalNodeMaterial, Mesh, MeshStandardNodeMaterial, SRGBColorSpace, Vector3, type Light, type Material, type Object3D, type Texture,
 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
@@ -103,6 +103,12 @@ export function lacquer(look: Look & { color?: Color | number } = {}, name = "pa
 export function clear(look: Look & { color?: Color | number } = {}, name = "glass"): MeshStandardNodeMaterial { const m = solid(look, name); m.transparent = true; m.depthWrite = false; (m as any).forceSinglePass = true; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; return m; }
 function dressUp(m: any, g: Record<string, N>, { color, ...look }: Look & { color?: Color | number }, name: string) {
   for (const k in g) if (/Node$/.test(k)) m[k] = g[k]; m.name = name; m.userData.look = look; m.metalness = 1; m.roughness = 1; m.vertexColors = false; m.shadowSide = DoubleSide; if (color !== undefined) m.color = new Color(color);
+}
+
+/** One of each, with nothing on: enough to have their shaders ready before the first model is here. */
+export function samples() {
+  const g = new Group(), t = arrange(new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(9), 3)));
+  for (const m of [lacquer(), solid(), clear()]) { const o = new Mesh(t, m); o.receiveShadow = true; g.add(o); } return g;
 }
 
 const LACQUERED = /^(paint|helmet_shell)$/, THROUGH = /^(glass|visor)/;

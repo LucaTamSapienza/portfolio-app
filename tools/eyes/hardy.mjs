@@ -6,6 +6,7 @@
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
+setTimeout(() => { console.log("stuck: stopped after 200 s"); process.exit(1); }, 200000).unref();
 const argv = process.argv.slice(2), opt = Object.fromEntries(argv.filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v ?? true]; })), picks = argv.filter((a) => !a.startsWith("--")), does = (n) => !picks.length || picks.includes(n), out = opt.out ?? ".lavoro/foto/occhi"; mkdirSync(out, { recursive: true });
 const PLACES = ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"], GPU = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal", "--mute-audio"], s = await serve(opt), q = opt.q ?? (opt.phone ? "low" : "high"); let bad = 0;
 const say = (n, ok, more) => { if (!ok) bad++; console.log(`${ok ? "ok" : "NO"}  ${n}  ${typeof more === "string" ? more : JSON.stringify(more)}`); };

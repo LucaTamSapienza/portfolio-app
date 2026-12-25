@@ -11,7 +11,7 @@ export class Thrift {
   /** Whatever stands still and is drawn on its own. Scenes add theirs later, so it is asked again along the way. */
   private look() {
     this.list = []; this.root.updateMatrixWorld(); this.root.traverse((c) => {
-      const o = c as Mesh; if (!o.isMesh || !o.frustumCulled || (o as any).isInstancedMesh || (o as any).isSkinnedMesh || o.layers.isEnabled(MOVING) || !o.geometry?.attributes.position) return;
+      const o = c as Mesh; if (!o.isMesh || o.userData.unseen || !o.frustumCulled || (o as any).isInstancedMesh || (o as any).isSkinnedMesh || o.layers.isEnabled(MOVING) || !o.geometry?.attributes.position) return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const b = this.ball.copy(o.geometry.boundingSphere!).applyMatrix4(o.matrixWorld); if (b.radius < 1.2) this.list.push({ o, x: b.center.x, z: b.center.z, r: b.radius });
     });
   }

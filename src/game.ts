@@ -10,6 +10,7 @@ import { Clock } from "./core/clock.ts";
 import { Contact } from "./world/contact.ts";
 import { Input } from "./core/input.ts";
 import { clamp, smooth, wrap } from "./core/math.ts";
+import { samples } from "./core/matter.ts";
 import { pack } from "./core/pack.ts";
 import { DECODER } from "./core/textures.ts";
 import { likelyTier } from "./core/quality.ts";
@@ -59,8 +60,8 @@ export class Game {
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
     const { stage, rig, rider, hud } = this; let full = 0; const bar = (k: number) => hud.progress((full = Math.max(full, k))); if (place !== "borgata") hud.still(place); pack.onArrival = (k) => bar(0.04 + k * 0.46); pack.small = likelyTier().lod === 1; pack.hold(`${DECODER}basis_transcoder.js`, `${DECODER}basis_transcoder.wasm`); pack.ahead(place);
-    await stage.init(rig.camera); pack.small = stage.tier.lod === 1; bar(0.06); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]);
-    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this), this.kit.stock("asphalt", "concrete", "plaster_old")]);
+    await stage.init(rig.camera); pack.small = stage.tier.lod === 1; bar(0.06); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]); stage.aheadOfAll(); stage.ahead(samples());
+    this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this).then(() => stage.ahead(rider.root)), this.kit.stock("asphalt", "concrete", "plaster_old")]);
     this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
     stage.onThrift = (n) => { this.surround.rest = Math.max(this.surround.rest, n * 2); if (this.mirror) this.mirror.scale = Math.min(this.mirror.scale, 0.5 / n); };
     const j = this.journey; j.dress = (p) => dress(this, p); j.onSoon = (n) => pack.ahead(n); j.ready = (p) => (this.started ? stage.compile(p.root) : undefined);
@@ -77,7 +78,7 @@ export class Game {
   async warm() {
     const s = this.stage, all = () => { this.reflect(true); s.render(); }, one = () => { this.reflect(); s.render(); };
     try {
-      await s.compile(s.scene, (k) => this.hud.progress(0.5 + k * 0.4), true); s.meter.blind = true; await s.rehearse(all); this.hud.progress(0.95); this.air.shadow.refresh(); this.air.shadow.follow(this.focus); all();
+      await s.caughtUp(); await s.compile(s.scene, (k) => this.hud.progress(0.5 + k * 0.4), true); s.meter.blind = true; await s.rehearse(all); this.hud.progress(0.95); this.air.shadow.refresh(); this.air.shadow.follow(this.focus); all();
       // sixty frames a second leave sixteen milliseconds: whoever cannot make it starts with a softer picture instead of a slow one, and phones stay well inside
       const ms = await s.measure(one); if (ms) s.sharpness(s.governor.begin(ms)); console.debug(`${s.tier.name}: ${ms.toFixed(1)} ms`);
     } catch (e) { console.warn("warm:", e); /* the first frame will do it */ } finally { s.meter.blind = false; }

@@ -6,9 +6,12 @@
 type N = any;
 
 const NAMES = /\b(nodeUniform|nodeVarying|nodeVar|nodeConst|fn)(\d+)(?!\d)/g;
+/** Functions are written once and keep the numbers of whoever asked first, so what a function calls its own is named apart. */
+const OWN = /\b(?:let|var) (nodeVar\d+|nodeConst\d+)\b/g, BLOCK = /^fn [^]*?^\}/gm;
+const inside = (code: string) => code.replace(BLOCK, (body) => { const own = new Map<string, string>(); for (const m of body.matchAll(OWN)) if (!own.has(m[1])) own.set(m[1], "own" + own.size); return own.size ? body.replace(/\bnode(?:Var|Const)\d+\b/g, (n) => own.get(n) ?? n) : body; });
 function renamed(code: string) {
   const given = new Map<string, string>(), count: Record<string, number> = {};
-  return code.replace(NAMES, (was, kind: string) => { let n = given.get(was); if (!n) given.set(was, (n = kind + (count[kind] = (count[kind] ?? -1) + 1))); return n; });
+  return inside(code).replace(NAMES, (was, kind: string) => { let n = given.get(was); if (!n) given.set(was, (n = kind + (count[kind] = (count[kind] ?? -1) + 1))); return n; });
 }
 /** The list of numbers of an object, cut after the last one this half reads. */
 const trimmed = (code: string) => code.replace(/struct objectStruct \{\n([^}]*)\n\}/, (whole, list: string) => {

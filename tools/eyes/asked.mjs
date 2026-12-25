@@ -5,6 +5,7 @@
 import { chromium } from "playwright-core";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dev } from "./server.mjs";
+setTimeout(() => { console.log("stuck: stopped after 240 s"); process.exit(1); }, 240000).unref();
 import { SCENES } from "./scenes.mjs";
 const quick = process.argv.includes("--quick"), out = new URL("../assets/asked.json", import.meta.url), PLACES = ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"], s = await dev(), files = {}, first = {};
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal", "--mute-audio", "--autoplay-policy=no-user-gesture-required"] });

@@ -110,6 +110,12 @@ export class Stage {
   }
   /** Milliseconds the graphics card needs for a frame, asked before anybody is looking. */
   async measure(frame: () => void, n = 4) { const q = (this.renderer.backend as any).device?.queue; if (!q) return 0; frame(); await q.onSubmittedWorkDone(); const t = performance.now(); for (let i = 0; i < n; i++) frame(); await q.onSubmittedWorkDone(); return (performance.now() - t) / n; }
+  /** Shaders of something that has just arrived, asked for while the rest is still on the way: the graphics card works, the visitor waits less. */
+  ahead(o: Object3D) { this.asked.push(this.compile(o, undefined, true).catch(() => {})); }
+  /** The same for the passes that need nothing but themselves. */
+  aheadOfAll() { this.asked.push(this.rehearse(() => this.render()).catch(() => {})); }
+  async caughtUp() { while (this.asked.length) await Promise.all(this.asked.splice(0)); }
+  private asked: Promise<void>[] = [];
   private async gather(o: Object3D, progress?: (k: number) => void) {
     const r = this.renderer, p = this.scenePass, t = r.getRenderTarget(), m = r.getMRT(), hidden: Object3D[] = [], c = this.camera.clone() as PerspectiveCamera;
     c.layers.enableAll(); c.updateMatrixWorld(); p._setupRenderTarget(r); r.getDrawingBufferSize(this.size); p.setSize(this.size.x, this.size.y); r.setRenderTarget(p.renderTarget); r.setMRT(p._mrt);
@@ -145,11 +151,14 @@ export class Stage {
     const r = this.look.rays.value as Vector4, c = this.camera, p = this.spot; r.z = 0; if (this.shafts <= 0) return; c.updateMatrixWorld(); const front = p.set(0, 0, -1).transformDirection(c.matrixWorld).dot(this.sunward); if (front < 0.2) return;
     p.copy(this.sunward).multiplyScalar(1000).add(c.position).project(c); const out = Math.max(Math.abs(p.x), Math.abs(p.y)); r.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, this.shafts * Math.min(1, Math.max(0, (1.7 - out) / 0.7)), this.blaze);
   }
-  render() { this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
+  /** Whoever has to know where the camera is before the picture is drawn. */
+  readonly before = new Set<(c: PerspectiveCamera) => void>();
+  render() { this.before.forEach((f) => f(this.camera)); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */
+const calm = globalThis.requestAnimationFrame; let hurrying = 0;
 async function hurried<T>(job: () => Promise<T>): Promise<T> {
-  const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = (f) => { const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
-  try { return await job(); } finally { globalThis.requestAnimationFrame = raf; }
+  if (!hurrying++) globalThis.requestAnimationFrame = (f) => { if (f.length) return calm.call(globalThis, f); /* three's own clock keeps its pace: running free it would eat every other task */ const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
+  try { return await job(); } finally { if (!--hurrying) globalThis.requestAnimationFrame = calm; }
 }
