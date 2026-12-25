@@ -119,8 +119,14 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 #ask form button:hover { background: rgb(255 247 234 / .14); }
 #ask form .leave { font-weight: 400; color: var(--dim); }
 @media (max-width: 640px) { #ask .chips { gap: 5px 7px; } #ask .chips button { padding: 9px 12px; } }
-.ending #who { transform: scale(1.5); }
-#who { transition: transform 1.2s ease; transform-origin: top left; }
+/* the last frame: "Come say hi." stays, and the ways to do it leave their corner and stand right under it */
+@media (min-height: 481px) {
+  .ending { --row: calc(3.2vh + 60px + env(safe-area-inset-bottom)); }
+  .ending #who nav { position: fixed; left: 50%; bottom: var(--row); transform: translateX(-50%); width: max-content; margin: 0; padding: 0; gap: 10px; background: none; text-shadow: none; animation: rise .9s .3s ease both; }
+  .ending #who nav a { min-width: 0; min-height: 0; padding: 11px 22px; border: 1px solid rgb(255 247 234 / .3); border-radius: 999px; background: rgb(18 16 20 / .74); font-size: 18px; line-height: 1.25; text-decoration: none; transition: background .2s, color .2s; }
+  .ending #who nav a:hover, .ending #who nav a:focus-visible { background: rgb(255 247 234 / .94); color: #1b161a; border-color: transparent; }
+  .ending #say { bottom: calc(var(--row) + 66px); }
+}
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 
 /* a thumb instead of a mouse */
@@ -166,7 +172,8 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
   .away #shade { height: calc(150px + env(safe-area-inset-top)); } .away.saying #shade { height: calc(250px + env(safe-area-inset-top)); }
   #say, body:has(#ask:not([hidden])) #say { top: calc(var(--head) + 172px); bottom: auto; width: calc(100vw - 32px); font-size: 19px; transform: translate(-50%, -5px); } #say.on { transform: translate(-50%, 0); }
   .away #say, .away:has(#ask:not([hidden])) #say { top: calc(var(--head) + 56px); }
-  .ending #who { transform: none; } .ending #ways #to-text { opacity: 1; }
+  .ending { --row: calc(max(14px, 2.2vh) + 60px + env(safe-area-inset-bottom)); } .ending #ways #to-text { opacity: 1; }
+  .ending #who nav { gap: 7px; } .ending #who nav a { min-height: 46px; padding: 0 15px; font-size: 16px; } .ending #say { top: auto; }
   #wait { bottom: calc(9vh + env(safe-area-inset-bottom)); }
 }
 /* a phone on its side: little height, so everything stays in the corners */
@@ -184,6 +191,5 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
   .away #to-text, .away #to-colosseum span { display: none; }
   .touch #guide { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
   #say, body:has(#ask:not([hidden])) #say { bottom: calc(14px + env(safe-area-inset-bottom)); width: 46vw; font-size: 18px; } .touch #hint { left: auto; right: calc(max(16px, env(safe-area-inset-right)) + 60px); bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; }
-  .ending #who { transform: none; }
 }
-@media (prefers-reduced-motion: reduce) { .lost .thumb .hand, .lost .thumb .tap, .lost .thumb .way { animation: none; } .thumb .tap { opacity: .6; } #mark::after { animation: none; } #me, #say, #who { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .lost .thumb .hand, .lost .thumb .tap, .lost .thumb .way { animation: none; } .thumb .tap { opacity: .6; } #mark::after { animation: none; } #me, #say { transition: none !important; } .ending #who nav { animation: none; } }
