@@ -4,7 +4,7 @@ import * as TSL from "three/tsl";
 import { DoubleSide } from "three/webgpu";
 import { BLACK, GREY, knob, slot } from "../../core/family.ts";
 import { rings, type Mirror } from "../mirror.ts";
-import { StreetMaterial, open, settle, soft } from "./light.ts";
+import { StreetMaterial, haloMap, open, settle, soft } from "./light.ts";
 import { mineral } from "./mineral.ts";
 import { bump, lay, type Macro } from "./surface.ts";
 import { tileOf } from "./wall.ts";
@@ -18,7 +18,7 @@ export interface GroundKit { macro: Macro; wet: N; rain: N; contact: N | null; m
 
 export function groundGraph(kit: GroundKit): () => StreetMaterial {
   const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild);
-  const sheet = slot((l) => l.road?.map, GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
+  const sheet = slot((l) => l.road?.map ?? haloMap(l), GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
   const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, age = varying(tint.a) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
   const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
 
@@ -69,7 +69,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     });
     // rain on a porous floor: darker, then shiny, then a film of water. `low` is 1 in the hollows
     const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(), pool = smoothstep(0.02, 0.16, low.sub(float(1.16).sub(kit.wet.mul(0.74)))).mul(flat).toVar();
-    col.mulAssign(mix(1, 0.42, damp).mul(mix(1, 0.6, pool))); rough.assign(mix(mix(rough, rough.mul(0.35).add(0.08), damp), 0.035, pool)); normal.assign(normalize(mix(normal, normalViewGeometry, pool.mul(0.97)))); settle(normal);
+    col.mulAssign(mix(1, 0.42, damp).mul(mix(1, 0.6, pool))); rough.assign(mix(mix(rough, rough.mul(0.35).add(0.08), damp), 0.035, pool)); normal.assign(normalize(mix(normal, normalViewGeometry, pool.mul(0.97)))); settle(normal, sheet);
     if (!mirror) open.assign(max(open, pool.mul(0.6))); // still water at a low angle looks down the street, where the sky is open
     else {
       // a mirror where the water stands, a long smear where it only wets
