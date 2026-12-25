@@ -50,9 +50,10 @@ def leaf(p, x0, w, h, z, angle, side, pitch=.052):
             y = y0 + (k + .5) * (y1 - y0) / n; a0, a1 = at(f if side < 0 else w - f, y - .024 * s, .014), at(f if side < 0 else w - f, y + .024 * s, -.014)
             p.quad(a0, U2, a1 - a0, w - 2 * f, np.linalg.norm(a1 - a0), rough=.55, grime=.5); s == 1 and p.quad(at(w - f if side < 0 else f, y - .024, -.014), -U2, unit(Y * .048 + W * .028), w - 2 * f, .056, rough=.55, grime=.8)
             k < n - 1 and p.quad(a1, U2, unit(W * .028 + Y * gap), w - 2 * f, float(np.hypot(.028, gap)), rough=.9, grime=1)
+BLINDS = ["#8f836a", "#57302a", "#4c534b", "#5d5447"]      # as the caretaker found them on offer, one decade after the other
 def window(w, h, state, d=.2):
     def b(p):
-        kind, _, v = state.partition(":"); far = kind.endswith("~"); kind = kind.rstrip("~"); pitch = .13 if far else .052
+        kind, _, v = state.partition(":"); v, _, ink = v.partition(":"); far = kind.endswith("~"); kind = kind.rstrip("~"); pitch = .13 if far else .052
         if kind == "shut": glass(p, w, h, d)
         elif kind == "roll":     # tapparella: v is how far down it is
             glass(p, w, h, d, own=0); v = float(v); n = int(h * v / .045)
@@ -61,9 +62,9 @@ def window(w, h, state, d=.2):
         elif kind == "grid":     # iron frame in tall panes
             glass(p, w, h, d, cw=.045, bars=max(1, int(h / .75)), frame=(1, 1, 1, .5), own=1, two=False)
             for x in (-w / 6, w / 6): p.box((x, h / 2, -d + .035), (.045, h, .06), rough=.45)
-            p.box((0, h * .68, -d + .04), (w, .09, .08), rough=.45); v = float(v or 0); n = int(h * v / .055)
-            for k in range(n): p.quad((-w / 2 + .02, h - (k + 1) * .055, -d + .085), X, v3(0, .055, .014), w - .04, .054, tint=col("#a89a7c"), own=0, rough=.55, grime=.3 + .25 * (k % 2))
-            if n: p.box((0, h - n * .055 - .02, -d + .09), (w - .04, .05, .02), tint=col("#a89a7c"), own=0, rough=.55)
+            p.box((0, h * .68, -d + .04), (w, .09, .08), rough=.45); v = float(v or 0); n = int(h * v / .055); cloth = col(BLINDS[int(ink or 0)])
+            for k in range(n): p.quad((-w / 2 + .02, h - (k + 1) * .055, -d + .085), X, v3(0, .055, .014), w - .04, .054, tint=cloth, own=0, rough=.55, grime=.3 + .25 * (k % 2))
+            if n: p.box((0, h - n * .055 - .02, -d + .09), (w - .04, .05, .02), tint=cloth, own=0, rough=.55)
         else: glass(p, w, h, d)
         if kind == "shut":
             l, r = (float(q) for q in v.split(",")); hw = w / 2 + .005; leaf(p, -hw, hw - .004, h - .02, .02, l, -1, pitch); leaf(p, hw, hw - .004, h - .02, .02, r, 1, pitch)
@@ -260,6 +261,15 @@ def aircon(p):
     a = np.linspace(0, 2 * np.pi, 19)[:-1]; p.b.add(p.n, "prop", np.vstack([c - Z * .003, c - Z * .003 + np.stack([np.cos(a) * .225, np.sin(a) * .225, 0 * a], 1)]), Z, [(0, i + 1, (i + 1) % 18 + 1) for i in range(18)], (0, 0), col("#2b2b2a"), (.8, 0, 0, .3))
     for x in (-.3, .3): p.box((x, 0, .17), (.035, .04, .34), tint=col("#c9c5bb"), own=0, faces="udlrf")
     p.tube([(.41, .2, .15), (.5, .1, .06), (.52, -.4, .02), (.52, -1.1, .02)], .016, 5, tint=col("#e4e0d5"), own=0)
+def hook(p):
+    """An iron arm in the wall and two porcelain bells: what holds a wire."""
+    T = dict(tint=col("#3a3532"), own=0, rough=.7, grime=.6); p.box((0, 0, .012), (.07, .20, .024), faces="lrfud", **T); p.tube([(0, 0, 0), (0, 0, .24), (0, .06, .24)], .011, 5, **T); p.tube([(0, -.07, .01), (0, 0, .19)], .007, 4, **T)
+    p.lathe([(.012, .035), (.036, .045), (.030, .070), (.020, .080), (.026, .100), (.010, .118)], 7, c=(0, 0, .24), tint=col("#c9c2b2"), own=0, rough=.25, grime=.5)
+def aerial(p):
+    """An antenna as one sees it from the end of the street: flat, eighteen triangles."""
+    T = dict(tint=col("#6f6f6c"), own=0, rough=.6)
+    for a, b, w in (((0, 0, 0), (0, 2.6, 0), .035), ((0, 2.42, -.5), (0, 2.45, .7), .028), ((-.3, 1.9, 0), (.45, 1.9, 0), .028), *(((-l, 2.43, z), (l, 2.43, z), .022) for z, l in ((-.42, .34), (-.1, .28), (.25, .22), (.6, .16))), ((-.2, 1.62, 0), (-.2, 2.2, 0), .022), ((.35, 1.62, 0), (.35, 2.2, 0), .022)):
+        a, b = v3(*a), v3(*b); d = b - a; n = v3(1, 0, 0) if abs(d[0]) < .01 and abs(d[2]) > .01 else v3(0, 0, 1); s = unit(np.cross(n, d)) * w; p.quad(a - s / 2, d, s, np.linalg.norm(d), w, **T)
 def antenna(p):
     p.tube([(0, 0, 0), (0, 2.6, 0)], .018, 5, tint=col("#8f908d"), rough=.4, metal=.7, own=0); p.tube([(0, 2.4, -.5), (0, 2.45, .7)], .009, 4, tint=col("#a5a6a3"), metal=.7, own=0)
     for k in range(9): z = -.45 + k * .13; l = .34 - k * .022; p.tube([(-l, 2.41 + z * .04, z), (l, 2.41 + z * .04, z)], .005, 3, tint=col("#a5a6a3"), metal=.7, own=0)

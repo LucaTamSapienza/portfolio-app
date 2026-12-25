@@ -13,7 +13,7 @@ from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, wa
 
 class Scene:
     def __init__(s, name, clip=None):
-        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.pasted = set(); s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
+        s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.wires, s.hooks, s.poles = [], [], []; s.pasted = set(); s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
     def plan_inside(s, p): x0, z0, x1, z1 = s.plan.d["bounds"]; return x0 < p[0] < x1 and z0 < p[1] < z1
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = s.plan.block; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
@@ -77,7 +77,7 @@ class Scene:
         s.cables(); s.G.wild(); s.litter(); s.plan.name == "martes" and (pavement.arcs(s), pavement.lived(s), pavement.drains(s)); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "colosseo") and arena.build(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); audit.check(s); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
-        share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
+        share = {"minerva": .19, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
         if not share: return
         rng = np.random.default_rng(77)
         # at this hour the university is one lecture that runs late and one corridor nobody has switched off: (box of the windows, colour)
@@ -91,26 +91,47 @@ class Scene:
                     if n.startswith(("wr_", "shop_open")) and rng.random() < (.5 if n[0] == "s" else .09): s.lit.append([n, i, *(np.array([1.0, .97, .86]) * rng.uniform(.5, 1.3)).round(3).tolist()])
                     continue
                 public = n.startswith(("glass_por", "door_por", "door_uni", "shop_open"))
-                if rng.random() < (.95 if public else share): t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
+                if rng.random() >= (.95 if public else share): continue
+                t = rng.random(); c = np.array([1, .44, .13]) * (1 - t) + np.array([1, .64, .32]) * t; k = rng.random() if s.plan.name == "minerva" and not public else 1
+                if k < .46: c = np.array([1, .80, .52] if k < .34 else [.74, .88, 1.0])      # a study with its lamp, a corridor with its tubes
+                s.lit.append([n, i, *(c * (rng.uniform(1.0, 1.5) if public else rng.lognormal(0, .5) * (.32 if s.plan.name == "colosseo" else .8))).round(3).tolist()])
     def cables(s):
-        rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0))
-        def hang(a, b, sag, r=.011): t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T)
+        """Wires between poles, from a pole to the corner of a house, from one front to the one across. Every end is tied to something: `audit.wires` looks."""
+        from shapely.geometry import Polygon, LineString
+        rng = np.random.default_rng(9); P = [v3(p["x"], p["y"] + 7.9, p["z"]) for p in s.plan.d["props"] if p["type"] == "pole"]; T = dict(tint=(.07, .07, .07), mask=(.8, 0, 0, 0)); s.poles = P; plot = [(Polygon(b["poly"]), b) for b in s.plan.d["buildings"]]
+        def hang(a, b, r=.011): L = np.linalg.norm(b - a); sag = L * rng.uniform(.014, .028); t = np.linspace(0, 1, 13)[:, None]; s.bag.tube("cables", "prop", a + (b - a) * t - UP * (4 * sag * t * (1 - t)), r, 4, **T); s.wires.append((a, b, sag))
+        def hook(p, n): s.parts.place("hook", K.hook, p, float(np.arctan2(n[0], n[2])), 1, "#ffffff", rng.random()); e = p + n * .24 + UP * .10; s.hooks.append(e); return e
+        def clear(p, n):
+            """The nearest place on this front where a hook does not end up in a window."""
+            for f in s.fronts:
+                if not hasattr(f, "O") or f.N @ n < .95 or abs((p - f.O) @ f.N) > .3: continue
+                u, y = float((p - f.O) @ f.U), float(p[1])
+                if -.5 < u < f.w + .5:
+                    for d in sorted(np.arange(-1.6, 1.61, .1), key=abs):
+                        if .3 < u + d < f.w - .3 and f.free((u + d - .1, u + d + .1, y - .15, y + .25), .06): return f.at(u + d, y)
+                    return None
+            return p
         for a, b in zip(P, P[1:]):
             if np.linalg.norm(a - b) < 70 and s.near((a + b)[[0, 2]] / 2, 40):
-                for dy, dx in ((0, 0), (-.35, .06), (-.7, 0)): hang(a + UP * dy + v3(dx, 0, 0), b + UP * dy + v3(dx, 0, 0), rng.uniform(.5, .9))
-        from shapely.geometry import Polygon
-        tall = [Polygon(b["poly"]) for b in s.plan.d["buildings"] if b["style"] == "umbertino"]
+                for dy, dx in ((0, 0), (-.35, .06), (-.7, 0)): hang(a + UP * dy + v3(dx, 0, 0), b + UP * dy + v3(dx, 0, 0))
+        tall = [g for g, b in plot if b["style"] == "umbertino"]
+        def across(c, d):      # where a line from the middle of the street meets a front
+            l = LineString([c, c + d * 14]); e = [np.array(q.coords[0]) for g in tall for q in [l.intersection(g.exterior)] if not q.is_empty for q in [min(getattr(q, "geoms", [q]), key=lambda z: z.distance(Point(*c)))]]; return min(e, key=lambda q: np.linalg.norm(q - c)) if e else None
         for r in s.plan.roads.values():      # what the electrician left between two fronts
             d = 9.0
             while tall and d < r.length - 9:
-                q = [r.at(d + rng.uniform(-2, 2), sg * (r.width / 2 + w + .05))[0] for sg, w in ((1, r.walkL), (-1, r.walkR))]; t = [unit(q[0] - q[1]) * .8 * k for k in (1, -1)]
-                if all(any(g.contains(Point(*(a + b))) for g in tall) for a, b in zip(q, t)):
-                    h = rng.uniform(6.5, 13); A, B = (v3(p[0], s.plan.y(*p) + h + rng.uniform(-.7, .7), p[1]) for p in q); hang(A, B, rng.uniform(.15, .5), .010); (rng.random() < .6) and hang(A - UP * .25, B - UP * .1, rng.uniform(.2, .6), .007)
+                k = d + rng.uniform(-2, 2); c = r.at(k)[0]; side = unit(r.at(k, 1.0)[0] - c); q = [across(c, side), across(c, -side)]
+                if all(z is not None for z in q) and np.linalg.norm(q[0] - q[1]) < 24:
+                    h = rng.uniform(6.5, 13); n = v3(side[0], 0, side[1]); E = [clear(v3(z[0], s.plan.y(*z) + h + rng.uniform(-.7, .7), z[1]), n * g) for z, g in zip(q, (-1, 1))]
+                    if all(z is not None for z in E): A, B = hook(E[0], -n), hook(E[1], n); hang(A, B, .010); (rng.random() < .6) and hang(A - UP * .16, B - UP * .12, .007)
                 d += rng.uniform(13, 27)
-        for b in s.plan.d["buildings"]:
+        for g, b in plot:      # the meter of every house hangs from a pole of the street: from the corner that is nearest to it, and never across somebody's windows
             if b["style"] != "borgata" or not P: continue
-            m = np.mean(b["poly"][:2], 0); q = min(P, key=lambda p: np.linalg.norm(p[[0, 2]] - m)); e = v3(m[0], b["y"] + b["floors"] * 3.1 - .1, m[1])
-            if np.linalg.norm(e - q) < 32 and s.near(m, 12): hang(q - UP * .5, e, rng.uniform(.3, .7), .009)
+            p = np.array(b["poly"], float); u = unit(p[1] - p[0]); n = np.array([-u[1], u[0]]); n = n if n @ (p[0] - p.mean(0)) > 0 else -n; y = max(float(s.plan.y(*q)) for q in p) + .16 + b["floors"] * 3.1 - .62; best = []
+            for e in (p[0] + u * .35, p[1] - u * .35):
+                w = e + n * .24
+                for q in P: l = LineString([w, q[[0, 2]]]); (2 < l.length < 32) and not any(l.intersects(z) for z, k in plot) and best.append((l.length, tuple(e), tuple(q)))
+            if best and s.near(np.mean(p[:2], 0), 12): _, e, q = min(best); hang(np.array(q) - UP * .5, hook(v3(e[0], y, e[1]), v3(n[0], 0, n[1])), .009)
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("place"); a.add_argument("--out", required=True); a.add_argument("--clip"); a.add_argument("--scale", type=float, default=1); a.add_argument("--width", type=int, default=2048); o = a.parse_args(); t = time.time()

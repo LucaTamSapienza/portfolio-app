@@ -10,15 +10,15 @@ type N = any;
 /** What makes one mineral different from another: numbers, read when it is drawn. */
 export interface Mineral {
   /** Turns the texture into a change around one, and how much of it shows through the paint. */ gain: Vector3; show: number;
-  /** 1 for painted plaster, with its older coats. */ plaster?: number; /** Dark patches on sills and kerbs. */ dim?: number; /** 1 joints of cement blocks, 2 thin joints between slabs, `size` metres each. */ joints?: number; size?: Vector2;
+  /** 1 for painted plaster, with its older coats. */ plaster?: number; /** Dark patches on sills and kerbs. */ dim?: number; /** Colour that is always there, when the texture shows only in part. */ rest?: Vector3; /** How deep its joints are. */ cut?: number; /** 1 joints of cement blocks, 2 thin joints between slabs, `size` metres each. */ joints?: number; size?: Vector2;
 }
 const own = <K extends keyof Mineral>(k: K, start: any) => knob(start, (l) => (l.mineral as Mineral | undefined)?.[k]);
-const gain = own("gain", new Vector3(1, 1, 1)), show = own("show", 1), plaster = own("plaster", 0), dim = own("dim", 0), joints = own("joints", 0), size = own("size", new Vector2(1, 1));
+const gain = own("gain", new Vector3(1, 1, 1)), show = own("show", 1), plaster = own("plaster", 0), dim = own("dim", 0), joints = own("joints", 0), size = own("size", new Vector2(1, 1)), rest = own("rest", new Vector3(0, 0, 0)), cut = own("cut", 0);
 
 /** Colour, roughness and bump at `p` metres. `mask`: under a sill, near the ground, under the eaves, inside a channel. */
 export function mineral(base: Tile, under: Tile, macro: Macro, p: N, paint: N, age: N, mask: N) {
   const d = lay(base, p, macro), a = macro(p.mul(vec2(0.055, 0.075))).toVar(), b = macro(p.mul(0.37)).toVar(), run = macro(p.mul(vec2(0.52, 0.05))).g, blot = macro(p.mul(vec2(0.021, 0.027)).add(0.37));
-  const col = paint.mul(d.col.mul(gain).mul(show).add(show.oneMinus())).toVar(), nrm = d.n.toVar(), rough = d.rough.toVar();
+  const col = paint.mul(d.col.mul(gain).mul(show).add(rest)).mul(smoothstep(0.5, 0.15, d.h).mul(cut).mul(-0.45).add(1)).toVar(), nrm = d.n.mul(cut.mul(0.8).add(1)).toVar(), rough = d.rough.toVar();
   col.mulAssign(a.r.sub(0.5).mul(0.6).add(1).mul(b.r.sub(0.5).mul(0.22).add(1)).mul(mix(vec3(1.05, 1.01, 0.95), vec3(0.9, 0.84, 0.8), smoothstep(0.25, 0.75, blot.r.mul(0.7).add(a.b.mul(0.3))))));
   If(plaster.greaterThan(0.5), () => {
     const old = lay(under, p.mul(0.8), macro), lost = smoothstep(0.0, 0.05, a.b.mul(0.34).add(b.r.mul(0.3)).add(mask.y.mul(0.34)).add(mask.x.mul(0.1)).add(old.h.mul(0.05)).sub(float(1.0).sub(age.mul(0.42)))).toVar(), rim = lost.mul(lost.oneMinus()).mul(4);

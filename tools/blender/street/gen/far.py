@@ -41,7 +41,7 @@ def ground(S, A):
     return base
 
 def city(S, A, base):
-    rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
+    odd = np.random.default_rng(1961); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
     turn = rng.uniform(-.2, .2); cs, sn = np.cos(turn), np.sin(turn); reach = 230; n = 0
     for gx in np.arange(x0 - reach, x1 + reach, st):
         for gz in np.arange(z0 - reach, z1 + reach, st):
@@ -65,9 +65,13 @@ def city(S, A, base):
                 at0 = int(uv[0] / 3) + (k - 1 - first - every * ((k - 1 - first) // every) if flip else first); S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), seed), mask=(0, ((uv[1] + h) % 32) / 32, (at0 % every) / 8 if there else 0, every / 8 if there else 0), faces={(1, 1): "f", (1, 0): "b", (0, 1): "r", (0, 0): "l"}[(int(ax is W), int(sg > 0))], lm=False, uv0=uv)
                 for u in np.arange(-l / 2 + 1.5 + 3 * first, l / 2 - 1.4, 3.0 * every):
                     if there:
-                        for f_ in range(1, int((h - 1) / 3.15)): S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .62) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
+                        for f_ in range(1, int((h - 1) / 3.15)): odd.random() < .86 and S.bag.box("farb", "far", fr + V_ * u + UP * (y + f_ * 3.15 + .62) + ax * sg * .55, V_, UP, np.cross(V_, UP), (2.7, 1.0, 1.1), tint=(*np.clip(col * bal * odd.uniform(.82, 1.1), 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfd", lm=False)
             for _ in range(1 if A.get("balconies", 55) < 9 else 2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 else None
             if rng.random() < .85: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
+            # what each owner put on the roof: a flat set back, and an aerial for every family. A phone does not count them
+            if odd.random() < .45: k = odd.uniform(.5, .72); o_ = odd.uniform(-.13, .13); S.bag.box("farb", "far", v3(cx, y + h + 1.45, cz) + U * o_ * w, U, UP, np.cross(U, UP), (round(w * k / 3) * 3, 2.9, d * .62), tint=(*np.clip(col * odd.uniform(.86, 1.12), 0, 1), odd.random()), mask=(0, .09, 0, 0), faces="lrfb", lm=False, uv0=(float(uv[0]), 3.15 * 40)); S.bag.box("farb", "far", v3(cx, y + h + 2.95, cz) + U * o_ * w, U, UP, np.cross(U, UP), (round(w * k / 3) * 3 + .8, .22, d * .62 + .8), tint=(*np.clip(col * .85, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbud", lm=False)
+            if out < 90:
+                for _ in range(int(odd.integers(6, 12))): S.parts.place("antenna_far", K.aerial, v3(cx, y + h + .2, cz) + U * odd.uniform(-.46, .46) * w + W * odd.choice([-1, 1]) * odd.uniform(.3, .46) * d, odd.uniform(0, 6), odd.uniform(1.0, 1.7), "#ffffff", odd.random())
             if A.get("open") and out < 170:      # at its feet: garages, a wall, trees nobody planted
                 for _ in range(7): sg = rng.choice([-1, 1]); t = rng.uniform(-.75, .75); q = v3(cx, 0, cz) + (U * t * w + W * sg * (d / 2 + rng.uniform(3, 9)) if rng.random() < .6 else W * t * d + U * sg * (w / 2 + rng.uniform(3, 9))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.9), rng)
                 if rng.random() < .7: q = v3(cx, 0, cz) - W * (d / 2 + rng.uniform(11, 16)); l = rng.uniform(12, 26); S.bag.box("far", "far", q + UP * (ground_y(S, q[0], q[2], base) + 1.1), U, UP, W, (l, 2.8, 5), tint=(*np.clip(col * .9, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)

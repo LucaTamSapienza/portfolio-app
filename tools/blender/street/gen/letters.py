@@ -4,7 +4,7 @@ import numpy as np
 from shapely.geometry import LineString
 from shapely.ops import unary_union
 from .ground import earclip
-from .mesh import UP
+from .mesh import UP, LENT
 
 def arc(cx, cy, rx, ry, a, b, n=18): t = np.radians(np.linspace(a, b, n)); return list(zip(cx + rx * np.cos(t), cy + ry * np.sin(t)))
 V_ = [(0, 1), (.36, 0), (.72, 1)]
@@ -19,7 +19,7 @@ LETTERS = {
 THICK, GAP, SPACE = .115, .24, .62
 
 def measure(text, gap=GAP): return sum((LETTERS[c][1] + gap) if c != " " else SPACE for c in text) - gap
-def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07, .5), mask=(.42, .75, 0, .35), dens=7, thick=THICK, gap=GAP):
+def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07, .5), mask=(.42, .75, 0, .35), dens=7, thick=THICK, gap=GAP, shadow=None):
     """Raised letters centred on `at`, `h` metres tall, reading along U and standing out along N."""
     x = -measure(text, gap) / 2
     for c in text:
@@ -29,6 +29,7 @@ def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07
             q, F = earclip(p); a = q[F[:, 0]], q[F[:, 1]], q[F[:, 2]]; turn = (a[1][:, 0] - a[0][:, 0]) * (a[2][:, 1] - a[0][:, 1]) - (a[1][:, 1] - a[0][:, 1]) * (a[2][:, 0] - a[0][:, 0]); F = np.where((turn < 0)[:, None], F[:, ::-1], F)
             to = lambda v, o: np.asarray(at) + np.outer((v[:, 0] + x) * h, U) + np.outer((v[:, 1] - .5) * h, UP) + np.asarray(N) * o; chart = bag.atlas.chart(w * h + .3, h + .3, dens); L = lambda v: np.asarray(v) * h + .15
             bag.add(chunk, "prop", to(q, off + deep), N, F, q * h, tint, mask, L(q), chart)
+            if shadow is not None: bag.add("rich_" + chunk, "prop", to(q, .004) + UP * deep * 1.15, N, F, q * h, shadow, mask, L(q), chart + LENT)      # light from below: finer than the lightmap can hold, and than a phone needs
             for ring in [p.exterior, *p.interiors]:
                 r = np.array(ring.coords); sign = 1 if ring.is_ccw else -1
                 for s, e in zip(r[:-1], r[1:]):

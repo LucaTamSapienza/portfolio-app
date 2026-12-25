@@ -33,13 +33,13 @@ def railway(S, w, seed):
         U3, N3 = v3(U[0], 0, U[1]), v3(N[0], 0, N[1]); n = max(1, round(L / BAY)); step = L / n; back = None
         for i in range(n):
             p = a + U * step * i; q = p + U * step; g0, g1 = float(S.plan.y(*p)), float(S.plan.y(*q)); g = min(g0, g1); ch = S.chunk([(p + q) / 2]); near = min(np.linalg.norm(r.at(r.project(((p + q) / 2)[None])[0][0])[0] - (p + q) / 2) for r in S.plan.roads.values()) < 16
-            o = Flat(S, ch, v3(p[0], 0, p[1]) + N3 * th / 2, U3, step, N3, g0, g1, SOOT, .45, 7 if near else 4, (i * step + seed * 3.7, 0)); D = skin.Damp(int(rng.integers(1e4)), rng.uniform(.7, 1.5), .9); top = g + H
+            o = Flat(S, ch, v3(p[0], 0, p[1]) + N3 * th / 2, U3, step, N3, g0, g1, SOOT, .45, 7 if near else 4, (i * step + seed * 3.7, 0)); D = skin.Damp(int(rng.integers(1e4)), rng.uniform(.7, 1.5), .9); D.splash = .85, .62; top = g + H
             for _ in range(int(rng.integers(3, 7))): D.run(rng.uniform(.2, step - .2), H - .05, rng.uniform(.8, 2.6), rng.uniform(.10, .22), rng.uniform(.25, .55))
             for _ in range(int(rng.integers(0, 3))): D.run(rng.uniform(.6, step - .6), rng.uniform(1.4, 2.8), rng.uniform(.6, 1.3), rng.uniform(.12, .25), -rng.uniform(.25, .5))      # salt comes out, and runs too
             face = sheet(o, 0, 0, g - .5, step, H + .5, D); arch = near and step > 5 and rng.random() < .95 and H < 5.5; full = sbox(0, g - .5, step, top)
             if arch:
                 c, hw, sp = step / 2, 2.05, g + 1.75 + rng.uniform(-.1, .1); rise = min(1.35, top - sp - .75); t = np.linspace(0, np.pi, 19); open_ = Polygon([(c - hw, g - .5), (c + hw, g - .5), *[(c + hw * np.cos(k), sp + rise * np.sin(k)) for k in t]]); full = full.difference(open_.buffer(.0)); d = rng.uniform(.10, .20)
-                kind = int(rng.integers(4)); mat, tint = (("tuff", (.62, .60, .50)), ("brick", (.80, .84, .80)), ("plaster", (.55, .52, .46)), ("tuff", (.70, .68, .57)))[kind]; D2 = skin.Damp(int(rng.integers(1e4)), rng.uniform(.8, 1.6), .8); fill = sheet(o, -d, c - hw, g - .5, 2 * hw, sp + rise - g + .5, D2); fill.o = Flat(S, ch, o.O, U3, step, N3, g0, g1, tint, .45, o.dens, (rng.uniform(0, 20), rng.uniform(0, 1))); fill.tint = np.array(tint); fill.own(open_, mat, tint, .42)
+                kind = int(rng.integers(4)); mat, tint = (("tuff", (.62, .60, .50)), ("brick", (.80, .84, .80)), ("plaster", (.55, .52, .46)), ("tuff", (.70, .68, .57)))[kind]; D2 = skin.Damp(int(rng.integers(1e4)), rng.uniform(.8, 1.6), .8); D2.splash = .85, .55; fill = sheet(o, -d, c - hw, g - .5, 2 * hw, sp + rise - g + .5, D2); fill.o = Flat(S, ch, o.O, U3, step, N3, g0, g1, tint, .45, o.dens, (rng.uniform(0, 20), rng.uniform(0, 1))); fill.tint = np.array(tint); fill.own(open_, mat, tint, .42)
                 ring = [(np.cos(k), np.sin(k)) for k in np.linspace(0, np.pi, 34)]      # two rows of bricks on edge, each its own red
                 for k, (A, B) in enumerate(zip(ring, ring[1:])):
                     e = .008; P = [(c + (hw + r) * x, sp + (rise + r) * y) for (x, y), r in ((A, 0), (A, .30), (B, .30), (B, 0))]; m = np.mean(P, 0); P = [tuple(m + (np.array(z) - m) * (1 - e * 4)) for z in P]; s = rng.uniform(.50, .84); P3 = [o.at(x, y, .018) for x, y in P]; S.bag.add(ch, "brick", P3, N3, [(0, 2, 1), (0, 3, 2)], [(0, 0), (.27, 0), (.27, .065), (0, .065)], (s, s * 1.02, s * 1.02, .5), (0, 0, 0, 0), [(x - 0, y - g + .5) for x, y in P], face.chart + skin.LENT)
@@ -54,7 +54,12 @@ def railway(S, w, seed):
                 for _ in range(rng.poisson(1.3)): t = int(rng.choice([8, 9, 10, 11, 6, 7])); q = rng.uniform(.9, 2.0); (face if not arch else fill).tag(t, step / 2 + rng.uniform(-.8, .8), g + rng.uniform(.9, 1.7), q, q * .8)
             # buttress with a sloping head
             bw = .92; bh = H - rng.uniform(.65, .8); bo = o.at(0, g, .14)
-            S.bag.box(ch, "brick", bo + UP * (bh / 2 - .2), U3, UP, N3, (bw, bh + .4, .30), bevel=.012, tint=(*np.array(SOOT) * rng.uniform(.9, 1.0), .5), mask=(.3, .2, .2, 0), dens=7, faces="flr", uv0=(i * step, 0)); fine(S, ch, 3); S.bag.box(ch, "sill", bo + UP * (bh + .10) + N3 * -.01, U3, unit(UP * .8 + N3 * .6), unit(N3 * .8 - UP * .6), (bw + .06, .07, .52), bevel=.012, tint=(.50, .47, .41, .8), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
+            close = near and (p + q)[1] / 2 < 34
+            if close: shaft(S, "rich_" + ch, bo, U3, N3, bw, bh, i * step, seed + i)
+            low = "lite_" + ch if close else ch      # a phone keeps the plain box
+            S.bag.box(low, "brick", bo + UP * (bh / 2 - .2), U3, UP, N3, (bw, bh + .4, .30), bevel=.012, tint=(*np.array(SOOT) * rng.uniform(.9, 1.0), .5), mask=(.3, .2, .2, 0), dens=7, faces="flr", uv0=(i * step, 0)); fine(S, low, 3)
+            S.bag.box(ch, "sill", bo + UP * (bh + .10) + N3 * -.01, U3, unit(UP * .8 + N3 * .6), unit(N3 * .8 - UP * .6), (bw + .06, .07, .52), bevel=.012, tint=(.50, .47, .41, .8), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
+            if close: arris(S, ch, bo + N3 * .15, U3, N3, bw, bh, np.random.default_rng(seed * 100 + i))
             if near and rng.random() < .55: t = int(rng.choice([8, 10, 11])); S.decal(t, bo + UP * rng.uniform(1.1, 1.8) + N3 * .158, U3, UP, .8, .64)
             m = rng.uniform(1.05, 1.35); x = 0.0
             while x < step - .05: l = min(rng.uniform(.9, 1.5), step - x); l = step - x if step - x - l < .4 else l; S.bag.box(ch, "sill", o.at(x + l / 2, top + .075 + rng.normal(0, .006), -th / 2 + rng.normal(0, .006)), unit(U3 + UP * rng.normal(0, .004)), UP, N3, (l - .008, .17, th + .16), bevel=.028, tint=(*np.array((.54, .505, .44)) * rng.uniform(.78, 1.05), .8), mask=(.3, 0, .3, rng.random()), dens=6, faces="uflrd", uv0=(rng.uniform(0, 9), 0)); x += l
@@ -70,6 +75,21 @@ def railway(S, w, seed):
         if L > 40:      # the water main of the yard, on brackets
             g = float(S.plan.y(*a)); k = max(1, round(L / 3)); U_, yaw = L / k, float(np.arctan2(N[0], N[1]))
             for j in range(k): c = a + U * U_ * j; S.parts.place("pipemain", main, v3(c[0], float(S.plan.y(*c)) + H - .62, c[1]) + N3 * (th / 2 + .30), yaw, (U_ / 3, 1, 1), "#ffffff", rng.random())
+def shaft(S, ch, c, U, N, w, h, u0, seed):
+    """The three faces of a buttress one rides past, dark where the street splashes them."""
+    ys = np.array([-.4, .08, .32, .62, 1.1, h]); D = skin.Damp(seed + 70, .8, .5); D.splash = .8, .62; W = [np.linspace(0, w, 3), np.array([0, .30]), np.array([0, .30])]
+    for x, O, u, n in ((W[0], c - U * w / 2 + N * .15, U, N), (W[1], c - U * w / 2 - N * .15, N, -U), (W[2], c + U * w / 2 + N * .15, -N, U)):
+        a, b = (q.ravel() for q in np.meshgrid(x, ys)); m = len(x); P = O + a[:, None] * u + b[:, None] * UP; T = np.ones((len(a), 4)) * .5; T[:, :3] = np.clip(np.array(SOOT) * .95 * D(a + u0, np.maximum(b, 0)) ** (1 / 2.2), .02, 1); f = np.array([t for j in range(len(ys) - 1) for i in range(m - 1) for k in [j * m + i] for t in ((k, k + 1, k + m + 1), (k, k + m + 1, k + m))])
+        f = f if np.cross(P[f[0][1]] - P[f[0][0]], P[f[0][2]] - P[f[0][0]]) @ n > 0 else f[:, ::-1]; S.bag.add(ch, "brick", P, n, f, np.stack([a + u0, b], 1) * skin.BRICKS, T, np.stack([0 * a + .3, np.clip(1 - b / .7, .1, 1), 0 * a + .2, 0 * a], 1), np.stack([a, b + .4], 1), S.bag.atlas.chart(x[-1], h + .4, 7))
+def arris(S, ch, c, U, N, w, h, rng):
+    """The two edges of a buttress, brick by brick, header and stretcher in turn: each goes round the corner, some have lost it. Not on a phone."""
+    y, k = .02, 0
+    while y < h - .06:
+        for sg in (-1, 1):
+            if rng.random() < .16: continue
+            a, b = (.265, .125) if (k + (sg > 0)) % 2 else (.125, .265); a, b = a * rng.uniform(.9, 1.05), min(b, .27); out = rng.uniform(.004, .013); t = np.array([(.300, .172, .108), (.335, .215, .135), (.25, .145, .09)][int(rng.choice(3, p=[.6, .25, .15]))]) * rng.uniform(.40, .58) * (1 - .5 * np.exp(-y / .35))      # as sooty as the wall
+            S.bag.box("farb" + ch, "cement", c + U * sg * (w / 2 - a / 2 + out) + N * (out - b / 2) + UP * (y + .028), U, UP, N, (a, .054, b), bevel=0, tint=(*(t ** (1 / 2.2)), .5), mask=(0, .3 * np.exp(-y / .4), 0, 0), dens=5, faces="fu" + ("r" if sg > 0 else "l"), uv0=tuple(rng.uniform(0, 2.5, 2)))
+        y += .066; k += 1
 def fine(S, ch, n):
     """The last `n` faces that were built get bricks of the right size."""
     l = S.bag.items[(ch, "brick")]
