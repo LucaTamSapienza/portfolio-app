@@ -29,7 +29,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
   const eye = new Vector3(...EYE), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); let set: typeof WIDE | typeof TALL = WIDE;
   const aim = () => { set = upright() ? TALL : WIDE; const M = new Matrix4().lookAt(eye, new Vector3(...set.look), new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }; aim();
-  let books: Flight[] = [], given: Flight[] = [], front = 0, want = 0, flood = 1, on = false, leave: (() => void) | null = null, near = 0, rustle = 0, heading: { x: number; z: number; yaw: number; t: number; then?: () => void } | null = null; const spot = new Vector3(), tilt = new Quaternion(), AX = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
+  let books: Flight[] = [], given: Flight[] = [], front = 0, want = 0, flood = 1, on = false, leave: (() => void) | null = null, near = 0, rustle = 0, heading: { x: number; z: number; yaw: number; t: number; then?: () => void } | null = null, asked = 0, film = -1, cue = 0, typed: { q: string; t: number } | null = null; const spot = new Vector3(), tilt = new Quaternion(), AX = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 
   /** On a wide screen the book on the left and her on the right, on a tall one the book under her. The others wait above it, half as large. */
   const arrange = () => {
@@ -44,7 +44,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
-    q = q.trim(); if (!q) return; g.hud.hush(); field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
+    q = q.trim(); if (!q) return; asked++; g.hud.hush(); field.value = ""; for (const b of chips.children as HTMLCollectionOf<HTMLElement>) b.hidden = b.textContent === q; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
     if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer. Try one of these."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
@@ -56,7 +56,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
 
   const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
-    const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); aim(); g.rig.play(view([...EYE], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
+    const r = g.rider, c = g.clock; on = true; asked = cue = 0; film = -1; typed = null; const off = r.dismount(g.journey.world); aim(); g.rig.play(view([...EYE], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
     await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
     chips.replaceChildren(...ASK.map((q, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.hidden = !FIRST.has(i); b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
     const stops: (() => void)[] = []; await new Promise<void>((d) => {
@@ -64,6 +64,12 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       field.onkeydown = (e) => { if (e.key === "Escape") d(); else if (!field.value && /^Arrow(Left|Right)$/.test(e.key)) turn(e.key === "ArrowRight" ? 1 : -1); };
     });
     stops.forEach((s) => s()); leave = null; field.onkeydown = null; box.hidden = true; form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); shelve(); want = 0; flood = 1; heading = null; on = false; g.hud.hush(); if (r.mode === "walk") r.board();
+  };
+  /** Nobody asks anything: he does, letter by letter, and turns the pages. Seconds after the silence began to weigh. The last question is the one she has no source for. */
+  const FILM: [number, () => void][] = [[0, () => { typed = { q: ASK[1], t: 0 }; }], [11.5, () => turn(1)], [17.5, () => { if (given.length > 2) turn(1); }], [23.5, () => { typed = { q: ASK[4], t: 0 }; }], [31, () => leave?.()]];
+  const wait = (dt: number) => {
+    if (film < 0) { if (!asked && g.input.quiet > 8) film = 0; return; } if (g.input.quiet < 1) { film = -1; asked++; if (typed) field.value = ""; typed = null; return; } // somebody is there after all
+    film += dt; if (cue < FILM.length && film > FILM[cue][0]) FILM[cue++][1](); if (!typed) return; typed.t += dt; field.value = typed.q.slice(0, Math.floor(typed.t * 19)); if (typed.t * 19 > typed.q.length + 9) { const q = typed.q; typed = null; ask(q); }
   };
   const turn = (s: number) => { const l = books.map((_, i) => i).filter((i) => !books[i].away); if (l.length > 1) choose(l[(l.indexOf(front) + s + l.length) % l.length]); };
   /** The waiting book under the finger. A little larger than it looks, because fingers are. */
@@ -98,7 +104,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
       if (on) spear.set(X - 5.4, 9.7, Z + 8); /* the sky between the crest and the spear */ else spear.set(X - TIP.x - 3.8, WATER + TIP.y + 0.4, Z - TIP.z); R.at.copy(spear).lerp(spot.set(s.x + Math.sin(s.yaw) * 15 - 5.4, 7.2, s.z + Math.cos(s.yaw) * 15), over); R.wide = damp(R.wide, on ? 3.3 : lerp(4.4, 5.6, far), 1, dt); R.tall = R.wide * 0.55; R.pace = lerp(6.6, 5.2, near) + over * 8.5; flock.grown = damp(flock.grown, on ? 1.4 : lerp(1.15, 1.9, far), 2, dt); flock.bird = far * 0.55 * (1 - over * 0.6); flock.tight = lerp(0.15, 0.4, near); flock.swirl = 0.5 * (1 - over * 0.8); flock.calm = on; flock.fence = on ? X - 2.6 : swoop > 0 ? X - 1.6 : X - 5; flock.shun.set(X, WATER + 3.2, Z); flock.update(dt);
       if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
       if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
-      if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (books.length) arrange();
+      if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (leave) wait(dt); if (books.length) arrange();
       for (let i = books.length - 1; i >= 0; i--) { const b = books[i], was = b.home; b.lead(dt); if (b.update(dt, g.clock.t, i, R.at)) { flock.give(b.seat, b.book.root.position, spot.set(0, 2, 4)); b.book.dispose(); books.splice(i, 1); if (front > i) front--; } else if (b.home && !was) g.sound.hit("paper", 0.6); }
     },
   };

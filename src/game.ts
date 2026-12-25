@@ -38,6 +38,8 @@ const veilFor = (light: number) => { const x = Math.log2(Math.max(light, 1e-4)),
 const ALONG: [number, number] = [0, 19];
 /** What the bars are told when a finger leaves the glass. */
 const LET_GO: Controls = { throttle: -0.26, steer: 0, brake: false, soft: true };
+/** Seconds in front of a door before he goes in by himself, and at the very start before he leaves by himself. */
+const PATIENCE = 6.5, IDLE = 9;
 /** Somewhere you can stop and do something. `s` is its distance along the route. */
 export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string; /** The very thing these words are about: they hang over it, or under it. */ on?: () => About; /** It stands beside the road: whoever slows down here gets to see it. */ aside?: boolean; /** And what it is about is upstairs: radians the eye looks up while he waits. */ high?: number; /** The day ends here: if nobody says anything he does it by himself. */ last?: boolean; /** He was here, and went on. */ passed?: boolean; /** How far beside his lane he stops and in how many metres he gets there, once it has been looked at. */ berth?: [number, number] }
 export interface About { x: number; y: number; z: number; under?: boolean }
@@ -93,7 +95,7 @@ export class Game {
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); bar(0.5); pack.onArrival = null;
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => this.rest(this.resting));
-    this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); crew.dismiss(); } }; requestAnimationFrame(seen);
+    this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; this.input.quiet = 0; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); crew.dismiss(); } }; requestAnimationFrame(seen);
   }
   private resting = false;
   /** Nobody is looking at the ride: another tab, or the page of words over it. */
@@ -115,13 +117,16 @@ export class Game {
   /** A phone answers in the hand, where it can. */
   buzz(ms: number) { if (this.input.touch) try { navigator.vibrate?.(ms); } catch { /* no motor */ } }
   /** He rides, or whoever is looking does. */
-  private swap = () => { if (this.scene) return; if (this.bound && this.auto && (this.hasty > 0 || Math.abs(this.rider.bike.speed) < 0.6)) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; if (!this.auto && this.near && this.reached(this.near)) this.near.passed = true; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
-  /** Whoever lets him ride and does not answer is not left in front of a door for ever. */
+  private swap = () => { if (this.scene) return; if (this.bound && this.auto && (this.hasty > 0 || Math.abs(this.rider.bike.speed) < 0.6)) return; if (this.rider.mode === "walk") { this.rider.board(() => { this.auto = this.alone = true; }); return; } this.bound = null; if (!this.auto) for (const s of [this.near, this.stop()]) if (s && this.reached(s)) s.passed = true; this.auto = this.alone = !this.auto; this.rider.bike.engineOn = true; };
+  /** Whoever lets him ride and only looks on is not left in front of a door: after a while he says yes by himself. Not a single touch, and the day goes from the first street to the last wall like a film. */
   private wait(dt: number) {
-    const s = this.near; this.patience = s && !s.link && this.alone && !this.auto && !this.scene && this.rider.mode === "ride" && !this.input.dragging && this.reached(s) ? this.patience + dt : 0;
-    if (!s || this.patience < (s.last ? 7 : 14)) return; this.patience = 0; if (s.last) void this.perform(s); else { s.passed = true; this.auto = true; }
+    const free = !this.auto && !this.scene && this.rider.mode === "ride" && !this.journey.passage, s = free && this.alone ? this.stop() : null; this.patience = s && s.r > 0 && this.reached(s) && !this.input.dragging ? this.patience + dt : 0; this.hud.soon(s === this.near ? clamp(this.patience / PATIENCE, 0, 1) : 0);
+    if (s && this.patience > PATIENCE) { this.patience = 0; void this.perform(s); }
+    // even the very first metre: he has had his helmet on for long enough
+    if (this.from < 0) this.from = this.ride.s;
+    if (free && !this.gone && this.input.quiet > IDLE && Math.abs(this.ride.s - this.from) < 0.5) { this.auto = this.alone = true; this.rider.bike.engineOn = true; }
   }
-  private patience = 0; /** Keys held since before he was told where to go do not count as taking the bars back. */ private led = false;
+  private patience = 0; /** Where the ride began. */ private from = -1; /** Keys held since before he was told where to go do not count as taking the bars back. */ private led = false;
   /** What the page around the picture has to know. */
   private page(dt: number) {
     const b = this.rider.bike, i = this.input, v = Math.abs(b.speed), riding = this.rider.mode === "ride", quiet = v < 0.4 && !this.auto && !this.scene && !i.soft; this.still = quiet ? this.still + dt : 0; if (!quiet && !this.scene) this.gone = true;
@@ -175,7 +180,7 @@ export class Game {
   /** Everything but the drawing, so tests can run faster than the screen. */
   step(dt: number) {
     const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let k = 0; k < n; k++) this.drive(h);
-    this.hasty -= dt; this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
+    this.hasty -= dt; this.input.quiet += dt; this.clock.update(dt); this.hud.update(dt); this.page(dt); for (const f of this.ticks) f(dt); this.rainfall.set(this.rain * this.journey.open); const b = this.rider.bike; this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0); this.kit.rain.value = this.rain; this.kit.skim.value = this.air.hour.skim ?? 0; this.sound.ride(b, this.journey.open, this.rain); this.sound.hear(this.rig.camera, this.rider, this.journey.world.walls, this.journey.world.ground); for (const p of this.playing) this.turn(p, dt); this.rider.advance(dt, this.journey.world); this.look(); this.wait(dt); this.pose(dt);
   }
 
   /** Whatever goes wrong with a cat or a book, the ride goes on: the mistake is told aside, once the picture is drawn. */

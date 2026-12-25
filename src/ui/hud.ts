@@ -47,6 +47,9 @@ export class Hud {
   }
   /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. `yes`: somebody has said yes, and he is on his way there. */
   hint(key: string | null, text = "", told: boolean | "yes" = false) { const on = key !== null, id = `${key}|${text}`, c = this.key.classList; c.toggle("told", !!told); c.toggle("yes", told === "yes"); if (this.key.dataset.id === id) return; if (on && !this.key.dataset.id?.endsWith(`|${text}`)) { c.remove("pin", "low", "hop"); this.hop = 0; this.born = this.t; } this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  /** How close he is to saying yes by himself, 0 to 1: the words fill up. */
+  soon(k: number) { const v = Math.round(k * 100) / 100; if (v === this.filled) return; this.filled = v; this.key.classList.toggle("soon", v > 0); this.key.style.setProperty("--k", `${v * 100}%`); }
+  private filled = 0;
   /** The last frame: the contacts, large. */
   end(on: boolean) { if (!on) this.hush(); this.over = on; this.body.toggle("ending", on); }
   /** How far the engine is, 0 to 1. */

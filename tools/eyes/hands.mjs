@@ -1,7 +1,7 @@
 // Three strangers, each with one thing in his hands: only keys, only a mouse, only a finger. Nobody told them anything: they look at what is lit on the screen and use that.
-// And two more: `rude` lets him ride and says no to every invitation, `lazy` clicks once and then folds his arms.
+// And three more: `rude` lets him ride and says no to every invitation, `lazy` clicks once and then folds his arms, `statue` never touches anything at all: the last two must see every scene, like a film.
 // Does each of them see the whole day, from the first street to the wall in front of the Colosseum? `rude` never sits down: for him it is enough that the road never ends.
-//   node tools/eyes/hands.mjs [keys] [mouse] [finger] [rude] [lazy] [--from=borgata] [--limit=1100] [--url=https://...]
+//   node tools/eyes/hands.mjs [keys] [mouse] [finger] [rude] [lazy] [statue] [--from=borgata] [--limit=1100] [--url=https://...]
 import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
 
@@ -28,14 +28,14 @@ const play = async (hand) => {
     if (e.over && e.place === "colosseo") { finish = true; say("sits on the wall"); break; }
     const key = `${e.place}|${Math.round(e.s / 3)}|${e.scene}|${e.hint?.t}|${e.say}`; if (key !== last[0]) last = [key, t]; else if (t - last[1] > 45) { say(`NOTHING HAPPENS for 45 s at ${e.place} s ${e.s.toFixed(0)} scene ${e.scene} hint ${e.hint?.t}`); break; }
     if (e.scene) {
-      await free(); inside += 0.5; await pass(0.5); if (e.dark || inside % 1.5 || hand === "lazy") continue;
+      await free(); inside += 0.5; await pass(0.5); if (e.dark || inside % 1.5 || hand === "lazy" || hand === "statue") continue;
       if (e.chips.length) { if (hand === "keys") { if (asked < 2) { await page.keyboard.type(asked ? "Where did you study?" : "What do you do?", { delay: 5 }); await page.keyboard.press("Enter"); } else await page.keyboard.press("Escape"); } else if (asked < 3) await touch(e.chips[asked].x, e.chips[asked].y); else { const l = await page.evaluate(() => { const r = document.querySelector("#ask .leave")?.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }); if (l) await touch(l.x, l.y); } asked++; await pass(3.5); inside += 3; continue; }
       // a scene that goes on after half a minute has given what it had: whoever wants to leave looks for the way out
       if (inside > 34 && e.leave) { if (hand === "keys") await page.keyboard.press("Escape"); else await touch(e.leave.x, e.leave.y); await pass(1); continue; }
       if (hand === "keys") { await page.keyboard.down("KeyE"); await pass(e.hint?.told ? 0.9 : 0.1); await page.keyboard.up("KeyE"); } else if (e.hint && !e.hint.told) await touch(e.hint.x, e.hint.y); else await hold(W * 0.5, H * 0.52, e.hint?.told ? 0.9 : 0.08); continue;
     }
     // something is lit beside the road: he stops there and uses it, once
-    if (hand === "rude" || hand === "lazy") { idle = e.v < 0.3 ? idle + 0.5 : 0; await pass(0.5); if (idle > 3 && (hand === "rude" || !clicked)) { idle = 0; clicked = true; await touch(W * 0.5, H * 0.45); } continue; }
+    if (hand === "statue") { await pass(0.5); continue; } if (hand === "rude" || hand === "lazy") { idle = e.v < 0.3 ? idle + 0.5 : 0; await pass(0.5); if (idle > 3 && (hand === "rude" || !clicked)) { idle = 0; clicked = true; await touch(W * 0.5, H * 0.45); } continue; }
     // he said yes to something and the scooter goes there by itself: whoever sees that takes his hands off the keys
     if (e.auto && hand === "keys") { await free(); await pass(0.5); continue; }
     const h = e.hint, n = h ? tried.get(`${e.place}|${h.t}`) ?? 0 : 0;
@@ -45,5 +45,5 @@ const play = async (hand) => {
   }
   await free(); const ok = finish && !wrong.length; if (!ok) bad++; console.log(`${ok ? "ok" : "NO"}  only ${hand}: ${(t / 60).toFixed(1)} minutes, did ${did.join(" ") || "nothing"}${wrong.length ? ` | wrong: ${[...new Set(wrong)].slice(0, 4).join(" | ")}` : ""}`); if (!ok || opt.log) console.log(log.map((l) => `      ${l}`).join("\n")); await ctx.close();
 };
-try { for (const h of ["keys", "mouse", "finger", "rude", "lazy"]) if (!who.length || who.includes(h)) await play(h); } catch (e) { bad++; console.log("NO  ", e.message.slice(0, 400)); }
+try { for (const h of ["keys", "mouse", "finger", "rude", "lazy", "statue"]) if (!who.length || who.includes(h)) await play(h); } catch (e) { bad++; console.log("NO  ", e.message.slice(0, 400)); }
 await browser.close(); await server.close(); process.exit(bad ? 1 : 0);

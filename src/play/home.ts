@@ -43,7 +43,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   // a plain shut door until the room behind it is here
   const shut = block(2.5, 2.4, 0.06, 0x5f6d64); shut.position.set(ax - sun * 0.12, ay + 1.2, az - side * 0.12); shut.rotation.y = facing; place.root.add(shut);
   const pool = spill(place, ax, az, facing); place.root.add(pool);
-  let room: Room | null = null, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
+  let room: Room | null = null, dip = 1, gone = false, open = 0, wide = false, inside = 0, over: string | null = null, live = false, flying = 0, done: (() => void) | null = null, spin = 0, booted = -1, pace = 0; const lifted: Record<string, number> = {}, placed = new Set<string>(), screen = new Terminal(["cpu ......... ok", "memory ...... ok", "graphics .... ok", "disk ........ ok", "It works."]), v = new Vector3(), q = new Quaternion();
   const ready = pack.soon(() => loadSet("garage", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
     if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) r.nodes[p].userData.pick = p.slice(5);
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
@@ -93,6 +93,8 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
       pool.material.userData.look.shine = room ? 0.42 * smooth(0, 1, open) : 0;
       const to = wide ? 1 : AJAR, was = open; open = open < AJAR ? approach(open, AJAR, dt * 0.5) : damp(open, to, 1.7, dt); if (Math.abs(open - was) > 1e-5) r.door(open); if (spin > 0) r.spin(spin * dt);
       if (booted >= 0) { booted += dt; screen.draw(booted < 0.8 ? 0 : Math.min(5, (booted - 0.8) / 0.24), booted % 1 < 0.55); }
+      // nobody touches anything: his own hands remember how it goes
+      if (live && g.input.quiet > 5) { if ((pace -= dt) < 0) { pace = 1.2; next(); } } else pace = 0;
       if (live && !g.input.touch) { const o = pointed(0.05); if (o !== over) { over = o; g.stage.canvas.style.cursor = o ? "pointer" : ""; if (o) lifted[o] = Math.max(lifted[o] ?? 0, 0.4); } }
       // what the pointer is on leaves the bench by a finger, and what cannot go in yet jumps
       if (inside) for (const p of ORDER) { const n = r.nodes[`part_${p}`], b = r.nodes[`rest_${p}`]; if (!n || !b || placed.has(p)) continue; const k = (lifted[p] = damp(lifted[p] ?? 0, live && over === p ? 1 : 0, 9, dt)); n.position.copy(b.position); n.position.y += k * 0.022; n.quaternion.copy(b.quaternion).multiply(q.setFromAxisAngle(v.set(1, 0, 0), -k * 0.07)); }

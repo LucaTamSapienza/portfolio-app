@@ -17,6 +17,8 @@ export class Input {
   awake = false;
   pointer = { x: 0, y: 0, nx: 0, ny: 0, down: false, moved: 0 };
   enabled = true;
+  /** Seconds since the last sign of life. Whoever only watches gets the whole day anyway, like a film. */
+  quiet = 0;
   /** Somebody is reading: keys scroll the page and nothing else. */
   deaf = false;
   private keys = new Set<string>();
@@ -31,6 +33,9 @@ export class Input {
   hands = true;
 
   constructor(el: HTMLElement) {
+    // a mouse that stands still is told to move whenever the page under it changes: that is not a sign of life
+    const alive = () => { this.quiet = 0; }; let mx = 0, my = 0; for (const n of ["keydown", "pointerdown", "wheel", "input"]) addEventListener(n, alive, { capture: true, passive: true });
+    addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - mx, e.clientY - my) > 2) { mx = e.clientX; my = e.clientY; alive(); } }, true);
     addEventListener("keydown", (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const at = e.target as HTMLElement | null; if (this.deaf || at?.closest?.("input,textarea,select,[contenteditable]")) return;
@@ -92,13 +97,13 @@ export class Input {
   hold(code: string, on: boolean) { if (on) { this.keys.add(code); this.wake(); } else this.keys.delete(code); }
 
   update() {
-    const k = (...c: string[]) => (c.some((x) => this.keys.has(x)) ? 1 : 0);
+    if (this.keys.size || this.pointer.down) this.quiet = 0; const k = (...c: string[]) => (c.some((x) => this.keys.has(x)) ? 1 : 0);
     let t = k("ArrowUp", "KeyW") - k("ArrowDown", "KeyS"), s = k("ArrowLeft", "KeyA") - k("ArrowRight", "KeyD"), b = !!k("Space");
     const pad = navigator.getGamepads?.().find((g) => g?.connected);
     if (pad) {
       const dz = (v: number) => (Math.abs(v) < 0.12 ? 0 : v), B = (i: number) => pad.buttons[i]?.value ?? 0;
       const gt = B(7) - B(6), gs = -dz(pad.axes[0] ?? 0);
-      if (gt || gs || B(0)) this.wake();
+      if (gt || gs || B(0)) { this.wake(); this.quiet = 0; }
       t = clamp(t + gt, -1, 1); s = clamp(s + gs, -1, 1); b ||= B(1) > 0.5;
       this.lookX -= dz(pad.axes[2] ?? 0) * 0.045; this.lookY += dz(pad.axes[3] ?? 0) * 0.03;
       for (const [i, n] of [[0, "act"], [3, "foot"], [2, "horn"]] as const) { const on = B(i) > 0.5; if (on && !this.pad[n]) this.emit(n); this.pad[n] = on; }
