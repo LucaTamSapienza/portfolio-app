@@ -5,7 +5,7 @@ import * as TSL from "three/tsl";
 import type { Stage } from "../core/stage.ts";
 import { MIRRORED } from "./sun.ts";
 
-const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, positionWorld, screenCoordinate, screenSize, screenUV, sin, texture, time, uniform, vec2, vec3 } = TSL as any;
+const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3 } = TSL as any;
 type N = any;
 
 export class Mirror {
@@ -13,22 +13,23 @@ export class Mirror {
   /** 1 while the picture is fresh. */
   readonly on = uniform(0);
   /** Height of the water. */
-  y = 0;
+  y = 0; private level = uniform(0);
   private cam = new PerspectiveCamera(); private map: N; private size = new Vector2(); private plane = new Plane(); private clip = new Vector4(); private q = new Vector4(); private at = new Vector3(); private up = new Vector3(0, 1, 0); private to = new Vector3(); private rot = new Matrix4();
-  constructor(readonly stage: Stage, readonly scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(MIRRORED); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.textures[0]); }
+  constructor(readonly stage: Stage, public scale: number) { this.target = stage.sheet(4, 4, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }); this.cam.layers.set(MIRRORED); this.cam.matrixAutoUpdate = true; this.map = texture(this.target.textures[0]); }
 
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {
-    const far = length(cameraPosition.sub(positionWorld)), base = vec2(screenUV.x.oneMinus(), screenUV.y), lean = vec2(slope.x.negate(), slope.y).mul(clamp(float(9).div(far.add(3)), 0.15, 1.4));
+    const far = length(cameraPosition.sub(positionWorld)), base = vec2(screenUV.x, screenUV.y.oneMinus()), lean = slope.mul(clamp(float(9).div(far.add(3)), 0.15, 1.4));
     const r = rough.mul(rough), spread = r.mul(0.42).toVar(), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.16), 1)), 0, 5), n = interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(7.13)).mul(61))).toVar(); let sum: N = vec3(0);
     for (let i = 0; i < 4; i++) { const k = n.add(i).div(4).sub(0.35); sum = sum.add(this.map.sample(clamp(base.add(lean).add(vec2(sin(n.mul(40).add(i * 2.1)).mul(spread).mul(0.1), k.mul(spread))), 0.002, 0.998)).level(level).rgb); }
-    return sum.div(4).mul(this.on);
+    // a mirror is true at its own height only: up a slope it would show things where they are not
+    return sum.div(4).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */
   render(camera: PerspectiveCamera) {
     const r = this.stage.renderer, c = this.cam, h = this.y; r.getDrawingBufferSize(this.size); const w = Math.max(2, Math.round(this.size.x * this.scale)), t = Math.max(2, Math.round(this.size.y * this.scale)); if (this.target.width !== w || this.target.height !== t) this.target.setSize(w, t);
-    if (camera.position.y < h + 0.05) { this.on.value = 0; return; }
+    if (camera.position.y < h + 0.05) { this.on.value = 0; return; } this.level.value = h;
     const flip = (v: Vector3) => v.setY(2 * h - v.y); this.rot.extractRotation(camera.matrixWorld);
     this.at.setFromMatrixPosition(camera.matrixWorld); this.to.set(0, 0, -1).applyMatrix4(this.rot).add(this.at); flip(this.to); flip(this.at);
     c.coordinateSystem = camera.coordinateSystem; c.position.copy(this.at); this.up.set(0, 1, 0).applyMatrix4(this.rot); c.up.set(this.up.x, -this.up.y, this.up.z).negate(); c.lookAt(this.to); c.near = camera.near; c.far = 420; c.updateMatrixWorld(); c.projectionMatrix.copy(camera.projectionMatrix);

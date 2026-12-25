@@ -28,12 +28,13 @@ const near = (x: number, y: number) => (y < SPRING ? (x < 0 ? y : LINING - y) : 
 /** Collects strips that follow the bend. Every vertex knows its place in a straight tunnel, so the shaders never see the curve. */
 class Pull {
   private pos: number[] = []; private nor: number[] = []; private uv: number[] = []; private sect: number[] = []; private col: number[] = []; private idx: number[] = [];
-  constructor(readonly bend: Bend) {}
+  /** `plain` is the tone of what has no colour of its own: -1 for walls, -2 for the road. */
+  constructor(readonly bend: Bend, readonly plain = 0) {}
   private put(s: number, x: number, y: number, nx: number, ny: number, ns: number, p: number, c: number[]) {
     const o = inside({ x: 0, z: 0, yaw: 0 }, this.bend, s, x), sn = Math.sin(o.yaw), cs = Math.cos(o.yaw);
     this.pos.push(o.x, y, o.z); this.nor.push(nx * cs + ns * sn, ny, -nx * sn + ns * cs); this.uv.push(s, p); this.sect.push(x, y, this.bend); this.col.push(...c);
   }
-  strip(pts: Point[], rows = 8, from = 0, to = MODULE, c = [1, 1, 1, 0]) {
+  strip(pts: Point[], rows = 8, from = 0, to = MODULE, c = [1, 1, 1, this.plain]) {
     const base = this.pos.length / 3, w = pts.length;
     for (let j = 0; j <= rows; j++) pts.forEach((q, i) => { this.put(from + ((to - from) * j) / rows, q.x, q.y, q.nx, q.ny, 0, q.p, c); if (i && j) { const a = base + (j - 1) * w + i - 1, b = a + w; this.idx.push(a, a + 1, b, b, a + 1, b + 1); } });
     return this;
@@ -61,8 +62,8 @@ class Pull {
 
 const E = HALF - KERB;
 /** Walls, vault and the two walkways. */
-export const walls = (b: Bend) => new Pull(b).strip(lining()).flat([-E, STEP], [-HALF, STEP], 0, 1, -0.28, 0.1).flat([-E, 0], [-E, STEP], 1, 0, -0.45, -0.28).flat([HALF, STEP], [E, STEP], 0, 1, LINING - 0.1, LINING + 0.28).flat([E, STEP], [E, 0], -1, 0, LINING + 0.28, LINING + 0.45).done();
-export const road = (b: Bend) => new Pull(b).strip(Array.from({ length: 7 }, (_, i) => { const x = E - (2 * E * i) / 6; return { x, y: 0, nx: 0, ny: 1, p: LINING + (HALF - x) }; })).done();
+export const walls = (b: Bend) => new Pull(b, -1).strip(lining()).flat([-E, STEP], [-HALF, STEP], 0, 1, -0.28, 0.1).flat([-E, 0], [-E, STEP], 1, 0, -0.45, -0.28).flat([HALF, STEP], [E, STEP], 0, 1, LINING - 0.1, LINING + 0.28).flat([E, STEP], [E, 0], -1, 0, LINING + 0.28, LINING + 0.45).done();
+export const road = (b: Bend) => new Pull(b, -2).strip(Array.from({ length: 7 }, (_, i) => { const x = E - (2 * E * i) / 6; return { x, y: 0, nx: 0, ny: 1, p: LINING + (HALF - x) }; })).done();
 /** What hangs from the vault and runs along the walls. */
 export function iron(b: Bend) {
   const g = new Pull(b), zinc = [0.3, 0.3, 0.29, 0], dark = [0.05, 0.05, 0.05, 0], [a, z] = [LAMP_S - LAMP_LONG / 2, LAMP_S + LAMP_LONG / 2];

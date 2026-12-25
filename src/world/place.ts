@@ -1,5 +1,6 @@
 // One place in memory: its map, everything drawn on it, and its two tunnels.
 import { Color, Group, type Matrix4 } from "three/webgpu";
+import type { Colosseum } from "./colosseum.ts";
 import type { Layout } from "./layout.ts";
 import type { Level } from "./level.ts";
 import { PlaceMap } from "./map.ts";
@@ -22,6 +23,12 @@ export class Place extends PlaceMap {
   readonly root = new Group(); readonly runs: Record<string, TunnelRun> = {};
   /** The finished look, once it exists. */
   level: Level | null = null;
+  /** Only one of them has it. */
+  colosseum: Colosseum | null = null;
+  /** Light of lamps that come and go, for whoever moves at a point: adds to twelve colours. */
+  lamps: ((x: number, y: number, z: number, out: Color[]) => void) | null = null;
+  /** What has to be let go of with the place. */
+  readonly leave: (() => void)[] = [];
   /** Whatever changes detail with the distance from the ride. */
   readonly watch: ((x: number, z: number) => void)[] = [];
   /** Where to find the things that a scene is about. */
@@ -37,7 +44,7 @@ export class Place extends PlaceMap {
     g.position.set(p.x, m.portal.y + SIGN_HEIGHT, p.z); g.rotation.y = p.yaw + (inward ? Math.PI + 0.1 : -0.1); this.root.add(g);
   }
   dispose() {
-    this.root.removeFromParent(); Object.values(this.runs).forEach((r) => r.dispose()); this.level?.dispose();
+    this.leave.forEach((f) => f()); this.root.removeFromParent(); Object.values(this.runs).forEach((r) => r.dispose()); this.level?.dispose();
     this.root.traverse((o: any) => {
       if (!o.isMesh || o.userData.shared) return; o.geometry?.dispose();
       for (const m of [o.material].flat()) if (m && !m.userData?.shared) { for (const v of Object.values(m)) if ((v as any)?.isTexture && !(v as any).userData?.shared) (v as any).dispose(); m.dispose(); }

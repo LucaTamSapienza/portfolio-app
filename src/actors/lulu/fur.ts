@@ -1,4 +1,5 @@
 import { Color, DoubleSide, Vector3, type SkinnedMesh, type Texture } from "three";
+import { arrange, solid } from "../../core/matter.ts";
 import { LightingModel, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
   BRDF_GGX, Fn, attribute, cameraViewMatrix, clamp, diffuseColor, dot, exp, float, floor, fract, fwidth, instanceIndex, log2, max, mix,
@@ -8,8 +9,8 @@ import {
 import { strandTexture } from "./strands.ts";
 
 /*
- * Fur in shells. The skinned body is drawn once as skin and undercoat, then N more times, each copy a little further out;
- * on every copy only the texels where a hair still exists survive. What the mesh carries:
+ * Fur in shells. The skinned body is drawn N + 1 times in one go: the outermost copy first, the skin with its undercoat
+ * last. On every copy but the skin only the texels where a hair still exists survive. What the mesh carries:
  *   TANGENT    where the hair points, combed from nose to tail
  *   COLOR_0.r  length of the hair over 26 mm
  *   COLOR_0.g  1 where there is skin instead of hair (nose, lips, pads)
@@ -101,19 +102,16 @@ export interface FurOptions {
   strands: Texture;
   /** how many strand tiles fit across the texture of the body */
   tiles?: number;
-  /** soft edges when the renderer has MSAA */
-  coverage?: boolean;
 }
 
-/** `layer` is "skin" for the opaque body, "hair" for the shells. */
-export function furMaterial(layer: "skin" | "hair", o: FurOptions): MeshStandardNodeMaterial {
-  const u = o.uniforms as any, tiles = o.tiles ?? 22, shells = layer === "hair";
+export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
+  const u = o.uniforms as any, tiles = o.tiles ?? 22;
   const m = new MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
-  m.name = shells ? "fur_shells" : "fur";
+  m.name = "fur";
   const coat = attribute("color", "vec4") as any;
   const length = coat.r.mul(LONGEST).mul(u.length);
   // the outermost copy first: what it covers is never shaded again
-  const h = shells ? varying(float(1).sub(float(instanceIndex as any).div(o.shells)), "v_furHigh") as any : float(0);
+  const h = varying(max(float(1).sub(float(instanceIndex as any).div(o.shells)), 0), "v_furHigh") as any, skin = h.lessThan(0.5 / o.shells) as any;
 
   const hairDir = varying(vec3(0), "v_furHair") as any;
   m.positionNode = Fn((_: any, builder: any) => {
@@ -147,15 +145,8 @@ export function furMaterial(layer: "skin" | "hair", o: FurOptions): MeshStandard
   const tuft = (texture(o.strands, st.mul(0.11).add(0.5)) as any).b;
   const bare = smoothstep(0.35, 0.65, varying(coat.g));
 
-  if (shells) {
-    const grown = s.r.mul(mix(0.78, 1.22, tuft));
-    const left = grown.sub(pow(h, u.thinning.reciprocal()).mul(0.92)).toVar() as any;
-    if (o.coverage) {
-      m.alphaToCoverage = true;
-      m.opacityNode = saturate(left.div(max(fwidth(left), 0.02)).add(0.5)).mul(float(1).sub(bare).step(0.5)) as any;
-      m.alphaTestNode = float(0.02) as any;
-    } else m.maskNode = left.greaterThan(0).and(bare.lessThan(0.5)).and((varying(coat.r) as any).greaterThan(0.012)) as any;
-  }
+  const grown = s.r.mul(mix(0.78, 1.22, tuft)), left = grown.sub(pow(h, u.thinning.reciprocal()).mul(0.92)).toVar() as any;
+  m.maskNode = skin.or(left.greaterThan(0).and(bare.lessThan(0.5)).and((varying(coat.r) as any).greaterThan(0.012))) as any;
 
   const tone = s.g;
   const tipColour = (texture(o.map, uv()) as any).rgb;
@@ -172,28 +163,17 @@ export function furMaterial(layer: "skin" | "hair", o: FurOptions): MeshStandard
   const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(0.45);
   const strand = normalize(normalize(hairDir).add(jitter));
   // deep in the coat little light arrives; the tips keep all of it
-  const occ = mix(0.3, 1.08, pow(h, 0.8));
-  m.setupLightingModel = () => new FurLighting(strand, h, bare, shells ? occ : mix(float(0.42), float(1), bare), o.uniforms) as any;
+  const occ = skin.select(mix(float(0.42), float(1), bare), mix(0.3, 1.08, pow(h, 0.8)));
+  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms) as any;
   // an outline lit from behind is in the shade of its own body unless it is looked up a little outside
   m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.012)) as any;
   return m;
 }
 
-/** Turns the body of the GLB into skin plus shells. Returns both; the shells share skeleton and geometry. */
+/** Turns the body of the GLB into a coat. The body itself stays behind only to cast its shadow, in the common shader. */
 export function growFur(body: SkinnedMesh, o: Omit<FurOptions, "strands" | "uniforms" | "map"> & Partial<Pick<FurOptions, "strands" | "uniforms" | "map">>) {
-  const full: FurOptions = {
-    strands: strandTexture(), uniforms: furUniforms(), map: (body.material as any).map, ...o,
-  };
-  body.material = furMaterial("skin", full);
-  const shells = body.clone() as SkinnedMesh & { count: number };
-  shells.name = `${body.name}_shells`;
-  shells.bind(body.skeleton, body.bindMatrix);
-  shells.material = furMaterial("hair", full);
-  (shells.material as any).side = DoubleSide;
-  shells.count = full.shells;
-  shells.castShadow = false;
-  shells.receiveShadow = true;
-  body.castShadow = body.receiveShadow = true;
-  body.parent!.add(shells);
-  return { skin: body, shells, uniforms: full.uniforms };
+  const full: FurOptions = { strands: strandTexture(), uniforms: furUniforms(), map: (body.material as any).map, ...o }, coat = body.clone() as SkinnedMesh & { count: number };
+  coat.name = `${body.name}_coat`; coat.bind(body.skeleton, body.bindMatrix); coat.material = furMaterial(full); (coat.material as any).side = DoubleSide; coat.count = full.shells + 1; body.parent!.add(coat);
+  body.geometry = arrange(body.geometry.clone()); body.material = solid({}, "shade"); body.userData.shadeOnly = true;
+  return { coat, uniforms: full.uniforms };
 }

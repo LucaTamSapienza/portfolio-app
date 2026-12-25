@@ -12,10 +12,10 @@ export class CameraRig {
   readonly camera = new PerspectiveCamera(50, 1, 0.08, 1800);
   /** Drag offsets the visitor has asked for. They fade away once the ride goes on. */
   yawOff = 0; pitchOff = 0;
-  /** A place can ask for a different framing: yaw in radians, shift to the side, distance factor. */
-  bias = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0 };
+  /** A place can ask for a different framing: yaw in radians, shift to the side, distance factor, eyes lifted by some radians. */
+  bias = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   shake = 0;
-  private b = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0 };
+  private b = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
   private lift = new Spring(0, 1.7, 0.75); private t = 0;
   private shot: Shot | null = null; private mix = 1; private mixRate = 1;
@@ -37,7 +37,7 @@ export class CameraRig {
   update(dt: number, s: Subject, input: Input, ground: Ground | null, walls: Colliders | null, aspect: number) {
     this.t += dt;
     const [lx, ly, lz] = input.look();
-    for (const k of ["yaw", "side", "dist", "height", "fov"] as const) this.b[k] = damp(this.b[k], this.bias[k], 1.6, dt);
+    for (const k of ["yaw", "side", "dist", "height", "fov", "up"] as const) this.b[k] = damp(this.b[k], this.bias[k], 1.6, dt);
     if (Math.abs(lx) + Math.abs(ly) > 1e-5 || input.dragging) this.idle = 0; else this.idle += dt;
     this.yawOff = wrap(this.yawOff - lx); this.pitchOff = clamp(this.pitchOff + ly * 0.7, -0.5, 0.95);
     this.zoom = clamp(this.zoom + lz, 0.62, 2.1);
@@ -73,7 +73,7 @@ export class CameraRig {
     const cam = this.camera;
     this.fov = damp(this.fov, lerp(lerp(46, 58, fast), lerp(60, 70, fast), portrait) + this.b.fov, 2.8, dt);
     this.roll = damp(this.roll, -s.lean * 0.13, 5, dt);
-    cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateZ(-this.roll);
+    cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(this.b.up); cam.rotateZ(-this.roll);
     cam.fov = this.fov;
 
     // staged views blend in and out of the ride

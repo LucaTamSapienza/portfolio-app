@@ -25,5 +25,5 @@ export function ageSign(n: number) {
     const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; m = solid({ map: t, lit: 0, specular: 0, shine: 0.95 }, "sign"); m.userData.shared = true; made.set(n, m);
   }
   if (!shell) { shell = solid({ color: 0x0b0a09, lit: 0, specular: 0, shine: 1 }, "sign_box"); shell.userData.shared = true; }
-  const o = new Group(), f = new Mesh(arrange(new PlaneGeometry(W, H)), m); f.position.z = 0.081; o.add(f, new Mesh(arrange(new BoxGeometry(W + 0.07, H + 0.07, 0.16)), shell)); return o;
+  const o = new Group(), f = new Mesh(arrange(new PlaneGeometry(W, H)), m); f.position.z = 0.081; o.add(f, new Mesh(arrange(new BoxGeometry(W + 0.07, H + 0.07, 0.16)), shell)); o.children.forEach((c) => (c.receiveShadow = true)); return o;
 }

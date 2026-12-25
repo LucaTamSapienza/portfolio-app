@@ -1,20 +1,43 @@
-// The renderer and what happens to a frame after it is drawn.
-import { AgXToneMapping, HalfFloatType, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
-import { Fn, mix, mrt, output, pass, renderOutput, screenUV, uniform, vec3, vec4, velocity, float, luminance, hash, time, screenCoordinate, smoothstep } from "three/tsl";
-import { bloom } from "three/addons/tsl/display/BloomNode.js";
-import { taau } from "three/addons/tsl/display/TAAUNode.js";
-import { sharpen } from "three/addons/tsl/display/SharpenNode.js";
+// The renderer and what happens to a frame after it is drawn. Few passes, because each one is a shader somebody has to
+// wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
+import { AgXToneMapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
+import * as TSL from "three/tsl";
+import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
+
+const { Fn, clamp, float, floor, fract, hash, ivec2, luminance, max, min, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
+type N = any;
+
+/** Pixels on the long side of the picture of what glows. Its smaller copies make the wider halos. */
+const GLOW = 512;
+/** Halo sizes, as copies of that picture, and how much each one counts. */
+const HALOS = [[0, 0.42], [2, 0.51], [3, 0.6], [5, 0.69], [6, 0.78]] as const;
+
+/** A small picture drawn large without showing its squares: four taps that weigh like sixteen (cubic B-spline). */
+function smoothly(t: N, at: N, size: N, level: number): N {
+  const s = size.div(2 ** level).toVar(), p = at.mul(s).sub(0.5).toVar(), i = floor(p).toVar(), f = fract(p).toVar(), o = f.oneMinus().toVar();
+  const w0 = o.mul(o).mul(o).div(6).toVar(), w1 = f.mul(f).mul(f.mul(3).sub(6)).add(4).div(6).toVar(), w3 = f.mul(f).mul(f).div(6).toVar(), g0 = w0.add(w1).toVar(), g1 = g0.oneMinus().toVar();
+  const a = i.sub(0.5).add(w1.div(g0)).div(s).toVar(), b = i.add(1.5).add(w3.div(g1)).div(s).toVar(), tap = (x: N, y: N) => t.sample(vec2(x, y)).level(float(level)).rgb;
+  return tap(a.x, a.y).mul(g0.x).add(tap(b.x, a.y).mul(g1.x)).mul(g0.y).add(tap(a.x, b.y).mul(g0.x).add(tap(b.x, b.y).mul(g1.x)).mul(g1.y));
+}
+/** Back to crisp after frames are averaged over time: AMD's contrast adaptive sharpening, on light squeezed between 0 and 1. */
+function crisp(t: N, exposure: N, amount: number): N {
+  const p = ivec2(floor(uv().mul(vec2(textureSize(textureLoad(t)))))).toVar(), squeeze = (c: N) => { const e = max(c, 0).mul(exposure).toVar(); return e.div(luminance(e).add(1)).sqrt(); }, tap = (x: number, y: number) => squeeze(textureLoad(t, p.add(ivec2(x, y))).rgb).toVar();
+  const e = tap(0, 0), b = tap(0, -1), d = tap(-1, 0), f = tap(1, 0), h = tap(0, 1), lo = min(min(b, d), min(f, h)).toVar(), hi = max(max(b, d), max(f, h)).toVar();
+  const under = min(lo, e).div(max(hi.mul(4), 1e-4)), over = max(hi, e).oneMinus().div(min(lo.mul(4).sub(4), -1e-4)), k = max(under.negate(), over), lobe = clamp(max(k.r, max(k.g, k.b)), -0.1875, 0).mul(amount).toVar();
+  const s = b.add(d).add(f).add(h).mul(lobe).add(e).div(lobe.mul(4).add(1)).max(0).toVar(), q = s.mul(s).toVar(); return q.div(max(luminance(q).oneMinus(), 0.02)); // squeezed light, let go again: it comes back already exposed
+}
 
 export class Stage {
   readonly scene = new Scene();
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), fadeColor: uniform(vec3(0)) as any };
-  private pipeline!: RenderPipeline; private scenePass: any; private factor = 1; private size = new Vector2();
-  onTier: ((t: Tier) => void) | null = null;
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), fadeColor: uniform(vec3(0)) as N };
+  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
+  /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
+  onThrift: ((level: number) => void) | null = null;
   constructor(readonly canvas: HTMLCanvasElement) {}
   get webgpu() { return !!(this.renderer.backend as any).isWebGPUBackend; }
 
@@ -24,32 +47,29 @@ export class Stage {
     this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap; this.renderer.toneMapping = NoToneMapping; this.renderer.info.autoReset = false;
     await this.renderer.init();
-    this.setTier(guessTier(this.webgpu));
+    this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.build(); this.resize();
   }
-  setTier(name: TierName) { this.tier = TIERS[name]; this.build(); this.resize(); this.onTier?.(this.tier); }
 
   private build() {
-    const { scene, camera, look } = this, t = this.tier, L: any = look;
-    this.pipeline?.dispose();
-    const p = pass(scene, camera, { samples: t.temporal ? 0 : 4 }); this.scenePass = p;
-    let c: any;
-    if (t.temporal) {
-      p.setMRT(mrt({ output, velocity }));
-      c = taau(p.getTextureNode("output"), p.getTextureNode("depth"), p.getTextureNode("velocity"), camera);
-    } else c = p.getTextureNode("output");
-    const beauty = c; this.meter.source = p.getTextureNode("output");
-    if (t.bloom) c = c.add(bloom(beauty, 1, 0.72, 1.05).mul(L.bloom));
+    const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 }));
+    if (t.temporal) p.setMRT(mrt({ output, velocity }));
+    const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.source = raw;
+    if (t.bloom) {
+      const bright = Fn(() => { const step = float(0.25).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = clamp(beauty.sample(uv().add(vec2(i - 1.5, j - 1.5).mul(step))).rgb, 0, 60).toVar(); sum = sum.add(c.mul(smoothstep(1, 1.12, luminance(c)))); } return vec4(sum.div(16), 1); });
+      this.glow = rtt(bright(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
+    }
     const graded = Fn(() => {
-      const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc);
-      let col: any = c.rgb.mul(L.exposure).mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette));
-      col = mix(col, vec3(L.fadeColor), L.fade);
+      const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
+      let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
+      if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
+      col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)); col = mix(col, vec3(L.fadeColor), L.fade);
       col = renderOutput(vec4(col, 1), AgXToneMapping, SRGBColorSpace).rgb;
       // AgX is flat by design: a little contrast and colour back, as a colourist would
-      const l = luminance(col); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006);
+      const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006);
       const g = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1920)).add(time.fract().mul(4096))).sub(0.5);
       return vec4(col.add(g.mul(L.grain).mul(float(1).sub(l.mul(0.7)))).max(0), 1);
-    })();
-    this.pipeline = new RenderPipeline(this.renderer, t.temporal ? sharpen(graded as any, 0.35 as any) : graded); this.pipeline.outputColorTransform = false;
+    });
+    this.pipeline = new RenderPipeline(this.renderer, graded()); this.pipeline.outputColorTransform = false;
   }
   /** A smaller picture of the scene, drawn with the very same shaders as the big one: same attachments, nothing new to compile. */
   sheet(w: number, h: number, o: object = {}) {
@@ -61,10 +81,16 @@ export class Stage {
   /** Compiles what is about to appear, exactly as it will be drawn, without holding anybody up. Culling and layers are set aside: what is behind
    *  the corner and what only shows up in reflections and shadows is ready too. `hurry`: nobody is riding yet, so do not wait for a frame between
    *  one bit of work and the next (three does, and at start-up that doubles the wait). */
-  async compile(o: Object3D, progress?: (k: number) => void, hurry = false) {
-    const raf = globalThis.requestAnimationFrame; if (hurry) globalThis.requestAnimationFrame = (f) => { const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
-    try { await this.gather(o, progress); } finally { globalThis.requestAnimationFrame = raf; }
+  async compile(o: Object3D, progress?: (k: number) => void, hurry = false) { await (hurry ? hurried(() => this.gather(o, progress)) : this.gather(o, progress)); }
+  /** A dress rehearsal. `frame` draws everything once, shadows, reflections and last touches included, but every shader still missing is asked
+   *  for in the background and whatever needs it is skipped. The page keeps breathing while they arrive; what was drawn meanwhile is not good. */
+  async rehearse(frame: () => void) {
+    const b = this.renderer.backend as any, jobs: Promise<void>[] = [], make = b.createRenderPipeline, draw = b.draw;
+    b.createRenderPipeline = function (o: N, p: N) { return make.call(this, o, p ?? jobs); }; b.draw = function (o: N, info: N) { if (this.get(o.pipeline).pipeline) draw.call(this, o, info); };
+    await hurried(async () => { try { frame(); } finally { delete b.createRenderPipeline; delete b.draw; } await Promise.all(jobs); });
   }
+  /** Milliseconds the graphics card needs for a frame, asked before anybody is looking. */
+  async measure(frame: () => void, n = 4) { const q = (this.renderer.backend as any).device?.queue; if (!q) return 0; frame(); await q.onSubmittedWorkDone(); const t = performance.now(); for (let i = 0; i < n; i++) frame(); await q.onSubmittedWorkDone(); return (performance.now() - t) / n; }
   private async gather(o: Object3D, progress?: (k: number) => void) {
     const r = this.renderer, p = this.scenePass, t = r.getRenderTarget(), m = r.getMRT(), hidden: Object3D[] = [], c = this.camera.clone() as PerspectiveCamera;
     c.layers.enableAll(); c.updateMatrixWorld(); p._setupRenderTarget(r); r.getDrawingBufferSize(this.size); p.setSize(this.size.x, this.size.y); r.setRenderTarget(p.renderTarget); r.setMRT(p._mrt);
@@ -78,13 +104,19 @@ export class Stage {
     const out = t.temporal ? dpr : Math.min(dpr, t.scale * this.factor * Math.max(1, dpr * 0.8));
     this.renderer.setPixelRatio(out); this.renderer.setSize(w, h, false);
     this.scenePass.setResolutionScale(t.temporal ? Math.min(1, (t.scale * this.factor) / dpr) : 1);
+    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); this.glow.width = a; this.glow.height = b; this.glow.setSize(a, b); this.sheetSize.value.set(a, b); }
   }
-  /** Feed with the time a frame took: quality follows. */
+  /** Feed with the time a frame took: sharpness follows, then the extras. The shaders never change under somebody's wheels. */
   govern(ms: number, dt: number) {
-    const s = this.governor.sample(ms, dt), order: TierName[] = ["low", "medium", "high", "ultra"];
-    if (Math.abs(this.governor.factor - this.factor) > 0.01) { this.factor = this.governor.factor; this.resize(); }
-    if (s === "down") { const i = order.indexOf(this.tier.name); if (i > 0) this.setTier(order[i - 1]); }
+    const s = this.governor.sample(ms, dt); if (Math.abs(this.governor.factor - this.factor) > 0.01) this.sharpness(this.governor.factor);
+    if (s) this.onThrift?.(s);
   }
+  sharpness(k: number) { this.factor = this.governor.factor = k; this.resize(); }
   render() { this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
+}
+/** Work that three spreads over many frames, done without waiting for them. */
+async function hurried<T>(job: () => Promise<T>): Promise<T> {
+  const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = (f) => { const c = new MessageChannel(); c.port1.onmessage = () => f(performance.now()); c.port2.postMessage(0); return 0; };
+  try { return await job(); } finally { globalThis.requestAnimationFrame = raf; }
 }
