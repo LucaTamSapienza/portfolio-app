@@ -81,10 +81,10 @@ fences.forEach((l) => l.forEach((q, i) => i && p.segment(l[i - 1], q))); p.zone(
 
 // who works here at night has to leave the car somewhere: two short rows at the ends of the arches, where the ride has not begun to look up or has stopped,
 // and two by the kerb where the day arrives. Iron posts keep them off the step of the monument, and the stall that sells water is shut
-const by = (type, deg, out, box = [0.9, 2.05], turn = 0) => { const [x, z] = E(deg, out), [a, b] = [E(deg - 0.5, out), E(deg + 0.5, out)]; p.prop(type, x, z, Math.atan2(b[0] - a[0], b[1] - a[1]) + turn, { box }); };
+const by = (type, deg, out, box = [0.9, 2.05], turn = 0) => { const [x, z] = E(deg, out), [a, b] = [E(deg - 0.5, out), E(deg + 0.5, out)]; p.prop(type, x, z, Math.atan2(b[0] - a[0], b[1] - a[1]) + turn, { box, /* a phone does without them */ extra: 1 }); };
 by("car_hatch_grey", 13.5, 10.4); by("car_panda_white", 17.4, 10.3, [0.82, 1.75]); by("car_hatch_blue", 21.3, 10.5, undefined, Math.PI);
 by("car_hatch_white", 156.5, 10.3); by("scooters", 160.2, 10.2, [1, 1.3], Math.PI / 2); by("car_panda_red", 164, 10.4, [0.82, 1.75], Math.PI);
-p.line("car", "arrivo", "L", 47, 55, 6.2, -1.0, { box: [0.85, 1.9], kinds: ["car_hatch_grey", "car_panda_blue"] });
+p.line("car", "arrivo", "L", 47, 55, 6.2, -1.0, { box: [0.85, 1.9], kinds: ["car_hatch_grey", "car_panda_blue"], extra: 1 });
 { const posts = [[128, 143], [38, 50]].flatMap(([a, b]) => Array.from({ length: 8 }, (_, i) => E(a + ((b - a) * i) / 7, 7.4))); p.zone("posts", posts.map((q) => q.map((v) => Math.round(v * 100) / 100))); posts.forEach(([x, z]) => p.out.colliders.circles.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 0.14])); }
 { const [x, z] = E(117, 30.2), a = Math.atan2(-x, -z); p.zone("kiosk", [x, z, a].map((v) => Math.round(v * 1000) / 1000)); p.out.colliders.boxes.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, 1.5, 1.2, Math.round(a * 1000) / 1000]); }
 
