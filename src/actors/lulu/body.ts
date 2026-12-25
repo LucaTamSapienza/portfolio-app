@@ -29,7 +29,7 @@ export class Lulu {
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
   private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private collar: Collar | null = null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
-  constructor(gltf: GLTF, light: ActorLight, private readonly shells: number, /** Another cat: his own two drawings of a coat, and eyes the colour of amber. */ coat?: { map: Texture; far: Texture }) {
+  constructor(gltf: GLTF, light: ActorLight, private readonly shells: number, /** Another cat: his own two drawings of a coat, and eyes the colour of amber. */ private readonly coat?: { map: Texture; far: Texture }) {
     this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); if (coat) Collar.piece(this.cat)?.removeFromParent(); else { this.collar = Collar.on(this.cat, body); if (this.collar) Collar.press(body.geometry); } this.fur = growFur(body, { shells, ...coat }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map, !!coat);
     for (const s of ["l", "r"]) { const e = get(`eyeball_${s}`); bulge(arrange(e.geometry)); e.material = this.eye.material; get(`cornea_${s}`).removeFromParent(); }
     underSky(this.fur.coat.material as any); (this.fur.coat.material as any).userData.look = {}; outfit(this.cat); light.favour(this.cat); this.cat.traverse((o) => { o.frustumCulled = false; if ((o as Mesh).isMesh) { o.castShadow = !/coat|whiskers|eyeball/.test(o.name); o.receiveShadow = true; } });
@@ -42,6 +42,8 @@ export class Lulu {
     this.whiskers = hairs;
     this.pose("backpack", true);
   }
+  /** The pictures nobody else wears. Shapes and bones go with whatever scene the cat is in. */
+  dispose() { this.coat?.map.dispose(); this.coat?.far.dispose(); this.eye.dispose(); }
   /** What she does while she is not walking. */
   pose(name: "backpack" | "sit" | "idle" | "lick" | "look", now = false) { if (!this.clips.has(name)) return; this.still = name; if (now) this.clips.forEach((a, n) => { if (!/^(blink|ear_|meow)/.test(n)) a.weight = n === name ? 1 : 0; }); }
   once(name: "meow" | "blink" | "ear_l" | "ear_r") { const a = this.clips.get(name); if (!a) return; a.reset(); a.setLoop(LoopOnce, 1); a.play(); }

@@ -12,6 +12,10 @@ export const carry = (TSL as any).uniform(new Vector3());
 let adds = false;
 /** Whether frames are added up over time on this machine. */
 export const addUp = (yes: boolean) => { adds = yes; };
+/** Whether every frame stands alone, as on a phone. There the edge of a leaf is smoothed by the four samples of its pixel, like the edge of a wall: see `edged`. */
+export const alone = () => !adds;
+/** The alpha of a cut-out for a material with `alphaToCoverage`: the engine starts its ramp at the threshold, and half a pixel earlier nothing gets thinner. */
+export const edged = (a: any) => (alone() ? a.add((TSL as any).fwidth(a).mul(0.5)) : a);
 /** One throw of the dice for the whole frame, from 0 to 1, where frames add up. Always 0 where each stands alone. */
 export const throwOf = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => (adds ? (f.frameId * 0.6180339887) % 1 : 0));
 /** The same for dice that are different in every pixel. Those never advance by equal steps: whatever slid across the picture at that very pace got the same number

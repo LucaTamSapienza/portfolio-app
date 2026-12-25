@@ -2,6 +2,7 @@
 import { DoubleSide, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { knob } from "../../core/family.ts";
+import { alone, edged } from "../../core/grain.ts";
 import { LeafMaterial, StreetMaterial, isPiece, settle, soft, spot, texel } from "./light.ts";
 import { bump, pixels, type Macro } from "./surface.ts";
 import { paling } from "./thin.ts";
@@ -52,8 +53,8 @@ export function leafGraph(leaves: Texture): () => LeafMaterial {
     tone = mix(grown, vec3(dot(grown, vec3(0.2126, 0.7152, 0.0722))).mul(vec3(0.92, 0.98, 1.12)), mask.w.mul(0.5)); // chlorophyll first, and then what the summer has done to it. After sunset (w) the yellow goes first, and what is left is no brighter than the pavement next to it
   const nodes = {
     // light that falls on a crown goes in, turns round among the leaves and comes out where it is wanted: on the side in the shade there is more of it than a wall would have
-    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(mix(float(1.45), float(0.95), wild)); return vec4(tone, a); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(mix(vec3(1.3, 1.5, 0.45), vec3(0.72, 0.78, 0.42), wild)).mul(deep.mul(deep)),
+    colorNode: Fn(() => { settle(normalViewGeometry); soft.mulAssign(mix(float(1.45), float(0.95), wild)); return vec4(tone, edged(a)); })(), roughnessNode: float(0.6), lightMapNode: soft, thicknessColorNode: tone.mul(mix(vec3(1.3, 1.5, 0.45), vec3(0.72, 0.78, 0.42), wild)).mul(deep.mul(deep)),
     thicknessDistortionNode: float(0.3), thicknessAmbientNode: float(0), thicknessAttenuationNode: float(1), thicknessPowerNode: float(3), thicknessScaleNode: float(0.3),
   };
-  return () => { const m = new LeafMaterial(); Object.assign(m, nodes, { side: DoubleSide, shadowSide: DoubleSide, alphaTest: 0.42, specularIntensity: 0.025, vertexColors: false }); return m; };
+  return () => { const m = new LeafMaterial(); Object.assign(m, nodes, { side: DoubleSide, shadowSide: DoubleSide, alphaTest: 0.42, alphaToCoverage: alone(), specularIntensity: 0.025, vertexColors: false }); return m; };
 }

@@ -20,6 +20,7 @@ export class Eye {
     this.map = new DataTexture(this.px, N, N, RGBAFormat); this.map.colorSpace = SRGBColorSpace; this.map.magFilter = LinearFilter; this.map.minFilter = LinearMipmapLinearFilter; this.map.generateMipmaps = true; this.map.anisotropy = 4;
     this.material = solid({ map: this.map, rough: 0.05, specular: 1 }, "eye"); this.pupil = 0.35;
   }
+  dispose() { this.map.dispose(); }
   /** 0 is the slit of full sun, 1 the round black well of the night. */
   set pupil(v: number) {
     if (Math.abs(v - this.now) < 0.03) return; this.now = v;

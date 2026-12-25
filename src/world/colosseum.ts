@@ -327,7 +327,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
       }
       for (const p of pieces.values()) for (const d of p.draws) { const g = d.mesh.geometry as InstancedBufferGeometry; d.mesh.visible = g.instanceCount > 0; if (g.instanceCount) { d.ids.needsUpdate = true; stats.draws++; } }
     },
-    dispose() { root.removeFromParent(); for (const p of pieces.values()) p.draws.forEach((d) => d.mesh.geometry.dispose()); apron.geometry.dispose(); gates.mesh.geometry.dispose(); (gates.mesh.material as any).dispose(); iron.mesh.geometry.dispose(); (iron.mesh.material as any).dispose(); (apron.material as any).dispose(); stoneMat.dispose(); [stoneC, stoneN, stains, lightA, lightB, fan, places, lit, black].forEach((t) => t.dispose()); },
+    dispose() { root.removeFromParent(); ghost.geometry.dispose(); (ghost.material as any).dispose(); for (const p of pieces.values()) p.draws.forEach((d) => d.mesh.geometry.dispose()); apron.geometry.dispose(); gates.mesh.geometry.dispose(); (gates.mesh.material as any).dispose(); iron.mesh.geometry.dispose(); (iron.mesh.material as any).dispose(); (apron.material as any).dispose(); stoneMat.dispose(); [stoneC, stoneN, stains, lightA, lightB, fan, places, lit, black].forEach((t) => t.dispose()); },
   };
   return api;
 }

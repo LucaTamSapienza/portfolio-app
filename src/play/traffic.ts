@@ -87,7 +87,8 @@ class Vehicle implements Oncoming {
   }
   /** Horn and lights. */
   answer(times = 1) { this.flash = 0.5; this.voice?.horn(times); }
-  leave() { this.voice?.rest(); this.smoke?.dispose(); this.root.removeFromParent(); this.shade.removeFromParent(); }
+  /** Out of sight. What it is made of goes back with the whole place, or the next one of its kind would find nothing on the graphics card. */
+  leave() { this.voice?.rest(); this.smoke?.dispose(); this.root.visible = this.shade.visible = false; }
 }
 
 /** Oranges: some stay in the van, some decide to see the city. */
@@ -96,7 +97,7 @@ class Oranges {
   constructor(readonly g: Game, readonly place: Place) {
     const r = this.r, one = new SphereGeometry(1, 10, 7), list: BufferGeometry[] = [], m = new Matrix4(), q = new Quaternion(), e = new Vector3();
     // a heap that fills the back of the van: a layer, then what stays on a layer
-    for (let k = 0; k < 74; k++) { const up = k < 40 ? 0 : k < 64 ? 1 : 2, R = 0.043 + r() * 0.008; e.set((r() - 0.5) * (0.98 - up * 0.3), 0.72 + up * 0.066 + r() * 0.012, -0.34 - r() * (0.98 - up * 0.2) - up * 0.1); const s = one.clone().applyMatrix4(m.compose(e, q, new Vector3(R, R * 0.94, R))); const n = s.getAttribute("position").count, c = 0.82 + r() * 0.3; s.setAttribute("color", new BufferAttribute(new Float32Array(n * 3).fill(1).map((_, i) => (i % 3 === 1 ? c * (0.92 + r() * 0.0) : c)), 3)); list.push(s); }
+    for (let k = 0; k < 74; k++) { const up = k < 40 ? 0 : k < 64 ? 1 : 2, R = 0.043 + r() * 0.008; e.set((r() - 0.5) * (0.98 - up * 0.3), 0.72 + up * 0.066 + r() * 0.012, -0.34 - r() * (0.98 - up * 0.2) - up * 0.1); const s = one.clone().applyMatrix4(m.compose(e, q, new Vector3(R, R * 0.94, R))); const n = s.getAttribute("position").count, c = 0.8 + r() * 0.2; /* never above one: colours travel as bytes, and a byte too full goes back to zero and makes a lime of an orange */ s.setAttribute("color", new BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? c * 0.92 : c)), 3)); list.push(s); }
     this.heap = new Mesh(arrange(mergeGeometries(list)!), this.skin); this.heap.name = "oranges"; this.heap.receiveShadow = true; one.dispose();
     const ball = arrange(new SphereGeometry(1, 16, 11)), under = stains([{ m: new Matrix4(), w: 0.02, l: 0.02 }]); for (let k = 0; k < 11; k++) { const o = new Group(), b = new Mesh(ball, this.skin), R = 0.043 + r() * 0.008; b.scale.set(R, R * 0.95, R); b.castShadow = b.receiveShadow = true; o.add(b); const s = under.clone(); s.scale.setScalar(0.13); s.name = "under"; o.add(s); o.visible = false; asMoving(b); this.loose.push({ o, v: new Vector3(), ball: b, r: R, spin: new Quaternion(), still: 0 }); }
   }

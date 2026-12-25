@@ -1,5 +1,5 @@
 // There is a ginger cat. Wherever the ride goes he is already there, sitting, and he has been for a while. Lulù noticed.
-import { Color, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Mesh, type Object3D } from "three/webgpu";
+import { Color, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Mesh } from "three/webgpu";
 import { Lulu } from "../actors/lulu/body.ts";
 import { softAt } from "../actors/lit.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
@@ -31,11 +31,11 @@ const CHAIR = 0.452, SUNNED = new Color(1.4, 1.4, 1.4);
 
 export const ginger: PlayMaker = (g: Game, place: Place): Play => {
   const at = SEATS[place.name]?.(place); if (!at) return { spots: [] };
-  let him: Lulu | null = null, chair: Object3D | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi to the cat", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
+  let him: Lulu | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi to the cat", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
   void g.rider.later.then(async () => {
     const draw = async (n: string) => { const t = await new TextureLoader().loadAsync(`${g.assets.base}actors/${n}.webp`); t.flipY = false; t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t; };
     const [file, map, distant] = await Promise.all([g.assets.again("actors/lulu_lod1.glb"), draw("ginger"), draw("ginger_far")]); if (!file || gone) return; const y = place.ground.height(at.x, at.z); let s: Vector3 | null = at.y === undefined ? null : new Vector3(at.x, at.chair === undefined ? at.y : y + at.y, at.z);
-    if (at.chair !== undefined) { const m = (await g.assets.model("props/chair.glb"))?.scene; if (!m || gone) return; outfit(m); m.position.set(at.x, y, at.z); m.rotation.y = at.chair; const soft = g.soft ? softAt(g.soft, at.x, y, at.z) : null; m.traverse((o) => { o.userData.tint = SUNNED; if (soft) o.userData.soft = soft; }); place.walls.box(at.x, at.z, 0.3, 0.3, at.chair); await g.stage.compile(m); if (gone) return; place.root.add(m); asStatic(m); chair = m; }
+    if (at.chair !== undefined) { const m = (await g.assets.model("props/chair.glb"))?.scene; if (!m || gone) return; outfit(m); m.position.set(at.x, y, at.z); m.rotation.y = at.chair; const soft = g.soft ? softAt(g.soft, at.x, y, at.z) : null; m.traverse((o) => { o.userData.tint = SUNNED; if (soft) o.userData.soft = soft; }); place.walls.box(at.x, at.z, 0.3, 0.3, at.chair); await g.stage.compile(m); if (gone) return; place.root.add(m); asStatic(m); }
     // a car can still be on its way: he waits for something to sit on
     for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
     const c = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6, { map, far: distant }); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
@@ -54,6 +54,6 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
       heed = damp(heed, near && (Math.abs(rel) < 2.1 || her) ? 1 : 0, 3, dt); yaw = damp(yaw, heed * clamp(rel, -1.3, 1.3) + (1 - heed) * 0.5 * Math.sin(t * 0.4), 4.5, dt); pitch = damp(pitch, heed * clamp(up, -0.6, 0.5), 4.5, dt); him.look(yaw, pitch, Math.sin(t * 0.7) * 0.03); him.pupil(1 - Math.min(1, g.air.brightness * 1.1)); him.update(dt, 0);
       if (met.has(place.name) || g.scene) return; v.copy(p).project(cam); const inside = v.z < 1 && Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.95 && d < 15 + 4 * smooth(0, 10, s.speed); seen = inside ? seen + dt : 0; if (seen > 0.35) { met.add(place.name); const line = LINES[Math.min(met.size, LINES.length) - 1]; if (line) g.hud.say(place.name === "colosseo" ? LINES[4] : line); }
     },
-    dispose() { gone = true; g.contact.guest.off(); him?.root.removeFromParent(); chair?.removeFromParent(); him = chair = null; },
+    dispose() { gone = true; g.contact.guest.off(); him?.dispose(); him = null; }, /* he and his chair stay where they are: the place takes them away with everything else */
   };
 };

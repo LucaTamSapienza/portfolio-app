@@ -3,7 +3,8 @@
 import { DirectionalLight, Object3D, ShadowBaseNode, Vector2, Vector3 } from "three/webgpu";
 import { Fn, If, float, max, mix, positionWorld, property, shadow, smoothstep, uniform, vec4 } from "three/tsl";
 import { knob } from "../core/family.ts";
-import { DISC, Sheet, penumbra } from "./penumbra.ts";
+import { alone } from "../core/grain.ts";
+import { DISC, Sheet, penumbra, plain } from "./penumbra.ts";
 import { stripes, within } from "./slats.ts";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
@@ -42,13 +43,13 @@ export class SunShadow extends ShadowBaseNode {
   private maps: any[] = [];
   private strength = uniform(1);
   private dir = new Vector3(0, -1, 0); private at = new Vector3(1e9, 0, 0); private r = new Vector3(); private u = new Vector3(); private c = new Vector3(); private m = new Vector3();
-  constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number; /** Edges as soft as the distance asks: it takes an eye that adds up its frames. */ soft?: boolean }) {
+  constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number; /** Edges as soft as the distance asks. */ soft?: boolean }) {
     super(sun);
     for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span.set(span, span); s.shadowNode = undefined;
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
       // the first sun comes over a roof a hundred and fifty metres away: that edge, on the road, is ten steps long and not a line
-      if (o.soft) s.filterNode = penumbra(c.sheet, layer === MOVING ? { looks: 5, taps: 12, widest: 0.09, still: true } : span === 400 ? { looks: 6, taps: 8, widest: 0.85 } : { looks: 6, taps: 10, widest: 0.85 });
+      s.filterNode = !o.soft ? plain(c.sheet) : penumbra(c.sheet, layer === MOVING ? { looks: 5, taps: 12, widest: 0.09, still: true } : { looks: alone() ? 8 : 6, taps: alone() ? 20 : span === 400 ? 8 : 10, widest: 0.85 });
       if (span === 400) c.sheet.least.value = 1.6; this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
   }

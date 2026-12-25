@@ -1,6 +1,7 @@
 // One place in memory: its map, everything drawn on it, and its two tunnels.
 import { Color, Group, type Matrix4 } from "three/webgpu";
 import type { Bulb } from "../core/bulbs.ts";
+import { free } from "../core/free.ts";
 import type { Colosseum } from "./colosseum.ts";
 import type { Layout } from "./layout.ts";
 import type { Level } from "./level.ts";
@@ -54,11 +55,6 @@ export class Place extends PlaceMap {
     // materials that outlive the place remember who wore them, and through one sign on a wall they would keep the whole street
     this.root.traverse((o: any) => { if (o.isMesh) o.dispose(); });
     this.leave.forEach((f) => f()); this.root.removeFromParent(); Object.values(this.runs).forEach((r) => r.dispose()); this.level?.dispose();
-    this.root.traverse((o: any) => {
-      if (!o.isMesh || o.userData.shared) return; o.geometry?.dispose();
-      // pictures drawn by hand for this place only: soft stains, splashes, words. Those of the library stay
-      for (const m of [o.material].flat()) for (const v of Object.values(m?.userData?.look ?? {}) as any[]) if (v?.isTexture && (v.isDataTexture || v.isCanvasTexture) && v.image?.width > 1 && !v.userData.shared && !m.userData.shared) v.dispose();
-      for (const m of [o.material].flat()) if (m && !m.userData?.shared) { for (const v of Object.values(m)) if ((v as any)?.isTexture && !(v as any).userData?.shared) (v as any).dispose(); m.dispose(); }
-    });
+    free(this.root);
   }
 }

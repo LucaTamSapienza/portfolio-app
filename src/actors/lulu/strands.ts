@@ -3,9 +3,11 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RG
 /**
  * A tile seen from above the skin: every strand is a small cone.
  * R how high the hair still exists at this texel, G a random number per strand, B a softer, wider height for the tufts.
- * Made in memory, so it costs nothing to download.
+ * Made in memory, so it costs nothing to download, and once: her coat, his hair and the other cat share it.
  */
+let made: DataTexture | null = null;
 export function strandTexture(size = 512, cells = 128): DataTexture {
+  if (made) return made;
   let seed = 7;
   const rnd = () => {
     seed = (seed + 0x6d2b79f5) | 0;
@@ -47,6 +49,6 @@ export function strandTexture(size = 512, cells = 128): DataTexture {
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.needsUpdate = true;
-  t.name = "strands";
-  return t;
+  t.name = "strands"; t.userData.shared = true;
+  return (made = t);
 }

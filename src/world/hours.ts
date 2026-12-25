@@ -126,7 +126,7 @@ export class Air {
   hour: Hour = HOURS.borgata; private open = 1; private fine = false; private place: Level | null = null; private exposure = 1; private power = 1; private rig = new Group();
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
-    this.shadow = new SunShadow(s, { far: t.shadow, near: t.shadow, moving: t.dynShadow, nearSpan: 110, movingSpan: 9, soft: t.temporal }); (s.shadow as any).shadowNode = this.shadow;
+    this.shadow = new SunShadow(s, { far: t.shadow, near: t.shadow, moving: t.dynShadow, nearSpan: 110, movingSpan: 9, soft: t.name !== "low" }); (s.shadow as any).shadowNode = this.shadow;
     this.rig.add(s, s.target, this.fill, this.beam, this.beam.target); this.rig.traverse((o) => o.layers.enableAll()); this.shadow.attach(this.rig);
     const u: any = this.u, dir = positionWorldDirection;
     const sky = (d: any) => {

@@ -187,7 +187,8 @@ export function arrange(g: BufferGeometry): BufferGeometry {
   if (g.userData.arranged) return g; g.userData = { ...g.userData, arranged: true }; const n = g.attributes.position.count, a = g.attributes as Record<string, BufferAttribute>;
   const floats = (k: string, size: number, fallback = 0) => { const s = a[k], out = new Float32Array(n * size).fill(fallback); if (s && s.array instanceof Float32Array && !s.normalized && s.itemSize === size && !(s as any).isInterleavedBufferAttribute) return s; if (s) for (let i = 0; i < n; i++) { out[i * size] = s.getX(i); out[i * size + 1] = s.getY(i); if (size > 2) out[i * size + 2] = s.getZ(i); } return new BufferAttribute(out, size); };
   const norm = new Int16Array(n * 4); if (a.normal) for (let i = 0; i < n; i++) { norm[i * 4] = a.normal.getX(i) * 32767; norm[i * 4 + 1] = a.normal.getY(i) * 32767; norm[i * 4 + 2] = a.normal.getZ(i) * 32767; }
-  const col = new Uint8Array(n * 4).fill(255); if (a.color) for (let i = 0; i < n; i++) { col[i * 4] = a.color.getX(i) * 255 + 0.5; col[i * 4 + 1] = a.color.getY(i) * 255 + 0.5; col[i * 4 + 2] = a.color.getZ(i) * 255 + 0.5; }
+  // a byte that is too full starts again from nothing: without the lid an orange a little too bright came out green
+  const byte = (v: number) => Math.min(255, Math.max(0, v * 255 + 0.5)), col = new Uint8Array(n * 4).fill(255); if (a.color) for (let i = 0; i < n; i++) { col[i * 4] = byte(a.color.getX(i)); col[i * 4 + 1] = byte(a.color.getY(i)); col[i * 4 + 2] = byte(a.color.getZ(i)); }
   const next: Record<string, BufferAttribute> = { position: floats("position", 3), normal: new BufferAttribute(norm, 4, true), uv: floats("uv", 2), uv1: floats("uv1", 2), color: new BufferAttribute(col, 4, true) };
   // a shape that never changes is not a morph, and it would bring its own shader along
   const m = g.morphAttributes.position; if (m && m.every((t) => t.array.every((v) => Math.abs(v) < 1e-5))) g.morphAttributes = {};
