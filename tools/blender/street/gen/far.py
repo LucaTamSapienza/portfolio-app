@@ -9,7 +9,7 @@ from . import parts as K, landmarks
 AROUND = {
     "borgata": dict(near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d2b57f", "#cfa066", "#c4b08c", "#d8c9a6", "#c28a55", "#b8a889"]),
     "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, colors=["#c98f5c", "#cfae72", "#c07f5c", "#c9b99a", "#b56f50", "#d0a878"]),
-    "martes": dict(near=16, step=27, floors=(4, 7), built=.62, pines=.8, colors=["#cdbda2", "#c4a27e", "#b5a998", "#d3cabb", "#a87e62"]),
+    "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#c6a271", "#b98a5e", "#c9ae82", "#a9704c", "#cfb98f", "#9d6348"]),
     "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cbbfa8", "#b98d6e", "#c9b79a", "#a7775a"]),
     "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99a68", "#cfb07c", "#bf8a62", "#c9b998"]),
 }

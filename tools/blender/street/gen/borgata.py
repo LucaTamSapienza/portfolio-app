@@ -41,7 +41,8 @@ def house(S, b):
             parts.place(f"sill_{wd}", K.sill(wd), at(u, y), yaw, 1, STONE, rng.random())
         us = openings(w, rng, pitch, ww, .015 if school else .09); di = len(us) // 2 if front else -1; balc = None
         if front and b.get("garage"):
-            us = []; gy = max(float(plan.y(*(a + U[[0, 2]] * (w * .3 + q)))) for q in (-1.25, 1.25)) + .03; put(w * .3, gy, 2.5, 2.4, "garage", K.garage(2.5, 2.4), .2, "#6d7a72"); S.anchors["garage"] = [*map(float, at(w * .3, gy)), yaw]; put(w * .58, fl, 1.0, 2.25, "door_w1", K.door(1.0, 2.25, "wood"), .2, "#5a4030"); win(w * .8, 0); parts.place("lamp", K.lamp, at(w * .58 + .75, fl + 2.1), yaw)
+            # a true opening: the door and the room behind it are a set of their own (tools/blender/sets/garage.py). The throw of the dice stays, or the whole street would change
+            us = []; gy = max(float(plan.y(*(a + U[[0, 2]] * (w * .3 + q)))) for q in (-1.25, 1.25)) + .03; holes.append((w * .3 - 1.25, w * .3 + 1.25, gy, gy + 2.4, .2)); rng.random(); S.anchors["garage"] = [*map(float, at(w * .3, gy)), yaw]; put(w * .58, fl, 1.0, 2.25, "door_w1", K.door(1.0, 2.25, "wood"), .2, "#5a4030"); win(w * .8, 0); parts.place("lamp", K.lamp, at(w * .58 + .75, fl + 2.1), yaw)
         stairs = front and b.get("stairs") and n > 1
         for f in range(n):
             for j, u in enumerate(us):
