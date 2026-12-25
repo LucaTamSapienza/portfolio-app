@@ -10,9 +10,9 @@ export class Beam extends SpotLight {
   constructor() {
     super(0xffffff, 0, 70, 0.95, 1, 2);
     const v = normalize(positionWorld.sub(this.at)), z = max(dot(v, this.ahead), 0.05), h = dot(v, this.left).div(z), e = dot(v, this.above).div(z), bell = (x: any, w: number) => exp(x.div(w).pow(2).negate());
-    const hot = bell(h, 0.17).mul(bell(e.add(0.05), 0.042)), wide = bell(h, 0.5).mul(bell(e.add(0.11), 0.13)).mul(0.17), near = bell(h, 0.75).mul(bell(e.add(0.3), 0.26)).mul(0.035);
+    const hot = bell(h, 0.16).mul(bell(e.add(0.074), 0.045)), wide = bell(h, 0.44).mul(bell(e.add(0.14), 0.15)).mul(0.13), near = bell(h, 0.62).mul(bell(e.add(0.36), 0.34)).mul(0.05);
     // the shutter: nothing above the horizon but what the lens scatters
-    const cut = smoothstep(-0.03, 0.012, e).oneMinus(), stray = bell(h, 0.5).mul(bell(e, 0.3)).mul(0.006);
+    const cut = smoothstep(-0.055, -0.006, e).oneMinus(), stray = bell(h, 0.5).mul(bell(e, 0.3)).mul(0.006);
     const picture = vec3(1, 0.86, 0.66).mul(hot.add(wide).add(near).mul(cut).add(stray)); (this as any).colorNode = Fn(() => picture);
   }
   /** `cd` at the hot spot, from a lamp that faces +Z. */

@@ -1,5 +1,5 @@
 // A finished place: the merged street, the pieces that repeat, their light, and what the grey boxes no longer need to draw.
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, RepeatWrapping, UnsignedInt5999Type, Vector4, type Texture } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataArrayTexture, DataTexture, EquirectangularReflectionMapping, FileLoader, Group, LinearFilter, Mesh, NearestFilter, Object3D, RGBFormat, RepeatWrapping, UnsignedInt5999Type, Vector4, type Texture } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -17,7 +17,7 @@ export interface LevelInfo {
   /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
-export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean }
+export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[] }
 /** A pine beyond the edge of the plan. */
 export interface FarPine { x: number; y: number; z: number; yaw: number; scale: number }
 
@@ -94,7 +94,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     ctx.ktx2.loadAsync(dir + "light.ktx2"), info.road ? ctx.ktx2.loadAsync(dir + "road.ktx2") : null, info.road ? ctx.ktx2.loadAsync(dir + "marks.ktx2") : null, ctx.ktx2.loadAsync(`${ctx.base ?? "/assets/"}tex/${info.sky.file}`),
   ]);
   lightmap.minFilter = lightmap.magFilter = LinearFilter; lightmap.generateMipmaps = false; lightmap.anisotropy = 1; sky.mapping = EquirectangularReflectionMapping; sky.wrapS = RepeatWrapping; for (const t of [road, marks]) if (t) t.anisotropy = 8;
-  const root = new Group(); root.name = `level:${name}`; const probes = new Probes(info.probes, new Uint32Array(grid));
+  const root = new Group(); root.name = `level:${name}`; const [sr, sg, sb] = ctx.shade ?? [1, 1, 1], probes = new Probes(info.probes, ctx.shade ? new Uint32Array(grid).map((v) => { const e = 2 ** ((v >>> 27) - 24); return e5((v & 511) * e * sr, ((v >>> 9) & 511) * e * sg, ((v >>> 18) & 511) * e * sb); }) : new Uint32Array(grid));
 
   // colours of light and paint of every piece, eight texels each
   const total = placed.byteLength / info.instances.stride, rows = Math.max(1, Math.ceil(total / 256)), px = new Uint32Array(2048 * rows), words = new Uint32Array(placed), floats = new Float32Array(placed), bytes = new Uint8Array(placed);
@@ -112,7 +112,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = e5(r, g, b);
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 
-  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
+  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf)));

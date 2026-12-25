@@ -86,7 +86,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     /** Lulù follows whatever moves on the bench. */
     compass: () => { if (!inside || !room) return null; const n = over ? room.nodes[`part_${over}`] : null; return (n ?? room.nodes.screen ?? room.root).getWorldPosition(v); },
     update(dt) {
-      const r = room; if (!r) return; const s = g.rider.subject(), d = Math.hypot(s.x - ax, s.z - az); if (d < CLOSE) wide = true; r.root.visible = !phone || d < 26 || inside > 0;
+      const r = room; if (!r) return; const s = g.rider.subject(), d = Math.hypot(s.x - ax, s.z - az); if (d < CLOSE) wide = true; r.root.visible = d < (phone ? 26 : 60) || inside > 0;
       pool.material.userData.look.shine = room ? 0.42 * smooth(0, 1, open) : 0;
       // it is on the left, a little behind the hedge: the eye goes and finds it
       const call = g.rider.mode === "ride" && !g.scene && !been ? smooth(26, 7, d) * (s.speed < 3 ? 0.95 : 0.4) : 0; if (call > 0 || turned) { g.rig.bias.yaw = call * -Math.sign(sun * Math.cos(s.yaw) - side * Math.sin(s.yaw)); turned = call > 0; }

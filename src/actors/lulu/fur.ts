@@ -113,8 +113,8 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   m.name = "fur";
   const coat = attribute("color", "vec4") as any;
   const length = coat.r.mul(LONGEST).mul(u.length);
-  // the outermost copy first: what it covers is never shaded again
-  const h = varying(max(float(1).sub(float(instanceIndex as any).div(o.shells)), 0), "v_furHigh") as any, skin = h.lessThan(0.5 / o.shells) as any;
+  // the outermost copy first: what it covers is never shaded again. From far away fewer copies make the same coat
+  const layers = knob(o.shells, (l) => l.layers) as any, h = varying(max(float(1).sub(float(instanceIndex as any).div(layers)), 0), "v_furHigh") as any, skin = h.lessThan(float(0.5).div(layers)) as any;
 
   const hairDir = varying(vec3(0), "v_furHair") as any;
   m.positionNode = Fn((_: any, builder: any) => {
