@@ -95,6 +95,9 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const o = Math.floor(i / 256) * 2048 + (i % 256) * 8; px.set(words.subarray(i * W + 8, i * W + 14), o);
     const [r, g, b] = [0, 1, 2].map((k) => Math.round(Math.min(lin(bytes[i * W * 4 + 28 + k]), 0.99) * 512)); px[o + 6] = ((15 << 27) | (Math.min(b, 511) << 18) | (Math.min(g, 511) << 9) | Math.min(r, 511)) >>> 0;
   }
+  // a weed at the foot of a wall was asked for its light from inside the plaster, and came out black: whoever got next to nothing borrows from the air around
+  { const p = info.probes, air = new Uint32Array(grid), one = (v: number) => { const e = 2 ** ((v >>> 27) - 24); return [(v & 511) * e, ((v >>> 9) & 511) * e, ((v >>> 18) & 511) * e]; }, at = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.round(v / p.step))), mean = (w: Uint32Array, from: number, step: number) => { let t = 0; for (let k = 0; k < 6; k++) { const [r, g, b] = one(w[from + k * step]); t += r + g + b; } return t / 18; };
+    for (let i = 0; i < total; i++) { const c = at(floats[i * W + 2] - p.z0, p.nz) * p.nx + at(floats[i * W] - p.x0, p.nx), o = Math.floor(i / 256) * 2048 + (i % 256) * 8, own = mean(px, o, 1), near = mean(air, c, p.nx * p.nz); if (own > near * 0.3) continue; for (let k = 0; k < 6; k++) { const [r, g, b] = one(air[c + k * p.nx * p.nz]); px[o + k] = e5(r * 0.7, g * 0.7, b * 0.7); } } }
   const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = e5(r, g, b);
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 

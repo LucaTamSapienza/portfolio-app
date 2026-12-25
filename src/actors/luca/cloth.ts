@@ -29,12 +29,14 @@ const WEAVES: Record<string, Weave> = {
 };
 
 /** Finishes one material. The names come from the model: walk versions of a cloth only differ in their baked folds. */
-export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
+export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color: Color }) => {
   const kind = name.replace(/_(walk|ride)$/, ""), w = WEAVES[kind];
   if (w && f) { l.weave = f[w.cloth]; l.weaves = METRES / w.size; l.relief = w.relief; l.thread = w.thread; if (w.fuzz) l.fuzz = new Color(w.fuzz).multiplyScalar(0.6); }
   // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
   // shadow. Asking for the shadow a finger above the cloth hides them.
   if (kind === "denim" || kind === "knit") l.lift = 0.012;
+  // navy, not the blue of a football shirt
+  if (kind === "knit") m?.color.multiply(new Color(0.7, 0.52, 0.32));
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 

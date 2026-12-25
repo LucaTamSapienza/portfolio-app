@@ -1,8 +1,9 @@
 // Lulù in the flesh: her clips, her fur, where she looks and how wide her pupils are.
-import { AnimationMixer, AnimationUtils, Group, LoopOnce, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
+import { AnimationMixer, AnimationUtils, Group, LoopOnce, Matrix4, Quaternion, Vector3, type AnimationAction, type Bone, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { damp, smooth } from "../../core/math.ts";
 import { arrange, outfit, underSky } from "../../core/matter.ts";
+import { reach } from "../ik.ts";
 import type { ActorLight } from "../lit.ts";
 import { Eye, bulge } from "./eye.ts";
 import { growFur } from "./fur.ts";
@@ -25,6 +26,17 @@ export class Lulu {
   /** What she does while she is not walking. */
   pose(name: "backpack" | "sit" | "idle" | "lick" | "look", now = false) { if (!this.clips.has(name)) return; this.still = name; if (now) this.clips.forEach((a, n) => { if (!/^(blink|ear_|meow)/.test(n)) a.weight = n === name ? 1 : 0; }); }
   once(name: "meow" | "blink" | "ear_l" | "ear_r") { const a = this.clips.get(name); if (!a) return; a.reset(); a.setLoop(LoopOnce, 1); a.play(); }
+  /** Front paws rest here while she is in the bag, left and right: points on its edge, in the frame of the opening. */
+  edge: [Vector3, Vector3] | null = null; private rest: { at: Vector3; q: Quaternion }[] = [];
+  private lean(w: number) {
+    const nest = this.root.parent; if (!nest || !this.edge) return; const bone = (n: string) => this.cat.getObjectByName(n)!; nest.updateWorldMatrix(true, false); nest.getWorldQuaternion(this.r);
+    for (const [i, s] of ["l", "r"].entries()) {
+      const hand = bone(`hand_${s}`), toes = bone(`toes_f_${s}`); hand.updateWorldMatrix(true, true); const h = new Vector3().setFromMatrixPosition(hand.matrixWorld);
+      // learnt once: the paw as the clip holds it, moved until its toes are on the edge
+      if (!this.rest[i]) { const back = new Matrix4().copy(nest.matrixWorld).invert(), at = h.clone().applyMatrix4(back), t = new Vector3().setFromMatrixPosition(toes.matrixWorld).applyMatrix4(back); this.rest[i] = { at: at.add(this.edge[i]).sub(t), q: hand.getWorldQuaternion(new Quaternion()).premultiply(this.r.clone().invert()) }; }
+      const r = this.rest[i]; reach(bone(`upperarm_${s}`), bone(`forearm_${s}`), hand, h.lerp(new Vector3().copy(r.at).applyMatrix4(nest.matrixWorld), w), this.p.copy(this.r).multiply(r.q));
+    }
+  }
   /** Radians away from where her body points. */
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** 0 in full sun, 1 in the dark. */
@@ -43,6 +55,7 @@ export class Lulu {
       if (!b?.parent) continue; b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(this.p).premultiply(this.q.copy(this.r).invert()); // parent as seen from the body
       const inv = PI.copy(this.p).invert(); this.q.setFromAxisAngle(UP, this.yaw * k).multiply(TMP.setFromAxisAngle(SIDE, -this.pitch * k)).multiply(TMP.setFromAxisAngle(AHEAD, this.roll * k)); b.quaternion.premultiply(this.p).premultiply(this.q).premultiply(inv); b.updateMatrixWorld(true);
     }
+    const bag = this.clips.get("backpack")?.weight ?? 0; if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag));
   }
 }
 const PI = new Quaternion(), TMP = new Quaternion();

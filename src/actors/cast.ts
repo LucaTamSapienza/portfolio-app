@@ -1,5 +1,5 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
-import { Box3, Group, NoColorSpace, TextureLoader, Vector3, type Object3D } from "three/webgpu";
+import { Box3, Group, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
 import { outfit } from "../core/matter.ts";
 import { asMoving } from "../world/sun.ts";
@@ -25,13 +25,18 @@ export async function enrol(g: Game) {
     };
   }
   if (cat) {
-    const l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
+    const l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; if (pack) l.edge = rim(pack.scene, r.cast.nest); r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
     r.cast.pose = (rider, dt) => {
       before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
       const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }
   r.seat();
+}
+/** Where the edge of the bag is on the side of whoever follows, a paw's width left and right of the middle. */
+function rim(bag: Object3D, nest: Object3D): [Vector3, Vector3] {
+  const ray = new Raycaster(), down = new Vector3(0, -1, 0); nest.updateWorldMatrix(true, false); bag.updateMatrixWorld(true); down.transformDirection(nest.matrixWorld);
+  return [0.068, -0.068].map((x) => { let best = new Vector3(x, -0.02, 0.08); for (let z = 0.05; z < 0.14; z += 0.006) { ray.set(new Vector3(x, 0.12, z).applyMatrix4(nest.matrixWorld), down); const h = ray.intersectObject(bag, true)[0]; if (h && h.distance < 0.24 && 0.12 - h.distance > best.y) best = new Vector3(x, 0.12 - h.distance, z); } return best.add(new Vector3(0, 0.011, 0.004)); }) as [Vector3, Vector3];
 }
 /** A copy of the helmet that sits on its own rim, for the seat. */
 function resting(helmet: Object3D) { const c = helmet.clone(true), out = new Group(), box = new Box3(); c.position.set(0, 0, 0); c.quaternion.identity(); c.visible = true; c.updateMatrixWorld(true); box.setFromObject(c); const m = box.getCenter(new Vector3()); c.position.set(-m.x, -box.min.y, -m.z); out.add(c); return out; }
