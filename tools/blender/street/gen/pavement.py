@@ -87,7 +87,7 @@ def lived(S):
             spot = lambda d, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0]
             for d in np.arange(rng.uniform(4, 9), r.length - 3, 11.0):      # the gas, the water, the telephone: each dug on its own
                 q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.30, .36, .50]) * rng.uniform(.9, 1.1)
-                if on(q, .5) and not near(q, 2.4): sheet(q, frame(q)[3], min(m, w - .5), l, "cement", (k, k * .985, k * .96, .7), .006, (0, .5, 0, 0), .018)
+                if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: sheet(q, frame(q)[3], min(m, w - .5), l, "cement", (k, k * .985, k * .96, .7), .006, (0, .5, 0, 0), .018)
             for d in np.arange(rng.uniform(6, 14), r.length - 3, 23.0):
                 q = spot(d + rng.uniform(-4, 4), rng.uniform(.3, .7)); t = frame(q)[3]; big = rng.random() < .4
                 if on(q, .35) and not near(q, 1.8): S.lay(1 if big else 3, *q, float(np.arctan2(*t)), *((.72, .72) if big else (.30, .30)), lift=top(q) - float(plan.y(*q)) + .012)
@@ -101,6 +101,12 @@ def drain(p):
     for k in range(14): p.box((-.5 + (k + .5) / 14, .005, 0), (.034, .022, .32), tint=(.17, .155, .145), own=0, rough=.45, metal=.6, faces="ulr")
 def drains(S):
     for B in S.plan.bores:
+        D = np.linspace(-.6, -7.4, 9); X = np.linspace(-3.6, 3.6, 5); P, C, F = [], [], []      # the last metres are cement, and the further in the more they have of the soot and of the lamps
+        for i, d in enumerate(D):
+            for x in X: q, _ = B.at(d, x); P.append(v3(q[0], float(S.plan.y(*q)) + .0035, q[1])); k = (1 - i / 8) ** 1.4; C.append((*(np.array((.215, .205, .20)) * (1 - k) + np.array((.31, .195, .06)) * k), .8))
+        for i in range(8):
+            for j in range(4): a = i * 5 + j; F += [(a, a + 1, a + 6), (a, a + 6, a + 5)]
+        P = np.array(P); F = F if np.cross(P[1] - P[0], P[6] - P[0])[1] > 0 else [f[::-1] for f in F]; L = [(x + 3.6, -.6 - d) for d in D for x in X]; S.bag.add(S.chunk([P.mean(0)[[0, 2]]]), "cement", P, UP, F, P[:, [0, 2]], C, (0, .3, 0, 0), L, S.bag.atlas.chart(7.2, 6.8, 6))
         n = 9
         for k in range(n): q, a = B.at(-.42, (k - (n - 1) / 2) * 1.0); S.parts.place("drain", drain, v3(q[0], float(S.plan.y(*q)) + .006, q[1]), a, 1, "#ffffff", .5)
 def arcs(S):

@@ -18,6 +18,9 @@ class Scene:
     def near(s, q, r=0): return s.only is None or s.only.distance(Point(*q)) <= r
     def chunk(s, pts, size=48): size = 48; c = np.mean(np.asarray(pts, float), 0); return f"b{int((c[0] + s.plan.shift) // size)}_{int(c[1] // size)}"
     def green(s, *a): s.G.tuft(*a)
+    def top(s, q):
+        """Height of whatever is underfoot: the pavement where there is one, the ground elsewhere."""
+        return float(s.plan.y(*q)) + (.11 if s.plan.areas["sidewalk"].buffer(.02).contains(Point(*q)) else 0) + .004
     def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
         U, V = unit(U), unit(V); c = np.asarray(c, float); P = [c + U * x * w + V * y * h for x, y in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]; x0, y0, x1, y1 = (cell % 4, cell // 4, cell % 4 + 1, cell // 4 + 1) if not part else (cell % 4, cell // 4 + part[0], cell % 4 + part[2], cell // 4 + part[1]); e = .004; uv = [((x0 + (x1 - x0) * x) / 4, (y1 + (y0 - y1) * y) / 4) for x, y in ((e, e), (1 - e, e), (1 - e, 1 - e), (e, 1 - e))]

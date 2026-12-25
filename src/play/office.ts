@@ -32,8 +32,8 @@ class Net {
 
 /** What a screen shows to whoever stands behind it: lines too far away to be read, or the blinds of the window it looks at. Drawn small, so that it blurs by itself. */
 function picture(blinds: boolean) {
-  const c = document.createElement("canvas"), w = (c.width = 192), h = (c.height = 108), x = c.getContext("2d")!, R = (i: number) => ((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1; x.fillStyle = "#59697d"; x.fillRect(0, 0, w, h); x.fillStyle = "#4e5d70"; x.fillRect(0, 0, 34, h); x.fillRect(0, 0, w, 6);
-  for (let i = 0, y = 12; y < h - 6; i++, y += 5) { if (R(i) < 0.16) continue; let at = 42 + Math.floor(R(i + 40) * 4) * 8; for (let k = 0; k < 1 + R(i + 80) * 4; k++) { const l = 6 + R(i * 7 + k) * 26; x.fillStyle = ["#7f90a5", "#8797a6", "#7c9a9c", "#968f9c"][Math.floor(R(i * 3 + k) * 4)]; x.fillRect(at, y, Math.min(l, w - 8 - at), 2); if ((at += l + 4) > w - 20) break; } if (i % 2) { x.fillStyle = "#66768a"; x.fillRect(6, y, 10 + R(i + 9) * 14, 2); } }
+  const c = document.createElement("canvas"), w = (c.width = 192), h = (c.height = 108), x = c.getContext("2d")!, R = (i: number) => ((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1; x.fillStyle = "#50555c"; x.fillRect(0, 0, w, h); x.fillStyle = "#474b52"; x.fillRect(0, 0, 34, h); x.fillRect(0, 0, w, 6);
+  for (let i = 0, y = 12; y < h - 6; i++, y += 5) { if (R(i) < 0.16) continue; let at = 42 + Math.floor(R(i + 40) * 4) * 8; for (let k = 0; k < 1 + R(i + 80) * 4; k++) { const l = 6 + R(i * 7 + k) * 26; x.fillStyle = ["#787d84", "#80858a", "#74807f", "#857e84"][Math.floor(R(i * 3 + k) * 4)]; x.fillRect(at, y, Math.min(l, w - 8 - at), 2); if ((at += l + 4) > w - 20) break; } if (i % 2) { x.fillStyle = "#5f646b"; x.fillRect(6, y, 10 + R(i + 9) * 14, 2); } }
   if (blinds) { x.transform(1, -0.07, 0.1, 1, 0, 0); for (let y = 16; y < 104; y += 6.5) { x.fillStyle = "rgba(255,176,104,0.42)"; x.fillRect(52, y, 82, 3.1); } }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
@@ -50,7 +50,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 3.2] : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
   /** The desk on the right faces the windows, the others do not. */
   const shown: { dispose(): void }[] = [], screens = (r: Room) => {
-    const pics = [picture(false), picture(true)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.62, specular: 0 }, "display")); shown.push(...pics, ...mats);
+    const pics = [picture(false), picture(true)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.5, specular: 0 }, "display")); shown.push(...pics, ...mats);
     for (const n of Object.keys(r.nodes)) if (/^screen_\d$/.test(n)) r.nodes[n].traverse((o) => {
       const q = o as Mesh; if (!q.isMesh) return; q.geometry.computeBoundingBox(); const g = q.geometry, p = g.getAttribute("position"), { min, max } = g.boundingBox!, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - min.x) / (max.x - min.x); uv[i * 2 + 1] = (p.getY(i) - min.y) / (max.y - min.y); } g.setAttribute("uv", new BufferAttribute(uv, 2)); q.material = mats[r.nodes[n].getWorldPosition(new Vector3()).applyMatrix4(r.root.matrixWorld.clone().invert()).x < 0 ? 1 : 0];
     });
