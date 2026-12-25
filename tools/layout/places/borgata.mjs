@@ -61,15 +61,22 @@ p.line("car", "main", "R", 60, 160, 41, -1.05, { box: [0.85, 1.9], kinds: ["car_
 p.prop("dumpster", -6.2, 176, 0.35, { box: [0.6, 0.8] }).prop("dumpster", -7.2, 179.5, 0.35, { box: [0.6, 0.8] });
 p.prop("nasone", 6.9, 178, -2, { r: 0.25 });
 
+// nobody ever levelled the fields: hummocks, and heaps of earth from a building site that never opened
+const wave = (x, z) => 0.42 * Math.sin(x * 0.21 + 1.9 * Math.sin(z * 0.083)) * Math.sin(z * 0.17 + 1.4 * Math.sin(x * 0.11)) + 0.2 * Math.sin(x * 0.61 + z * 0.23) * Math.sin(z * 0.47 - x * 0.19), heap = (x, z, a, b, r, h) => h * Math.exp(-((((x - a) ** 2 + (z - b) ** 2) / (r * r)) ** 1.3));
+p.relief((x, z) => (z < 158 || z > 346 ? 0 : (wave(x, z) + 0.12 + heap(x, z, -31, 178, 5.5, 1.9) + heap(x, z, -38, 184, 4.2, 1.3) + heap(x, z, 38, 262, 6, 1.6)) * Math.min(1, (z - 158) / 8, (346 - z) / 10)));
+
 p.markerOn("spawn", "main", 32, -1.0);
 p.marker("home", 9.4, 93.2, Math.PI / 2, { look: [14.2, 92.6] });
 p.portal("exit", "main", 384, 1, { to: "sanlorenzo", at: "entry" });
 // the water came to Rome this way. The road goes through one of the arches, because roads here do
 const gate = along(p.curves.main, 354.7, 0.4), g = [Math.round(gate.x * 100) / 100, Math.round(gate.z * 100) / 100];
 p.landmark({ type: "aqueduct", top: 26.5, pts: [[330, 90], [215, 205], [112, 292], [48, g[1] - 3], [-52, g[1] + 3], [-150, 318], [-262, 236], [-360, 120]], cross: { leg: 4, at: g, span: 8.6 } });
-p.clear((q) => q.x < 6 && q.x > -20 && ((q.type === "pine" && q.z > 312) || (q.type === "lamp" && q.z > 316)));
+// at dawn the sun comes through one arch and has to reach the piano: from the third pine on, the row stands back from the road
+const shades = (q) => q.type === "pine" && q.z > 255 && q.x > -8 && q.x < 2;
+p.clear((q) => shades(q) || q.x < 6 && q.x > -20 && ((q.type === "pine" && q.z > 312) || (q.type === "lamp" && q.z > 316)));
 p.route(["main", 10, 412]);
 // last, or every garden wall before them would change owner
 p.wall({ road: "main", side: "L", from: 245.2, to: 268, set: 0.6, h: 2.1, style: "railing" });
 p.wall({ road: "main", side: "L", from: 241.4, to: 245.2, set: 0.6, h: 2.1, style: "gate" });
+p.line("pine", "main", "L", 286, 344, 15, 15, { r: 0.5, jitter: 1.6 });
 export default p;

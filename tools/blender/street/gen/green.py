@@ -4,7 +4,7 @@ from .mesh import UP, v3, unit
 from . import parts as K
 
 # cells of the leaf sheet (4 x 2): what each card shows
-CELL = {"hedge": 0, "ivy": 1, "shrub": 2, "weed": 3, "grass": 4, "dry": 5, "flower": 6, "litter": 7}
+CELL = {"hedge": 0, "ivy": 1, "shrub": 2, "weed": 3, "grass": 4, "dry": 5, "flower": 6, "cane": 7}
 def cards(p, items, n_from=None):
     """items: (centre, right, up, width, height, cell)."""
     P, N, F, uv, M = [], [], [], [], []
@@ -24,13 +24,20 @@ def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
         rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)])
     return b
-def hanging(seed, w=1.2, h=.95, n=58):
-    """Creeper falling over a wall: a cap on top, a ragged curtain on the street side."""
+def hanging(seed, w=1.3):
+    """Creeper over a wall: a mat on the coping, and shoots that come down each on its own way, fork, and thin out. One or two still look for the sky."""
     def b(p):
-        rng = np.random.default_rng(seed); it = []
-        for k in range(n):
-            t = rng.random() ** 1.5; x = rng.uniform(-w / 2, w / 2); fall = h * t * (1 - abs(x) / w) * (.72 + .28 * np.sin(x * 9 + seed)); z = .16 + rng.uniform(0, .1) if t > .1 else rng.uniform(-.2, .2); q = unit(v3(rng.normal(0, .5), .25, 1) if t > .1 else v3(rng.normal(0, .5), 1, .4)); right = unit(np.cross(UP, q)); up = np.cross(q, right); s = rng.uniform(.15, .27); it.append((v3(x, .08 - fall, z) - up * s / 2, right, up, s, s, CELL["ivy"]))
-        cards(p, it, v3(0, -h * .4, -.9))
+        rng = np.random.default_rng(seed); it = []; S = lambda t: rng.uniform(.17, .27) * (1 - .52 * t)
+        def leaf(c, out, t): q = unit(v3(rng.normal(0, .55), .25, 1) if out else v3(rng.normal(0, .6), 1, rng.normal(.2, .5))); r = unit(np.cross(UP, q)) if out else unit(np.cross(q, v3(np.sin(k := rng.uniform(0, 6)), 0, np.cos(k)))); u = np.cross(q, r); z = S(t); it.append((c - u * z / 2, r, u, z, z, CELL["ivy"]))
+        def shoot(x, y, l, lean, fork):
+            P = [v3(x, y, .155)]; n = max(3, int(l / .13))
+            for i in range(n): lean += rng.normal(0, .22); P.append(P[-1] + v3(np.sin(lean), -np.cos(lean), 0) * l / n + v3(0, 0, rng.normal(0, .008))); (rng.random() < .93 - .25 * i / n) and leaf(P[-1] + v3(rng.normal(0, .035), .03, rng.uniform(.015, .05)), True, i / n)
+            p.tube(P[::2] + ([P[-1]] if n % 2 else []), .006, 3, tint=(.20, .15, .10), own=0, rough=.95, grime=.3)
+            if fork and l > .5: k = int(n * rng.uniform(.3, .6)); shoot(P[k][0], P[k][1], l * rng.uniform(.35, .6), lean + rng.choice([-1, 1]) * rng.uniform(.5, .95), False)
+        for _ in range(13): x = rng.normal(0, w * .3); leaf(v3(x, .05 + abs(rng.normal(0, .04)), rng.uniform(-.17, .17)), False, abs(x) / w)
+        for i in range(int(rng.integers(2, 4))): shoot(rng.uniform(-w * .42, w * .42), .03, rng.uniform(.22, .6) if i else rng.uniform(.75, 1.35), rng.normal(0, .55), i == 0)
+        for _ in range(int(rng.integers(0, 3))): c = v3(rng.uniform(-w * .4, w * .4), .08, rng.uniform(-.1, .1)); d = unit(v3(rng.normal(0, .6), 1, rng.normal(0, .3))); [leaf(c + d * h, True, .3 + h) for h in np.arange(.06, rng.uniform(.2, .48), .10)]
+        cards(p, it, v3(0, -.4, -.9))
     return b
 class Green:
     def __init__(s, S): s.S, s.rng = S, np.random.default_rng(77)
@@ -41,7 +48,7 @@ class Green:
             for lay in range(2): k = int(rng.integers(3)); H = h / 2; s.S.parts.place(f"hedge{k}", bush("hedge", 10 + k, 40, (.55, .5, .36), .4), O + U * ((i + .5) * l / n + rng.normal(0, .06)) + UP * (g + lay * (h + top - g - .6) / 2 * rng.uniform(.85, 1.05)), yaw + rng.integers(2) * np.pi, (1.05, (h + top - g) / 2.4, 1), "#ffffff", rng.random())
     def over(s, O, U, N, l, top, rng, many=.8):
         yaw = float(np.arctan2(N[0], N[2]))
-        for x in np.arange(rng.uniform(0, .6), l, .75): (rng.random() < many) and s.S.parts.place(f"creeper{rng.integers(3)}", hanging(20 + int(rng.integers(3))), O + U * x + UP * (top + .05), yaw, rng.uniform(.75, 1.3), "#ffffff", rng.random())
+        for x in np.arange(rng.uniform(.2, 1.1), l, 1.25): v = int(rng.integers(5)); (rng.random() < many * .85) and s.S.parts.place(f"creeper{v}", hanging(20 + v), O + U * (x + rng.normal(0, .2)) + UP * (top + .05), yaw, (rng.choice([-1, 1]) * rng.uniform(.8, 1.3), rng.uniform(.7, 1.25), 1), "#ffffff", rng.random())
     def rough(s, q, rng, tall=1.0):
         """One plant of the kind nobody planted."""
         k = rng.choice(["tall", "straw", "bramble", "weed"], p=[.36, .575, .035, .03]); v = int(rng.integers(2)); yaw = rng.uniform(0, 6)
@@ -62,42 +69,6 @@ class Green:
                         q = r.at(d + rng.uniform(-.3, .3), sg * (r.width / 2 + w + .3 + rng.exponential(5)))[0]
                         if not (x0 < q[0] < x1 and z0 < q[1] < z1) or contains_xy(no, *q) or lump(*q) < rng.normal(-.2, .6): continue
                         s.rough(v3(q[0], float(P.y(*q)), q[1]), rng, .55)
-    def fields(s):
-        """Empty land at the edge of the city: high dry grass by the road, a cane brake, a path people made, what they left."""
-        from shapely.geometry import Polygon, LineString
-        from shapely.ops import unary_union
-        from shapely import contains_xy, prepare
-        S, rng = s.S, np.random.default_rng(123); P = S.plan; house = unary_union([Polygon(b["poly"]).buffer(9 if b["style"] == "borgata" else 1.5) for b in P.d["buildings"]] + [P.holes.buffer(1)]); taken = S.g.covered.buffer(.7); prepare(house); prepare(taken); main = P.roads["main"]
-        lump = lambda x, z: np.sin(x * .23 + 1.7 * np.sin(z * .09)) + np.sin(z * .31 + 1.3 * np.sin(x * .13))
-        path = [main.at(d, o)[0] for d, o in ((172, 9), (190, 15), (206, 20), (226, 27), (246, 33), (262, 44))] if False else [main.at(d, o)[0] for d, o in ((176, -9), (192, -14), (212, -15), (236, -19), (262, -13), (282, -8), (304, -9.5), (330, -8))]; line = LineString(path); trail = line.buffer(.45)
-        t = np.linspace(0, line.length, int(line.length)); pts = np.array([line.interpolate(d).coords[0] for d in t]); pts += np.stack([np.sin(t * .35) * .5, np.cos(t * .27) * .4], 1); trail = LineString(pts).buffer(.42).difference(taken).difference(house); 
-        from .ground import polys
-        for i, q in enumerate(polys(S.g.inside(trail))): S.g.emit(f"b_trail{i}", "dirt", q, lambda L: L, lambda L, W: W, q.bounds, lift=.012, dens=3, cell=1.0)
-        prepare(trail)
-        for d in np.arange(128, main.length - 14, .42):
-            for sg in (1, -1):
-                n = rng.poisson(5.2)
-                for _ in range(n):
-                    off = main.width / 2 + (main.walkL if sg > 0 else main.walkR) + .6 + rng.exponential(5.5); q = main.at(d + rng.uniform(-.3, .3), sg * off)[0]
-                    if off > 32 or not S.near(q) or contains_xy(taken, *q) or contains_xy(house, *q) or contains_xy(trail, *q) or lump(*q) < rng.normal(-.35, .5): continue
-                    s.rough(v3(q[0], float(P.y(*q)), q[1]), rng, 1.0 if off < 14 else 1.25)
-        for d0, o0, n, r in ((196, 17, 46, 3.2), (252, -20, 60, 4.5), (300, 13, 54, 4.0), (342, -15, 40, 3.0)):       # canes, thick in the middle
-            for _ in range(n):
-                q = main.at(d0 + rng.normal(0, r), o0 + rng.normal(0, r * .45))[0]
-                if contains_xy(taken, *q) or contains_xy(house, *q) or not S.near(q): continue
-                v = int(rng.integers(2)); S.parts.place(f"cane{v}", tuft("grass" if v else "dry", 95 + v, 4, 1.3, 2.7), v3(q[0], float(P.y(*q)) - .05, q[1]), rng.uniform(0, 6), rng.uniform(.75, 1.2), "#ffffff", rng.random())
-        for _ in range(46):      # rubbish
-            d, sg = rng.uniform(130, main.length - 20), rng.choice([-1, 1]); q = main.at(d, sg * (main.width / 2 + 1.6 + rng.exponential(4)))[0]
-            if contains_xy(taken, *q) or contains_xy(house, *q) or not S.near(q): continue
-            k = rng.choice(["bag", "tyre", "crate", "bottle"], p=[.4, .15, .15, .3]); S.parts.place(k, getattr(K, k), v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.85, 1.15), rng.choice(["#e6e3da", "#7fa3b8", "#c9b45a", "#d9d6cc"]) if k == "bag" else "#ffffff", rng.random())
-        # a fence somebody put up and somebody drove into
-        a, tilt, prev = np.arange(286, 330, 2.6), 0.0, None
-        for d in a:
-            q = main.at(d, main.width / 2 + 7 + np.sin(d * .4) * .4)[0]; tilt = .7 * tilt + rng.normal(0, .13); g = v3(q[0], float(P.y(*q)), q[1]); up = unit(v3(np.sin(tilt) * .8, 1, np.cos(d) * tilt)); top = g + up * rng.uniform(1.15, 1.45)
-            if not S.near(q): prev = None; continue
-            S.bag.tube("b_fence", "prop", [g - UP * .1, top], .03, 6, tint=(.30, .24, .18), mask=(.9, 0, 0, .8))
-            if prev is not None and rng.random() < .88: S.bag.add("b_fence", "net", [prev[0], g, top - UP * .05, prev[1] - UP * .05], unit(np.cross(g - prev[0], UP)), [(0, 1, 2), (0, 2, 3)], [(0, 0), (2.6, 0), (2.6, 1.3), (0, 1.3)], (.35, .33, .28, .5))
-            prev = (g, top)
     def wild(s):
         """Weeds along the feet of walls and kerbs."""
         S, rng = s.S, s.rng

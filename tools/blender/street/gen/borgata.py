@@ -144,9 +144,9 @@ def eave(p):
     """One metre of tile ends: five coppi seen from the street, slope as the roof behind."""
     n, r = 5, .1; prop = dict(own=0, rough=.9, grime=.4)
     for i in range(n):
-        x = -.5 + (i + .5) / n; a = np.linspace(0, np.pi, 7); col = K.col(["#a8603f", "#b06a48", "#9c5a3e", "#b87a55", "#a06044"][i])
+        x = -.5 + (i + .5) / n; a = np.linspace(0, np.pi, 5); col = K.col(["#a8603f", "#b06a48", "#9c5a3e", "#b87a55", "#a06044"][i])
         arc = lambda z, rr, y: [v3(x + np.cos(q) * rr, y + np.sin(q) * rr * .75, z) for q in a]; f, bk, inn = arc(.07, .088, .0), arc(-.4, .075, .17), arc(.07, .07, .0)
-        p.b.add(p.n, "prop", f + bk, [unit(v3(np.cos(q), np.sin(q), .3)) for q in a] * 2, [t for j in range(6) for t in ((j, j + 7, j + 8), (j, j + 8, j + 1))][::1], (0, 0), col, (.9, 0, 0, .5)); p.b.add(p.n, "prop", f + inn, v3(0, 0, 1), [t for j in range(6) for t in ((j, j + 1, j + 8), (j, j + 8, j + 7))], (0, 0), col, (.9, 0, 0, .8))
+        p.b.add(p.n, "prop", f + bk, [unit(v3(np.cos(q), np.sin(q), .3)) for q in a] * 2, [t for j in range(4) for t in ((j, j + 5, j + 6), (j, j + 6, j + 1))], (0, 0), col, (.9, 0, 0, .5)); p.b.add(p.n, "prop", f + inn, v3(0, 0, 1), [t for j in range(4) for t in ((j, j + 1, j + 6), (j, j + 6, j + 5))], (0, 0), col, (.9, 0, 0, .8))
     p.quad((-.5, .02, .03), K.X, unit(v3(0, .35, -1)), 1, .5, tint=K.col("#6b4433"), **prop); p.quad((-.5, -.04, .03), K.X, K.Y, 1, .06, tint=K.col("#57402f"), **prop)
 def gutter(p):
     a = np.linspace(np.pi, 2 * np.pi, 7); P = [v3(x, np.sin(q) * .06, .07 + np.cos(q) * .06) for x in (-.5, .5) for q in a]; N = [v3(0, np.sin(q), np.cos(q)) for q in a] * 2; F = [t for j in range(6) for t in ((j, j + 7, j + 8), (j, j + 8, j + 1))]; g = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if g @ N[0] > 0 else [f[::-1] for f in F]

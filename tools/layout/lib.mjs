@@ -114,6 +114,8 @@ export class Place {
   hole(poly) { this._cuts.push([ring(poly)]); return this; }
   /** What can be seen from here and everybody recognises: tools/blender/street/gen/landmarks.py. */
   landmark(o) { (this.out.landmarks ??= []).push(o); return this; }
+  /** Bumps of open land, in metres over the smooth ground. They die out before anything that was built, and at the edge of the plan. */
+  relief(f) { this._relief = f; return this; }
   height(points) { points.forEach((p) => this._heights.push(p)); return this; }
 
   /** A row of buildings along one side of a road. Lots: { w, d, set, gap, style, floors, ... } */
@@ -271,6 +273,16 @@ export class Place {
       let sw = 0, sy = 0;
       for (const [hx, hz, hy] of H) { const d2 = (hx - x) ** 2 + (hz - z) ** 2 + 0.15; const w = 1 / d2 ** 2; sw += w; sy += w * hy; }
       data.push(r3(sy / sw));
+    }
+    if (this._relief) {
+      const near = (x, z, l, shut) => { let m = 1e9; for (let i = shut ? 0 : 1, k = l.length; i < k; i++) { const a = l[(i + k - 1) % k], b = l[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return m; };
+      const inside = (x, z, l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > z !== l[j][1] > z && x < ((l[j][0] - l[i][0]) * (z - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; };
+      const solid = [...o.areas.map((a) => [a.outer, true]), ...o.buildings.map((b) => [b.poly, true]), ...o.walls.map((w) => [w.pts, false])];
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const x = x0 + i * step, z = z0 + j * step, up = this._relief(x, z); if (!up) continue;
+        let d = Math.min(i, j, nx - 1 - i, nz - 1 - j) * step + 1.2; for (const [l, shut] of solid) d = Math.min(d, shut && inside(x, z, l) ? 0 : near(x, z, l, shut));
+        const k = Math.max(0, Math.min(1, (d - 1.2) / 5)); data[j * nx + i] = r3(data[j * nx + i] + up * k * k * (3 - 2 * k));
+      }
     }
     o.height = { x0, z0, step, nx, nz, data };
     o.bounds = [x0, z0, x0 + (nx - 1) * step, z0 + (nz - 1) * step];

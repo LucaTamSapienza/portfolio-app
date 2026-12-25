@@ -9,9 +9,9 @@ import { clamp, rng, smooth } from "../core/math.ts";
 const WHITE = [67, 69, 71, 72, 74, 76, 77, 79, 81, 83, 84, 86];
 /** Black keys, and how many white ones they have on their left. */
 const BLACK: [number, number][] = [[68, 1], [70, 2], [73, 4], [75, 5], [78, 7], [80, 8], [82, 9], [85, 11]];
-const PITCH = 0.425, GAP = 0.013, LONG = 4, SHORT = 2.45, THIN = 0.24;
+const PITCH = 0.425, GAP = 0.0065, LONG = 4, SHORT = 2.45, THIN = 0.235;
 /** How far it stands above the road, how much a key goes down, how long the slope of stones is. */
-const TOP = 0.05, SINK = 0.034, SLOPE = 0.36, CHEEK = 0.13;
+const TOP = 0.05, SINK = 0.034, PROUD = 0.036, SLOPE = 0.36, CHEEK = 0.13;
 export const HALF = (PITCH * WHITE.length) / 2;
 
 interface Key { note: number; black: boolean; /** Metres to the left of the middle. */ u: number; hinge: Group; want: number; at: number; v: number; travel: number }
@@ -30,6 +30,17 @@ function slab(w: number, h: number, d: number, b: number, at: [number, number, n
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(T), 2)); g.setAttribute("color", new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); return g;
 }
 
+/** A black key: sides that lean in, a head almost upright, every edge rounded by hands. Two centimetres of its front are what catches the light. */
+function sharp(w: number, h: number, d: number, uv: (x: number, z: number) => [number, number]): BufferGeometry {
+  const P: number[] = [], N: number[] = [], T: number[] = [], C: number[] = [], I: number[] = [], R = 0.012, turns = 5; // [height, how far in, what a normal owes to the sky], from the bed to the top
+  const rings: [number, number, number][] = [[0, 0, 0.05], [h - 0.02, 0.004, 0.08], [h - 0.009, 0.009, 0.3], [h - 0.003, 0.015, 0.7], [h, 0.024, 1]], loop: [number, number, number, number][] = [];
+  for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= turns; i++) { const a = ((a0 + i / turns) * Math.PI) / 2; loop.push([sx, sz, Math.cos(a), Math.sin(a)]); }
+  const n = loop.length; rings.forEach(([y, inset, up]) => { for (const [sx, sz, c, s] of loop) { const front = sz < 0 ? inset * 1.9 : inset, x = sx * (w / 2 - inset - R) + c * R, z = sz * (d / 2 - R) - (sz * front) + s * R - d / 2; P.push(x, y, z); N.push(c * Math.sqrt(1 - up * up), up, s * Math.sqrt(1 - up * up)); T.push(...uv(x, z)); C.push(1, 1, 1); } });
+  for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + ((i + 1) % n); I.push(a, a + n, b, b, a + n, b + n); }
+  const top = (rings.length - 1) * n; for (let i = 1; i < n - 1; i++) I.push(top, top + i + 1, top + i);
+  const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(P), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(N), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(T), 2)); g.setAttribute("color", new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); return g;
+}
+
 /** Enamel that has had a road over it: rubber where the wheels pass, dust in the corners, the odd scratch. */
 function enamel() {
   const c = document.createElement("canvas"), x = c.getContext("2d")!, n = (c.width = c.height = 1024), r = rng(30); x.fillStyle = "#e6e1d3"; x.fillRect(0, 0, n, n);
@@ -41,7 +52,16 @@ function enamel() {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
 /** The bit of sky that a wheel, a foot or a cat takes away from what is under it. */
-function shade() { const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = 64; const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, "rgba(9,10,14,.85)"); g.addColorStop(0.35, "rgba(9,10,14,.5)"); g.addColorStop(1, "rgba(9,10,14,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new CanvasTexture(c); }
+function shade() { const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = 64; const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, "rgba(2,2,3,.8)"); g.addColorStop(0.35, "rgba(2,2,3,.45)"); g.addColorStop(1, "rgba(2,2,3,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new CanvasTexture(c); }
+/** The dark that gathers round the foot of a black key: tight against it, longer in front of its head. */
+function foot() {
+  const c = document.createElement("canvas"), x = c.getContext("2d")!, w = (c.width = 96), h = (c.height = 512), im = x.createImageData(w, h), W = THIN + 0.11, D = SHORT + 0.1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const u = Math.abs(((i + 0.5) / w - 0.5) * W) - THIN / 2, v = D / 2 + 0.028 - ((j + 0.5) / h) * D, out = Math.max(u, 0), front = Math.max(((j + 0.5) / h) * D - (D / 2 + 0.028 + SHORT / 2), 0), far = Math.hypot(out / 0.8, front / 1.5), edge = clamp((v + SHORT / 2 + 0.05) / 0.02, 0, 1) * clamp((W / 2 - Math.abs(((i + 0.5) / w - 0.5) * W)) / 0.02, 0, 1);
+    im.data.set([2, 2, 3, 255 * edge * clamp(0.62 * Math.exp(-far / 0.008) + 0.42 * Math.exp(-far / 0.024), 0, 0.9)], (j * w + i) * 4);
+  }
+  x.putImageData(im, 0, 0); return new CanvasTexture(c);
+}
 /** What a palm would feel on any of it: direction of the bumps in red and green, light and dark of the grain in blue. */
 function grit() {
   const n = 128, h = new Float32Array(n * n), r = rng(7), at = (x: number, y: number) => ((y + n) % n) * n + ((x + n) % n);
@@ -60,12 +80,14 @@ export class Keyboard {
     const add = (g: BufferGeometry, m: Mesh["material"], to: Group = this.root) => { const o = new Mesh(arrange(g), m); o.receiveShadow = true; o.castShadow = true; if (soft) o.userData.soft = soft; to.add(o); return o; };
     const key = (note: number, u: number, black: boolean) => {
       const hinge = new Group(), d = black ? SHORT : LONG; hinge.position.set(u, 0, LONG / 2); this.root.add(hinge);
-      const g = black ? slab(THIN, TOP + 0.014, d, 0.016, [0, 0, -d / 2], (x, z) => on(x + u, z + LONG / 2)) : slab(PITCH - GAP, TOP, d, 0.011, [0, 0, -d / 2], (x, z) => on(x + u, z + LONG / 2), 0.965 + r() * 0.035);
-      add(g, black ? ebony : ivory, hinge); this.keys.push({ note, black, u, hinge, want: 0, at: 0, v: 0, travel: SINK / d });
+      const g = black ? sharp(THIN, TOP + PROUD, d, (x, z) => on(x + u, z + LONG / 2)) : slab(PITCH - GAP, TOP, d, 0.011, [0, 0, -d / 2], (x, z) => on(x + u, z + LONG / 2), 0.965 + r() * 0.035);
+      add(g, black ? ebony : ivory, hinge); this.keys.push({ note, black, u, hinge, want: 0, at: 0, v: 0, travel: (black ? SINK * 0.72 : SINK) / d });
     };
     WHITE.forEach((n, i) => key(n, HALF - (i + 0.5) * PITCH, false)); BLACK.forEach(([n, i]) => key(n, HALF - i * PITCH, true));
+    // drawn on the white ones, so it stays when a black one goes down
+    const feet = BLACK.map(([, i]) => { const p = new PlaneGeometry(THIN + 0.11, SHORT + 0.1); p.rotateX(-Math.PI / 2); p.translate(HALF - i * PITCH, TOP + 0.0015, LONG / 2 - SHORT / 2 - 0.028); return p; }), dark = add(mergeGeometries(feet, false)!, clear({ map: foot(), rough: 1, specular: 0 }, "glass_shade")); dark.castShadow = false; dark.renderOrder = 1;
     // the dark under the keys, the strip of red felt behind them, and the two lacquered ends
-    add(slab(HALF * 2 + 0.02, 0.008, LONG + 0.09, 0.001, [0, 0, 0.03], on), solid({ color: 0x0d0c0b, rough: 1, specular: 0.3 }, "pit"));
+    add(slab(HALF * 2 + 0.02, 0.008, LONG + 0.09, 0.001, [0, 0, 0.03], on), solid({ color: 0x060606, rough: 1, specular: 0 }, "pit"));
     add(slab(HALF * 2 + 0.02, TOP + 0.004, 0.055, 0.008, [0, 0, LONG / 2 + 0.036], (x, z) => [x * 6, z * 6]), solid({ color: 0x8c0d18, rough: 1, specular: 0.2, weave: grain, weaves: 1.4, relief: 0.4, thread: 0.5 }, "felt"));
     const black = lacquer({ color: 0x0a0a0b, rough: 0.5, specular: 0.4, coat: 0.45, coatRough: 0.12, weave: grain, weaves: 3, relief: 0.012 }, "paint"); for (const s of [-1, 1]) add(slab(CHEEK, TOP + 0.03, LONG + 0.12, 0.02, [s * (HALF + 0.012 + CHEEK / 2), 0, 0.03], (x, z) => [x, z]), black);
     // basalt from the quarries south of the city, the stone Rome is paved with: three rows up, three rows down
@@ -80,8 +102,10 @@ export class Keyboard {
   /** Darkens the keys under somebody: `w` by `d` metres, turned by `yaw`. Nothing when they are elsewhere. */
   darken(who: string, u = 9, v = 9, w = 0, d = 0, yaw = 0) {
     let o = this.stains.get(who); const on = Math.abs(u) < HALF && Math.abs(v) < LONG / 2; if (!o) { if (!on) return; const g = new PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); o = new Mesh(arrange(g), this.stain); o.receiveShadow = false; o.renderOrder = 1; this.stains.set(who, o); this.root.add(o); }
-    o.visible = on; if (on) { o.position.set(u, TOP + 0.017, v); o.rotation.y = yaw; o.scale.set(w, 1, d); }
+    o.visible = on; if (on) { o.position.set(u, TOP + 0.004 + Math.max(0, this.top(u, v)), v); o.rotation.y = yaw; o.scale.set(w, 1, d); }
   }
+  /** What stands under a point besides the bed of the keys: a black key is higher, a pressed one lower. */
+  top(u: number, v: number) { const i = this.under(u, v); if (i < 0) return 0; const k = this.keys[i]; return (k.black ? PROUD : 0) - k.at * k.travel * (LONG / 2 - v); }
   /** Which key is under a point of the keyboard, or -1. `u` to the left, `v` ahead. */
   under(u: number, v: number) {
     if (Math.abs(v) > LONG / 2 || Math.abs(u) >= HALF) return -1; if (v > LONG / 2 - SHORT) { const b = this.keys.findIndex((k) => k.black && Math.abs(k.u - u) < THIN / 2); if (b >= 0) return b; }
