@@ -10,6 +10,7 @@ import { Clock } from "./core/clock.ts";
 import { Contact } from "./world/contact.ts";
 import { Input } from "./core/input.ts";
 import { clamp, smooth, wrap } from "./core/math.ts";
+import { crew } from "./core/crew.ts";
 import { samples } from "./core/matter.ts";
 import { pack } from "./core/pack.ts";
 import { DECODER } from "./core/textures.ts";
@@ -59,7 +60,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement) { this.stage = new Stage(canvas); this.input = new Input(canvas); }
 
   async start(place: PlaceName = "borgata", marker = "spawn") {
-    const { stage, rig, rider, hud } = this; let full = 0; const bar = (k: number) => hud.progress((full = Math.max(full, k))); if (place !== "borgata") hud.still(place); pack.onArrival = (k) => bar(0.04 + k * 0.46); pack.small = likelyTier().lod === 1; pack.hold(`${DECODER}basis_transcoder.js`, `${DECODER}basis_transcoder.wasm`); pack.ahead(place);
+    const { stage, rig, rider, hud } = this; let full = 0; crew.hire(); const bar = (k: number) => hud.progress((full = Math.max(full, k))); if (place !== "borgata") hud.still(place); pack.onArrival = (k) => bar(0.04 + k * 0.46); pack.small = likelyTier().lod === 1; pack.hold(`${DECODER}basis_transcoder.js`, `${DECODER}basis_transcoder.wasm`); pack.ahead(place);
     await stage.init(rig.camera); pack.small = stage.tier.lod === 1; bar(0.06); this.assets = new Assets(stage.renderer); this.surround = new Surround(stage, stage.tier.cube, stage.tier.cubeRest); this.air = new Air(stage); this.air.join(stage.scene); this.light = new ActorLight(this.surround, [this.air.sun, ...this.air.lamps]); stage.aheadOfAll(); stage.ahead(samples());
     this.kit = new StreetKit(this.assets.ktx2, `${this.assets.base}tex/`, stage.tier.aniso); this.kit.contact = this.contact.node; if (stage.tier.reflect) this.kit.mirror = this.mirror = new Mirror(stage, stage.tier.reflect); await Promise.all([enrol(this).then(() => stage.ahead(rider.root)), this.kit.stock("asphalt", "concrete", "plaster_old")]);
     this.tunnels = new TunnelKit(this.kit, [this.air.sun, this.air.beam]); this.journey = new Journey(stage, this.air, this.tunnels); stage.scene.add(rider.root); this.rainfall = new Rain(); this.rainfall.join(stage.scene);
@@ -71,7 +72,7 @@ export class Game {
     };
     await j.cut(place, marker, rider.bike); rig.snap(rider.subject()); bar(0.5); pack.onArrival = null;
     addEventListener("resize", () => stage.resize()); document.addEventListener("visibilitychange", () => this.rest(this.resting));
-    this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); } }; requestAnimationFrame(seen);
+    this.wire(); this.pose(1 / 60); await this.warm(); enrolLater(this); this.started = true; stage.renderer.setAnimationLoop((t: number) => this.frame(t)); let n = 0; const seen = () => { if (++n < 3) requestAnimationFrame(seen); else { hud.still(null); pack.start(); crew.dismiss(); } }; requestAnimationFrame(seen);
     if (!this.input.touch) this.hud.keys(true);
   }
   private resting = false;

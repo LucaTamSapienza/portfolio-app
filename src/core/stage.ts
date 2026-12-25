@@ -2,6 +2,7 @@
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
+import { crew } from "./crew.ts";
 import { film } from "./film.ts";
 import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
@@ -52,7 +53,7 @@ export class Stage {
     const forceWebGL = new URLSearchParams(location.search).has("webgl");
     this.renderer = new WebGPURenderer({ canvas: this.canvas, antialias: false, forceWebGL, powerPreference: "high-performance", trackTimestamp: false });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = PCFShadowMap; this.renderer.toneMapping = NoToneMapping; this.renderer.info.autoReset = false;
-    await this.renderer.init(); twins(this.renderer.backend);
+    await this.renderer.init(); twins(this.renderer.backend); crew.join((this.renderer.backend as N).device);
     this.tier = TIERS[guessTier(this.webgpu) as TierName]; this.governor.room = this.tier.room; this.build(); this.resize();
   }
 

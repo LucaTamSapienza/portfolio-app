@@ -34,11 +34,13 @@ let io = null;
 async function reader() { await MeshoptEncoder.ready; await MeshoptDecoder.ready; return (io ??= new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder })); }
 const quiet = { debug() {}, info() {}, warn: console.warn, error: console.error }, pack = (doc) => doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 const rounder = () => { const done = new Set(); return (a, k) => { if (!a || done.has(a)) return; done.add(a); const v = a.getArray(); if (v instanceof Float32Array) a.setArray(Float32Array.from(v, (x) => Math.round(x * k) / k)); else if (v instanceof Uint16Array && a.getNormalized() && k < 65535) { const s = 65535 / k; a.setArray(Uint16Array.from(v, (x) => Math.min(65535, Math.round(Math.round(x / s) * s)))); } }; };
-/** For bodies: the same vertices in the same order, with the digits that nobody sees at zero. A hundredth of a millimetre, a hundredth of a degree. */
-export async function lean(b) {
+/** For bodies: the same vertices in the same order, with the digits that nobody sees at zero. A hundredth of a millimetre, a hundredth of a degree.
+ *  `loose`: four times that, for the versions that are only seen small. */
+export async function lean(b, loose = false) {
+  const by = loose ? 4 : 1;
   const doc = await (await reader()).readBinary(new Uint8Array(b)), round = rounder(); doc.setLogger(quiet);
-  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) for (const q of [p, ...p.listTargets()]) for (const s of q.listSemantics()) if (s === "POSITION") round(q.getAttribute(s), 65536 / 4); else if (/^TEXCOORD/.test(s)) round(q.getAttribute(s), 16384);
-  for (const a of doc.getRoot().listAnimations()) for (const c of a.listChannels()) round(c.getSampler().getOutput(), c.getTargetPath() === "rotation" ? 8192 : 16384); pack(doc); return Buffer.from(await io.writeBinary(doc));
+  for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) for (const q of [p, ...p.listTargets()]) for (const s of q.listSemantics()) if (s === "POSITION") round(q.getAttribute(s), 65536 / 4 / by); else if (/^TEXCOORD/.test(s)) round(q.getAttribute(s), 16384 / by);
+  for (const a of doc.getRoot().listAnimations()) for (const c of a.listChannels()) round(c.getSampler().getOutput(), c.getTargetPath() === "rotation" ? 8192 / by : 16384 / by); pack(doc); return Buffer.from(await io.writeBinary(doc));
 }
 /** For the still part of a street, which the game keeps with normals of one byte: more would only travel. `drop`: what a phone leaves out. */
 export async function street(b, drop = null) {

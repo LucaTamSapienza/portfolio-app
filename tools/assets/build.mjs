@@ -50,7 +50,7 @@ async function picture(path, src) {
 }
 async function model(path, src) {
   if (STREET.on.test(path)) return versions(path, { full: { b: await kept("street1", src, () => street(src)), pack: true }, light: { b: await kept(`street1${STREET.drop}`, src, () => street(src, STREET.drop)), pack: true } }, ["full", "full", "light", "light"]);
-  const g = open(RAW.test(path) ? await kept("squeeze3", src, () => squeeze(src)) : BODIES.test(path) ? await kept("lean1", src, () => lean(src)) : src), folder = basename(path, ".glb"), pictures = strip(g, folder), split = SPLIT.find((s) => s.on.test(path)), near = split && ((n, all) => (split.near instanceof RegExp ? split.near.test(n) : split.near(n, all)));
+  const g = open(RAW.test(path) ? await kept("squeeze3", src, () => squeeze(src)) : BODIES.test(path) ? await (/_lod1\.glb$/.test(path) ? kept("lean1loose", src, () => lean(src, true)) : kept("lean1", src, () => lean(src))) : src), folder = basename(path, ".glb"), pictures = strip(g, folder), split = SPLIT.find((s) => s.on.test(path)), near = split && ((n, all) => (split.near instanceof RegExp ? split.near.test(n) : split.near(n, all)));
   const parts = split ? [[path, only(g, (n, all) => !near(n, all))], [split.name, only(g, near)]] : [[path, g]];
   // the part for close up wears the materials of the other one: it brings no pictures
   if (split) { const j = parts[1][1].json; delete j.images; delete j.textures; for (const m of j.materials ?? []) { delete m.normalTexture; delete m.occlusionTexture; delete m.emissiveTexture; for (const k of ["baseColorTexture", "metallicRoughnessTexture"]) if (m.pbrMetallicRoughness) delete m.pbrMetallicRoughness[k]; } }

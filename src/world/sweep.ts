@@ -6,12 +6,12 @@ import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, Matrix4, Me
 /** Radius over distance under which a block is a speck. */
 const SPECK = 0.0075;
 /** Metres from which a block may be wrong by so many centimetres: less than a pixel. */
-const FAR = [[0, 0], [11, 0.009], [28, 0.023], [70, 0.06]] as const;
+const FAR = [[0, 0.004], [11, 0.009], [28, 0.023], [70, 0.06]] as const;
 /** `lists`: its triangles as they are, and the shorter lists for far away once they are ready. */
 interface Block { o: Mesh; ball: Sphere; lists: Uint32Array[]; at: number; n: number; /** Cut out of something larger: its edges must stay where they are. */ cut: boolean }
 /** Side of the squares, in metres. */
 const CELL = 14;
-interface Heap { blocks: Block[]; now: BufferAttribute; shape: BufferGeometry; mesh: Mesh; in: Map<Block, number>; age: number }
+interface Heap { blocks: Block[]; now: BufferAttribute; shape: BufferGeometry; mesh: Mesh; /** What is in the list now: from which list of the block, and how much of it. */ in: Map<Block, { k: number; n: number }>; age: number }
 
 export class Sweep {
   private heaps: Heap[] = []; private view = new Frustum(); private m = new Matrix4(); private todo: [Heap, Block][] = []; private busy = false; private over = false; private turns = 0;
@@ -27,7 +27,8 @@ export class Sweep {
     for (let job = this.todo.shift(); job && !this.over; job = this.todo.shift()) {
       await new Promise((r) => setTimeout(r, 40)); const [h, b] = job, a = h.shape.attributes, n = b.n, pos = (a.position.array as Float32Array).subarray(b.at * 3, (b.at + n) * 3), more = new Float32Array(n * 5), idx = b.lists[0].map((i) => i - b.at);
       for (let i = 0; i < n; i++) { const v = b.at + i; more[i * 5] = a.normal.getX(v); more[i * 5 + 1] = a.normal.getY(v); more[i * 5 + 2] = a.normal.getZ(v); more[i * 5 + 3] = a.spot ? a.spot.getX(v) : 0; more[i * 5 + 4] = a.spot && a.spot.getY(v) >= 0 ? a.spot.getY(v) : 0; }
-      for (let k = 1; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); b.lists[k] = out.length < b.lists[k - 1].length * 0.85 ? out.map((i) => i + b.at) : b.lists[k - 1]; }
+      const lists: Uint32Array[] = []; for (let k = 0; k < FAR.length; k++) { const e = FAR[k][1], [out] = S.simplifyWithAttributes(idx, pos, 3, more, 5, [e, e, e, e * 400, e * 400], null, 0, e, b.cut ? ["ErrorAbsolute", "LockBorder"] : ["ErrorAbsolute", "Prune"]); const was = lists[k - 1] ?? b.lists[0]; lists[k] = out.length < was.length * 0.85 ? out.map((i) => i + b.at) : was; }
+      b.lists = lists;
     }
   }
   private pile(list: Mesh[]): Heap {
@@ -56,9 +57,9 @@ export class Sweep {
     };
     if (this.turns > 90 && this.todo.length) void this.spare();
     for (const h of this.heaps) {
-      let missing = false, idle = 0; for (const b of h.blocks) { const s = sees(b, 0), has = h.in.get(b) ?? -1; if (s >= 0 && (has < 0 || has > s)) { missing = true; break; } if (has >= 0) idle += b.lists[has].length - (s < 0 ? 0 : b.lists[s].length); }
+      let missing = false, idle = 0; for (const b of h.blocks) { const s = sees(b, 0), now = h.in.get(b), has = now ? now.k : -1; if (s >= 0 && (has < 0 || has > s)) { missing = true; break; } if (now) idle += now.n - (s < 0 ? 0 : b.lists[s].length); }
       if (!missing && !(++h.age > 30 && idle > h.shape.drawRange.count * 0.25)) continue;
-      h.age = 0; h.in.clear(); let n = 0; for (const b of h.blocks) { const k = sees(b, 1); if (k >= 0) { h.in.set(b, k); (h.now.array as Uint32Array).set(b.lists[k], n); n += b.lists[k].length; } }
+      h.age = 0; h.in.clear(); let n = 0; for (const b of h.blocks) { const k = sees(b, 1); if (k >= 0) { h.in.set(b, { k, n: b.lists[k].length }); (h.now.array as Uint32Array).set(b.lists[k], n); n += b.lists[k].length; } }
       h.shape.setDrawRange(0, n); h.mesh.visible = n > 0; h.now.clearUpdateRanges(); if (n) { h.now.addUpdateRange(0, n); h.now.needsUpdate = true; }
     }
   }

@@ -770,20 +770,7 @@
    "tex/laterizio_n.ktx2",
    "vehicles/panda_lod1.glb",
    "vehicles/car_hatch_lod1.glb",
-   "props/street.glb",
-   "sets/garage/set.json",
-   "sets/garage/set.glb",
-   "sets/garage/room_colour.ktx2",
-   "sets/garage/room_orm.ktx2",
-   "sets/garage/room_normal.ktx2",
-   "sets/garage/hero_colour.ktx2",
-   "sets/garage/hero_orm.ktx2",
-   "sets/garage/hero_normal.ktx2",
-   "sets/garage/light.ktx2",
-   "sets/garage/light_all.ktx2",
-   "sets/garage/light_alone.ktx2",
-   "sets/garage/light_rest.ktx2",
-   "sets/garage/shade.ktx2"
+   "props/street.glb"
   ],
   "borgata|phone": [
    "vehicles/contact.png",
@@ -840,20 +827,7 @@
    "tex/laterizio_n.ktx2",
    "vehicles/panda_lod1.glb",
    "vehicles/car_hatch_lod1.glb",
-   "props/street.glb",
-   "sets/garage/set.json",
-   "sets/garage/set.glb",
-   "sets/garage/room_colour.ktx2",
-   "sets/garage/room_orm.ktx2",
-   "sets/garage/room_normal.ktx2",
-   "sets/garage/hero_colour.ktx2",
-   "sets/garage/hero_orm.ktx2",
-   "sets/garage/hero_normal.ktx2",
-   "sets/garage/light.ktx2",
-   "sets/garage/light_all.ktx2",
-   "sets/garage/light_alone.ktx2",
-   "sets/garage/light_rest.ktx2",
-   "sets/garage/shade.ktx2"
+   "props/street.glb"
   ],
   "colosseo|desk": [
    "vehicles/contact.png",
@@ -1042,17 +1016,7 @@
    "vehicles/panda_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/car_city_lod1.glb",
-   "props/street.glb",
-   "sets/office/set.json",
-   "sets/office/set.glb",
-   "sets/office/room_colour.ktx2",
-   "sets/office/room_orm.ktx2",
-   "sets/office/room_normal.ktx2",
-   "sets/office/hero_colour.ktx2",
-   "sets/office/hero_orm.ktx2",
-   "sets/office/hero_normal.ktx2",
-   "sets/office/light.ktx2",
-   "sets/office/light_all.ktx2"
+   "props/street.glb"
   ],
   "martes|phone": [
    "vehicles/contact.png",
@@ -1107,17 +1071,7 @@
    "vehicles/panda_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/car_city_lod1.glb",
-   "props/street.glb",
-   "sets/office/set.json",
-   "sets/office/set.glb",
-   "sets/office/room_colour.ktx2",
-   "sets/office/room_orm.ktx2",
-   "sets/office/room_normal.ktx2",
-   "sets/office/hero_colour.ktx2",
-   "sets/office/hero_orm.ktx2",
-   "sets/office/hero_normal.ktx2",
-   "sets/office/light.ktx2",
-   "sets/office/light_all.ktx2"
+   "props/street.glb"
   ],
   "minerva|desk": [
    "vehicles/contact.png",
