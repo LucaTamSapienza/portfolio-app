@@ -247,7 +247,12 @@ def build(name, c, seed):
     for L in (0, 1):
         done = [thin(p, TRIS[k][L]) for k, p in parts0]
         if c.get("shorts"): q = done[[k for k, _ in parts0].index("suit")]; q.V[(q.reg == REG["legs"]) & (q.V[:, 2] < cut), 2] = cut
-        done += (lod0 if L == 0 else []) + [thin(p, max(24, int(p.tris() * TRIS["extra"][L]))) if L else p for p in more]; p = join(done); N = p.normals()
+        done += (lod0 if L == 0 else []) + [thin(p, max(24, int(p.tris() * TRIS["extra"][L]))) if L else p for p in more]; p = join(done)
+        if c.get("coat"):    # a leg under a skirt is thinner than a leg: the thigh that goes forward came out through the cloth above the hem
+            for s in "lr":
+                o, e = H[f"thigh_{s}"], H[f"calf_{s}"]; on = (p.reg != REG["top"]) & (p.W[:, [BONES.index(f"thigh_{s}"), BONES.index(f"calf_{s}")]].sum(1) > .5) & (p.V[:, 2] > z1 - .02); t = np.clip((p.V[on][:, 2] - e[2]) / (o[2] - e[2]), 0, 1)[:, None]
+                axis = e + (o - e) * t; p.V[on] = axis + (p.V[on] - axis) * (1 - .42 * smooth(z1 - .02, z1 + .05, p.V[on][:, 2]))[:, None]
+        N = p.normals()
         # the light that does not get into the armpits, under the chin, between the legs
         tr = BVHTree.FromPolygons(p.V.tolist(), p.F.tolist()); r0 = np.random.default_rng(3); D = r0.normal(size=(40, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; ao = np.ones(len(p.V))
         for i in range(len(p.V)):

@@ -95,7 +95,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       // the bench by the barriers: two and a half pages to go, and somebody who has already finished
       { close: true, cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
       { close: true, cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },
-      { cast: "man", wear: { skin: PALE, hair: FAIR, top: GREY, legs: SAND, shoe: WHITE }, move: ["listen", "chat"], each: 9, at: [-20.9, 86.5], yaw: -Math.PI / 2 - 0.2 },
+      { close: true, cast: "man", wear: { skin: PALE, hair: FAIR, top: GREY, legs: SAND, shoe: WHITE }, move: ["listen", "chat"], each: 9, at: [-20.9, 86.5], yaw: -Math.PI / 2 - 0.2 },
       { close: true, cast: "youth", wear: { skin: DARKER, hair: BLACK, top: RUST, legs: DENIM, shoe: WHITE }, move: "seat_b", at: [-22.27, 100.1], yaw: Math.PI / 2, still: true },
       { close: true, cast: "woman", wear: { hair: BLACK, top: NAVY, shoe: BLACK }, move: "seat_a", at: [-22.27, 101.1], yaw: Math.PI / 2 + 0.1, still: true },
       // and the one on the other side, where the scooters are

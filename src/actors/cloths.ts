@@ -33,7 +33,7 @@ function cast(out: Color, x: number, y: number, z: number) {
 }
 
 export class Cloths {
-  private all: { look: Look; kind: Kind; rough: number; specular: number; bump: number; own: Color; dry: Color; near: number; m: Material & { color: Color } }[] = []; private was = -1; private at = -1; private up = -1; private air = new Color(0, 0, 0);
+  private all: { look: Look; kind: Kind; rough: number; specular: number; bump: number; own: Color; dry: Color; near: number; m: Material & { color: Color } }[] = []; private was = -1; private at = -1; private up = -1; private lit = 0; private air = new Color(0, 0, 0);
   private seen = new Set<Material>();
   constructor(roots: Object3D[]) { this.add(roots); }
   /** Clothes that arrive later come `toned`: they took their colour from the ones already here. They are looked at from two metres
@@ -45,13 +45,14 @@ export class Cloths {
     } });
   }
   /** `wet`: 0 dry, 1 soaked. `dark`: 0 in the sun, 1 at night or under the storm: that is when an edge of light tells a shoulder from the road.
-   *  `high`: 0 with the sun on the horizon, 1 when it stands over him. `x y z`: from him to the eye. `room`: under a roof. */
-  set(wet: number, dark: number, high: number, x: number, y: number, z: number, room = false) {
-    if (room) { AIR.copy(BULB); high = 0.55; } else cast(AIR, x, y, z); const moved = Math.abs(AIR.r - this.air.r) + Math.abs(AIR.b - this.air.b); if (Math.abs(wet - this.was) < 0.004 && Math.abs(dark - this.at) < 0.004 && Math.abs(high - this.up) < 0.01 && moved < 0.012) return;
-    this.was = wet; this.at = dark; this.up = high; this.air.copy(AIR); const low = (1 - high) * (1 - dark);
+   *  `high`: 0 with the sun on the horizon, 1 when it stands over him. `x y z`: from him to the eye. `room`: under a roof.
+   *  `halo`: something big and bright stands in front of him, and his outline is drawn with it: wool against the light has a hem of fire. */
+  set(wet: number, dark: number, high: number, x: number, y: number, z: number, room = false, halo = 0) {
+    if (room) { AIR.copy(BULB); high = 0.55; } else cast(AIR, x, y, z); const moved = Math.abs(AIR.r - this.air.r) + Math.abs(AIR.b - this.air.b); if (Math.abs(wet - this.was) < 0.004 && Math.abs(dark - this.at) < 0.004 && Math.abs(high - this.up) < 0.01 && Math.abs(halo - this.lit) < 0.02 && moved < 0.012) return;
+    this.was = wet; this.at = dark; this.up = high; this.lit = halo; this.air.copy(AIR); const low = (1 - high) * (1 - dark);
     for (const c of this.all) {
       const k = c.kind, [ink, skin, rim] = k.sun?.map((v) => lerp(1, v, high * (1 - dark))) ?? [1, 1, 1], held = k.eye * lerp(0.4, 1, dark), back = (v: number) => clamp(v ** -held, 0.5, 2.4);
-      const f = lerp(k.fibres[0], k.fibres[1], wet) * lerp(0.35, 1, dark) * c.near * rim; c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f).multiplyScalar(lerp(1, k.night[1], dark) + low * (k.low[1] / 0.35 - 1) * c.near);
+      const f = lerp(k.fibres[0], k.fibres[1], wet) * lerp(0.35, 1, dark) * c.near * rim * (1 + 7 * halo); c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f).multiplyScalar(lerp(1, k.night[1], dark) + low * (k.low[1] / 0.35 - 1) * c.near);
       c.look.rough = Math.min(1.25, c.rough * lerp(1, k.rough, wet) * lerp(1, 1.2, dark * (1 - wet))); c.look.specular = lerp(c.specular, k.specular, wet) * skin * lerp(1, 0.6, dark * (1 - wet));
       // a stitch is thinner than a pixel from the saddle, and at night each one that finds a lamp is a white dot
       c.look.bump = c.bump * lerp(1, 0.6, dark); if (room && k.indoors) TONE.setRGB(...k.indoors); else TONE.setRGB(back(AIR.r), back(AIR.g), back(AIR.b)); c.m.color.copy(c.dry).multiplyScalar(lerp(1, k.dark, wet) * ink * (room ? k.room ?? 1 : 1)).multiply(TONE); c.look.fuzz!.multiply(TONE);
