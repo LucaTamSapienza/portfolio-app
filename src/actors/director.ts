@@ -13,7 +13,7 @@ export const TAKES: Record<PlaceName, Take[]> = {
   borgata: [
     { from: 22, to: 62, yaw: -0.5, dist: 1.02, low: 0.22, side: 0.35, lens: -4 },
     // down by the wheel, with the sun coming along the road
-    { from: 60, to: 103, yaw: 0.24, dist: 0.82, low: 0.6, up: 0.1, side: -0.32, lens: 3 },
+    { from: 58, to: 104, yaw: -0.2, dist: 0.82, low: 0.6, up: 0.1, side: 0.3, lens: 3 },
     { from: 132, to: 196, yaw: -0.78, dist: 1.06, low: 0.3, side: 0.6, lens: -6 },
     { from: 232, to: 292, yaw: 0.52, dist: 1.04, low: 0.2, side: -0.3, lens: -4 },
     { from: 316, to: 362, yaw: -0.3, dist: 1.12, low: 0.52, up: 0.13, side: 0.3, lens: 3 },
