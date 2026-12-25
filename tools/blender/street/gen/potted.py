@@ -8,8 +8,10 @@ TERRE = np.array(TERRA)
 
 def shape(p, tint, r=.155, h=.29):
     p.lathe([(r * .68, 0), (r * .94, h * .80), (r * 1.10, h * .81), (r * 1.13, h), (r * .97, h), (r * .95, h * .87)], 9, tint=tint, own=0, rough=.92, grime=.8); p.lathe([(r * .96, h * .88), (0, h * .90)], 9, **SOIL)
+THIN = [False]                                          # while the plants of the upper floors are drawn
 def plant(p, rng, paths, m, w, l, green, first=.3, k=4, open_=1.0, tone=.5, wood=(.30, .26, .18), thick=.0045):
     """`paths`: three points for each stem. `m` leaves along each, from `first` to the tip, where they are small and pale."""
+    if THIN[0]: m, w, l, k = -(-m // 2), w * 1.36, l * 1.30, min(k, 4)
     P, N, F, T = [], [], [], []
     for b0, b1, b2 in paths:
         at = lambda t: b0 * (1 - t) ** 2 + b1 * 2 * t * (1 - t) + b2 * t * t; assert b0[1] < SOIL_AT * 1.02, "a stem that starts in the air"; p.tube([at(t) for t in (0, .5, 1)], thick, 3, tint=wood, own=0, rough=.95, grime=.3); turn = rng.uniform(0, 6)
@@ -45,12 +47,20 @@ def trailing(p):
     for i in range(7): a = i * .8976 + rng.normal(0, .12); d = v3(np.cos(a), 0, np.sin(a)); l = rng.uniform(.10, .27); long.append((UP * s + d * .05, d * .27 + UP * .46, d * rng.uniform(.215, .25) + UP * (.27 - l)))      # over the rim, clear of it, then down
     plant(p, rng, long, 9, .066, .072, (.29, .41, .16), first=.40, open_=1.4, tone=.2, wood=(.33, .36, .2), thick=.003)
 KINDS = {"pot_geranium0": geranium(0), "pot_geranium1": geranium(1), "pot_laurel": laurel, "pot_trailing": trailing}
+def thinner(build):
+    """The same plant for whoever sees it from the street, two floors down: half the leaves, each a third larger."""
+    def b(p):
+        THIN[0] = True
+        try: build(p)
+        finally: THIN[0] = False
+    return b
+KINDS.update({k + "_up": thinner(b) for k, b in list(KINDS.items())})
 ANY = ("pot_geranium0", "pot_laurel", "pot_trailing", "pot_geranium1", "pot_laurel", "pot_geranium0")
 
 def pick(rng, low=False):
     """`low` for a window sill, where a laurel would knock on the glass above."""
     k = int(rng.integers(3)) * 2 + int(rng.random() < .5); return ("pot_geranium0", "pot_geranium1", "pot_trailing", "pot_geranium0", "pot_geranium1", "pot_trailing")[k] if low else ANY[k]
-def put(S, pos, yaw, k, rng, kind=None): kind = kind or pick(rng); S.parts.place(kind, KINDS[kind], pos, yaw, (k, k * rng.uniform(.88, 1.14), k), "#ffffff", rng.random())
+def put(S, pos, yaw, k, rng, kind=None): kind = kind or pick(rng); kind += "_up" if pos[1] - float(S.plan.y(pos[0], pos[2])) > 3 else ""; S.parts.place(kind, KINDS[kind], pos, yaw, (k, k * rng.uniform(.88, 1.14), k), "#ffffff", rng.random())
 def check(S):
     """No crown without a stem: a plant of a balcony comes with its pot, or it is not a plant. That its stems start in the soil, `plant` sees by itself."""
     return [f"{n} at {S.parts.items[n][0][0].round(1)}: foliage by itself, without a pot" for n in S.parts.items if n.startswith("potgreen")]
