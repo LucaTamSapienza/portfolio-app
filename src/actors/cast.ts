@@ -18,7 +18,7 @@ const BESIDE = [0.6, 0.931, -0.09] as const;
  *  floodlights, the arches from the wall. Without it he is a shape cut out of the picture he looks at. */
 const GLOWS: Record<string, Glow> = {
   minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [3.4, 2.1, 1.05], sky: [0.3, 0.38, 0.55] },
-  colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [3.6, 1.9, 0.72], sky: [0.22, 0.28, 0.42] },
+  colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [1.7, 0.92, 0.38], sky: [0.12, 0.16, 0.26] },
 };
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };

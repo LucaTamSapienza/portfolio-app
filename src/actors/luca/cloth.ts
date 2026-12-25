@@ -38,7 +38,8 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color
   // The folds of the knit are deeper than that, and a fold that shades its neighbour on so coarse a map is a stain.
   if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
   // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
-  if (kind === "knit") l.specular = 0.32; if (kind === "denim") { l.specular = 0.16; l.rough = 1.14; l.bump = 0.8; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
+  // The oven made every fold as sharp as a crease, and each crease caught its own thread of light: from behind, two metres of satin.
+  if (kind === "knit") { l.specular = 0.26; l.rough = 1.1; l.bump = 0.62; } if (kind === "denim") { l.specular = 0.14; l.rough = 1.16; l.bump = 0.5; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };

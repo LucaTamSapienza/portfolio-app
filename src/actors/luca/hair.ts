@@ -40,7 +40,7 @@ function material(layers: number) {
   // near the edge fewer hairs, not shorter ones: the skin shows between them
   m.maskNode = left.greaterThan(0.02).and(fract(s.g.mul(3.7).add(0.13)).lessThan(here.mul(1.25).sub(0.12))).and(here.greaterThan(0.03));
   const tone = mix(0.62, 1.5, s.g).mul(mix(0.62, 1.3, fract(lock.g.mul(3.1)))).mul(mix(0.8, 1.15, fract(lock2.g.mul(4.3)))), root = mix(0.42, 1.12, pow(h, 0.7));
-  m.colorNode = vec4(vec3(0.043, 0.029, 0.0205).mul(tone).mul(root), 1);
+  m.colorNode = vec4(vec3(0.037, 0.027, 0.0205).mul(tone).mul(root), 1);
   // every lock turns its own way to the light: one lit, the next not. A head that shines all together is a ball
   m.normalNode = normalize(negateOnBackSide(normalViewGeometry).add(vec3(fract(lock.g.mul(7.9)).sub(0.5), fract(lock.g.mul(13.3)).sub(0.5), 0).mul(1.1)).add(vec3(fract(lock2.g.mul(6.1)).sub(0.5), fract(lock2.g.mul(9.7)).sub(0.5), 0).mul(0.6)));
   const jitter = vec3(s.g.sub(0.5), fract(s.g.mul(7.3)).sub(0.5), fract(s.g.mul(13.7)).sub(0.5)).mul(0.5), strand = normalize(normalize(dir).add(jitter)), occ = mix(mix(0.9, 0.34, reach), 1.05, pow(h, 0.75)), alone = mix(float(0.15), float(1), smoothstep(0.04, 0.35, left));
