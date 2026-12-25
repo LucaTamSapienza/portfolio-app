@@ -315,3 +315,11 @@ def stand_pose(sk, breath=0.0):
         p.leg(s, Vector((sg * 0.125, 0.0, 0.101)), Vector((sg * 0.12, -1, 0)))
         p.absolute['foot_' + s] = rot(Z, sg * 6)
     return p
+
+
+def outfit_pose(sk, which):
+    """The pose a set of clothes falls in."""
+    if which in ('sit', 'pet'):
+        import seat
+        return seat.poses(sk)[which]
+    return ride_pose(sk) if which == 'ride' else stand_pose(sk)

@@ -46,7 +46,7 @@ export function furUniforms(): FurUniforms {
 
 /** Hair is not a surface: it shines along rings, scatters sideways and glows when the light is behind it. After Marschner and Karis. */
 class FurLighting extends LightingModel {
-  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any) { super(); }
+  constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any, private alone: any) { super(); }
 
   direct({ lightDirection: L, lightColor, reflectedLight }: any) {
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
@@ -70,7 +70,7 @@ class FurLighting extends LightingModel {
     const TRT = pow(C, vec3(0.6)).mul(lobe(0.12, 0.34)).mul(exp(cosPhi.mul(5).sub(5.6))).mul(wrap);
 
     // backlight: strong only looking into the light, and only through the last millimetres of coat
-    const thin = pow(float(1).sub(saturate(dot(N, V))), 3.2).mul(mix(0.2, 1, this.high));
+    const thin = pow(float(1).sub(saturate(dot(N, V))), 3.2).mul(mix(0.2, 1, this.high)).mul(this.alone);
     const through = smoothstep(-0.75, 0.15, nl);
     const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(3.2);
 
@@ -88,7 +88,7 @@ class FurLighting extends LightingModel {
     const occ = this.occ.mul(ambientOcclusion);
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(C).div(Math.PI).mul(mix(occ, float(1), this.bare)));
     // on the silhouette the reflected direction is the one that goes straight through, so the sky behind her lights the edge
-    const edge = pow(float(1).sub(nv), 3).mul(this.high).mul(this.u.backlight).mul(0.55);
+    const edge = pow(float(1).sub(nv), 3).mul(this.high).mul(this.alone).mul(this.u.backlight).mul(0.55);
     const glow = pow(C, vec3(0.5)).mul(edge).add(this.occ.mul(0.012).mul(this.u.shine));
     reflectedLight.indirectSpecular.addAssign(radiance.mul(mix(glow, vec3(0.05), this.bare)));
   }
@@ -175,7 +175,9 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const occ = skin.select(mix(mix(0.42, 0.8, away), float(1), bare), mix(mix(0.3, 0.74, away), 1.06, pow(h, 0.8)));
   // the two highlights belong to single hairs: spread over a tuft they lay a white veil on the black stripes
   const sheen = mix(float(1), float(0.22), away);
-  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms, sheen) as any;
+  // against the light the outline glows where the coat is thick. A hair about to end stands by itself, and lit as much they were a string of beads
+  const alone = skin.select(float(1), mix(float(0.12), float(1), smoothstep(0.04, 0.35, left).mul(smoothstep(1.05, 0.6, h))));
+  m.setupLightingModel = () => new FurLighting(strand, h, bare, occ, o.uniforms, sheen, alone) as any;
   // an outline lit from behind is in the shade of its own body unless it is looked up a little outside
   m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.012)) as any;
   return m;

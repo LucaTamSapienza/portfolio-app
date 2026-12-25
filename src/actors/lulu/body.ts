@@ -18,6 +18,8 @@ const PEEK = { side: 0.052, up: 0.07, back: 0.012, lean: 0.62 };
 /** Beyond this distance a whisker is thinner than a tenth of a pixel, and all it can do is sparkle. */
 const WHISKERS = 1.7;
 const BACKBONE = ["spine_02", "spine_03", "chest", "neck_01"] as const;
+/** Her four legs: shoulder, elbow, wrist, toes, and how high the bone of the toes is while the paw carries weight, in the clips and in truth. */
+const LEGS = [["upperarm_l", "forearm_l", "hand_l", "toes_f_l", 0.021, 0.0165], ["upperarm_r", "forearm_r", "hand_r", "toes_f_r", 0.021, 0.0165], ["thigh_l", "shin_l", "foot_l", "toes_h_l", 0.029, 0.0145], ["thigh_r", "shin_r", "foot_r", "toes_h_r", 0.029, 0.0145]] as const;
 const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector3(0, 0, 1);
 
 export class Lulu {
@@ -50,6 +52,16 @@ export class Lulu {
       // learnt once: the paw as the clip holds it, moved until its toes are on the edge
       if (!this.rest[i]) { const back = new Matrix4().copy(nest.matrixWorld).invert(), at = h.clone().applyMatrix4(back), t = new Vector3().setFromMatrixPosition(toes.matrixWorld).applyMatrix4(back); this.rest[i] = { at: at.add(this.edge[i]).sub(t), q: hand.getWorldQuaternion(new Quaternion()).premultiply(this.r.clone().invert()) }; }
       const r = this.rest[i]; reach(bone(`upperarm_${s}`), bone(`forearm_${s}`), hand, h.lerp(new Vector3().copy(r.at).applyMatrix4(nest.matrixWorld), w), this.p.copy(this.r).multiply(r.q));
+    }
+  }
+  /** What she steps on where it is not flat, in world space: height of the ground under a point. Nothing on a street. */
+  ground: ((x: number, z: number) => number) | null = null; private soles = [0, 0, 0, 0];
+  /** Every paw that carries weight goes down to what is under it, and the others go over it. */
+  private tread(dt: number) {
+    const g = this.ground; if (!g) { this.soles.fill(NaN); return; } const base = this.root.getWorldPosition(WAS).y, sn = Math.sin(this.root.rotation.y) * 0.05, cs = Math.cos(this.root.rotation.y) * 0.05;
+    for (const [i, [a, b, c, d, high, sole]] of LEGS.entries()) {
+      const [upper, lower, end, toes] = [a, b, c, d].map((n) => this.cat.getObjectByName(n)!); toes.updateWorldMatrix(true, false); const t = TIP.setFromMatrixPosition(toes.matrixWorld), lift = Math.max(0, t.y - base - high * SIZE), under = lift > 0.004 ? Math.max(g(t.x, t.z), g(t.x + sn, t.z + cs)) : g(t.x, t.z), was = this.soles[i];
+      const floor = (this.soles[i] = Number.isNaN(was) ? under : damp(was, under, 45, dt)); reach(upper, lower, end, WRIST.setFromMatrixPosition(end.matrixWorld).setY(end.matrixWorld.elements[13] + floor + sole * SIZE + lift - t.y), end.getWorldQuaternion(HELD));
     }
   }
   /** Radians away from where her body points. */
@@ -85,7 +97,7 @@ export class Lulu {
     if (this.whiskers) this.whiskers.visible = this.far < WHISKERS;
     // a centimetre of coat is eight pixels from the saddle: more copies than that are painted on top of each other
     const coat = this.fur.coat, layers = clamp(Math.round(20 / this.far), Math.min(3, this.shells), this.shells); if (coat.count !== layers + 1) { coat.count = layers + 1; (coat.material as any).userData.look.layers = layers; }
-    if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag));
+    if (bag > 0.6) this.lean(smooth(0.6, 0.98, bag)); else this.tread(dt);
   }
 }
-const PI = new Quaternion(), TMP = new Quaternion();
+const PI = new Quaternion(), TMP = new Quaternion(), HELD = new Quaternion(), WAS = new Vector3(), TIP = new Vector3(), WRIST = new Vector3();

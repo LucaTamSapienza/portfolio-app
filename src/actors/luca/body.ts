@@ -1,5 +1,5 @@
 // Luca in the flesh: his clips, his two outfits, hands that never leave the bars and a foot down at the lights.
-import { AnimationClip, AnimationMixer, Box3, LoopOnce, LoopRepeat, Quaternion, Vector3, type AnimationAction, type Group, type Object3D } from "three/webgpu";
+import { AnimationClip, AnimationMixer, Box3, Color, LoopOnce, LoopRepeat, Quaternion, Skeleton, Vector3, type AnimationAction, type Bone, type Group, type Mesh, type Object3D, type SkinnedMesh } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, lerp, noise1, smooth } from "../../core/math.ts";
 import { outfit } from "../../core/matter.ts";
@@ -10,31 +10,51 @@ import { Fold, hairdresser, tailor, type Fabrics } from "./cloth.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.155, jog: 2.95 } as const;
+/** Under warm lamps a navy shirt keeps some of its blue only if there is some to keep. */
+const NAVY = new Color(0.95, 1.12, 1.5);
+/** The seat of the jeans is their palest part, and on the wall it is all one sees of them: washed as they are they look white. */
+const DENIM = new Color(0.56, 0.6, 0.7);
 type Clip = "ride" | "idle" | "walk" | "jog" | "mount" | "dismount" | "sit_wall" | "pet" | "hoop_aim" | "hoop_throw" | "reach";
 const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 
 export class Luca {
   readonly root: Group; readonly socket: Object3D; private bones = new Map<string, Object3D>(); private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private goal = new Map<string, number>();
   private folds: Fold[] = [];
+  /** Clothes for sitting on a wall, once they are here, and how far they are from the first of their two shapes to the second. */
+  private lap: Object3D | null = null; private turns: Fold[] = []; private seated = false;
   private hands: [Grip, Grip] | null = null; private held: ScooterBody | null = null; private touched: [Object3D, Quaternion][] = [];
   private t = 0; private down = 0; private once: { name: string; left: number } | null = null; private q = new Quaternion(); private w = new Quaternion(); private v = new Vector3(); private f = new Quaternion();
   private dome = new Vector3();
   /** Seconds a clip takes. */
   readonly seconds: Record<string, number> = {};
-  constructor(gltf: GLTF, cloth: Fabrics | null = null) {
+  constructor(gltf: GLTF, private cloth: Fabrics | null = null) {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
     hairdresser(this.root); outfit(this.root, tailor(cloth));
     this.root.traverse((o) => { o.frustumCulled = false; });
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride")); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
-    for (const c of gltf.animations as AnimationClip[]) { const a = this.mixer.clipAction(c); this.seconds[c.name] = c.duration; this.clips.set(c.name, a); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; }
+    for (const c of gltf.animations as AnimationClip[]) { const a = this.learn(c); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; }
     for (const n of ["spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
     this.dress(true); this.now("ride"); const lid = this.bone("helmet"); lid.updateWorldMatrix(true, true); new Box3().setFromObject(lid).getCenter(this.dome); lid.worldToLocal(this.dome);
   }
   private bone(n: string) { return this.bones.get(n)!; }
+  private learn(c: AnimationClip) { this.clips.get(c.name)?.stop(); const a = this.mixer.clipAction(c); this.seconds[c.name] = c.duration; this.clips.set(c.name, a); return a; }
+  /** Clothes that fell on somebody sitting on a wall. They come in a file of their own with the two clips they were made for, and
+   *  hang on the bones he already has. What has no folds of its own, the colour, is that of the ones he walks in. */
+  tailored(gltf: GLTF) {
+    const lap = gltf.scene.getObjectByName("sit"); if (!lap || this.lap) return null; const worn = new Map<string, any>(); this.bone("walk").traverse((o) => { const m = (o as Mesh).material as any; if (m) worn.set(m.name.replace(/_walk$/, ""), m); });
+    outfit(lap, (l, n, m) => { const w = worn.get(n.replace(/_sit$/, "")); if (w?.userData.look.map) { l.map = w.userData.look.map; m.color.copy(w.color); m.color.multiply(/knit/.test(n) ? NAVY : DENIM); } tailor(this.cloth)(l, n); });
+    // his own bones, taken from what he wears: Lulù sits in his backpack, and she has a thigh_l too
+    const own = new Map<string, Bone>(); this.root.traverse((o) => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && !own.size && q.skeleton.bones.some((b) => b === this.bone("pelvis"))) for (const b of q.skeleton.bones) own.set(b.name, b); });
+    let same: Skeleton | null = null; lap.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });
+    this.turns = Fold.take(lap); lap.visible = false; this.bone("walk").parent!.add(lap); this.lap = lap; for (const c of gltf.animations) { const a = this.learn(c); a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; } return lap;
+  }
+  /** True while he sits on a wall in the clothes for it: the backpack is off then. */
+  get sitting() { return this.seated; }
+  private settle(on: boolean) { if (!this.lap || on === this.seated) return; this.seated = on; this.lap.visible = on; this.bone("walk").visible = !on; }
   /** In the saddle or on foot: another fall of the same clothes, and the helmet on or off. */
-  dress(riding: boolean) { for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
+  dress(riding: boolean) { this.settle(false); for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
   /** Halfway between the first knuckles of the two hands: something small held with both is there. */
   palms(out: Vector3) { const a = this.root.getObjectByName("index_01_l")!, b = this.root.getObjectByName("index_01_r")!; a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(a.matrixWorld).add(this.v.setFromMatrixPosition(b.matrixWorld)).multiplyScalar(0.5); }
   /** Where the rain lands on him: the middle of the helmet, and between the shoulders. */
@@ -44,7 +64,7 @@ export class Luca {
   private now(name: Clip) { this.goal.clear(); this.goal.set(name, 1); this.clips.forEach((a, n) => (a.weight = n === name ? 1 : 0)); }
   /** Changes what he does. `cut` skips the blend. */
   play(name: Clip, o: { cut?: boolean; speed?: number; from?: number } = {}) {
-    const a = this.clips.get(name); if (!a) return 0; if (this.goal.get(name) !== 1 || a.loop === LoopOnce) { if (a.loop === LoopOnce || o.from !== undefined) { a.reset(); a.play(); a.time = o.from ?? 0; } if (o.cut) this.now(name); else { this.goal.clear(); this.goal.set(name, 1); } } a.timeScale = o.speed ?? 1; return (this.seconds[name] - (o.from ?? 0)) / (o.speed ?? 1);
+    this.settle(name === "sit_wall" || name === "pet"); const a = this.clips.get(name); if (!a) return 0; if (this.goal.get(name) !== 1 || a.loop === LoopOnce) { if (a.loop === LoopOnce || o.from !== undefined) { a.reset(); a.play(); a.time = o.from ?? 0; } if (o.cut) this.now(name); else { this.goal.clear(); this.goal.set(name, 1); } } a.timeScale = o.speed ?? 1; return (this.seconds[name] - (o.from ?? 0)) / (o.speed ?? 1);
   }
   /** On foot: idle, walk and jog share the weight by speed. */
   private gait(pace: number) { const w = smooth(0.08, 0.7, pace), j = smooth(2, 3, pace); this.goal.clear(); this.goal.set("idle", 1 - w); this.goal.set("walk", w * (1 - j)); this.goal.set("jog", w * j); this.clips.get("walk")!.timeScale = Math.max(0.5, pace / GAITS.walk); this.clips.get("jog")!.timeScale = Math.max(0.6, pace / GAITS.jog); }
@@ -82,6 +102,7 @@ export class Luca {
   }
   /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
   private slack() {
+    if (this.seated) for (const f of this.turns) f.set(this.clips.get("pet")!.getEffectiveWeight());
     if (!this.folds.length || !this.bone("ride").visible) return;
     const bend = 2 * Math.acos(Math.min(1, Math.abs(this.bone("calf_l").quaternion.w))), k = smooth(1.35, 0.7, bend);
     for (const f of this.folds) f.set(k);
