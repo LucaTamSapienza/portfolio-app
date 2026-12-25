@@ -44,12 +44,14 @@ def back(p):
     """A window on the yard: nobody rides through there."""
     pane(p, 1.0, 1.7, .175, col("#c9c2b0"), 0); p.box((0, 1.32, -.10), (.98, .74, .03), rough=.6, grime=.6, faces="fd")
 def grille(w, h):
-    """The window at the height of people: bars that swell at the foot, as in half of Rome, where a pot of basil fits."""
+    """The window at the height of people: bars that stand a hand out at the foot, as in half of Rome, where a pot of basil fits, then lean back to the wall.
+    Every bar is an upright, a short bend and an upright: only what is upright can be drawn wider from afar (`thin.ts`), and a bar all curved would break into a zigzag."""
     def b(p):
-        pane(p, w, h, .175, col("#b9ae98"), 2); T = dict(rough=.7, grime=.8); out = lambda y: -.03 + .16 * np.clip(1 - y / (h * .52), 0, 1) ** .6 * np.clip(y / .03 + .3, 0, 1)
-        ys = [.0, h * .22, h * .54, h]
-        for x in np.linspace(-w / 2 + .05, w / 2 - .05, 8): p.tube([(x, y, out(y)) for y in ys], .0095, 3, **T)
-        for y in (.05, h * .3, h * .54, h * .82): p.box((0, y, out(y)), (w, .028, .009), faces="udf", **T)
+        pane(p, w, h, .175, col("#b9ae98"), 2); T = dict(rough=.7, grime=.8); far, near, lo, hi = .125, -.035, h * .40, h * .56; r = .0105
+        for x in np.linspace(-w / 2 + .05, w / 2 - .05, 7): p.tube([(x, .0, far), (x, lo, far)], r, 3, **T); p.tube([(x, lo - .01, far), (x, hi + .01, near)], r * 1.1, 3, **T); p.tube([(x, hi, near), (x, h, near)], r, 3, **T)
+        for y, o in ((.04, far), (lo, far), (hi + .02, near)): p.box((0, y, o), (w + .03, .030, .011), faces="udf", **T)
+        for y in (.04, lo):      # and into the wall at both ends
+            for x in (-1, 1): p.box((x * (w / 2 + .012), y, (far - .04) / 2), (.011, .030, far + .05), faces="lr", **T)
     return b
 def threshold(w):
     """A block of stone that a hundred and thirty years of shoes have hollowed in the middle. Its front goes down into the pavement: lighter where the shoes scrape it, black in the corner where the water stops."""
@@ -201,7 +203,7 @@ def palace(S, b):
                 if st in ("open", "ajar") and rng.random() < .30: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
                 elif st not in ("flap", "flap1") and rng.random() < .12: [o.part("pot", K.pot, u + q, yf + .97, .02, seed=.5, scale=.8) for q in (-.3, .05, .32)]; S.green(o.at(u, yf + 1.17, .05), .3, rng)
         skin.wall(o, y1 - .12, T, "plaster", eaves=True, foot=0)
-        o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0)); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
+        o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=True); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0), worn=True)
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
         mo = max(3, round(w / .62)); [o.part("modillion", K.modillion, (k + .5) * w / mo, T - .16, 0, stone) for k in range(mo)]
@@ -236,7 +238,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
         if rng.random() < .75:
             y = fl + 2.2
             while y < T - .9: l = min(3.0, T - .75 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#83766a"); y += l
-            o.part("pipe_foot", ironfoot, u, fl + .0 + ((o.g0 if u < 1 else o.g1) + .12 - fl), off * .7); D and D.run(u, fl + 2, 1.9, .16, .30)
+            g = (o.g0 if u < 1 else o.g1) + .12; o.part("pipe_foot", ironfoot, u, g, off * .7, probe=o.at(u, fl + 2.8, .27)); g + 2.2 < fl + 2.19 and o.part("pipe_2.2", K.pipe(2.2), u, fl, .02, "#57504a"); D and D.run(u, fl + 2, 1.9, .16, .30)
     if not close: return
     seen = front or b["id"] in ("scalo_L0", "volsci_L6", "volsci_R21", "volsci_L16")      # which sides anybody rides past
     for y in (y1 + .56, y1 - .55):
@@ -265,6 +267,19 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
         t = int(rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .05, .05, .09, .07])); q = rng.uniform(.6, 1.7) if t < 12 else rng.uniform(.5, .7); h = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .4, w - q / 2 - .4), fl + (rng.uniform(.75, 1.7) if t < 12 else rng.uniform(1.35, 1.7))
         if clear(u, q / 2, y - h / 2, h): B.tag(t, u, y, q, h, (pl, off))
     # one name calls another: they crowd on the same piece of wall, at the height of an arm, and leave the next one clean
+    # and on every shutter that is down, and on the corners where nobody lives behind the wall. A phone keeps the ones above and does without these (`desk`)
+    S.desk = "rich_" if ch[:5] != "rich_" else ""; many = np.random.default_rng(int(abs(o.O[0] * 91 + o.O[2] * 37)) + 5)
+    if seen or front:
+        for x in (.55, w - .55):
+            for _ in range(int(many.integers(2, 5))):
+                q = many.uniform(.55, 1.25); u, y = float(np.clip(x + many.normal(0, .3), q / 2 + .05, w - q / 2 - .05)), fl + float(np.clip(many.normal(1.1, .4), .5, 1.9)); clear(u, q / 2 - .3, y - q * .4, q * .8) and B.tag(int(many.choice([8, 9, 10, 11])), u, y, q, q * .8, (pl, off))
+        x = .9
+        while x < w - .9:
+            q = many.uniform(.5, 1.35); y = fl + float(np.clip(many.normal(1.15, .38), .45, 1.95)); clear(x, q / 2 - .25, y - q * .4, q * .8) and B.tag(int(many.choice([8, 9, 10, 11, 8])), x, y, q, q * .8, (pl, off)); x += many.exponential(1.15) + .35
+        for h_ in o.holes:
+            if h_[2] < fl + .1 and h_[1] - h_[0] > 2.2 and not any(b_ in HERO for b_ in (b.get("bays") or ()) if front):
+                for _ in range(int(many.integers(1, 4))): q = many.uniform(.7, 1.6); S.decal(int(many.choice([8, 9, 10, 11])), o.at((h_[0] + h_[1]) / 2 + many.uniform(-.45, .45), fl + many.uniform(.6, 1.7), -.232), o.U, UP, q, q * .8)
+    S.desk = ""
     calls = [u for u in np.arange(.7, w - .6, .45) if clear(u, .35, fl + .9, .9)]; rng.shuffle(calls)
     for u0 in calls[:2 if front else 1] if seen or front else ():
         for _ in range(int(rng.integers(3, 6))):

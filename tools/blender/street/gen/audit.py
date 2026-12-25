@@ -8,7 +8,7 @@ SIDE, FLUSH = .28, .10      # how far a slab goes past its door on each side, an
 class Front:
     """One side of a building in its own metres: `u` along the wall, `y` the height. Whoever builds it writes down what it is made of."""
     def open(s, S, name, w, ground):
-        s.name, s.w, s.ground = name, w, ground; s.levels, s.slabs, s.trims, s.pipes, s.hung, s.queue, s.voids = [], [], [], [], [], [], []; S.fronts.append(s); return s
+        s.name, s.w, s.ground = name, w, ground; s.levels, s.slabs, s.trims, s.pipes, s.hung, s.queue, s.voids = [], [], [], [], [], [], []; s.bands, s.feet, s.rises = [], [], []; S.fronts.append(s); return s
     def note(s, build, u, y, scale=1.0, name=""):
         """Pieces that take room on a wall carry it with them: `reach` = (left, right, foot, head), `role` = trim, pipe or box."""
         r = getattr(build, "reach", None)
@@ -42,6 +42,20 @@ def faults(fronts):
         for v in f.voids:      # where there is no wall, whatever was meant for the wall floats
             for q in f.bars():
                 if q[0] < v[1] - .01 and q[1] > v[0] + .01 and q[2] < v[3] - .01 and q[3] > v[2] + .01: out.append(f"{f.name}: something at u {q[0]:.2f}..{q[1]:.2f}, height {q[2]:.2f} hangs where the wall is open")
+        for h in f.holes:      # a sill stands on what is under it: a plinth that climbs over it cuts the frame in two and leaves the sill alone in the middle of the stone
+            for a, b, y in f.feet:
+                if h[2] > f.ground + .4 and a < (h[0] + h[1]) / 2 < b and h[2] - .001 < y + .02: out.append(f"{f.name}: the plinth, {y:.2f}, covers the sill of the window at u {h[0]:.2f}, height {h[2]:.2f}")
+        for name, u, lo, hi, half in f.rises:      # a pilaster, a strip, a pipe: from something, to something
+            if lo > f.ground + .35 and not any(a - .1 <= u <= b + .1 and abs(y - lo) < .06 for a, b, y in f.feet) and not any(a - .1 <= u <= b + .1 and lo - .06 < d and c < lo + .06 for a, b, c, d in f.bands): out.append(f"{f.name}: the {name} at u {u:.2f} starts from nothing, height {lo:.2f}")
+            if not any(a - .1 <= u <= b + .1 and c - .06 < hi < d + .3 for a, b, c, d in f.bands): out.append(f"{f.name}: the {name} at u {u:.2f} ends in the middle of the wall, height {hi:.2f}")
+        run = {}
+        for q in f.pipes: u = (q[0] + q[1]) / 2; run.setdefault(next((k for k in run if abs(k - u) < .15), u), []).append(q)
+        for u, l in run.items():      # pipes come in lengths: one after the other they reach the ground, and the gutter or a cornice
+            l = sorted(l, key=lambda q: q[2]); lo, hi = l[0][2], max(q[3] for q in l)
+            if lo > f.ground + .45: out.append(f"{f.name}: the pipe at u {u:.2f} stops {lo - f.ground:.2f} m over the pavement")
+            for a, b in zip(l, l[1:]):
+                if b[2] > a[3] + .12: out.append(f"{f.name}: the pipe at u {u:.2f} is broken between {a[3]:.2f} and {b[2]:.2f}")
+            if f.bands and not any(c - 1.2 < hi for a, b, c, d in f.bands if c > f.ground + 3 and c == max(q[2] for q in f.bands)): out.append(f"{f.name}: the pipe at u {u:.2f} ends in the middle of the wall, height {hi:.2f}")
         for b in f.hung:
             if b[0] < 0 or b[1] > f.w: out.append(f"{f.name}: {b[4]} hangs over the corner, u {b[0]:.2f}..{b[1]:.2f} of {f.w:.2f}")
             for q in f.bars():
