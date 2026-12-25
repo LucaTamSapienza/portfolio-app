@@ -85,6 +85,8 @@ export interface Trees {
   place(props: Prop[], ground: { height(x: number, z: number): number }, probes: Probes | null, o?: { /** Pines on the horizon. */ beyond?: FarPine[]; /** Lamps are on. */ night?: boolean }): Group;
   /** Chooses the version of every tree for whoever stands here. */
   update(x: number, z: number, grove?: Group): void;
+  /** Its place is gone: without this every wood of the day would stay in memory, with the light of its street. */
+  leave(grove: Group): void;
   /** 0 still air, 1 a breeze, 3 before the storm. */
   readonly wind: { value: number };
 }
@@ -152,5 +154,6 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
       root.userData.kinds = kinds; stands.set(root, mine); all.add(root); mine.forEach((s) => s.update(1e6, 1e6)); return root;
     },
     update(x, z, grove) { for (const g of grove ? [grove] : all) stands.get(g)?.forEach((s) => s.update(x, z)); },
+    leave(grove) { all.delete(grove); },
   };
 }
