@@ -85,7 +85,7 @@ const ground = (x, z, toe) => {
   return r < RUIN.outer + 5 ? mix(RUIN.floor, lump * k, ease(mix(0, 1, (r - RUIN.inner + 0.8) / 2.5))) : lump * k;
 };
 p.mould((x, z, y) => {
-  if (off(x, z) < 38) return y; // the square stays flat
+  if (off(x, z) < 38) return off(x, z) < -6 ? 0 : y * mix(0, 1, (z - 8) / 24); // the square stays flat, and level as a table under the monument and behind the barriers: hollows of a centimetre where nobody looks cost ten thousand triangles
   if (inside(x, z)) { const [d, h] = away(rim, x, z), f = foot(h), low = Math.min(TOE, h * 0.6); return d < 1.9 ? Math.min(h, y) : d < f ? mix(h, low, ease(Math.min(1, (d - 1.9) / Math.max(0.1, f - 1.9))) * 0.5 + ((d - 1.9) / Math.max(0.1, f - 1.9)) * 0.5) : d < f + 1.4 ? low : ground(x, z, d - f); }
   // behind the high wall the hill goes on up, with its pines
   const d = Math.min(...holds.map((l) => away(l, x, z)[0])), side = Math.min(...["salita_o", "salita_e"].map((id) => { const c = p.curves[id].pts; return Math.min(...c.map((q) => Math.hypot(q[0] - x, q[1] - z))); }));

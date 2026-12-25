@@ -82,13 +82,13 @@ def city(S, A, base):
             n += 1
     return n
 def hipped(S, O, U, W, w, d, rng):
-    """The roof of an old house, four slopes of tiles that lean out over the street, a gutter all round and a chimney or two. A flat lid is what a shoe box has."""
+    """The roof of an old house, four slopes of tiles that lean out over the street, a gutter all round and a chimney or two. A flat lid is what a shoe box has, and all that a phone gets: chunks called farb are not for it."""
     if d > w: U, W, w, d = W, U, d, w
     e = .55; a, b = w / 2 + e, d / 2 + e; rise = b * rng.uniform(.36, .44); r = max(.3, a - b); P = lambda u, y, q: O + U * u + UP * y + W * q; t = np.array([.33, .19, .125]) * rng.uniform(.8, 1.12)
     for quad in ([(-a, 0, b), (a, 0, b), (r, rise, 0), (-r, rise, 0)], [(a, 0, -b), (-a, 0, -b), (-r, rise, 0), (r, rise, 0)], [(a, 0, b), (a, 0, -b), (r, rise, 0)], [(-a, 0, -b), (-a, 0, b), (-r, rise, 0)]):
         V = [P(*q) for q in quad]; N = unit(np.cross(V[1] - V[0], V[2] - V[0])); F = [(0, 1, 2), (0, 2, 3)][:len(V) - 2]
         if N[1] < 0: N, F = -N, [f[::-1] for f in F]
-        S.bag.add("far", "far", V, N, F, [(q[0] + O[0], q[2] + O[2]) for q in quad], (*np.clip(t, 0, 1), 0), (1, 0, 0, 0), (0, 0), -1)
+        S.bag.add("farb", "far", V, N, F, [(q[0] + O[0], q[2] + O[2]) for q in quad], (*np.clip(t, 0, 1), 0), (1, 0, 0, 0), (0, 0), -1)
     for sg, ax, al, l, off in ((1, W, U, 2 * a, b), (-1, W, U, 2 * a, b), (1, U, W, 2 * b, a), (-1, U, W, 2 * b, a)):
         c = O + ax * sg * off; S.bag.box("farb", "far", c - UP * .05, al, UP, np.cross(al, UP), (l, .15, .15), tint=(.13, .075, .05, 0), mask=(1, 0, 0, 0), faces="fbd", lm=False)
         S.bag.box("farb", "far", c - ax * sg * (e / 2 + .02) - UP * .10, al, UP, np.cross(al, UP), (l - .1, .05, e), tint=(.16, .11, .08, 0), mask=(1, 0, 0, 0), faces="d", lm=False)

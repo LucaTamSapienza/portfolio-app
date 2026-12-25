@@ -114,7 +114,8 @@ class Ground:
         if s.flush is not None: k = np.minimum(k, np.clip((distance(s.flush, points(X)) - .02) / 1.3, .03, 1))
         return np.where(contains_xy(s.p.holes, X[:, 0], X[:, 1]), 0, k)
 
-    def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; return f"b{int((c[0] + s.p.shift) // s.p.block)}_{int(c[1] // s.p.block)}"
+    # the kerb that goes round behind the barriers is out of sight: a phone does without it
+    def cell(s, r, k): c = r.at(min(r.length, (k + .5) * ROW))[0]; back = "farb" if not r.width and c[1] < 34 else ""; return back + f"b{int((c[0] + s.p.shift) // s.p.block)}_{int(c[1] // s.p.block)}"
     def local(s, road, world, s0, s1, a, b):
         """A piece of a road, in (along, left) coordinates."""
         g = s.inside(world).intersection(road.ribbon(a, b, max(0, s0 - 0.5), min(road.length, s1 + 0.5))); out = []

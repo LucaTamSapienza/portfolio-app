@@ -253,7 +253,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   // ---- iron gates in the arches of the ground storey. A bar is a finger thick and stands thirty metres away: drawn one by
   // one they turn into dots. So a gate is one sheet that knows how much of every pixel its bars cover, and as soon as they get as thin as a pixel it is an even veil.
   // The few that are close enough to count are iron, bar by bar
-  const IRON = 23, MOST = 12;
+  const IRON = 34, MOST = 14;
   const gates = (() => {
     const on = puts.filter((p) => p.f === 0 && /^[si]1[abc]$/.test(p.piece)), g = new InstancedBufferGeometry(), X = 2.08, Y0 = 0.3, Y1 = 3.62; g.setAttribute("position", new BufferAttribute(new Float32Array([-X, Y0, 0, X, Y0, 0, -X, Y1, 0, X, Y1, 0]), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setIndex([0, 1, 2, 2, 1, 3]); g.instanceCount = on.length;
     const at = new Float32Array(on.length * 4), id = new Float32Array(on.length); on.forEach((p, i) => { const b = bays[wrap(p.bay)], d = p.inner ? PLAN.inset + 0.5 : 1.95; at.set([b.x - b.nx * d, b.z - b.nz * d, b.nx, b.nz], i * 4); id[i] = wrap(p.bay) + (p.inner ? 0.25 : 0); }); g.setAttribute("stand", new InstancedBufferAttribute(at, 4)); g.setAttribute("bay", new InstancedBufferAttribute(id, 1));
@@ -265,7 +265,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const GAP = 0.13, thick = float(0.0135).div(square).min(GAP * 0.3).toVar(), wide = px.max(0.004).toVar(), rail = (h: number, r: number) => clamp(float(r).sub(abs(y.sub(h))).div(py).add(0.5), 0, 1);
     const upto = (h: number) => clamp(float(h).sub(y).div(py).add(0.5), 0, 1), bars = row(x, GAP, thick, wide).mul(upto(3.4)), posts = row(x.add(GAP * 4), GAP * 8, thick.mul(1.9), wide), rails = max(max(rail(0.42, 0.022), rail(1.5, 0.018)), rail(3.22, 0.022));
     const blur = smoothstep(0.014, 0.034, px), even = (r: N, gap: number) => r.mul(2).div(gap).min(1), haze = even(thick, GAP).oneMinus().mul(even(thick.mul(1.9), GAP * 8).oneMinus()).oneMinus().mul(upto(3.4));
-    const near = smoothstep(IRON - 6, IRON - 1, length(see)), cover = mix(bars.oneMinus().mul(posts.oneMinus()).oneMinus(), haze, blur).oneMinus().mul(rails.oneMinus()).oneMinus().mul(ctx.light ? 1 : near);
+    const near = smoothstep(IRON - 6, IRON - 1, length(see)), cover = mix(bars.oneMinus().mul(posts.oneMinus()).oneMinus(), haze, blur).oneMinus().mul(rails.mul(blur.mul(-0.6).add(1)).oneMinus()).oneMinus().mul(ctx.light ? 1 : near); // without its bars a rail is a wire stretched across an arch: they fade together
     // iron against a lamp is black. The light creeps round its edges, a little, and only where an edge can be seen
     const lamplit = varying(lookup(attribute("bay", "float") as N, float(0)), "gL") as N;
     m.colorNode = vec4(0.024, 0.02, 0.017, cover.mul(0.96)); m.normalNode = normalize(cameraViewMatrix.mul(vec4(n.x, 0, n.y, 0)).xyz);
