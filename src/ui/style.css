@@ -27,8 +27,8 @@ a, button { touch-action: manipulation; }
 @media (scripting: none) { #wait, #ways { display: none; } }
 /* a hand held up against the sky, as dark as the sky is bright: the words stay readable and nobody sees why */
 #shade { --l: .8; --r: .8; position: fixed; inset: 0 0 auto; height: 400px; pointer-events: none; z-index: 2; }
-#shade::before, #shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 720px 340px at 0 0, rgb(16 12 18 / .8), rgb(16 12 18 / .74) 46%, rgb(16 12 18 / .5) 64%, rgb(16 12 18 / .18) 84%, transparent); opacity: var(--l); transition: opacity .8s; }
-#shade::after { background: radial-gradient(ellipse 660px 340px at 100% 0, rgb(16 12 18 / .8), rgb(16 12 18 / .74) 46%, rgb(16 12 18 / .5) 64%, rgb(16 12 18 / .18) 84%, transparent); opacity: var(--r); }
+#shade::before, #shade::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 720px 340px at 0 0, rgb(16 12 18 / .86), rgb(16 12 18 / .78) 46%, rgb(16 12 18 / .5) 64%, rgb(16 12 18 / .18) 84%, transparent); opacity: var(--l); transition: opacity .8s; }
+#shade::after { background: radial-gradient(ellipse 660px 340px at 100% 0, rgb(16 12 18 / .86), rgb(16 12 18 / .78) 46%, rgb(16 12 18 / .5) 64%, rgb(16 12 18 / .18) 84%, transparent); opacity: var(--r); }
 #who, #ways { position: fixed; top: calc(var(--gap) + env(safe-area-inset-top)); text-shadow: 0 0 2px rgb(20 12 16 / .5), 0 1px 10px rgb(20 12 16 / .5); z-index: 3; }
 #who { left: var(--gap); }
 #who h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
