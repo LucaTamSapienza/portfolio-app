@@ -132,5 +132,7 @@ def check(S):
     if np.abs(stones / stones.mean() - 1).max() > .09: raise SystemExit("a low wall made of stones of different colours")
     holes = S.g.gaps() if hasattr(S.g, "laid") else []
     if holes: raise SystemExit(f"pavements without a kerb (metres, x, z): {holes[:30]}")
+    linen = S.__dict__.get("linen", []); print(f"washing: {len(linen)} lines, {len({k for _, k, _ in linen})} different"); twice = [(h, k) for i, (h, k, p) in enumerate(linen) for g, j, q in linen[:i] if j == k and (g == h or np.linalg.norm(p - q) < 30)]
+    if twice: raise SystemExit(f"the same washing twice on one house, or in sight of itself: {twice[:9]}")
     from .potted import check as pots; bad = faults(S.fronts) + wires(S) + pots(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

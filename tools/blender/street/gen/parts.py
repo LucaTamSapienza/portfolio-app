@@ -366,15 +366,45 @@ def shirt(k): return [(0, -.20 * k, .20 * k), (.05, -.30 * k, .30 * k), (.16, -.
 def leg(a, b): return [(0, a, b), (.25, a, b - .01), (.5, a + .01, b - .02), (.78, a + .015, b - .03)]
 def spread(w, h): return [(0, -w / 2, w / 2), (h * .2, -w / 2, w / 2), (h * .65, -w / 2 + .008, w / 2 - .006), (h, -w / 2 + .006, w / 2 - .012)]
 LINEN, CREAM, SKY, NAVY, BRICK, SAND, SAGE = (.80, .785, .74), (.76, .71, .61), (.50, .60, .70), (.20, .24, .32), (.58, .28, .23), (.70, .58, .40), (.52, .60, .53)
-def washing(seed):
-    """Four days of the week on two lines: sheets, the shirts of who works, the small things on the line nearer to the wall."""
+SOCK = [(0, -.035, .035), (.15, -.035, .035), (.17, -.040, .060), (.23, -.030, .095)]
+TOWEL, ROSE, OLIVE, INK, WHITE_ = (.62, .66, .68), (.70, .46, .42), (.38, .40, .30), (.13, .14, .17), (.82, .81, .78)
+# what is on the line: (shape, where along it, colour, line: 0 the far one and 1 the near one, pegs, stripe). Nobody hangs what the neighbour hangs: `laundry` sees to it
+LOADS = {
+    "sheet": [(spread(1.72, .98), -.30, LINEN, 0, 6, (.66, .98, (.80, .88, 1.0))), (spread(.46, .62), 1.00, LINEN, 0, 2, None)],
+    "shirts": [(shirt(1.0), -.95, WHITE_, 0, 2, None), (shirt(.95), -.28, NAVY, 0, 2, None), (shirt(1.0), .40, TOWEL, 0, 2, (.20, .28, (.5, .45, .45))), (shirt(.62), .98, SAND, 0, 2, None)],
+    "socks": [(SOCK, -.18, INK, 1, 1, None), (SOCK, .02, INK, 1, 1, None), (SOCK, .27, (.52, .20, .18), 1, 1, None)],
+    "week": [(leg(-.17, 0), -.98, (.30, .31, .30), 0, 2, None), (leg(-.005, .17), -.98, (.30, .31, .30), 0, 2, None), (shirt(1), -.44, SKY, 0, 2, None), (spread(.40, .62), .06, LINEN, 0, 2, None), (spread(.36, .58), 1.03, BRICK, 0, 2, None), (spread(.5, .5), -.70, CREAM, 1, 2, None)],
+    "jeans": [(leg(-.18, -.01), -.75, NAVY, 0, 2, None), (leg(0, .17), -.75, NAVY, 0, 2, None), (leg(-.15, -.01), -.20, (.33, .40, .50), 0, 2, None), (leg(0, .14), -.20, (.33, .40, .50), 0, 2, None), (SOCK, .55, WHITE_, 1, 1, None), (SOCK, .70, WHITE_, 1, 1, None)],
+    "kitchen": [(spread(1.05, .80), .55, ROSE, 0, 4, (.10, .70, (1.12, 1.25, 1.25))), (spread(.42, .44), -.42, CREAM, 0, 2, (.08, .14, (.7, .8, 1.0))), (spread(.42, .47), -.98, CREAM, 0, 2, (.08, .14, (1.0, .7, .65)))],
+    "small": [(shirt(.48), -.62, (.78, .70, .45), 0, 2, None), (shirt(.45), -.12, SAGE, 0, 2, None), (leg(-.10, .0), .32, SKY, 0, 1, None), (leg(.0, .10), .32, SKY, 0, 1, None), (spread(.30, .34), .80, WHITE_, 0, 2, None)],
+    "towels": [(spread(.70, 1.02), -.72, OLIVE, 0, 3, (.84, .90, (1.5, 1.5, 1.6))), (spread(.44, .66), .10, OLIVE, 0, 2, (.52, .57, (1.5, 1.5, 1.6)))],
+    "bed": [(spread(1.10, .90), -.72, SKY, 0, 4, None), (spread(1.10, .66), .60, WHITE_, 0, 4, (.0, .12, (.75, .82, .95)))],
+}
+def washing(kind):
+    """Two lines out of a window or over a railing, and on them one of the loads above."""
     def b(p):
-        L = 2.6; far, near = .34, .12
+        L = 2.6; far, near = .34, .12; seed = sum(map(ord, kind))
         for z in (near, far): p.tube([(q, .12 - .022 * (1 - (q / (L / 2)) ** 2) - .12, z) for q in np.linspace(-L / 2, L / 2, 5)], .003, 3, tint=col("#e5e2d8"), own=0)
         for q in (-L / 2, L / 2): p.tube([(q, 0, near - .10), (q, 0, far + .03)], .008, 3, tint=(.36, .34, .31), own=0, rough=.6, metal=.4)
-        put = lambda shape, x, tint, z=far, pegs=2, **k: hung(p, shape, x, -.012, z, tint, seed * 31 + int(x * 100) + 200, pegs, **k)
-        if seed % 4 == 1: put(spread(1.15, .92), -.62, LINEN, pegs=4, stripe=(.60, .95, (.80, .88, 1.0))); put(shirt(.95), .34, SKY); put(shirt(.70), .92, BRICK); put(spread(.34, .5), -.95, CREAM, near); put(spread(.34, .5), .62, SAGE, near)
-        elif seed % 4 == 2: put(shirt(1), -.92, LINEN); put(leg(-.17, 0), -.30, NAVY); put(leg(-.005, .17), -.30, NAVY); put(spread(.62, .78), .30, CREAM, pegs=3); put(shirt(.9), .96, SAND); put(spread(.30, .42), .0, BRICK, near); put(spread(.30, .42), .36, LINEN, near)
-        elif seed % 4 == 3: put(spread(.74, .84), -.84, SAGE, pegs=3); put(shirt(.62), -.14, SAND); put(shirt(.62), .28, LINEN); put(spread(.86, .70), .82, LINEN, pegs=3, stripe=(.45, .72, (1.0, .82, .74))); put(spread(.36, .46), -.35, SKY, near)
-        else: put(leg(-.17, 0), -.98, (.30, .31, .30)); put(leg(-.005, .17), -.98, (.30, .31, .30)); put(shirt(1), -.44, SKY); put(spread(.40, .62), .06, LINEN); put(shirt(.95), .55, LINEN); put(spread(.36, .58), 1.03, BRICK); put(spread(.5, .5), -.70, CREAM, near); put(spread(.3, .4), .80, SAGE, near)
+        for i, (shape, x, tint, line, pegs, stripe) in enumerate(LOADS[kind]): hung(p, shape, x, -.012, near if line else far, tint, seed + 37 * i, pegs, stripe=stripe)
     return b
+def airer(p):
+    """The folding rack that lives on a balcony, for who has no line: low, on its crossed legs, half of it empty."""
+    T = dict(tint=(.72, .72, .70), own=0, rough=.4, metal=.3, grime=.4)
+    for x in (-.62, .62): p.tube([(x, 0, -.24), (x, .90, .24)], .010, 4, **T); p.tube([(x, 0, .24), (x, .90, -.24)], .010, 4, **T)
+    for z in np.linspace(-.24, .24, 5): p.tube([(-.62, .90, z), (.62, .90, z)], .006, 3, **T)
+    for shape, x, z, tint, k in ((spread(.52, .52), -.30, .24, (.50, .60, .70), 1), (shirt(.62), .33, .24, WHITE_, 2), (spread(.34, .40), -.38, .0, ROSE, 3), (SOCK, .10, .12, INK, 4), (SOCK, .22, .12, INK, 5)): hung(p, shape, x, .905, z, tint, 700 + k, 2)
+def laundry(S, house, at, yaw, u, y, out, floor=None, kind=None, **k):
+    """Somebody has washed. `y`: the height of the rail or of the sill, `out` how far from the wall it stands, `floor`: that of the balcony, where a rack can stand.
+    One front in two hangs nothing where the dice would have it; nobody hangs under somebody else's washing, and no load is seen twice on one house or within thirty metres."""
+    done = S.__dict__.setdefault("linen", []); q = at(u, y, out)
+    if any(h == house and np.linalg.norm(q - p) < 6.5 for h, _, p in done) or sum(h == house for h, *_ in done) >= 3: return
+    if kind is None:
+        luck = np.abs(np.sin(q @ v3(12.9, 78.2, 37.7)) * 43758.5) % 1
+        if luck < .30: return
+        free = [n for n in (*LOADS, *(("rack",) if floor is not None else ())) if not any(n == w and (h == house or np.linalg.norm(q - p) < 30) for h, w, p in done)]
+        if not free: return
+        kind = free[int(luck * 9973) % len(free)]
+    done.append((house, kind, q))
+    if kind == "rack": S.parts.place("washing_rack", airer, at(u, floor + .01, out - .42), yaw, 1, "#ffffff", .5)
+    else: S.parts.place(f"washing_{kind}", washing(kind), q, yaw, 1, "#ffffff", .5)

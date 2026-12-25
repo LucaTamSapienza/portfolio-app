@@ -38,7 +38,7 @@ def side(S, ch, a, U, w, N, tint, rng, floors, y0, cols, shut, iron, solid, plai
             else:
                 for x, t, s_ in ((-l / 2, 0, l), (-l / 2 + .02, -np.pi / 2, DEEP - .05), (l / 2 - .02, -np.pi / 2, DEEP - .05)): z = round(s_, 1); S.parts.place(f"rail_block_{z}", K.rail(z, .98, .13), o.at(u + x, y, DEEP - .05 if t == 0 else .02), o.yaw + t, (s_ / z, 1, 1), iron, rng.random())
             if rng.random() < .52: down = rng.uniform(.45, 1.5); o.part("awning", K.awning, u, y + 2.72, .02, str(rng.choice(AWNING)), (l / 3.1, down, rng.uniform(.62, .84)))
-            if rng.random() < .22: s_ = int(rng.integers(1, 5)); o.part(f"washing{s_}", K.washing(s_), u, y + .92, DEEP + .02)
+            if rng.random() < .22: rng.integers(1, 5); K.laundry(S, o.name, o.at, o.yaw, u, y + .92, DEEP + .02)
             if rng.random() < .4: potted.put(S, o.at(u + rng.uniform(-1, 1), y + .01, DEEP - .32), rng.uniform(0, 6), rng.uniform(.8, 1.2), rng)
     o.settle(); o.skin(y0, fl + FOOT - .5, "plaster", np.array(tint) * (.72, .70, .70), cap=False); o.skin(fl + FOOT - .5, T, "plaster", foot=False)
     o.band(fl + FOOT - .56, [(0, 0), (.05, .01), (.05, .15), (0, .17)], mat="cement", col=CONCRETE, mask=(.4, 0, .2, 0), dens=2, mitre=(True, True)); o.band(T - .02, [(0, 0), (.16, .02), (.16, .45), (-.1, .47)], mat="cement", col=CONCRETE, mask=(.6, 0, .4, 0), dens=2, mitre=(True, True))

@@ -181,6 +181,25 @@ class Sheet:
         k = min(1, max(0, (step[0] - (y - h / 2)) / h))
         for a, b, out in ((0, k, step[1]), (k, 1, s.off)):
             if b - a > .02: sprayed(S, cell, part, o, u, y - h / 2 + a * h, w, h * (b - a), out + .006, 1 - b, 1 - a)
+def plinth(A, x0, x1, y0, top, tint, rng, out=.022):
+    """The cement at the foot of a house, thrown on with a trowel by whoever was there: its upper edge wanders, here and there a piece has come off, and the first
+    forty centimetres are the colour of the road. A straight edge and one grey is a panel leaning against the wall."""
+    o = A.o; n = max(3, int((x1 - x0) / .11)); u = np.linspace(x0, x1, n); s_ = float(rng.uniform(0, 60)); y = top + (noise(u / 1.3, 0, s_) - .5) * .11 + (noise(u / .22, 0, s_ + 3, 2) - .5) * .045
+    for _ in range(rng.poisson((x1 - x0) * .55)): c, w, d = rng.uniform(x0, x1), rng.uniform(.10, .42), rng.uniform(.04, .17); y -= d * np.clip(1.15 - ((u - c) / w) ** 2, 0, 1) * (.7 + .6 * noise(u / .09, 0, s_ + 7, 2))
+    g = A.free(Polygon([(x0, y0), (x1, y0), *zip(u[::-1], y[::-1])]).buffer(0)); base = np.asarray(tint, float); spots = [(rng.uniform(x0, x1), rng.uniform(.10, .30), rng.uniform(.25, .6)) for _ in range(max(1, int((x1 - x0) * .7)))]
+    def ink(V):
+        h = V[:, 1] - (o.g0 + (o.g1 - o.g0) * V[:, 0] / o.w); u = V[:, 0]; reach = .30 + .26 * noise(u / .55, 0, s_ + 11); mud = smooth(reach, -.02, h + (noise(u / .16, h / .16, s_ + 13, 2) - .5) * .16)[:, None]; k = 1 + .22 * (noise(u / .9, h / .5, s_ + 17) - .5) + .12 * (noise(u / .2, h / .3, s_ + 19, 2) - .5)
+        for c, w, d in spots: k = k * (1 - d * .55 * np.exp(-((u - c - .03 * np.sin(h * 7)) / w) ** 2) * smooth(-.1, .5, h))      # what ran down from the wall above
+        lip = np.exp(-((np.interp(u, np.linspace(x0, x1, n), y) - V[:, 1]) / .035) ** 2)[:, None]; C = base * k[:, None]; C = C * (1 - .72 * mud) + np.array((.33, .275, .205)) * .72 * mud; return np.concatenate([np.clip(C * (1 - .16 * lip), .03, .9), np.full((len(V), 1), .8)], 1)
+    for p in polys(g):
+        if p.area < .01: continue
+        a, b, c, d = p.bounds; X, Y = np.linspace(a, c, max(2, round((c - a) / .20)) + 1), np.r_[b, np.arange(max(b + .06, max(o.g0, o.g1) + .01), d - .05, .13), d]; V, F, m = [], [], 0
+        for i in range(len(X) - 1):
+            for j in range(len(Y) - 1):
+                for q in polys(p.intersection(sbox(X[i], Y[j], X[i + 1], Y[j + 1]))): v, f = earclip(q); f = f[np.abs(area(v, f)) > 1e-9]; f = np.where((area(v, f) < 0)[:, None], f[:, ::-1], f); V.append(v); F.append(f + m); m += len(v)
+        V = np.vstack(V); A.put("cement", V, out, np.vstack(F), o.N, ink(V), (0, .1, 0, 0))
+        Q = np.array(p.exterior.coords)[:-1]; Q = Q if p.exterior.is_ccw else Q[::-1]; Q2 = np.roll(Q, -1, 0); t = Q2 - Q; l = np.linalg.norm(t, axis=1); k = (l > 1e-5) & ~((Q[:, 1] < y0 + .001) & (Q2[:, 1] < y0 + .001)); Q, Q2, t = Q[k], Q2[k], t[k] / l[k][:, None]; m = len(Q); N = (t[:, 1:] * o.U - t[:, :1] * UP) * .8 + o.N * .6; V = np.vstack([Q, Q2, Q2, Q]); T = ink(V); T[:, :3] *= 1.06; i = np.arange(m)
+        A.put("cement", V, np.r_[np.full(2 * m, out), np.zeros(2 * m)], np.vstack([np.stack([i, i + 2 * m, i + m], 1), np.stack([i, i + 3 * m, i + 2 * m], 1)]), np.vstack([N] * 4), T, (0, .1, 0, 0))
 def sprayed(S, cell, part, o, u, y, w, h, out, v0, v1):
     """`part` of a cell of the sheet, from `v0` to `v1` counted from its top."""
     from .mesh import ROWS

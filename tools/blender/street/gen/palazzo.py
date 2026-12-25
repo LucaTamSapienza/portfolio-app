@@ -149,7 +149,7 @@ def umbertino(S, b):
             for k, u in enumerate(us):
                 if front and f == 1 and k == di and rng.random() < .75: o.hole(u, yf + .06, ww, 2.95); p, q = shutters(rng, f); o.part(f"wF_{ww}_{p}_{q}", K.window(ww, 2.95, f"shut:{p},{q}"), u, yf + .06, 0, shut); o.part(f"sF_{ww}_{kindw}", K.surround(ww, 2.95, kindw), u, yf + .06, 0, stone); balcony(o, u, yf, 2.6, rng, iron, stone); continue
                 p, q = shutters(rng, f); o.hole(u, yf + .95, ww, hg); o.part(f"w_{ww}_{hg}_{p}_{q}{lod}", K.window(ww, hg, f"shut{lod}:{p},{q}"), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
-                if rng.random() < .19: s = int(rng.integers(1, 5)); night or o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
+                if rng.random() < .19: rng.integers(1, 5); night or K.laundry(S, o.name, o.at, o.yaw, u, yf + .85, .16)
                 elif rng.random() < .10: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in (-.3, .05, .32)]
         o.skin(y1 - .12, T, "plaster")
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=True); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0), worn=True)

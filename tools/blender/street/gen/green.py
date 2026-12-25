@@ -105,6 +105,15 @@ def tuft(cell, seed, n=5, w=.35, h=.3):
         a0 = rng.uniform(0, 3); leaves(p, [(v3(-np.sin(a), 0, np.cos(a)) * -w * .36 + UP * .012, v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), .02, np.cos(a)), w * .95, w * .74, CELL["dry"], WHOLE, .92, UP) for a in (a0,)])
     return b
 
+def joint(cell, seed, w=.34, h=.27):
+    """What comes up where the wall meets the ground: a fan in front of the wall (z = 0) and nothing behind it. It leans out, away from the plaster that shades it."""
+    def b(p):
+        rng = np.random.default_rng(seed); it = []
+        for a in np.array((-.95, -.42, .06, .50, 1.02)) + rng.normal(0, .09, 5):
+            r = v3(np.cos(a), 0, np.sin(a)) * rng.choice([-1, 1]); w_ = w * rng.uniform(.65, 1.1); u = unit(v3(rng.normal(0, .16), 1, rng.uniform(.10, .42))); it.append((v3(rng.normal(0, .05), -.02, .012 + abs(np.sin(a)) * w_ / 2 + rng.uniform(0, .02)), r, u, w_, h * rng.uniform(.55, 1.2), CELL[cell], WHOLE, .58 if dusk == 1. and cell in ("dry", "weed") else 0., unit(v3(0, 1, .45))))
+        it.append((v3(0, .012, w * .60), v3(1, 0, 0), v3(0, .02, -1), w * .95, w * .55, CELL["dry"], WHOLE, .80, UP)); leaves(p, it)
+    return b
+
 # ---- ivy: four small things that cling, and a gardener that puts them where the stones are. All of them hang from their origin, wall behind at z = 0 ----
 def mat(seed):
     """What lies on a coping: leaves that look at the sky, one over the other, nothing seen through them."""
@@ -164,6 +173,36 @@ class Solid:
     def under(s, q, up=.6, down=1.2):
         """Height and matter of whatever is underfoot at q."""
         h = s.cast(np.asarray(q, float) + UP * up, -UP, up + down); return None if h is None else (q[1] + up - h[0], h[1])
+
+class Upright:
+    """The same street for whoever grows in it: only what stands up, cut at the height of an ankle. How near is the nearest stone, and which way does it look?"""
+    def __init__(s, solid):
+        t = solid.t; n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); l = np.linalg.norm(n, axis=1) + 1e-12; k = np.abs(n[:, 1]) / l < .5; s.t, n = t[k], n[k]; s.n = n[:, [0, 2]] / (np.linalg.norm(n[:, [0, 2]], axis=1)[:, None] + 1e-12); s.cells = {}; lo, hi = np.floor(s.t.min(1)[:, [0, 2]]).astype(int), np.floor(s.t.max(1)[:, [0, 2]]).astype(int)
+        for i in range(len(s.t)):
+            for x in range(lo[i, 0], hi[i, 0] + 1):
+                for z in range(lo[i, 1], hi[i, 1] + 1): s.cells.setdefault((x, z), []).append(i)
+    def cut(s, q, far, up):
+        """Every stretch of wall within `far` of q, `up` over the ground: its two ends and where it looks."""
+        a, b = np.floor(q[[0, 2]] - far).astype(int), np.floor(q[[0, 2]] + far).astype(int); I = np.array([i for x in range(a[0], b[0] + 1) for z in range(a[1], b[1] + 1) for i in s.cells.get((x, z), ())], int)
+        if not len(I): return None
+        I = np.unique(I); T, y = s.t[I], q[1] + up; d = T[..., 1] - y; k = (d.min(1) < 0) & (d.max(1) >= 0)
+        if not k.any(): return None
+        I, T, d = I[k], T[k], d[k]; E = []
+        for i, j in ((0, 1), (1, 2), (2, 0)): c = (d[:, i] < 0) != (d[:, j] < 0); t = np.where(c, d[:, i] / np.where(c, d[:, i] - d[:, j], 1), 0)[:, None]; E.append((c, (T[:, i] + (T[:, j] - T[:, i]) * t)[:, [0, 2]]))
+        first = np.where(E[0][0][:, None], E[0][1], E[1][1]); last = np.where(E[2][0][:, None], E[2][1], E[1][1]); return first, last, s.n[I]
+    def near(s, q, far, up=.10, but=None):
+        """(how far, the point, the way that wall looks) or None. `but`: not the walls that look this way."""
+        c = s.cut(q, far, up)
+        if c is None: return None
+        A, B, N = c
+        if but is not None: k = N @ but < .7; A, B, N = A[k], B[k], N[k]
+        if not len(A): return None
+        o = q[[0, 2]]; d = B - A; t = np.clip(((o - A) * d).sum(1) / ((d * d).sum(1) + 1e-12), 0, 1)[:, None]; P = A + d * t; l = np.linalg.norm(P - o, axis=1); i = l.argmin(); return None if l[i] > far else (float(l[i]), P[i], N[i])
+    def crosses(s, q, w, up=.10):
+        """Is there a stone between here and there?"""
+        a, b = q[[0, 2]], w[[0, 2]]; c = s.cut((q + w) / 2 * v3(1, 0, 1) + UP * q[1], float(np.linalg.norm(b - a)) / 2 + .02, up)
+        if c is None: return False
+        A, B, _ = c; X = lambda u, v: u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]; return bool(((X(b - a, A - a) * X(b - a, B - a) < 0) & (X(B - A, a - A) * X(B - A, b - A) < 0)).any())
 
 PAVED = {"sidewalk", "asphalt", "sampietrini", "slab", "paving", "cement", "kerb", "sill"}
 ROOTED = re.compile(r"(weed|grass|dry|tall|straw|bramble|hedge\dl?$)")
@@ -278,11 +317,11 @@ class Green:
         if k in ("tall", "straw"): s.S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), q, yaw, (rng.uniform(.7, 1.25), rng.uniform(.5, 1.15) * tall, rng.uniform(.7, 1.25)), "#ffffff", rng.random())
         elif k == "bramble": s.S.parts.place(f"bramble{v}", bush("ivy" if v else "shrub", 90 + v, 18, (.8, .42, .7), .5), q, yaw, rng.uniform(.6, 1.3), "#ffffff", rng.random())
         else: s.S.parts.place(f"weed{v}", tuft("weed", 60 + v, 4), q, yaw, rng.uniform(.7, 1.6), "#ffffff", rng.random())
-    def clump(s, q, y, rng, r=.30, along=None, size=1.0):
-        """Grass does not stand in line: one old plant, its children around it, smaller the further they are. `y`: height of the ground at a point; `along`: the wall it follows."""
-        k = rng.choice(["weed", "grass", "dry"], p=[.30, .42, .28]); a = None if along is None else unit(np.asarray(along, float))
+    def clump(s, q, y, rng, r=.30, along=None, size=1.0, out=None):
+        """Grass does not stand in line: one old plant, its children around it, smaller the further they are. `y`: height of the ground at a point; `along`: the wall it follows, `out`: which side of it the street is."""
+        k = rng.choice(["weed", "grass", "dry"], p=[.30, .42, .28]); a = None if along is None else unit(np.asarray(along, float)); side = 1 if a is None or out is None or np.array([-a[1], a[0]]) @ out > 0 else -1
         for i in range(int(rng.integers(3, 8))):
-            d = rng.normal(0, r, 2) * (i > 0); d = d if a is None else a * d[0] * 1.5 + np.array([-a[1], a[0]]) * abs(d[1]) * .22; p = np.asarray(q, float) + d; far = np.linalg.norm(d) / r; kind = k if rng.random() < .75 else rng.choice(["weed", "grass", "dry"]); v = int(rng.integers(2))
+            d = rng.normal(0, r, 2) * (i > 0); d = d if a is None else a * d[0] * 1.5 + np.array([-a[1], a[0]]) * side * abs(d[1]) * .22; p = np.asarray(q, float) + d; far = np.linalg.norm(d) / r; kind = k if rng.random() < .75 else rng.choice(["weed", "grass", "dry"]); v = int(rng.integers(2))
             s.S.parts.place(f"{kind}{v}", tuft(kind, 60 + v, 4), v3(p[0], y(p), p[1]), rng.uniform(0, 6), size * rng.uniform(.75, 1.2) * max(.3, 1.05 - .38 * far), "#ffffff", rng.random())
     def sow(s, area, y, rng, per=.35, r=.45, size=1.0):
         """A lawn or a field for whoever builds one: clumps, `per` of them each square metre, thick where the ground lies low and wet. `area`: a shapely polygon, `y`: height at a point."""
@@ -314,7 +353,7 @@ class Green:
                 L = np.linalg.norm(b - a)
                 for _ in range(rng.poisson(L * .30)):
                     p = a + (b - a) * rng.random(); r = min(S.plan.roads.values(), key=lambda r: abs(r.project(p[None])[1][0])); c = r.at(r.project(p[None])[0][0])[0]; q = p + unit(c - p) * rng.uniform(.15, .26)
-                    if S.near(q): s.clump(q, y, rng, .30, b - a, rng.uniform(.45, 1.0))
+                    if S.near(q): s.clump(q, y, rng, .30, b - a, rng.uniform(.45, 1.0), c - p)
     def feet(s, solid):
         """Every tree gets something to stand in: a metre and a half of earth and a kerb where the ground is paved, and around it what it has let fall."""
         S = s.S; rng = np.random.default_rng(61); w = .78; pits = [np.asarray(q) for q in S.g.trees]; s.rooted = []
@@ -338,7 +377,7 @@ class Green:
                 if g and abs(g[0] - y) < .3 and g[1] not in ("kerb", "sill"): k = rng.uniform(.75, 1.2); S.lay(kind, *p, rng.uniform(0, 6), k, k * rng.uniform(.6, .95), lift=g[0] - float(S.plan.y(*p)) + .005 + .0012 * i)
     def settle(s, solid):
         """Seeds fall everywhere: here they find what is really there. On a ramp or a doorstep they roll down to the crack beside it; under a stone, or over nothing, they do not come up."""
-        S, moved, lost = s.S, 0, 0
+        S, moved, lost, grown, stones = s.S, 0, 0, {}, Upright(solid)
         for n, v in S.parts.items.items():
             if not ROOTED.match(n) or n.startswith("hedge"): continue
             keep = []
@@ -349,11 +388,34 @@ class Green:
                     for d in np.arange(.15, 3.2, .15):
                         o = next(((a, h) for a in np.arange(0, 6.28, .524) for p in [pos + v3(np.cos(a), 0, np.sin(a)) * d] for h in [solid.under(p, .35, .5)] if h and h[1] in ("sidewalk", "land", "dirt", "asphalt") and abs(h[0] - pos[1]) < .25), None)
                         if o: q = pos + v3(np.cos(o[0]), 0, np.sin(o[0])) * (d + .02); g = solid.under(q, .35, .5); moved += 1; break
-                y = g[0] - .02 if g else pos[1]; q = v3(q[0], y if abs(y - q[1]) > .025 else q[1], q[2]); h = g and solid.under(q, .35, .5)
-                if h and abs(h[0] - q[1]) < .15: keep.append((q, *rest[:-1], q + UP * (.95 * rest[1][1] + .3) if n.startswith("bramble") else rest[-1] + (q - pos)))      # a bush asks for its light from above, not from its own inside
-                else: lost += 1
+                y = g[0] - .02 if g else pos[1]; q = v3(q[0], y if abs(y - q[1]) > .025 else q[1], q[2]); got = s.stand(solid, stones, n, q, *rest)
+                if got is None: lost += 1
+                else: name, *it = got; (keep if name == n else grown.setdefault(name, [])).append(tuple(it))
             v[:] = keep
-        return moved, lost
+        for (name, kind, v), its in ((k, w) for k, w in ((re.fullmatch(r"((weed|grass|dry)j(\d))", k).groups(), w) for k, w in grown.items())):
+            for q, yaw, sc, col, seed, probe in its: S.parts.place(name, joint(kind, 160 + int(v)), q, yaw, sc, col, seed, probe - q)
+        s.stones = stones; return moved, lost, sum(map(len, grown.values()))
+    WIDE = {"weed": .19, "grass": .19, "dry": .19, "tall": .62, "straw": .62, "bramble": .75}
+    def stand(s, solid, stones, n, q, yaw, sc, col, seed, probe):
+        """Nothing grows through a stone. What is small and near a wall comes up from the joint, in front of it; what is large makes itself smaller and stands aside.
+        And it asks for its light on its own side of the wall: asked for on the other, inside somebody's hedge, it comes back black."""
+        kind = next(k for k in s.WIDE if n.startswith(k)); r = s.WIDE[kind] * sc[0]; e = stones.near(q, r); k, out, name = 1.0, None, n
+        if e:
+            d, at, N = e; out = v3(N[0], 0, N[1])
+            if kind in ("weed", "grass", "dry"): name = f"{kind}j{n[-1]}"; q = v3(at[0], q[1], at[1]) + out * .008; yaw = float(np.arctan2(N[0], N[1])); other = stones.near(q + out * .02, r, but=N); k = 1 if other is None else other[0] / r
+            else: inside = (q[[0, 2]] - at) @ N < 0; k = 1 if inside else np.clip(d / r, .5, 1); q = v3(at[0], q[1], at[1]) + out * r * k; other = stones.near(q, r * k * .85); k = 0 if other else k
+            if k < .4: return None
+        g = solid.under(q, .16, .5); high = solid.under(q, .35, .5)      # from no higher than a kerb: under a coping one would find the coping
+        if high and g and high[0] > g[0] + .04 and (high[1] in ("land", "grass", "dirt") or name == n): g = high if high[1] in ("land", "grass", "dirt") and high[0] - q[1] < .15 else None
+        if g is None or abs(g[0] - q[1]) > .15 or g[1] == "sill": return None
+        q = v3(q[0], g[0] - .02, q[2]); best = None
+        if name == n and stones.near(q, r * k * .5): return None      # on a slope the ground it was moved to has other stones around it
+        for i in range(9 if out is None else 5):
+            a = yaw + (i * .785 if out is None else (0, .6, -.6, 1.1, -1.1)[i]); w = q + v3(np.sin(a), 0, np.cos(a)) * (.5 if i < 8 else 0); e = stones.near(w, .3, .5); room = -1 if stones.crosses(q + (0 if out is None else out * .01), w) else e[0] if e else .3
+            if best is None or room > best[0] + .02: best = room, w
+            if room >= .3: break
+        if best[0] < .1: return None
+        return name, q, yaw, np.asarray(sc) * k, col, seed, (q + UP * (.95 * sc[1] + .3) if kind == "bramble" else best[1] + UP * .5)
     def prune(s, solid):
         """Horizon pines sown on paving or in the way, and creepers that hold on to nothing."""
         S, out = s.S, 0
@@ -371,19 +433,22 @@ class Green:
         for i, (q, piece, how, light) in enumerate(s.tips):      # a hedge is built a stretch at a time: its short side is where no other stretch goes on
             o = np.hypot(*(at - at[i]).T); same = np.array([z[2][0] == how[0] for z in s.tips])
             if not ((o < .9) & ~same).any(): s.S.parts.place(*piece, q, *how, probe=light)
-        solid = Solid(s.S.bag); s.feet(solid); solid = Solid(s.S.bag); a = s.grow(solid); b = s.settle(solid); c = s.prune(solid); s.check(solid); print(f"green: {a} tufts of ivy on {len(s.runs)} walls, {b[0]} weeds moved off a ramp, {b[1]} lost, {c} taken away, {len(s.rooted)} trees rooted")
+        solid = Solid(s.S.bag); s.feet(solid); solid = Solid(s.S.bag); a = s.grow(solid); b = s.settle(solid); c = s.prune(solid); s.check(solid); print(f"green: {a} tufts of ivy on {len(s.runs)} walls, {b[0]} weeds moved off a ramp, {b[1]} lost, {b[2]} in the joint of a wall, {c} taken away, {len(s.rooted)} trees rooted")
     def check(s, solid):
         """What gives a street away before anything else. If one of these comes back, nothing is built."""
         S, bad = s.S, []
         for n, v in S.parts.items.items():
+            small = bool(re.match(r"(weed|grass|dry|tall|straw)", n))
             for q in v:
+                if small and s.stones.crosses(q[0] + (q[5] - q[0]) * v3(.05, 0, .05), q[5] * v3(1, 0, 1) + UP * q[0][1]): bad.append(f"a plant that reads its light through a wall: {n} at {q[0].round(2)}")
+                if small and n[-2] != "j" and s.stones.near(q[0], .45 * s.WIDE[next(k for k in s.WIDE if n.startswith(k))] * q[2][0]): bad.append(f"a plant that grows through a stone: {n} at {q[0].round(2)}")
                 if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush", n) else print("green:", say)
                 p = q[0]; n_ = v3(np.sin(q[1]), 0, np.cos(q[1]))
                 if re.match(r"creeper", n) and s.hides(p, float(q[2][1]) * .85): bad.append(f"ivy over the writing: {n} at {p.round(2)}")
                 if re.match(r"creeper[mcs]", n): s.clings(solid, n[7], p, n_, q[2][1]) or bad.append(f"ivy on nothing: {n} at {p.round(2)}")
                 elif re.match(r"creeper", n): s.holds(solid, q) or bad.append(f"a creeper that holds on to nothing: {n} at {p.round(2)}")
                 elif ROOTED.match(n):
-                    g = solid.under(p, .35, .5); (g is None or abs(g[0] - p[1]) > (.36 if n[0] == "h" else .16)) and bad.append(f"a plant with no ground: {n} at {p.round(2)}")
+                    g = solid.under(p, .16 if n[-2] == "j" else .35, .5); (g is None or abs(g[0] - p[1]) > (.36 if n[0] == "h" else .16)) and bad.append(f"a plant with no ground: {n} at {p.round(2)}")
         for x, z, kind, *bed in s.rooted:
             g = solid.under(v3(x, float(S.plan.y(x, z)), z), .8, .5)
             if g is None or abs(g[0] - float(S.plan.y(x, z))) > .40: bad.append(f"a {kind} with no earth under it at {x:.1f}, {z:.1f}: {g}, plan {float(S.plan.y(x, z)):.2f}")

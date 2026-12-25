@@ -67,7 +67,7 @@ def house(S, b):
             return (leak, float(np.clip(1 - (v - gy) / .9, 0, 1)), float(np.clip(1 - (T - v) / .5, 0, 1)), 0)
         skip = lambda u, v: any(h[0] < u < h[1] and h[2] < v < h[3] for h in holes); c = .022
         rich = front and w > 3
-        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat", "square") if b.get("garage") else None)
+        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat",) if b.get("garage") else None)
         bag.panel("lite_" + ch if full else ch, "plaster", O, U, UP, [max(c, min(w - c, x)) for x in us_], vs_, skip, (*tint, age), mask, 9 if near else 5, uv0=uvo + i * 7.3, chart=full.chart + LENT if full else None)      # the same wall twice: one that has lived, one that a phone can afford
         n2 = walls[(i + 1) % k][4] if (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) @ (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) < .01 else walls[(i - 1) % k][4]
         C = O + U * (w - c); D = O + U * w - n2 * c * 0 - N * c; e = D - C; L = np.linalg.norm(e); vv = [y0, max(g0, g1) + .9, T]    # rounded corner
@@ -78,7 +78,8 @@ def house(S, b):
         # cement skirting, broken where the doors are
         xs = sorted([(h[0] - .03, h[1] + .03) if h[1] - h[0] < 2.4 else (h[0] + .015, h[1] - .015) for h in holes if h[2] < fl + dado]); x = 0.0  # around a garage it runs up to the frame
         for x0, x1 in xs + [(w, w)]:
-            if x0 - x > .05: bag.sweep(ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
+            if x0 - x > .05 and full: skin.plinth(full, x, min(x0, w), y0, fl + dado, dcol, np.random.default_rng(int(b["seed"]) * 17 + i * 5 + int(x * 10)))
+            if x0 - x > .05: bag.sweep("lite_" + ch if full else ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
             x = x1
         for h in holes:      # under doors the skirting carries on
             if h[2] < fl + dado and h[2] - y0 > .1: bag.quad(ch, "cement", at(h[0] - .03, y0, .012), U, UP, h[1] - h[0] + .06, h[2] - y0, tint=(*dcol, age), dens=6)
@@ -107,7 +108,7 @@ def balcony(S, ch, at, U, N, yaw, u, y, w, rng, iron, tint):
     for q in (-1, 1): S.bag.box(ch, "cement", at(u + q * (w / 2 - .3), y - .24, d * .35), U, UP, N, (.12, .2, d * .7), bevel=.02, tint=(.66, .63, .58, .6), dens=6, faces="dlrf")
     S.parts.place(f"rail_{w:.1f}", K.rail(round(w, 1), .95), at(u - w / 2, y, d - .04), yaw, (w / round(w, 1), 1, 1), iron, rng.random()); r = round(d, 1)
     for q in (-1, 1): S.parts.place(f"rail_{r}", K.rail(r, .95), at(u + q * (w / 2 - .02), y, d - .04), yaw + np.pi / 2, (d / r, 1, 1), iron, rng.random())
-    if rng.random() < .55: s = int(rng.integers(1, 5)); S.parts.place(f"washing{s}", K.washing(s), at(u, y + .92, d), yaw, 1)
+    if rng.random() < .55: rng.integers(1, 5); K.laundry(S, tuple(np.round(at(0, 0), 1)), at, yaw, u, y + .92, d, y)
     for _ in range(rng.integers(1, 5)): potted.put(S, at(u + rng.uniform(-w / 2 + .2, w / 2 - .2), y, d - rng.uniform(.24, .32)), rng.uniform(0, 6), rng.uniform(.7, 1.1), rng)
 
 def staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan):
