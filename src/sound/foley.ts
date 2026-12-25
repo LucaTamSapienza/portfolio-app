@@ -33,6 +33,13 @@ export class Foley {
     const t = c.currentTime + 1.35, o = c.createOscillator(), g = c.createGain(), b = c.createBiquadFilter(); o.type = "square"; o.frequency.value = 988; b.type = "bandpass"; b.frequency.value = 2100; b.Q.value = 0.9; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.055, t + 0.002); g.gain.setValueAtTime(0.055, t + 0.13); g.gain.linearRampToValueAtTime(0, t + 0.134); o.connect(b).connect(g).connect(m.near); o.start(t); o.stop(t + 0.16); }
   /** The flock turns over your head, comes down, and somebody opens a book. */
   books() { const m = this.m, e = m.ears, s = Math.sin(e.yaw), c = Math.cos(e.yaw); for (let i = 0; i < 5; i++) { const k = i / 4, side = (k - 0.5) * 9; m.play("flutter", { gain: 1.1 - Math.abs(k - 0.5) * 0.6, when: i * 0.2, rate: 0.9 + m.r() * 0.35, at: { x: e.x + s * (7 - k * 5) - c * side, y: e.y + 3.4 - k * 1.6, z: e.z + c * (7 - k * 5) + s * side }, half: 9, fade: 0.12 }); } m.play("book", { gain: 0.4, when: 1.25 }); }
+  /** Sound takes three seconds to walk a kilometre: the delay already says how far the lightning was, and the air in between darkens it. */
+  thunder(delay: number, force = 1) { // both recordings grumble before they strike: `from` skips it, so the crack comes when it was promised
+    const m = this.m, e = m.ears, near = 1 - smooth(0.5, 1.1, delay), far = smooth(0.8, 4, delay), d = clamp(delay * 340, 60, 420), a = m.r() * Math.PI * 2, at = { x: e.x + Math.sin(a) * d, y: e.y + d * 0.5, z: e.z + Math.cos(a) * d }, f = clamp(force, 0, 1.5), when = Math.max(0, delay);
+    if (near > 0.02) m.play("thunder_1", { from: 0.92, gain: 0.8 * f * near, when, rate: 1.06 + m.r() * 0.1, at, half: 700 });
+    if (near < 0.98) m.play("thunder_1", { from: 0.92 - 0.12 * far, gain: 0.62 * f * (1 - near) * (1 - 0.5 * far), when, rate: 0.86 - 0.2 * far + m.r() * 0.06, at, half: 700, fade: 0.05 + 0.5 * far });
+    m.play("thunder_2", { from: 0.62, gain: 0.5 * f * (0.6 + 0.4 * far), when: when + 0.25 + 0.5 * far, rate: 0.95 - 0.25 * far + m.r() * 0.06, at: { ...at, x: at.x + 40 }, half: 700, fade: 0.3 });
+  }
   /** The bell on Lulù's collar: small, alive, never twice the same. */
   bell(force = 0.5, at?: Play["at"]) { const t = this.m.ctx.currentTime; if (t - this.bellAt < 0.12) return; this.bellAt = t; this.m.play("bell", { gain: 0.05 + 0.17 * clamp(force, 0, 1), rate: 0.93 + this.m.r() * 0.13, at, half: 6 }); }
   step(surface: string, wet: number, pace: number) { const [n, g] = STEP[surface] ?? STEP.asphalt, m = this.m; m.play(n, { gain: g * (0.55 + 0.2 * Math.min(2, pace)), rate: 0.94 + m.r() * 0.12 }); if (wet > 0.3) m.play("splash", { gain: 0.16 * wet, rate: 0.95 + m.r() * 0.25 }); }

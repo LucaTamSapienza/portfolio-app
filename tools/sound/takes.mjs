@@ -13,6 +13,8 @@ export const TAKES = {
   dawn: { place: "borgata", from: 60, secs: 60, only: "air", script: still },
   bar: { place: "sanlorenzo", from: 40, secs: 60, only: "air", script: still },
   storm: { place: "sanlorenzo", from: 215, secs: 60, only: "air", script: `env.rain = Math.min(1, Math.max(0, (t - 8) / 22)); b.wet = env.rain; ${still}` },
+  // three lightnings: on top of you, across the quarter, far away. Chance has to stay quiet in between
+  bolts: { place: "sanlorenzo", from: 215, secs: 48, only: "air", script: `env.rain = 1; b.wet = 1; if (t > 4) once("a", () => g.thunder(0.3)); if (t > 14) once("b", () => g.thunder(1.4)); if (t > 24) once("c", () => g.thunder(4)); ${still}` },
   dusk: { place: "martes", from: 90, secs: 60, only: "air", script: still },
   pool: { place: "minerva", from: 70, secs: 60, only: "air", script: `if (t > 20) once("books", () => g.books()); ${still}` },
   night: { place: "colosseo", from: 200, secs: 60, only: "air", script: still },

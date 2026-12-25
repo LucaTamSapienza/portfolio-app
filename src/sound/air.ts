@@ -108,6 +108,8 @@ export class Air {
     this.gates = p.walls.filter((w) => w.gates).map((w) => ({ x: w.pts[0][0], y: this.m.ears.y - 1.2, z: w.pts[0][1] })); if (!this.gates.length) this.gates = this.doors; const far = this.trees.at(-1) ?? { x: 30, y: 0, z: 60 }; this.owl = { x: far.x + 6, y: far.y + 9, z: far.z + 4 };
     this.beds = S.beds.map(([c, g]) => ({ b: new Bed(this.m, c, this.m.air), g })); this.src = S.sources?.(this, p) ?? []; this.due = S.calls.map((c) => { const [a, b] = c.first ?? c.every; return lerp(a, b, this.m.r()); });
   }
+  /** A lightning somebody saw has its own thunder: the ones that come by chance stay quiet for a while. */
+  hold(seconds: number) { this.scene?.calls.forEach((c, i) => { if (c.clip === "thunder") this.due[i] = Math.max(this.due[i], seconds + this.m.r() * 12); }); }
   leave() { this.beds.forEach((b) => b.b.stop()); for (const s of this.src) { s.bed.stop(); setTimeout(() => s.spot.free(), 2000); } this.beds = []; this.src = []; this.due = []; this.roam = []; this.flock = null; this.scene = null; }
   update(dt: number, open: number, rain: number, speed: number) {
     const m = this.m, S = this.scene, now = m.ctx.currentTime;
