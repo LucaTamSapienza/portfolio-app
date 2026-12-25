@@ -174,10 +174,11 @@ class Green:
     def close(s, q, most=5.5):
         """Whether whoever rides past ever comes near enough to tell one leaf from another."""
         return any(abs(r.project(q[None][:, [0, 2]])[1][0]) < r.width / 2 + most for r in s.S.plan.roads.values())
-    def hedge(s, O, U, l, top, h, g, rng):
+    def hedge(s, O, U, l, top, h, g, rng, on=(False, False)):
+        """`on`: at which end the next piece of the same hedge begins. There it neither stops nor shows its twigs, or there is a slit every three metres with the sun in it."""
         dice = max(1, round(max(l - .44, .3) / .8))
         # twigs stick out by a forearm: at the end of the wall there is no twig hanging in the air. Where the wall only bends, the hedge goes on
-        bends = np.array([p for w in s.S.plan.d["walls"] for p in w["pts"][1:-1]] or [(9e9, 9e9)], float); goes = lambda q: np.hypot(*(bends - q[[0, 2]]).T).min() < .62; a, b = (-.04 if goes(q) else .22 for q in (O, O + U * l)); O, l = O + U * a, max(l - a - b, .3)
+        bends = np.array([p for w in s.S.plan.d["walls"] for p in w["pts"][1:-1]] or [(9e9, 9e9)], float); goes = lambda q: np.hypot(*(bends - q[[0, 2]]).T).min() < .62; a, b = (-.04 if k or goes(q) else .22 for k, q in zip(on, (O, O + U * l))); O, l = O + U * a, max(l - a - b, .3)
         n = max(1, round(l / .9)); mine = np.random.default_rng(int(abs(O[0] * 911 + O[2] * 357)) + 7); yaw = float(np.arctan2(-U[2], U[0])); N = unit(np.cross(U, UP)); m_ = (O + U * l / 2)[[0, 2]]; r_ = min(s.S.plan.roads.values(), key=lambda r: abs(r.project(m_[None])[1][0])); c_ = r_.at(r_.project(m_[None])[0][0])[0] - m_; N = N if N[0] * c_[0] + N[2] * c_[1] > 0 else -N; high = h + top - g; bare = top - g < .1      # on open ground one sees where it stands
         for i in range(dice):      # the houses behind are drawn with the same dice: what a hedge does not use it still throws
             rng.normal(); [(rng.integers(3), rng.uniform(), rng.integers(2), rng.random()) for _ in range(2)]

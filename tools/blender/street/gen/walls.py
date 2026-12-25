@@ -34,15 +34,17 @@ def garden(S, w, seed):
         kind = rng.choice(["plaster", "fence", "block"], p=[.5, .36, .14]); base = PLASTER[o[1].get("color", "cream")] if o and rng.random() < .6 else rng.choice(["#c9bda6", "#bfae92", "#c2b8a8", "#c7a98a", "#b9b2a4"]); tint = tuple(np.array(shade(base, rng)) * .9); age = float(np.clip(rng.beta(2.6, 1.8), .55 if plan.name == 'martes' else .3, 1)); iron = IRON[rng.integers(len(IRON))]; h = H + rng.uniform(-.25, .12) if kind != "fence" else rng.uniform(.5, .85); long = plan.name == 'minerva'; h = H if long and kind != 'fence' else h; own = rng2.uniform(0, 30), 0 if kind == 'block' else rng2.uniform(0, 30); holes = []; rh = 1.05; green = kind == "fence"
         if style == "railing": kind, h, (tint, iron) = "fence", .45 if H > 1.5 else .3, one; rh = H - h; green = rng.random() < .35
         elif style == "mesh": kind, h, rh, green = "net", .22, H - .25, rng.random() < .6
-        elif style == "hedge": kind, h, green = "hedge", .16, True
+        elif style == "hedge": kind, h, green, tint = "hedge", .10, True, (.40, .385, .35)      # the strip of concrete it grew out of, not a wall painted like the houses
         if o and o[0] > a + 2.2 and o[0] < b - 1.2: holes = [(o[0] - .5, o[0] + .5, "ped")] + ([(o[0] + 1.6, o[0] + 4.4, "car")] if b - o[0] > 5.5 else [])
         x = a; bays = []
         for g0, g1, t in holes + [(b, b, None)]:
             n = max(1, round((g0 - x) / (3.4 if kind != 'net' else 2.4))); bays += [(x + (g0 - x) * i / n, x + (g0 - x) * (i + 1) / n, "wall") for i in range(n)] if g0 - x > .25 else []; bays += [(g0, g1, t)] if t else []; x = g1
-        for x0, x1, t in bays:
+        clip = []      # one owner, one pair of shears: his hedge is as high at one end as at the other
+        for i_, (x0, x1, t) in enumerate(bays):
+            on = (bays[i_ - 1][2] == "wall" if i_ else style == "hedge" and a > .01, bays[i_ + 1][2] == "wall" if i_ + 1 < len(bays) else style == "hedge" and b < L - .01)
             A, B = at(x0), at(x1); U = v3(B[0] - A[0], 0, B[1] - A[1]); l = np.linalg.norm(U); U /= l; m = (A + B) / 2; T = road.project(m[None])[1][0]; c = road.at(road.project(m[None])[0][0])[0]; N = np.cross(U, UP); N = N if (c - m) @ N[[0, 2]] > 0 else -N
             back = N @ np.cross(U, UP) < 0
-            if back: A, B, U = B, A, -U          # U to the right as seen from the road
+            if back: A, B, U, on = B, A, -U, on[::-1]          # U to the right as seen from the road
             ga, gb = float(plan.y(*A)), float(plan.y(*B)); g = max(ga, gb); O = v3(A[0], 0, A[1]); yaw = float(np.arctan2(N[0], N[2])); ch = S.chunk([m]); th = .22; top = g + h; rng.uniform(0, 30, 2); uvo = np.array([own[0] + (-x1 if back else x0), own[1]])      # courses and stains run on from bay to bay
             if t != "wall":
                 gh = 1.95 if t == "ped" else 1.85; parts.place(f"gate_{t}{int(kind == 'fence')}", K.gate(round(l, 1), gh, ["sheet", "full"][rng.integers(2)] if kind not in ("fence", "net") else "sheet"), O + U * l / 2 + UP * (g + .04), yaw, (l / round(l, 1), 1, 1), iron, rng.random())
@@ -60,11 +62,11 @@ def garden(S, w, seed):
             if kind == "fence":
                 k = max(1, round(l / 1.7))
                 for i in range(k): r = round(l / k, 1); parts.place(f"fence_{r}_{rh:.2f}", K.rail(r, rh), O + U * (i * l / k) + UP * (top + .05), yaw, (l / k / r, 1, 1), iron, rng.random())
-                if green: S.hedge(O - N * .45, U, l, top + .2, rng.uniform(1.0, 1.7) if style == "garden" else H - .9, g, rng)
-            elif kind == "hedge": S.hedge(O, U, l, g, H + .25, g, rng)
+                if green: clip.append(rng.uniform(1.0, 1.7) if style == "garden" else H - .9); S.hedge(O - N * .45, U, l, top + .2, clip[0], g, rng, on)
+            elif kind == "hedge": S.hedge(O, U, l, g, H + .25, g, rng, on)
             elif kind == "net":
                 parts.place(f"netpost{rh:.1f}", K.netpost(rh), O + UP * (top + .03), yaw, 1, iron, rng.random()); bag.panel(ch, "net", O + UP * (top + .05), U, UP, [0, l], [0, rh], None, (*hexrgb(iron), .5), None, 1, lm=False)
-                if green: S.hedge(O - N * .5, U, l, top, rng.uniform(.9, 1.6), g, rng)
+                if green: clip.append(rng.uniform(.9, 1.6)); S.hedge(O - N * .5, U, l, top, clip[0], g, rng, on)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
             if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); u_, y_ = rng.uniform(w / 2, l - w / 2), rng.uniform(.75, 1.1); said.append(k); word = SAID[(len(said) - 1) % len(SAID)] if plan.name == "borgata" else None; k = k if k not in said[:-1] else 8 + (len(said) - 1) % 4; scrawl(S, "rich_" + ch, *word, O + U * u_ + UP * (g + y_) + N * (th / 2), U, N, w, np.random.default_rng(len(said))) if word else S.decal(k, O + U * u_ + UP * (g + y_) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
             if long and kind in ('plaster', 'block') and l > 1.6: story(S, "rich_" + ch, O + N * th / 2, U, N, l, lambda u: ga + (gb - ga) * u / l, y0, top, front_, np.array(tint), 'cement' if kind == 'block' else 'plaster', uvo)
