@@ -16,7 +16,7 @@ import { LAMP_S, LAMP_Y } from "./tunnel/shape.ts";
 import { SIGN_HEIGHT, SIGN_SIDE, ageSign } from "./tunnel/signs.ts";
 
 /** What the wheels, the walls and the autopilot need, wherever the ride is. */
-export interface World { ground: Ground; walls: Colliders; route: Route }
+export interface World { ground: Ground; walls: Colliders; route: Route; /** Metres off the last paved thing. */ wild?(x: number, z: number): number }
 const FLAT: Layout = { name: "tunnel", sky: { hdri: "", sunToward: [0, 1], sunElevation: 0, time: "" }, areas: [], roads: [], buildings: [], walls: [], props: [], markers: {}, portals: {}, zones: {}, route: [], colliders: { segments: [], circles: [], boxes: [] }, height: { x0: 0, z0: 0, step: 1, nx: 2, nz: 2, data: [0, 0, 0, 0] }, bounds: [0, 0, 1, 1] };
 
 /** The stretch between two places. It grows for as long as the next one needs. */

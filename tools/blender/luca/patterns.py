@@ -276,8 +276,12 @@ def jeans(body_pts, body_faces, dom, joints, cell=0.0105, hem_z=0.128, full_z=-0
 
 # ---------------------------------------------------------------- polo
 
-def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None):
-    """Long sleeve knit polo, regular fit: ribbed hem and cuffs, soft shoulders."""
+RIB = .052               # height of the band at the bottom
+
+
+def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None, spare=(1.27, 1.24, 1.24)):
+    """Long sleeve knit polo, regular fit: straight stitched hem, ribbed cuffs, soft shoulders.
+    spare: how much longer than the body the cloth is, over the upper arm, over the forearm, over the back. All folds come from it."""
     g = Grid()
     X, Y, Z = np.eye(3)
     T = body_pts[np.isin(dom, ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'thigh_l', 'thigh_r'])]
@@ -297,7 +301,7 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None):
             s = np.vstack([s, under[(np.abs(under[:, 2] - z) < 0.022) & (np.abs(under[:, 0]) < 0.3)]])
         c = np.array([0, s[:, 1].min() / 2 + s[:, 1].max() / 2, z])
         ring = hull_ring(s * [1, 1, 0] + [0, 0, z], c, X, Y, 0.012)
-        ring = fit_circumference(ring, np.interp(k, [0, .10, .16, .5, 1], [1.00, 1.00, 1.05, 1.07, 1.10]))
+        ring = fit_circumference(ring, np.interp(k, [0, .10, .16, .5, 1], [1.06, 1.08, 1.12, 1.10, 1.10]))
         ring = resample_closed(ring, -X, N, c)
         if (ring[1] - ring[0])[1] > 0:
             ring = np.roll(ring[::-1], 1, 0)
@@ -478,12 +482,30 @@ def polo(body_pts, body_faces, dom, joints, cell=0.010, under=None):
     info['front_ids'], info['back_ids'] = ids['front'], ids['back']
     keep = rings[0] + info['neck'] + [i for r in info['sleeves'].values() for q in r[-info['cuff']:] for i in q]
     g.relax(tree, keep, 0.009)
-    for s in 'lr':
-        el, wr = joints['lowerarm_' + s], joints['hand_' + s]
-        a = (wr - el) / np.linalg.norm(wr - el)
-        cu = sorted({i for r in info['sleeves'][s][-info['cuff']:] for i in r})
-        g.lengthen(sorted({i for r in info['sleeves'][s][10:-info['cuff']] for i in r}), el, a, 1.17)
-        for i in cu:                                       # the cuff itself keeps its length, it only moves down
-            g.r[i] = g.v[i] + a * (((g.v[info['sleeves'][s][-info['cuff']][0]] - el) @ a) * .17)
+    # Sleeves are cut longer than the arms and no two sleeves hang alike: upper arm and forearm get their own spare length,
+    # row after row along the axis, and the cuff keeps its size and only moves down.
+    for s, more in (('l', 1.0), ('r', 1.12)):
+        rr = info['sleeves'][s]
+        mid = np.array([np.mean([g.v[i] for i in r], 0) for r in rr])
+        el = joints['lowerarm_' + s]
+        elbow = int(np.argmin(np.linalg.norm(mid - el, axis=1)))
+        run = np.zeros(3)
+        last = len(rr) - info['cuff']
+        for i in range(1, len(rr)):
+            k = (spare[0] if i <= elbow else spare[1]) - 1
+            k = 0 if i >= last else k * more * min(1, max(0, (i - 5) / 5))
+            run = run + (mid[i] - mid[i - 1]) * k
+            for v in rr[i]:
+                g.r[v] = g.v[v] + run
+    # The back is a little longer than Luca: the pack pushes it down and the rest gathers above the saddle.
+    top = rows - 1
+    for i, r in enumerate(rings):
+        for v in r:
+            g.r[v] = g.v[v] - Z * (g.v[rings[top][0]][2] - max(g.v[r[0]][2], hem_z + RIB)) * (spare[2] - 1)
+        # a ribbed band at the bottom: elastic, it grips the hips and everything above it blouses over
+        k = np.interp(i * cell, [0, RIB, RIB + .012], [.86, .86, 1])
+        c = np.mean([g.r[v] for v in r], 0)
+        for v in r:
+            g.r[v] = c + (g.r[v] - c) * [k, k, 1]
     o = g.build('polo', ['front', 'back', 'sleeve_l', 'sleeve_r'])
     return o, info
