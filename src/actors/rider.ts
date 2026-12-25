@@ -26,8 +26,10 @@ export interface Cast {
   act?(clip: string, o?: { from?: number; speed?: number }): number;
   /** Fetches what he wears to sit on a wall. */
   lounge?(): Promise<void>;
-  /** The point between his two palms, in the world. */
+  /** Where a small ball sits in his right hand, in the world. */
   palms?(out: Vector3): Vector3;
+  /** Moves that come in a file of their own, for the one place where he needs them. */
+  practise?(file: string): Promise<void>;
   /** Where the rain lands on him: the middle of his helmet, and between his shoulders. */
   drips?(crown: Vector3, back: Vector3): void;
   /** Where the front of his left (0) or right (1) shoe is. */
@@ -53,7 +55,7 @@ export class Rider {
   onLand: (() => void) | null = null;
   private transit: { kind: "off" | "to" | "on"; t: number; dur: number; then?: () => void } | null = null;
   /** What Lulù looks at, in world space. Null means whoever is playing. */
-  gaze: Vector3 | null = null; private head = { yaw: 0, pitch: 0 }; private t = 0; private glance = 0; private v = new Vector3(); private w = new Vector3();
+  gaze: Vector3 | null = null; private head = { yaw: 0, pitch: 0 }; private t = 0; private glance = 0; private who: Vector3 | null = null; private v = new Vector3(); private w = new Vector3();
   constructor() { this.body = noBody(); this.root.add(this.lean); this.lean.add(this.body.root); this.seat(); asMoving(this.root); }
   /** Hands are busy: he is getting on or off. */
   get busy() { return this.transit !== null; }
@@ -154,10 +156,12 @@ export class Rider {
     }
     c.pose(this, dt); this.watch(dt, eye);
   }
+  /** Lulù turns to whoever is watching, or to somebody in the room, for so many seconds. */
+  glimpse(seconds: number, who: Vector3 | null = null) { this.glance = seconds; this.who = who; }
   /** Lulù is the compass: she looks where the next thing is, and every so often at you. */
   private watch(dt: number, eye: Vector3) {
-    const p = this.cast.lulu; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? eye : this.gaze;
-    if (this.gaze) { this.glance -= dt; if (this.glance < -5.5) this.glance = 1.7; } else this.glance = 0;
+    const p = this.cast.lulu; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? (this.glance > 0 && this.who) || eye : this.gaze;
+    if (this.gaze) { this.glance -= dt; if (this.glance <= 0) this.who = null; if (this.glance < -5.5) this.glance = 1.7; } else this.glance = 0;
     this.v.copy(at); p.worldToLocal(this.v); this.v.y -= this.mode === "ride" ? 0.1 : 0.24; const y = Math.atan2(this.v.x, this.v.z), q = Math.atan2(this.v.y, Math.hypot(this.v.x, this.v.z));
     this.head.yaw = damp(this.head.yaw, clamp(y, -1.35, 1.35), 5, dt); this.head.pitch = damp(this.head.pitch, clamp(q, -0.5, 0.6), 5, dt); this.cast.look(this.head.yaw, this.head.pitch, Math.sin(this.t * 0.9) * 0.05);
   }

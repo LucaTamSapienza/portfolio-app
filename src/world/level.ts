@@ -50,7 +50,7 @@ export class Probes {
   readonly ground = uniform(0);
 }
 /** Too small to be missed seventy metres away. */
-const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers)/;
+const TINY = /^(weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch)/;
 
 /** From inside one box of the plan (x0, z0, x1, z1) nobody can see the small pieces that stand in another: there are houses in between. */
 export interface Behind { from: [number, number, number, number]; hide: [number, number, number, number] }
@@ -140,7 +140,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
-    if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/.test(g.name)) continue;
+    if (ctx.light && /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet|porch)/.test(g.name)) continue;
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const mat = matOf(src), far = g.name.startsWith("far"); if (ctx.light && /^hedge\d.?x$/.test(g.name)) break; // the second half of the leaves of a hedge
       for (let i = g.from; i < g.from + g.count; i++) {

@@ -9,6 +9,10 @@
   "actors/luca.glb": [
    "desk"
   ],
+  "actors/luca_hoop.glb": [
+   "desk",
+   "phone"
+  ],
   "actors/luca_lod1.glb": [
    "phone"
   ],

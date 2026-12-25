@@ -34,12 +34,14 @@ export class Luca {
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride"), true); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
-    for (const c of gltf.animations as AnimationClip[]) { const a = this.learn(c); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; }
+    this.lessons(gltf.animations);
     for (const n of ["spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
     this.dress(true); this.now("ride"); const lid = this.bone("helmet"); lid.updateWorldMatrix(true, true); new Box3().setFromObject(lid).getCenter(this.dome); lid.worldToLocal(this.dome);
   }
   private bone(n: string) { return this.bones.get(n)!; }
   private learn(c: AnimationClip) { this.clips.get(c.name)?.stop(); const a = this.mixer.clipAction(c); this.seconds[c.name] = c.duration; this.clips.set(c.name, a); return a; }
+  /** More clips for the same bones, or better ones under the same name: they can come later, in a file of their own. */
+  lessons(clips: AnimationClip[]) { for (const c of clips) { const a = this.learn(c); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; } }
   /** Clothes that fell on somebody sitting on a wall. They come in a file of their own with the two clips they were made for, and
    *  hang on the bones he already has. What has no folds of its own, the colour, is that of the ones he walks in. */
   tailored(gltf: GLTF) {
@@ -55,8 +57,12 @@ export class Luca {
   private settle(on: boolean) { if (!this.lap || on === this.seated) return; this.seated = on; this.lap.visible = on; this.bone("walk").visible = !on; }
   /** In the saddle or on foot: another fall of the same clothes, and the helmet on or off. */
   dress(riding: boolean) { this.settle(false); for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
-  /** Halfway between the first knuckles of the two hands: something small held with both is there. */
-  palms(out: Vector3) { const a = this.root.getObjectByName("index_01_l")!, b = this.root.getObjectByName("index_01_r")!; a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(a.matrixWorld).add(this.v.setFromMatrixPosition(b.matrixWorld)).multiplyScalar(0.5); }
+  /** The middle of a small ball held on the fingers of the right hand: so far along them, so far out of the palm. tools/blender/luca/12_shot.py has the same two numbers. */
+  palms(out: Vector3) {
+    const at = (n: string, v: Vector3) => { const b = this.root.getObjectByName(`${n}_r`)!; b.updateWorldMatrix(true, false); return v.setFromMatrixPosition(b.matrixWorld); }, [wrist, along, across, palm] = this.held3; at("hand", wrist); at("middle_01", along).sub(wrist).normalize(); at("index_01", across).sub(at("pinky_01", palm));
+    across.addScaledVector(along, -across.dot(along)).normalize(); palm.crossVectors(across, along); return out.copy(wrist).addScaledVector(along, 0.118).addScaledVector(palm, 0.094);
+  }
+  private readonly held3 = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   /** Where the rain lands on him: the middle of the helmet, and between the shoulders. */
   drips(crown: Vector3, back: Vector3) { crown.copy(this.dome).applyMatrix4(this.bone("helmet").matrixWorld); back.setFromMatrixPosition(this.bone("upperarm_l").matrixWorld).add(this.v.setFromMatrixPosition(this.bone("upperarm_r").matrixWorld)).multiplyScalar(0.5); }
   /** The front of a shoe, in the world: about three centimetres up when it stands. */
