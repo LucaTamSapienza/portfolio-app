@@ -58,8 +58,8 @@ def letter(wall, item, colour, ink="#23262f", when=(0.66, 0.84), shadow=(-0.045,
     from shapely import affinity
     _, g, spine, m = item; a, b = when; k = m.k
     if shadow:
-        n = 7; wall.fill(unary_union([affinity.translate(g, shadow[0] * k * j / n, shadow[1] * k * j / n) for j in range(1, n + 1)]), shade or ink, (a, a + (b - a) * 0.5), dry=0.1)
-    wall.fill(g, colour, (a + (b - a) * 0.25, b), dry=0.12)
+        n = 7; wall.fill(unary_union([affinity.translate(g, shadow[0] * k * j / n, shadow[1] * k * j / n) for j in range(1, n + 1)]), shade or ink, (a, a + (b - a) * 0.5), dry=-0.6)
+    wall.fill(g, colour, (a + (b - a) * 0.25, b), dry=-0.6); wall.keep(g)      # dry below zero: the paint is thick, no pits
     if edge: wall.edge(g, edge * max(k, 0.7), ink, (b - 0.06, b + 0.05))
     if inside:      # the light line a sign painter leaves in the middle of a stroke
         for s in spine: q = even(s, 0.02); n = len(q); wall.line(q[int(n * 0.12):int(n * 0.72)], 0.05 * k, inside, (b, b + 0.08), load=0.75)

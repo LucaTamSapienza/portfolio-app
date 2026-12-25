@@ -30,7 +30,8 @@ p.building({ id: "marcopolo", style: "rationalist", floors: 5, color: "travertin
 // the wall that paints itself
 p.wall({ id: "mural", pts: [[-6.1, 58], [-6.1, 170]], h: 5.2, thick: 0.8, style: "railway" });
 p.wall({ pts: [[-6.1, 170], [-12.2, 177], [-12.2, 193]], h: 5.2, style: "railway" });
-p.zone("mural", { x: -6.1, from: 62, to: 168, h: 5.2 });
+// `words`: from where to where somebody has written something. Nothing grows over it, and tools/mural/wall.py says no when a word moves out
+p.zone("mural", { x: -6.1, from: 62, to: 168, h: 5.2, words: [[63.1, 68.8], [90.9, 100.8], [118.6, 122.2], [125.3, 131.4], [143.2, 160]] });
 p.wall({ pts: [[-5.8, -34], [-5.8, 58]], h: 4.2, style: "railway" });
 p.wall({ pts: [[6, -34], [6, 5], [31, 7]], h: 4.2, style: "railway" });
 p.wall({ pts: [[31, 7], [32, 45], [16, 55.5]], h: 2.4, style: "hoarding" });

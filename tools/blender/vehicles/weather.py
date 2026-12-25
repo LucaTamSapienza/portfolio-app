@@ -111,12 +111,13 @@ def car(P, N, ao, is_, col, met, rou, seed):
     x, y, z = P.T; up = np.clip(N[:, 1], 0, 1); big = fbm(P, 2.6, 3, seed); mid = fbm(P, 21, 3, seed + 9); fine = fbm(P, 160, 2, seed + 21); cav = np.clip(1 - ao, 0, 1)
     pa = is_("paint"); col[pa] = NEUTRAL; old = step(.3, 1, up) * (.4 + .8 * big); rou[pa] += (.10 * old + .05 * (mid - .5))[pa]
     pl = is_("plastic_black"); f = (.35 + .65 * step(-.2, .8, N[:, 1])) * (.45 + .8 * big); col[pl] *= (1 + (1.1 * f + .35 * (mid - .5))[pl])[:, None]; rou[pl] += (.14 * f)[pl]
-    ru = is_("rubber"); tyre = ru & (y < .60) & (np.abs(x) > .5); col[tyre] = np.array([.036, .034, .032]) * (1 + .5 * (mid - .5))[tyre][:, None]; rou[tyre] = .86
+    ru = is_("rubber"); two = bpy.context.scene.get("vehicle") in ("old", "maxi"); tyre = ru & (y < .60) & (np.abs(x) < .1 if two else np.abs(x) > .5); col[tyre] = np.array([.036, .034, .032]) * (1 + .5 * (mid - .5))[tyre][:, None]; rou[tyre] = .86
     al = is_("rim_silver"); col[al] *= (.62 + .30 * mid)[al][:, None]; met[al] *= .55
     he = is_("metal_heat"); col[he] = RUST * (.6 + .6 * mid[he])[:, None]; met[he] = 0; rou[he] = .8
     low = step(.62, .16, y); run_ = fbm(P * [1, .05, 1], 46, 2, seed + 3); vert = 1 - np.clip(np.abs(N[:, 1]) * 1.6, 0, 1)
     d = .10 * step(.45, .95, up) * (.35 + 1.1 * big) + .40 * low ** 1.4 * (.35 + .9 * mid) * (.6 + .4 * big) + .30 * cav ** 1.6 * (.3 + .8 * mid) + .11 * vert * step(.52, .80, run_) * step(.35, .7, big)
     drops = step(.80, .90, noise(P, 230, seed + 40)) * step(.45, .75, fbm(P, 9, 2, seed + 41)); d += .12 * drops * (low + step(.6, .95, up)) * (.4 + big)
+    if two: d *= .6                                               # half the height of a car: the same road film would drown it
     d[al] += .22 * mid[al]; d[tyre] = .5 * (d[tyre] + .10 * mid[tyre]); d[is_("plate", "plate_blue")] *= .7; d = np.clip(d, 0, .62); d[is_("mirror")] = .02
     tone = np.where(pa[:, None], np.array([.46, .43, .38]), np.where(tyre[:, None], RUBBED, DUST)) * (.85 + .3 * fine)[:, None]
     # a city car has at least one bird above it

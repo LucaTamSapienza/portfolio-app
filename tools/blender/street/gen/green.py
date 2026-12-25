@@ -167,6 +167,8 @@ class Green:
             rng = np.random.default_rng(int(abs(O[0] * 1327 + O[2] * 739 + O[1] * 31)) + 5); form = ("curtain", "corner", "fringe", "falls", "climber", "curtain", "fringe")[s.nth % 7]; s.nth += 1; at = lambda x, y, z: v3(O[0], 0, O[2]) + U * x + N * z + UP * y
             if rng.random() < .22: continue
             a = min(rng.uniform(.55, 1.5), l * .5); c = rng.uniform(a * .8, max(a * .81, l - a * .8)); lip = {}
+            if form == "climber":      # what climbs from the ground does it beside the writing, not in front of it: the nearest free place on the same wall
+                free = [x for x in np.arange(a * .8, max(a * .81, l - a * .8), .1) if not any(s.hides(at(x + k * a, 1.5, .1)) for k in (-1, -.5, 0, .5, 1))]; c = min(free, key=lambda x: abs(x - c)) if free else c
             def edge(x):
                 """Height of the coping at x, and how far out it comes."""
                 k = round(x, 2)
@@ -182,7 +184,7 @@ class Green:
                 h = solid.cast(at(x, y, z + .30), -N, .75); return None if h is None or h[1] in ("land", "dirt") else z + .30 - h[0]
             def put(kind, x, y, z, k):
                 nonlocal left; v = int(rng.integers(4)); q = at(x, y, z)
-                if not s.clings(solid, kind, q, N, k): return
+                if not s.clings(solid, kind, q, N, k) or s.hides(q, k): return
                 S.parts.place(f"creeper{kind}{v}", CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=N * .62 + UP * .05); left += 1
             def fall(x, l_, lean, k, thick):
                 """One way down the wall, tile after tile, thinner and thinner, until it is a single shoot."""
@@ -225,6 +227,9 @@ class Green:
     def clings(s, solid, kind, q, n, k):
         """A cushion lies on something, a curtain has a wall a finger behind it or hangs from a ledge."""
         return bool(solid.cast(q + UP * .25, -UP, .45) if kind == "m" else solid.cast(q - UP * .10 * k + n * .2, -n, .27) or solid.cast(q - n * .05 + UP * .1, -UP, .25))
+    def hides(s, q, k=1.0):
+        """Would it hang over something that is written on the wall? Whoever paints a word also cuts the ivy."""
+        z = s.S.plan.d["zones"].get("mural") or {}; return abs(q[0] - z.get("x", 1e9)) < 1.2 and q[1] - .5 * k < 5.0 and any(a - .22 * k < q[2] < b + .22 * k for a, b in z.get("words", ()))
     def rough(s, q, rng, tall=1.0):
         """One plant of the kind nobody planted."""
         k = rng.choice(["tall", "straw", "bramble", "weed"], p=[.36, .575, .035, .03]); v = int(rng.integers(2)); yaw = rng.uniform(0, 6)
@@ -328,6 +333,7 @@ class Green:
             for q in v:
                 if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush|potgreen", n) else print("green:", say)
                 p = q[0]; n_ = v3(np.sin(q[1]), 0, np.cos(q[1]))
+                if re.match(r"creeper", n) and s.hides(p, float(q[2][1]) * .85): bad.append(f"ivy over the writing: {n} at {p.round(2)}")
                 if re.match(r"creeper[mcs]", n): s.clings(solid, n[7], p, n_, q[2][1]) or bad.append(f"ivy on nothing: {n} at {p.round(2)}")
                 elif re.match(r"creeper", n): s.holds(solid, q) or bad.append(f"a creeper that holds on to nothing: {n} at {p.round(2)}")
                 elif ROOTED.match(n):

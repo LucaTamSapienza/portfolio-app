@@ -1,7 +1,7 @@
 // Strangers. A dozen bodies and some thirty moves in one file (tools/blender/folk), dressed here in whatever colour the day asks for.
 // They are drawn by the shader Luca already wears; the bones of a move are worked out once, and a frame only mixes two of them,
 // and only for whoever is in the picture.
-import { Bone, BufferAttribute, BufferGeometry, Matrix4, Mesh, Skeleton, SkinnedMesh, Sphere, Texture, Vector3, type Object3D } from "three/webgpu";
+import { Bone, BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Skeleton, SkinnedMesh, Sphere, Texture, Vector3, type Object3D } from "three/webgpu";
 import { arrange, clear, solid, type Look as MatterLook, type Soft } from "../core/matter.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
@@ -20,6 +20,12 @@ export type CastName = "man" | "jacket" | "big" | "elder" | "youth" | "suit" | "
 /** In the shade skin loses blue and green first: light has been through it. */
 const BLOOD = [0.86, 1.03, 1.08], HIP = 0.995, SKIN: RGB = [0.37, 0.2, 0.132], PLAIN: Required<Wear> = { skin: SKIN, hair: [0.03, 0.022, 0.017], top: [0.1, 0.12, 0.16], legs: [0.05, 0.06, 0.085], shoe: [0.05, 0.04, 0.032], second: [0.3, 0.28, 0.24], tights: [0.022, 0.022, 0.026] }, EYE: RGB = [0.5, 0.47, 0.44];
 const L_HAND = 9, R_HAND = 17, FEET = [13, 21], NECK = 4, HEAD = 5;
+
+/** What the arms do on top of another move, "walk+umbrella": each bone looks where it is told, in the frame of the body, and the legs never know. */
+const U_L = 7, F_L = 8, U_R = 15, F_R = 16, ARMS: Record<string, [bone: number, x: number, y: number, z: number][]> = {
+  umbrella: [[U_R, -0.3, -0.88, 0.36], [F_R, 0.2, 0.78, 0.59], [R_HAND, 0.45, 0.3, 0.84]],
+  shelter: [[U_L, 0.42, 0.6, 0.68], [U_R, -0.42, 0.6, 0.68], [F_L, -0.38, 0.88, -0.28], [F_R, 0.38, 0.88, -0.28], [L_HAND, -0.6, 0.5, -0.6], [R_HAND, 0.6, 0.5, -0.6]],
+};
 
 /** What somebody carries, drawn round the hand that holds it at a given moment of the move: up is up, in front is in front. */
 export class Things {
@@ -47,7 +53,18 @@ function bag(t: Things, h: Vector3, c: RGB, bone: number, full = 1) {
 const PAPER: RGB = [0.55, 0.52, 0.46], DARK: RGB = [0.022, 0.022, 0.025], WOOD: RGB = [0.30, 0.17, 0.08];
 /** Where a telephone is, given the two hands: its middle, its width, its height. The glass looks along u x v, at whoever holds it. */
 function pane(kit: string | undefined, l: Vector3, r: Vector3) { return kit === "phone" ? { c: from(r, 0.03, 0.035, 0.02), u: v3(-1, 0, 0), v: v3(0, 0.62, 0.785), w: 0.033, h: 0.069 } : kit === "camera" ? { c: from(l.clone().add(r).multiplyScalar(0.5), 0, 0.03, 0.02), u: v3(-1, 0, 0), v: v3(0, 1, 0), w: 0.07, h: 0.032 } : null; }
+/** Eight ribs, cloth pulled in between them, and the same cloth seen from below: darker, because the sky is on the other side. */
+function umbrella(t: Things, c: RGB) {
+  const a = from(t.r, 0, -0.13, 0.02), top = from(t.r, 0.17, 0.75, -0.11), up = top.clone().sub(a).normalize(), u = v3(1, 0, 0).addScaledVector(up, -up.x).normalize(), v = u.clone().cross(up), N = 16, R = 0.54;
+  const ring = (k: number, d: number) => Array.from({ length: N }, (_, i) => { const e = (i / N) * 6.283, rib = i % 2 === 0, r = Math.max(k, 0.004) * R * (rib ? 1 : 0.925 + 0.03 * (1 - k)); return top.clone().addScaledVector(u, Math.cos(e) * r).addScaledVector(v, Math.sin(e) * r).addScaledVector(up, -0.235 * k ** 2.1 + (rib ? 0 : 0.012 * k) - d); }), S = [0, 0.3, 0.58, 0.82, 1], side = (p: Vector3, j: number, f: number) => { const w = p.clone().sub(top); w.addScaledVector(up, -w.dot(up)).normalize().multiplyScalar(S[j] * 0.95); return w.add(up).multiplyScalar(f); };
+  t.tube(S.map((k) => ring(k, 0)), (p, j) => side(p, j, 1), c, R_HAND); t.tube(S.map((k) => ring(k, 0.006)), (p, j) => side(p, j, -1), [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], R_HAND);
+  t.rod(a, from(top, up.x * 0.06, up.y * 0.06, up.z * 0.06), 0.0065, 0.005, [0.2, 0.2, 0.2], R_HAND, 5); t.rod(from(a, 0, -0.05, 0), from(t.r, 0, 0.05, 0), 0.013, 0.012, WOOD, R_HAND, 6);
+}
 export const KITS = {
+  umbrella: (t) => umbrella(t, [0.021, 0.021, 0.024]),
+  umbrella_red: (t) => umbrella(t, [0.11, 0.012, 0.016]),
+  /** Whatever one had in the hand when it started. */
+  shelter: (t, w) => { const c = t.l.clone().add(t.r).multiplyScalar(0.5); t.lump(from(c, 0, 0.055, 0.02), 0.235, 0.05, 0.19, w.second, R_HAND, 0.45, 10); t.lump(from(c, 0.03, 0.02, 0.215), 0.2, 0.062, 0.03, w.second, R_HAND, 0.5, 8); },
   phone: (t) => { const q = pane("phone", t.l, t.r)!; t.slab(q.c, q.u, q.v, 0.036, 0.074, 0.004, DARK, R_HAND); },
   camera: (t) => { const q = pane("camera", t.l, t.r)!; t.slab(q.c, q.u, q.v, 0.074, 0.036, 0.004, DARK, R_HAND); },
   cup: (t) => { const c = from(t.r, 0.02, 0.01, 0.02); t.rod(from(c, 0, -0.022, 0), from(c, 0, 0.035, 0), 0.018, 0.03, [0.62, 0.6, 0.56], R_HAND, 8); },
@@ -74,15 +91,20 @@ export class Folk {
   private folds?: { at: number; size: number };
   /** The bones of a body through a move. */
   dance(cast: CastName, move: string): Dance {
-    const key = `${cast}|${move}`, had = this.dances.get(key); if (had) return had; const c = this.casts[cast], v = this.moves[move], P = c.parent ?? this.parent, H = c.H, q = new Int16Array(this.raw, this.base + v.q, v.n * v.b * 4), o = new Int16Array(this.raw, this.base + v.p, v.n * 3), m = new Float32Array(v.n * v.b * 12), k = c.parent ? 1 : H[1] / HIP, at = new Float32Array(v.b * 3);
+    const key = `${cast}|${move}`, had = this.dances.get(key); if (had) return had; const [base, over] = move.split("+"), c = this.casts[cast], v = this.moves[base], aim = this.aim(c, over), P = c.parent ?? this.parent, H = c.H, q = new Int16Array(this.raw, this.base + v.q, v.n * v.b * 4), o = new Int16Array(this.raw, this.base + v.p, v.n * 3), m = new Float32Array(v.n * v.b * 12), k = c.parent ? 1 : H[1] / HIP, at = new Float32Array(v.b * 3);
     for (let f = 0; f < v.n; f++) for (let b = 0; b < v.b; b++) {
-      const i = (f * v.b + b) * 4, x = q[i] / 32767, y = q[i + 1] / 32767, z = q[i + 2] / 32767, w = q[i + 3] / 32767, d = (f * v.b + b) * 12, p = P[b], hx = H[b * 3], hy = H[b * 3 + 1], hz = H[b * 3 + 2];
+      const i = (f * v.b + b) * 4, o_ = aim.get(b), x = o_ ? o_.x : q[i] / 32767, y = o_ ? o_.y : q[i + 1] / 32767, z = o_ ? o_.z : q[i + 2] / 32767, w = o_ ? o_.w : q[i + 3] / 32767, d = (f * v.b + b) * 12, p = P[b], hx = H[b * 3], hy = H[b * 3 + 1], hz = H[b * 3 + 2];
       m[d] = 1 - 2 * (y * y + z * z); m[d + 1] = 2 * (x * y - z * w); m[d + 2] = 2 * (x * z + y * w); m[d + 4] = 2 * (x * y + z * w); m[d + 5] = 1 - 2 * (x * x + z * z); m[d + 6] = 2 * (y * z - x * w); m[d + 8] = 2 * (x * z - y * w); m[d + 9] = 2 * (y * z + x * w); m[d + 10] = 1 - 2 * (x * x + y * y);
       if (p < 0) { at[0] = hx + (o[f * 3] / 1e4) * k; at[1] = hy + (o[f * 3 + 1] / 1e4) * k; at[2] = hz + (o[f * 3 + 2] / 1e4) * k; }
       else { const e = (f * v.b + p) * 12; for (let r = 0; r < 3; r++) at[b * 3 + r] = m[e + r * 4] * hx + m[e + r * 4 + 1] * hy + m[e + r * 4 + 2] * hz + m[e + r * 4 + 3]; }
       for (let r = 0; r < 3; r++) m[d + r * 4 + 3] = at[b * 3 + r] - (m[d + r * 4] * hx + m[d + r * 4 + 1] * hy + m[d + r * 4 + 2] * hz);
     }
     const out = { m, n: v.n, b: v.b, seconds: v.n / v.fps, stride: v.stride * k }; this.dances.set(key, out); return out;
+  }
+  private aim(c: Cast, over?: string) {
+    const out = new Map<number, Quaternion>(); if (!over) return out; const H = c.H;
+    for (const [b, x, y, z] of ARMS[over]) { const h = b === L_HAND ? c.hand![0] : b === R_HAND ? c.hand![1] : null, rest = h ? v3(h[12] - h[0], h[13] - h[1], h[14] - h[2]) : v3(H[b * 3 + 3] - H[b * 3], H[b * 3 + 4] - H[b * 3 + 1], H[b * 3 + 5] - H[b * 3 + 2]); out.set(b, new Quaternion().setFromUnitVectors(rest.normalize(), v3(x, y, z).normalize())); }
+    return out;
   }
   /** Where the hollow of a hand is, in the pose the body is born in. */
   palm(cast: CastName, s: 0 | 1) { const h = this.casts[cast].hand![s]; return v3(h[0] + (h[12] - h[0]) * 0.85 + h[9] * 0.035, h[1] + (h[13] - h[1]) * 0.85 + h[10] * 0.035, h[2] + (h[14] - h[2]) * 0.85 + h[11] * 0.035); }

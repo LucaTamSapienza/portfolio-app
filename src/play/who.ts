@@ -12,14 +12,30 @@ const PALE: RGB = [0.44, 0.258, 0.184], OLD: RGB = [0.39, 0.212, 0.142], BROWN: 
 /** Somebody who stays: where, which way, and what he does, one thing after the other. */
 export interface Stay extends Look { at: P2; yaw: number; move: string | string[]; /** Seconds of each. */ each?: number; /** Metres above the sea, when it is not the ground. */ y?: number; /** 0 has seen a scooter before, 1 cannot help it. */ nosy?: number; still?: boolean; carpet?: boolean }
 /** Somebody who goes, and what he does once there. */
-export interface Go extends Look { path: P2[]; move: string; pace: number; then?: string; /** He leaves when the rider is this close to where he starts. */ from?: number; side?: number; dog?: Wear; /** Further along the same path already. */ ahead?: number; nosy?: number }
+export interface Go extends Look { path: P2[]; move: string; pace: number; then?: string; /** What he does when he has to stop and his hands are full. */ stand?: string; /** He leaves when the rider is this close to where he starts. */ from?: number; side?: number; dog?: Wear; /** Further along the same path already. */ ahead?: number; nosy?: number }
 /** From the middle of a road, a point on its left; the roads of these places never turn back on themselves. */
 const beside = (p: Place, road: string) => { const pts = p.plan.roads.find((r) => r.id === road)!.pts; return (z: number, off: number): P2 => { let i = 1; while (i < pts.length - 1 && pts[i][2] < z) i++; const a = pts[i - 1], b = pts[i], k = (z - a[2]) / (b[2] - a[2]), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return [lerp(a[0], b[0], k) + ((b[2] - a[2]) / l) * off, z - ((b[0] - a[0]) / l) * off]; }; };
 const run = (f: (z: number, off: number) => P2, a: number, b: number, off: number): P2[] => Array.from({ length: 13 }, (_, i) => f(lerp(a, b, i / 12), off));
 
 /** Somebody on the n-th step in front of the university: 0.4 m deep and 0.157 high each, the first one at z = 137.6. His feet are two steps below. */
 const step = (s: Stay): Stay => { const n = s.at[1]; return { ...s, at: [s.at[0], 137.6 + n * 0.4 + 0.17], y: 0.18 + 0.157 * (n - 2), still: true }; };
-export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; /** Too far for a nose: they are drawn all together, and only where there is room for them (not on a phone). */ crowd?: Stay[]; /** Bicycles left on their stand: where, and which way. */ bikes?: [number, number, number][]; stop?: P2; bar?: [number, number, number] }>> = {
+export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; /** Too far for a nose: they are drawn all together, and only where there is room for them (not on a phone). */ crowd?: Stay[]; /** Bicycles left on their stand: where, and which way. */ bikes?: [number, number, number][]; stop?: P2; bar?: [number, number, number]; /** They are the people of the rain: nobody has seen them before the first drop, and nobody sees them arrive. */ rain?: boolean }>> = {
+  sanlorenzo: (p) => {
+    const R = p.plan.roads.find((r) => r.id === "volsci")!.pts, at = (x: number, off: number): P2 => { let i = 1; while (i < R.length - 1 && R[i][0] < x) i++; const a = R[i - 1], b = R[i]; return [x, lerp(a[2], b[2], (x - a[0]) / (b[0] - a[0])) + off]; }, along = (a: number, b: number, off: number) => run(at, a, b, off), under = { move: "walk+umbrella", stand: "wait+umbrella" } as const;
+    return {
+      rain: true,
+      go: [
+        // three who had looked out of the window, one who had not
+        { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BLACK }, kit: "umbrella_red", ...under, pace: 1.2, path: along(84, 22, -4.2), nosy: 0.3 },
+        { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: DENIM, shoe: BROWN, second: NAVY }, kit: "shelter", move: "run+shelter", stand: "wait+shelter", pace: 2.7, path: along(62, 35.4, 5.15), then: "wait+shelter", from: 46, nosy: 0 },
+        { cast: "suit", wear: { skin: OLD, hair: SILVER, top: GREY, legs: GREY, second: WHITE, shoe: BLACK }, kit: "umbrella", ...under, pace: 1.1, path: along(40, 140, -4.85), nosy: 0.2 },
+        { cast: "jacket", wear: { hair: BLACK, top: NAVY, legs: BLACK, second: GREY, shoe: BROWN }, kit: "umbrella", ...under, pace: 1.25, path: along(140, 92, -4.25), from: 80, nosy: 0.4 },
+        { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.075, 0.085, 0.10], shoe: BLACK, second: BROWN }, kit: "umbrella", ...under, pace: 0.9, path: [[59.6, 176.5], [58.9, 164], [58.6, 150], [57.8, 130]], from: 34, nosy: 0.6 },
+      ],
+      // the umbrellas on the side of the parked cars, where the ride leaves seven metres. The last one waits in a doorway: it will stop, sooner or later
+      stay: [{ cast: "youth", wear: { skin: PALE, hair: CHESTNUT, top: RUST, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [33.45, 188.38], yaw: Math.PI + 0.3, still: true, nosy: 0.5 }],
+    };
+  },
   borgata: (p) => {
     const at = beside(p, "main"); return {
       go: [

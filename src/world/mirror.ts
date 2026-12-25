@@ -9,6 +9,8 @@ const { Fn, If, cameraPosition, clamp, float, fract, dot, interleavedGradientNoi
 type N = any;
 /** The ground looks at one sheet with two pictures: the street upside down, and under it the same street smeared by a wet road. */
 const CUT = 0.8, TAPS = 60, REACH = 0.46;
+/** A lamp held down to `most` keeps its colour. Cut one channel at a time, an amber bulb came back from the road yellow and green. */
+const lid = (c: N, most: number): N => { const q = c.toVar(); return q.mul(float(most).div(max(max(q.r, q.g), max(q.b, most)))); };
 
 export class Mirror {
   readonly target: RenderTarget;
@@ -24,7 +26,7 @@ export class Mirror {
     // Drawn here once with many looks, or every stone would have to look for the lamp by itself, and find it one time in ten
     const m = new MeshBasicNodeMaterial(), src = texture(this.target.textures[0]), at = uv() as N; m.name = "smear";
     const smeared = (): N => { const y = at.y.sub(CUT).div(1 - CUT), turn = interleavedGradientNoise(screenCoordinate.xy).toVar(), dice = turn.sub(0.5).mul(1 / TAPS); let sum: N = vec3(0), all = 0;
-      for (let i = 0; i < TAPS; i++) { const k = (i + 0.5) / TAPS * 2 - 1, d = Math.sign(k) * Math.abs(k) ** 1.6, w = Math.exp(-Math.abs(d) * 3.4) * (0.35 + Math.abs(k) ** 0.6); all += w; sum = sum.add(min(src.sample(vec2(at.x.add(fract(turn.mul(5).add(i * 0.618)).sub(0.5).mul(0.004 + Math.abs(d) * 0.075)), clamp(y.add(dice.mul(3.2 * Math.abs(k) ** 0.6).add(d).mul(REACH)), 0.004, 0.996))).level(1.6 + Math.abs(d) * 2.6).rgb, vec3(14)).mul(w)); }
+      for (let i = 0; i < TAPS; i++) { const k = (i + 0.5) / TAPS * 2 - 1, d = Math.sign(k) * Math.abs(k) ** 1.6, w = Math.exp(-Math.abs(d) * 3.4) * (0.35 + Math.abs(k) ** 0.6); all += w; sum = sum.add(lid(src.sample(vec2(at.x.add(fract(turn.mul(5).add(i * 0.618)).sub(0.5).mul(0.004 + Math.abs(d) * 0.075)), clamp(y.add(dice.mul(3.2 * Math.abs(k) ** 0.6).add(d).mul(REACH)), 0.004, 0.996))).level(1.6 + Math.abs(d) * 2.6).rgb, 9).mul(w)); }
       return sum.div(all); };
     // a real fork: four fifths of the sheet are a plain copy, and sixty looks for each of those pixels were thrown away
     (m as any).fragmentNode = Fn(() => { const c = vec3(0).toVar(); If(at.y.lessThan(CUT), () => { c.assign(src.sample(vec2(at.x, at.y.div(CUT))).level(0).rgb); }).Else(() => { c.assign(smeared()); }); return vec4(c, 1); })(); this.smear = new QuadMesh(m);
@@ -40,7 +42,7 @@ export class Mirror {
     // past the edge of the picture there is nothing to show: over a hundred pixels the image goes soft and becomes the glow of that side of the street
     const rim = max(smoothstep(0.075, 0, min(at.x, at.x.oneMinus())), smoothstep(0.93, 1, at.y));
     // puddles too: water in a street carries dust, and a hollow under a pine is dark, not a hole. And stone takes the edge off the blue of the evening: only lamps keep all of their colour
-    const all = mix(min(clear, vec3(9)), streak, max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
+    const all = mix(lid(clear, 7), streak, max(smoothstep(0.02, 0.3, r), rim).max(0.3)).toVar(), l = luminance(all);
     return mix(vec3(l), all, smoothstep(0.25, 1.6, l).mul(0.42).add(0.58)).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 

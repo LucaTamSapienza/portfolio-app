@@ -28,9 +28,16 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
     const col = vec3(0.5).toVar(), shy = float(0).toVar(); rough.assign(1); metal.assign(0); normal.assign(normalViewGeometry); glow.assign(vec3(0));
     /** Rain on a porous wall: darker, then a little shiny. `low` is 1 in the hollows. */
     const soak = (low: N) => { const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(); col.mulAssign(mix(1, 0.42, damp)); rough.assign(mix(rough, rough.mul(0.35).add(0.08), damp)); };
+    /** How far up from the street the wall has drunk: two spans here, four there, and never a line one could draw. */
+    const tide = () => { const along = w.x.add(w.z); return smoothstep(0.14, -0.1, w.y.sub(0.58).sub(macro(vec2(along.mul(0.17), 0.37)).r.sub(0.5).mul(1.3)).sub(macro(vec2(along.mul(0.9), w.y.mul(0.5))).b.sub(0.5).mul(0.5))); };
     If(kind.lessThan(MINERAL + 0.5), () => {
       const s = mineral(base, kit.under, macro, p, paint, age, mask);
-      col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, s.plaster.mul(0.2).add(0.9))); soak(mask.y.mul(0.4).add(0.35));
+      col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, s.plaster.mul(0.2).add(0.9))); 
+      // a wall does not get wet all at once: it drinks from the ground up, under the sills and the cornices water runs in threads, right under the eaves it stays dry. What sticks out takes it on its back
+      const threads = smoothstep(0.5, 0.62, macro(p.mul(vec2(0.83, 0.045))).g.add(mask.x.mul(0.15)).add(macro(p.mul(vec2(2.9, 0.11))).b.sub(0.5).mul(0.14))).mul(smoothstep(0.02, 0.5, mask.x.max(mask.z.mul(0.7)))), trim = s.plaster.oneMinus(), lying = smoothstep(0.4, 0.8, normalWorldGeometry.y);
+      const drunk = max(max(tide(), threads.mul(0.9)), max(lying, macro(p.mul(0.17)).b.mul(0.5).add(trim.mul(0.26)).add(0.1).mul(mask.z.mul(-0.6).add(1)))).clamp(0, 1).toVar(), much = smoothstep(0, 0.4, kit.wet.mul(1.55).sub(drunk.oneMinus())).mul(drunk).toVar();
+      // where it is dark and has long stopped raining, the damp is even: those places were lit for it
+      If(nightly.greaterThan(0.5), () => { soak(mask.y.mul(0.4).add(0.35)); }).Else(() => { col.mulAssign(mix(float(1), 0.34, much)); rough.assign(mix(rough, rough.mul(0.36).add(0.12), much)); });
       // kerbs, copings and sills are worn and dusty on top: skimmed by a low sun they catch it here and there, they do not become a neon tube
       const top = smoothstep(0.5, 0.9, normalWorldGeometry.y).mul(kit.wet.mul(1.6).clamp(0, 1).oneMinus()); shy.assign(top.mul(0.88)); rough.assign(max(rough, top.mul(0.86)));
     }).ElseIf(kind.lessThan(ROOF + 0.5), () => {
@@ -44,6 +51,8 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       col.assign(mix(mix(ground.mul(d.col.g.div(0.42).mul(0.5).add(0.5)), ground.mul(0.45).add(vec3(0.03, 0.022, 0.014)), dirt.mul(0.75)), bare, chip)); rough.assign(clamp(mask.x.add(dirt.mul(0.25)), 0.05, 1)); metal.assign(mask.y.mul(dirt.mul(0.6).oneMinus())); normal.assign(bump(d.n, p, cut.mul(0.35).add(0.35))); const slim = rounded(normal, kit.sun); rough.assign(mix(rough, max(rough, 0.9), slim)); shy.assign(slim.mul(0.9)); metal.mulAssign(slim.oneMinus());
       // the slats of a shutter against a low sun are twenty mirrors two pixels tall: from afar what is so finely cut only shines a little, everywhere
       rough.assign(mix(rough, max(rough, 0.92), smoothstep(0.008, 0.028, distance(cameraPosition, w).mul(grain))));
+      // a shutter and a door get their share, from the knees down above all
+      If(nightly.lessThan(0.5), () => { const much = kit.wet.mul(1.3).clamp(0, 1).mul(tide().mul(0.6).add(0.4)); col.mulAssign(much.mul(-0.42).add(1)); rough.assign(mix(rough, rough.mul(0.5).add(0.1), much)); });
     }).ElseIf(kind.lessThan(PANE + 0.5), () => {
       // a dark room behind a pane that is never quite flat, a curtain in some of them
       const seed = fract(sin(spot.x.mul(12.9898)).mul(43758.5453)).toVar(), a = macro(p.mul(0.23).add(seed)).toVar(), fold = sin(p.x.mul(58).add(seed.mul(20)).add(a.r.mul(6))).mul(0.5).add(0.5), curtain = smoothstep(0.42, 0.44, seed).mul(smoothstep(0.02, 0.05, p.x.sub(seed.sub(0.6).mul(0.7)).abs())).toVar(), room = mix(vec3(0.022, 0.02, 0.018), vec3(0.06, 0.055, 0.048), a.g), down = fract(seed.mul(7.3)).mul(1.3).add(0.5), slat = fract(p.y.div(0.055)), veil = step(seed, 0.24).mul(smoothstep(-0.01, 0.01, p.y.sub(down)));

@@ -1,4 +1,4 @@
-"""Luca's CV in the third year, as it was sent: two layouts, dry and soaked, and the back of each. One sheet of pictures for
+"""Luca's CV in the third year, as it was sent: two layouts, one to be read and one to be recognised, dry and soaked, and the back of each. One sheet of pictures for
 the ninety papers in the rain, and a small one for how much they shine.   python papers.py outdir
 Everything written here is true, and nothing else may be added."""
 import sys
@@ -38,13 +38,14 @@ def classic():
 
 
 def plain():
-    """The second attempt: a narrow column on the left, more air."""
-    f, b, l = face("Helvetica Neue"), face("Helvetica Neue", True), 100; p = Page(); p.text(NAME, l, 178, 74, b, 22); p.text("Computer Engineering student", l + 3, 224, 27, f, 95); p.rule(l, W - l, 268, 3, 22); y = 334; X = 372
-    def row(label, *lines):
-        nonlocal y; p.text(label, l, y, 21, b, 22)
-        for k, (t, bold) in enumerate(lines): p.text(t, X, y, 25, b if bold else f, 25 if bold else 70); y += 36
-        y += 40
-    row("Contact", (MAIL, 0), (HUB, 0), ("Rome", 0)); row("Education", ("BSc in Computer Engineering", 1), ("Sapienza, third year", 0)); row("Experience", ("Google Summer of Code 2024", 1), ("OpenVINO, PyTorch adapter", 0)); row("Open source", ("Merged pull requests", 1), ("openvinotoolkit/openvino", 0)); row("Hackathons", ("Hackathon24, April 2024", 1), ("3rd place", 0)); return p.ink()
+    """The one that is read in half a second, from a scooter, in the rain: two letters, a name, and lines that only pretend to be writing."""
+    f, b, l = face("Helvetica Neue"), face("Helvetica Neue", True), 96; p = Page(); r = np.random.default_rng(4); p.text("CV", l - 18, 560, 590, b, 18); p.text(NAME, l, 720, 92, f, 40); p.rule(l, W - l, 772, 6, 22); y = 850
+    for k in range(9):
+        if k in (0, 4): p.rule(l, l + 300, y, 26, 40); y += 66
+        x, end = l, W - l - (260 if k in (3, 8) else 40) * r.uniform(.4, 1.2)
+        while x < end: w = r.uniform(34, 120); p.rule(x, min(x + w, end), y, 17, 118); x += w + 15
+        y += 47
+    return p.ink()
 
 
 def noise(seed, s, h=H, w=W): a = gaussian_filter(np.random.default_rng(seed).standard_normal((h // 4, w // 4)).astype(np.float32), s / 4, mode="wrap"); a /= a.std(); return cv2.resize(a, (w, h), interpolation=cv2.INTER_CUBIC)

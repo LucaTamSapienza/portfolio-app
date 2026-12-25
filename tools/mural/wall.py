@@ -53,7 +53,7 @@ def poster(w, rows, s, y0, y1, seed=0, gap=.13, inside=None, **k):
 
 def small(w, text, s, y, size, colour, seed, when=(.7, .84), **k):
     """A caption that ends at `s` metres of ride."""
-    was, w.flip = w.flip, False; [w.fill(l[1], colour, when, dry=.05, rough=.35) for l in write(text, LONG - s, y, size, seed=seed, **k)[0]]; w.flip = was
+    was, w.flip = w.flip, False; [(w.fill(l[1], colour, when, dry=-.6, rough=.35), w.keep(l[1])) for l in write(text, LONG - s, y, size, seed=seed, **k)[0]]; w.flip = was
 
 
 def band(w, x0, x1, y, h, colour, when=(.2, .32), seed=0): w.fill(ragged(x0, x1, y, y + h, seed, 3.1, .012), colour, when, sweep=0, dry=.45)
@@ -159,7 +159,10 @@ def wall():
 if __name__ == "__main__":
     from PIL import Image
     if sys.argv[1] == "make":      # one of the three pictures: make outdir 1
-        d, i = sys.argv[2], int(sys.argv[3]); a = (3 - i) * LONG / 3; r = wall().render(a, a + LONG / 3, 7168 * 3 / LONG, 1024); from paint import srgb; import cv2
+        import json, os
+        W = wall(); z = json.load(open(os.path.join(os.path.dirname(__file__), "../../src/world/layouts/sanlorenzo.json")))["zones"]["mural"]; out = [g.bounds for g in W.kept if not any(p <= z["from"] + LONG - g.bounds[2] and z["from"] + LONG - g.bounds[0] <= q for p, q in z["words"])]
+        assert not out, f"words that the ivy does not know of (tools/layout/places/sanlorenzo.mjs, zone mural): {[(round(z['from'] + LONG - b[2], 1), round(z['from'] + LONG - b[0], 1)) for b in out]}"
+        d, i = sys.argv[2], int(sys.argv[3]); a = (3 - i) * LONG / 3; r = W.render(a, a + LONG / 3, 7168 * 3 / LONG, 1024); from paint import srgb; import cv2
         flat = lambda c: Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8)); small = lambda c, n: cv2.resize(c, (7168 // n, 1024 // n), interpolation=cv2.INTER_AREA)
         c = r["art"]; flat(srgb(c)).save(f"{d}/art_{i}.png"); flat(srgb(small(r["under"], 8))).save(f"{d}/under_{i}.png"); flat(small(r["when"].astype(np.float32), 4)).save(f"{d}/when_{i}.png"); print(i, "light", float(c.min()), float(c.max()))
     if sys.argv[1] == "look": a, b, p = map(float, sys.argv[3:6]); Image.fromarray(picture(wall().render(a, b, p))).save(sys.argv[2])
