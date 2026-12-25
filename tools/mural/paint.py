@@ -44,7 +44,7 @@ def bristles(seed=3):
 class Wall:
     """Scenes are drawn in metres of ride. The wall is on the right of whoever rides, so what comes later is on the left of the
     picture: with `flip` on, everything is mirrored on its way to the wall. Writing turns it off."""
-    def __init__(self, long=LONG, tall=TALL): self.jobs = []; self.n = 0; self.flip = True; self.long, self.tall = long, tall
+    def __init__(self, long=LONG, tall=TALL): self.jobs = []; self.kept = []; self.n = 0; self.flip = True; self.long, self.tall = long, tall
     def _add(self, kind, **k):
         self.n += 1
         if self.flip:
@@ -72,6 +72,9 @@ class Wall:
                 if q.geom_type == "LineString" and q.length > pitch * 0.5: self.line(even(np.array(q.coords), 0.03), w * r.uniform(0.8, 1.15), colour, when, load=0.8)
     def spray(self, pts, r, colour, when=(0.28, 0.5), op=0.5): """A can held at a distance: a soft line with grains around it."""; self._add("spray", pts=A(pts), r=r, colour=colour, when=when, op=op)
     def lose(self, shape): """Paint that came off with the plaster."""; self._add("lose", shape=shape)
+    def keep(self, shape):
+        """Words last: whatever is written stays whole, and only the ground around it comes off. A letter with a hole in it is another letter."""
+        self.kept.append(affinity.affine_transform(shape, [-1, 0, 0, 1, self.long, 0]) if self.flip else shape)
     def drip(self, x, y, long, colour, w=0.016, when=(0.86, 1.0)):
         s = np.linspace(0, 1, max(4, int(long / 0.03))); r = np.random.default_rng(self.n); X = x + np.cumsum(r.normal(0, 0.0012, len(s))); self.line(np.c_[X, y - s * long], w, colour, when, load=1.3, ends=(1.0, 1.15), shake=0.3)
 
@@ -134,7 +137,11 @@ class Wall:
                 s.getCanvas().drawPath(path, skia.Paint(AntiAlias=True, Color=skia.ColorWHITE, Style=skia.Paint.kStroke_Style, StrokeWidth=a["r"] * kx, StrokeCap=skia.Paint.kRound_Cap)); m = cv2.GaussianBlur(s.toarray(colorType=skia.kRGBA_8888_ColorType)[..., 3].astype(np.float32) / 255, (0, 0), a["r"] * 0.42 * kx); fog = bank.at("fine", X + int(round(x0 * ppm)), Y, w, h, i % 50); m = np.clip(m * 0.75 + step_(0.9, 1.5, fog + m * 1.6 - 0.35) * m * 0.7, 0, 1); put(b, m, a["colour"], np.full(m.shape, sum(a["when"]) / 2), a["op"])
         # damp climbs from the ground and lifts the paint; under the coping it only thins
         # two coats hold longer than one: the wall comes through the grounds, much less through figures and letters
-        coats = cv2.GaussianBlur(((t2 - np.minimum(t1, t2) > 0.05) & (t2 < 1)).astype(np.float32), (0, 0), max(6 * f, 0.6)); n = lambda k: bank.at(k, int(round(x0 * ppm)), 0, W, H); xs = np.arange(W) / kx + x0; far = n("slow") * 0.7 + (np.interp(xs, np.arange(0, 109, 1.7), np.random.default_rng(77).normal(0, 0.8, 65)))[None]; Y_ = (TALL - np.arange(H) / ky)[:, None]; cover *= 1 - step_(1.7, 2.5, far * 0.8 + n("mid") * 0.5 + n("grain") * 0.26 + np.exp(-Y_ / 0.2) * 1.2 + np.exp(-(TALL - Y_) / 0.12) * 0.5 - coats * 1.5) * 0.95
+        coats = cv2.GaussianBlur(((t2 - np.minimum(t1, t2) > 0.05) & (t2 < 1)).astype(np.float32), (0, 0), max(6 * f, 0.6)); n = lambda k: bank.at(k, int(round(x0 * ppm)), 0, W, H); xs = np.arange(W) / kx + x0; far = n("slow") * 0.7 + (np.interp(xs, np.arange(0, 109, 1.7), np.random.default_rng(77).normal(0, 0.8, 65)))[None]; Y_ = (TALL - np.arange(H) / ky)[:, None]; kept = np.zeros((H, W), np.float32)
+        for g in self.kept:
+            R = rings(g); b = area(np.vstack(R), 6) if R else None
+            if b: X, Y, w, h = b; kept[Y:Y + h, X:X + w] = np.maximum(kept[Y:Y + h, X:X + w], mask(g.buffer(0.035), b))
+        kept = cv2.GaussianBlur(kept, (0, 0), max(1.2 * f, 0.5)); cover = np.maximum(cover, kept * 0.97); cover *= 1 - (1 - kept * 0.97) * step_(1.7, 2.5, far * 0.8 + n("mid") * 0.5 + n("grain") * 0.26 + np.exp(-Y_ / 0.2) * 1.2 + np.exp(-(TALL - Y_) / 0.12) * 0.5 - coats * 1.5) * 0.95
         t1 = np.where(t1 >= 1, t2, np.minimum(t1, t2)); return dict(art=np.clip(art, 0.021, 0.84), under=np.clip(under, 0.021, 0.84), when=np.dstack([t1, t2, cover]))
 
 
