@@ -43,6 +43,10 @@ TABLE = {
     "paint_city":     ((.62, .60, .53), .0, .28, dict(coat=1.0)),
     "paint_van":      ((.72, .72, .70), .0, .34, dict(coat=1.0)),
     "paint_ape":      ((.075, .155, .110), .0, .34, dict(coat=1.0)),
+    "paint_old":      ((.300, .420, .330), .0, .36, dict(coat=1.0)),
+    "helmet_old":     ((.62, .56, .44), 0, .22, {}),
+    "screen_far":     ((.20, .22, .23), 0, .12, {}),                       # a clear windscreen from across the road is a piece of grey sky
+    "paint_maxi":     ((.100, .105, .112), .4, .32, dict(coat=1.0)),
     "wood":           ((.42, .29, .17), 0, .85, {}),
     "fruit_orange":   ((.78, .27, .03), 0, .45, {}),
     "fruit_green":    ((.22, .36, .06), 0, .40, {}),

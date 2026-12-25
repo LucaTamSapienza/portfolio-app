@@ -7,10 +7,11 @@ import { RESTING } from "../actors/bodies.ts";
 import { softAt, type SoftLight } from "../actors/lit.ts";
 import type { Assets } from "../core/assets.ts";
 import { arrange, matter, weather, type Look, type Soft } from "../core/matter.ts";
+import { smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
 import { odds, paneAt, panes, rack, trinkets, wheels, type Parked } from "./odds.ts";
-import { patina } from "./patina.ts";
+import { patina, streaks } from "./patina.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
 import { sheet } from "./sheet.ts";
 import { slim } from "./thrift.ts";
@@ -29,6 +30,9 @@ const KINDS: Record<string, Kind> = {
   // forty years old and still under a sheet every night
   cover: { files: ["car_hatch_lod1", "car_hatch_lod1"], size: [0.9, 2.04, 2.5], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
   // this one leaves the factory painted: these are changes to its grey
+  // sheet steel of sixty years ago, and the big one of who crosses the city twice a day: with the one that is ridden, no two in a row are the same
+  old: { files: ["scooter_old", "scooter_old_lod1"], size: [0.3, 0.88, 1.2], close: 11, far: 150, paints: { any: [[0.62, 0.57, 0.44], [0.3, 0.45, 0.36], [0.4, 0.035, 0.03], [0.2, 0.36, 0.44], [0.78, 0.78, 0.74], [0.09, 0.16, 0.12]] } },
+  maxi: { files: ["scooter_maxi", "scooter_maxi_lod1"], size: [0.34, 1.12, 1.51], close: 11, far: 150, paints: { any: [[0.075, 0.078, 0.084, 0.6], [0.5, 0.51, 0.52, 0.8], [0.74, 0.74, 0.72], [0.035, 0.06, 0.13, 0.5], [0.16, 0.022, 0.026, 0.4]] } },
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };
 /** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
@@ -43,6 +47,8 @@ const TOPS: Record<string, [[number, number], [number, number, number]]> = { pan
 const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], city: [0.29, 0.24], hatch: [0.295, 0], van: [0.305, 0.16] };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
 const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[22, 0.5], [42, 0.24], [75, 0.1]] as const, /** Metres beyond which paint and the rest are one thing. */ FOLD = 20;
+/** Whatever stands on two wheels, and how far each one leans: the old one is up on its stand. */
+const TWO: Record<string, number> = { scooters: -RESTING, old: 0, maxi: -0.055 }, THREE = ["old", "maxi", "scooters"];
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 
 interface Piece { geo: BufferGeometry; src: Material }
@@ -65,7 +71,7 @@ function glaze(p: Piece[], pale?: [number, number]): Piece[] {
   const panes = p.filter((q) => PANES[q.src.name]), head = pale && p.find((q) => q.src.name === "light_head"), atlas = p.find((q) => q.src.name === "atlas"), out = p.filter((q) => !panes.includes(q) && !(head && (q === head || q === atlas))), mix = (list: BufferGeometry[]) => { const g = mergeGeometries(list)!; g.userData.arranged = true; g.computeBoundingSphere(); return g; }, dye = (g: BufferGeometry, [r, v, b]: [number, number, number], uv?: [number, number]) => { const c = g.clone(), C = c.attributes.color; for (let i = 0; i < C.count; i++) { C.setXYZW(i, r / 255, v / 255, b / 255, 1); if (uv) { c.attributes.uv.setXY(i, uv[0], uv[1]); c.attributes.uv1.setXY(i, uv[0], uv[1]); } } return c; };
   if (head && atlas) out.unshift({ geo: mix([atlas.geo, dye(head.geo, [255, 255, 250], pale)]), src: atlas.src }); if (!panes.length) return out;
   const front = { low: 9, high: 0, wide: 0.1 }; for (const q of panes) if (q.src.name === "glass_clear") { const a = q.geo.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > 0.92) { front.low = Math.min(front.low, a.getY(i)); front.high = Math.max(front.high, a.getY(i)); front.wide = Math.max(front.wide, Math.abs(a.getX(i))); } }
-  out.push({ geo: mix(panes.map((q) => { const g = dye(q.geo, PANES[q.src.name]), a = g.attributes.position, U = g.attributes.uv, W = g.attributes.uv1; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); U.setXY(i, ...paneAt(q.src.name, x, y, z, front)); W.setXY(i, (x + z) * 3.1, y * 3.1); } return g; })), src: PANE }); return out;
+  out.push({ geo: mix(panes.map((q) => { const g = dye(q.geo, PANES[q.src.name]), a = g.attributes.position, U = g.attributes.uv, W = g.attributes.uv1; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); U.setXY(i, ...paneAt(q.src.name, x, y, z, front)); W.setXY(i, (x + z) * 1.52, y * 1.52); } return g; })), src: PANE }); return out;
 }
 /** Before anything is painted on it: tyres, wheels, and what a van carries on its head. */
 function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piece[] {
@@ -111,13 +117,15 @@ class Fleet {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
     if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) undercoat(l, x, metal, rough);
       // seats, a wheel and a shelf behind it: glass shows what is inside where one looks straight through, the street where one does not. Drops stand on it when it rains
-      if (p.src === PANE) { l.map = panes(); l.set = 0; l.normal = patina().beads; l.setN = 1; l.specular = 3; Object.defineProperty(l, "bump", { get: () => 1.3 * weather.wet.value }); } else if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
+      if (p.src === PANE) { l.map = panes(); l.set = 0; l.normal = streaks(); l.setN = 1; l.specular = 3; Object.defineProperty(l, "bump", { get: () => 0.95 * weather.wet.value }); } else if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
   }
   private part({ geo, src }: Piece, s: Spot) { const m = new Mesh(geo, this.look({ geo, src }, s.paint)); m.name = `parked_${src.name}`; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !(m.material as Material).transparent; return m; }
   private park(m: Mesh, s: Spot) { m.matrix.copy(s.m); m.matrixWorldNeedsUpdate = true; if ((m.material as Material).name === "paint") { m.userData.tint = s.tint; m.userData.wear = s.wear; } m.userData.soft = s.soft; return m; }
   /** Close ones get their detail back. Shadows, puddles and paint always see the simple one. */
   update(x: number, z: number, chosen?: Set<Spot>) {
     this.x = x; this.z = z; this.weigh(); for (const i of this.late) if (Math.hypot(this.spots[i].x - x, this.spots[i].z - z) > this.kind.close + 2) this.late.delete(i);
+    // drops are for whoever stands next to them: from eight metres wet glass is a soft mirror, and drawn drop by drop it is a television with no aerial
+    const wet = weather.wet.value as number; for (const f of this.fine) if (f.at >= 0) { const s = this.spots[f.at], mist = wet * smooth(5, 8.5, Math.hypot(s.x - x, s.z - z)); for (const m of f.parts) if ((m.material as Material).name === PANE.name) m.userData.mist = mist; }
     const d = this.spots.map((s, i) => [Math.hypot(s.x - x, s.z - z), i] as const).sort((a, b) => a[0] - b[0]), near = d.filter(([v, i]) => v < this.kind.close && (!chosen || chosen.has(this.spots[i])) && !this.late.has(i)).slice(0, this.fine.length).map(([, i]) => i), key = `${near}|${d.filter(([v, i]) => v > (this.spots[i].far ?? this.kind.far)).length}`;
     if (key === this.was) return; this.was = key; for (const [v, i] of d) for (const m of this.rough[i]) if (v < (this.spots[i].far ?? this.kind.far) && !near.includes(i)) m.layers.enable(0); else m.layers.disable(0);
     const idle = this.fine.filter((f) => !near.includes(f.at)); for (const f of idle) { f.at = -1; f.parts.forEach((m) => (m.visible = false)); }
@@ -130,26 +138,30 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   const plan = place.plan, ground = place.ground, l = place.level, light: SoftLight | null = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null, fleets: Fleet[] = []; let gone = false; place.leave.push(() => { gone = true; fleets.forEach((f) => f.dispose()); }); const root = new Group(), under: Foot[] = [], done = new Set<string>(), signs: Plate[] = [], cars: Parked[] = []; root.name = "kerbside";
   // two shapes of small car where there are many of them, one where there are few: fewer things to download
   const small = plan.props.filter((p) => p.type.startsWith("car_panda")).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "panda" && !t.endsWith("sale") && small > 3 && rnd(seed * 3.3) < 0.45 ? "city" : k; }, groups = new Map<string, typeof plan.props>();
-  for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) groups.set(k, [...(groups.get(k) ?? []), p]); }
+  for (const p of plan.props) { const k = kindOf(p.type, p.seed); if (KINDS[k]) for (const n of k === "scooters" ? THREE : [k]) groups.set(n, [...(groups.get(n) ?? []), p]); }
   await Promise.all([...groups].map(async ([k, props]) => {
     const kind = KINDS[k], rough = await assets.model(`vehicles/${kind.files[1]}.glb`); if (!rough) return; const here: Fleet[] = [], waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k); for (const p of props) done.add(p.type);
-    const spots: Spot[] = [], sale: Spot[] = [], q = new Quaternion(), ahead = new Vector3(0, 0, 1), turn = new Quaternion(), pos = new Vector3(), one = new Vector3(1, 1, 1);
+    const spots: Spot[] = [], sale: Spot[] = [], /** Whoever left a helmet on the mirror comes back in a minute. */ back: Spot[] = [], q = new Quaternion(), ahead = new Vector3(0, 0, 1), turn = new Quaternion(), pos = new Vector3(), one = new Vector3(1, 1, 1);
     const put = (x: number, z: number, yaw: number, roll: number, paint: Paint, list = spots, far?: number) => {
       // each wheel on its own bit of road
-      const [w, l, axle] = kind.size, s = Math.sin(yaw), c = Math.cos(yaw), h = (a: number, b: number) => ground.height(x + c * a + s * b, z - s * a + c * b), hf = (h(-w * 0.8, axle / 2) + h(w * 0.8, axle / 2)) / 2, hr = (h(-w * 0.8, -axle / 2) + h(w * 0.8, -axle / 2)) / 2, hl = (h(w * 0.8, axle / 2) + h(w * 0.8, -axle / 2)) / 2, hd = (h(-w * 0.8, axle / 2) + h(-w * 0.8, -axle / 2)) / 2, tilt = k === "scooters" ? 0 : Math.atan2(hl - hd, w * 1.6), pitch = -Math.atan2(hf - hr, axle), y = (hf + hr) / 2;
-      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k === "scooters" || k === "cover" ? undefined : TYRES[k] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
+      const [w, l, axle] = kind.size, s = Math.sin(yaw), c = Math.cos(yaw), h = (a: number, b: number) => ground.height(x + c * a + s * b, z - s * a + c * b), hf = (h(-w * 0.8, axle / 2) + h(w * 0.8, axle / 2)) / 2, hr = (h(-w * 0.8, -axle / 2) + h(w * 0.8, -axle / 2)) / 2, hl = (h(w * 0.8, axle / 2) + h(w * 0.8, -axle / 2)) / 2, hd = (h(-w * 0.8, axle / 2) + h(-w * 0.8, -axle / 2)) / 2, tilt = k in TWO ? 0 : Math.atan2(hl - hd, w * 1.6), pitch = -Math.atan2(hf - hr, axle), y = (hf + hr) / 2;
+      q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k in TWO || k === "cover" ? undefined : TYRES[k] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
       // tired springs, a boot nobody empties: up to two centimetres lower behind, one on the side of whoever drives. No two cars in a row have the same line under the windows
-      else if (k !== "scooters" && k !== "cover") { const sag = rnd(x * 5.3 + z * 0.7) ** 2 * 0.022, side = rnd(x * 2.1 + z * 6.1) ** 2 * 0.01; pos.y -= (sag + side) / 2; q.multiply(turn.setFromEuler(new Euler(-sag / axle, 0, side / w / 1.6, "YXZ"))); }
+      else if (!(k in TWO) && k !== "cover") { const sag = rnd(x * 5.3 + z * 0.7) ** 2 * 0.022, side = rnd(x * 2.1 + z * 6.1) ** 2 * 0.01; pos.y -= (sag + side) / 2; q.multiply(turn.setFromEuler(new Euler(-sag / axle, 0, side / w / 1.6, "YXZ"))); }
       list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle), seed: rnd(x * 1.9 + z * 2.3), soft: light ? softAt(light, x, y, z) : undefined, x, z, far });
     };
     for (const p of props) {
       const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), far = p.extra ? (o.light ? 24 : 80) : undefined, tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
-      if (k === "scooters") for (const i of [-1, 0, 1]) { if (tone === "one" ? i !== 0 : i === 0 && r(9) < 0.4) continue; const a = i * 0.78 + (r(i + 4) - 0.5) * 0.16; put(p.x + s * a, p.z + c * a, p.yaw + 1.28 + (r(i + 7) - 0.5) * 0.24, -RESTING, list[Math.floor(r(i + 12) * list.length)], spots, far); }
+      if (k in TWO) for (const i of [-1, 0, 1]) {
+        // each has its own idea of where the kerb is, a hand further out or in, and of what parallel means: up to fifteen degrees
+        if ((tone === "one" ? i !== 0 : i === 0 && r(9) < 0.4) || THREE[(Math.floor(r(20) * 3) + i + 1) % 3] !== k) continue; const a = i * 0.8 + (r(i + 4) - 0.5) * 0.16, b = (r(i + 15) - 0.5) * 0.22, turn_ = (r(i + 7) < 0.5 ? -1 : 1) * (0.05 + 0.19 * r(i + 17));
+        const yaw = p.yaw + 1.28 + turn_; put(p.x + s * a + Math.sin(yaw) * b, p.z + c * a + Math.cos(yaw) * b, yaw, TWO[k], list[Math.floor(r(i + 12) * list.length)], k === "old" && !back.length && r(23) < 0.75 ? back : spots, far);
+      }
       else if (tone === "sale") put(p.x, p.z, p.yaw, 0, list[0], sale);
       else put(p.x + c * (r(1) - 0.5) * 0.12, p.z - s * (r(1) - 0.5) * 0.12, p.yaw + (r(2) - 0.5) * 0.045 + (r(3) < 0.3 ? Math.PI : 0), 0, list[Math.floor(r(5) * list.length)], spots, far);
     }
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = outfitted(k, flatten(rough, change), false, o.light), by = (n: string) => made.find((q) => q.src.name === n)?.geo; for (const s of list) cars.push({ kind: k, m: s.m, seed: s.seed, glass: by("glass_side"), paint: by("paint") }); const lo = k === "cover" ? sheet(made, !!o.light) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
-    add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
+    if (k === "old") { add(spots, (o) => o.getObjectByName("helmet")?.removeFromParent()); add(back); } else add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale, back]) for (const { m } of l) signs.push({ kind: k, m, text: l === sale ? "sale" : "" });
     const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } };
     if (o.light) pack.later(async () => { if (!gone) await lighter(SLIM); });
     else pack.later(async () => { if (!gone) await lighter(SLIM_FAR); }, true); if (!o.light) pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(glaze(outfitted(k, flatten(fine, change), true), kind.pale)); });
@@ -157,6 +169,6 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   if (!fleets.length) return null; done.add("car").add("panda");
   const extra = o.light ? null : odds(cars.filter((c) => TYRES[c.kind])); if (extra) root.add(extra);
   // nearest first, so that whoever rides by reads them all before the first one comes back
-  let n = 0, leaning = 0; root.add(plates(signs.sort((a, b) => place.route.project(a.m.elements[12], a.m.elements[14]).s - place.route.project(b.m.elements[12], b.m.elements[14]).s).map((p) => ({ ...p, text: plateOf(p.kind, p.kind === "scooters" ? leaning++ : /^(van|ape)$/.test(p.kind) || p.text ? 0 : n++, !!p.text) }))));
-  let x0 = 1e9, z0 = 1e9, ax = 0, az = 0; return { root, kinds: done, under, update(x, z) { const went = Math.hypot(x - x0, z - z0); if (went < 1) return; ax = went < 9 ? (x - x0) / went : 0; az = went < 9 ? (z - z0) / went : 0; x0 = x; z0 = z; /* at most two cars at a time with every screw: the ones about to go by, not the ones that have */ const cars = fleets.filter((f) => f.kind.files[0] !== "scooter_lod1"), chosen = new Set(cars.flatMap((f) => f.spots).map((s) => [Math.hypot(s.x - x - ax * 5, s.z - z - az * 5), s] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, s]) => s)); fleets.forEach((f) => f.update(x, z, cars.includes(f) ? chosen : undefined)); } };
+  let n = 0, leaning = 0; root.add(plates(signs.sort((a, b) => place.route.project(a.m.elements[12], a.m.elements[14]).s - place.route.project(b.m.elements[12], b.m.elements[14]).s).map((p) => ({ ...p, text: plateOf(p.kind, p.kind in TWO ? leaning++ : /^(van|ape)$/.test(p.kind) || p.text ? 0 : n++, !!p.text) }))));
+  let x0 = 1e9, z0 = 1e9, ax = 0, az = 0; return { root, kinds: done, under, update(x, z) { const went = Math.hypot(x - x0, z - z0); if (went < 1) return; ax = went < 9 ? (x - x0) / went : 0; az = went < 9 ? (z - z0) / went : 0; x0 = x; z0 = z; /* at most two cars at a time with every screw: the ones about to go by, not the ones that have */ const cars = fleets.filter((f) => !f.kind.files[0].startsWith("scooter")), chosen = new Set(cars.flatMap((f) => f.spots).map((s) => [Math.hypot(s.x - x - ax * 5, s.z - z - az * 5), s] as const).sort((a, b) => a[0] - b[0]).slice(0, 2).map(([, s]) => s)); fleets.forEach((f) => f.update(x, z, cars.includes(f) ? chosen : undefined)); } };
 }

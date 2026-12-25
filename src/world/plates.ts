@@ -7,7 +7,7 @@ import { arrange, solid } from "../core/matter.ts";
 type Face = [y: number, z: number, up: number, wide: number];
 const CAR = 0.516, SMALL = 0.172, FACES: Record<string, { front?: Face; back: Face }> = {
   panda: { front: [0.375, 1.7024, 0.02, 0.366], back: [0.545, -1.7154, 0.04, CAR] }, city: { front: [0.48, 1.7378, 0.03, CAR], back: [0.47, -1.7396, 0.03, CAR] }, hatch: { front: [0.4985, 1.983, 0.03, CAR], back: [0.744, -1.9088, 0.03, CAR] },
-  van: { front: [0.5, 2.0485, 0.03, CAR], back: [0.56, -2.117, 0.03, CAR] }, ape: { back: [0.455, -1.4294, 0, SMALL] }, scooters: { back: [0.508, -0.9428, 0.4905, SMALL] },
+  van: { front: [0.5, 2.0485, 0.03, CAR], back: [0.56, -2.117, 0.03, CAR] }, ape: { back: [0.455, -1.4294, 0, SMALL] }, scooters: { back: [0.508, -0.9428, 0.4905, SMALL] }, old: { back: [0.48, -0.905, 0.16, SMALL] }, maxi: { back: [0.56, -1.14, 0.26, SMALL] },
 };
 /** Long ones: found, not found, moved for good, too large, the usual suspects. */
 const LONG = ["QO 404 OU", "OK 200 IU", "IO 403 UQ", "OQ 500 UI", "UO 408 QI", "OI 204 UQ", "IO 202 QU", "QU 410 IO", "UI 301 QO", "QO 413 OU", "IQ 302 OU", "OU 307 QI",
@@ -49,4 +49,4 @@ export function plateOn(root: Object3D, part: Object3D, kind: string, text: stri
   root.updateWorldMatrix(true, true); const m = new Matrix4().copy(part.matrixWorld).invert().multiply(root.matrixWorld), o = plates([{ kind, m, text }]); part.add(o); return o;
 }
 /** What is written on whatever is parked, the n-th of its place. */
-export const plateOf = (kind: string, n: number, sale = false) => (sale ? "UI 301 QO" : kind === "van" ? "QO 413 OU" : kind === "ape" ? "IO|418" : kind === "scooters" ? LEANING[n % LEANING.length] : STREET[n % STREET.length]);
+export const plateOf = (kind: string, n: number, sale = false) => (sale ? "UI 301 QO" : kind === "van" ? "QO 413 OU" : kind === "ape" ? "IO|418" : /^(scooters|old|maxi)$/.test(kind) ? LEANING[n % LEANING.length] : STREET[n % STREET.length]);
