@@ -7,7 +7,7 @@ from shapely import contains_xy
 from shapely.geometry import box as sbox, Point
 from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
-from .ground import Ground, painting
+from .ground import Ground, painting, save_road, sheet_cols
 from .parts import Parts
 from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, flats, pavement, volsci, scalo
 
@@ -134,9 +134,7 @@ def main():
     np.savez(out / "scene.npz", **arrays); rows = S.g.rows
     if rows:
         from PIL import Image
-        ims = painting(S.plan, rows, res=(1024, 216)); cols = 4 if len(rows) > 12 else 2; R = -(-len(ims) // cols); sheet = np.zeros((R * 224, cols * 1024, 3), "u1"); sheet[..., 0] = 128
-        for k, (T, C, M) in enumerate(ims): r, c = divmod(k, cols); q = np.pad(np.dstack([T, C, M]), ((4, 4), (0, 0), (0, 0)), mode="edge"); sheet[r * 224:(r + 1) * 224, c * 1024:(c + 1) * 1024] = (q * 255 + .5).astype("u1")
-        Image.fromarray(sheet[..., 0]).resize((cols * 512, R * 112), Image.BOX).convert("RGB").save(out / "road.png"); Image.fromarray(sheet[..., [1, 1, 1, 2]]).save(out / "marks.png")
+        save_road(painting(S.plan, rows), out); cols = sheet_cols(len(rows)); R = -(-len(rows) // cols)
     tri = sum(m["tris"] for m in meshes if m["kind"] == "still"); per = {}; [per.__setitem__(m["chunk"], per.get(m["chunk"], 0) + m["tris"]) for m in meshes if m["kind"] == "part"]; it = sum(per[n] * len(v["yaw"]) for n, v in inst.items())
     meta = {"place": o.place, "atlas": size, "meshes": meshes, "parts": list(inst), "rows": [[r, k, len(S.g.rows)] for r, k in rows], "roadSheet": [cols, R] if rows else None, "roads": {r.id: {"width": r.width, "length": r.length} for r in S.plan.roads.values()}, "anchors": S.anchors, "lit": S.lit, "shift": S.plan.shift, "night": S.night, "walls": {n: [{**{k: v for k, v in q.items() if k != "chart"}, "map": S.bag.atlas.uv(np.full(3, q["chart"]), np.array([[0, 0], [q["width"], 0], [0, q["height"] + .5]])).round(6).tolist()} for q in v] for n, v in S.faces.items()}, "lamps": S.lamps + [[p["type"], p["x"], p["y"], p["z"], p.get("yaw", 0)] for p in S.plan.d["props"] if "lamp" in p["type"]], "clip": clip, "sky": S.plan.sky}
     (out / "scene.json").write_text(json.dumps(meta)); print(f"{o.place}: {len(meshes)} meshes, {tri} still tris, {it} in {sum(len(v['yaw']) for v in inst.values())} instances of {len(inst)} parts, lightmap {size}, {time.time() - t:.1f}s"); print("heaviest:", sorted(((per[n] * len(v["yaw"]), n) for n, v in inst.items()), reverse=True)[:30])

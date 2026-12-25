@@ -138,7 +138,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       // whoever holds the bars gets a small lift of the chin: what is about to open its eyes is six storeys tall
       // the cloud is over the roofs in front long before it is over the sun, and the eye knows what is coming
       g.air.front = damp(g.air.front ?? 0, clamp((s - 46) / 70, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
-      g.rig.bias.up = g.auto ? 0 : 0.1 * smooth(100, 122, s) * smooth(176, 158, s); g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
+      g.rig.bias.up = g.auto ? 0 : 0.1 * smooth(100, 122, s) * smooth(176, 158, s); g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.55, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
       gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
       // a photographer would not open the lens to turn this into day
       const noon = g.air.hour, [hard, full] = noon.film ?? [1, 1]; g.air.mood = K > 0.01 ? { key: noon.key + (DARK - noon.key) * K, film: [hard + (FILM[0] - hard) * K, full + (FILM[1] - full) * K] } : null;
