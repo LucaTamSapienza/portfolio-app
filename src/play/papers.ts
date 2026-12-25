@@ -118,7 +118,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
     spots: [], dispose() { gone = true; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 1); g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.mood = null; dusk.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
-      t += dt; const b = g.rider.bike, s = b.z < 60 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(64, 106, s), here = smooth(146, 206, s), K = g.air.cloud;
+      t += dt; const b = g.rider.bike, s = b.z < 60 || b.z > 200 ? (b.x > 12 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(90, 146, s), here = smooth(146, 206, s), K = g.air.cloud;
       g.air.cloud = damp(K, dark, 1.9, dt); g.rain = damp(g.rain, here, 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
       gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
       // a photographer would not open the lens to turn this into day

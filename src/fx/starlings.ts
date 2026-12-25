@@ -13,11 +13,11 @@ const BIRD = [0, 0, 0.62, 1, 1, 0.02, 0, 0, -0.38, 0, 0, 0.62, 0, 0, -0.38, -1, 
 export class Starlings {
   readonly mesh: Mesh;
   /** `heart`: the middle of the sky they dance in. `size`: how much larger than life, because a real one is one dot. */
-  constructor(heart: Vector3, count = 6400, size = 0.5) {
+  constructor(heart: Vector3, count = 8000, size = 0.4) {
     const bird = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(BIRD), 3)), g = new InstancedBufferGeometry(), r = rng(1904), seed = new Float32Array(count * 4), habit = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
       // most of them live near the middle, a few stray
-      const a = r() * 6.2832, z = r() * 2 - 1, k = Math.sqrt(1 - z * z), d = Math.pow(r(), 0.52) * (r() < 0.04 ? 1.45 : 1); seed.set([Math.cos(a) * k * d, z * d, Math.sin(a) * k * d, r() * 6.2832], i * 4); habit.set([0.35 + r() * 0.5, 0.3 + r() * 0.5, 8 + r() * 5, 0.8 + r() * 0.45], i * 4);
+      const a = r() * 6.2832, z = r() * 2 - 1, k = Math.sqrt(1 - z * z), d = Math.pow(r(), 0.47) * (r() < 0.06 ? 1.2 + r() * 0.45 : 1); seed.set([Math.cos(a) * k * d, z * d, Math.sin(a) * k * d, r() * 6.2832], i * 4); habit.set([0.35 + r() * 0.5, 0.3 + r() * 0.5, 8 + r() * 5, 0.8 + r() * 0.45], i * 4);
     }
     g.setAttribute("position", bird.getAttribute("position")); g.setAttribute("seed", new InstancedBufferAttribute(seed, 4)); g.setAttribute("habit", new InstancedBufferAttribute(habit, 4)); g.instanceCount = count;
     const now = uniform(0) as N, before = uniform(0) as N; now.onFrameUpdate((f: any) => { before.value = now.value; return f.time; });
@@ -38,6 +38,6 @@ export class Starlings {
       const grown = h.w.mul(size).mul(max(1, far.div(260))).toVar(), beat = sin(now.mul(h.z).add(s.w)).mul(0.55).add(0.12), body = side.mul(p.x.mul(cos(beat))).add(up.mul(p.y.mul(sin(beat)))).add(ahead.mul(p.z)).mul(grown).toVar();
       if (b.needsPreviousData()) positionPrevious.assign(where(before).add(body)); return at.add(body);
     })();
-    m.colorNode = vec3(0.1, 0.05, 0.045); this.mesh = new Mesh(g, m); this.mesh.name = "starlings"; this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = false; this.mesh.matrixAutoUpdate = false;
+    m.colorNode = vec3(0.055, 0.032, 0.036); this.mesh = new Mesh(g, m); this.mesh.name = "starlings"; this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = false; this.mesh.matrixAutoUpdate = false;
   }
 }

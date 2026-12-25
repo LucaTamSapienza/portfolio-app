@@ -17,7 +17,7 @@ export const ASPHALT = 0, SIDEWALK = 1, SOIL = 2, PAVING = 3, COBBLES = 4, BASIN
 export interface GroundKit { macro: Macro; wet: N; rain: N; contact: N | null; mirror: Mirror | null }
 
 export function groundGraph(kit: GroundKit): () => StreetMaterial {
-  const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild);
+  const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild), setts = knob(0, (l) => l.setts);
   const sheet = slot((l) => l.road?.map ?? haloMap(l), GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
   const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, age = varying(tint.a) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
   const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
@@ -40,6 +40,12 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       shy.assign(tyre.mul(-0.5).add(0.84).mul(chalk.mul(-0.5).add(1)));
       // damp, not flooded: the stones of the grain stand out of the film dry, and what is left between them breaks a lamp into crumbs
       dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.36, 0.66, macro(g.mul(0.12)).g).mul(0.36).add(0.07)); facet.assign(d.n.mul(0.06));
+      // under every asphalt of Rome there is an older street. Along the kerb nobody covers it: a strip of basalt setts laid on the diagonal, and a torn edge
+      If(setts.greaterThan(0.01), () => {
+        const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = q.mul(vec2(1, -1)).div(other.size).toVar();
+        const c = texture(other.c, e).toVar(), n = texture(other.n, e).ra.mul(2).sub(1), stone = smoothstep(0.28, 0.6, c.a).toVar(), b = macro(g.mul(0.19)), worn = c.rgb.mul(vec3(0.99, 1, 1.02)).mul(b.r.mul(0.5).add(0.55)), dirt = vec3(0.075, 0.064, 0.05).mul(b.g.mul(0.5).add(0.7));
+        col.assign(mix(col, mix(dirt, worn, stone.mul(grit.mul(-0.25).add(1))), old).mul(smoothstep(0.07, 0, rim.add(0.03).abs()).mul(-0.42).add(1))); rough.assign(mix(rough, clamp(float(0.9).sub(stone.mul(0.3)), 0.35, 1), old)); normal.assign(normalize(mix(normal, bump(n, q, 1.1), old))); shy.assign(mix(shy, stone.mul(-0.35).add(0.9), old));
+      });
     }).ElseIf(kind.lessThan(SIDEWALK + 0.5), () => {
       const d = lay(base, g, macro), a = macro(g.mul(0.05)), b = macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
       col.assign(d.col.mul(gain).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8))));

@@ -5,7 +5,7 @@
 //   node tools/eyes/run.mjs tries borgata:0 a "" b "g.stage.look.bloom.value=.1"   one view, changed on the fly
 //   node tools/eyes/run.mjs film borgata:0 20                         twenty seconds of video, frame by frame
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
-// Options: --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
+// Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -38,7 +38,10 @@ try {
     let here = null;
     for (const spec of rest.length ? rest : ["borgata:40"]) {
       const [p, s = "", yaw = "", far = ""] = spec.split(":"); if (p !== here) { const ms = await open(p); here = p; report({ place: p, readyMs: ms, MB: +(bytes / 1e6).toFixed(2) }); }
-      await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]); await page.waitForTimeout(+(opt.wait ?? 700));
+      await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]);
+      // --ride: the same place, but passing by at speed instead of standing with a foot on the ground
+      if (opt.ride) await page.evaluate(async ([s, yaw]) => { const g = window.roma; g.manual = true; g.stand(Math.max(0, +s - 12)); g.auto = true; g.rider.bike.engineOn = true; g.simulate(2.6); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 16; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s || 0, yaw]);
+      await page.waitForTimeout(opt.ride ? 60 : +(opt.wait ?? 700));
       const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, light: st.light, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }
   } else if (cmd === "look") {
