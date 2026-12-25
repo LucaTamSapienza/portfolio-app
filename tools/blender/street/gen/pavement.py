@@ -67,7 +67,7 @@ def lived(S):
         F = [f for i in range(m) for a in [2 * i] for f in ((a, a + 1, a + 3), (a, a + 3, a + 2))]; P = np.array(P); c = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if c[1] > 0 else [f[::-1] for f in F]; bag.add("patch", mat, P, UP, F, P[:, [0, 2]], tint, mask, L, bag.atlas.chart(l + .01, w + 2 * jag + .01, 8))
     def mend(q, t, w, l, tone):
         """A trench filled again. The saw went straight, the asphalt around it broke away: no side is a line, no corner is square. Whoever closed it ran a brush of
-        bitumen along the joint, and the joint is what one sees. A phone gets the plain sheet, with the corners cut."""
+        bitumen along the joint, and the joint is what one sees. A phone gets a plain sheet of four corners."""
         n = np.array([t[1], -t[0]]); a, b = l / 2, w / 2; k = rng.uniform(.04, .16, 8); C = np.array([(-a + k[0], -b), (a - k[1], -b), (a, -b + k[2]), (a, b - k[3]), (a - k[4], b), (-a + k[5], b), (-a, b - k[6]), (-a, -b + k[7])]); C[:, 1] += C[:, 0] * rng.normal(0, .035)
         at = lambda Q: q + Q[:, :1] * t + Q[:, 1:] * n; lift = lambda Q, h: np.array([v3(p[0], top(p) + h, p[1]) for p in at(Q)]); L = lambda Q: Q + [a + .2, b + .25]; ch = bag.atlas.chart(l + .4, w + .5, 8)
         def fan(name, Q, h, tint):
@@ -75,7 +75,7 @@ def lived(S):
             m = max(2, round(l / .45)); V, F = earclip(Polygon(Q).buffer(0)) if m < 3 else (None, None); parts_ = [Polygon(Q).buffer(0)] if m < 3 else [g for i in range(m) for g in [Polygon(Q).buffer(0).intersection(Polygon([(-a - .2 + (l + .4) * i / m, -b - 1), (-a - .2 + (l + .4) * (i + 1) / m, -b - 1), (-a - .2 + (l + .4) * (i + 1) / m, b + 1), (-a - .2 + (l + .4) * i / m, b + 1)]))] if g.area > .001]
             for g in (z for p in parts_ for z in getattr(p, "geoms", [p]) if z.geom_type == "Polygon" and z.area > .0008):
                 V, F = earclip(g); V = np.asarray(V, float); F = np.asarray(F); P = lift(V, h); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F); bag.add(name, "cement", P, UP, F, P[:, [0, 2]], tint, (0, .5, 0, 0), L(V), ch)
-        fan("lite_patch", C, .006, (*tone, .7))
+        fan("lite_patch", C[[0, 1, 4, 5]], .006, (*tone, .7))
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.vstack([C, C[:1]]), axis=0).T))]; m = int(d[-1] / .085); s_ = np.linspace(0, d[-1], m, endpoint=False); loop = np.vstack([C, C[:1]]); Q = np.stack([np.interp(s_, d, loop[:, 0]), np.interp(s_, d, loop[:, 1])], 1); out = Q / np.maximum(1e-6, np.linalg.norm(Q / [a, b], axis=1))[:, None] / [a, b]; out /= np.linalg.norm(out, axis=1)[:, None]
         slow = np.interp(np.arange(m), np.arange(0, m + 6, 5), rng.normal(0, 1, len(np.arange(0, m + 6, 5)))); slow[-3:] = slow[-3:] * [.7, .4, .2] + slow[0] * np.array([.3, .6, .8]); Q = Q + out * (slow * .022 + rng.normal(0, .007, m))[:, None]; fan("rich_patch", Q, .006, (*tone, .7))
         if rng.random() < .8:      # the brush: as wide as a hand, thinner where it ran dry

@@ -203,18 +203,12 @@ class Sub:
     def __init__(s, p, d): s.p, s.d, s.n, s.b = p, d, p.n, s
     def add(s, n, m, P, *a): s.p.b.add(n, m, np.asarray(P, float).reshape(-1, 3) + s.d, *a)
     def tube(s, path, *a, **k): s.p.tube(np.asarray(path, float) + s.d, *a, **k)
-def cloth(p, shape, x, z, tint, seed, L=None):
-    """shape: rows of (depth, left, right). It hangs from a line: folds that open going down."""
-    rng = np.random.default_rng(seed); n = 9; f, g = rng.uniform(16, 26), rng.uniform(0, 6); P = [v3(x + a + (b - a) * t, -d, z + (.006 + .045 * d) * np.sin((a + (b - a) * t) * f + g) + .02 * d) for d, a, b in shape for t in np.linspace(0, 1, n)]; F = [q for j in range(len(shape) - 1) for i in range(n - 1) for k in [j * n + i] for q in ((k, k + n, k + n + 1), (k, k + n + 1, k + 1))]; P = np.array(P); N = np.zeros_like(P)
-    for t in F: q = np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]]); [N.__setitem__(i, N[i] + q) for i in t]
-    N = np.array([unit(q) for q in N])
-    for sg in (1, -1): p.b.add(p.n, "prop", P, N * sg, F if sg > 0 else [t[::-1] for t in F], (0, 0), (*tint, .5), (.95, 0, 0, .12))
-    for u in (shape[0][1] + .03, shape[0][2] - .03): p.box((x + u, .005, z), (.010, .045, .014), tint=((.55, .42, .28), (.30, .45, .60), (.75, .35, .30))[int(rng.integers(3))], own=0, rough=.8)
+def cloth(p, shape, x, z, tint, seed): K.hung(p, shape, x, 0, z, tint, seed, 3 if shape[0][2] - shape[0][1] > .4 else 2)
 def wash(p):
     """Two irons under the window and a line: what a family of four wears on a weekday."""
     for x in (-1.12, 1.12): p.tube([(x, 0, 0), (x, 0, .46)], .009, 5, tint=(.36, .34, .31), own=0, rough=.6, metal=.5, grime=.9); p.tube([(x, -.22, .005), (x, -.02, .30)], .006, 4, tint=(.36, .34, .31), own=0, rough=.6, metal=.5, grime=.9)
     for z in (.24, .42): p.tube([(x, -.018 * (1 - (x / 1.12) ** 2), z) for x in np.linspace(-1.12, 1.12, 7)], .0025, 3, tint=(.75, .73, .68), own=0)
-    shirt = lambda k: [(0, -.20 * k, .20 * k), (.05, -.30 * k, .30 * k), (.16, -.30 * k, .30 * k), (.165, -.19 * k, .19 * k), (.40 * k, -.19 * k, .19 * k), (.58 * k, -.20 * k, .20 * k)]; leg = lambda a, b: [(0, a, b), (.25, a, b - .01), (.5, a + .01, b - .02), (.78, a + .015, b - .03)]
+    shirt, leg = K.shirt, K.leg
     cloth(p, [(0, -.24, .24), (.2, -.24, .24), (.45, -.24, .24), (.70, -.235, .24)], -.80, .42, (.80, .78, .73), 1); cloth(p, shirt(1), -.24, .42, (.36, .45, .55), 2); cloth(p, leg(-.17, .0), .30, .42, (.24, .27, .34), 3); cloth(p, leg(-.005, .17), .30, .425, (.24, .27, .34), 4); cloth(p, shirt(.72), .74, .42, (.74, .55, .34), 5); cloth(p, [(0, -.16, .16), (.2, -.16, .16), (.42, -.155, .16)], -.62, .24, (.62, .30, .26), 6); cloth(p, shirt(.95), .06, .24, (.78, .77, .74), 7); cloth(p, [(0, -.22, .22), (.25, -.22, .22), (.5, -.22, .22)], .62, .24, (.58, .66, .62), 8)
 def logs(p):
     rng = np.random.default_rng(5)

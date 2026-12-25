@@ -8,7 +8,7 @@ from . import parts as K
 from .audit import reach
 from .borgata import shade
 from .letters import write
-from . import porch
+from . import porch, skin
 
 X, Y, Z = K.X, K.Y, K.Z
 TRAVERTINE, CONCRETE = (.80, .75, .65), (.68, .56, .55)
@@ -36,13 +36,13 @@ def cloth(p, x, w, y, h, z, rng, tint, folds=9.0, gloss=.13):
         for u, q in zip(us, wave): P.append(v3(x + u, y + v * h, z + .022 * q * (1.1 - .5 * v))); T.append((*np.clip(c * k * (.80 + .20 * q), .06, .92), .5))
         if r: F += [t for i in range(n) for a in [(r - 1) * (n + 1) + i] for t in ((a, a + 1, a + n + 2), (a, a + n + 2, a + n + 1))]
     p.b.add(p.n, "prop", P, unit(v3(rng.normal(0, .02), 0, 1)), F, (.3, .3), T, (gloss, 0, 0, 0))
-def slats(p, w, y1, y0, z, skew=0.0, out=0.0, both=False, own=1, base=(1, 1, 1), pitch=.062):
-    """Roller shutter from y1 down to y0. `out` leans it away from the wall, `skew` is a strap that has slipped on one side."""
+def slats(p, w, y1, y0, z, skew=0.0, out=0.0, both=False, own=1, base=(1, 1, 1), pitch=.062, slip=None):
+    """Roller shutter from y1 down to y0. `out` leans it away from the wall, `skew` is a strap that has slipped on one side, `slip` the one slat that has left its rail."""
     n = max(1, round((y1 - y0) / pitch)); d = v3(0, -np.cos(out), np.sin(out)) * (y1 - y0) / n; f = v3(0, np.sin(out), np.cos(out)); O = v3(0, y1, z); P, N, T, F = [], [], [], []
     for k in range(n):
         s = skew * min(1, (k + 1) / 3); b = len(P); g = 1 - .10 * ((k * 7) % 3 == 0)
         for sx in (-1, 1):
-            for e, m in ((0, 1.0), (1, .66)): P.append(O + d * (k + e) + X * sx * w / 2 + Y * sx * s + f * (.010 * (1 - e))); N.append(unit(f + Y * .30)); T.append((*(np.array(base) * m * g), .5))
+            for e, m in ((0, 1.0), (1, .66)): P.append(O + d * (k + e) + X * sx * w / 2 + Y * sx * s + f * (.010 * (1 - e)) + ((Y * -.05 + f * .022) * (sx > 0) if k == slip else 0)); N.append(unit(f + Y * .30)); T.append((*(np.array(base) * m * g), .5))
         F += [(b + 1, b + 3, b + 2), (b + 1, b + 2, b)]
     p.b.add(p.n, "prop", P, N, F, (.3, .3), T, (.5, 0, own, .22))
     if both: p.b.add(p.n, "prop", P, -f, [t[::-1] for t in F], (.3, .3), [(*(np.array(base) * .55), .5)] * len(P), (.6, 0, own, .3))
@@ -77,7 +77,7 @@ def window(w, h, roll, room, fr, seed, bars=False):
                 U = unit(v3(.42, 0, -.9)); q = v3(-w / 2 + i, 0, PANE); M = np.cross(U, Y); T = dict(tint=K.col(c), rough=.42, own=0)
                 for a in (.03, .30): p.box(q + U * a + Y * h / 2, (.05, hh, .045), rot=(U, Y, M), faces="lrfb", **T)
         if roll == "^": m = h * .60; slats(p, w - .04, h, m, SHUT); slats(p, w - .04, m, m - h * .52, SHUT + .012, 0, np.radians(33 + 7 * rng.random()), True); [p.tube([(x, m - .10, SHUT), (x, m - h * .40, SHUT + h * .27)], .008, 3, tint=(.35, .35, .34), own=0) for x in (-w / 2 + .05, w / 2 - .05)]
-        elif float(roll.strip("~")) > 0: v = float(roll.strip("~")); slats(p, w - .04, h, h * (1 - v) + (.02 if v == 1 else 0), SHUT, .035 if "~" in roll else 0)
+        elif float(roll.strip("~")) > 0: v = float(roll.strip("~")); n = round(h * v / .062); slats(p, w - .04, h, h * (1 - v) + (.02 if v == 1 else 0), SHUT, .035 if "~" in roll else 0, slip=int(n * .62) if "~" in roll else None)
         if bars: grating(p, w, h)
     return b
 def grating(p, w, h):
@@ -102,7 +102,8 @@ def desk_window(w, h, blind, shelves):
 def lit_window(w, h):
     """The one that is lit. Both sashes are open into the room: there is no glass between the street and its ceiling."""
     def b(p):
-        frame(p, w, h, "#c9c5ba", middle=False); T = dict(tint=K.col("#c9c5ba"), rough=.42, own=0)
+        frame(p, w, h, "#ddd8ca", middle=False); T = dict(tint=K.col("#ddd8ca"), rough=.38, own=0); rng = np.random.default_rng(12); casing(p, w, h); slats(p, w - .04, h, h - .19, SHUT, own=0, base=K.col(OFFICE_ROLL)[:3])
+        cloth(p, -w / 2 + .05, .17, .07, h - .13, CLOTH + .05, rng, (.80, .76, .67), 22)      # linen, drawn to one side by whoever wants the evening in
         for s in (-1, 1):
             U = unit(v3(-s * .30, 0, -.95)); q = v3(s * (w / 2 - .06), 0, PANE); M = np.cross(U, Y)
             for a in (.03, w / 2 - .07): p.box(q + U * a + Y * h / 2, (.05, h - .12, .045), rot=(U, Y, M), faces="lrfb", **T)
@@ -156,13 +157,20 @@ class Facade:
         if s.trim: o.part(f"trim_{w}x{h}", trim(w, h), u, y, 0, "#beb4a0")
         if home: k = rng.choice(list(LAMPS), p=[.62, .24, .14]); c = np.array(LAMPS[k]) * rng.uniform(.8, 1.25) * {"lamp": .95, "neon": .62, "tv": .50}[k]; s.S.lit.append([n, len(s.S.parts.items[n]) - 1, *c.round(3).tolist()])
         return room
+OFFICE_ROLL = "#6f8272"
+# The shutters nobody has touched since the office moved in: (storey from the one of the story, bay from its bay, door or window) -> how far down. Round the
+# lit window there are three, at three heights, and one of them has a slat out of its rail
+ROLLED = {(1, 0, 0): "^", (1, 1, 1): ".28", (0, 1, 0): ".5~", (-1, 0, 0): ".78", (-1, 1, 1): "0", (-1, 1, 0): "^", (0, -1, 1): ".28", (1, -1, 0): "1", (2, 1, 0): ".5", (2, 0, 0): ".78", (0, 2, 1): ".78", (1, 3, 0): ".5~", (-1, 3, 1): "1", (0, 3, 0): "^", (2, 3, 1): ".28", (-1, -2, 1): ".5", (1, -3, 1): ".78"}
 def offices(S, o, rng, us, y, f, hero):
     """One storey of the office. The window named by `hero` is the lit one of the story."""
     last = None
     for k, u in enumerate(us):       # the bay next to it has no door, so no slab comes out to cover it from the street
         for du, w, h, dy in ((-.75, 1.1, 1.45, 1.0) if k == hero[1] + 1 else (-.75, 1.5, 2.4, .06), (.95, 1.1, 1.45, 1.0)):
             o.hole(u + du, y + dy, w, h, DEEP); one = hero == (f, k) and h < 2; blind = 0 if one else float(rng.choice([q for q in (0, .22, .45, .7, 1.0) if q != last])); last = blind; o.part(f"slab_{w}{h > 2}", slab(w, h > 2), u + du, y + dy, 0, "#b8ae9b")
-            if one: n = "office_window"; o.part(n, lit_window(w, h), u + du, y + dy); S.anchors["office_lit"] = [round(float(q), 3) for q in o.at(u + du, y + dy + h / 2)]
+            own = ROLLED.get((f - hero[0], k - hero[1], int(h > 2)))
+            if own is not None and not one:      # behind a shutter half down there is a room like any other: a curtain, two drapes, the dark
+                room = "dark" if own == "1" else ("net", "dark", "drapes", "half")[(f * 3 + k) % 4]; o.part(f"office_wr_{w}_{own}_{room}", window(w, h, own, room, "a", (f + k) % 3), u + du, y + dy, 0, OFFICE_ROLL, seed=.35 + .1 * (k % 3)); continue
+            if one: n = "office_window"; o.part(n, lit_window(w, h), u + du, y + dy); o.part("office_trim", trim(w, h), u + du, y + dy, 0, "#d8cfba"); S.anchors["office_lit"] = [round(float(q), 3) for q in o.at(u + du, y + dy + h / 2)]
             elif rng.random() < .30:      # a room nobody lights tonight
                 v = int(rng.integers(3)); room = str(rng.choice(["dark", "drapes", "half"])); o.part(f"office_wz_{w}_{room}{v}", window(w, h, "0", room, "a", v), u + du, y + dy, 0, "#b9b5aa"); continue
             else: sh = bool(rng.random() < .2); n = f"office_wp_{w}_{blind}{'s' if sh else ''}"; o.part(n, desk_window(w, h, blind, sh), u + du, y + dy)
@@ -217,7 +225,8 @@ def palazzina(S, b):
         if front and pil:       # open ground floor on square pillars, the glass door set back in the shade.
             r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "cement", o.at(0, fl, .0), U, -N, w, back, tint=(.50, .46, .44, .7), dens=5); S.bag.quad(ch, "slab", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*(np.array(TRAVERTINE) * .86), .8), mask=lambda u, v: (.1, .75 if v < .1 else .3, 0, 0), dens=5)
             for k in range(nb + 1): u = np.clip(EDGE + k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
-            if office: porch.entry(S, o, r, us[di], fl, back, H - .3, [float(np.clip(EDGE + k * m, .3, w - .3)) for k in range(nb + 1)])
+            legs = [float(np.clip(EDGE + k * m, .3, w - .3)) for k in range(nb + 1)]; o.voids += [(p + .29, q - .29, y0, fl + H - .3) for p, q in zip(legs, legs[1:])]      # between two pillars nothing hangs and nobody writes: it would float in the air
+            if office: porch.entry(S, o, r, us[di], fl, back, H - .3, legs)
         elif front: foot(S, o, F, rng, us, m, fl, b)
         void = None      # under the first floor of a house on pillars there is no wall: the corner is open too, and nothing hangs there
         if pil and not front:
@@ -232,8 +241,9 @@ def palazzina(S, b):
                 if rng.random() < .16: o.hang("aircon", K.aircon, u + 1.25, y + 1.5)
         gy = fl + H - .3; low = (front or kind == "side") and not pil
         if low: o.skin(y0, gy, "slab", TRAVERTINE, cap=False)
+        if front and office: faded(S, o, rng, us, gy, T, fl)
         if void: x0, x1 = (void[1], w) if void[0] == 0 else (0.0, void[0]); o.skin(y0, gy, "plaster", cap=False, u0=x0, u1=x1)
-        o.skin(gy if low or void or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
+        (front and office) or o.skin(gy if low or void or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
         for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.71, .595, .58), mask=(.4, 0, .2, 0), dens=4)
         if front: [balcony(S, o, fl + f * H, us, m, rng, solid, bal, age, iron, awn, office, f) for f in range(1, n)]
         if kind != "back":
@@ -242,6 +252,21 @@ def palazzina(S, b):
             S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2] + [(*v, 0) for v in o.voids], rng, .25)
         o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.71, .595, .58), mask=(.5, 0, .3, 0), dens=4)
     top(S, ch, poly, T + .1, rng); crown(S, ch, poly, T + .4, rng); c = poly.mean(0); ax = unit(v3(poly[1][0] - poly[0][0], 0, poly[1][1] - poly[0][1])); S.bag.box(ch, "plaster", v3(c[0], T + 1.6, c[1]), ax, UP, np.cross(ax, UP), (np.linalg.norm(poly[1] - poly[0]) * .55, 3.0, np.linalg.norm(poly[2] - poly[1]) * .5), tint=(*tint, .3), dens=2, faces="lrfbu")
+
+OCHRE = (.77, .655, .525)
+def faded(S, o, rng, us, y0, T, fl):
+    """The front of the office: two paints, as the sixties wanted, the deep one on the parts that stand alone and a lighter one behind the balconies. Then
+    sixty years of rain: under every sill, at the ends of the slabs, and along the gutter that leaks where the two paints meet."""
+    w, k = o.w, (len(us) - 1) // 2; a, b = us[0] - 1.84, us[k] + .34; c, d = us[k + 2] - 1.84, w - .34; D_ = skin.Damp(118, .0, .0, .5, True, slow=.36, dark=0); D_.splash = .40, .0; pipe = c - .09
+    for h in o.holes:
+        if h[2] > y0:
+            for q in (h[0] + .01, h[1] - .01): rng.random() < (.8 if h[3] - h[2] < 2 else .0) and D_.run(q, h[2] - .05, rng.uniform(.5, 1.5), rng.uniform(.05, .10), rng.uniform(.25, .5))
+    for f in range(1, 5):
+        for q in (b + .07, c - .05): D_.run(q, fl + f * H - .16, rng.uniform(.8, 2.0), .09, rng.uniform(.3, .5))
+    D_.run(pipe, T - .05, 5.4, .22, .52).run(pipe + .02, fl + 2 * H + 1.7, 2.6, .12, .45, 1); D_.run(b + 1.0, T - .05, 2.2, .20, .32); D_.run(us[0] + 3.1, T - .05, 1.7, .26, .34); D_.run(us[-1] - 2.2, T - .05, 2.4, .20, .38)
+    for x0, x1, tint in ((0.0, a, o.tint), (a, b, OCHRE), (b, c, o.tint), (c, d, OCHRE), (d, w, o.tint)): skin.wall(o, y0, T, "plaster", tint, damp=D_ if x1 - x0 > 1 else None, fine=T - .1, step=.85, u0=x0, u1=x1, eaves=True, foot=0)
+    y = min(o.g0, o.g1) + .1      # down the face of a pillar, to the ground
+    while y < T - .4: l = min(3.0, T - .3 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), pipe, y, .02, "#7d6a55"); y += l
 
 def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office, f=1):
     """One ribbon along the storey, or two that stop between a door and the next. A slab is cast for the doors: it starts a forearm before the first and ends as much after the last."""

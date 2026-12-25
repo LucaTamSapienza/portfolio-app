@@ -55,7 +55,7 @@ def entry(S, o, r, u, fl, back, high, pillars):
     for du, s in ((2.95, 1.75), (-1.62, 1.2)): p = r.at(u + du, fl + .002, .42); S.parts.place("pot", K.pot, p, r.yaw + du, s, "#ffffff", .3); S.green(p + UP * .27 * s, .62 * s ** .5, rng)
     put("porch_rack", rack, -5.1, 0, .62); put("porch_bike", bike(0), -4.95, 0, .78, np.pi / 2 + .04, "#3d5a4c"); put("porch_chain", chain, -5.05, 0, .70)
     for du, out in ((0, 1.7), (-m_of(o) * 2, back * .5), (m_of(o) * 2, back * .5)): put("lamp_porch", ceiling_lamp, du, high, out); S.lit.append(["lamp_porch", len(S.parts.items["lamp_porch"]) - 1, 4.6, 3.1, 1.55])
-    k = pillars[len(pillars) // 2 + 1]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, "rich_" + ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
+    k = pillars[len(pillars) // 2]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, "rich_" + ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
     forecourt(S, o)
 def m_of(o): return (o.w - .6) / max(2, round(o.w / 3.7))
 
