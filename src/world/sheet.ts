@@ -57,7 +57,7 @@ export function sheet(p: Piece[], light: boolean): Piece[] {
       for (const [e, f] of leaf ? [[-1, 0], [0, -1], [1, 0], [0, 1]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const ax = e * l * c - f * h * s + jx, az = e * l * s + f * h * c + jz; pos.push(v.x + ax, v.y - (w[0] * ax + w[2] * az) / w[1] + 0.005 + (leaf ? 0.006 * Math.abs(e) : 0), v.z + az); nor.push(...w); uv.push(0, 0); col.push(...dye); } idx.push(q0, q0 + 2, q0 + 1, q0, q0 + 3, q0 + 2); }
   }
   const g = new BufferGeometry(); for (const [k, a, z] of [["position", pos, 3], ["normal", nor, 3], ["color", col, 3], ["uv", uv, 2]] as const) g.setAttribute(k, new BufferAttribute(new Float32Array(a), z)); g.setIndex(idx); g.computeBoundingSphere();
-  const src = new MeshStandardMaterial({ name: "sheet", roughness: 0.62, normalMap: crumple() }); src.normalScale.set(0.04, 0.04); const out: Piece[] = [{ geo: arrange(g), src }];
+  const src = new MeshStandardMaterial({ name: "sheet", roughness: 0.62, normalMap: light ? null : crumple() }); src.normalScale.set(0.04, 0.04); /* on few points the wrinkles stretch into hair */ const out: Piece[] = [{ geo: arrange(g), src }];
   // an elastic hem stops above the road: under it there are still four tyres
   const atlas = p.find((q) => q.src.name === "atlas"); if (!light && atlas) { const a = atlas.geo.attributes.position, I = atlas.geo.index!, keep: number[] = []; for (let i = 0; i < I.count; i += 3) { const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (t.every((v) => a.getY(v) < 0.5 && Math.abs(a.getZ(v)) < longZ - 0.2 && Math.abs(a.getX(v)) < wideX - 0.06)) keep.push(...t); } if (keep.length) { const w = atlas.geo.clone(); w.setIndex(keep); w.userData.arranged = true; out.push({ geo: w, src: atlas.src }); } }
   return out;
