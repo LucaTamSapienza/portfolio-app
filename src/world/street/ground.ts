@@ -5,11 +5,10 @@ import { DoubleSide } from "three/webgpu";
 import { BLACK, GREY, knob, slot } from "../../core/family.ts";
 import { rings, type Mirror } from "../mirror.ts";
 import { StreetMaterial, haloMap, open, settle, soft } from "./light.ts";
-import { mineral } from "./mineral.ts";
-import { bump, lay, type Macro } from "./surface.ts";
+import { bump, dice, lay, pixels, type Macro } from "./surface.ts";
 import { tileOf } from "./wall.ts";
 
-const { Break, Fn, If, Loop, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, fract, hash, log2, max, mix, mod, normalViewGeometry, normalWorldGeometry, normalize, positionView, positionWorld, property, round, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Break, Fn, If, Loop, attribute, cameraPosition, clamp, dFdx, dFdy, float, floor, fract, hash, log2, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, normalize, positionView, positionWorld, property, round, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 /** Which part of the shader a floor uses. */
 export const ASPHALT = 0, SIDEWALK = 1, SOIL = 2, PAVING = 3, COBBLES = 4, BASIN = 5;
@@ -24,13 +23,13 @@ export interface GroundKit { macro: Macro; wet: N; rain: N; skim: N; contact: N 
 export function groundGraph(kit: GroundKit): () => StreetMaterial {
   const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild), setts = knob(0, (l) => l.setts);
   const sheet = slot((l) => l.road?.map ?? haloMap(l), GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
-  const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, age = varying(tint.a) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
+  const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
   const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
 
   const colour = Fn(() => {
     const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), facet = vec2(0).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
     // where the ground sinks, whatever it is made of: water runs from the asphalt to the stones without asking whose they are. The last two are the tongues it puts out at its rim
-    const sunk = macro(g.mul(0.033)).r.mul(0.52).add(macro(g.mul(0.083)).r.mul(0.32)).add(macro(g.mul(0.47)).g.sub(0.5).mul(0.12)).add(macro(g.mul(1.7)).b.sub(0.5).mul(0.05)).toVar(), pour = smoothstep(0.74, 0.97, kit.wet).toVar(), drink = float(0.42).toVar();
+    const sunk = macro(g.mul(0.033)).r.mul(0.52).add(macro(g.mul(0.083)).r.mul(0.32)).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.12)).add(macro(g.mul(1.7)).b.sub(0.5).mul(0.05)).toVar(), pour = smoothstep(0.74, 0.97, kit.wet).toVar(), drink = float(0.42).toVar();
     If(kind.lessThan(ASPHALT + 0.5), () => {
       const d = lay(base, g, macro), far = macro(g.mul(0.021)), slow = macro(vec2(p.x.mul(0.31), p.y.mul(0.045))).toVar(), tone = float(0.5).toVar(), crack = float(0).toVar(), white = float(0).toVar(), away = float(0).toVar(), half = float(99).toVar();
       If(paved.greaterThan(0.5), () => {
@@ -42,13 +41,13 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const at = away.div(half), tyre = smoothstep(0.3, 0.05, at.sub(0.29).abs().mul(half)).max(smoothstep(0.3, 0.05, at.sub(0.71).abs().mul(half))).mul(slow.r.mul(0.8).add(0.4)).mul(chalk.oneMinus()).clamp(0, 1).toVar(), grit = smoothstep(0.75, 0.05, half.sub(away).add(slow.g.sub(0.5).mul(0.5))).toVar();
       // from the saddle the single stones melt into one dark grey: half of what the scan of a bright day shows. Old asphalt is bleached, new patches stay blue-black
       const bare = mix(vec3(0.112, 0.113, 0.114), d.col, 0.5).mul(t.mul(2.2).add(0.76).clamp(0.3, 1.15)).mul(mix(vec3(0.95, 0.98, 1.04), vec3(1.03, 1.0, 0.94), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.45).add(1)).mul(tyre.mul(-0.14).add(1)); col.assign(mix(mix(bare, vec3(0.17, 0.155, 0.13).mul(d.h.mul(0.4).add(0.8)), grit.mul(0.4)), vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.78).add(1)));
-      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.17)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(sunk.add(tone.oneMinus().mul(0.3)).add(d.h.sub(0.5).mul(-0.07)).add(grit.mul(0.07)).sub(0.05), 0, 1));
+      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(0.17)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(0.26))); low.assign(clamp(sunk.add(t.mul(-0.1)).add(d.h.sub(0.5).mul(-0.15)).add(grit.mul(0.07)).add(0.1), 0, 1));
       // a rough floor hides most of itself from who skims it: without this a low sun turns all of it into orange sand. The bands still shine, towards the light
       shy.assign(tyre.mul(-0.24).add(0.7).mul(chalk.mul(-0.5).add(1)));
       // skimmed by the eye even old asphalt is a mirror, a poor one: towards a low sun the road turns to pale metal, most of all where the tyres pass
       const graze = normalize(cameraPosition.sub(w)).y.clamp(0, 1).oneMinus().pow(9).mul(kit.skim).mul(chalk.mul(-0.6).add(1)).toVar(); rough.assign(mix(rough, float(0.5).sub(tyre.mul(0.14)).add(tone.sub(0.5).mul(0.3)).add(k.mul(0.2)), graze)); normal.assign(normalize(mix(normal, normalViewGeometry, graze.mul(0.8)))); shy.mulAssign(graze.mul(0.9).oneMinus());
       // damp, not flooded: the stones of the grain stand out of the film dry, and what is left between them breaks a lamp into crumbs
-      dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.36, 0.66, macro(g.mul(0.12)).g).mul(0.36).add(0.07)); facet.assign(d.n.mul(0.06));
+      dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.42)); gloss.assign(smoothstep(0.34, 0.7, macro(g.mul(0.12)).r.mul(0.7).add(macro(g.mul(0.61)).b.mul(0.3))).mul(0.3).add(0.09)); facet.assign(d.n.mul(0.06));
       // under every asphalt of Rome there is an older street. Along the kerb nobody covers it: a strip of basalt setts laid on the diagonal, and a torn edge
       If(setts.greaterThan(0.01), () => {
         const rim = half.sub(away).sub(setts).add(macro(g.mul(0.47)).r.sub(0.5).mul(0.42)).add(macro(g.mul(2.7)).g.sub(0.5).mul(0.12)).toVar(), old = smoothstep(0.012, -0.012, rim).toVar(), q = vec2(p.x.add(p.y), p.y.sub(p.x)).mul(0.70711).toVar(), e = deal(q, other.size).toVar(), k = vec2(1, -1).div(other.size), ex = dFdx(q).mul(k).toVar(), ey = dFdy(q).mul(k).toVar();
@@ -59,7 +58,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const d = lay(base, g, macro), a = macro(g.mul(0.05)), b = macro(g.mul(0.31)), edge = max(mask.x, mask.y).pow(5), k = b.a.mul(0.8);
       col.assign(d.col.mul(gain).mul(a.r.sub(0.5).mul(0.7).add(1)).mul(vec3(1.04, 1, 0.93)).mul(b.b.mul(-0.14).add(1)).mul(k.mul(-0.6).add(1)).mul(mix(vec3(1), vec3(0.78, 0.74, 0.62), edge.mul(0.8))));
       // the mirror lies on the road, eleven centimetres lower: against the walls it would show a slip of light
-      rough.assign(clamp(d.rough.add(0.1), 0.4, 1)); normal.assign(bump(d.n, g, 0.9)); low.assign(sunk.add(0.07).add(d.h.sub(0.5).mul(-0.06))); drink.assign(0.31); dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.4)); gloss.assign(b.g.mul(0.3).add(0.04)); facet.assign(d.n.mul(0.05)); still.assign(smoothstep(0.95, 0.7, mask.y));
+      rough.assign(clamp(d.rough.add(0.1), 0.4, 1)); normal.assign(bump(d.n, g, 0.9)); low.assign(sunk.add(0.07).add(d.h.sub(0.5).mul(-0.06))); drink.assign(0.31); dull.assign(smoothstep(0.25, 0.85, d.h).mul(0.4).add(0.4)); gloss.assign(b.r.mul(0.3).add(0.04)); facet.assign(d.n.mul(0.05)); still.assign(smoothstep(0.95, 0.7, mask.y));
     }).ElseIf(kind.lessThan(SOIL + 0.5), () => {
       // gravel and trodden earth; where it is wild, dry grass over it, greener here and there
       const a = macro(g.mul(0.037)), b = macro(g.mul(0.21)), d = lay(base, g, macro), e = lay(other, g.mul(mix(float(1.7), float(1), wild)), macro), k = smoothstep(0.35, 0.65, a.r.add(b.r.sub(0.5).mul(0.5)).add(e.h.sub(d.h).mul(0.3)).sub(mask.x.mul(0.9))); // the mask is where feet have passed, the tint is whose field it is. Only grass goes to straw: bare earth would turn to brick
@@ -68,7 +67,18 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       col.assign(mix(vec3(col.dot(vec3(0.2126, 0.7152, 0.0722))), col, 0.6).mul(vec3(0.96, 1, 1.04)));
       rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), g, 1.1)); low.assign(a.r.mul(0.62)); // earth drinks: puddles here and there, never a lake
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
-      const s = mineral(base, other, macro, p, paint, age, mask); col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, 0.9)); low.assign(sunk.add(0.05)); { const b = macro(g.mul(0.17)); col.mulAssign(kit.wet.mul(-0.4).add(1)); dull.assign(smoothstep(0.35, 0.75, b.b).mul(0.6)); gloss.assign(b.g.mul(0.5).add(0.18)); /* stone drinks more than asphalt: it goes dark, and its polish carries every lamp down to your feet */ facet.assign(s.nrm.mul(0.05)); }
+      // the square as they drew them in 1935: fields of lava stone between bands of travertine that run on from the edges of the avenue. Bands from far away, slabs from close by, and every slab lies its own way
+      const from = vec2(g.x.abs().sub(4.5), g.y.sub(75.3)).toVar(), u = mod(from, 6).toVar(), n = floor(from.div(6)).toVar(), near = min(u, u.sub(6).negate()).toVar(), foot = pixels(g).max(0.0008).toVar();
+      const on = near.lessThan(0.3).select(vec2(1), vec2(0)).toVar(), field = on.x.add(on.y).lessThan(0.5).toVar(), turn = mod(n.x.add(n.y), 2).toVar(), q = u.sub(0.3).toVar(), S = vec2(0.45, 0.9).toVar();
+      If(field, () => { q.assign(mix(q, q.yx, turn)); foot.assign(mix(foot, foot.yx, turn)); q.y.addAssign(mod(floor(q.x.div(0.45)), 2).mul(0.45)); }).Else(() => { q.assign(mix(q, mod(u.add(0.3), 6), on)); S.assign(mix(vec2(1.35), vec2(0.6), on)); });
+      const slab = floor(q.div(S)).add(n.mul(vec2(13, 29))).add(on.mul(7)).add(g.x.sign().mul(step(4.5, g.x.abs())).mul(3)).toVar(), a = dice(slab).toVar(), b = dice(slab, 3.1).toVar(), c = dice(slab, 7.7).toVar();
+      const f = fract(q.div(S)), side = min(f, f.oneMinus()).mul(S).add(macro(g.mul(3.1)).b.sub(0.5).mul(0.006)), cut = smoothstep(foot.add(0.006), vec2(0.003), side).mul(float(0.009).div(foot.add(0.009))).toVar(), joint = max(cut.x, cut.y).toVar();
+      const strip = clamp(float(0.3).sub(near).div(foot).add(0.5), 0, 1).mul(mix(vec2(1), vec2(0.1), smoothstep(vec2(2), vec2(5), foot))).toVar(), pale = max(strip.x, strip.y).toVar();
+      const d = lay(base, g, macro), rel = d.col.mul(gain).toVar(), lum = rel.dot(vec3(0.2126, 0.7152, 0.0722)), worn = macro(g.mul(0.043)).r.sub(0.5).mul(0.5).add(macro(g.mul(0.29)).r.sub(0.5).mul(0.35)).add(1);
+      col.assign(mix(vec3(0.118, 0.117, 0.116).mul(lum.mul(0.7).add(0.3)).mul(a.mul(0.4).add(0.8)), vec3(0.47, 0.44, 0.38).mul(rel).mul(a.mul(0.26).add(0.86)), pale).mul(worn).mul(joint.mul(-0.72).add(1)));
+      rough.assign(clamp(mix(float(0.66), float(0.52), pale).add(b.sub(0.5).mul(0.2)).add(joint.mul(0.3)), 0.3, 1)); normal.assign(normalize(bump(d.n.mul(0.6).add(vec2(b, c).sub(0.5).mul(0.03)), g)));
+      // some have sunk by a hair and keep the water inside their own four joints; stone drinks more than asphalt and goes dark
+      low.assign(sunk.add(0.03).add(c.sub(0.5).mul(0.13)).add(joint.mul(0.06))); drink.assign(mix(0.62, 0.5, pale)); dull.assign(b.mul(0.5).add(0.25)); gloss.assign(b.mul(0.16).add(smoothstep(0.3, 0.7, macro(g.mul(0.17)).r).mul(0.2)).add(0.06).mul(joint.mul(-0.85).add(1))); facet.assign(vec2(a, c).sub(0.5).mul(vec2(0.014, 0.07)).add(d.n.mul(0.03)));
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
       // laid square to the street, in courses that wander a hand's breadth. The eye skims these stones, so the ray is walked down into the joints
       const P = p.add(macro(p.mul(0.06)).rb.sub(0.5).mul(vec2(0.07, 0.17))).toVar(), k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
