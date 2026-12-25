@@ -1,6 +1,7 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
 import { Box3, Group, ImageLoader, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
+import { smooth } from "../core/math.ts";
 import { outfit } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
@@ -21,7 +22,7 @@ export async function enrol(g: Game) {
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony, far ? ROWS.symphony : null); r.ride(); }
   if (man && pack) {
-    const l = new Luca(man, cloth), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off = false;
+    const l = new Luca(man, cloth, far ? 7 : 14), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off = false;
     // on a wall nobody keeps a backpack on: it stands next to him, open, the way she left it
     const drop = () => { if (l.sitting === off) return; off = l.sitting; if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     r.cast = {
@@ -29,7 +30,7 @@ export async function enrol(g: Game) {
       async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
-        lid.visible = rider.mode !== "ride" && !rider.getting; const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, g.rig.camera.layers.isEnabled(0) ? (g.air.hour.amber ?? 0) * g.journey.open : 1);
+        const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0));
       },
     };
   }

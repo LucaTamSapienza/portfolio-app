@@ -45,7 +45,7 @@ export function furUniforms(): FurUniforms {
 }
 
 /** Hair is not a surface: it shines along rings, scatters sideways and glows when the light is behind it. After Marschner and Karis. */
-class FurLighting extends LightingModel {
+export class FurLighting extends LightingModel {
   constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any, private alone: any) { super(); }
 
   direct({ lightDirection: L, lightColor, reflectedLight }: any) {

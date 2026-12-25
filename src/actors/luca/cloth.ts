@@ -1,9 +1,8 @@
 // What Luca wears, up close: the weave comes from small tiles laid in metres, the folds from the baked maps.
-import { Color, DoubleSide, Mesh, MeshStandardNodeMaterial, RepeatWrapping, TextureLoader, type BufferAttribute, type Object3D, type SkinnedMesh, type Texture } from "three/webgpu";
-import * as TSL from "three/tsl";
-import { underSky, type Look } from "../../core/matter.ts";
-
-const { faceDirection, normalView } = TSL as any;
+import { Color, Matrix4, RepeatWrapping, TextureLoader, type BufferAttribute, type Mesh, type Object3D, type SkinnedMesh, type Texture } from "three/webgpu";
+import { clamp, smooth } from "../../core/math.ts";
+import type { Look } from "../../core/matter.ts";
+import { crop } from "./hair.ts";
 
 /** One tile of cloth: normal in red and green, brightness of the thread in blue. */
 export type FabricName = "knit" | "denim" | "ballistic" | "webbing" | "leather";
@@ -41,15 +40,19 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string) => {
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
-/** Hair keeps a shader of its own: locks cut out of a texture, all of them shining like the skull under them. It follows
- *  the head and nothing else, so it hangs from it instead of being bent bone by bone. */
-export function hairdresser(o: Object3D) {
-  let m: MeshStandardNodeMaterial | null = null; const locks: SkinnedMesh[] = []; o.traverse((c) => { const q = c as SkinnedMesh; if (q.isSkinnedMesh && /^hair/.test((q.material as any)?.name)) locks.push(q); });
-  for (const q of locks) {
-    const s = q.material as any, g = q.geometry, w = g.attributes.skinWeight, k = [w.getX(0), w.getY(0), w.getZ(0), w.getW(0)], j = g.attributes.skinIndex, i = [j.getX(0), j.getY(0), j.getZ(0), j.getW(0)][k.indexOf(Math.max(...k))];
-    if (!m) { m = underSky(new MeshStandardNodeMaterial({ map: s.map, color: s.color, roughness: 0.62, alphaTest: 0.55, side: DoubleSide, shadowSide: DoubleSide })); m.name = "hair"; m.alphaToCoverage = true; (m as any).normalNode = normalView.mul(faceDirection); m.userData.look = {}; }
-    g.deleteAttribute("skinIndex"); g.deleteAttribute("skinWeight"); const h = new Mesh(g, m); h.name = q.name; h.matrixAutoUpdate = false; h.matrix.multiplyMatrices(q.skeleton.boneInverses[i], q.bindMatrix); q.removeFromParent(); q.skeleton.bones[i].add(h);
-  }
+/** Hair follows the head and nothing else, so it hangs from it instead of being bent bone by bone. What it is made of is in hair.ts. */
+export function hairdresser(o: Object3D, layers: number) {
+  const locks: SkinnedMesh[] = []; o.traverse((c) => { const q = c as SkinnedMesh; if (q.isSkinnedMesh && /^hair/.test((q.material as any)?.name)) locks.push(q); }); const body = o.getObjectByName("body") as SkinnedMesh, all = locks.find((q) => q.name === "hair")!;
+  const grown = locks.map((q) => { const g = q.geometry, w = g.attributes.skinWeight, k = [w.getX(0), w.getY(0), w.getZ(0), w.getW(0)], j = g.attributes.skinIndex, i = [j.getX(0), j.getY(0), j.getZ(0), j.getW(0)][k.indexOf(Math.max(...k))]; return [q, q.skeleton.bones[i], crop(body, q, all, new Matrix4().multiplyMatrices(q.skeleton.boneInverses[i], q.bindMatrix), layers)] as const; });
+  for (const [q, bone, h] of grown) { q.removeFromParent(); q.geometry.dispose(); bone.add(h); }
+}
+
+/** Two wide legs side by side in the same light are a skirt: where one looks at the other, and at the hem of the shirt, it is dark. */
+export function legs(o: Object3D) {
+  o.traverse((c) => {
+    const m = c as Mesh; if (!m.isMesh || !/^denim_walk/.test((m.material as any).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, k = g.attributes.color as BufferAttribute;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > 0.93) continue; const side = p.getX(i) > 0 ? 1 : -1, inward = clamp(-n.getX(i) * side, 0, 1), d = 1 - 0.82 * smooth(0.18, 0.8, inward) * smooth(0.13, 0.05, Math.abs(p.getX(i))) * smooth(0.12, 0.4, y); k.setXYZ(i, k.getX(i) * d, k.getY(i) * d, k.getZ(i) * d); } k.needsUpdate = true;
+  });
 }
 
 /** Cloth that fell on a bent knee balloons when the leg goes straight: another fall brings it back to the leg. Written here
