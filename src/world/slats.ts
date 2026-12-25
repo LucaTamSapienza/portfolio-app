@@ -8,6 +8,9 @@ type N = any;
 /** The same numbers as in tools/blender/sets/office.py and lamps.py: the way the light travels, then middle, half width and half the height of
  *  a slat as the sun sees it, for each window; the sill and the top; metres between two slats, and from the top to the first one. */
 const WAY = [-0.33, -0.044, 1] as const, PANES = [[3, 1.25, 0.0176], [0, 1.25, 0.0162], [-3, 1.25, 0.0218]] as const, SILL = 0.42, HEAD = 2.7, PITCH = 0.0805, FIRST = 0.085, PLANE = -0.045;
+/** The desk with its screen that stands between the middle window and whoever shoots: how far from the glass, from where to where, how high. Under it no stripes: on
+ *  the folds of a pair of jeans they made a kilt. */
+const DESK = { z: 1.3, x: [-0.15, 1.6], top: 1.03 } as const;
 /** Half a disc of the sun, in metres for every metre from the slats. */
 const SOFT = 0.0015;
 
@@ -20,7 +23,8 @@ export const stripes = Fn(() => {
   const gap = abs(fract(float(HEAD - FIRST).sub(y).div(PITCH).add(0.5)).sub(0.5)).mul(PITCH).toVar(), open = smoothstep(w.negate(), w, y.sub(SILL + 0.06)).mul(smoothstep(w.negate(), w, float(HEAD - 0.085).sub(y)));
   // a post in the middle of each window, a frame around it
   for (const [c, half, slat] of PANES) { const d = abs(x.sub(c)); sum.addAssign(smoothstep(w.negate(), w, float(half - 0.06).sub(d)).mul(smoothstep(w.negate(), w, d.sub(0.04))).mul(smoothstep(w.negate(), w, gap.sub(slat)))); }
-  return sum.mul(open).mul(smoothstep(0, 0.1, k));
+  const past = p.z.sub(DESK.z).toVar(), dx = p.x.sub(past.mul(WAY[0])), dy = p.y.sub(past.mul(WAY[1])), hid = smoothstep(-0.01, 0.01, past).mul(smoothstep(-0.02, 0.02, dx.sub(DESK.x[0]))).mul(smoothstep(-0.02, 0.02, float(DESK.x[1]).sub(dx))).mul(smoothstep(-0.015, 0.015, float(DESK.top).sub(dy)));
+  return sum.mul(open).mul(smoothstep(0, 0.1, k)).mul(hid.oneMinus());
 });
 /** The room that has the sun in it now, as its place in the world, or null. Gives back where that sun stands. */
 export function letIn(room: Matrix4 | null, toward = new Vector3()): Vector3 {
