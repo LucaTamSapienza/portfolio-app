@@ -20,4 +20,6 @@ export class Assets {
     })().catch((e) => { console.warn(`asset ${path}:`, e); return null; })));
     return p;
   }
+  /** The same file opened once more: whoever wears a model keeps it, and some creatures come in two. */
+  again(path: string) { const was = this.models.get(path); this.models.delete(path); const p = this.model(path); if (was) this.models.set(path, was); return p; }
 }

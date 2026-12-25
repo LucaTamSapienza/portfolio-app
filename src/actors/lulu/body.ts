@@ -54,6 +54,8 @@ export class Lulu {
   }
   /** Radians away from where her body points. */
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
+  /** Colour of the undercoat, for a cat with another coat. */
+  tint(r: number, g: number, b: number) { (this.fur.uniforms.root.value as any).setRGB(r, g, b); }
   /** 0 in full sun, 1 in the dark. */
   pupil(v: number) { this.eye.pupil = v; if (this.lids) this.lids.weight = 0.36 - 0.24 * v; }
   /** Air against the coat, in world space. */

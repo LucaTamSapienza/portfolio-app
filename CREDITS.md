@@ -28,6 +28,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | Foliage002 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage002 |
 | Foliage003 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage003 |
 | Foliage007 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage007 |
+| Plastic Monobloc Chair 01 | the chair outside the gate, at dawn | Kuutti Siitonen | CC0 | https://polyhaven.com/a/plastic_monobloc_chair_01 |
 | umhlanga_sunrise | sky of `borgata`, the land and the lamp posts painted out | Greg Zaal | CC0 | https://polyhaven.com/a/umhlanga_sunrise |
 | kloofendal_43d_clear_puresky | sky of `sanlorenzo` | Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_43d_clear_puresky |
 | the_sky_is_on_fire | sky of `martes`, the buildings on the horizon painted out | Greg Zaal, Rico Cilliers | CC0 | https://polyhaven.com/a/the_sky_is_on_fire |

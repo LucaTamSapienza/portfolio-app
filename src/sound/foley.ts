@@ -44,6 +44,7 @@ export class Foley {
   }
   /** The bell on Lulù's collar: small, alive, never twice the same. */
   bell(force = 0.5, at?: Play["at"]) { const t = this.m.ctx.currentTime; if (t - this.bellAt < 0.12) return; this.bellAt = t; this.m.play("bell", { gain: 0.05 + 0.17 * clamp(force, 0, 1), rate: 0.93 + this.m.r() * 0.13, at, half: 6 }); }
+  meow(at: Play["at"], deep = 0.8) { this.m.play("meow", { gain: 0.42, rate: deep + this.m.r() * 0.06, at, half: 6 }); }
   step(surface: string, wet: number, pace: number) { const [n, g] = STEP[surface] ?? STEP.asphalt, m = this.m; m.play(n, { gain: g * (0.55 + 0.2 * Math.min(2, pace)), rate: 0.94 + m.r() * 0.12 }); if (wet > 0.3) m.play("splash", { gain: 0.16 * wet, rate: 0.95 + m.r() * 0.25 }); }
   /** She purrs when Luca stands still next to her. Once in a while, and only then, she says something. */
   cat(dt: number, close: boolean, at: { x: number; y: number; z: number }) {

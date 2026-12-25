@@ -1,6 +1,7 @@
 import { Game } from "./game.ts";
 import { arches } from "./play/arches.ts";
 import { cold } from "./play/cold.ts";
+import { ginger } from "./play/ginger.ts";
 import { home } from "./play/home.ts";
 import { minerva } from "./play/minerva.ts";
 import { office } from "./play/office.ts";
@@ -14,7 +15,7 @@ import { reading } from "./ui/reading.ts";
 import type { PlaceName } from "./world/place.ts";
 
 const q = new URLSearchParams(location.search), game = new Game(document.querySelector<HTMLCanvasElement>("#game")!);
-game.plays = { borgata: [home, piano, tweet, traffic, pigeons, cold], sanlorenzo: [mural, storm, panda, pigeons], martes: [office, traffic, pigeons], minerva: [minerva, cold], colosseo: [arches, gulls, cold] };
+game.plays = { borgata: [home, piano, tweet, traffic, ginger, pigeons, cold], sanlorenzo: [mural, storm, panda, ginger, pigeons], martes: [office, traffic, ginger, pigeons], minerva: [minerva, ginger, cold], colosseo: [arches, ginger, gulls, cold] };
 (window as any).roma = game;
 const page = reading(game);
 document.querySelector("#to-colosseum")!.addEventListener("click", () => void game.jump("colosseo"));
