@@ -67,7 +67,7 @@ def cellar(p):
     p.quad((-.35, 0, -.17), X, Y, .7, .36, tint=(.045, .042, .04, .5), rough=.95, own=0)
     for x in np.linspace(-.29, .29, 7): p.box((x, .18, -.045), (.018, .36, .018), faces="lrf", grime=1, tint=col("#6d4a35"), own=0, rough=.9)
     for y in (.10, .26): p.box((0, y, -.036), (.7, .024, .010), faces="fud", grime=1, tint=col("#6d4a35"), own=0, rough=.9)
-    for x, y, w, h in ((-.39, .18, .08, .52), (.39, .18, .08, .52), (0, .40, .7, .08), (0, -.03, .7, .06)): p.box((x, y, .0), (w, h, .13), faces="udlrf", mat="stone", rough=.85, grime=.9, bevel=.006)
+    for x, y, w, h in ((-.39, .18, .08, .52), (.39, .18, .08, .52), (0, .40, .7, .08), (0, -.03, .7, .06)): p.box((x, y, .0), (w, h, .13), faces="udlrf", mat="stone", rough=.85, grime=.9)
 YELLOW = col("#c39a2c")
 def gas(l):
     """The gas came in the seventies: outside, painted yellow, straight across everything that was there."""
@@ -81,8 +81,8 @@ def gasfoot(p):
     for y in (.8, 2.1): p.box((0, y, .028), (.05, .022, .05), tint=col("#8b8778"), own=0, rough=.6)
 def ironfoot(p):
     """The last two metres of a downpipe are cast iron, because of the carts. Then of the scooters."""
-    T = dict(tint=col("#57504a"), own=0, rough=.75, grime=.95); p.tube([(0, .16, .085), (0, 2.2, .085)], .056, 9, **T); p.tube([(0, .20, .085), (0, .10, .10), (0, .045, .17)], .058, 9, **T)
-    for y in (.52, 1.35, 2.16): p.lathe([(.057, y - .035), (.068, y - .02), (.068, y + .02), (.057, y + .035)], 9, c=(0, 0, .085), **T); p.box((0, y, .02), (.16, .03, .03), faces="udlrf", **T)
+    T = dict(tint=col("#57504a"), own=0, rough=.75, grime=.95); p.tube([(0, .16, .085), (0, 2.2, .085)], .056, 7, **T); p.tube([(0, .20, .085), (0, .10, .10), (0, .045, .17)], .058, 7, **T)
+    for y in (.52, 1.35, 2.16): p.lathe([(.057, y - .035), (.068, y - .02), (.068, y + .02), (.057, y + .035)], 7, c=(0, 0, .085), **T); p.box((0, y, .02), (.16, .03, .03), faces="udlrf", **T)
 def cabinet(k):
     """Meters. Every one of a different year, and none was asked if it looked good there."""
     def b(p):
@@ -241,7 +241,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
     for u in mid:
         if rng.random() < .16: o.part("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
     # mended, painted over, mended again
-    lum = float(np.mean(base)); under = [("cement", np.array((.40, .375, .335)) * rng.uniform(.85, 1.1)), ("brick", np.array((.86, .80, .74)))]; back = [("cement", np.array((.47, .44, .39)) * rng.uniform(.9, 1.1))]
+    lum = float(np.mean(base)); under = [("cement", np.array((.36, .335, .30)) * rng.uniform(.85, 1.1)), ("brick", np.array((.86, .80, .74)))]; back = [("cement", np.array((.47, .44, .39)) * rng.uniform(.9, 1.1))]
     for _ in range(int(rng.integers(1, 4))):      # the town hall paints over names, never with the right colour
         q, h = rng.uniform(.9, 2.6), rng.uniform(.7, 1.3); u = rng.uniform(.6, w - .6); g = B.free(sbox(u - q / 2, max(pl + .05, fl + .9), u + q / 2, fl + 1.0 + h), .26); B.lay(g, "plaster", np.clip(np.array(base) * rng.uniform(.88, 1.12) + rng.normal(0, .015, 3), 0, 1), .0035, age=.3, mask=(0, .1, 0, 0))
     spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; rng.shuffle(spots)
