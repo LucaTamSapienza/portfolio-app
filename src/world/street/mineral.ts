@@ -36,7 +36,7 @@ export function mineral(base: Tile, under: Tile, macro: Macro, p: N, paint: N, a
       // From across a square only the courses are left: long lines one above the other, never a wall of bricks
       const aa = max(pixels(p).x, 0.0005).toVar(), soot = smoothstep(0.18, 0.86, mask.z.mul(1.05).add(run.sub(0.5).mul(1.15)).add(b.r.sub(0.5).mul(0.4))).mul(smoothstep(0, 0.14, mask.z)), line = (d: N, w: number, k: number) => smoothstep(float(w).add(aa), w * 0.5, d).mul(float(w * 1.8).div(aa.add(w * 1.8))).mul(-k).add(1); col.mulAssign(one.mul(0.2).add(dice(vec2(floor(q.y), 5.3)).mul(0.05)).add(0.93).mul(line(side.y, 0.007, 0.5)).mul(line(side.x, 0.006, 0.5))); nrm.mulAssign(0.7);
       // cream, not grey; and under the coping, where the water comes off the roof, ninety years of black that runs down in tongues
-      col.mulAssign(vec3(1.13, 1.07, 0.95)); col.mulAssign(mix(vec3(1), vec3(0.3, 0.285, 0.262), soot.mul(0.86)));
+      col.assign(min(col.mul(vec3(1.34, 1.265, 1.115)), vec3(0.84))); col.mulAssign(mix(vec3(1), vec3(0.3, 0.285, 0.262), soot.mul(0.86)));
     });
   });
   return { col, rough, nrm, a, plaster };
