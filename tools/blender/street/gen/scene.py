@@ -9,7 +9,7 @@ from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import borgata, rettorato, far, palazzo, walls, works, portal, parts as K, green
+from . import arena, borgata, rettorato, far, palazzo, walls, works, portal, parts as K, green
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -62,7 +62,7 @@ class Scene:
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); portal.build(s); (s.plan.name == "borgata") and s.G.fields(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "colosseo") and arena.build(s); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .22, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)

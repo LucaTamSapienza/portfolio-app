@@ -101,6 +101,33 @@ def lantern():
         for k in range(6):
             t0, t1 = k * np.pi / 3, (k + 1) * np.pi / 3; A, B, C, D = (v3(np.cos(t) * r, y, .72 + np.sin(t) * r) for t, r, y in ((t0, .105, -.06), (t1, .105, -.06), (t1, .185, .30), (t0, .185, .30))); n = unit(np.cross(D - A, B - A)); p.b.add(p.n, "glass", [A, B, C, D], n, [(0, 2, 1), (0, 3, 2)], [(0, 1.3), (.1, 1.3), (.1, 1.6), (0, 1.6)], (1, 1, 1, .5), (.06, 0, 0, 0)); p.tube([A, D], .007, 4, **T)
     return b
+def ashlar(w, h):
+    """The frame of a street door in real blocks: joints of four millimetres, worn edges, a sill hollowed by a century of shoes."""
+    def b(p):
+        rng = np.random.default_rng(12); T = dict(rough=.86, grime=.55, mat="stone"); t = .32; tone = lambda: (*np.full(3, rng.uniform(.86, 1.05)), rng.random()); dark = dict(tint=(.35, .33, .30), rough=.95, grime=.9, mat="stone")
+        for x in (-1, 1):
+            c = x * (w / 2 + t / 2); p.box((c, h / 2, .015), (t - .02, h, .07), faces="lrf", **dark); y = 0.0
+            for k, q in enumerate((.62, .46, .40, .46, .40, .46, h - 2.8)):
+                base = k == 0; wide = t + (.07 if base else .035 * (k % 2)); p.box((x * (w / 2 + wide / 2), y + q / 2, .045 if base else .03), (wide, q - .005, .17 if base else .12), tint=tone(), bevel=.014, faces="lrfud", **T); y += q
+            p.box((x * (w / 2 + t / 2 + .02), h + .05, .05), (t + .10, .10, .18), tint=tone(), bevel=.014, faces="lrfud", **T)
+        n = 5; W = w + 2 * t
+        for k in range(n): x = (k + .5) / n - .5; mid = k == n // 2; p.box((x * W, h + .10 + t / 2, .06 if mid else .03), (W / n - .005, t + (.06 if mid else 0), .18 if mid else .12), tint=tone(), bevel=.014, faces="lrfud", **T)
+        p.box((0, h + .10 + t / 2, .015), (W - .02, t, .06), faces="f", **dark); y = h + .10 + t
+        for d, q, z in ((.06, .06, .20), (.12, .08, .28), (.16, .05, .33)): p.box((0, y + q / 2, z / 2 - .02), (W + d, q, z), bevel=.012, faces="lrfud", **T); y += q
+        # the sill: hollow in the middle, where everybody steps
+        U, V = np.linspace(-1.05, 1.05, 15), np.linspace(-.38, .38, 7); P = [v3(u, .08 - .012 * np.exp(-(u / .5) ** 2) * (1 + 1.1 * (v > -.05)) - (.012 if abs(v) > .37 else 0), v) for v in V for u in U]; m = len(U)
+        F = [q for j in range(len(V) - 1) for i in range(m - 1) for q in ((j * m + i, (j + 1) * m + i, (j + 1) * m + i + 1), (j * m + i, (j + 1) * m + i + 1, j * m + i + 1))]; N = [unit(v3(-.05 * q[0] * np.exp(-(q[0] / .5) ** 2), 1, .5 if q[2] > .36 else 0)) for q in P]; p.b.add(p.n, "stone", P, N, F, [(q[0], q[2]) for q in P], (.92, .90, .86, .6), (.55, 0, 1, .5)); p.box((0, -.184, 0), (2.1, .5, .76), faces="lrf", **T)
+    return b
+def knobs(p):
+    """Brass the size of a fist, polished by every hand that has pulled the door shut."""
+    for sx in (-1, 1):
+        q = dict(c=(0, 0, 0), tint=col("#d2ab58"), rough=.16, metal=1, own=0, grime=.1); a = np.linspace(0, np.pi, 9); prof = [(.05, -.10), (.05, -.092), (.022, -.085), (.02, -.05)] + [(max(.001, np.sin(t) * .047), -np.cos(t) * .047) for t in a[1:]]
+        n = 16; prof = np.array(prof); d = np.gradient(prof, axis=0); k = len(prof); Pp, Nn, F = [], [], []
+        for j in range(n + 1):
+            t = 2 * np.pi * j / n; o = v3(np.cos(t), np.sin(t), 0)
+            for (r, z), (dr, dz) in zip(prof, d): Pp.append(v3(sx * .13, 1.12, .02) + o * r + v3(0, 0, z)); Nn.append(unit(o * dz - v3(0, 0, 1) * dr))
+            if j: b = (j - 1) * k; F += [f for i in range(k - 1) for f in ((b + i, b + k + i + 1, b + i + 1), (b + i, b + k + i, b + k + i + 1))]
+        p.b.add(p.n, "prop", Pp, Nn, F, (0, 0), (*q["tint"][:3], .5), (q["rough"], 1, 0, .1))
 def portone(w, h):
     """The street door of a Roman block: two leaves of old wood, a glazed fanlight with iron bars, brass worn by hands."""
     def b(p):

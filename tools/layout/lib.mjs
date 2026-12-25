@@ -115,6 +115,8 @@ export class Place {
   /** What can be seen from here and everybody recognises: tools/blender/street/gen/landmarks.py. */
   landmark(o) { (this.out.landmarks ??= []).push(o); return this; }
   height(points) { points.forEach((p) => this._heights.push(p)); return this; }
+  /** The last word on the height of open ground: (x, z, y) => y, asked at every point of the grid. */
+  relief(f) { this._relief = f; return this; }
 
   /** A row of buildings along one side of a road. Lots: { w, d, set, gap, style, floors, ... } */
   row(roadId, side, s0, lots, common = {}) {
@@ -272,6 +274,7 @@ export class Place {
       for (const [hx, hz, hy] of H) { const d2 = (hx - x) ** 2 + (hz - z) ** 2 + 0.15; const w = 1 / d2 ** 2; sw += w; sy += w * hy; }
       data.push(r3(sy / sw));
     }
+    if (this._relief) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = r3(this._relief(x0 + i * step, z0 + j * step, data[j * nx + i]));
     o.height = { x0, z0, step, nx, nz, data };
     o.bounds = [x0, z0, x0 + (nx - 1) * step, z0 + (nz - 1) * step];
     const y = (x, z) => sampleHeight(o.height, x, z);

@@ -81,8 +81,17 @@ class Ground:
             g = s.inside(g.buffer(-0.01).buffer(0.035))      # a finger under the edge of the road: no light through the seam
             for i, q in enumerate(polys(g)):
                 if q.area < 1: continue
-                s.squares.setdefault(surf, []).append(q); b = q.bounds; c = "_".join(str(int(v // 48)) for v in q.centroid.coords[0]); s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))
+                s.squares.setdefault(surf, []).append(q)
+                if surf == "grass": s.lawn(q); continue
+                b = q.bounds; c = "_".join(str(int(v // 48)) for v in q.centroid.coords[0]); s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))
         s.covered = unary_union([taken, walk_all] + [q for v in s.squares.values() for q in v])
+    def lawn(s, g, tile=24.0):
+        """A lawn is large and its light is soft: tiles, with few texels each."""
+        x0, z0, x1, z1 = g.bounds
+        for x in np.arange(x0, x1, tile):
+            for z in np.arange(z0, z1, tile):
+                for q in polys(g.intersection(sbox(x, z, x + tile, z + tile))):
+                    if q.area > .02: s.emit(f"land{int(x // 72)}_{int(z // 72)}", "grass", q, lambda L: L, lambda L, W: W, q.bounds, lift=-.004, dens=2.5, cell=1.5)
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""
         rng = np.random.default_rng(5); walk = s.p.areas.get("sidewalk")
@@ -104,7 +113,7 @@ class Ground:
                         s.b.box(s.cell(r, d // ROW), "cement", (A + B) / 2 - UP * .143 - W * .012, U * (1 if np.cross(U, UP) @ W > 0 else -1), UP, W, (L + .05, .26, width + .02), tint=(.27, .25, .22, .9), mask=(0, 1, 0, 0), dens=1, faces="fu")
                         lift, nudge = rng.uniform(-.006, .008), rng.uniform(-.006, .006); g = rng.uniform(0.5, .82); warm = (g, g * rng.uniform(.96, 1), g * rng.uniform(.9, .98), rng.random()); worn = rng.random(); uv = (rng.uniform(0, 9), rng.uniform(0, 9)); ends = "" if stood(d - .5) and stood(d + l + .5) else "lr"
                         # tyres and gutter water keep the face that looks at the road twice as dark as the top
-                        for faces, k, foot in (("u" + ends, 1, .6), ("f", rng.uniform(.5, .62), 1)): s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + .002 - 0.13) + W * nudge, U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(*(c * k for c in warm[:3]), warm[3]), mask=(0, foot, 0, worn), dens=8, faces=faces, uv0=uv)
+                        for faces, k, foot in (("u" + ends, 1, .6), ("f", rng.uniform(.5, .62) * (1.6 if s.p.name == "colosseo" else 1), 1)): s.b.box(s.cell(r, d // ROW), stone, (A + B) / 2 + UP * ((0.006 + lift) * min(1, low * 4) + .002 - 0.13) + W * nudge, U * (1 if np.cross(U, UP) @ W > 0 else -1), unit(np.cross(W, U) * (1 if np.cross(W, U)[1] > 0 else -1)), W, (L, 0.26, width + 0.02), bevel=0.018, tint=(*(c * k for c in warm[:3]), warm[3]), mask=(0, foot, 0, worn), dens=8, faces=faces, uv0=uv)
                     d += l
     def underlay(s, cell=6.0):
         """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""
