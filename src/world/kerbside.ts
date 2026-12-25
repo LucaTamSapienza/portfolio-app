@@ -17,21 +17,22 @@ import { sheet } from "./sheet.ts";
 import { slim } from "./thrift.ts";
 import type { Foot } from "./stains.ts";
 
-/** Colour over the neutral paint of the model, then how metallic and how rough compared with it. */
+/** Colour over the neutral paint of the model, then how metallic and how rough compared with it. No white is white: ten years in the street leave it at
+ *  a little more than a half, and a whiter one under a low sun burns together with its windows and its doors. */
 type Paint = [number, number, number, number?, number?];
 interface Kind { files: [string, string]; /** A spot of the atlas that is smooth and pale: whoever wants to be glass or a lamp from afar borrows it. */ blank?: [number, number]; /** The same on the model for close up. */ pale?: [number, number]; /** Pale without being smooth, when the smooth spot has a colour. */ flat?: [number, number]; /** Where the atlas of the far model keeps the headlamps: baked shut they come out white as paper, and an unlit lamp is grey glass, darker at the top. */ lamps?: [number, number, number, number]; /** Half width, half length, distance between the axles. */ size: [number, number, number]; close: number; far: number; paints: Record<string, Paint[]> }
-const PANDA: Record<string, Paint[]> = { white: [[0.8, 0.8, 0.76]], red: [[0.4, 0.03, 0.026]], green: [[0.05, 0.155, 0.095]], blue: [[0.05, 0.1, 0.23]], wine: [[0.115, 0.018, 0.024]], sand: [[0.5, 0.43, 0.3]], any: [[0.58, 0.5, 0.35], [0.8, 0.8, 0.76]], sale: [[0.306, 0.525, 0.7]] };
+const PANDA: Record<string, Paint[]> = { white: [[0.56, 0.56, 0.53]], red: [[0.4, 0.03, 0.026]], green: [[0.05, 0.155, 0.095]], blue: [[0.05, 0.1, 0.23]], wine: [[0.115, 0.018, 0.024]], sand: [[0.5, 0.43, 0.3]], any: [[0.58, 0.5, 0.35], [0.56, 0.56, 0.53]], sale: [[0.306, 0.525, 0.7]] };
 const KINDS: Record<string, Kind> = {
   panda: { files: ["panda", "panda_lod1"], blank: [0.9341, 0.729], pale: [0.1624, 0.6921], lamps: [0.834, 0.207, 0.93, 0.242], size: [0.76, 1.7, 2.16], close: 15, far: 260, paints: PANDA },
-  city: { files: ["car_city", "car_city_lod1"], blank: [0.2769, 0.9019], pale: [0.7712, 0.8474], size: [0.8, 1.82, 2.3], close: 15, far: 260, paints: { white: [[0.72, 0.69, 0.6]], red: [[0.42, 0.031, 0.026]], blue: [[0.11, 0.26, 0.3]], wine: [[0.13, 0.02, 0.026]], any: [[0.027, 0.027, 0.031], [0.72, 0.69, 0.6]] } },
-  hatch: { files: ["car_hatch", "car_hatch_lod1"], blank: [0.7456, 0.145], flat: [0.5034, 0.1558], pale: [0.0623, 0.115], size: [0.86, 2.0, 2.5], close: 15, far: 260, paints: { grey: [[0.5, 0.51, 0.525], [0.106, 0.112, 0.125]], blue: [[0.037, 0.075, 0.2, 0.8]], white: [[0.64, 0.635, 0.61, 0, 1.1]], any: [[0.3, 0.31, 0.32], [0.03, 0.031, 0.035]] } },
-  van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 15, far: 300, paints: { white: [[0.82, 0.82, 0.8]], any: [[0.34, 0.35, 0.36]] } },
-  ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.75, 0.74, 0.68]] } },
+  city: { files: ["car_city", "car_city_lod1"], blank: [0.2769, 0.9019], pale: [0.7712, 0.8474], size: [0.8, 1.82, 2.3], close: 15, far: 260, paints: { white: [[0.54, 0.52, 0.455]], red: [[0.42, 0.031, 0.026]], blue: [[0.11, 0.26, 0.3]], wine: [[0.13, 0.02, 0.026]], any: [[0.027, 0.027, 0.031], [0.54, 0.52, 0.455]] } },
+  hatch: { files: ["car_hatch", "car_hatch_lod1"], blank: [0.7456, 0.145], flat: [0.5034, 0.1558], pale: [0.0623, 0.115], size: [0.86, 2.0, 2.5], close: 15, far: 260, paints: { grey: [[0.5, 0.51, 0.525], [0.106, 0.112, 0.125]], blue: [[0.037, 0.075, 0.2, 0.8]], white: [[0.52, 0.515, 0.495, 0, 1.1]], any: [[0.3, 0.31, 0.32], [0.03, 0.031, 0.035]] } },
+  van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 15, far: 300, paints: { white: [[0.56, 0.56, 0.545]], any: [[0.34, 0.35, 0.36]] } },
+  ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.54, 0.53, 0.49]] } },
   // forty years old and still under a sheet every night
   cover: { files: ["car_hatch_lod1", "car_hatch_lod1"], size: [0.9, 2.04, 2.5], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
   // sheet steel of sixty years ago, and the big one of who crosses the city twice a day: with the one that is ridden, no two in a row are the same
-  old: { files: ["scooter_old", "scooter_old_lod1"], size: [0.3, 0.88, 1.2], close: 11, far: 150, paints: { any: [[0.62, 0.57, 0.44], [0.3, 0.45, 0.36], [0.4, 0.035, 0.03], [0.2, 0.36, 0.44], [0.78, 0.78, 0.74], [0.09, 0.16, 0.12]] } },
-  maxi: { files: ["scooter_maxi", "scooter_maxi_lod1"], size: [0.34, 1.12, 1.51], close: 11, far: 150, paints: { any: [[0.075, 0.078, 0.084, 0.6], [0.5, 0.51, 0.52, 0.8], [0.74, 0.74, 0.72], [0.035, 0.06, 0.13, 0.5], [0.16, 0.022, 0.026, 0.4]] } },
+  old: { files: ["scooter_old", "scooter_old_lod1"], size: [0.3, 0.88, 1.2], close: 11, far: 150, paints: { any: [[0.62, 0.57, 0.44], [0.3, 0.45, 0.36], [0.4, 0.035, 0.03], [0.2, 0.36, 0.44], [0.55, 0.55, 0.52], [0.09, 0.16, 0.12]] } },
+  maxi: { files: ["scooter_maxi", "scooter_maxi_lod1"], size: [0.34, 1.12, 1.51], close: 11, far: 150, paints: { any: [[0.075, 0.078, 0.084, 0.6], [0.5, 0.51, 0.52, 0.8], [0.54, 0.54, 0.525], [0.035, 0.06, 0.13, 0.5], [0.16, 0.022, 0.026, 0.4]] } },
   // this one leaves the factory painted: these are changes to its grey
   scooters: { files: ["scooter_lod1", "scooter_lod2"], size: [0.3, 0.95, 1.33], close: 11, far: 150, paints: { any: [[1, 1, 1], [0.2, 0.2, 0.21], [4.6, 4.5, 4.2], [0.2, 0.2, 0.21], [2.7, 0.16, 0.14], [0.35, 0.6, 1.25]] } },
 };

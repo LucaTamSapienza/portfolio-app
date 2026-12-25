@@ -28,7 +28,7 @@ const KINDS = {
 interface Passing { kind: keyof typeof KINDS; paint: [number, number, number, number?, number?]; /** Distance of the rider that calls him, and how far ahead he turns up. */ at: number; ahead: number; speed: number; who: Look; oranges?: boolean }
 const DAY: Partial<Record<Place["name"], Passing[]>> = {
   borgata: [{ kind: "ape", paint: [0.094, 0.194, 0.137], at: 13, ahead: 122, speed: 8.4, who: { cast: "elder", tall: 0.94, wear: { skin: [0.35, 0.2, 0.14], hair: [0.3, 0.29, 0.27], top: [0.16, 0.05, 0.03], second: [0.1, 0.1, 0.09] } }, oranges: true }],
-  martes: [{ kind: "hatch", paint: [0.3, 0.31, 0.32, 1, 1], at: 6, ahead: 150, speed: 11.5, who: { cast: "suit", tall: 0.92, wear: { hair: [0.02, 0.018, 0.016], top: [0.05, 0.055, 0.07], second: [0.5, 0.48, 0.44] } } }, { kind: "city", paint: [0.72, 0.69, 0.6], at: 128, ahead: 150, speed: 10.5, who: { cast: "woman", tall: 0.97, wear: { skin: [0.42, 0.265, 0.2], hair: [0.07, 0.034, 0.018], top: [0.24, 0.05, 0.05] } } }],
+  martes: [{ kind: "hatch", paint: [0.3, 0.31, 0.32, 1, 1], at: 6, ahead: 150, speed: 11.5, who: { cast: "suit", tall: 0.92, wear: { hair: [0.02, 0.018, 0.016], top: [0.05, 0.055, 0.07], second: [0.5, 0.48, 0.44] } } }, { kind: "city", paint: [0.54, 0.52, 0.455], at: 128, ahead: 150, speed: 10.5, who: { cast: "woman", tall: 0.97, wear: { skin: [0.42, 0.265, 0.2], hair: [0.07, 0.034, 0.018], top: [0.24, 0.05, 0.05] } } }],
 };
 const LIT = new Color(1, 0.86, 0.62);
 /** Where the headlights of a model really are: the middle of each reflector. */
