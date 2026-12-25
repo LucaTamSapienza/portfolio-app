@@ -2,7 +2,7 @@
 // Everything is flat: the wet road is a mirror.
 import { Place } from "../lib.mjs";
 const p = new Place("sanlorenzo");
-p.sky({ hdri: "tiber_2", sunToward: [0.86, -0.51], sunElevation: 36, time: "afternoon", rain: true });
+p.sky({ hdri: "tiber_2", sunToward: [0.5, -0.866], sunElevation: 43, time: "afternoon", rain: true });
 
 p.road("volsci", { width: 7, walkL: 2.1, walkR: 2.1, surface: "sampietrini", pts: [[0, 182], [30, 183], [75, 182.4], [130, 181], [184, 181]] });
 p.road("scalo", { width: 8, walkL: 2.2, walkR: 1.6, surface: "sampietrini", pts: [[0, 40], [0, 100], [0, 188]] });

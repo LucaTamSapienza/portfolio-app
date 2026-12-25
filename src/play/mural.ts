@@ -42,7 +42,7 @@ export async function hang(g: Game, place: Place) {
     const run = macro(p.mul(vec2(0.52, 0.05))).g, high = p.y.sub(FOOT).div(TALL), streak = smoothstep(0.45, 0.8, run.add(high.mul(0.3)).add(a.r.mul(0.1))).mul(smoothstep(0.45, 1, high)), foot = smoothstep(0.35, 0.9, a.r.mul(0.5).add(float(1).sub(high.mul(5)).max(0).mul(0.6)));
     const old = within(set.sub(when.g).mul(1.4), 0, 1).toVar(), tone = a.r.sub(0.5).mul(0.2).add(1).mul(wall.h.sub(0.5).mul(0.28).add(1)); col.mulAssign(tone); col.assign(mix(col, mix(col, vec3(0.42, 0.39, 0.34), 0.13), smoothstep(0.35, 0.75, a.g).mul(old))); col.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.56), streak.mul(0.45))); col.assign(mix(col, vec3(0.3, 0.27, 0.22), foot.mul(0.32)));
     // fresh paint is dark and shines, for a couple of seconds
-    const fresh = old.oneMinus().pow(1.4).toVar(); col.mulAssign(mix(float(1), float(0.62), fresh)); rough.assign(mix(wall.h.mul(-0.12).add(0.86), float(0.2), fresh)); normal.assign(bump(skin.mul(fresh.mul(0.35).add(0.32)).add(wall.n.mul(mix(1.0, 0.45, fresh))), p));
+    const fresh = old.oneMinus().pow(1.4).toVar(); col.mulAssign(mix(float(1), float(0.62), fresh)); rough.assign(mix(wall.h.mul(-0.12).add(0.86), float(0.2), fresh)); normal.assign(bump(skin.mul(fresh.mul(0.3).add(0.12)).add(wall.n.mul(mix(0.34, 0.3, fresh))), p));
     return vec4(within(col, 0.02, 0.85), cover.mul(ground.max(last)));
   })();
   const light = place.level!.wallLight("mural"), nodes = { colorNode: colour, roughnessNode: rough, normalNode: normal, lightMapNode: light, openNode: float(0.45) }, one = (z.to - z.from) / 3;

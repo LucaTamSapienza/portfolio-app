@@ -1,6 +1,6 @@
 // The hour of each place: sun, sky, air and how open the eye is. Until a place has its baked light, this lights the grey boxes too.
 import { Color, DataTexture, DirectionalLight, Group, HemisphereLight, PointLight, Vector3, type Scene, type Texture } from "three/webgpu";
-import { asin, atan, cameraPosition, exp, float, fog, mix, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, uniform, vec2, vec3 } from "three/tsl";
+import { Fn, If, asin, atan, cameraPosition, exp, float, fog, mix, mx_fractal_noise_float, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, time, uniform, vec2, vec3 } from "three/tsl";
 import { damp, lerp } from "../core/math.ts";
 import type { Stage } from "../core/stage.ts";
 import { Beam } from "./beam.ts";
@@ -19,15 +19,26 @@ export interface Hour {
   damp?: number;
   /** The photographed sky, turned down: a photographer leaves the shutter open longer than an eye would. */
   dome?: number;
+  /** Contrast and colour of the film, 1 and 1 for a flat one. */
+  film?: [number, number];
+  /** How much of the haze that hangs in the photograph of the sky hangs in the street. */
+  veil?: number;
 }
 export const HOURS: Record<PlaceName, Hour> = {
-  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.16, key: 0.2 },
-  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.2 },
-  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.2, key: 0.2 },
-  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.26, key: 0.07 },
-  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.04, damp: 0.72, dome: 0.5 },
+  borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.16, key: 0.2, film: [1.08, 1.1], veil: 0.8 },
+  sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.1, key: 0.165, film: [1.26, 1.14], veil: 0.35 },
+  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.2, key: 0.2, film: [1.14, 1.2], veil: 0.7 },
+  minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.26, key: 0.07, veil: 0.55 },
+  colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.26, key: 0.04, damp: 0.72, dome: 0.5, veil: 0.55 },
 };
 export const TUNNEL_EXPOSURE = 2.1, TUNNEL_KEY = 0.14;
+/** The air under a storm, far away. */
+const MURK = [0.15, 0.165, 0.185] as const;
+/** A lid of cloud: two layers that slide over each other, dark in the belly, torn and paler towards the roofs. */
+const lid = (d: any): any => {
+  const up = d.y.max(0.02), q = d.xz.div(up.add(0.2)), t = (time as any).mul(0.014), a = (mx_fractal_noise_float as any)(vec3(q.x.mul(0.5).add(t), q.y.mul(0.8), t), 4), b = (mx_fractal_noise_float as any)(vec3(q.x.mul(1.5).add(a).add(t.mul(2.4)), q.y.mul(2.1), 3.1), 3), k = a.mul(0.62).add(b.mul(0.38)).add(0.5).clamp(0, 1);
+  return mix(mix(vec3(0.026, 0.031, 0.041), vec3(0.125, 0.14, 0.166), pow(k, float(1.7) as any)), vec3(0.235, 0.25, 0.265), exp(up.mul(-6.5)).mul(0.8));
+};
 
 export class Air {
   readonly sun = new DirectionalLight(0xffffff, 1); readonly fill = new HemisphereLight(0xffffff, 0x888888, 1); readonly shadow: SunShadow;
@@ -36,11 +47,13 @@ export class Air {
   /** The headlight of whatever is being ridden. */
   readonly beam = new Beam();
   readonly toSun = new Vector3(0, 1, 0);
-  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1) };
+  readonly u = { zenith: uniform(new Color()), horizon: uniform(new Color()), glow: uniform(new Color()), ground: uniform(new Color()), dir: uniform(new Vector3(0, 1, 0)), air: uniform(300), inside: uniform(0), cloud: uniform(0), flash: uniform(0), photo: uniform(0), haze: uniform(new Color(0.5, 0.59, 0.74)), gold: uniform(new Color(2.08, 1.52, 0.92)), thick: uniform(0.0014), stars: uniform(0), dome: uniform(1) };
   /** The photographed sky of the place, when it has one. */
   private photo = texture(new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)) as any;
   /** 0 clear, 1 a lid of cloud over everything. */
   cloud = 0;
+  /** A bolt somewhere behind the roofs, 0 to 1. */
+  flash = 0;
   hour: Hour = HOURS.borgata; private open = 1; private fine = false; private place: Level | null = null; private exposure = 1; private power = 1; private rig = new Group();
   constructor(readonly stage: Stage) {
     const t = stage.tier, s = this.sun; s.castShadow = true; s.shadow.radius = 2;
@@ -56,10 +69,11 @@ export class Air {
     this.sky = sky;
     const across = (d: any) => vec2((atan as any)(d.z, d.x).div(Math.PI * 2).add(0.5), float(0.5).sub(asin(d.y.clamp(0.004, 0.9999)).div(Math.PI)));
     const pd = normalize(dir) as any, shot = this.photo.sample(across(pd)).level(0).rgb.mul(u.dome);
-    (stage.scene as any).backgroundNode = mix(sky(pd), mix(shot, vec3(0.3, 0.33, 0.38), u.cloud), u.photo).add(stars(pd).mul(u.stars)).mul(u.inside.oneMinus());
+    const above = Fn(() => { const c = vec3(shot).toVar(); If(u.cloud.greaterThan(0.002), () => { const l = lid(pd).toVar(); c.assign(mix(c, l.add(l.mul(vec3(5, 5.4, 6.4)).add(vec3(0.1, 0.12, 0.17)).mul(u.flash)), u.cloud)); }); return c; });
+    (stage.scene as any).backgroundNode = mix(sky(pd), above(), u.photo).add(stars(pd).mul(u.stars)).mul(u.inside.oneMinus());
     const ray = positionWorld.sub(cameraPosition), far = ray.length(), d = normalize(vec3(ray.x, ray.y.max(0).mul(0.4), ray.z));
     // haze over a finished place: cool away from the sun, gold towards it
-    const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(6), haze = mix(mix(u.haze, u.gold, toward), vec3(0.3, 0.33, 0.38), u.cloud), density = mix(far.div(u.air), far.mul(u.thick), u.photo);
+    const toward = normalize(ray).dot(u.dir).clamp(0, 1).pow(6), haze = mix(mix(u.haze, u.gold, toward), vec3(...MURK).mul(u.flash.mul(3).add(1)), u.cloud), density = mix(far.div(u.air), far.mul(u.thick), u.photo);
     (stage.scene as any).fogNode = fog(mix(sky(d), haze, u.photo).mul(u.inside.oneMinus()), exp(density.negate()).oneMinus().mul(u.inside.oneMinus()));
   }
   readonly sky: (d: any) => any;
@@ -72,19 +86,23 @@ export class Air {
     this.sun.color.setRGB(h.sun[0], h.sun[1], h.sun[2]); this.sun.intensity = h.power; this.fill.color.setRGB(h.zenith[0] + h.horizon[0], h.zenith[1] + h.horizon[1], h.zenith[2] + h.horizon[2]); this.fill.groundColor.setRGB(h.ground[0] * 2, h.ground[1] * 2, h.ground[2] * 2);
     this.fine = !!level; u.photo.value = level ? 1 : 0; this.exposure = level?.info.exposure ?? h.exposure; this.place = level; u.stars.value = level && level.info.skyE < 0.1 ? 1 : 0; this.power = h.power;
     // the air was measured on the sky it hangs in front of: by night it is blue and nearly black
-    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1); u.dome.value = level.light.dim = h.dome ?? 1; u.haze.value.setRGB(a.away[0] * k, a.away[1] * k, a.away[2] * k); u.gold.value.setRGB(g[0] * k, g[1] * k, g[2] * k); u.thick.value = a.density * (level.info.night ? 0.55 : 1); }
+    if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1); u.dome.value = level.light.dim = h.dome ?? 1; u.haze.value.setRGB(a.away[0] * k, a.away[1] * k, a.away[2] * k); u.gold.value.setRGB(g[0] * k, g[1] * k, g[2] * k); u.thick.value = a.density * (h.veil ?? 1); }
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...s.color); } }
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
-    this.stage.look.bloom.value = h.bloom; this.cloud = 0;
+    this.stage.look.bloom.value = h.bloom; this.cloud = this.flash = this.murk = 0; this.thin = u.thick.value;
   }
   /** `open` is 1 under the sky and 0 deep in a tunnel. The eye takes its time to adapt, as real ones do. */
   update(dt: number, open: number, p: Vector3) {
     this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt); this.place.look(p.x, p.z); }
     const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log(h.key), this.open)));
-    this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = this.power * (1 - this.cloud) ** 2 * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; if (!this.u.inside.value) this.shadow.follow(p);
+    const [k, c] = h.film ?? [1, 1]; this.stage.look.contrast.value = lerp(1, k, this.open); this.stage.look.colour.value = lerp(1, c, this.open);
+    this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
+    if (this.place) { const s = this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim = (h.dome ?? 1) * lerp(1, 0.3, this.cloud); } if (!this.u.inside.value) this.shadow.follow(p);
   }
   /** How much light there is around, 0 to 1: pupils care. */
   get brightness() { return this.open * (this.hour.power > 0 ? Math.min(1, 0.25 + this.hour.power * 0.09) * (1 - this.cloud * 0.45) : 0.08) + (1 - this.open) * 0.22; }
+  /** Rain hides what is far, 0 to 1. */
+  murk = 0; private thin = 0;
   /** Instantly, after a cut. */
   settle(open: number) { this.open = open; if (open) this.stage.meter.reset(); }
 }

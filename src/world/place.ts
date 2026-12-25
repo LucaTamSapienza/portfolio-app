@@ -27,12 +27,16 @@ export class Place extends PlaceMap {
   colosseum: Colosseum | null = null;
   /** Light of lamps that come and go, for whoever moves at a point: adds to twelve colours. */
   lamps: ((x: number, y: number, z: number, out: Color[]) => void) | null = null;
+  /** How hard the wind pulls at the trees: 0 still, 1 a breeze, 3 before a storm. */
+  wind: { value: number } | null = null;
   /** What has to be let go of with the place. */
   readonly leave: (() => void)[] = [];
   /** Whatever changes detail with the distance from the ride. */
   readonly watch: ((x: number, z: number) => void)[] = [];
   /** Where to find the things that a scene is about. */
   readonly spots = new Map<string, Matrix4>();
+  /** Still water that shows the place upside down to whoever is within `r` metres of it. */
+  pond: { x: number; y: number; z: number; r: number } | null = null;
   constructor(plan: Layout, kit: TunnelKit) {
     super(plan); this.root.name = plan.name;
     for (const m of Object.values(this.mouths)) { const r = (this.runs[m.id] = kit.run(m.bore, lampOf(this.name, m.id), true)); this.root.add(r.root); }

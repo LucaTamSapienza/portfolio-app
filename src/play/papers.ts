@@ -63,6 +63,10 @@ class Sheets {
 const n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
 export const storm: PlayMaker = (g: Game, place: Place): Play => {
   const r = rng(11), paper = new Sheets(COUNT), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, cloud = place.plan.zones.cloud as { from: [number, number]; to: [number, number] }, Z = [178.0, 186.0]; let said = false, wet = 0, t = 0, ready = false, rustle = 0, gone = false;
+  // when the sky closes somebody gets up and turns the light on: window after window, warm, each with its own bulb
+  const L = place.level, d = rng(5), rooms = L ? L.rooms(/^(w_|wF_|win_g)/, 14, 160, 152, 205).filter(() => d() < 0.4).map((id) => { const k = 0.3 + d() * 0.6, w = d(); return { id, at: 0.45 + d() * 0.75, on: false, c: [1.1 * k, (0.68 - w * 0.14) * k, (0.36 - w * 0.15) * k] as const }; }) : [];
+  L?.rooms(/^shop_(open|half)/, -999, -999, 999, 999).forEach((id) => { const k = 0.55 + d() * 0.4; L.glow(id, 1.05 * k, 0.8 * k, 0.52 * k); });
+  let gloom = 0, bolt = 1e3, next = 4;
   mesh.visible = paper.under.visible = false; place.root.add(mesh, paper.under); asMoving(mesh);
   void Promise.all(["papers", "papers_orm"].map((f) => g.assets.ktx2.loadAsync(`${g.assets.base}mural/${f}.ktx2`))).then(([map, orm]) => { if (gone) return; map.colorSpace = SRGBColorSpace; map.anisotropy = g.stage.tier.aniso; Object.assign(paper.look, { map, orm }); ready = true; }).catch((e) => console.warn("papers:", e));
   const S: Sheet[] = Array.from({ length: COUNT }, (_, i) => ({ at: new Vector3(rain.from + 4 + r() * 54, r() < 0.45 ? 0 : 0.6 + r() * 5, 178.4 + r() * 7.2), v: new Vector3(), q: new Quaternion().setFromEuler(new Euler(-Math.PI / 2 + (r() - 0.5), r() - 0.5, r() * 6.28)), w: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), k: r(), page: i % 2, down: 0, soak: 0, bend: [0, 0, 0], worn: 0.0005, corner: Math.floor(r() * 4), lift: 0, face: -1 }));
@@ -95,11 +99,14 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   };
 
   return {
-    spots: [], dispose() { gone = true; g.rain = 0; g.rider.bike.wet = 0; g.air.cloud = 0; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
+    spots: [], dispose() { gone = true; g.rain = 0; g.rider.bike.wet = 0; g.air.cloud = g.air.flash = g.air.murk = 0; if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       t += dt; const b = g.rider.bike, along = clamp(b.x - cloud.from[0] + (b.z - cloud.from[1]), 0, 63) / 63, here = b.z > 130 ? along : 0;
-      g.air.cloud = damp(g.air.cloud, smooth(0.05, 0.62, here), 1.4, dt); g.rain = damp(g.rain, smooth(0.45, 1, here), 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet;
-      if (!said && here > 0.75) { said = true; g.hud.say("Third year. Layoffs everywhere, and an internship was impossible to find."); }
+      g.air.cloud = damp(g.air.cloud, smooth(0.05, 0.62, here), 1.4, dt); g.rain = damp(g.rain, smooth(0.45, 1, here), 0.7, dt); wet = Math.max(wet, damp(wet, g.rain, 0.35, dt)); b.wet = wet; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * smooth(0.02, 0.5, here) * (1 - 0.4 * g.rain);
+      gloom = Math.max(gloom, here); for (const r of rooms) if (!r.on && gloom > r.at * 0.8) { r.on = true; L!.glow(r.id, ...r.c); }
+      // far off, a bolt: two strokes, the second one longer, and the street is white for a blink
+      if (g.rain > 0.55) { next -= dt; if (next < 0) { next = 11 + d() * 9; bolt = 0; g.sound.thunder(0.5 + d() * 1.3); } } bolt += dt; g.air.flash = g.rain * (Math.exp(-bolt * 26) + (bolt > 0.13 ? 0.75 * Math.exp(-(bolt - 0.13) * 9) * (0.8 + 0.2 * Math.sin(bolt * 90)) : 0));
+      if (!said && here > 0.75) { said = true; g.hud.say("Third year, layoffs everywhere. My CVs went nowhere."); }
       const near = ready && Math.abs(b.x - 75) < 110 && b.z > 120; mesh.visible = paper.under.visible = near; if (!near) return;
       const gust = 1.5 + noise1(t * 0.45) * 2.6 + smooth(0.72, 0.95, noise1(t * 0.8 + 7)) * 2.2, steps = Math.max(1, Math.ceil(dt * 90)), h = dt / steps, eye = g.rig.camera.position; let thrown = 0;
       S.forEach((s, i) => {

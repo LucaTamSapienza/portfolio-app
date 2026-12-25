@@ -1,37 +1,97 @@
-// Minerva at the university, at the blue hour. You ask, and the right books fly out of the water.
-import { Group, PointLight, SphereGeometry, Vector3 } from "three/webgpu";
+// Minerva at the university, at the blue hour. A flock of books turns above her head. Ask, and the right ones come down
+// and open in front of you, each with its source. When there is no source, they all fly off.
+import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { softAt } from "../actors/lit.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
-import { damp } from "../core/math.ts";
+import { softly, tintOf, type Soft } from "../core/matter.ts";
+import { clamp, damp, lerp, smooth } from "../core/math.ts";
 import { ASK, type Fact } from "../words.ts";
-import { asStatic } from "../world/sun.ts";
+import { asMoving } from "../world/sun.ts";
+import { bindings } from "./bindery.ts";
+import { Book, Flight, PAGE } from "./book.ts";
+import { Flock } from "./flock.ts";
+import { WATER, goddessOf } from "./goddess.ts";
 import { find } from "./library.ts";
-import { block, lamps, plain, thing, view, words } from "./kit.ts";
+import { view } from "./kit.ts";
+
+/** Where he stands, where she sits (on the rim, of course), and where we look from. */
+const WIDE = { stand: [-0.46, 90.25], rim: [-0.3, 0.47, 91.42], look: [1.95, 2.6, 100] } as const, TALL = { stand: [-0.03, 90.4], rim: [0.86, 0.47, 91.42], look: [0, 0.1, 100] } as const, EYE = [0.62, 1.56, 87.1] as const, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
 
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.ask, s = place.plan.props.find((p) => p.type === "minerva")!, head = new Group(); head.position.set(s.x, s.y, s.z); head.rotation.y = s.yaw; place.root.add(head);
-  head.add(block(4.4, 1.4, 3.4, 0x9a9282, 0, 0.7, 0)); const skull = thing(new SphereGeometry(1.75, 32, 24), plain(0xb9b0a0, 0.7)); skull.scale.set(0.85, 1.25, 1); skull.position.y = 3.6; skull.castShadow = true; head.add(skull, block(0.35, 0.8, 0.5, 0xb9b0a0, 0, 3.5, 1.7)); asStatic(head);
-  const glow = new PointLight(0xffc98a, 14, 26, 1.5); glow.position.set(s.x, 1.2, s.z - 5); place.root.add(glow); lamps(g, [glow], head); let want = 14; const books: { n: Group; from: Vector3; to: Vector3; t: number; out: boolean }[] = []; const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!;
-  const eye = new Vector3(0, 1.75, 85.2);
-  const shelve = () => { for (const b of books) { b.out = true; b.t = 0; b.from.copy(b.n.position); b.to.set(b.from.x * 1.4, -0.4, 108); } };
-  const bring = (facts: Fact[]) => facts.forEach((f, i) => {
-    const n = new Group(), c = [0x6b2a22, 0x24443a, 0x2b3557][i % 3], cover = words([{ text: f.title, size: 0.06, weight: 700, font: "Georgia, 'Times New Roman', serif" }], { w: 0.42, h: 0.6, px: 700, ink: "#ecd9ae", paper: null, align: "center", pad: 0.07 }); n.add(block(0.46, 0.64, 0.07, c), block(0.43, 0.6, 0.055, 0xe9e0cc, 0.012, 0, 0)); cover.position.z = 0.037; n.add(cover); place.root.add(n);
-    const from = new Vector3((i - 1) * 2 + s.x, 0.1, 104 + i * 3), to = new Vector3(eye.x + (i - (facts.length - 1) / 2) * 0.72, eye.y + 0.16, eye.z + 2.15); n.position.copy(from); lamps(g, [glow], n); books.push({ n, from, to, t: -i * 0.22, out: false });
-  });
+  const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
+  const sky: Soft = light ? softAt(light, X, 6, Z) : softly(); if (light) { tintOf(sky, 3, 0.42, 0.27, 0.15); sky.y = 3; sky.low = 0; sky.high = 14; }
+  const flock = new Flock(phone ? 90 : 140, bindings(), sky); place.root.add(flock.mesh); asMoving(flock.mesh); flock.mesh.layers.disable(2);
+  // by the light of the lamps under her chin and of the page itself
+  const lamp = softly(); [[0.42, 0.40, 0.42], [0.42, 0.40, 0.42], [0.46, 0.46, 0.54], [0.60, 0.40, 0.22], [0.50, 0.40, 0.30], [0.62, 0.54, 0.44]].forEach((c, i) => { tintOf(lamp, i, c[0], c[1], c[2]); tintOf(lamp, i + 6, c[0], c[1], c[2]); });
+  const box = document.querySelector<HTMLElement>("#ask")!, form = box.querySelector("form")!, field = box.querySelector("input")!, chips = box.querySelector<HTMLElement>(".chips")!, answer = box.querySelector<HTMLElement>(".answer")!, out = box.querySelector<HTMLButtonElement>(".leave")!;
+  const eye = new Vector3(...EYE), face = new Quaternion(), right = new Vector3(), up = new Vector3(), ahead = new Vector3(); let set: typeof WIDE | typeof TALL = WIDE;
+  const aim = () => { set = upright() ? TALL : WIDE; const M = new Matrix4().lookAt(eye, new Vector3(...set.look), new Vector3(0, 1, 0)); face.setFromRotationMatrix(M); M.extractBasis(right, up, ahead); ahead.negate(); }; aim();
+  let books: Flight[] = [], given: Flight[] = [], front = 0, want = 0, flood = 1, on = false, leave: (() => void) | null = null, near = 0, rustle = 0, heading: { x: number; z: number; yaw: number; t: number; then?: () => void } | null = null; const spot = new Vector3(), tilt = new Quaternion(), AX = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
+
+  /** On a wide screen the book on the left and her on the right, on a tall one the book under her. The others wait above it, half as large. */
+  const arrange = () => {
+    const a = innerWidth / innerHeight, tall = set === TALL, fov = (FOV * lerp(1, 1.25, smooth(1.25, 0.55, a)) * Math.PI) / 180, foot = ((box.hidden ? 0 : box.offsetHeight) + innerHeight * 0.04) / innerHeight, wide = PAGE.w * 2; let q = 0;
+    books.forEach((b, i) => {
+      if (b.away) return; const me = i === front, k = me ? 0 : q++, d = me ? 0.92 : 1.2 + k * 0.12, H = 2 * d * Math.tan(fov / 2), W = H * a, hp = me ? (tall ? Math.min(0.385 * H, (0.84 * W * PAGE.h) / PAGE.w) : Math.min(0.47 * H, (0.435 * W * PAGE.h) / wide)) : tall ? Math.min(0.11 * H, (0.31 * W * PAGE.h) / wide) : Math.min(0.17 * H, (0.17 * W * PAGE.h) / wide), s = hp / PAGE.h; b.big = s;
+      const x = me ? (tall ? -(PAGE.w * s) / 2 : -0.235 * W) : tall ? (k ? 0.32 : -0.32) * W : (k ? -0.345 : -0.125) * W, y = me ? (tall ? (foot - 0.5) * H + hp * 0.54 : Math.max(-0.02 * H, (foot - 0.5) * H + hp * 0.54)) : tall ? (foot - 0.5) * H + 0.475 * H : (k ? 0.315 : 0.335) * H;
+      b.goal.copy(eye).addScaledVector(ahead, d).addScaledVector(right, x).addScaledVector(up, y); b.look.copy(face).multiply(tilt.setFromAxisAngle(AX, me ? -0.16 : 0.14)); if (!tall) b.look.multiply(tilt.setFromAxisAngle(UP, me ? 0.13 : 0.1));
+    });
+  };
+  const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; g.sound.hit("paper", 0.5); mark(); };
+  const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
+  const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
-    q = q.trim(); if (!q) return; field.value = ""; shelve(); const f = find(q); answer.innerHTML = ""; want = f.length ? 30 : 2.5;
-    if (!f.length) { answer.textContent = "No source, no answer."; g.sound.hit("thud", 0.5); return; }
-    bring(f); g.sound.hit("paper"); f.forEach((x, i) => { g.sound.note([64, 67, 71][i], 0.35, i * 0.22 + 0.5); const p = document.createElement("p"); p.append(x.text + " "); const a = document.createElement(x.url ? "a" : "span"); a.textContent = x.source; if (x.url) { (a as HTMLAnchorElement).href = x.url; if (!x.url.startsWith("mailto")) (a as HTMLAnchorElement).target = "_blank"; (a as HTMLAnchorElement).rel = "noopener"; } a.className = "source"; p.append(a); answer.append(p); });
+    q = q.trim(); if (!q) return; field.value = ""; shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length);
+    if (!f.length) { const p = document.createElement("p"); p.textContent = "No source, no answer."; answer.append(p); flock.scatter(); want = 0; flood = 0.32; g.sound.hit("paper", 1); g.sound.hit("thud", 0.4); return; }
+    flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
+    f.forEach((x, i) => {
+      g.sound.note([64, 67, 71][i], 0.35, i * 0.3 + 1.4); const li = document.createElement("li"), p = document.createElement("span"), a = document.createElement(x.url ? "a" : "span"); p.className = "sr"; p.textContent = `${x.title}. ${x.text} Source: `; a.textContent = x.source; a.className = "source"; if (a instanceof HTMLAnchorElement) { a.href = x.url!; if (!x.url!.startsWith("mailto")) a.target = "_blank"; a.rel = "noopener"; }
+      const b = document.createElement("button"); b.type = "button"; b.textContent = x.title; b.setAttribute("aria-label", `Bring forward: ${x.title}`); b.onclick = () => choose(books.indexOf(given[i])); li.append(b, p, a); ul.append(li);
+    }); answer.append(ul); mark();
   };
-  const submit = (e: Event) => { e.preventDefault(); ask(field.value); }; let leave: (() => void) | null = null;
+  const bring = (f: Fact[]) => { front = books.length; given = []; f.forEach((x, i) => { const t = flock.take(spot.set(X + (i - 1) * 2.5, 5.5, Z - 3)), b = new Book(x, t.kind, lamp, phone ? 0.5 : 1); place.root.add(b.root); asMoving(b.root); b.root.traverse((o) => o.layers.disable(2)); const fl = new Flight(b, t.at, t.v, i * 0.32); fl.seat = t.i; books.push(fl); given.push(fl); }); arrange(); };
+
+  const submit = (e: Event) => { e.preventDefault(); ask(field.value); };
   const act = async () => {
-    const r = g.rider; r.dismount(g.journey.world); g.rig.play(view([eye.x, eye.y, eye.z], [s.x, 2.7, s.z], 40), 2.4); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources."); await g.clock.wait(2.2);
-    chips.innerHTML = ""; for (const q of ASK) { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.onclick = () => ask(q); chips.append(b); } answer.textContent = ""; box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
-    await new Promise<void>((d) => { leave = d; const x = box.querySelector<HTMLButtonElement>(".leave")!; x.onclick = () => d(); const stop = g.input.on("back", () => { stop(); d(); }); field.onkeydown = (e) => { if (e.key === "Escape") d(); }; });
-    box.hidden = true; form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); shelve(); want = 14; r.mount(); g.rig.snap(r.subject());
+    const r = g.rider, c = g.clock; on = true; const off = r.dismount(g.journey.world); g.hud.keys(false); aim(); g.rig.play(view([...EYE], [...set.look], FOV), 3.2); g.hud.say("I worked on Minerva, the Italian language model. My part was finding the sources.");
+    await c.wait(off + 0.05); heading = { x: set.stand[0], z: set.stand[1], yaw: set === TALL ? -0.05 : 0.12, t: 0 }; await c.wait(Math.max(0.6, 2.6 - off));
+    chips.replaceChildren(...ASK.map((q) => { const b = document.createElement("button"); b.type = "button"; b.textContent = q; b.onclick = () => ask(q); return b; })); answer.replaceChildren(); box.classList.remove("lost"); box.hidden = false; form.addEventListener("submit", submit); if (!g.input.touch) field.focus({ preventScroll: true });
+    const stops: (() => void)[] = []; await new Promise<void>((d) => {
+      leave = d; out.onclick = () => d(); stops.push(g.input.on("back", d), g.input.on("tap", () => choose(touched())), g.input.on("key", (k: string) => { if (/^Arrow(Left|Right)$/.test(k)) turn(k === "ArrowRight" ? 1 : -1); }));
+      field.onkeydown = (e) => { if (e.key === "Escape") d(); else if (!field.value && /^Arrow(Left|Right)$/.test(e.key)) turn(e.key === "ArrowRight" ? 1 : -1); };
+    });
+    stops.forEach((s) => s()); leave = null; field.onkeydown = null; box.hidden = true; form.removeEventListener("submit", submit); field.blur(); g.stage.canvas.focus(); shelve(); want = 0; flood = 1; heading = null; on = false; g.hud.hush(); if (r.mode === "walk") r.board();
   };
+  const turn = (s: number) => { const l = books.map((_, i) => i).filter((i) => !books[i].away); if (l.length > 1) choose(l[(l.indexOf(front) + s + l.length) % l.length]); };
+  /** The waiting book under the finger. A little larger than it looks, because fingers are. */
+  const touched = () => {
+    const { nx, ny } = g.input.pointer, cam = g.rig.camera; return books.findIndex((b, i) => {
+      if (b.away || i === front) return false; const r = b.book.root, s = r.scale.x, c = spot.copy(r.position).project(cam), x = c.x, y = c.y, e = spot.copy(r.position).addScaledVector(right, PAGE.w * s * 1.12).addScaledVector(up, PAGE.h * s * 0.6).project(cam); return Math.abs(nx - x) < Math.abs(e.x - x) && Math.abs(ny - y) < Math.abs(e.y - y);
+    });
+  };
+  /** He walks up to the water. She takes the best seat. */
+  const settle = (dt: number) => {
+    const r = g.rider, c = r.cat; if (r.mode !== "walk" || r.busy) return; if (heading) { const h = heading, dx = h.x - r.x, dz = h.z - r.z, d = Math.hypot(dx, dz); h.t += dt; if (d > 0.16 && h.t < 7) { const k = clamp(d * 1.6, 0.35, 1) / d; r.walk(dt, dx * k, dz * k, d > 4, g.journey.world); } else { r.walk(dt, 0, 0, false, g.journey.world); r.yaw = damp(r.yaw, h.yaw, 5, dt); } }
+    if (!c.out || r.leap) return; const up = c.y > 0.4, tx = set.rim[0], tz = up ? set.rim[2] : set.rim[2] - 0.62, dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz);
+    if (up) { c.pace = damp(c.pace, 0, 12, dt); c.sit = Math.min(1, c.sit + dt * 1.6); c.yaw += (0.1 - c.yaw) * (1 - Math.exp(-4 * dt)); return; }
+    if (d > 0.12) { c.sit = Math.max(0, c.sit - dt * 3); c.pace = damp(c.pace, clamp(d * 1.8, 0.5, 2.6), 6, dt); const y = Math.atan2(dx, dz); c.yaw += Math.atan2(Math.sin(y - c.yaw), Math.cos(y - c.yaw)) * (1 - Math.exp(-9 * dt)); const s = Math.min(d, c.pace * dt); c.x += (dx / d) * s; c.z += (dz / d) * s; c.step += s; return; }
+    const from = new Vector3(c.x, c.y + r.cast.lift, c.z); [c.x, c.y, c.z] = set.rim; c.pace = 0; r.leap = { t: 0, up: false, from, yaw: c.yaw }; c.yaw = 0.1; g.sound.bell(0.5);
+  };
+  const at = m.z - 4;
   return {
-    spots: [{ id: "ask", x: m.x, z: m.z - 4, r: 8, s: place.route.project(m.x, m.z - 6).s, label: "Ask her something", act }], dispose() { box.hidden = true; leave?.(); },
-    update(dt) { glow.intensity = damp(glow.intensity, want, 2.5, dt); for (let i = books.length - 1; i >= 0; i--) { const b = books[i]; b.t += dt / (b.out ? 0.9 : 1.5); const k = Math.max(0, Math.min(1, b.t)), e = 1 - (1 - k) ** 3; b.n.position.lerpVectors(b.from, b.to, e); b.n.position.y += Math.sin(k * Math.PI) * (b.out ? 0.8 : 1.9); b.n.rotation.set((1 - e) * 3, Math.PI + (1 - e) * 5, Math.sin(g.clock.t * 1.3 + i) * 0.02); if (b.out && k >= 1) { b.n.removeFromParent(); books.splice(i, 1); } } },
+    spots: [{ id: "ask", x: m.x, z: at, r: 8, s: place.route.project(m.x, at - 2).s, label: "Ask her something", act }],
+    /** Lulù follows the books as she would follow pigeons. */
+    compass: () => { if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
+    dispose() { box.hidden = true; leave?.(); books.forEach((b) => b.book.dispose()); books = []; she?.dispose(); },
+    update(dt) {
+      const s = g.rider.subject(), d = Math.hypot(s.x - X, s.z - Z), c = g.rig.camera.position; near = damp(near, on ? 1 : smooth(62, 20, d) * 0.62, 0.8, dt);
+      // high and far against the sky for whoever arrives, down around her head for whoever stops
+      const R = flock.roost; const e = Math.hypot(c.x - X, c.z - Z - 9), wide = clamp(e * 0.12, 5.6, 9); R.at.set(X - (on && set === WIDE ? 2.4 : 0), on && set === TALL ? 6.4 : clamp(1.8 + e * 0.185, 8.2, 18), Z + 9); R.wide = damp(R.wide, wide, 1, dt); R.tall = R.wide * 0.36; R.pace = lerp(8.5, 5.4, near); flock.grown = lerp(1, 1.55, smooth(30, 75, e)); flock.tight = lerp(0, 0.5, near); flock.shun.set(X, WATER + 2.1, Z); flock.update(dt);
+      if ((rustle -= dt) < 0) { rustle = 0.25 + Math.random() * 0.8; if (near > 0.4) g.sound.hit("paper", 0.05 + near * 0.1); }
+      if (she) { she.see(Math.hypot(c.x - X, c.z - Z)); she.answer = damp(she.answer, want, 1.3, dt); she.flood = damp(she.flood, flood * (1 + Math.sin(g.clock.t * 1.7) * 0.02), 1.6, dt); she.update(); }
+      if (on && upright() !== (set === TALL)) { aim(); g.rig.play(view([...EYE], [...set.look], FOV), 0.8); heading = { x: set.stand[0], z: set.stand[1], yaw: 0, t: 0 }; } if (on) settle(dt); if (books.length) arrange();
+      for (let i = books.length - 1; i >= 0; i--) { const b = books[i], was = b.home; b.lead(dt); if (b.update(dt, g.clock.t, i, R.at)) { flock.give(b.seat, b.book.root.position, spot.set(0, 2, 4)); b.book.dispose(); books.splice(i, 1); if (front > i) front--; } else if (b.home && !was) g.sound.hit("paper", 0.6); }
+    },
   };
 };

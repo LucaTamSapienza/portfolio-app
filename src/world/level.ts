@@ -46,7 +46,7 @@ export class Probes {
   /** Height of the ground under a point; the engine sets it for the rider, flat places leave it alone. */
   readonly ground = uniform(0);
 }
-export interface Level { root: Group; /** What its materials read their light from. */ light: Light; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
+export interface Level { root: Group; /** What its materials read their light from. */ light: Light; farPines: FarPine[]; covers: Set<string>; probes: Probes; info: LevelInfo; sky: Texture; /** Lights the room behind a pane (piece number from `anchors` or `lit`). */ glow(piece: number, r: number, g: number, b: number): void; /** Pieces whose name matches, standing in a rectangle of the plan: windows and shops that somebody will light. */ rooms(name: RegExp, x0: number, z0: number, x1: number, z1: number): number[]; /** Call it when the eye has moved a few metres: windows, pipes and pots too far to be told apart are not drawn. */ look(x: number, z: number, reach?: number): void;
   /** Light baked on a named wall (`mural`), as a node: use it as `lightMapNode` of whatever hangs on that wall. */ wallLight(name: string, p?: N): N;
   /** The eye opens in a dark street and closes in the open: exposure for somebody at x, z looking along `yaw`. Follow it over a second or so. */ exposure(x: number, z: number, yaw?: number): number; dispose(): void }
 /** The few stars that a city leaves in its sky, to be added to the dome of a place where `info.skyE` is under 0.1. `d` is the direction looked at. */
@@ -154,5 +154,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   }, exposure(x, z, yaw) {
     let t = 0, n = 0; for (const d of yaw === undefined ? [0] : [0, 7, 15, 25]) { t += Math.log(Math.max(1e-3, probes.level(x + Math.sin(yaw ?? 0) * d, z + Math.cos(yaw ?? 0) * d))); n++; }
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
+  }, rooms(name, x0, z0, x1, z1) {
+    const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
   }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }
