@@ -12,6 +12,8 @@ interface Take { from: number; to: number; yaw: number; dist?: number; low?: num
 export const TAKES: Record<PlaceName, Take[]> = {
   borgata: [
     { from: 22, to: 62, yaw: -0.5, dist: 1.02, low: 0.22, side: 0.35, lens: -4 },
+    // down by the wheel, with the sun coming along the road
+    { from: 60, to: 103, yaw: 0.24, dist: 0.82, low: 0.6, up: 0.1, side: -0.32, lens: 3 },
     { from: 132, to: 196, yaw: -0.78, dist: 1.06, low: 0.3, side: 0.6, lens: -6 },
     { from: 232, to: 292, yaw: 0.52, dist: 1.04, low: 0.2, side: -0.3, lens: -4 },
     { from: 316, to: 362, yaw: -0.3, dist: 1.12, low: 0.52, up: 0.13, side: 0.3, lens: 3 },
@@ -21,8 +23,10 @@ export const TAKES: Record<PlaceName, Take[]> = {
     { from: 10, to: 50, yaw: 0.5, dist: 1, low: 0.1, side: -0.3, lens: -3 },
     { from: 58, to: 112, yaw: -0.86, dist: 0.87, low: 0.12, side: 0.5, lens: 1 },
     { from: 112, to: 184, yaw: 0.05, dist: 1.2, low: 0.42, up: 0.17, side: -0.2, lens: 5 },
-    { from: 206, to: 262, yaw: 0.46, dist: 1.04, low: 0.38, up: 0.03, side: -0.3, lens: -3 },
-    { from: 270, to: 316, yaw: -0.42, dist: 1, low: 0.3, side: 0.35, lens: -3 },
+    // the storm is three pictures and not one: the whole street from above, with everything that flies in it; him from the side, against the lamps; the wheel in the water
+    { from: 198, to: 240, yaw: 0.3, dist: 1.5, low: -0.8, up: -0.03, side: -0.25, lens: 4, ease: 14 },
+    { from: 232, to: 274, yaw: 0.92, dist: 0.95, low: 0.4, side: -0.5, lens: -4, ease: 14 },
+    { from: 274, to: 320, yaw: -0.26, dist: 0.78, low: 0.62, up: 0.09, side: 0.3, lens: 3 },
   ],
   martes: [
     { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },

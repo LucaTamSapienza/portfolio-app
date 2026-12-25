@@ -68,7 +68,7 @@ export const mural: PlayMaker = (g: Game, place: Place): Play => {
     if (x > z.x - 1 && x < 6 && at > z.from - lead() - 4 && at < z.to + 12) {
       const want = clamp(at + lead(), far, z.to + SPAN + 2);
       if (want > far) { far = want; hiss -= dt; if (hiss < 0 && r.bike.speed > 1 && far < z.to + SPAN) { g.sound.hit("spray"); hiss = 0.34; } }
-      if (!said && at > z.from - 4) { said = true; g.hud.say("My first two years at Sapienza."); }
+      if (!said && at > z.from - 4 && at < z.from + 48) { said = true; g.hud.say("My first two years at Sapienza."); }
     }
     if (w) { w.brush.value = damp(w.brush.value, far, 5, dt); w.dry.value = damp(w.dry.value, w.brush.value, 0.9, dt); }
   } };
