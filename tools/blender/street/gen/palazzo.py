@@ -30,7 +30,7 @@ class Wall(Front):
     def worn(s, y, prof, u0, u1, col, mat, age, mask, chart):
         """The same cornice after a hundred and thirty years, for whoever passes under it: the nose has lost its edge and here and there a bite, rain has left its
         black on the top and under the drip, and the wall below lies in its shade. It borrows the light of the clean one, which stays on phones."""
-        rng = np.random.default_rng(int(abs(s.O[0] * 331 + s.O[2] * 173 + y * 59)) + 3); n = max(3, int((u1 - u0) / .42)); u = np.linspace(u0, u1, n + 1); u[1:-1] += rng.uniform(-.13, .13, n - 1); k = len(prof); far = prof[:, 0].max(); nose = np.clip(prof[:, 0] / far, 0, 1) ** 2
+        rng = np.random.default_rng(int(abs(s.O[0] * 331 + s.O[2] * 173 + y * 59)) + 3); n = max(3, int((u1 - u0) / .62)); u = np.linspace(u0, u1, n + 1); u[1:-1] += rng.uniform(-.19, .19, n - 1); k = len(prof); far = prof[:, 0].max(); nose = np.clip(prof[:, 0] / far, 0, 1) ** 2
         bite = np.where(rng.random(n + 1) < .13, rng.uniform(.25, .75, n + 1), rng.uniform(.03, .13, n + 1)); bite[[0, -1]] = .05; o = prof[None, :, 0] * (1 - bite[:, None] * nose[None]) - .002 * (prof[None, :, 0] > 0); h = prof[None, :, 1] + rng.normal(0, .003, (n + 1, 1)) - (bite[:, None] > .2) * .02 * nose[None]
         pl = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))]); wash = np.interp(u, np.arange(u0 - 1, u1 + 2.2, 1.1), rng.uniform(0, 1, len(np.arange(u0 - 1, u1 + 2.2, 1.1)))); P, N, uv, T, M, L, F = [], [], [], [], [], [], []
         for e in range(k - 1):
