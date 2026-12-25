@@ -50,7 +50,7 @@ class Ground:
         W = to_xz(L); y = s.p.y(W[:, 0], W[:, 1]); e = 0.25
         N = np.stack([-(s.p.y(W[:, 0] + e, W[:, 1]) - s.p.y(W[:, 0] - e, W[:, 1])) / (2 * e), np.ones(len(W)), -(s.p.y(W[:, 0], W[:, 1] + e) - s.p.y(W[:, 0], W[:, 1] - e)) / (2 * e)], 1); N /= np.linalg.norm(N, axis=1)[:, None]
         bx = chart_box; ch = s.b.atlas.chart(bx[2] - bx[0], bx[3] - bx[1], dens)
-        s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint(L, W) if callable(tint) else tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch)
+        s.b.add(chunk, mat, np.stack([W[:, 0], y + lift * (s.fall(W) if lift else 1), W[:, 1]], 1), N, up_facing(W, F), to_uv(L, W), tint(L, W) if callable(tint) else tint, mask(L, W) if callable(mask) else (mask or (0, 0, 0, 0)), L - np.array(bx[:2]), ch); return ch
     def inside(s, g):
         """What is inside the picture and outside the tunnels: there the ground is theirs."""
         g = g.difference(s.p.holes); return g if s.only is None else g.intersection(s.only)
@@ -89,12 +89,12 @@ class Ground:
                     for q in s.local(r, mine, s0, s1, a, b):
                         s.emit(s.cell(r, k), "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
                     left = left.difference(r.ribbon(a, b, s0, s1))
-        s.squares = {}
+        s.squares = {}; s.sheets = {}
         for surf, g in squares.items():
             g = s.inside(g.buffer(-0.01).buffer(0.035))      # a finger under the edge of the road: no light through the seam
             for i, q in enumerate(polys(g)):
                 if q.area < 1: continue
-                s.squares.setdefault(surf, []).append(q); b = q.bounds; c = "_".join(str(int(v // 48)) for v in q.centroid.coords[0]); s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5))
+                s.squares.setdefault(surf, []).append(q); b = q.bounds; c = "_".join(str(int(v // 48)) for v in q.centroid.coords[0]); s.sheets.setdefault(surf, []).append((q, 0)); s.sheets[surf][-1] = (q, s.emit(f"b{c}", {"travertine": "paving"}.get(surf, surf), q, lambda L: L, lambda L, W: W, b, lift=-.004, dens=8 if q.area < 900 else 5, tint=(.60, .555, .47, .6) if surf == "travertine" else (1, 1, 1, .5)))
         s.covered = unary_union([taken, walk_all] + [q for v in s.squares.values() for q in v])
     def kerbs(s, stone="kerb", width=0.13):
         """Kerb stones about a metre long, each a little out of line, wherever a pavement meets the road."""

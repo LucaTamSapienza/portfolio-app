@@ -11,11 +11,12 @@ import { mural } from "./play/mural.ts";
 import { gulls, pigeons } from "./play/pigeons.ts";
 import { storm } from "./play/papers.ts";
 import { traffic } from "./play/traffic.ts";
+import { neighbours } from "./play/volsci.ts";
 import { reading } from "./ui/reading.ts";
 import type { PlaceName } from "./world/place.ts";
 
 const q = new URLSearchParams(location.search), game = new Game(document.querySelector<HTMLCanvasElement>("#game")!);
-game.plays = { borgata: [home, piano, tweet, traffic, ginger, pigeons, cold], sanlorenzo: [mural, storm, panda, ginger, pigeons], martes: [office, traffic, ginger, pigeons], minerva: [minerva, ginger, cold], colosseo: [arches, ginger, gulls, cold] };
+game.plays = { borgata: [home, piano, tweet, traffic, ginger, pigeons, cold], sanlorenzo: [mural, storm, panda, ginger, pigeons, neighbours], martes: [office, traffic, ginger, pigeons], minerva: [minerva, ginger, cold], colosseo: [arches, ginger, gulls, cold] };
 (window as any).roma = game;
 const page = reading(game);
 document.querySelector("#to-colosseum")!.addEventListener("click", () => void game.jump("colosseo"));

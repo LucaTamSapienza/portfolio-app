@@ -2,13 +2,14 @@
 import numpy as np
 from shapely.geometry import Polygon
 from .mesh import UP, v3, unit, hexrgb
-from . import parts as K
+from . import parts as K, scalo
 
 LOOK = {   # skin, colour, coping, thickness, buttress every so many metres
     "railway": ("brick", (.86, .80, .74), "#b3ab98", .8, 6.2), "parapet": ("plaster", (.72, .68, .60), "#b9b1a1", .3, 0), "travertine": ("slab", (.76, .71, .61), "#c9c0ad", .45, 0), "tuff": ("tuff", (1.05, 1.0, .95), "#b3a88f", .5, 0), "basin": ("slab", (.62, .585, .51), "#a8a190", .5, 0),
 }
 def wall(S, w, seed):
     if w["style"] == "hoarding": return hoarding(S, w, seed)
+    if S.plan.name == "sanlorenzo" and w["style"] == "railway" and w.get("id") != "mural": return scalo.railway(S, w, seed)
     rng = np.random.default_rng(500 + seed); mat, tint, cope, th, butt = LOOK[w["style"]]; th = w.get("thick") or th; mural = w.get("id") == "mural"; bag = S.bag; pts = np.array(w["pts"], float); H = w["h"]
     if mural: mat, tint = "plaster", (.70, .665, .60)
     since = 9.0
@@ -34,7 +35,8 @@ def wall(S, w, seed):
             face(th / 2, U3, 1, True); face(-th / 2, U3, -1, w["style"] in ("travertine", "tuff", "parapet", "basin"))
             along = unit(v3(p1[0], g1, p1[1]) - v3(p0[0], g0, p0[1])); mid = v3(*((lambda q: (q[0], (g0 + g1) / 2, q[1]))((p0 + p1) / 2))); ov = .06 if H > 1.4 else .04; hc = .16 if H > 2 else .12; stones = max(1, round(step / 1.4))
             for j in range(stones): t = (j + .5) / stones - .5; bag.box(ch, "sill" if mat != "slab" else "slab", mid + along * t * step + UP * (H + hc / 2 - .01 + rng.normal(0, .003)), along, unit(np.cross(N3, along)), N3, (step / stones - .006, hc, th + 2 * ov), bevel=.02, tint=(*(np.array(hexrgb(cope)) * rng.uniform(.86, 1.04)), .8), mask=(.2, 0, .2, rng.random()), dens=7, faces="uflrbd", uv0=(rng.uniform(0, 9), rng.uniform(0, 9)))
-            if H > 2: bag.sweep(ch, "sill", [O + UP * g0 + N3 * th / 2, O + U3 * step + UP * g1 + N3 * th / 2], [(.08, -.4), (.08, .55), (.03, .62), (0, .63)], side=N3, tint=(*hexrgb("#9c9484"), .9), mask=[(0, 1, 0, 0), (0, .3, 0, 0), (.3, 0, 0, 0), (0, 0, 0, 0)], dens=7, uv0=uv0)
+            if mural: scalo.foot(S, O + N3 * th / 2, U3, N3, step, g0, g1, uv0, i)
+            elif H > 2: bag.sweep(ch, "sill", [O + UP * g0 + N3 * th / 2, O + U3 * step + UP * g1 + N3 * th / 2], [(.08, -.4), (.08, .55), (.03, .62), (0, .63)], side=N3, tint=(*hexrgb("#9c9484"), .9), mask=[(0, 1, 0, 0), (0, .3, 0, 0), (.3, 0, 0, 0), (0, 0, 0, 0)], dens=7, uv0=uv0)
             if butt and not mural:
                 for x in np.arange(butt / 2, step, butt): bag.box(ch, mat, O + U3 * x + N3 * (th / 2 + .12) + UP * (g0 + slope * x + (H - .5) / 2), U3, UP, N3, (.9, H + .3, .28), bevel=.015, tint=(*tint, age), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x + uv0[0], 0))
             class o: pass
@@ -59,6 +61,7 @@ def hoarding(S, w, seed):
 
 def viaduct(S, b):
     """A road on stilts over the street: beams, a stained deck, square piers. The rail lines pass above and nobody looks up."""
+    if S.plan.name == "sanlorenzo": return scalo.viaduct(S, b)
     P = np.array(b["poly"], float); U, V = P[1] - P[0], P[3] - P[0]; L, W = np.linalg.norm(U), np.linalg.norm(V); U, V = U / L, V / W; base = float(np.median(S.plan.y(P[:, 0], P[:, 1]))); y = base + 6.1; ch = "viaduct"; U3, V3 = v3(U[0], 0, U[1]), v3(V[0], 0, V[1]); O = v3(P[0][0], 0, P[0][1]); con = (.60, .57, .52); at = lambda u, v, h: O + U3 * u + V3 * v + UP * h; F = np.cross(U3, UP)
     down = 1 if np.cross(U3, V3)[1] < 0 else -1
     S.bag.panel(ch, "cement", at(0, 0, y + .9) if down > 0 else at(0, W, y + .9), U3, V3 * down, np.linspace(0, L, 13), [0, W], None, (*con, .8), lambda u, v: (.6, 0, .8, 0), 5)

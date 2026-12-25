@@ -386,7 +386,7 @@ def build_car(c):
         return h * np.clip((P[..., 1] - y0 - .04) / .10, 0, 1) * np.clip(np.abs(P[..., 0]) / .25 - 1.2, 0, 1)
     plain = B; calm = (B.displaced(press) if L == 0 and lines_ else B).S; B = B.displaced(lambda P, u, v: (press(P, u, v) if L == 0 and lines_ else 0) + flare(P, u, v)); S = B.S; fz = B.side; one = lambda p: B.side([p])[0]; F1 = lambda p: B.front([p])[0]; R1 = lambda p: B.back([p])[0]
     flared = plain.displaced(flare).S; swell = np.vstack([plain.side([(zc + r * math.cos(t), R + r * math.sin(t)) for t in np.linspace(.12, math.pi - .12, 15 if L == 0 else 8)]) for zc in (zF, zR) for r in ((Ra + .022, Ra + .050, Ra + .085, Ra + .13) if L == 0 else (Ra + .05, Ra + .12))]) if L < 2 else None
-    k = dict(gap=.002, r=.001, depth=.022, a=7, hmax=.18, ds=.045, crease=True, flange_mat="black_hole", calm=calm, extra=swell); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
+    k = dict(gap=c.get("gap", .002), r=c.get("edge", .001), depth=.022, a=7, hmax=.18, ds=.045, crease=True, flange_mat="black_hole", calm=calm, extra=swell); paint = lambda lp, **q: res["paint"].extend(both(panel(S, lp, q.pop("mat", "paint"), **dict(k, **q))))
     def arc(zc, r, a0, a1, n=30): t = np.linspace(a0, a1, n); return np.stack([zc + r * np.cos(t), R + r * np.sin(t)], 1)
     foot = lambda y, r=Ra: math.asin((y - R) / r); HL, (zd1, zb), (Af, Bf, Cf, Df), (Ar, Br, Cr, Dr), yef, yrb, xt = c["hood"], c["doors"], c["lamp"], c["tail"], c["bumper_f"], c["bumper_r"], c["gate"]
     zq = c.get("rear_door"); hood = lambda z: float(lerp(HL, z)); zh = HL[0][0]
@@ -496,6 +496,12 @@ def build_car(c):
         for s_ in (-1, 1):
             res["plate"] += xf(extrude(poly_r([(s_ * (w - .002), -h + .002, .004), (s_ * (w - .002), h - .002, .004), (s_ * (w - .036), h - .002), (s_ * (w - .036), -h + .002)]), .003, .0032, "plate_blue", r=0, axis="z", caps=(False, True)), Rn, o)
     x, y = c.get("reflector", (.50, .40)); q = B.back(poly_r([(x - .06, y - .014, .006), (x + .06, y - .014, .006), (x + .06, y + .014, .006), (x - .06, y + .014, .006)])); res["lamps"] += both(panel(T, q, "reflector_red", gap=0, r=.001, depth=.004, a=20))
+    # what is too thin to be cut out of the shell: the outline of a sliding door, its rail, a moulding round the wheels
+    on = lambda pts, d: (lambda q_: S(q_[:, 0], q_[:, 1]) + S.frame(q_[:, 0], q_[:, 1])[1] * d)(fz(A(pts)))
+    for pts, r_, mt, d_out in c.get("seams", ()) if L < 2 else ():
+        res["black"] += both(tube(on(np.vstack([run(p_, q_, 10)[:-1] for p_, q_ in zip(pts, pts[1:])] + [A([pts[-1]])]), d_out), r_, mt, n=5, a=20, smooth=False))
+    if c.get("arch_lip") and L < 2:
+        for zc in (zF, zR): res["black"] += both(tube(on(arc(zc, Ra + .014, foot(y0 + .04), math.pi - foot(y0 + .04), 40), .004), .020, "plastic_black", n=8, ry=.55, smooth=False))
     for lp, mt in c.get("trim", ()):                              # rubbing strips and the like, seen from the side
         res["black"] += both(panel(plain.S.displaced(lambda P, u, v: np.full(P.shape[:-1], .014)), plain.side(poly_r(lp)), mt, gap=0, r=.004, depth=.020, a=8, hmax=.12, ds=.07))
     for end, y1_, y2_, mt in c.get("bands", ()):                  # black strips that run round a bumper
@@ -538,14 +544,14 @@ CITY = dict(belt=.945, top=1.420, sill=.290, low=.200, R=.290, W=.165, rim=.190,
             windows=[([(-.365, .970), (.470, .970)], [(.470, .970), (.440, 1.010), (.310, 1.130)], [(.310, 1.130), (.180, 1.245), (.030, 1.345)], [(.030, 1.345), (-.365, 1.368)], [(-.365, 1.368), (-.365, .970)]), ([(-.985, 1.005), (-.475, .970)], [(-.475, .970), (-.475, 1.366)], [(-.475, 1.366), (-.815, 1.350)], [(-.815, 1.350), (-.985, 1.005)])], win_r=.045,
             pillars=([(-.466, .972), (-.374, .972), (-.374, 1.366), (-.466, 1.366)],), handles=((-.29, .800),), plate_f=.480, plate_r=.470, seat=.0, bench=-.80, mirror_mat="paint", handle_mat="chrome", tail_cut=((0, .24, "glass_clear", "reflector"), (.24, .52, "glass_orange", "reflector_orange"), (.52, 1, "glass_red", "reflector_red")), spokes=8, lamp_bow=(.012, .022, .030, .012), tail_flat=True, tail_bow=(.006, .012, .004), rw_r=.075, reflector=(.56, .300), bands=(("front", .225, .575, "plastic_black"),), bumper_mat_r="plastic_black")
 VAN = dict(belt=1.050, top=1.750, sill=.330, low=.225, R=.305, W=.175, rim=.190, arch=.345, axles=(1.32, -1.36), lip=.840, bumper_f=.560, bumper_r=.470,
-           ys=[.20, .27, .36, .50, .64, .78, .90, .98, 1.050], wide=[(.20, .74), (.27, .815), (.36, .840), (.50, .850), (.64, .852), (.78, .848), (.90, .838), (.98, .826), (1.05, .812)], cabin=[(1.05, .812), (1.25, .800), (1.5, .775), (1.75, .725)],
+           ys=[.20, .27, .36, .50, .64, .78, .90, .98, 1.050], wide=[(.20, .735), (.27, .806), (.36, .838), (.50, .858), (.64, .864), (.78, .860), (.90, .847), (.98, .833), (1.05, .817)], cabin=[(1.05, .817), (1.25, .800), (1.5, .764), (1.75, .700)],
            nose=[(.20, 1.93), (.32, 2.030), (.48, 2.050), (.62, 2.035), (.84, 1.960), (1.05, 1.80)], back=[(.20, -2.03), (.32, -2.085), (.50, -2.105), (.80, -2.095), (1.05, -2.080)], screen=[(1.05, 1.230), (1.25, 1.010), (1.5, .745), (1.75, .430)], hatch=[(1.05, -2.080), (1.25, -2.062), (1.5, -2.030), (1.75, -1.975)],
-           taper=[(2.05, .88), (1.85, .955), (1.68, .990), (1.3, .995), (.8, 1.0), (-1.4, 1.0), (-2.1, .975)], taper_g=[(1.2, .975), (.7, 1.0), (-1.5, 1.0), (-2.1, .975)], rf=.20, rr=.07, bf=.16, br=.03, nf=.84, nr=.955, grr=.07, gbr=.025,
-           lines=((.905, .0, -.0040, .010), (.560, 0, .0035, .010)), press=(-1.95, 1.45), hood=[(1.10, 1.020), (1.30, .995), (1.48, .960), (1.66, .900)], hood_z=1.26, crown=[(0, 1.065), (.25, 1.050), (.5, 1.020), (.75, .965), (1, .840)], fall=3.4,
+           taper=[(2.05, .88), (1.85, .952), (1.68, .982), (1.3, .992), (.5, 1.0), (-.6, 1.0), (-1.4, .990), (-2.1, .950)], taper_g=[(1.2, .972), (.6, 1.0), (-.6, 1.0), (-1.5, .988), (-2.1, .945)], rf=.20, rr=.11, bf=.16, br=.05, nf=.84, nr=.955, grr=.07, gbr=.025,
+           gap=.0045, edge=.0025, flare=.020, arch_lip=True, lines=((.905, .0, -.0085, .014), (.480, 0, .0060, .014)), press=(-1.95, 1.45), hood=[(1.10, 1.020), (1.30, .995), (1.48, .960), (1.66, .900)], hood_z=1.26, crown=[(0, 1.065), (.25, 1.050), (.5, 1.020), (.75, .965), (1, .840)], fall=3.4,
            doors=(.920, -.120), lamp=((.500, .846), (1.66, .900), (1.74, .690), (.560, .655)), tail=((.7, 1.200), (-2.000, 1.215), (-2.010, .760), (.7, .760)), gate=[(.47, .735), (1.05, .720)], gate_g=[(1.05, .720), (1.75, .640)], bumper_mat="plastic_black", sill_mat="plastic_black",
            mouths=((.40, .690, .800, .03, 2), (.56, .300, .410, .05, 1)), pillar=[(.920, 1.050), (.790, 1.180), (.640, 1.330), (.480, 1.480), (.320, 1.620), (.22, 1.690), (.137, 1.749)], ws=(1.080, 1.690, .715, .640), rw=(None, None, 0, 0), mid=-.75, dome=.055,
            windows=[([(-.045, 1.080), (.830, 1.080)], [(.830, 1.080), (.800, 1.120), (.660, 1.265)], [(.660, 1.265), (.500, 1.425), (.360, 1.555)], [(.360, 1.555), (-.045, 1.585)], [(-.045, 1.585), (-.045, 1.080)])],
-           handles=((.0, .930), (-.24, .930)), plate_f=.500, plate_r=.560, seat=.34, bench=None, trim=(([(-1.00, .560, .01), (.90, .560, .01), (.90, .640, .01), (-1.00, .640, .01)], "plastic_black"),), split=True, reflector=(.62, .380), spokes=6)
+           handles=((.0, .930), (-.26, .930)), plate_f=.500, plate_r=.560, seat=.34, bench=None, trim=(([(-1.00, .560, .01), (.90, .560, .01), (.90, .640, .01), (-1.00, .640, .01)], "plastic_black"),), split=True, seams=(([(-1.02, .345), (-1.02, 1.690)], .0040, "black_hole", 0.0), ([(-1.02, 1.690), (-.120, 1.690)], .0035, "black_hole", 0.0), ([(-1.03, .985), (-1.93, .985)], .0075, "black_hole", .0005), ([(-1.03, 1.003), (-1.93, 1.003)], .0045, "metal_dark", .002)), reflector=(.62, .380), spokes=6)
 
 
 def ape():

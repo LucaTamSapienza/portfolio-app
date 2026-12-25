@@ -5,11 +5,11 @@ from pathlib import Path
 import numpy as np
 from shapely import contains_xy
 from shapely.geometry import box as sbox, Point
-from .mesh import Atlas, Bag, UP, v3, unit, srgb2lin
+from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting
 from .parts import Parts
-from . import campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field
+from . import campus, borgata, school, rettorato, far, palazzo, walls, works, portal, parts as K, green, field, volsci, scalo
 
 class Scene:
     def __init__(s, name, clip=None):
@@ -59,12 +59,13 @@ class Scene:
             elif b["style"] == "school": school.school(s, b)
             elif b["style"] == "viaduct": works.viaduct(s, b)
             elif b["style"] == "rettorato": rettorato.rettorato(s, b)
+            elif b["style"] == "umbertino" and s.plan.name == "sanlorenzo": volsci.palace(s, b)
             else: getattr(palazzo, b["style"])(s, b)
         for i, w in enumerate(s.plan.clip_walls()):
             if w["style"] in ("garden", "railing", "mesh", "hedge"): walls.garden(s, w, i)
             elif w["style"] == "gate": school.gate(s, w)
             else: works.wall(s, w, i)
-        s.cables(); s.G.wild(); s.litter(); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); far.build(s); s.home(); return s
+        s.cables(); s.G.wild(); s.litter(); portal.build(s); s.field and s.field.grow(); (s.plan.name in ("martes", "minerva")) and s.G.verge(1.6 if s.plan.name == "martes" else .5); (s.plan.name == "minerva") and campus.furnish(s); (s.plan.name == "sanlorenzo") and (scalo.furnish(s), volsci.kerb(s)); far.build(s); s.home(); return s
     def home(s):
         """After sunset somebody is in: which panes glow, and how. The rest of the street is lit by its lamps."""
         share = {"minerva": .045, "colosseo": .34, "sanlorenzo": .06}.get(s.plan.name)
@@ -107,10 +108,10 @@ def main():
     clip = [float(x) for x in o.clip.split(",")] if o.clip else None; S = Scene(o.place, clip).build(); size = S.bag.atlas.pack(o.width, scale=o.scale); out = Path(o.out); out.mkdir(parents=True, exist_ok=True)
     reg = json.loads((ROOT / "src/world/materials.json").read_text()); arrays, meshes = {}, []
     def store(key, kind, chunk, mat, D, lm):
-        P, N, F, uv, tint, mask, L, ch = D; g = {"P": P.astype("f4"), "N": N.astype("f4"), "F": F.astype("u4"), "uv": uv.astype("f4"), "tint": (np.clip(tint, 0, 1) * 255 + .5).astype("u1"), "mask": (np.clip(mask, 0, 1) * 255 + .5).astype("u1")}
+        P, N, F, uv, tint, mask, L, ch = D; lent = ch[F[:, 0]] >= LENT; F = np.concatenate([F[~lent], F[lent]]); ch = np.where(ch >= LENT, ch - LENT, ch); g = {"P": P.astype("f4"), "N": N.astype("f4"), "F": F.astype("u4"), "uv": uv.astype("f4"), "tint": (np.clip(tint, 0, 1) * 255 + .5).astype("u1"), "mask": (np.clip(mask, 0, 1) * 255 + .5).astype("u1")}
         if lm: g["lm"] = S.bag.atlas.uv(ch, L).astype("f4"); g["lb"] = S.bag.atlas.uv(ch, L, True).astype("f4")
         for k, v in g.items(): arrays[f"{key}/{k}"] = v
-        meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F)})
+        meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F), "own": int((~lent).sum())})
     for i, ((c, m), D) in enumerate(S.bag.merged()): store(f"m{i}", "still", c, m, D, bool((D[7] >= 0).all()))
     for i, ((c, m), D) in enumerate(S.parts.bag.merged()): store(f"p{i}", "part", c, m, D, False)
     inst = {n: {"pos": np.array([q[0] for q in v], "f4"), "yaw": np.array([q[1] for q in v], "f4"), "scale": np.array([q[2] for q in v], "f4"), "color": np.array([q[3] for q in v], "f4"), "seed": np.array([q[4] for q in v], "f4"), "probe": np.array([q[5] for q in v], "f4")} for n, v in S.parts.items.items()}
