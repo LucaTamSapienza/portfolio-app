@@ -76,7 +76,7 @@ def school(S, b):
                     for q in (-.8, 0, .8): o.hole(u + q, y + 1.95, .55, .7, .24); o.part("win_bath", K.window(.55, .7, "plain", .24), u + q, y + 1.95)
                     continue
                 st = STATES[7 + int(rng.integers(2))] if k == ajar and seen else str(rng.choice(STATES, p=ODDS / ODDS.sum())) if seen else ".45,.45"; dr = 3 if name and seen and f == 0 and rng.random() < .3 else 0; hg = 1.9; wd = 2.6; o.hole(u, y + .98, wd, hg, .24); o.part(f"win_s_{st}_{dr}", window(wd, hg, st, .24, dr), u, y + .98); o.part(f"sill_{wd}", K.sill(wd), u, y + .98, 0, STONE); o.box(u, y + .98 + hg + .10, -.02, wd + .1, .24, .10, "cement", CONCRETE, mask=(.4, 0, .5, 0), dens=4, faces="fd", bevel=0)
-                if seen and rng.random() < .10: o.part("aircon", K.aircon, u + m / 2 - .1, y + 1.5, .06)
+                if seen and rng.random() < .10: o.hang("aircon", K.aircon, u + m / 2 - .1, y + 1.5, .06)
         o.skin(y0, T, "brick" if bricks else "plaster"); dcol = (.50, .47, .43); xs = sorted((h[0] - .02, h[1] + .02) for h in o.holes if h[2] < fl + .9); x = 0.0
         for x0, x1 in xs + [(w, w)]:
             if x0 - x > .1: S.bag.sweep(ch, "cement", [o.at(x, 0), o.at(min(x0, w), 0)], [(.05, y0), (.05, fl + .86), (.03, fl + .9), (0, fl + .905)], side=N, tint=(*dcol, .95), mask=[(0, 1, 0, 0), (0, .35, 0, 0), (.4, 0, 0, 0), (.4, 0, 0, 0)], dens=8 if seen else 3, uv0=o.uvo, caps=True)

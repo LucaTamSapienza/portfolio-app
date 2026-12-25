@@ -83,8 +83,8 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); power = 0; tries = 0; streak = 0; won = false; party = -1; scored = false; again(); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
     live = true; g.hud.hint(g.input.touch ? "" : "E", "Hold, then let go", true); g.hud.leave(() => g.input.emit("back")); let stop = () => {}; await new Promise<void>((d) => { end = d; stop = g.input.on("back", d); }); stop(); g.hud.leave(null); end = null; live = false; g.hud.hint(null); for (const d of dots) d.visible = false;
     if (won || !visits) { visits++; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
-    // outside, everybody is at work: windows come on one after the other
-    on = false; indoors(g, place, null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount(); [...panes].sort((x, y) => Math.hypot(x[4] - sill.z, (x[3] - sill.y) * 1.6) - Math.hypot(y[4] - sill.z, (y[3] - sill.y) * 1.6)).forEach((w, i) => { const luck = ((w[0] * 7919) % 17) / 17; if (luck > 0.2) void c.wait(0.7 + i * 0.05 + luck * 0.25).then(() => { if (!gone) warm(w[0], w === lit ? 1.7 : 0.7 + luck * 0.7, luck); }); });
+    // outside nothing has moved: the same few rooms are lit as when he went in (the level says which), and his is the warmest
+    on = false; indoors(g, place, null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount();
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
   };
   return {
