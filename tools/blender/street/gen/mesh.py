@@ -41,6 +41,10 @@ class Bag:
         P = np.asarray(P, float).reshape(-1, 3); n = len(P); full = lambda a, k: np.broadcast_to(np.asarray(a, float), (n, k)).copy()
         t = np.asarray(tint, float); t = np.concatenate([t, [0.5]]) if t.ndim == 1 and len(t) == 3 else t
         s.items.setdefault((chunk, mat), []).append((P, full(N, 3), np.asarray(F, int).reshape(-1, 3), full(uv, 2), full(t, 4), full(mask, 4), full(L if L is not None else (0, 0), 2), np.full(n, chart)))
+    def coarse(s, mats, by=3):
+        """Blocks of a street are kept apart so that what is behind the rider is not drawn. For a material with few triangles that costs more than it saves: join them, `by` blocks at a time."""
+        for (c, m) in list(s.items):
+            if m in mats and c.startswith("b") and "_" in c: x, z = map(int, c[1:].split("_")); s.items.setdefault((f"b{x // by}_{z // by}w", m), []).extend(s.items.pop((c, m)))
     def merged(s):
         for key, parts in s.items.items():
             k = np.cumsum([0] + [len(p[0]) for p in parts]); F = np.concatenate([p[2] + o for p, o in zip(parts, k)])

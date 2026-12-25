@@ -39,6 +39,9 @@ def window(w, h, state, far=False, frame="#d9d2c0"):
             for sx in (-1, 1):
                 for y in (.2, .8): p.box((sx * (hw + .02), h * y, .02), (.06, .035, .035), tint=col("#33312d"), own=0, faces="udlrf")
     return b
+def back(p):
+    """A window on the yard: nobody rides through there."""
+    pane(p, 1.0, 1.7, .175, col("#c9c2b0"), 0); p.box((0, 1.32, -.10), (.98, .74, .03), rough=.6, grime=.6, faces="fd")
 def grille(w, h):
     """The window at the height of people: bars that swell at the foot, as in half of Rome, where a pot of basil fits."""
     def b(p):
@@ -85,7 +88,7 @@ def cabinet(k):
     def b(p):
         rng = np.random.default_rng(40 + k); x = 0.0
         for j in range(1 + k % 3):
-            w, h = ((.42, .58), (.36, .50), (.52, .42))[(k + j) % 3]; c = ("#a9a79c", "#b9b4a4", "#8f9390")[(k + 2 * j) % 3]; y = h / 2 + rng.uniform(-.03, .03); T = dict(tint=col(c), own=0, rough=.55, grime=.95); p.box((x + w / 2, y, .035), (w, h, .09), bevel=.006, **T); p.box((x + w / 2, y, .083), (w - .05, h - .05, .012), bevel=.004, **T); p.box((x + w - .06, y, .093), (.022, .05, .014), tint=col("#2c2b29"), own=0)
+            w, h = ((.42, .58), (.36, .50), (.52, .42))[(k + j) % 3]; c = ("#85837a", "#918c7e", "#6f7370")[(k + 2 * j) % 3]; y = h / 2 + rng.uniform(-.03, .03); T = dict(tint=col(c), own=0, rough=.55, grime=.95); p.box((x + w / 2, y, .035), (w, h, .09), bevel=.006, **T); p.box((x + w / 2, y, .083), (w - .05, h - .05, .012), bevel=.004, **T); p.box((x + w - .06, y, .093), (.022, .05, .014), tint=col("#2c2b29"), own=0)
             for q in range(4): p.box((x + w * .42, y - h * .30 - q * .022 + .05, .0905), (w * .4, .007, .004), tint=col("#33322f"), own=0, faces="fu")
             x += w + rng.uniform(.03, .10)
     return b
@@ -102,7 +105,7 @@ def cable(l, k):
     def b(p):
         rng = np.random.default_rng(90 + k)
         for j, (c, r) in enumerate((("#151514", .010), ("#1d1c1b", .007), ("#b5b0a3", .0055))[:2 + k % 2]):
-            xs = np.linspace(0, l, 10); s = rng.uniform(.008, .03); y = -.045 * j - s * np.abs(np.sin(xs / l * np.pi * 3)) + rng.normal(0, .004, 10); y[0] = y[-1] = -.045 * j; p.tube([(a, h, .022 + .006 * j) for a, h in zip(xs, y)], r, 3, tint=col(c), own=0, rough=.7, grime=.5)
+            xs = np.linspace(0, l, 7); s = rng.uniform(.008, .03); y = -.045 * j - s * np.abs(np.sin(xs / l * np.pi * 3)) + rng.normal(0, .004, 7); y[0] = y[-1] = -.045 * j; p.tube([(a, h, .022 + .006 * j) for a, h in zip(xs, y)], r, 3, tint=col(c), own=0, rough=.7, grime=.5)
     return b
 def soffit(w, h, state):
     """What is left to see of a shop whose shutter is half down: the dark, and two chairs turned over."""
@@ -140,7 +143,7 @@ def palace(S, b):
             continue
         if kind == "back":
             for f in range(n):
-                for u in np.arange(1.8, w - 1.2, 3.6): y = fl + (0 if f == 0 else H0 + (f - 1) * H) + 1; o.hole(u, y, 1.0, 1.7); o.part("win_back", K.window(1.0, 1.7, "roll:0.4"), u, y, color=shut)
+                for u in np.arange(1.8, w - 1.2, 3.6): y = fl + (0 if f == 0 else H0 + (f - 1) * H) + 1; o.hole(u, y, 1.0, 1.7); o.part("win_back2", back, u, y, color=shut)
             skin.wall(o, y0, T + .3); continue
         front = kind == "front"; bays = b.get("bays") if front else None
         if not bays:
@@ -215,7 +218,7 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
     if not close: return
     seen = front or b["id"] in ("scalo_L0", "volsci_L6", "volsci_R21", "volsci_L16")      # which sides anybody rides past
     for y in (y1 + .56, y1 - .55):
-        if rng.random() < .8: k = max(1, round(w / 3.2)); [o.part(f"pipecable{q}", cable(3.2, q), j * w / k, y, .0, scale=(w / k / 3.2, 1, 1)) for j in range(k) for q in [int(rng.integers(3))]]
+        if seen and rng.random() < .8: k = max(1, round(w / 3.2)); [o.part(f"pipecable{q}", cable(3.2, q), j * w / k, y, .0, scale=(w / k / 3.2, 1, 1)) for j in range(k) for q in [int(rng.integers(3))]]
     free = [u for u in mid if clear(u, .3, fl, 2.4)]; rng.shuffle(free)
     if free:
         u = free[0]; g = o.g0 + (o.g1 - o.g0) * u / w; o.part("pipegas_foot", gasfoot, u, g + .1, off * .6); y = g + 2.7
@@ -242,18 +245,18 @@ AWNING = {"forno": "#8f4a35", "bar": "#3d5c4a", "bici": None}
 def folk(S, name, at, yaw): S.anchors.setdefault("people", []).append([name, *(round(float(q), 3) for q in at), round(float(yaw), 4)])
 def opened(S, o, u, fl, kind, b, rng):
     """A shop that is open shows it: its name in relief, an awning, and half of its things out on the pavement."""
-    text = {"forno": "FORNO", "bar": "BAR", "bici": "BICICLETTE"}[kind]; back, ink = {"forno": ("#54301f", (.80, .70, .48, .5)), "bar": ("#23392f", (.83, .78, .66, .5)), "bici": ("#c4b897", (.10, .16, .24, .5))}[kind]; h = min(.34, 2.05 / letters.measure(text)); S.bag.box("signs", "prop", o.at(u, fl + 3.60, .055), o.U, UP, o.N, (2.5, .54, .07), bevel=.012, tint=(*hexrgb(back), .5), mask=(.5, 0, 0, .6), dens=9, faces="udlrf"); letters.write(S.bag, "signs", text, o.at(u, fl + 3.60, .06), o.U, o.N, h, deep=.035, tint=ink, mask=(.55, 0, 0, .3))
+    text = {"forno": "FORNO", "bar": "BAR", "bici": "BICICLETTE"}[kind]; back, ink = {"forno": ("#3a1f14", (.93, .84, .62, .5)), "bar": ("#23392f", (.83, .78, .66, .5)), "bici": ("#c4b897", (.10, .16, .24, .5))}[kind]; h = min(.34, 2.05 / letters.measure(text)); S.bag.box("signs", "prop", o.at(u, fl + 3.60, .055), o.U, UP, o.N, (2.5, .54, .07), bevel=.012, tint=(*hexrgb(back), .5), mask=(.5, 0, 0, .6), dens=9, faces="udlrf"); letters.write(S.bag, "signs", text, o.at(u, fl + 3.60, .06), o.U, o.N, h, deep=.035, tint=ink, mask=(.55, 0, 0, .3))
     if AWNING[kind]: o.part("awning_deep", K.awning, u, fl + 3.12, .10, scale=(.84, .72, .78), color=AWNING[kind])
     g = lambda du, out: o.at(u + du, fl - .01, out); put = lambda n, bld, du, out, yaw=0.0, sc=1, c="#ffffff", dy=0.0: S.parts.place(n, bld, g(du, out) + UP * dy, o.yaw + yaw, sc, c, rng.random()); dry = b["id"].startswith("scalo")
     if kind == "forno":
         put("boards", cards, -1.45, .06, 0); put("easel", easel, -1.0, .95, .35); put("crate", K.crate, 1.55, .32, .1); put("crate", K.crate, 1.57, .33, -.05, dy=.30)
         if dry: folk(S, "baker", g(1.22, .62), o.yaw + .55)
     if kind == "bar":
-        for k, du in enumerate((-1.55, .95)): 
+        for k, du in enumerate((.95,) if dry else (.95, -1.55)): 
             put("cafetable", table, du, .92, .3 + k); a = .66
-            for sg in (-1, 1): put("cafechair", chair, du + sg * a, .92 + (.06 if k else -.02) * sg, -sg * np.pi / 2 + rng.normal(0, .16 if k == 0 else .03), c="#7a3b2c")
+            for sg in (-1, 1): put("cafechair", chair, du + sg * a, .92 + (.06 if k else -.02) * sg, -sg * np.pi / 2 + rng.normal(0, .05), c="#7a3b2c")
         if dry: folk(S, "teller", g(.95 - .64, .90), o.yaw + np.pi / 2); folk(S, "listener", g(.95 + .64, .96), o.yaw - np.pi / 2 + .25)
-        put("easel", easel, 1.95 if not dry else -2.35, 1.35, -.2)
+        put("easel", easel, 2.05, 1.35, -.2)
     if kind == "bici":
         put("bike1", campus.bike(1), -1.75, .34, np.pi / 2 + .12, c="#2f5a6b"); put("bike0", campus.bike(0), 1.55, .38, np.pi / 2 - .1, c="#7c2c26"); put("tyre", K.tyre, 1.25, .75); put("tyre", K.tyre, 1.27, .74, dy=.09); put("crate", K.crate, .62, 1.30, .2)
         if dry: put("crate", K.crate, -.35, 1.0, .5); folk(S, "fixer", g(-.35, 1.0), o.yaw + .55)

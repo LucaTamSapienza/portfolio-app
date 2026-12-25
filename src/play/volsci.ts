@@ -25,7 +25,7 @@ interface Shop { root: Group; x: number; z: number; bulbs: Matrix3; day: Color; 
 
 export const neighbours: PlayMaker = (g: Game, place: Place): Play => {
   const l = place.level, at = (l?.info.anchors.shops ?? []) as [string, number, number, number, number][], shops: Shop[] = []; let gone = false, dark = -1; if (!l) return { spots: [] };
-  const soft = { info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, shade = () => l.light.shade ?? WHITE, first = shade().clone(), softs: [Soft, Matrix3[]][] = [], people: { head: Object3D; now: number; x: number; z: number; body: Object3D; phase: number }[] = [];
+  const small = g.stage.tier.lod === 1, soft = { info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, shade = () => l.light.shade ?? WHITE, first = shade().clone(), softs: [Soft, Matrix3[]][] = [], people: { head: Object3D; now: number; x: number; z: number; body: Object3D; phase: number }[] = [];
   void (async () => {
     const [model, folk] = await Promise.all([g.assets.model("props/shops.glb"), g.assets.model("props/neighbours.glb")]); if (gone) return; const read = ramp(), lie = pool();
     if (model) for (const [kind, x, y, z, yaw] of at) {
@@ -50,13 +50,13 @@ export const neighbours: PlayMaker = (g: Game, place: Place): Play => {
   return {
     spots: [], update(dt) {
       t += dt; const b = g.rider.bike, now = shade(), k = clamp(now.g / Math.max(first.g, 1e-3), 0, 1.4);
-      for (const s of shops) { const d = Math.hypot(s.x - b.x, s.z - b.z); s.root.visible = d < 95; s.panes.visible = d < 60; }
+      for (const s of shops) { const d = Math.hypot(s.x - b.x, s.z - b.z); s.root.visible = d < (small ? 42 : 95) && Math.sin(s.root.rotation.y) * (b.x - s.x) + Math.cos(s.root.rotation.y) * (b.z - s.z) > -1; s.panes.visible = d < (small ? 24 : 60); }
       if (Math.abs(k - dark) > 0.004) {
         dark = k; for (const [q, was] of softs) was.forEach((m, j) => { const o = q.at[j].elements; for (let i = 0; i < 9; i++) o[i] = m.elements[i] * (i % 3 === 0 ? now.r / first.r : i % 3 === 1 ? now.g / first.g : now.b / first.b); });
         for (const s of shops) { const e = s.bulbs.elements; c.copy(s.day).multiply(now).multiplyScalar(1.6 / Math.max(first.g, 1e-3)); e[0] = c.r; e[1] = c.g; e[2] = c.b; for (let i = 0; i < 3; i++) e[3 + i] = s.lamp[i] * s.lamp[3] * LAMP; s.glow.shine = 0.9 * s.lamp[3] * smooth(0.95, 0.45, k); }
       }
       for (const p of people) {      // a glance at whoever goes by, never more than a neck can do
-        const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), want = d < 17 && d > 2 ? clamp(wrap(Math.atan2(dx, dz) - p.body.rotation.y), -0.6, 0.6) * smooth(17, 11, d) * 0.7 : 0; p.now = damp(p.now, want, 2.2, dt); p.head.rotation.y = p.now; p.body.scale.y = 1 + 0.0022 * Math.sin(t * 1.5 + p.phase);
+        const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz); p.body.visible = d < (small ? 38 : 66); if (!p.body.visible) continue; const want = d < 17 && d > 2 ? clamp(wrap(Math.atan2(dx, dz) - p.body.rotation.y), -0.6, 0.6) * smooth(17, 11, d) * 0.7 : 0; p.now = damp(p.now, want, 2.2, dt); p.head.rotation.y = p.now; p.body.scale.y = 1 + 0.0022 * Math.sin(t * 1.5 + p.phase);
       }
     }, dispose() { gone = true; },
   };

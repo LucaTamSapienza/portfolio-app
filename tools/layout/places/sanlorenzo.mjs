@@ -13,7 +13,7 @@ p.square("piazza", "asphalt", [[4, 6], [30, 8], [31, 44], [4, 47]]);
 const U = { style: "umbertino", d: 13 };
 // `bays` are the openings of a ground floor from left to right: a window, a Door, a Shutter down, Half down, a Mural on it, or a shop that is open
 // the block between the two parallel streets
-p.row("scalo", "L", 32, [ { w: 15, floors: 4, color: "ochre", bays: ["forno", "D", "bar", "M", "w"], lean: [2, 1] }, { w: 17, floors: 5, color: "salmon", bays: ["w", "w", "D", "S", "w", "w"] }, { w: 14, floors: 4, color: "cream", bays: ["S", "D", "bici", "H"] }, { w: 18, floors: 5, color: "red", bays: ["w", "S", "w", "D", "w", "w"] }, { w: 14, floors: 4, color: "grey", bays: ["S", "H", "D", "S"] }, { w: 14, floors: 4, color: "yellow", bays: ["w", "D", "w", "S"] } ], U);
+p.row("scalo", "L", 32, [ { w: 15, floors: 4, color: "ochre", bays: ["M", "forno", "bar", "D", "w"], lean: [2, 2] }, { w: 17, floors: 5, color: "salmon", bays: ["w", "w", "D", "S", "w", "w"] }, { w: 14, floors: 4, color: "cream", bays: ["S", "D", "bici", "H"] }, { w: 18, floors: 5, color: "red", bays: ["w", "S", "w", "D", "w", "w"] }, { w: 14, floors: 4, color: "grey", bays: ["S", "H", "D", "S"] }, { w: 14, floors: 4, color: "yellow", bays: ["w", "D", "w", "S"] } ], U);
 // corner of the block, up to the mouth of the side street
 p.row("volsci", "L", 21, [ { w: 17, floors: 5, color: "salmon", shop: 2 }, { w: 18, floors: 4, color: "ochre", door: true } ], U);
 p.row("equi", "R", 17, [ { w: 15, floors: 4, color: "cream" }, { w: 16, floors: 5, color: "ochre", door: true }, { w: 16, floors: 4, color: "grey" }, { w: 13, floors: 4, color: "salmon" } ], { ...U, d: 11 });

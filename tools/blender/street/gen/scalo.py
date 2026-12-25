@@ -56,7 +56,7 @@ def railway(S, w, seed):
                 for _ in range(rng.poisson(1.3)): t = int(rng.choice([8, 9, 10, 11, 6, 7])); q = rng.uniform(.9, 2.0); (face if not arch else fill).tag(t, step / 2 + rng.uniform(-.8, .8), g + rng.uniform(.9, 1.7), q, q * .8)
             # buttress with a sloping head
             bw = .92; bh = H - rng.uniform(.65, .8); bo = o.at(0, g, .14)
-            S.bag.box(ch, "brick", bo + UP * (bh / 2 - .2), U3, UP, N3, (bw, bh + .4, .30), bevel=.012, tint=(*np.array(SOOT) * rng.uniform(.9, 1.0), .5), mask=(.3, .2, .2, 0), dens=7, faces="flr", uv0=(i * step, 0)); S.bag.box(ch, "sill", bo + UP * (bh + .10) + N3 * -.01, U3, unit(UP * .8 + N3 * .6), unit(N3 * .8 - UP * .6), (bw + .06, .07, .52), bevel=.012, tint=(.50, .47, .41, .8), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
+            S.bag.box(ch, "brick", bo + UP * (bh / 2 - .2), U3, UP, N3, (bw, bh + .4, .30), bevel=.012, tint=(*np.array(SOOT) * rng.uniform(.9, 1.0), .5), mask=(.3, .2, .2, 0), dens=7, faces="flr", uv0=(i * step, 0)); fine(S, ch, 3); S.bag.box(ch, "sill", bo + UP * (bh + .10) + N3 * -.01, U3, unit(UP * .8 + N3 * .6), unit(N3 * .8 - UP * .6), (bw + .06, .07, .52), bevel=.012, tint=(.50, .47, .41, .8), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
             if near and rng.random() < .55: t = int(rng.choice([8, 10, 11])); S.decal(t, bo + UP * rng.uniform(1.1, 1.8) + N3 * .158, U3, UP, .8, .64)
             m = rng.uniform(1.05, 1.35); x = 0.0
             while x < step - .05: l = min(rng.uniform(.9, 1.5), step - x); l = step - x if step - x - l < .4 else l; S.bag.box(ch, "sill", o.at(x + l / 2, top + .075 + rng.normal(0, .006), -th / 2 + rng.normal(0, .006)), unit(U3 + UP * rng.normal(0, .004)), UP, N3, (l - .008, .17, th + .16), bevel=.028, tint=(*np.array((.54, .505, .44)) * rng.uniform(.78, 1.05), .8), mask=(.3, 0, .3, rng.random()), dens=6, faces="uflrd", uv0=(rng.uniform(0, 9), 0)); x += l
@@ -67,6 +67,10 @@ def railway(S, w, seed):
         if L > 40:      # the water main of the yard, on brackets
             g = float(S.plan.y(*a)); k = max(1, round(L / 3)); U_, yaw = L / k, float(np.arctan2(N[0], N[1]))
             for j in range(k): c = a + U * U_ * j; S.parts.place("pipemain", main, v3(c[0], float(S.plan.y(*c)) + H - .62, c[1]) + N3 * (th / 2 + .30), yaw, (U_ / 3, 1, 1), "#ffffff", rng.random())
+def fine(S, ch, n):
+    """The last `n` faces that were built get bricks of the right size."""
+    l = S.bag.items[(ch, "brick")]
+    for k in range(-n, 0): q = list(l[k]); q[3] = q[3] * skin.BRICKS; l[k] = tuple(q)
 def face_free(g, full): return g.intersection(full.buffer(-.03))
 def tufts(dry, v):
     from .green import tuft
@@ -78,7 +82,6 @@ def foot(S, O, U3, N3, step, g0, g1, uv0, seed):
     """Under the painted wall: a skirt of cement, laid and relaid, dark at the bottom."""
     rng = np.random.default_rng(3300 + seed); ch = S.chunk([(O + U3 * step / 2)[[0, 2]]]); o = Flat(S, ch, O, U3, step, N3, g0, g1, (.50, .475, .43), .4, 7, uv0); D = skin.Damp(seed + 50, .55, .5, .8); y0, y1 = min(g0, g1) - .4, max(g0, g1) + .56; A = skin.wall(o, y0, y1, "cement", o.tint, damp=D, fine=y1, off=.07, foot=.1)
     S.bag.sweep(ch, "cement", [o.at(0, y1), o.at(step, y1)], [(.07, 0), (.055, .03), (0, .075)], side=N3, tint=(.44, .42, .38, .5), dens=6, uv0=uv0)
-    for u in np.arange(1.2, step - .5, 5.2): u += rng.uniform(-1, 1); A.flake(skin.lost(u, g0 + rng.uniform(-.05, .1), rng.uniform(.5, 1.4), rng.uniform(.2, .45), rng, 6).intersection(sbox(.02, g0, step - .02, y1 - .03)), rng, [("brick", (.62, .62, .60))], lip=.014)
 
 def poured(S, ch, O, U, N, w, h, g, tint, damp, rng, dens=8, plank=.19):
     """A face of concrete with the boards of its mould still on it: every plank a little in or out, a fin of cement where two met."""
@@ -163,7 +166,7 @@ def stall(S, x, z, yaw, w, d, tint, seed):
     for _ in range(6): cx, cz, rx, rz, hh = rng.uniform(-.7, .7), rng.uniform(-.6, .6), rng.uniform(.15, .4), rng.uniform(.2, .4), rng.uniform(.92, 1.42); heap = np.maximum(heap, np.where((np.abs(A - cx) < rx) & (np.abs(B - cz) < rz), hh, 0))
     from scipy.ndimage import gaussian_filter
     heap = gaussian_filter(heap, 1.1, mode="nearest"); r = np.maximum(np.abs(A), np.abs(B)); k = np.clip((r - .74) / .26, 0, 1); inn = np.minimum(1, r / .74) / np.maximum(r, 1e-6); X_, Z_ = A * inn * w / 2, B * inn * d / 2; ang = np.arctan2(B, A); fold = .045 * np.sin(ang * 17 + seed) + .03 * np.sin(ang * 31 + 2); hem = .30 + .10 * np.sin(ang * 5 + seed)
-    Yy = heap * (1 - k) + (hem) * k; flare = k * (.05 + fold * 1.3); X_ = X_ * (1 + flare / (w / 2)); Z_ = Z_ * (1 + flare / (d / 2)); Yy += (.012 * np.sin(A * 23 + B * 9) + skin.noise(A * 4, B * 4, seed) * .05) * (1 - k); T = np.array(hexrgb(tint))[None, None] * (.78 + .34 * skin.noise(A * 3 + 5, B * 3, seed))[..., None] * (1 - .35 * k)[..., None]; b.grid(np.stack([X_, Yy, Z_], 2)[::-1], np.clip(T[::-1], 0, 1), .62, .8)
+    Yy = heap * (1 - k) + (hem) * k; flare = k * (.05 + fold * 1.3); X_ = X_ * (1 + flare / (w / 2)); Z_ = Z_ * (1 + flare / (d / 2)); Yy += (.012 * np.sin(A * 23 + B * 9) + skin.noise(A * 4, B * 4, seed) * .05) * (1 - k); T = np.array(hexrgb(tint))[None, None] * (.78 + .34 * skin.noise(A * 3 + 5, B * 3, seed))[..., None] * (1 - .35 * k)[..., None]; b.grid(np.stack([X_, Yy, Z_], 2)[::-1], np.clip(T[::-1], 0, 1), .55, .12)
     for sx in (-1, 1):
         for sz in (-1, 1): b.box((sx * (w / 2 - .12), .42, sz * (d / 2 - .12)), (.05, .84, .05), "#6b6962", .6, .3, faces="lrfb"); b.box((sx * (w / 2 - .12), .10, sz * (d / 2 - .12)), (.05, .2, .2), "#222120", .9, faces="lrfbu")
     for y, e in ((.66, .085),): [b.box(c, s, "#c9b892", .9, faces="udlrfb") for c, s in (((0, y, d / 2 + e), (w + .16, .018, .018)), ((0, y - .03, -d / 2 - e), (w + .16, .018, .018)), ((w / 2 + e, y, 0), (.018, .018, d + .16)), ((-w / 2 - e, y - .02, 0), (.018, .018, d + .16)))]
