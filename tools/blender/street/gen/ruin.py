@@ -190,7 +190,7 @@ def aqueduct(S, w, base):
             road = next(k for k, q in enumerate(bays) if abs((q[0] + q[1]) / 2 - m) < .1); fate["quiet"] = set(range(max(0, road - 3), road + 2)); fate["fallen"] = {road + 3: 11.5, road + 4: 0} if road + 4 < len(bays) else {}; fate["lined"] = {road + 2: .5, 0: .5}; fate["props"] = {road + 2: (10, -1)}
         else: n = int((L - PIER) // PITCH); o = (L - n * PITCH - PIER) / 2; bays = [(o + PIER + k * PITCH, o + (k + 1) * PITCH, spring) for k in range(n)]
         for k in ("fallen", "lined", "walled", "props"): fate[k] = {q: v for q, v in fate.get(k, {}).items() if 0 <= q < len(bays)}
-        r = leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None); near and masonry(S, r, bays, road, m, top); (near or i in (2, 4)) and rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], rng); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
+        r = leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None); near and (masonry(S, r, bays, road, m, top), voussoirs(S, r, bays, road)); (near or i in (2, 4)) and rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], rng); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
         total += r["tris"]; print(f"  leg {i}: {r['tris']}{' (the road)' if near else ''}")
         if near:
             for k, (p, q, _) in enumerate(bays):
@@ -239,6 +239,31 @@ def masonry(S, r, bays, road, m, top):
             P = world(V); f = np.arange(n)[:, None, None] * 4 + np.array([(0, 1, 2), (0, 2, 3)]); f = f.reshape(-1, 3); g = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); f = np.where(((g * Nn.reshape(-1, 3)[f[:, 0]]).sum(1) < 0)[:, None], f[:, ::-1], f); t = np.clip(np.repeat(T, 4, 0) * k.reshape(-1, 1), 0, 1) ** (1 / 2.2)
             out.append(n * 2); S.bag.add("farbricks", "cement", P, Nn.reshape(-1, 3), f, uv.reshape(-1, 2), np.concatenate([t, np.full((len(t), 1), .7)], 1), (.1, 0, .1, 0))
     print(f"masonry: {sum(out)} triangles, {sum(out) // 10} bricks")
+def voussoirs(S, r, bays, road):
+    """The arches beside the road, ring over ring of bricks on edge, one by one: they fan out, lean on each other, and some went down in the night. Not on a phone."""
+    G, (X, Y, W), h, at, U3, W3 = r["G"], r["axes"], r["h"], r["at"], r["U3"], r["W3"]; rng = np.random.default_rng(78); lo = np.array([X[0], Y[0], W[0]]); look = lambda q: sample(G, (q - lo) / h); count = 0
+    for k in range(max(0, road - 1), min(len(bays), road + 3)):
+        p, q, sp = bays[k]; c = (p + q) / 2
+        for s in (-1, 1):
+            for row in range(2):
+                r0 = (q - p) / 2 + .02 + row * .305; n = int((np.pi + .16) * r0 / .088); step = (np.pi + .16) / n; m = np.linspace(-.08, np.pi + .08, n, endpoint=False) + step / 2 + rng.normal(0, .05, n) * step; rad = r0 + .145 + rng.normal(0, .006, n); R = np.stack([-np.cos(m), np.sin(m)], 1); T = np.stack([np.sin(m), np.cos(m)], 1); C = np.array([c, sp]) + R * rad[:, None]
+                # how deep the wall is here, all along the brick: where it fell there is nothing to stand on
+                deep = np.linspace(.35, -.30, 27); D = np.full((3, n), np.nan)
+                for j, e in enumerate((-.11, 0, .11)):
+                    Q = C + R * e; f = np.stack([look(np.concatenate([Q, np.full((n, 1), s * (DEPTH / 2 + d))], 1)[:, [0, 1, 2]]) for d in deep], 1) < 0; ok = f.any(1) & ~f[:, 0]; D[j] = np.where(ok, deep[f.argmax(1)], np.nan)
+                there = ~np.isnan(D).any(0) & (np.ptp(D, axis=0) < .14) & (rng.random(n) > .05) & (np.convolve(rng.normal(size=n + 8), np.ones(9) / 3, "valid") > -1.45); i = np.flatnonzero(there); z = len(i)
+                if not z: continue
+                out = np.nanmax(D[:, i], 0) + .022 + .014 * row + rng.uniform(0, .018, z) + .022 * (rng.random(z) > .93); hl, hw = .137 * rng.uniform(.90, 1.04, z), step * r0 / 2 - .009
+                N = np.array([0, 0, s], float); hit = np.concatenate([C[i], (s * (DEPTH / 2 + out))[:, None]], 1); E = light(S, G, (hit - lo) / h, np.broadcast_to(N, (z, 3)), h, (U3, W3), None); die = rng.random((z, 1)); base = np.where(die < .62, (.330, .185, .115), np.where(die < .86, (.355, .235, .150), (.215, .122, .082))) * (1 + .15 * rng.normal(size=(z, 1))) * E / .42
+                R3, T3 = (np.concatenate([v[i], np.zeros((z, 1))], 1) for v in (R, T)); a, b = np.array([-1, 1, 1, -1]), np.array([-1, -1, 1, 1]); wide = hw * (1 + a * .145 / r0)      # a hair wider at the far end, like the wedge of lime between them
+                front = hit[:, None] + R3[:, None] * (a * hl[:, None])[..., None] + T3[:, None] * (b * wide)[..., None] + N * rng.normal(0, .003, (z, 4))[..., None]; rear = front - N * (.10 + out)[:, None, None]; uv0 = rng.uniform(0, 2.5, (z, 1, 2)); fc = np.stack([a * hl[:, None], np.broadcast_to(b * wide, (z, 4))], -1) + uv0
+                faces = [(front, np.broadcast_to(N, (z, 3)), fc, np.ones(4))]
+                for u, v, way in ((0, 1, -T3), (1, 2, R3), (2, 3, T3), (3, 0, -R3)): lit = .72 + .40 * way[:, 1]; faces.append((np.stack([front[:, u], rear[:, u], rear[:, v], front[:, v]], 1), way + N * .35, np.stack([fc[:, u], fc[:, u] + .1, fc[:, v] + .1, fc[:, v]], 1), np.stack([lit, .22 + 0 * lit, .22 + 0 * lit, lit], 1)))
+                for V, way, uv, dim in faces:
+                    V = V.reshape(-1, 3); P = at(0, 0) + V[:, :1] * U3 + V[:, 1:2] * UP + V[:, 2:] * W3; Nw = np.repeat(way[:, :1] * U3 + way[:, 1:2] * UP + way[:, 2:] * W3, 4, 0); Nw = Nw / np.linalg.norm(Nw, axis=1)[:, None]; f = (np.arange(z)[:, None, None] * 4 + np.array([(0, 1, 2), (0, 2, 3)])).reshape(-1, 3); g = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]]); f = np.where(((g * Nw[f[:, 0]]).sum(1) < 0)[:, None], f[:, ::-1], f)
+                    t = np.clip(np.repeat(base, 4, 0) * np.broadcast_to(dim, (z, 4)).reshape(-1, 1), 0, 1) ** (1 / 2.2); S.bag.add("farbricks", "cement", P, Nw, f, uv.reshape(-1, 2), np.concatenate([t, np.full((len(t), 1), .7)], 1), (.1, 0, .1, 0))
+                count += z
+    print(f"arches: {count} bricks on edge")
 UP3 = np.array([0., 1., 0.])
 def rings(S, i, r, bays, rng):
     """Two rows of bricks on edge around every arch that still has its face: they fan out, and that is how one knows it is an arch."""
