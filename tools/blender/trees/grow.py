@@ -62,15 +62,18 @@ class Mesh:
 STRIP = {"pine": (0., .5, 1.9), "plane": (.5, .75, 1.4), "cypress": (.75, 1., 1.3)}
 VREP = 32.      # v is stored divided by this, so it fits sixteen bits
 
-def tube(m, P, r, n, strip, flare=0., tone=.5, sway=lambda p: 0., rough=0., seed=0, whole=False):
-    """Bark around a line. Thick wood wraps the strip once, thin wood folds it out and back so no seam shows."""
-    rng = np.random.default_rng(seed); T, A, B = frames(P); a = np.linspace(0, 2 * np.pi, n + 1); u0, u1, W = STRIP[strip]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; k = len(P); v0, o0 = rng.random(), rng.random() * .4
+def tube(m, P, r, n, strip, flare=0., tone=.5, sway=lambda p: 0., rough=0., seed=0, whole=False, at=0., scale=None):
+    """Bark around a line. Thick wood wraps the strip once, thin wood folds it out and back so no seam shows.
+    `at`, `scale`: where on the bark this piece begins, when it goes on from another."""
+    rng = np.random.default_rng(seed); T, A, B = frames(P); a = np.linspace(0, 2 * np.pi, n + 1); u0, u1, W = STRIP[strip]; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; L = L + at; k = len(P); v0, o0 = rng.random(), rng.random() * .4
     R = r[:, None] * np.ones(n + 1); ph = rng.uniform(0, 6.28, 3)
     if rough: R = R * (1 + rough * (np.sin(a * 2 + ph[0] + L[:, None] * .9) * .5 + np.sin(a * 3 + ph[1] - L[:, None] * 1.7) * .35 + np.sin(a * 5 + ph[2] + L[:, None] * 2.3) * .2))
-    if flare: R = R * (1 + flare * np.exp(-np.maximum(P[:, 1], 0)[:, None] / .28) * (1 + .45 * np.sin(a * 4 + ph[0]) + .25 * np.sin(a * 7 + ph[1])))
+    if flare:      # an old tree does not stand on the ground, it holds it: the foot swells, and four or five roots go down on their own
+        h = np.maximum(P[:, 1], 0)[:, None]; toe = (.5 + .5 * np.sin(a * 4 + ph[0] + .7 * np.sin(a * 2 + ph[1]))) ** 2.2; R = R * (1 + .16 * np.exp(-h / .55)) + flare * r[0] * (.22 + 1.15 * toe) * np.exp(-h / (.13 + .13 * toe))
     d = A[:, None] * np.cos(a)[None, :, None] + B[:, None] * np.sin(a)[None, :, None]; Q = P[:, None] + d * R[..., None]; slope = np.gradient(r, np.maximum(L, 1e-6) + np.arange(k) * 1e-6) if k > 1 else 0 * r; N = unit(d - T[:, None] * slope[:, None, None])
+    if flare: g = np.concatenate([Q[:, -2:-1], Q, Q[:, 1:2]], 1); e = np.cross(np.gradient(Q, axis=0), np.gradient(g, axis=1)[:, 1:-1]); N = unit(e * np.sign((e * d).sum(-1, keepdims=True)))      # the light has to see the roots too
     round_ = 2 * np.pi * r.mean()
-    if whole: f = a / (2 * np.pi); span = 1.; scale = max(round_, 1.2)
+    if whole: f = a / (2 * np.pi); span = 1.; scale = scale or max(round_, 1.2)
     else: span = min(.5, round_ / 2 / W + .06); h = n // 2; f = o0 + span * np.r_[np.arange(h + 1) / h, np.arange(n - h - 1, -1, -1) / (n - h)]; scale = round_ / 2 / span
     U = np.stack([np.broadcast_to(u0 + (u1 - u0) * (.004 + .992 * f), (k, n + 1)), np.broadcast_to(((L / scale + v0) / VREP)[:, None], (k, n + 1))], -1)
     C = np.stack([np.ones((k, n + 1)), np.broadcast_to(np.array([sway(p) for p in P])[:, None], (k, n + 1)), np.full((k, n + 1), tone), np.ones((k, n + 1))], -1)
