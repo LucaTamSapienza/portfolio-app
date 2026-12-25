@@ -35,7 +35,7 @@ class Scene:
         """8 to 11 is a signature and 12, 13 a poster, whoever asks: which one is decided here, because the same hand twice in one street is a photocopy. Never within forty metres, never more than three together."""
         c = np.asarray(c, float); near = [q for q, _ in s.walls_["hand"] if np.linalg.norm(q - c) < 5]
         if cell > 11:
-            k = s.mine(c, "bill", 6, 40)
+            k = s.mine(c, "bill", 6, 16)      # the same concert twice in one street is how it is done, twice on one wall is not
             if k is not None: s.decal((12, 13, 20, 21, 22, 23)[k], c, U, V, w, w * 1.42, part=(0, 0, 1, 1))
             return
         if len(near) >= 3: return
