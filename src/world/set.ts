@@ -1,11 +1,12 @@
 // A room to stay in: one mesh lit by three lamps baked in three channels, the few things that move, and the light they
 // stand in. Axes of a room: the opening is at z = 0, +z goes in, the floor is y = 0, x grows to the LEFT of who enters.
-import { Color, Group, Matrix3, Mesh, NoColorSpace, Object3D, SRGBColorSpace, Vector3, type Material, type Texture } from "three/webgpu";
+import { Box3, Color, Group, Matrix3, Mesh, NoColorSpace, Object3D, SRGBColorSpace, Vector3, type Material, type Texture } from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { outfit, softly, tintOf, type Look, type Soft } from "../core/matter.ts";
 import { asStatic } from "./sun.ts";
+import { ROOMS, type Indoors } from "./surround.ts";
 
 export type Lamp = "bulb" | "screen" | "day";
 export type Moment = "enter" | "during" | "end";
@@ -26,6 +27,8 @@ export class Room {
   readonly lamps: Record<Lamp, Color> = { bulb: new Color(0), screen: new Color(0), day: new Color(0) };
   /** Handed to every baked look: one lamp per column. */
   private readonly bulbs = new Matrix3(); private readonly looks = new Map<string, Record<State, Material>>(); private readonly watched: { s: Soft; p: Vector3; o: Object3D | null }[] = []; private readonly fans: Object3D[] = []; private readonly spot = new Vector3();
+  private readonly walls = new Box3(); private readonly here = new Vector3();
+  private readonly indoors: Indoors = { heart: new Vector3(), holds: (eye) => { const r = this.root; if (!r.visible || !r.parent || !this.walls.containsPoint(r.worldToLocal(this.here.copy(eye)))) return false; r.localToWorld(this.indoors.heart.set(0, 1.45, 3.4)); return true; } };
   constructor(readonly info: SetInfo, private readonly sheets: Texture[]) { this.root.name = info.name; }
 
   /** Sets the three lamps to a moment, or between two of them. */
@@ -58,7 +61,9 @@ export class Room {
     if (hero) this.looks.set("hero", { rest: hero("rest"), alone: hero("alone"), all: hero("all"), air: hero("air") });
   }
   get matrix() { return this.bulbs; }
-  dispose() { const seen = new Set<Material>(); this.root.traverse((o) => { const q = o as Mesh; if (q.isMesh) { (q as any).dispose(); q.geometry.dispose(); seen.add(q.material as Material); } }); this.looks.forEach((l) => Object.values(l).forEach((m) => seen.add(m))); seen.forEach((m) => m.dispose()); this.sheets.forEach((t) => t.dispose()); this.root.removeFromParent(); }
+  /** @internal From now on what shines in here mirrors the room, also for who stands `door` metres in front of it. */
+  settle(door = 4) { this.walls.setFromObject(this.nodes.room); this.walls.min.z = -door; ROOMS.add(this.indoors); }
+  dispose() { ROOMS.delete(this.indoors); const seen = new Set<Material>(); this.root.traverse((o) => { const q = o as Mesh; if (q.isMesh) { (q as any).dispose(); q.geometry.dispose(); seen.add(q.material as Material); } }); this.looks.forEach((l) => Object.values(l).forEach((m) => seen.add(m))); seen.forEach((m) => m.dispose()); this.sheets.forEach((t) => t.dispose()); this.root.removeFromParent(); }
 }
 
 export async function loadSet(name: string, ctx: SetContext): Promise<Room> {
@@ -77,5 +82,5 @@ export async function loadSet(name: string, ctx: SetContext): Promise<Room> {
   for (const n of ["room", "desk"]) if (room.nodes[n]) asStatic(room.nodes[n]);
   scene.traverse((o) => { const q = o as Mesh; if (q.isMesh) { q.castShadow = false; if (/^glass_shade/.test((q.material as Material).name)) q.renderOrder = 1; } });
   for (const k of Object.keys(room.nodes)) { const o = room.nodes[k]; if (/^(fan_|part_|bulb|screen|light_|glass|led|key|ball|net|bottle|panes|window)/.test(k)) o.traverse((c) => { if ((c as Mesh).isMesh && !c.userData.soft) c.userData.soft = room.soft(k.startsWith("fan_") && o.parent?.name.startsWith("part_") ? o.parent : o); }); }
-  for (const p of room.pieces) { room.lay(p, "rest"); room.wear(p, "rest"); } if (room.nodes.cables) room.nodes.cables.visible = false; room.door(1); room.moment("enter"); return room;
+  for (const p of room.pieces) { room.lay(p, "rest"); room.wear(p, "rest"); } if (room.nodes.cables) room.nodes.cables.visible = false; room.door(1); room.moment("enter"); room.settle(); return room;
 }

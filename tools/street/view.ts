@@ -8,6 +8,8 @@ import { Ground, type Layout } from "../../src/world/layout.ts";
 import { greybox } from "../../src/world/greybox.ts";
 import { loadLevel, stars, type Level } from "../../src/world/level.ts";
 import { loadSet, type Moment } from "../../src/world/set.ts";
+import { Surround } from "../../src/world/surround.ts";
+import { setLights } from "../../src/core/matter.ts";
 import { StreetKit, StreetMaterial } from "../../src/world/materials.ts";
 import { SunShadow, asStatic } from "../../src/world/sun.ts";
 void ACESFilmicToneMapping;
@@ -27,7 +29,8 @@ async function main() {
     const o = new Mesh(new PlaneGeometry(w * 0.5, 3), m), at = w * 0.5; o.position.set(q.o[0] + q.u[0] * at + q.n[0] * 0.02, q.ground + 2.6, q.o[2] + q.u[2] * at + q.n[2] * 0.02); o.rotation.y = Math.atan2(q.n[0], q.n[2]); o.receiveShadow = true; scene.add(o);
   }
   if (Q.has("set")) {        // the room stands behind its opening: +z goes in, the anchor looks out
-    const name = Q.get("set")!, [x, y, z, a] = level.info.anchors[name] as unknown as number[], room = await loadSet(name, { ktx2 }); room.root.position.set(x, y, z); room.root.rotation.y = a + Math.PI; room.moment((Q.get("moment") ?? "enter") as Moment); if (Q.has("lamps")) for (const l of Object.values(room.lamps)) l.multiplyScalar(num("lamps", 1)); room.relight(); room.door(num("door", 1)); scene.add(room.root); W.room = room;
+    const off = new DirectionalLight(), cube = new Surround(stage, 128); off.intensity = 0; scene.add(off); setLights([off], cube.target.texture, cube.size, () => cube.blind);
+    const name = Q.get("set")!, [x, y, z, a] = level.info.anchors[name] as unknown as number[], room = await loadSet(name, { ktx2 }); room.root.position.set(x, y, z); room.root.rotation.y = a + Math.PI; room.moment((Q.get("moment") ?? "enter") as Moment); if (Q.has("lamps")) for (const l of Object.values(room.lamps)) l.multiplyScalar(num("lamps", 1)); room.relight(); room.door(num("door", 1)); scene.add(room.root); W.room = room; scene.updateMatrixWorld(true); W.paint = () => cube.all(new Vector3(x, y + 1.45, z).add(new Vector3(0, 0, 3).applyAxisAngle(new Vector3(0, 1, 0), a + Math.PI)));
   }
   if (Q.has("grey")) { const g = greybox(plan, ground, new Set(["ground", "buildings", "walls"])); asStatic(g); scene.add(g); }
   const [cx, cz, yaw, pitch, h] = (Q.get("cam") ?? "0.5,56,0,-0.02,1.6").split(",").map(Number); cam.position.set(cx, ground.height(cx, cz) + (h ?? 1.6), cz); cam.lookAt(cam.position.clone().add(new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)))); cam.updateMatrixWorld();
@@ -39,7 +42,7 @@ async function main() {
     const sh = new SunShadow(sun, { far: 4096, near: 4096, moving: 512, nearSpan: 44, movingSpan: 8 }); (sun.shadow as any).shadowNode = sh; sh.attach(scene); sh.aim(new Vector3(...s.toward), cam.position, 260, 260); sh.follow(cam.position.clone().addScaledVector(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), 12)); W.sh = sh;
   }
   (stage.look.exposure as any).value = num("exp", level.exposure(cx, cz, yaw)); (stage.look.fade as any).value = 0; scene.matrixWorldAutoUpdate = true;
-  const frames = num("frames", 40); let n = 0, t0 = 0;
+  W.paint?.(); const frames = num("frames", 40); let n = 0, t0 = 0;
   stage.renderer.setAnimationLoop(() => { stage.render(); if (++n === 10) t0 = performance.now(); if (n === frames) { const i = stage.renderer.info.render as any; W.stats = { ms: +((performance.now() - t0) / (frames - 10)).toFixed(1), tris: i.triangles, calls: i.drawCalls ?? i.calls, tier: stage.tier.name, webgpu: stage.webgpu, size: stage.resolution, exp: +(stage.look.exposure as any).value.toFixed(2) }; { const f: any = {}; cam.updateMatrixWorld(); const fr = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); level.root.traverse((o: any) => { if (!o.isMesh || !o.visible || !fr.intersectsObject(o)) return; const k = (o.parent?.name || "") + "/" + o.material.name; f[k] = (f[k] ?? 0) + (o.geometry.index?.count ?? 0) / 3 * (o.count ?? 1); }); if (Q.has("who")) W.stats.who = Object.entries(f).sort((a: any, b: any) => b[1] - a[1]).slice(0, 14).map(([k, v]: any) => `${k} ${Math.round(v / 1000)}k`); } W.done = true; } });
 }
 main().catch((e) => { console.error("VIEW", e?.stack ?? e); W.failed = String(e?.stack ?? e); });

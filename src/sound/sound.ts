@@ -10,6 +10,7 @@
 //   books()                          the flock of Minerva passes over your head and one opens (hit("paper") there does the same)
 //   thunder(delay, force)            after a lightning: under 0.8 s it cracks, further away it rolls, longer and darker
 //   bell(force) · note(midi, vel, when) · finale() · horn()
+//   passer(kind)                     somebody else's engine: at(x, y, z, speed, load, wet, dt), horn(), rest()
 //
 // If there is no audio, or a file is missing, every one of these does nothing.
 import { smooth } from "../core/math.ts";
@@ -19,6 +20,7 @@ import BANK from "./bank.json";
 import { Engine, type Running } from "./engine.ts";
 import { Foley, type Hit, type Part } from "./foley.ts";
 import { Mixer, Spot, type FileName } from "./mixer.ts";
+import { Passer, type VoiceName } from "./passer.ts";
 import { Piano } from "./piano.ts";
 
 /** What `hear` needs of the camera and of the rider. */
@@ -34,10 +36,13 @@ export class Sound {
     if (this.ctx) return; try {
       const c = (this.ctx = ctx ?? new AudioContext({ latencyHint: "interactive" })), m = (this.m = new Mixer(c)); m.out.gain.value = this.on ? 1 : 0; this.engine = new Engine(m); this.foley = new Foley(m); this.air = new Air(m); this.piano = new Piano(m); if (this.place) this.air.enter(this.place.name, this.place.plan);
       if (!ctx && c.state === "suspended") this.hush(false);
-      await Promise.all([this.engine.start(), m.load("ride")]); const r = m.raw("ride"); if (r) { const b = r.buffer, k = b.sampleRate / BANK.engine.rate, e = BANK.clips.engine as unknown as [string, number, number], a = Math.max(0, Math.floor((r.from + e[1]) * b.sampleRate)); this.engine.feed(b.getChannelData(0).subarray(a, a + Math.ceil(e[2] * b.sampleRate)), BANK.engine.marks.flat(), k, 0); }
+      await Promise.all([this.engine.start(), m.load("ride")]); const r = m.raw("ride"); if (r) { const b = r.buffer, k = b.sampleRate / BANK.engine.rate, e = BANK.clips.engine as unknown as [string, number, number], a = Math.max(0, Math.floor((r.from + e[1]) * b.sampleRate)); const pcm = b.getChannelData(0).subarray(a, a + Math.ceil(e[2] * b.sampleRate)), marks = BANK.engine.marks.flat(); this.engine.feed(pcm, marks, k, 0); this.feed = (n) => { const p = pcm.slice(); n.port.postMessage({ pcm: p, marks, scale: k, from: 0 }, [p.buffer]); }; }
       this.ready = true; await this.air.fetch(); await m.load("hands"); await m.build(); await m.load("piano");
     } catch { this.m = this.ready ? this.m : null; /* silence is better than an error */ }
   }
+  private feed: ((n: AudioWorkletNode) => void) | null = null; private others = new Map<VoiceName, Passer>();
+  /** The voice of whoever comes the other way. One of each kind is enough: they take turns. */
+  passer(name: VoiceName): Passer | null { if (!this.m || !this.ready) return null; let p = this.others.get(name); if (!p) this.others.set(name, (p = new Passer(this.m, name, this.feed))); return p; }
   mute(off: boolean) { this.on = !off; if (this.m) this.m.out.gain.setTargetAtTime(off ? 0 : 1, this.m.ctx.currentTime, 0.08); const c = this.ctx; if (c && !off && c.state !== "running" && "resume" in c) void (c as AudioContext).resume().catch(() => {}); }
   /** The game stops when nobody looks, and so does its engine. */
   hush(on: boolean) { const c = this.ctx; if (c && "suspend" in c) void ((on ? (c as AudioContext).suspend() : (c as AudioContext).resume()) as Promise<void>).catch(() => {}); }

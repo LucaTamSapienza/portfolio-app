@@ -23,13 +23,17 @@ p.row("loop", "L", 34, [ { w: 10, gap: 0, set: 3, floors: 2, color: "white" }, {
 p.row("loop", "R", 30, [ { w: 10, set: 3, floors: 2, color: "cream" }, { w: 11, gap: 5, set: 3, floors: 2, color: "pink" }, { w: 9, gap: 7, set: 3.4, floors: 1, color: "yellow" }, { w: 12, gap: 5, set: 3, floors: 2, color: "white" }, { w: 10, gap: 6, set: 3, floors: 1, color: "ochre" } ], B);
 
 // garden walls keep the ride on the road
-p.wall({ road: "main", side: "L", from: 6, to: 110, set: 0.5, h: 1.9, style: "garden", gates: 3 });
+p.wall({ road: "main", side: "L", from: 32, to: 110, set: 0.5, h: 1.9, style: "garden", gates: 3 });
 p.wall({ road: "main", side: "L", from: 128, to: 164, set: 0.5, h: 1.8, style: "garden", gates: 2 });
 p.wall({ road: "main", side: "R", from: 0, to: 178, set: 0.15, h: 1.9, style: "garden", gates: 6 });
-p.wall({ road: "loop", side: "R", from: 9, to: 190, set: 0.4, h: 1.8, style: "garden", gates: 5 });
+p.wall({ road: "loop", side: "R", from: 9, to: 207, set: 0.4, h: 1.8, style: "garden", gates: 5 });
 p.wall({ road: "loop", side: "L", from: 9, to: 178, set: 0.4, h: 1.7, style: "mesh", gates: 3 });
+p.wall({ road: "loop", side: "L", from: 178, to: 207, set: 0.4, h: 1.8, style: "garden" });
+// where the side road comes back, two corners of old wall: whoever drives out of there does it blind
+p.wall({ pts: [[7.56, 1.52], [4.4, 3.2], [3.06, 6.1]], h: 1.9, style: "garden" });
+p.wall({ pts: [[6.93, -3.54], [4.6, -4.0], [3.25, -5.49]], h: 1.9, style: "garden" });
 p.wall({ pts: [[-3.2, -26], [3.2, -26]], h: 2.2, style: "garden" });
-p.wall({ road: "main", side: "L", from: 0, to: 6.02, set: 0.5, h: 1.9, style: "garden" });
+p.wall({ road: "main", side: "L", from: 0, to: 20.5, set: 0.5, h: 1.9, style: "garden" });
 
 // the school with the piano crossing, on the outside of the bend
 p.building({ id: "school", style: "school", floors: 2, color: "ochre", poly: [[6, 196], [4.5, 232], [18, 233], [20, 197]], seed: 3 });

@@ -1,10 +1,10 @@
 {
   "garage": {
     "lamps": { "bulb": [1, 0.67, 0.38], "screen": [0.5, 0.72, 1], "day": [0.76, 0.88, 1] },
-    "moments": { "enter": { "bulb": 3, "screen": 0, "day": 1.3, "exposure": 1.7 }, "during": { "bulb": 3.2, "screen": 0, "day": 0.9, "exposure": 1.7 }, "end": { "bulb": 2.2, "screen": 2.6, "day": 0.9, "exposure": 1.7 } }
+    "moments": { "enter": { "bulb": 3.2, "screen": 0, "day": 1.3, "exposure": 1.8 }, "during": { "bulb": 3.4, "screen": 0, "day": 0.7, "exposure": 1.8 }, "end": { "bulb": 1.5, "screen": 4, "day": 0.7, "exposure": 1.9 } }
   },
   "office": {
-    "lamps": { "bulb": [1, 0.92, 0.8], "screen": [0.62, 0.78, 1], "day": [1, 0.5, 0.2] },
-    "moments": { "enter": { "bulb": 0.35, "screen": 0.8, "day": 1.4, "exposure": 1 }, "during": { "bulb": 0.35, "screen": 0.8, "day": 1.4, "exposure": 1 }, "end": { "bulb": 1.4, "screen": 1, "day": 0.5, "exposure": 1 } }
+    "lamps": { "bulb": [1, 0.92, 0.8], "screen": [0.62, 0.78, 1], "day": [1, 0.55, 0.25] },
+    "moments": { "enter": { "bulb": 0.4, "screen": 1, "day": 2.5, "exposure": 1.1 }, "during": { "bulb": 0.4, "screen": 1, "day": 2.5, "exposure": 1.1 }, "end": { "bulb": 1.9, "screen": 1.4, "day": 0.9, "exposure": 1 } }
   }
 }
