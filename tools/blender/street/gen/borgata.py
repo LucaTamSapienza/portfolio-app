@@ -1,7 +1,7 @@
 """Self-built houses of the thirties to fifties: one to three storeys, plaster, a cement skirting, everything added later."""
 import numpy as np
-from .mesh import UP, v3, unit, hexrgb
-from . import parts as K
+from .mesh import UP, LENT, v3, unit, hexrgb
+from . import parts as K, skin
 from .audit import Front
 
 PLASTER = {"yellow": "#d6ae6a", "ochre": "#c2925f", "pink": "#cb967a", "white": "#d3ccbd", "cream": "#dcc4a5", "red": "#a5503a", "brick": "#a2664c", "grey": "#b0a99b", "salmon": "#cf987c"}
@@ -66,7 +66,9 @@ def house(S, b):
             leak = max([1.0 for h in holes if h[0] - .02 <= u <= h[1] + .02 and abs(v - h[2]) < .01 and h[2] > fl + .3] + [0.0]); gy = g0 + (g1 - g0) * u / w
             return (leak, float(np.clip(1 - (v - gy) / .9, 0, 1)), float(np.clip(1 - (T - v) / .5, 0, 1)), 0)
         skip = lambda u, v: any(h[0] < u < h[1] and h[2] < v < h[3] for h in holes); c = .022
-        bag.panel(ch, "plaster", O, U, UP, [max(c, min(w - c, x)) for x in us_], vs_, skip, (*tint, age), mask, 9 if near else 5, uv0=uvo + i * 7.3)
+        rich = front and w > 3
+        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11))
+        bag.panel("lite_" + ch if full else ch, "plaster", O, U, UP, [max(c, min(w - c, x)) for x in us_], vs_, skip, (*tint, age), mask, 9 if near else 5, uv0=uvo + i * 7.3, chart=full.chart + LENT if full else None)      # the same wall twice: one that has lived, one that a phone can afford
         n2 = walls[(i + 1) % k][4] if (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) @ (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) < .01 else walls[(i - 1) % k][4]
         C = O + U * (w - c); D = O + U * w - n2 * c * 0 - N * c; e = D - C; L = np.linalg.norm(e); vv = [y0, max(g0, g1) + .9, T]    # rounded corner
         P = [C + UP * y for y in vv] + [D + UP * y for y in vv]; m = [mask(w, y) for y in vv] * 2; bag.add(ch, "plaster", P, [N] * 3 + [n2] * 3, [(0, 3, 4), (0, 4, 1), (1, 4, 5), (1, 5, 2)], [(x + uvo[0] + i * 7.3 + w, y + uvo[1]) for x in (0, L) for y in vv], (*tint, min(1, age + .2)), m, [(x, y - y0) for x in (0, L) for y in vv], bag.atlas.chart(L, T - y0, 5))
