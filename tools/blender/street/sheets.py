@@ -219,7 +219,7 @@ def bare(a, name, x):
         i = np.where((az >= a0) & (az <= a1))[0]; i = i[np.argsort(az[i])]; t = np.linspace(0, 1, len(i))[None, :, None]; r0, r1 = int(row(up)), h // 2; o[r0:r1, i] = o[r0:r1, [(i[0] - 3) % w]] * (1 - t) + o[r0:r1, [(i[-1] + 3) % w]] * t
     top = np.interp(az, *np.array(LAND[name]["top"]).T); top = gaussian_filter(np.maximum(top, np.roll(top, 6)), 5, mode="wrap"); e = 90 - (np.arange(h) + .5) / h * 180; T = top + 9 + top * .8; src = np.where(e[:, None] < T, top + np.maximum(e[:, None], 0) / T * (T - top), e[:, None]); rows = np.broadcast_to(row(src), (h, w)); cols = np.broadcast_to(np.arange(w), (h, w))
     out = np.dstack([map_coordinates(o[..., c], [rows, cols], order=1, mode="nearest") for c in range(3)]); out[h // 2:] = a[h // 2:]; return out.astype(np.float32)
-SKIES = {"borgata": ("umhlanga_sunrise", 1.0), "sanlorenzo": ("kloofendal_43d_clear_puresky", 1.0), "martes": ("the_sky_is_on_fire", 1.0), "minerva": ("qwantani_dusk_2_puresky", .16), "colosseo": ("qwantani_night_puresky", 1.0)}
+SKIES = {"borgata": ("umhlanga_sunrise", 1.0), "sanlorenzo": ("kloofendal_43d_clear_puresky", 1.0), "martes": ("the_sky_is_on_fire", 1.0), "minerva": ("qwantani_dusk_2_puresky", .30), "colosseo": ("qwantani_night_puresky", 1.0)}
 def sky(place, w=2048):
     """Turns the picture so its sun stands where the plan says, takes the disc out and measures it."""
     # pictures of the sky keep less sun than there was: on a clear afternoon it gives five or six times the light of the sky, and it is warm

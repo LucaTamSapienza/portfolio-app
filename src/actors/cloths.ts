@@ -5,13 +5,13 @@ import { Color, type Material, type Mesh, type Object3D } from "three/webgpu";
 import { lerp } from "../core/math.ts";
 import type { Look } from "../core/matter.ts";
 
-/** fibres: light caught at the edge, dry and soaked. dark: how much colour is left when it is wet. rough, specular: what the water does to its skin. day: how much lighter than the model says black cloth really is. */
-interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: number }
+/** fibres: light caught at the edge, dry and soaked. dark: how much colour is left when it is wet. rough, specular: what the water does to its skin. day: how much lighter than the model says black cloth really is. night: how much more of the light around, and how much more of the edge, dark cloth needs when there is no sun. */
+interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: number; night: [number, number] }
 const KINDS: Kind[] = [
-  { test: /^knit/, fibres: [0.06, 0.11], dark: 0.72, rough: 0.62, specular: 0.9, day: 1 },
-  { test: /^denim/, fibres: [0.05, 0.08], dark: 0.62, rough: 0.7, specular: 0.7, day: 1 },
-  { test: /^(backpack_fabric|strap)/, fibres: [0.05, 0.16], dark: 0.85, rough: 0.5, specular: 1.5, day: 1.55 },
-  { test: /^(plastic|lining)/, fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: 1.3 },
+  { test: /^knit/, fibres: [0.06, 0.11], dark: 0.72, rough: 0.62, specular: 0.9, day: 1, night: [1.8, 2.5] },
+  { test: /^denim/, fibres: [0.05, 0.08], dark: 0.62, rough: 0.7, specular: 0.7, day: 1, night: [0.9, 1.3] },
+  { test: /^(backpack_fabric|strap)/, fibres: [0.05, 0.16], dark: 0.85, rough: 0.5, specular: 1.5, day: 1.55, night: [1.6, 1.5] },
+  { test: /^(plastic|lining)/, fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: 1.3, night: [1.5, 2] },
 ];
 
 export class Cloths {
@@ -30,8 +30,8 @@ export class Cloths {
   set(wet: number, dark: number) {
     if (Math.abs(wet - this.was) < 0.004 && Math.abs(dark - this.at) < 0.004) return; this.was = wet; this.at = dark;
     for (const c of this.all) {
-      const f = lerp(c.kind.fibres[0], c.kind.fibres[1], wet) * lerp(0.35, 1, dark) * c.near; c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f).multiplyScalar(lerp(1, 2.5, dark));
-      c.look.rough = c.rough * lerp(1, c.kind.rough, wet); c.look.specular = lerp(c.specular, c.kind.specular, wet); c.m.color.copy(c.dry).multiplyScalar(lerp(1, c.kind.dark, wet)); c.look.card = lerp(1, 1.8, dark);
+      const f = lerp(c.kind.fibres[0], c.kind.fibres[1], wet) * lerp(0.35, 1, dark) * c.near; c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f).multiplyScalar(lerp(1, c.kind.night[1], dark));
+      c.look.rough = c.rough * lerp(1, c.kind.rough, wet); c.look.specular = lerp(c.specular, c.kind.specular, wet); c.m.color.copy(c.dry).multiplyScalar(lerp(1, c.kind.dark, wet)); c.look.card = lerp(1, c.kind.night[0], dark);
     }
   }
 }

@@ -35,11 +35,12 @@ def wall(S, w, seed):
             p0, p1 = a + U * step * i, a + U * step * (i + 1); g0, g1 = float(S.plan.y(*p0)), float(S.plan.y(*p1)); lo = min(g0, g1) - .4; walk = S.plan.areas.get("sidewalk"); O = v3(p0[0], 0, p0[1]); ch = S.chunk([(p0 + p1) / 2], 40); slope = (g1 - g0) / step; T = lambda u: g0 + slope * u + H; vs = [0, .4 - min(0, 0), 1.2, H * .55, H - .5, H] if H > 2 else [0, H * .5, H]
             e = 0 if w.get("id") else .06; pad = .06 if bends else e; ends = lambda off: (off * K0 if M0 else -e, off * K1 if M1 else e); us = np.linspace(0, step, max(2, round(step / 3) + 1));      # round a bend the pieces overlap, or a line of sky shows
             V = unit(UP); uv0 = (i * step + seed * 3.7, 0)
+            dirt = 1 if bends else min(1, H / 1.6)      # what runs down three metres of wall makes a rim as high as a chair black from top to bottom
             def face(off, u_, n_, near):      # follows the slope of the ground
                 P, M, L2, q, NN = [], [], [], [], []
                 hs = [-.5] + vs; x0, x1 = ends(off); us = np.linspace(x0 * (i == 0), step + x1 * (i == k - 1), max(2, round(step / 3) + 1))
                 for h in hs:
-                    for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * max(0, 1 - (H - h) / 1.6), np.clip(1 - h / .8, 0, 1), np.clip(1 - (H - h) / .5, 0, 1), 0)); L2.append((u + pad, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
+                    for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((.8 * dirt * max(0, 1 - (H - h) / (1.6 * dirt)), dirt * np.clip(1 - h / (.8 * dirt), 0, 1), dirt * np.clip(1 - (H - h) / (.5 * dirt), 0, 1), 0)); L2.append((u + pad, h + .5)); q.append((u + uv0[0], h + g0 + slope * u))
                 c = bag.atlas.chart(step + 2 * pad, H + .5, 8 if near else 3)
                 if near and w.get("id"): S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 n = len(us); F = [t for j in range(len(hs) - 1) for x in range(n - 1) for t in ((j * n + x, j * n + x + 1, (j + 1) * n + x + 1), (j * n + x, (j + 1) * n + x + 1, (j + 1) * n + x))]; F = F if n_ > 0 else [f[::-1] for f in F]

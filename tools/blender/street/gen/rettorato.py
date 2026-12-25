@@ -5,6 +5,7 @@ from .mesh import UP, v3
 from . import parts as K
 from .palazzo import Wall, sides, top
 from .letters import write
+from .stairs import stairs
 
 TRAV = (.80, .755, .655)
 def rettorato(S, b):
@@ -34,12 +35,7 @@ def rettorato(S, b):
         q(ch, "slab", at(0, H1, 0), U, N, 2 * ow, D, tint=(*TRAV, .3), dens=5); q(ch, "slab", at(0, fl - .5, D), -N, UP, D, H1 + .5 - fl, tint=slab, dens=5); q(ch, "slab", at(2 * ow, fl - .5, 0), N, UP, D, H1 + .5 - fl, tint=slab, dens=5)
         for k in range(6): B(ch, "slab", at(2 * ow * (k + .5) / 6, H1 - .22, D / 2), U, UP, N, (.35, .44, D), tint=(*TRAV, .3), dens=5, faces="dlr")
         for sg in (-1, 1): B(ch, "slab", o.at(m + sg * 2.95, (P0 + H1) / 2, OUT - .72), U, UP, N, (1.3, H1 - P0, 1.3), bevel=.015, tint=(*TRAV, .25), mask=(.1, .2, .1, 0), dens=6, faces="fblr", uv0=(rng.uniform(0, 9), 0))
-        # steps on three sides, the top one is the floor of the porch
-        n = 14; rise = (P0 - fl + .1) / n
-        # from the road a stair is nothing but lines: what is trodden on is pale, what is kicked is dark, and no stone of it stands out
-        for k in range(n):
-            out, half, y = 1.9 + (n - 1 - k) * .40, fw + .2 + (n - 1 - k) * .40, fl - .1 + (k + .5) * rise; g = rng.uniform(.97, 1.03); uv = (rng.uniform(0, 9), rng.uniform(0, 9))
-            for part, c, h, dy in (("flr", .50, rise - .035, -.0175), ("flru", 1.06, .035, rise / 2 - .0175)): B(ch, "cement", o.at(m, y + dy, OUT + (out - D) / 2 + (.012 if c > 1 else 0)), U, UP, N, (2 * half + (.024 if c > 1 else 0), h, D + out), bevel=.006, tint=(.74 * c * g, .70 * c * g, .61 * c * g, .3), mask=(0, .1, 0, 0), dens=6, faces=part, uv0=uv)
+        stairs(S, ch, o, m, fl - .1, P0, OUT, fw + .2, OUT - D, ow, rng)
         write(S.bag, ch, "STVDIVM VRBIS", o.at(m, TOP - 1.65, OUT), U, N, 1.0); wing = (w / 2 - hw) / 2
         write(S.bag, ch, "SINE FONTE", o.at(wing, T - 1.25, 0), U, N, .82); write(S.bag, ch, "NVLLVM RESPONSVM", o.at(w - wing, T - 1.25, 0), U, N, .82)
         # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings get what every monument
