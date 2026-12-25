@@ -118,7 +118,7 @@ class Sheet:
     def put(s, mat, V, out, F, N, T, mask=(0, 0, 0, 0)):
         o = s.o; out = np.broadcast_to(np.asarray(out, float), len(V)); o.S.bag.add(o.ch, mat, o.O + V[:, :1] * o.U + V[:, 1:2] * UP + (s.off + out)[:, None] * o.N, N, F, (V + o.uvo) * SMALL.get(mat, 1), T, mask, np.stack([V[:, 0] - s.u0, V[:, 1] - s.y0], 1), s.chart + (0 if getattr(s, "first", False) else LENT))
     def flake(s, g, rng, coats=(("cement", (.50, .46, .40)),), lip=.011, curl=.030):
-        """Plaster that has come off. Under it another coat, or the bricks; round it a lip that lifts from the wall and catches the light."""
+        """Plaster that has come off. Under it another coat, or the bricks; round it the broken edge, a finger thick, that keeps in the shade what is just below it."""
         o = s.o; g = s.free(g, .02)
         for p in polys(g.buffer(0)):
             if p.area < .004: continue
@@ -132,7 +132,9 @@ class Sheet:
                 t = np.roll(R, -1, 0) - np.roll(R, 1, 0); t /= np.maximum(np.linalg.norm(t, axis=1), 1e-6)[:, None]; m = np.stack([t[:, 1], -t[:, 0]], 1); lift = lip * (.35 + 1.1 * noise(np.arange(n) / 5.0, 0, float(rng.random()) * 50)); N3 = lambda k: m[:, :1] * k * o.U + m[:, 1:] * k * UP + o.N * np.sqrt(max(0, 1 - k * k))
                 rim = np.vstack([R - m * .003, R + m * .001, R + m * curl]); outs = np.concatenate([np.full(n, .003), .004 + lift, np.full(n, .0015)]); i = np.arange(n); j = (i + 1) % n; F = np.concatenate([np.stack([i + a, j + a, j + a + n], 1) for a in (0, n)] + [np.stack([i + a, j + a + n, i + a + n], 1) for a in (0, n)])
                 V = np.vstack([rim[:2 * n], rim[n:]]); O = np.concatenate([outs[:2 * n], outs[n:]]); F = np.vstack([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1), np.stack([i, j, j + n], 1) + 2 * n, np.stack([i, j + n, i + n], 1) + 2 * n])[:, ::-1]
-                edge = np.clip(np.array(s.tint) * 1.0 + .06, 0, .92); T = s.shade(V, s.tint, o.age); T[:2 * n, :3] = np.clip(T[:2 * n, :3] * .5 + edge * .5, 0, 1); s.put("plaster", V, O, F, np.vstack([N3(-.86), N3(-.86), N3(.30), N3(.12)]), T)
+                T = s.shade(V, s.tint, o.age); T[:2 * n, :3] *= .93; s.put("plaster", V, O, F, np.vstack([N3(-.86), N3(-.86), N3(.30), N3(.12)]), T)
+                # the shade of that edge on the coat behind: deep under the upper side, a thread on the others
+                over = np.clip(m[:, 1], 0, 1); V = np.vstack([R, R - m * (.012 + .026 * over)[:, None]]); T = s.shade(V, coats[0][1], .5); T[:n, :3] *= (.72 - .34 * over)[:, None]; s.put(coats[0][0], V, .0085, np.vstack([np.stack([i, j + n, j], 1), np.stack([i, i + n, j + n], 1)])[:, ::-1], o.N, T)
     def tag(s, cell, u, y, w, h, step=None):
         """A word sprayed on the wall. `step` = (height, metres): below that height the wall comes forward, and the paint with it."""
         o = s.o; S = o.S
@@ -146,7 +148,7 @@ def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
 def ragged(ring, rng, amp=.022, step=.10):
     """A torn edge: short straight breaks, never a curve."""
-    C = np.array(LineString(ring.coords).simplify(.012).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
+    C = np.array(LineString(ring.coords).simplify(.014).segmentize(step).coords)[:-1]; return C + rng.normal(0, amp, C.shape) * (.4 + .6 * rng.random((len(C), 1)))
 def lost(u, y, w, h, rng, n=9):
     """The outline of a piece of plaster that fell: slabs that broke one next to the other, wider at the foot."""
     P = []

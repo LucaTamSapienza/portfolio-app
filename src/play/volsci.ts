@@ -75,6 +75,6 @@ function reflect(face: BufferGeometry, root: Object3D, eye: Vector3) {
   for (let i = 0; i < p.count; i++) { const k = WIDE / (ez - p.getZ(i)); a.setXY(i, (p.getX(i) + (p.getX(i) - ex) * k) / 16, 1 - (p.getY(i) + (p.getY(i) - ey) * k) / 12); } a.needsUpdate = true;
 }
 /** From the shop windows to the wall opposite, metres. */
-const WIDE = 11, MIRROR = 2.4;
+const WIDE = 11, MIRROR = 0.9;
 const WHITE = new Color(1, 1, 1), LAMP = 1.05;
 const shapeOf = (m: Mesh): BufferGeometry => arrange(m.geometry.clone());

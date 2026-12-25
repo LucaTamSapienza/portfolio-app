@@ -52,15 +52,14 @@ def grille(w, h):
         for y in (.05, h * .3, h * .54, h * .82): p.box((0, y, out(y)), (w, .028, .009), faces="udf", **T)
     return b
 def threshold(w):
-    """A marble step that a hundred and thirty years of shoes have hollowed in the middle."""
+    """A block of stone that a hundred and thirty years of shoes have hollowed in the middle. Its front goes down into the pavement: lighter where the shoes scrape it, black in the corner where the water stops."""
     def b(p):
-        n, d = 14, .50; x = np.linspace(-w / 2 - .10, w / 2 + .10, n + 1); dip = -.030 * np.exp(-(x / (w * .21)) ** 2); zs = [(-.34, 1.0), (.02, 1.0), (.11, 1.25), (.135, 1.5)]; P, N, F = [], [], []; sl = np.gradient(dip, x)
-        for j, (z, k) in enumerate(zs):
-            for i in range(n + 1): P.append(v3(x[i], dip[i] * k - (.012 if j == 3 else 0), z)); N.append(unit(v3(-sl[i], 1, .8 if j == 3 else 0)))
-        for i in range(n + 1): P.append(v3(x[i], dip[i] * 1.5 - .012, .135)); N.append(Z)
-        for i in range(n + 1): P.append(v3(x[i], -d, .135)); N.append(Z)
-        for j in (0, 1, 2, 4): F += [t for i in range(n) for t in ((j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1), (j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1))]
-        p.b.add(p.n, "stone", P, N, F, np.array(P)[:, [0, 2]], (1, 1, 1, .5), (.55, 0, 1, .55))
+        n, d = 12, .50; x = np.linspace(-w / 2 - .10, w / 2 + .10, n + 1); dip = -.030 * np.exp(-(x / (w * .21)) ** 2); sl = np.gradient(dip, x); P, N, F, T = [], [], [], []
+        rows = [(-.34, 0, 1.0, (0, 1, 0), .74), (.02, 0, 1.0, (0, 1, 0), .92), (.11, 0, 1.25, (0, 1, .25), .98), (.137, -.022, 1.5, (0, .5, 1), 1.0), (.140, -.055, 1.2, (0, .12, 1), .86), (.140, -.12, 0, (0, .1, 1), .70), (.140, -.19, 0, (0, .1, 1), .48), (.140, -d, 0, (0, .1, 1), .34)]
+        for z, y, k, nn, c in rows:
+            for i in range(n + 1): u = abs(x[i]) / (w / 2 + .1); q = c * (1 - .16 * u ** 6); P.append(v3(x[i], y + dip[i] * k, z)); N.append(unit(v3(-sl[i] * k, *nn[1:]))); T.append((q, q * .985, q * .955, .5))
+        for j in range(len(rows) - 1): F += [t for i in range(n) for t in ((j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1), (j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1))]
+        P = np.array(P); p.b.add(p.n, "stone", P, N, F, np.stack([P[:, 0], P[:, 2] - P[:, 1]], 1), T, (.55, 0, 1, .25), )
         for s in (-1, 1): p.box((s * (w / 2 + .095), -d / 2 - .02, .0), (.012, d - .04, .27), faces="lr", mat="stone", rough=.8, grime=.7)
     return b
 @reach(-.43, .43, -.06, .44, "trim")
@@ -119,6 +118,7 @@ def soffit(w, h, state):
     base = K.shop(w, h, "half")
     def b(p):
         s = p.b; keep = s.items.get((p.n, "glass"), []); base(p); s.items.pop((p.n, "glass"), None); p.quad((-w / 2, 0, -.62), X, Y, w, h * .6, tint=(.05, .047, .043, .5), rough=.9, own=0); p.quad((-w / 2, .0, -.62), X, Z, w, .4, tint=(.12, .11, .10, .5), rough=.9, own=0, N=Y)
+        for x in (-1, 1): p.quad((x * w / 2, 0, -.62 if x > 0 else -.22), Z * x, Y, .4, h * .62, tint=(.06, .056, .05, .5), rough=.9, own=0)      # and its sides, or from the saddle one looks behind the house
     return b
 def mural(w, h):
     """A shutter somebody painted one night and nobody has dared to repaint: a coffee pot, and its steam.
@@ -172,9 +172,9 @@ def palace(S, b):
         nb = len(bays); us = [(k + .5) * w / nb for k in range(nb)]; sw = 2.35; doors = []
         for k, (u, bay) in enumerate(zip(us, bays)):
             if bay == "D":
-                o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); o.part("portal", K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); o.part("soglia_1.75", threshold(1.75), u, fl - .02, .02, "#c9c2b2"); o.hang("buzzer_plate", plate, u + 1.36, fl + 1.28, .075); doors.append(u); continue
+                o.hole(u, fl - .1, 1.75, 3.35, .42); o.part("portone", K.portone(1.75, 3.35), u, fl - .1, -.18, door); o.part("portal", K.surround(1.75, 3.35, "portal"), u, fl - .1, 0, stone); o.part("soglia_1.75", threshold(1.75), u, fl - .02, .02, "#a39c8d"); o.hang("buzzer_plate", plate, u + 1.36, fl + 1.28, .075); doors.append(u); continue
             if bay != "w":
-                o.hole(u, fl - .1, sw, 3.0, .34); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.part("soglia_2.35", threshold(sw), u, fl - .075, .0, "#b9b3a6"); steel = rng.choice(["#7d807c", "#6b746e", "#766a5c", "#67727a", "#85817a"])
+                o.hole(u, fl - .1, sw, 3.0, .34); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.part("soglia_2.35", threshold(sw), u, fl - .075, .0, "#9d978a"); steel = rng.choice(["#7d807c", "#6b746e", "#766a5c", "#67727a", "#85817a"])
                 if bay in HERO: S.anchors.setdefault("shops", []).append([bay, *(round(float(q), 3) for q in o.at(u, fl - .1)), round(o.yaw, 4)]); o.part("shop_hollow", hollow(sw, 3.0), u, fl - .1); opened(S, o, u, fl, bay, b, rng); continue
                 o.part("shop_mural", mural(sw, 3.0), u, fl - .1, 0, "#8d8f8b") if bay == "M" else o.part("shop_half2", soffit(sw, 3.0, "half"), u, fl - .1, 0, steel) if bay == "H" else o.part("shop_shut", K.shop(sw, 3.0, "shut"), u, fl - .1, 0, steel)
                 if rng.random() < .75: board(S, o, u, fl + 2.9, rng, b.get("pharmacy") and k == 0)
@@ -251,14 +251,16 @@ def life(S, o, b, A, B, D, rng, us, bw, doors, low, fl, pl, off, y1, T, n, H0, H
         if rng.random() < .16: o.hang("aircon", K.aircon, u, fl + H0 + rng.integers(0, n - 1) * H + 1.1)
     # mended, painted over, mended again
     lum = float(np.mean(base)); # in the rain all of it gets twice as dark: painted any darker than this, a missing piece of plaster looks like a hole
-    under = [("cement", np.array((.50, .468, .42)) * rng.uniform(.9, 1.1)), ("brick", np.array((1.0, .94, .88)))]; back = [("cement", np.array((.58, .545, .49)) * rng.uniform(.92, 1.08))]
+    # what comes out under it is the same wall, twenty years dirtier: half way between the paint and the render. Bricks show only where the hole is old and deep
+    half = lambda c, k: np.array(c) * rng.uniform(.95, 1.05) * .5 + np.asarray(k)[:3] * .84 * .5; under = [("cement", half((.52, .485, .435), base)), ("brick", np.array((.86, .82, .78)))]; back = [("cement", half((.50, .47, .42), A.tint))]
     for _ in range(int(rng.integers(1, 4))):      # the town hall paints over names, never with the right colour
         q, h = rng.uniform(.9, 2.6), rng.uniform(.7, 1.3); u = rng.uniform(.6, w - .6); g = B.free(sbox(u - q / 2, max(pl + .05, fl + .9), u + q / 2, fl + 1.0 + h), .26); B.lay(g, "plaster", np.clip(np.array(base) * rng.uniform(.88, 1.12) + rng.normal(0, .015, 3), 0, 1), .0035, age=.3, mask=(0, .1, 0, 0))
-    spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; rng.shuffle(spots)
-    for u in spots[:int(rng.integers(2, 5)) if seen else 1]: B.flake(skin.lost(u, pl + .03, rng.uniform(.6, 1.7), rng.uniform(.35, 1.25), rng, int(rng.integers(5, 13))).buffer(-.01), rng, under if rng.random() < .7 else under[:1])
-    for u in spots[5:8] if seen else ():
-        if rng.random() < .7: B.flake(skin.lost(u, fl + rng.uniform(1.4, 2.4), rng.uniform(.3, .8), rng.uniform(.2, .55), rng, 4), rng, under[:1])
-    for u in spots[-int(rng.integers(2, 4)):] if seen else (): A.flake(skin.lost(u, fl + rng.uniform(-.05, .15), rng.uniform(.5, 1.5), rng.uniform(.25, .6), rng, int(rng.integers(4, 9))).intersection(sbox(0, fl - .1, w, pl - .03)), rng, back if A.o and rng.random() < .5 else [("brick", np.array((1.0, .94, .88)))], lip=.016)
+    # plaster falls where the water is: at the foot, and next to a pipe that leaks
+    wet = [(q[0] + q[1]) / 2 for q in o.pipes] + [0, w]; spots = [u for u in np.arange(.5, w - .4, .55) if clear(u, .25, pl, .6)]; spots.sort(key=lambda u: min(abs(u - q) for q in wet) + rng.uniform(0, 1.2))
+    for u in spots[:int(rng.integers(2, 4)) if seen else 1]: B.flake(skin.lost(u, pl + .03, rng.uniform(.6, 1.7), rng.uniform(.3, .85), rng, int(rng.integers(5, 13))).buffer(-.01), rng, under if rng.random() < .3 else under[:1])
+    for u in spots[3:6] if seen else ():
+        if min(abs(u - q) for q in wet) < .7: B.flake(skin.lost(u, fl + rng.uniform(1.4, 2.0), rng.uniform(.3, .6), rng.uniform(.3, .7), rng, 4), rng, under[:1])
+    for u in spots[-2:] if seen else (): A.flake(skin.lost(u, fl + rng.uniform(-.05, .1), rng.uniform(.5, 1.5), rng.uniform(.2, .45), rng, int(rng.integers(4, 9))).intersection(sbox(0, fl - .1, w, pl - .03)), rng, back, lip=.013)
     for _ in range(rng.poisson(w * (.34 if front else .5))):
         t = int(rng.choice([8, 9, 10, 11, 6, 7, 12, 13], p=[.2, .2, .17, .17, .05, .05, .09, .07])); q = rng.uniform(.6, 1.7) if t < 12 else rng.uniform(.5, .7); h = q * (.8 if t < 12 else 1.35); u, y = rng.uniform(q / 2 + .4, w - q / 2 - .4), fl + (rng.uniform(.75, 1.7) if t < 12 else rng.uniform(1.35, 1.7))
         if clear(u, q / 2, y - h / 2, h): B.tag(t, u, y, q, h, (pl, off))

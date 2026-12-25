@@ -51,8 +51,6 @@ def railway(S, w, seed):
                 if rng.random() < .5: S.parts.place(f"grass{int(rng.integers(2))}", *(lambda gr: (gr.tuft("grass", 60, 4),))(__import__("gen.green", fromlist=["tuft"])), o.at(c + rng.uniform(-1.6, 1.6), g + .02, -d + .05), rng.uniform(0, 6), rng.uniform(.5, .9), "#ffffff", rng.random())
             face.own(full, "brick", SOOT, .42)
             if near:
-                for _ in range(int(rng.integers(1, 3))):      # mortar somebody threw at it
-                    u = rng.uniform(.4, step - .4); blot = face_free(skin.lost(u, g + rng.uniform(.0, 2.2), rng.uniform(.7, 1.6), rng.uniform(.4, 1.0), rng, 7), full); face.lay(blot, "cement", np.array((.52, .49, .44)) * rng.uniform(.8, 1.15), .006)
                 for _ in range(rng.poisson(1.3)): t = int(rng.choice([8, 9, 10, 11, 6, 7])); q = rng.uniform(.9, 2.0); (face if not arch else fill).tag(t, step / 2 + rng.uniform(-.8, .8), g + rng.uniform(.9, 1.7), q, q * .8)
             # buttress with a sloping head
             bw = .92; bh = H - rng.uniform(.65, .8); bo = o.at(0, g, .14)
@@ -64,6 +62,11 @@ def railway(S, w, seed):
                 for _ in range(rng.poisson(5)): v = int(rng.integers(2)); dry = rng.random() < .6; S.parts.place(f"{'straw' if dry else 'grass'}{v}", tufts(dry, v), o.at(rng.uniform(0, step), top + .14, -th / 2 + rng.uniform(-.3, .3)), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.35, .75), rng.uniform(.4, .8)) if dry else rng.uniform(.6, 1.3), "#ffffff", rng.random())
                 if rng.random() < .33: S.over(o.at(0, 0, -th / 2) * v3(1, 0, 1), U3, N3, step * .5, top + .1, rng)
             elif H > 3 and rng.random() < .35: S.over(o.at(0, 0, -th / 2) * v3(1, 0, 1), U3, N3, step * .6, top + .1, rng)
+        # where the wall stops one sees how thick it is: a pier of bricks closes it, as wide as it is deep
+        for u, q in ((0, a), (L, a + U * L)):
+            if any(np.hypot(*(np.array(z) - q)) < .4 for k in S.plan.d["walls"] if k is not w for z in k["pts"]) or not S.near(q, 4): continue
+            g = float(S.plan.y(*q)); O = v3(q[0], g, q[1]) + U3 * (.22 if u else -.22); ch = S.chunk([q]); S.bag.box(ch, "brick", O + UP * (H / 2 - .1), U3, UP, N3, (.5, H + .36, th + .12), bevel=.012, tint=(*np.array(SOOT) * .96, .6), mask=(.3, .25, .2, 0), dens=7, faces="flrb", uv0=(u, 0)); fine(S, ch, 4)
+            S.bag.box(ch, "sill", O + UP * (H + .13), U3, UP, N3, (.62, .20, th + .26), bevel=.03, tint=(.48, .45, .39, .8), mask=(.3, 0, .3, .4), dens=6, faces="uflrbd")
         if L > 40:      # the water main of the yard, on brackets
             g = float(S.plan.y(*a)); k = max(1, round(L / 3)); U_, yaw = L / k, float(np.arctan2(N[0], N[1]))
             for j in range(k): c = a + U * U_ * j; S.parts.place("pipemain", main, v3(c[0], float(S.plan.y(*c)) + H - .62, c[1]) + N3 * (th / 2 + .30), yaw, (U_ / 3, 1, 1), "#ffffff", rng.random())
@@ -71,7 +74,6 @@ def fine(S, ch, n):
     """The last `n` faces that were built get bricks of the right size."""
     l = S.bag.items[(ch, "brick")]
     for k in range(-n, 0): q = list(l[k]); q[3] = q[3] * skin.BRICKS; l[k] = tuple(q)
-def face_free(g, full): return g.intersection(full.buffer(-.03))
 def tufts(dry, v):
     from .green import tuft
     return tuft("dry", 80 + v, 4, 1.25, .8) if dry else tuft("grass", 60 + v, 4)

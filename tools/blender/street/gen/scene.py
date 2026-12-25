@@ -117,7 +117,12 @@ def main():
         if lm: g["lm"] = S.bag.atlas.uv(ch, L).astype("f4"); g["lb"] = S.bag.atlas.uv(ch, L, True).astype("f4")
         for k, v in g.items(): arrays[f"{key}/{k}"] = v
         meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F), "own": int((~lent).sum())})
-    for i, ((c, m), D) in enumerate(S.bag.merged()): store(f"m{i}", "still", c, m, D, bool((D[7] >= 0).all()))
+    # one stone without a place in the lightmap would take it away from all that is drawn with it, and in the rain a whole wall would shine like the open sky: a few railings go on their own, a wall never
+    for i, ((c, m), D) in enumerate(S.bag.merged()):
+        has = D[7] >= 0
+        if has.all() or not has.any(): store(f"m{i}", "still", c, m, D, bool(has.all())); continue
+        if m != "prop": raise SystemExit(f"light asked for and lost: {c} {m}, {int((~has).sum())} points of {len(has)}")
+        for tail, keep in (("", has), ("n", ~has)): at = np.cumsum(keep) - 1; F = D[2][keep[D[2]].all(1)]; store(f"m{i}{tail}", "still", c + tail, m, [D[0][keep], D[1][keep], at[F], *(q[keep] for q in D[3:])], not tail)
     for i, ((c, m), D) in enumerate(S.parts.bag.merged()): store(f"p{i}", "part", c, m, D, False)
     inst = {n: {"pos": np.array([q[0] for q in v], "f4"), "yaw": np.array([q[1] for q in v], "f4"), "scale": np.array([q[2] for q in v], "f4"), "color": np.array([q[3] for q in v], "f4"), "seed": np.array([q[4] for q in v], "f4"), "probe": np.array([q[5] for q in v], "f4")} for n, v in S.parts.items.items()}
     for n, v in inst.items():
