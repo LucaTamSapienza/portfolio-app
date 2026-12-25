@@ -7,11 +7,12 @@ import { panda, tweet } from "./play/parked.ts";
 import { piano } from "./play/piano.ts";
 import { mural } from "./play/mural.ts";
 import { storm } from "./play/papers.ts";
+import { traffic } from "./play/traffic.ts";
 import { reading } from "./ui/reading.ts";
 import type { PlaceName } from "./world/place.ts";
 
 const q = new URLSearchParams(location.search), game = new Game(document.querySelector<HTMLCanvasElement>("#game")!);
-game.plays = { borgata: [home, piano, tweet], sanlorenzo: [mural, storm, panda], martes: [office], minerva: [minerva], colosseo: [arches] };
+game.plays = { borgata: [home, piano, tweet, traffic], sanlorenzo: [mural, storm, panda], martes: [office, traffic], minerva: [minerva], colosseo: [arches] };
 (window as any).roma = game;
 const page = reading(game);
 document.querySelector("#to-colosseum")!.addEventListener("click", () => void game.jump("colosseo"));
