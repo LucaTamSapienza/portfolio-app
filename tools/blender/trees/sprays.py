@@ -82,13 +82,13 @@ def oleander(name, petal, eye, seed):
                 a = j * 2.09 + i * 1.05 + rng.normal(0, .2); d = np.array([np.cos(a) * .62, .62 + rng.normal(0, .1), np.sin(a) * .6])
                 if s[i][1] + .16 > .585: continue      # the lower part is also used alone, as a spray without flowers: nothing may cross the cut
                 blade(c, s[i], d, .2 * rng.uniform(.75, 1.1), .021, (rng.normal(0, .3), .3, 1 if rng.random() < .85 else -1), (.060, .100, .040), (.105, .135, .075), .5, lance, .45, .08)
-    fl = [np.array([np.cos(i * 2.4) * np.sqrt(i / 17) * .165, .805 + np.sin(i * 2.4) * np.sqrt(i / 17) * .13, .1 + .06 * (1 - i / 17) + rng.uniform(-.03, .03)]) for i in range(17)]
+    fl = [np.array([np.cos(i * 2.4) * np.sqrt(i / 24) * .18, .80 + np.sin(i * 2.4) * np.sqrt(i / 24) * .15, .1 + .07 * (1 - i / 24) + rng.uniform(-.04, .04)]) for i in range(24)]
     for p in fl: wood(c, arc((0, .68, .02), p, (0, -.03, 0), 5), .0028, .0018, (.13, .15, .07))
     for p in sorted(fl, key=lambda p: p[2]):
-        if rng.random() < .2:       # still closed
+        if rng.random() < .3:       # still closed
             blade(c, p, (rng.normal(0, .4), 1, .1), .055, .011, (0, 0, 1), np.array(petal) * .8, petal, .7, lance, 0, 0); continue
-        f = unit(np.array([p[0] * 2.4, (p[1] - .76) * 2.2, .8]) + rng.normal(0, .2, 3)); e = unit(np.cross(f, [0, 1, .1])); g = np.cross(f, e); a0 = rng.uniform(0, 6); R = rng.uniform(.045, .058)
-        for j in range(5): a = a0 + j * 1.2566; d = e * np.cos(a) + g * np.sin(a) + f * .18; blade(c, p, d, R, R * .47, f + (e * np.sin(a) - g * np.cos(a)) * .3, np.array(petal), np.array(petal) * .9, .85, lambda t: np.sin(np.pi * np.clip(t, .06, 1) ** 1.35 * .93 + .08) ** .6, -.12, -.1, 6)
+        f = unit(np.array([p[0] * 2.4, (p[1] - .76) * 2.2, .8]) + rng.normal(0, .2, 3)); e = unit(np.cross(f, [0, 1, .1])); g = np.cross(f, e); a0 = rng.uniform(0, 6); R = rng.uniform(.034, .046); petal_ = np.array(petal) * rng.uniform(.8, 1.04)
+        for j in range(5): a = a0 + j * 1.2566; d = e * np.cos(a) + g * np.sin(a) + f * .18; blade(c, p, d, R, R * .47, f + (e * np.sin(a) - g * np.cos(a)) * .3, petal_, petal_ * .9, .85, lambda t: np.sin(np.pi * np.clip(t, .06, 1) ** 1.35 * .93 + .08) ** .6, -.12, -.1, 6)
         k = 9; a = np.linspace(0, 2 * np.pi, k + 1)[:-1]; put(c(np.concatenate([[p + f * .012], p + f * .01 + (e * np.cos(a)[:, None] + g * np.sin(a)[:, None]) * R * .2])), [[0, i + 1, (i + 1) % k + 1] for i in range(k)], eye, .4, f)
 pine("pine0", 30, 0, 1); pine("pine1", 34, .5, 2); pine("pine2", 26, -.5, 3); pine_top(); cypress("cypress0", 4); cypress("cypress1", 6)
 leafy("plane", "palm", 210, 7, (.075, .115, .036), (.12, .145, .072), .125); leafy("lemon", "egg", 95, 8, (.050, .092, .024), (.105, .14, .055), .2, .25)

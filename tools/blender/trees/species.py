@@ -131,12 +131,12 @@ def oleander(seed, colour, H=2.4, R=1.15):
     w = Wood(seed); rng = w.rng; root = w.node(np.zeros(3) - UP * .05, UP, -1, "trunk"); P, N, T = [], [], []
     for i in range(24):
         a = i * 2.399963; q = np.sqrt((i + .5) / 24); e = np.array([np.cos(a) * q * R * .8, (H - .5) * (1 - .42 * q ** 2.2) * rng.uniform(.86, 1.02), np.sin(a) * q * R * .8]); k = w.curve(np.array([np.cos(a), 0, np.sin(a)]) * .13 * q - UP * .05, e, UP + np.array([np.cos(a), 0, np.sin(a)]) * q * .5, UP + np.array([np.cos(a), 0, np.sin(a)]) * q * .8, root, "limb", .3, .035)
-        for j in range(30): h = rng.random() ** .75; c = np.array([e[0], 0, e[2]]) * (.72 + .33 * np.sin(min(1, h * 1.25) * 1.57)) + UP * (.16 + (e[1] - .16) * h); d = unit(np.array([np.cos(a) * q, .5, np.sin(a) * q]) + rng.normal(0, .55, 3)); P.append(c + d * rng.uniform(.05, .22)); N.append(d); T.append(h > .72 and rng.random() < .42)
+        for j in range(30): h = rng.random() ** .75; c = np.array([e[0], 0, e[2]]) * (.72 + .33 * np.sin(min(1, h * 1.25) * 1.57)) + UP * (.16 + (e[1] - .16) * h); d = unit(np.array([np.cos(a) * q, .5, np.sin(a) * q]) + rng.normal(0, .55, 3)); P.append(c + d * rng.uniform(.05, .22)); N.append(d); T.append(h > .62 and rng.random() < .5)
     w.thickness(.05, .009, 2.2); w.r = np.clip(w.r, .009, .02); P, N, T = np.array(P), np.array(N), np.array(T); mid = np.array([0, H * .4, 0]); V = unit(N * .4 + unit((P - mid) / [R, H * .55, R]) * .8 + rng.normal(0, .12, P.shape)); sway = lambda p: float(np.clip(p[1] / H, 0, 1) ** 1.5 * .7)
     x0, y0, x1, y1 = UV[colour]; UV["olean_leaf"] = (x0, y0 + (y1 - y0) * .40, x1, y1)
     def leafs(ids, lod):
         k = (.72, 1.05)[lod]; m = Mesh(); it = []
-        for i in ids: f = T[i]; grow = unit(N[i] * .45 + UP * .75 + rng.normal(0, .2, 3)); s = k * rng.uniform(.8, 1.15) * (1 if f else .72); it.append((P[i] - grow * s * .45, side(grow, rng), grow, s * (.5 if f else .8), s, colour if f else "olean_leaf", V[i], rng.random(), sway(P[i]), rng.random() < .5))
+        for i in ids: f = T[i]; grow = unit(N[i] * .45 + UP * .75 + rng.normal(0, .2, 3)); s = k * rng.uniform(.8, 1.15) * (.8 if f else .72); it.append((P[i] - grow * s * .45, side(grow, rng), grow, s * (.5 if f else .8), s, colour if f else "olean_leaf", V[i], rng.random(), sway(P[i]), rng.random() < .5))
         cards(m, it, UV); return m
     return pickle_(w, "cypress", .02, sway, ([(.006, 4, .5)], [(.006, 3, 1.2)]), P, N, V, (2400, 760), leafs, (P * 2.2, np.full(len(P), 1.)), dict(density=1.2, spread=.6, floor=.1), 0.)
 

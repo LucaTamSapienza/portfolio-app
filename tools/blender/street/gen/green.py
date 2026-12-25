@@ -24,12 +24,12 @@ def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
         rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)])
     return b
-def hanging(seed, w=1.2, h=.9, n=26):
+def hanging(seed, w=1.2, h=.95, n=58):
     """Creeper falling over a wall: a cap on top, a ragged curtain on the street side."""
     def b(p):
         rng = np.random.default_rng(seed); it = []
         for k in range(n):
-            t = rng.random() ** 1.6; x = rng.uniform(-w / 2, w / 2); fall = h * t * (1 - abs(x) / w); z = .16 + rng.uniform(0, .1) if t > .1 else rng.uniform(-.2, .2); q = unit(v3(rng.normal(0, .5), .25, 1) if t > .1 else v3(rng.normal(0, .5), 1, .4)); right = unit(np.cross(UP, q)); up = np.cross(q, right); s = rng.uniform(.26, .42); it.append((v3(x, .08 - fall, z) - up * s / 2, right, up, s, s, CELL["ivy"]))
+            t = rng.random() ** 1.5; x = rng.uniform(-w / 2, w / 2); fall = h * t * (1 - abs(x) / w) * (.72 + .28 * np.sin(x * 9 + seed)); z = .16 + rng.uniform(0, .1) if t > .1 else rng.uniform(-.2, .2); q = unit(v3(rng.normal(0, .5), .25, 1) if t > .1 else v3(rng.normal(0, .5), 1, .4)); right = unit(np.cross(UP, q)); up = np.cross(q, right); s = rng.uniform(.15, .27); it.append((v3(x, .08 - fall, z) - up * s / 2, right, up, s, s, CELL["ivy"]))
         cards(p, it, v3(0, -h * .4, -.9))
     return b
 class Green:

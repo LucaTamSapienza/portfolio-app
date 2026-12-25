@@ -1,8 +1,9 @@
-// Dawn, the edge of the city. Low houses, garden walls, pines, the dome far away in the haze.
+// Dawn, the edge of the city. Low houses, garden walls, pines, and across the end of the road the arches of an aqueduct.
 // The sun is low, ahead and a little to the left: everything is backlit.
-import { Place } from "../lib.mjs";
+import { Place, along } from "../lib.mjs";
 const p = new Place("borgata");
-p.sky({ hdri: "vatican_road", sunToward: [0.27, 0.963], sunElevation: 8.5, time: "dawn" });
+// the eye finds the sun inside the arches; its light comes from a little higher, or the whole street would be in the shade of the first garden wall
+p.sky({ hdri: "umhlanga_sunrise", sunToward: [0.139, 0.99], sunElevation: 7, seen: { toward: [0.044, 0.999], elevation: 2.2 }, time: "dawn" });
 
 p.road("main", { width: 5.4, walkR: 1.1, surface: "asphalt", pts: [
   [0, -26, 9.6], [0, 0, 9.2], [-1, 40, 7.7], [1.5, 80, 5.7], [4, 112, 4.4], [2.5, 142, 3.5], [-4, 172, 2.7], [-10, 202, 1.9],
@@ -28,7 +29,7 @@ p.wall({ road: "main", side: "R", from: 0, to: 178, set: 0.15, h: 1.9, style: "g
 p.wall({ road: "loop", side: "R", from: 9, to: 190, set: 0.4, h: 1.8, style: "garden", gates: 5 });
 p.wall({ road: "loop", side: "L", from: 9, to: 178, set: 0.4, h: 1.7, style: "mesh", gates: 3 });
 p.wall({ pts: [[-3.2, -26], [3.2, -26]], h: 2.2, style: "garden" });
-p.wall({ road: "main", side: "L", from: 0, to: 25, set: 0.5, h: 1.9, style: "garden" });
+p.wall({ road: "main", side: "L", from: 0, to: 6.02, set: 0.5, h: 1.9, style: "garden" });
 
 // the school with the piano crossing, on the outside of the bend
 p.building({ id: "school", style: "school", floors: 2, color: "ochre", poly: [[6, 196], [4.5, 232], [18, 233], [20, 197]], seed: 3 });
@@ -38,8 +39,10 @@ p.markerOn("piano", "main", 228.5);
 
 // the high school, set back behind pines. The first scooter waits outside
 p.building({ id: "liceo", style: "school", floors: 3, color: "brick", poly: [[-24, 312], [-26, 268], [-42, 267], [-40, 313]], seed: 5 });
-p.wall({ road: "main", side: "R", from: 190, to: 372, set: 0.4, h: 1.2, style: "railing", gates: 2 });
-p.wall({ road: "main", side: "L", from: 268, to: 372, set: 1.2, h: 1.0, style: "hedge" });
+p.wall({ road: "main", side: "R", from: 190, to: 352, set: 0.4, h: 1.2, style: "railing", gates: 2 });
+p.wall({ road: "main", side: "L", from: 268, to: 352, set: 1.2, h: 1.0, style: "hedge" });
+p.wall({ road: "main", side: "R", from: 357.4, to: 382, set: 0.4, h: 1.2, style: "railing" });
+p.wall({ road: "main", side: "L", from: 357.4, to: 382, set: 0.8, h: 1.2, style: "railing" });
 p.markerOn("tweet", "main", 322, -2.2);
 
 p.line("pine", "main", "R", 246, 366, 13, 3.4, { r: 0.5, jitter: 1.4, skip: [4] });
@@ -54,5 +57,9 @@ p.prop("nasone", 6.9, 178, -2, { r: 0.25 });
 p.markerOn("spawn", "main", 32, -1.0);
 p.marker("home", 9.4, 93.2, Math.PI / 2, { look: [14.2, 92.6] });
 p.portal("exit", "main", 384, 1, { to: "sanlorenzo", at: "entry" });
+// the water came to Rome this way. The road goes through one of the arches, because roads here do
+const gate = along(p.curves.main, 354.7, 0.4), g = [Math.round(gate.x * 100) / 100, Math.round(gate.z * 100) / 100];
+p.landmark({ type: "aqueduct", top: 26.5, pts: [[330, 90], [215, 205], [112, 292], [48, g[1] - 3], [-52, g[1] + 3], [-150, 318], [-262, 236], [-360, 120]], cross: { leg: 4, at: g, span: 8.6 } });
+p.clear((q) => q.x < 6 && q.x > -20 && ((q.type === "pine" && q.z > 312) || (q.type === "lamp" && q.z > 316)));
 p.route(["main", 10, 412]);
 export default p;

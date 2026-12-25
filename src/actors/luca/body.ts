@@ -34,6 +34,8 @@ export class Luca {
   private bone(n: string) { return this.bones.get(n)!; }
   /** In the saddle or on foot: another fall of the same clothes, and the helmet on or off. */
   dress(riding: boolean) { for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
+  /** Halfway between the first knuckles of the two hands: something small held with both is there. */
+  palms(out: Vector3) { const a = this.root.getObjectByName("index_01_l")!, b = this.root.getObjectByName("index_01_r")!; a.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false); return out.setFromMatrixPosition(a.matrixWorld).add(this.v.setFromMatrixPosition(b.matrixWorld)).multiplyScalar(0.5); }
   /** The helmet by itself, to leave on the seat. */
   get helmet() { return this.bone("helmet"); }
   private now(name: Clip) { this.goal.clear(); this.goal.set(name, 1); this.clips.forEach((a, n) => (a.weight = n === name ? 1 : 0)); }
@@ -54,6 +56,7 @@ export class Luca {
     this.t += dt; for (const [o, q] of this.touched) o.quaternion.copy(q);
     if (mode === "walk") this.gait(pace); else if (mode === "ride") { this.goal.clear(); this.goal.set("ride", 1); }
     this.clips.forEach((a, n) => { const g = this.goal.get(n) ?? 0; a.weight = Math.abs(a.weight - g) < 0.004 ? g : damp(a.weight, g, mode === "act" ? 7 : 10, dt); });
+    if (mode === "ride" && this.held !== body) this.now("ride"); // after a cut there is no way back into the saddle to blend: the hands are learnt from this pose
     this.mixer.update(dt); for (const e of this.touched) e[1].copy(e[0].quaternion);
     if (mode !== "ride") { this.slack(); this.held = null; return; }
     this.root.updateWorldMatrix(true, true); this.hold(body);

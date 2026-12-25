@@ -1,27 +1,70 @@
-// The crossing outside the middle school. Its stripes are the white keys of a piano.
-import { BoxGeometry } from "three/webgpu";
-import type { Game, Play, PlayMaker } from "../game.ts";
+// The crossing outside the middle school, raised as they are where children cross. Its white stripes are the keys of a
+// piano, and they sink under a wheel, a shoe, a paw. Whoever stops lets Lulù cross first. Domenico Scarlatti played at Saint
+// Peter's and had a cat who walked on his harpsichord: the notes she stepped on became the Cat Fugue (K. 30). Same notes here.
+import { Vector3 } from "three/webgpu";
+import type { Game, Play, PlayMaker, Spot } from "../game.ts";
 import type { Place } from "../world/place.ts";
-import { wrap } from "../core/math.ts";
-import { plain, thing } from "./kit.ts";
+import { softAt } from "../actors/lit.ts";
+import { clamp, damp, dampAngle, lerp } from "../core/math.ts";
+import { asStatic } from "../world/sun.ts";
+import { HALF, Keyboard } from "./keyboard.ts";
 
-const SCALE = [60, 62, 64, 65, 67, 69, 71, 72, 74, 76];
+const FUGUE = [67, 70, 75, 78, 82, 85, 86];
+/** Seconds between two steps of hers, and where across the keys she walks. */
+const BEAT = 0.58, LINE = 0.75;
+/** The eye walks with her, a cat's step above the keys: metres from her to the left, across the keys, and above them. */
+const EYE = [0.5, -1.7, 0.4] as const, FOV = 42;
 export const piano: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.piano, z = place.plan.zones.piano as { half: number }, n = SCALE.length, half = z.half, w = (half * 2) / n, len = 4, sn = Math.sin(m.yaw), cs = Math.cos(m.yaw), y = place.ground.height(m.x, m.z), feet: Record<string, number> = {}; let said = false;
-  // keys lie along the road; the lowest is on the rider's left
-  const keys = SCALE.map((_, i) => { const u = half - (i + 0.5) * w, k = thing(new BoxGeometry(w * 0.58, 0.012, len), plain(0xd8d5cb)); k.position.set(m.x + u * cs, y + 0.008, m.z - u * sn); k.rotation.y = m.yaw; k.receiveShadow = true; place.root.add(k); return { k, glow: 0 }; });
-  const local = (x: number, zz: number) => { const dx = x - m.x, dz = zz - m.z; return { u: dx * cs - dz * sn, v: dx * sn + dz * cs }; };
-  const press = (i: number, force: number) => { keys[i].glow = 1; g.sound.note(SCALE[i], force); if (!said) { said = true; g.hud.say("Middle school. I played the piano."); } };
-  const foot = (id: string, x: number, zz: number, force: number) => { const { u, v } = local(x, zz), i = Math.abs(v) < len / 2 && Math.abs(u) < half ? Math.min(n - 1, Math.floor((half - u) / w)) : -1; if (i >= 0 && feet[id] !== i) press(i, force); feet[id] = i; };
-  const tap = g.input.on("tap", () => { const c = g.rig.camera, d = { x: g.input.pointer.nx, y: g.input.pointer.ny }; void c; void d; });
+  const m = place.plan.markers.piano, G = place.ground, sn = Math.sin(m.yaw), cs = Math.cos(m.yaw), l = place.level, soft = l ? softAt({ info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, m.x, G.terrain(m.x, m.z), m.z) : undefined, K = new Keyboard(soft, g.stage.tier.lod === 0);
+  const world = (u: number, v: number): [number, number] => [m.x + u * cs + v * sn, m.z - u * sn + v * cs], local = (x: number, z: number) => { const dx = x - m.x, dz = z - m.z; return { u: dx * cs - dz * sn, v: dx * sn + dz * cs }; };
+  // it lies on the slope of the road
+  const [a, b] = [-2, 2].map((v) => G.terrain(...world(0, v))), y0 = (a + b) / 2, pitch = Math.atan2(a - b, 4); K.root.name = "piano"; K.root.position.set(m.x, y0, m.z); K.root.rotation.order = "YXZ"; K.root.rotation.set(pitch, m.yaw, 0); place.root.add(K.root); asStatic(K.root); place.watch.push((x, z) => { K.root.visible = Math.hypot(x - m.x, z - m.z) < 130; });
+  const rise = (x: number, z: number) => { const { u, v } = local(x, z); return Keyboard.rise(u, v); }; G.raised.push(rise);
+
+  /** Who is standing on what, and what will sound by itself in a moment. */
+  const on = new Map<string, number>(), later: { t: number; key: number; force: number; hold: number }[] = []; let said = false, waited = 0, since = 9, look: Vector3 | null = null, crossing = false, tapped = false; const hush = g.input.on("tap", () => { tapped = crossing; });
+  const sync = () => { const down = new Set(on.values()); for (const q of later) if (q.t <= 0) down.add(q.key); K.keys.forEach((k, i) => { k.want = down.has(i) ? 1 : 0; }); };
+  const strike = (key: number, force: number) => { g.sound.note(K.keys[key].note, force); if (!said) { said = true; g.hud.say("Middle school. I played the piano."); } };
+  const put = (who: string, key: number, force: number) => { if ((on.get(who) ?? -1) === key) return false; if (key < 0) on.delete(who); else { on.set(who, key); strike(key, force); } return key >= 0; };
+  /** The road answers the front wheel: the rest of the chord runs away from it, left and right. */
+  const answer = (key: number, force: number) => { const n = K.keys.filter((k) => !k.black).length; if (key >= n) return; const near = [2, 4, -3, 7, -5].map((d) => key + d).filter((i) => i >= 0 && i < n).slice(0, 3); near.forEach((k, i) => later.push({ t: 0.09 * (i + 1), key: k, force: force * (0.72 - i * 0.12), hold: 0.34 })); };
+  const under = (x: number, z: number) => { const { u, v } = local(x, z); return K.under(u, v); };
+
+  const shades = (near: boolean) => {
+    const r = g.rider, k = r.bike, h = k.spec.wheelbase / 2, s = Math.sin(k.yaw), c = Math.cos(k.yaw), at = (who: string, x: number, z: number, w: number, d: number, yaw: number, on: boolean) => { const p = local(x, z); if (on) K.darken(who, p.u, p.v, w, d, yaw - m.yaw); else K.darken(who); };
+    at("front", k.x + s * h, k.z + c * h, 0.3, 0.62, k.yaw, near); at("rear", k.x - s * h, k.z - c * h, 0.36, 0.7, k.yaw, near); at("cat", r.cat.x, r.cat.z, 0.32, 0.56, r.cat.yaw, r.cat.out && !r.leap); at("man", r.x, r.z, 0.6, 0.5, r.yaw, r.mode === "walk");
+  };
+  const spot: Spot = { id: "piano", x: m.x, z: m.z, r: 0, s: place.route.project(m.x, m.z).s - 4.7, label: "", act: () => cross() };
+  const cross = async () => {
+    const r = g.rider, c = r.cat, bike = r.bike, w = g.clock, going = since < 1, eye = (u: number, v: number, h: number) => { const [x, z] = world(u, v); return new Vector3(x, y0 - v * Math.tan(pitch) + h, z); };
+    /** She trots, or steps from key to key, from where she is to a point. */
+    const go = (u: number, v: number, seconds: number, hop = 0) => { const [tx, tz] = world(u, v), x0 = c.x, z0 = c.z, d = Math.hypot(tx - x0, tz - z0), yaw = Math.atan2(tx - x0, tz - z0); let t = 0; return w.tween(seconds, (_, k) => { if (!crossing) return; const dt = (k - t) * seconds; t = k; c.x = lerp(x0, tx, k); c.z = lerp(z0, tz, k); c.y = G.height(c.x, c.z) + Math.sin(k * Math.PI) * hop; c.step += (d / seconds) * dt; c.pace = damp(c.pace, d / seconds, 14, dt); c.sit = 0; c.yaw = dampAngle(c.yaw, yaw, 12, dt); if (hop) follow(dt); }); };
+    const film = { pos: eye(HALF + 0.1, EYE[1], EYE[2]), look: eye(HALF - 0.1, LINE, 0.24), fov: FOV }, follow = (dt: number, ahead = 0.3) => { const { u } = local(c.x, c.z), k = 1 - Math.exp(-3.2 * dt); film.pos.lerp(eye(u + EYE[0], EYE[1], EYE[2]), k); film.look.lerp(eye(u - ahead, LINE, 0.2), k); };
+    const beside = (left: number, ahead: number): [number, number] => { const s = Math.sin(bike.yaw), k = Math.cos(bike.yaw), p = local(bike.x + k * left + s * ahead, bike.z - s * left + k * ahead); return [p.u, p.v]; };
+    const act = async () => {
+      crossing = true; g.rig.play(film, 1.4); await w.wait(0.35); if (!crossing) return;
+      const land = beside(0.75, 1.0), [lx, lz] = world(...land); r.hop(lx, G.height(lx, lz), lz, m.yaw + 0.6); g.sound.bell(0.5); await w.wait(0.48); await go(HALF + 0.32, -1.6, 0.85); await go(HALF + 0.3, LINE, 0.8); let last = -1;
+      for (const note of FUGUE) { if (!crossing) return; const key = K.of(note); void w.wait(BEAT * 0.8).then(() => { if (!crossing) return; if (last >= 0) on.delete(`paw${last}`); on.set(`paw${key}`, key); last = key; strike(key, 0.5 + 0.03 * FUGUE.indexOf(note)); }); await go(K.keys[key].u, LINE, BEAT, 0.035); }
+      // the last key stays down: she is sitting on it
+      if (!crossing) return; look = g.rig.camera.position; let t = 0; await w.tween(0.7, (_, k) => { c.pace = 0; c.sit = k; c.yaw = dampAngle(c.yaw, m.yaw + Math.PI - 0.35, 6, (k - t) * 0.7); follow((k - t) * 0.7, 0); t = k; }); if (!crossing) return; g.hud.say("Lulù is better."); await w.wait(1.9); if (!crossing) return; on.delete(`paw${last}`); look = null;
+      const back = beside(0.5, 0.25), far = Math.hypot(back[0] - local(c.x, c.z).u, back[1] - LINE); g.rig.play(null, 1.5); await go(...back, Math.max(0.9, far / 3.3)); if (!crossing) return; c.pace = 0; r.home(); await w.until(() => !r.leap, 1.5);
+    };
+    // whoever is in a hurry goes: she is back in the backpack before the wheel turns
+    let left = 0; const hurry = w.until(() => (left += 1 / 60) > 0.8 && (g.input.throttle > 0 || tapped)); tapped = false; await Promise.race([act(), hurry]);
+    if (r.cat.out || r.leap) { r.seat(); K.keys.forEach((_, i) => on.delete(`paw${i}`)); } crossing = false; look = null; if (going || tapped) g.auto = true; tapped = false;
+  };
   return {
-    spots: [], dispose: tap,
+    spots: [spot], compass: () => look,
     update(dt) {
-      const r = g.rider, b = r.bike, h = b.spec.wheelbase / 2, s = Math.sin(b.yaw), c = Math.cos(b.yaw), f = Math.min(1, 0.45 + Math.abs(b.speed) * 0.05);
-      if (r.mode === "ride" || Math.abs(b.speed) > 0.1) { foot("front", b.x + s * h, b.z + c * h, f); foot("rear", b.x - s * h, b.z - c * h, f * 0.8); }
-      if (r.mode === "walk") { const st = Math.floor(r.step / 0.72), side = st % 2 ? 0.1 : -0.1; if (feet.step !== st) { feet.step = st; feet.left = -2; } foot("left", r.x + Math.cos(r.yaw) * side, r.z - Math.sin(r.yaw) * side, 0.6); if (r.cat.out) for (const [k, o] of [["c1", 0.12], ["c2", -0.12]] as const) foot(k, r.cat.x + Math.sin(r.cat.yaw) * o, r.cat.z + Math.cos(r.cat.yaw) * o, 0.35); }
-      for (const k of keys) if (k.glow > 0) { k.glow = Math.max(0, k.glow - dt * 1.8); (k.k.material as any).emissive.setRGB(1, 0.72, 0.38).multiplyScalar(k.glow * 0.9); }
-      void wrap;
+      const r = g.rider, k = r.bike, h = k.spec.wheelbase / 2, s = Math.sin(k.yaw), c = Math.cos(k.yaw), v = Math.abs(k.speed), force = clamp(0.4 + v * 0.045, 0.4, 0.85), near = Math.hypot(k.x - m.x, k.z - m.z) < 9;
+      if (near) { const f = under(k.x + s * h, k.z + c * h); if (put("front", f, force) && v > 3) answer(f, force); put("rear", under(k.x - s * h, k.z - c * h), force * 0.7); } else if (on.size) { put("front", -1, 0); put("rear", -1, 0); }
+      if (r.mode === "walk") {
+        const n = Math.floor(r.step / 0.72), side = n % 2 ? 0.1 : -0.1; put(n % 2 ? "left" : "right", under(r.x + Math.cos(r.yaw) * side + Math.sin(r.yaw) * 0.12, r.z - Math.sin(r.yaw) * side + Math.cos(r.yaw) * 0.12), 0.6); if (r.cat.out && !crossing) put("cat", under(r.cat.x, r.cat.z), 0.35);
+      } else { on.delete("left"); on.delete("right"); on.delete("cat"); }
+      for (const q of [...later]) { const t = q.t; q.t -= dt; if (t > 0 && q.t <= 0) strike(q.key, q.force); if (q.t < -q.hold) later.splice(later.indexOf(q), 1); } sync(); K.update(dt); shades(near);
+      // whoever stops in front of it lets her go first
+      since = g.auto ? 0 : since + dt; waited = !spot.done && !g.scene && r.mode === "ride" && v < 0.25 && Math.abs(g.ride.s - spot.s) < 2.6 ? waited + dt : 0; if (waited > 0.12) { waited = 0; void g.perform(spot); }
     },
+    dispose() { hush(); crossing = false; const i = G.raised.indexOf(rise); if (i >= 0) G.raised.splice(i, 1); },
   };
 };

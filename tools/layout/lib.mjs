@@ -112,6 +112,8 @@ export class Place {
   square(id, surface, poly, y = null) { this._squares.push({ id, surface, poly: [ring(poly)] }); if (y !== null) poly.forEach(([x, z]) => this._heights.push([x, z, y])); return this; }
   walk(poly) { this._walks.push([ring(poly)]); return this; }
   hole(poly) { this._cuts.push([ring(poly)]); return this; }
+  /** What can be seen from here and everybody recognises: tools/blender/street/gen/landmarks.py. */
+  landmark(o) { (this.out.landmarks ??= []).push(o); return this; }
   height(points) { points.forEach((p) => this._heights.push(p)); return this; }
 
   /** A row of buildings along one side of a road. Lots: { w, d, set, gap, style, floors, ... } */
@@ -231,6 +233,9 @@ export class Place {
     for (const [type, x, z, yaw] of add) this.prop(type, x, z, yaw, FOOT[type]);
   }
 
+  /** Takes away what stood where something else has come to be, once everything has its number. */
+  clear(test) { this._gone = test; return this; }
+
   build() {
     const o = this.out, bySurface = {};
     for (const r of Object.values(this._roads)) (bySurface[r.surface] ??= []).push(r.poly);
@@ -250,6 +255,7 @@ export class Place {
 
     // small things come after the way through: their places were chosen outside it
     this.clearRoute(); this.furnish(STREET[this.name]);
+    if (this._gone) for (const p of o.props.filter(this._gone)) { o.props.splice(o.props.indexOf(p), 1); for (const l of [o.colliders.circles, o.colliders.boxes]) { const i = l.findIndex((c) => Math.hypot(c[0] - p.x, c[1] - p.z) < 0.02); if (i >= 0) l.splice(i, 1); } }
 
     // ground height on a 2 m grid, from the road profiles
     const all = [...this._heights, ...o.buildings.flatMap((b) => b.poly.map((p) => [...p, null]))];

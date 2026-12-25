@@ -1,17 +1,19 @@
 // The renderer and what happens to a frame after it is drawn. Few passes, because each one is a shader somebody has to
 // wait for: the scene, the picture rebuilt over time, what glows, and one last pass that does all the rest.
-import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { film } from "./film.ts";
 import { taau } from "./taau.ts";
 import { Meter } from "./meter.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
-const { Fn, clamp, float, floor, fract, hash, ivec2, luminance, max, min, mix, mrt, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
+const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4, velocity } = TSL as any;
 type N = any;
 
 /** Pixels on the long side of the picture of what glows. Its smaller copies make the wider halos. */
 const GLOW = 512;
+/** Looks taken on the way to the sun, and metres after which two thirds of that light has gathered: there is little air in front of what is near. */
+const RAYS = 26, GATHER = 60;
 /** Halo sizes, as copies of that picture, and how much each one counts. */
 const HALOS = [[0, 0.42], [2, 0.51], [3, 0.6], [5, 0.69], [6, 0.78]] as const;
 
@@ -35,8 +37,10 @@ export class Stage {
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), warmth: uniform(0), contrast: uniform(1), colour: uniform(1), fadeColor: uniform(vec3(0)) as N };
-  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
+  /** Towards the sun, and how thick the air it shines through is. */
+  readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
+  private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
   /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
   onThrift: ((level: number) => void) | null = null;
   constructor(readonly canvas: HTMLCanvasElement) {}
@@ -59,12 +63,29 @@ export class Stage {
       const bright = Fn(() => { const step = float(0.25).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = clamp(beauty.sample(uv().add(vec2(i - 1.5, j - 1.5).mul(step))).rgb, 0, 60).toVar(); sum = sum.add(c.mul(smoothstep(1, 1.12, luminance(c)))); } return vec4(sum.div(16), 1); });
       this.glow = rtt(bright(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
     }
+    // light that comes through the arches and the pines: what glows, smeared away from the sun. Drawn small, because it is soft, and smoothed when it is used
+    if (t.bloom) {
+      const smear = Fn(() => {
+        const R = L.rays as N, sum = vec3(0).toVar(); If(R.z.greaterThan(0.001), () => {
+          const to = R.xy.sub(uv()).mul(0.94).toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar();
+          Loop(RAYS, ({ i }: N) => { const k = float(i).add(n).div(RAYS).toVar(), c = this.glow.sample(uv().add(to.mul(k))).level(float(1)).rgb.toVar(), l = luminance(c).toVar(); sum.addAssign(mix(vec3(L.pour).mul(l), c, 0.25).mul(smoothstep(R.w, R.w.mul(2.4), l)).mul(k.mul(0.8).add(0.2))); });
+          sum.mulAssign(R.z.div(RAYS));
+        }); return vec4(sum, 1);
+      });
+      this.beams = rtt(smear(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+    }
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
-      col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)); col = mix(col, vec3(L.fadeColor), L.fade);
-      col = renderOutput(vec4(film(col, L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
+      if (t.bloom) {
+        const beams = smoothly(this.beams, uv(), sheet, 0).mul(L.exposure).toVar(); if (!t.temporal) beams.mulAssign(0.55);
+        // four looks at how far things are, between one pixel of the scene and the next: edges stay clean and do not shiver
+        else { const depth = p.getTextureNode("depth"), d = float(0.6).div(vec2(textureSize(textureLoad(depth)))).toVar(), air = (x: number, y: number) => perspectiveDepthToViewZ(depth.sample(uv().add(vec2(x, y).mul(d))).r, p._cameraNear, p._cameraFar).div(GATHER).exp().oneMinus(); beams.mulAssign(air(-0.4, -1).add(air(1, -0.4)).add(air(0.4, 1)).add(air(-1, 0.4)).mul(0.25)); }
+        col = col.add(beams);
+      }
+      col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);
+      col = renderOutput(vec4(film(col.mul(L.white), L.contrast, L.colour), 1), NoToneMapping, SRGBColorSpace).rgb;
       // and a last touch that every place shares
       const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006);
       const g = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1920)).add(time.fract().mul(4096))).sub(0.5);
@@ -105,15 +126,22 @@ export class Stage {
     const out = t.temporal ? dpr : Math.min(dpr, t.scale * this.factor * Math.max(1, dpr * 0.8));
     this.renderer.setPixelRatio(out); this.renderer.setSize(w, h, false);
     this.scenePass.setResolutionScale(t.temporal ? Math.min(1, (t.scale * this.factor) / dpr) : 1);
-    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); this.glow.width = a; this.glow.height = b; this.glow.setSize(a, b); this.sheetSize.value.set(a, b); }
+    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const g of [this.glow, this.beams]) { g.width = a; g.height = b; g.setSize(a, b); } this.sheetSize.value.set(a, b); }
   }
   /** Feed with the time a frame took: sharpness follows, then the extras. The shaders never change under somebody's wheels. */
   govern(ms: number, dt: number) {
     const s = this.governor.sample(ms, dt); if (Math.abs(this.governor.factor - this.factor) > 0.01) this.sharpness(this.governor.factor);
     if (s) this.onThrift?.(s);
   }
+  /** Moves the clock of the shaders by hand. */
+  beat(dt: number) { const f = (this.renderer as any)._nodes.nodeFrame; f.frameId++; f.deltaTime = dt; f.time = this.shown = (this.shown ?? f.time) + dt; } private shown: number | null = null;
   sharpness(k: number) { this.factor = this.governor.factor = k; this.resize(); }
-  render() { this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
+  /** The sun on the picture. Out of the frame its light still comes in from the side, then no more. */
+  private pour() {
+    const r = this.look.rays.value as Vector4, c = this.camera, p = this.spot; r.z = 0; if (this.shafts <= 0) return; c.updateMatrixWorld(); const front = p.set(0, 0, -1).transformDirection(c.matrixWorld).dot(this.sunward); if (front < 0.2) return;
+    p.copy(this.sunward).multiplyScalar(1000).add(c.position).project(c); const out = Math.max(Math.abs(p.x), Math.abs(p.y)); r.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5, this.shafts * Math.min(1, Math.max(0, (1.7 - out) / 0.7)), this.blaze);
+  }
+  render() { this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */

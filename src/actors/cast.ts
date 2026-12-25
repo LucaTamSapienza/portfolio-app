@@ -15,11 +15,11 @@ export async function enrol(g: Game) {
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   if (symphony) { r.garage.symphony = () => realScooter(symphony); r.ride(); }
   if (man && pack) {
-    const l = new Luca(man, cloth), lid = resting(l.helmet); outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const l = new Luca(man, cloth), lid = resting(l.helmet); let was: string | null = null; outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     r.cast = {
-      ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => l.dress(on), step: (k) => l.play(k, { speed: 1.3 }),
+      ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => l.dress(on), step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v),
       pose(rider, dt) {
-        const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing) l.play(rider.doing as "idle"); l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
+        const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); } l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
         lid.visible = rider.mode !== "ride" && !rider.getting;
       },
     };

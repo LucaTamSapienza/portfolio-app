@@ -60,7 +60,7 @@ export class StreetKit {
   private pair(set: string) { const s = SETS[set]; return { c: this.ready.get(set + "_c"), n: this.ready.get(set + "_n"), size: s.size, rough: new Vector3(...(s.rough as [number, number, number])) }; }
   private graph(name: "wall" | "ground" | "veil" | "leaf") {
     let g = this.graphs.get(name);
-    if (!g) this.graphs.set(name, (g = name === "wall" ? wallGraph({ macro: this.macro, wet: this.wet, contact: this.contact, under: this.tile("plaster_old") }) : name === "ground" ? groundGraph(this) : name === "veil" ? veilGraph(this.macro, this.ready.get("decals_c")!, this.ready.get("decals_n")!) : leafGraph(this.ready.get("leaves")!)));
+    if (!g) this.graphs.set(name, (g = name === "wall" ? wallGraph({ macro: this.macro, wet: this.wet, contact: this.contact, under: this.tile("plaster_old") }) : name === "ground" ? groundGraph(this) : name === "veil" ? veilGraph(this.macro, this.ready.get("decals_c")!, this.ready.get("decals_n")!, this.wet) : leafGraph(this.ready.get("leaves")!)));
     return g;
   }
 

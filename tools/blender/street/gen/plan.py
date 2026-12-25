@@ -35,6 +35,12 @@ class Plan:
         s.areas = {}
         for a in s.d["areas"]: s.areas.setdefault(a["surface"], []).append(Polygon(a["outer"], a["holes"]).buffer(0))
         s.areas = {k: unary_union(v) for k, v in s.areas.items()}
+        s.down = next((s.valley(w) for w in s.d.get("landmarks", []) if w["type"] == "panorama"), lambda x, z: np.zeros(np.shape(x)))
+    def valley(s, w):
+        """How far below the plan the ground is: on one side of a road the hill falls away."""
+        r, sg = s.roads[w["road"]], 1 if w["side"] == "L" else -1
+        def d(x, z): x, z = np.asarray(x, float), np.asarray(z, float); t = np.clip((r.project(np.stack([x.ravel(), z.ravel()], 1))[1] * sg - w["from"]) / (w["to"] - w["from"]), 0, 1); return (w["depth"] * t * t * (3 - 2 * t)).reshape(x.shape)
+        return d
     def clip_walls(s):
         """Walls stop where the bank of a tunnel begins."""
         from shapely.geometry import LineString
@@ -45,4 +51,4 @@ class Plan:
     def y(s, x, z):
         """Same bilinear reading as Ground.terrain in the game."""
         h = s.h0; u = np.clip((np.asarray(x, float) - h["x0"]) / h["step"], 0, h["nx"] - 1.001); v = np.clip((np.asarray(z, float) - h["z0"]) / h["step"], 0, h["nz"] - 1.001); i, j = u.astype(int), v.astype(int); f, g = u - i, v - j; H = s.h
-        return (H[j, i] * (1 - f) + H[j, i + 1] * f) * (1 - g) + (H[j + 1, i] * (1 - f) + H[j + 1, i + 1] * f) * g
+        return (H[j, i] * (1 - f) + H[j, i + 1] * f) * (1 - g) + (H[j + 1, i] * (1 - f) + H[j + 1, i + 1] * f) * g - s.down(x, z)

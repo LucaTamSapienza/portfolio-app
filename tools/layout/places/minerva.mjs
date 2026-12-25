@@ -6,7 +6,8 @@ p.square("pool", "water", [[7.5, 92], [7.5, 124], [-7.5, 124], [-7.5, 92]], 0);
 p.square("plaza", "travertine", [[27, 74], [27, 146], [-27, 146], [-27, 74]], 0);
 p.road("viale", { width: 9, walkL: 3, walkR: 3, surface: "asphalt", pts: [[0, -34], [0, 0], [0, 40], [0, 75]] });
 p.road("uscita", { width: 7, walkL: 2, walkR: 2, surface: "asphalt", pts: [[26, 110], [60, 110], [100, 110], [134, 110]] });
-p.building({ id: "rettorato", style: "rationalist", floors: 4, color: "travertine", poly: [[27, 147], [-27, 147], [-27, 163], [27, 163]], portico: true, seed: 1 });
+p.building({ id: "rettorato", style: "rettorato", floors: 4, color: "travertine", poly: [[27, 147], [-27, 147], [-27, 163], [27, 163]], seed: 1 });
+p.out.colliders.boxes.push([0, 142.2, 15.6, 5, 0]); // its steps
 p.building({ id: "west", style: "rationalist", floors: 3, color: "brick", poly: [[-28, 74], [-28, 146], [-42, 146], [-42, 74]], seed: 2 });
 p.building({ id: "east_a", style: "rationalist", floors: 3, color: "brick", poly: [[28, 146], [28, 116], [42, 116], [42, 146]], seed: 3 });
 p.building({ id: "east_b", style: "rationalist", floors: 3, color: "brick", poly: [[28, 104], [28, 74], [42, 74], [42, 104]], seed: 4 });
@@ -18,6 +19,8 @@ p.wall({ pts: [[42, 104.2], [118, 104.2]], h: 3, style: "garden" }).wall({ pts: 
 p.wall({ id: "basin", pts: [[8, 91.5], [8, 124.5], [-8, 124.5], [-8, 91.5], [8, 91.5]], h: 0.45, style: "basin" });
 p.line("pine", "viale", "L", 50, 100, 14, 1.8, { r: 0.45 }).line("pine", "viale", "R", 50, 100, 14, 1.8, { r: 0.45 });
 [[20, 82], [20, 138], [-20, 82], [-20, 138], [13, 88], [-13, 88], [13, 128], [-13, 128]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
+// a light every fourteen metres, once on this side and once on that
+[[6.4, 9], [-6.4, 23], [6.4, 37], [-6.4, 51], [6.4, 65]].forEach(([x, z]) => p.prop("lamp_low", x, z, 0, { r: 0.15 }));
 p.prop("minerva", 0, 100.5, Math.PI, { r: 2 });
 p.marker("ask", 0, 86, 0);
 p.portal("entry", "viale", 34, -1, { to: "martes", at: "exit" });

@@ -6,8 +6,17 @@
   <title>Luca Tam, AI Engineer in Rome</title>
   <meta name="description" content="Luca Tam is an AI Engineer in Rome. This is his site: a scooter, a cat in the backpack, and one day across the city.">
   <meta name="theme-color" content="#1b1712">
+  <link rel="canonical" href="https://portfolio-app.luca-tam04.workers.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://portfolio-app.luca-tam04.workers.dev/">
+  <meta property="og:title" content="Luca Tam, AI Engineer in Rome">
+  <meta property="og:description" content="One day across Rome, on a scooter, with a cat in the backpack.">
+  <meta property="og:image" content="https://portfolio-app.luca-tam04.workers.dev/assets/stills/share.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- the same person, for machines -->
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/ui/style.css">
+  <link rel="stylesheet" href="/src/ui/text.css">
 </head>
 <body>
   <canvas id="game" aria-label="A game: Luca rides a scooter through Rome with his cat in the backpack" tabindex="0"></canvas>
@@ -37,7 +46,10 @@
     <div class="chips"></div>
     <form><input type="text" name="q" autocomplete="off" maxlength="120" enterkeyhint="send" placeholder="Ask her about me" aria-label="Your question"><button type="submit">Ask</button><button type="button" class="leave">Leave</button></form>
   </section>
-  <main id="text" hidden></main>
+  <main id="text" tabindex="-1"><a class="back ride" href="#">Back to the ride</a>
+<!-- the same day, in words -->
+</main>
+  <noscript><style>#text { display: block !important; } #text .ride, body > :not(#text) { display: none !important; }</style></noscript>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

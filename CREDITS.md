@@ -4,7 +4,10 @@ Everything here can be redistributed. What is not in this list was made for this
 
 | What | Where it is used | Author | Licence | Source |
 |---|---|---|---|---|
-| Three.js | engine | mrdoob and contributors | MIT | https://threejs.org |
+| Three.js | engine. `src/core/taau.ts` is its `TAAUNode`, with one change | mrdoob and contributors | MIT | https://threejs.org |
+| Basis Universal | unpacks the textures in the browser | Binomial LLC | Apache 2.0 | https://github.com/BinomialLLC/basis_universal |
+| meshoptimizer | unpacks the shapes in the browser | Arseny Kapoulkine | MIT | https://github.com/zeux/meshoptimizer |
+| Keyboard Sonata in G minor, K. 30, "The Cat's Fugue" | the notes Lulù walks on, in front of the school | Domenico Scarlatti, published 1738 | public domain | https://imslp.org/wiki/Keyboard_Sonata_in_G_minor,_K.30_(Scarlatti,_Domenico) |
 | MakeHuman base mesh, rig and "young caucasian male" skin, through MPFB 2 | Luca's body, hands and head, reshaped and repainted | MakeHuman Community | CC0 1.0 | https://static.makehumancommunity.org/mpfb.html |
 | Universal Animation Library (Standard) | Luca's walk and jog, carried over to his body and calmed down | Quaternius | CC0 1.0 | https://quaternius.com/packs/universalanimationlibrary.html |
 | Painted Plaster Wall | street surface `plaster` | Amal Kumar | CC0 | https://polyhaven.com/a/painted_plaster_wall |
@@ -25,9 +28,9 @@ Everything here can be redistributed. What is not in this list was made for this
 | Foliage002 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage002 |
 | Foliage003 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage003 |
 | Foliage007 | leaves in the greenery of the streets | ambientCG | CC0 | https://ambientcg.com/a/Foliage007 |
-| quarry_01_puresky | sky of `borgata` | Jarod Guest, Sergej Majboroda | CC0 | https://polyhaven.com/a/quarry_01_puresky |
+| umhlanga_sunrise | sky of `borgata`, the land and the lamp posts painted out | Greg Zaal | CC0 | https://polyhaven.com/a/umhlanga_sunrise |
 | kloofendal_43d_clear_puresky | sky of `sanlorenzo` | Greg Zaal | CC0 | https://polyhaven.com/a/kloofendal_43d_clear_puresky |
-| qwantani_sunset_puresky | sky of `martes` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_sunset_puresky |
+| the_sky_is_on_fire | sky of `martes`, the buildings on the horizon painted out | Greg Zaal, Rico Cilliers | CC0 | https://polyhaven.com/a/the_sky_is_on_fire |
 | qwantani_dusk_2_puresky | sky of `minerva` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_dusk_2_puresky |
 | qwantani_night_puresky | sky of `colosseo` | Greg Zaal, Jarod Guest | CC0 | https://polyhaven.com/a/qwantani_night_puresky |
 | Sphynx Cat, Rigged & Animated (10 Anims) | Lulù: skeleton, skin weights as a start, and the clips idle, walk, trot, run and jump, moved onto a new body | Animal Animator | CC BY 4.0 | https://sketchfab.com/3d-models/sphynx-cat-rigged-animated-10-anims-0b86bde7a8b64fd7a459035b339a790f and https://animalanimator.com/the-ultimate-sphinx-cat-reference-for-animal-animators/ |

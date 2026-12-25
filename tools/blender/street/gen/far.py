@@ -3,23 +3,25 @@ import numpy as np
 from shapely.geometry import box as sbox, Polygon, Point
 from shapely.ops import unary_union
 from .mesh import UP, v3, unit, hexrgb
-from . import parts as K
+from . import parts as K, landmarks
 
 # how the city around looks: distance where it starts, spacing, storeys, how many plots are built, trees per hundred metres
 AROUND = {
-    "borgata": dict(near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d2b57f", "#cfa066", "#c4b08c", "#d8c9a6", "#c28a55", "#b8a889"]),
-    "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, colors=["#c98f5c", "#cfae72", "#c07f5c", "#c9b99a", "#b56f50", "#d0a878"]),
-    "martes": dict(near=16, step=27, floors=(4, 7), built=.62, pines=.8, colors=["#cdbda2", "#c4a27e", "#b5a998", "#d3cabb", "#a87e62"]),
-    "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cbbfa8", "#b98d6e", "#c9b79a", "#a7775a"]),
-    "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99a68", "#cfb07c", "#bf8a62", "#c9b998"]),
+    "borgata": dict(near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d3ab8a", "#cc9a74", "#c9b0a0", "#d9c5b2", "#bd8263", "#bba79a"]),
+    "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, colors=["#c98c66", "#d0a483", "#be7a5e", "#cdb6a4", "#b26a50", "#d2a486"]),
+    "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#c79a7e", "#b8836a", "#cdaa94", "#a66a50", "#d2b8a6", "#9a5d49"]),
+    "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cdbcae", "#b98a72", "#cbb4a2", "#a5735c"]),
+    "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#c99474", "#d0aa8a", "#bd8468", "#cbb6a4"]),
 }
 
 def ground(S, A):
-    x0, z0, x1, z1 = S.plan.d["bounds"]; per = [(x, z0) for x in np.arange(x0, x1, 12)] + [(x1, z) for z in np.arange(z0, z1, 12)] + [(x, z1) for x in np.arange(x1, x0, -12)] + [(x0, z) for z in np.arange(z1, z0, -12)]; per = np.array(per, float); c = np.array([(x0 + x1) / 2, (z0 + z1) / 2]); y = S.plan.y(per[:, 0], per[:, 1]); base = float(np.median(y)); d = per - c; d /= np.linalg.norm(d, axis=1)[:, None]; k = len(per); P = []
-    for off, f in ((0, 0), (25, .35), (90, .8), (260, 1), (700, 1)): q = per + d * off; P += [v3(a, h * (1 - f) + base * f - (.03 if off == 0 else .15), b) for (a, b), h in zip(q, y)]
+    x0, z0, x1, z1 = S.plan.d["bounds"]; per = [(x, z0) for x in np.arange(x0, x1, 12)] + [(x1, z) for z in np.arange(z0, z1, 12)] + [(x, z1) for x in np.arange(x1, x0, -12)] + [(x0, z) for z in np.arange(z1, z0, -12)]; per = np.array(per, float); c = np.array([(x0 + x1) / 2, (z0 + z1) / 2]); y = S.plan.y(per[:, 0], per[:, 1]) + S.plan.down(per[:, 0], per[:, 1]); base = float(np.median(y)); d = per - c; d /= np.linalg.norm(d, axis=1)[:, None]; k = len(per); P = []
+    far_ = ((0, 0), (25, .35), (90, .8), (260, 1), (700, 1)) if not S.plan.d.get("landmarks") else ((0, 0), (12, .1), (25, .35), (50, .6), (90, .8), (260, 1), (700, 1), (1600, 1))
+    down = S.plan.down
+    for off, f in far_: q = per + d * off; P += [v3(a, h * (1 - f) + base * f - z - (.03 if off == 0 else .15), b) for (a, b), h, z in zip(q, y, down(q[:, 0], q[:, 1]))]
     from .ground import earclip, polys, up_facing
     V, F, n = [], [], 0
-    for r in range(4):
+    for r in range(len(far_) - 1):
         for i in range(k):
             q = [P[r * k + i], P[r * k + (i + 1) % k], P[(r + 1) * k + (i + 1) % k], P[(r + 1) * k + i]]; cell = Polygon([(a[0], a[2]) for a in q]).buffer(0)
             if not cell.intersects(S.plan.holes): V += q; F += [(n, n + 1, n + 2), (n, n + 2, n + 3)]; n += 4; continue
@@ -28,13 +30,15 @@ def ground(S, A):
     return base
 
 def city(S, A, base):
-    rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else [])); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
+    rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
     turn = rng.uniform(-.2, .2); cs, sn = np.cos(turn), np.sin(turn); reach = 230; n = 0
     for gx in np.arange(x0 - reach, x1 + reach, st):
         for gz in np.arange(z0 - reach, z1 + reach, st):
             cx, cz = gx + rng.uniform(-.18, .18) * st, gz + rng.uniform(-.18, .18) * st; out = max(x0 - cx, cx - x1, z0 - cz, cz - z1, 0)
-            if rng.random() > A["built"] * (1 if out < 120 else .8): 
-                if rng.random() < A["pines"] and not keep.contains(Point(cx, cz)): S.parts.place(f"farpine{rng.integers(2)}", pine(int(rng.integers(2))), (cx, ground_y(S, cx, cz, base), cz), rng.uniform(0, 6), (rng.uniform(.8, 1.25), rng.uniform(.75, 1.3), rng.uniform(.8, 1.25)), "#ffffff", rng.random())
+            if S.plan.down(np.array([cx]), np.array([cz]))[0] > .5: continue      # there the hill falls away, and what is below is drawn apart
+            wild = meadow.contains(Point(cx, cz))
+            if wild or rng.random() > A["built"] * (1 if out < 120 else .8): 
+                if rng.random() < (.42 if wild else A["pines"]) and not keep.contains(Point(cx, cz)): S.parts.place(f"farpine{rng.integers(2)}", pine(int(rng.integers(2))), (cx, ground_y(S, cx, cz, base), cz), rng.uniform(0, 6), (rng.uniform(.8, 1.25), rng.uniform(.75, 1.3), rng.uniform(.8, 1.25)), "#ffffff", rng.random())
                 continue
             w, d = (max(6, round(v * st / 3) * 3) for v in (rng.uniform(.55, .86), rng.uniform(.42, .72)));      # whole windows only
             a = turn + rng.choice([0, np.pi / 2]); U, W = v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), 0, np.cos(a)); c = v3(cx, 0, cz); foot = Polygon([(c + U * i * w / 2 + W * j * d / 2)[[0, 2]] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
@@ -53,7 +57,7 @@ def city(S, A, base):
             n += 1
     return n
 def ground_y(S, x, z, base):
-    x0, z0, x1, z1 = S.plan.d["bounds"]; out = max(x0 - x, x - x1, z0 - z, z - z1, 0); y = float(S.plan.y(np.clip(x, x0, x1), np.clip(z, z0, z1))); f = min(1, out / 100); return y * (1 - f) + base * f
+    x0, z0, x1, z1 = S.plan.d["bounds"]; out = max(x0 - x, x - x1, z0 - z, z - z1, 0); q = np.clip(x, x0, x1), np.clip(z, z0, z1); y = float(S.plan.y(*q)) + float(S.plan.down(np.array([q[0]]), np.array([q[1]]))[0]); f = min(1, out / 100); return y * (1 - f) + base * f - float(S.plan.down(np.array([x]), np.array([z]))[0])
 
 def pine(seed):
     """A stone pine as a shape in the haze: bare trunk, flat crown in three clumps."""
@@ -65,4 +69,4 @@ def pine(seed):
             g = rng.uniform(.75, 1.15); p.lathe([(.05, -.35), (r * .8, -.55), (r, -.05), (r * .86, .65), (r * .5, 1.15), (0.02, 1.35)], 6, c=c, tint=(G[0] * g, G[1] * g, G[2] * g, .5), own=0, rough=.95, grime=0)
     return b
 def build(S):
-    A = AROUND[S.plan.name]; base = ground(S, A); return city(S, A, base)
+    A = AROUND[S.plan.name]; base = ground(S, A); n = city(S, A, base); landmarks.build(S, base); return n

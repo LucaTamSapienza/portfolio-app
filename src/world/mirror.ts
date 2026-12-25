@@ -5,7 +5,7 @@ import * as TSL from "three/tsl";
 import type { Stage } from "../core/stage.ts";
 import { MIRRORED } from "./sun.ts";
 
-const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3 } = TSL as any;
+const { cameraPosition, clamp, float, fract, dot, interleavedGradientNoise, length, log2, max, min, positionWorld, screenCoordinate, screenSize, screenUV, sin, smoothstep, texture, time, uniform, vec2, vec3 } = TSL as any;
 type N = any;
 
 export class Mirror {
@@ -20,10 +20,11 @@ export class Mirror {
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N): N {
     const far = length(cameraPosition.sub(positionWorld)), base = vec2(screenUV.x, screenUV.y.oneMinus()), lean = slope.mul(clamp(float(9).div(far.add(3)), 0.15, 1.4));
-    const r = rough.mul(rough), spread = r.mul(0.42).toVar(), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.16), 1)), 0, 5), n = interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(7.13)).mul(61))).toVar(); let sum: N = vec3(0);
-    for (let i = 0; i < 4; i++) { const k = n.add(i).div(4).sub(0.35); sum = sum.add(this.map.sample(clamp(base.add(lean).add(vec2(sin(n.mul(40).add(i * 2.1)).mul(spread).mul(0.1), k.mul(spread))), 0.002, 0.998)).level(level).rgb); }
+    // on a road that is only damp a lamp is not a spot but a streak that comes all the way to the feet of who looks: low light spreads up and down, hardly sideways
+    const r = rough.mul(rough), spread = r.mul(0.95).toVar(), level = clamp(log2(max(r.mul(screenSize.y).mul(this.scale * 0.06), 1)), 0, 3.6), n = interleavedGradientNoise(screenCoordinate.xy.add(fract(time.mul(7.13)).mul(61))).toVar(); let sum: N = vec3(0), all = 0;
+    for (let i = 0; i < 6; i++) { const w = 1 - Math.abs(i - 2.2) / 5, k = n.add(i).div(6).sub(0.42); all += w; sum = sum.add(min(this.map.sample(clamp(base.add(lean).add(vec2(sin(n.mul(40).add(i * 2.1)).mul(spread).mul(0.055), k.mul(spread))), 0.002, 0.998)).level(level).rgb, vec3(9)).mul(w)); }
     // a mirror is true at its own height only: up a slope it would show things where they are not
-    return sum.div(4).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
+    return sum.div(all).mul(this.on).mul(smoothstep(0.5, 0.12, positionWorld.y.sub(this.level).abs()));
   }
 
   /** Draws the reflected world. Call it before the picture, with the camera already in place. */
