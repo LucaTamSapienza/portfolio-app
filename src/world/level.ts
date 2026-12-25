@@ -122,7 +122,8 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat(ctx.setts ? "sampietrini" : [])));
   const made = new Map<string, any>(), use = (n: string) => { let m = made.get(n); if (!m) made.set(n, (m = ctx.kit.build(n, light, sheet, ctx.setts))); return m; };
   const add = (g: BufferGeometry, mat: string, name: string, casts: boolean) => { const o = new Mesh(g, use(mat)); o.name = name; o.castShadow = casts; o.receiveShadow = true; o.layers.enable(STATIC); root.add(o); return o; };
-  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under)/.test(m.name)); }
+  // a wire ten metres up is thinner than the sun: its shadow would be a row of dots, the real one is not there at all
+  for (const m of S) { if (ctx.light && m.name.startsWith("farb")) continue; const n = matOf(m); add(settle(m, n === "kerb"), n, m.name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(m.name)); }
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
