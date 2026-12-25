@@ -14,7 +14,7 @@ function picture() {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n - 0.5) * 2 * ROOM, y = ((j + 0.5) / n - 0.5) * 2 * ROOM, d = Math.hypot(x, y), o = (j * n + i) * 4;
     let sea = 0; for (const [a, b, r] of SEAS) sea = Math.max(sea, smooth(r * 1.25, r * 0.6, Math.hypot(x - a, y - b) + (noise2(x * 5 + 3, y * 5 + 8) - 0.5) * 0.3));
-    const face = (0.97 - sea * 0.36 + (noise2(x * 11, y * 11 + 4) - 0.5) * 0.08) * (0.8 + 0.2 * Math.sqrt(Math.max(0, 1 - d * d))), disc = smooth(1.05, 0.95, d), air = (0.16 / (0.5 + d * d * d)) * Math.max(0, 1 - d / ROOM) ** 1.5;
+    const face = (0.97 - sea * 0.52 + (noise2(x * 11, y * 11 + 4) - 0.5) * 0.08) * (0.8 + 0.2 * Math.sqrt(Math.max(0, 1 - d * d))), disc = smooth(1.05, 0.95, d), air = (0.16 / (0.5 + d * d * d)) * Math.max(0, 1 - d / ROOM) ** 1.5;
     px[o] = px[o + 1] = px[o + 2] = 255 * Math.min(1, disc ? face : 0.9); px[o + 3] = Math.min(255, 255 * (disc + (1 - disc) * air) + Math.random()); // rounded at random: in steps the glow would be a ring
   }
   const t = new DataTexture(px, n, n, RGBAFormat); t.colorSpace = SRGBColorSpace; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t;

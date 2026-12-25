@@ -14,7 +14,7 @@ export class Beam extends SpotLight {
     super(0xffffff, 0, 70, 0.95, 1, 2);
     const v = normalize(positionWorld.sub(this.at)), z = max(dot(v, this.ahead), 0.05), h = dot(v, this.left).div(z), e = dot(v, this.above).div(z), down = max(e.negate(), 0.004), d = float(HIGH).div(down).min(60);
     // on the road: slow to come up from under the wheel, slower than it is to die away. A lamp has its limit too, and past the hot spot it is that which rules
-    const road = exp(log(d.div(SPOT)).div(1.12).pow(2).negate()).mul(d.pow(3)).div(980), strong = road.mul(0.78).div(road.add(0.78));
+    const road = exp(log(d.div(SPOT)).div(1.12).pow(2).negate()).mul(d.pow(3)).div(840), strong = road.mul(0.86).div(road.add(0.86));
     // sideways it fades like a lamp behind ribbed glass, with no edge anywhere: a hand wider than the scooter at the wheel, a lane and a half down there
     const wide = down.mul(1.6).add(0.25), side = h.div(wide).pow(2).add(1).pow(-2);
     // the shutter: nothing above the horizon but what the lens scatters
@@ -26,6 +26,7 @@ export class Beam extends SpotLight {
     this.intensity = lamp ? cd : 0; if (!lamp) return;
     lamp.updateWorldMatrix(true, false); const e = lamp.matrixWorld.elements, a = this.a;
     this.position.setFromMatrixPosition(lamp.matrixWorld).addScaledVector(a.set(e[8], e[9], e[10]).normalize(), 0.06); this.at.value.copy(this.position); this.ahead.value.copy(a); this.target.position.copy(this.position).add(a);
-    this.left.value.set(e[0], e[1], e[2]).normalize(); this.above.value.copy(a).cross(this.left.value).normalize();
+    // in a bend the scooter leans and the shutter with it: its edge would draw a straight line across the road, a few metres away. Only a fifth of the lean is left
+    this.left.value.set(e[0], e[1], e[2]); this.left.value.y -= (a.y * this.left.value.dot(a) + this.left.value.y) * 0.8; this.left.value.addScaledVector(a, -this.left.value.dot(a)).normalize(); this.above.value.copy(a).cross(this.left.value).normalize();
   }
 }

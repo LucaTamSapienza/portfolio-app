@@ -37,7 +37,7 @@ const strike = (t: number, luck: number) => { if (t <= 0) return 0; const a = 0.
 const BROKEN = [[13, 16, 22, 27, 33, 38], [14, 19, 25, 26, 32, 37], [13, 17, 18, 24, 29, 30, 36, 40], [14, 16, 19, 20, 23, 26, 29, 31, 34, 37, 39]], FORCE = [0.62, 1, 0.92, 0.62];
 const mood = (f: number, i: number) => { const h = Math.abs(Math.sin(i * 12.9898 + f * 78.233) * 43758.5453) % 1; if (i >= PLAN.from && i <= PLAN.to ? BROKEN[f].includes(i) : h > 0.7) return 0; return FORCE[f] * (0.36 + 0.94 * ((h * 7.13) % 1) ** 0.8); };
 /** Somebody is always at work in there: these are on before you arrive, and tell from far away what the rest will be like. */
-const AWAKE = [[20, 30], [15, 16, 21, 23, 28, 34], [15, 21, 27, 33], [17, 18, 24, 25, 30]];
+const AWAKE = [[20, 30, 35], [13, 15, 16, 18, 21, 23, 24, 28, 29, 31, 34, 36, 39], [14, 15, 16, 20, 21, 22, 27, 28, 33, 34, 37, 39], [17, 18, 24, 25, 30, 33, 38]];
 
 /** Height of the wall on the terrace, and of the one his clips were made for. */
 const WALL = 0.75, SEAT = 0.48;
