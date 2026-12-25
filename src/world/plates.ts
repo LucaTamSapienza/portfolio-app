@@ -28,7 +28,8 @@ const ink = (() => {
     x.strokeStyle = "#0c0d11"; x.lineJoin = "round";
     /** `tall`: height of a letter in pixels, `wide`: how much of its natural width it keeps. */
     const write = (text: string, cx: number, cy: number, tall: number, wide: number) => { const u = tall / 16, step = 12.6 * u * wide, gap = 7.4 * u * wide, w = [...text].reduce((n, l) => n + (l === " " ? gap : step), -2.6 * u * wide); let at = cx - w / 2; for (const l of text) { if (l === " ") { at += gap; continue; } x.setTransform(k * u * wide, 0, 0, k * u, k * at, k * (cy - tall / 2)); x.lineWidth = 2.3; x.stroke(new Path2D(PEN[l])); at += step; } };
-    LONG.forEach((t, i) => { const [a, b, w, h] = cell(i); write(t, a + w / 2, b + h / 2, 74, 0.86); }); SQUARE.forEach((t, i) => { const [a, b, w, h] = box(i), [up, down] = t.split("|"), k = w / BOX; /* under the two screws */ write(up, a + w / 2, b + h * 0.4, 70 * k, 1.3); write(down, a + w / 2, b + h * 0.765, 70 * k, down.length > 2 ? 1 : 1.3); });
+    LONG.forEach((t, i) => { const [a, b, w, h] = cell(i); write(t, a + w / 2, b + h / 2, 74, 0.86); }); SQUARE.forEach((t, i) => { const [a, b, w, h] = box(i), [up, down] = t.split("|"), k = w / BOX; write(up, a + w / 2, b + h * 0.325, 70 * k, 1.3); write(down, a + w / 2, b + h * 0.76, 70 * k, down.length > 2 ? 1 : 1.3);
+      /* two screws in the corners: right above two letters they are accents */ x.setTransform(1, 0, 0, 1, 0, 0); for (const e of [0.175, 0.825]) { x.fillStyle = "#8f908c"; x.beginPath(); x.arc((a + w * e) * (c.width / W), (b + h * 0.085) * (c.width / W), 0.024 * w * (c.width / W), 0, 7); x.fill(); } });
     const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return (m = solid({ map: t, rough: 0.72, specular: 0.45 }, "plate"));
   };
 })();
@@ -40,7 +41,7 @@ export function plates(list: Plate[]): Mesh {
   for (const { kind, m, text } of list) for (const [end, face] of Object.entries(FACES[kind] ?? {}) as [string, Face][]) {
     const [y, z, up, wide] = face, long = LONG.indexOf(text), [a, b, w, h] = long >= 0 ? cell(long) : box(Math.max(0, SQUARE.indexOf(text))), high = (wide * h) / w, o = P.length / 3; if ((wide === SMALL) !== long < 0) continue;
     at.compose(v.set(0, y, z), q.setFromEuler(new Euler(-up, end === "front" ? 0 : Math.PI, 0, "YXZ")), one).premultiply(m); n.set(0, 0, 1).transformDirection(at);
-    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, wide === SMALL ? 0.0006 : 0.002).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, wide === SMALL ? 0.0044 : 0.002).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3);
   }
   const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("normal", new Float32BufferAttribute(N, 3)); g.setAttribute("uv", new Float32BufferAttribute(T, 2)); g.setIndex(I); const o = new Mesh(arrange(g), ink()); o.name = "plates"; o.receiveShadow = true; o.castShadow = false; o.userData.unseen = true; return o;
 }

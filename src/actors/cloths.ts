@@ -14,9 +14,11 @@ interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: nu
 type RGB = [number, number, number];
 const KINDS: Kind[] = [
   { test: /^knit/, fibres: [0.05, 0.08], dark: 0.66, rough: 0.8, specular: 0.55, day: [0.42, 0.53, 0.74], night: [1.05, 1.4], low: [1.4, 1.5], eye: 0.82, grey: 0.5, room: 0.7 },
-  { test: /^denim/, fibres: [0.05, 0.08], dark: 0.62, rough: 0.7, specular: 0.7, day: [0.42, 0.53, 0.72], night: [0.9, 1.3], low: [1.25, 1.2], eye: 0.5, grey: 0.5, room: 0.6 },
+  { test: /^denim/, fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.9, 1.3], low: [1.25, 1.2], eye: 0.5, grey: 0.68, room: 0.6 },
   { test: /^(backpack_fabric|strap)/, fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4], indoors: [0.6, 0.85, 1.36] },
   { test: /^(plastic|lining|zip|reflective)/, fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
+  // the scooter under him: black plastic between floodlit walls takes their colour, and the eye still calls it black
+  { test: /^(atlas|paint)$/, fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0 },
 ];
 
 const TONE = new Color(), AIR = new Color();

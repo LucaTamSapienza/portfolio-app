@@ -3,7 +3,7 @@
 import { Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
 
-const { Fn, dFdx, dFdy, float, interleavedGradientNoise, ivec2, max, normalWorldGeometry, positionWorld, reference, renderGroup, screenCoordinate, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
+const { Fn, dFdx, dFdy, float, interleavedGradientNoise, ivec2, max, normalWorldGeometry, positionWorld, reference, renderGroup, screenCoordinate, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
 type N = any;
 /** Width of the soft edge for every metre between who casts and who receives. In clear air a little more than the disc of the sun; in the haze of a low one, two or three discs. */
 export const DISC = 0.0112;
@@ -13,7 +13,7 @@ const RUNGS = [0.3, 1.2, 4, 14, 45, 140];
 
 /** A sheet seen from the sun: where its sides run in the world, metres across, metres deep. */
 export class Sheet {
-  readonly right = uniform(new Vector3(1, 0, 0)); readonly up = uniform(new Vector3(0, 1, 0)); readonly sun = uniform(new Vector3(0, 1, 0)); readonly span = uniform(10); readonly deep = uniform(100); readonly disc = uniform(DISC);
+  readonly right = uniform(new Vector3(1, 0, 0)); readonly up = uniform(new Vector3(0, 1, 0)); readonly sun = uniform(new Vector3(0, 1, 0)); readonly span = uniform(10); readonly deep = uniform(100); readonly disc = uniform(DISC); /** The sharpest edge, in points of the map: finer than this a grazing sun shows the points. */ readonly least = uniform(0.8);
 }
 
 /** Metres that a pixel covers on whatever it shows, as the sun sees them. */
@@ -33,7 +33,11 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
     const gap = here(d).sub(textureLoad(depthTexture, ivec2(at(d).mul(size)))).mul(o.deep).toVar(), hit = step(least, gap); sum.addAssign(gap.mul(hit)); hits.addAssign(hit);
   }
   // nobody far away: then only the edge of the sheet, for what touches the floor
-  const r = max(sum.div(hits.max(1)).mul(o.disc).mul(0.5).min(widest), still ? texel.max(foot(o)) : texel.mul(0.8)).toVar(), back = r.mul(1.1).add(0.012).div(o.deep), all = float(0).toVar();
+  const r = max(sum.div(hits.max(1)).mul(o.disc).mul(0.5).min(widest), still ? texel.max(foot(o)) : texel.mul(o.least)).toVar(), back = r.mul(1.1).add(0.012).div(o.deep), all = float(0).toVar();
   for (let i = 0; i < taps; i++) { const d = vogelDiskSample(i, taps, turn.add(1.7)).mul(r).toVar(); all.addAssign(texture(depthTexture, at(d)).compare(here(d).sub(back))); }
-  lit.assign(all.div(taps)); return lit;
+  lit.assign(all.div(taps)); if (still || blind) return lit;
+  // four neighbours threw their dice apart: each takes the average of all four, and there is half the grain for nothing
+  const odd = screenCoordinate.xy.mod(2).floor().toVar(); lit.addAssign(dFdx(lit).mul(float(0.5).sub(odd.x))); lit.addAssign(dFdy(lit).mul(odd.y.sub(0.5))); 
+  // where a road turns its back to a low sun it goes dark before the points of the map can be counted on it
+  return lit.clamp(0, 1).mul(smoothstep(0.012, 0.06, n.dot(o.sun)));
 }) as N;

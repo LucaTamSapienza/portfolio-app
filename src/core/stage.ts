@@ -10,7 +10,7 @@ import { Meter } from "./meter.ts";
 import { twins } from "./twins.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
-const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, length, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
 /** Size of the sheet the drops are drawn on, against the finished picture: half is soft enough to look like something that moves. */
@@ -40,6 +40,20 @@ function crisp(t: N, exposure: N, amount: number): N {
   const under = min(lo, e).div(max(hi.mul(4), 1e-4)), over = max(hi, e).oneMinus().div(min(lo.mul(4).sub(4), -1e-4)), k = max(under.negate(), over), lobe = clamp(max(k.r, max(k.g, k.b)), -0.1875, 0).mul(known.mul(amount)).toVar();
   const s = b.add(d).add(f).add(h).mul(lobe).add(e).div(lobe.mul(4).add(1)).max(0).toVar(), q = s.mul(s).toVar(); return q.div(max(luminance(q).oneMinus(), 0.02)); // squeezed light, let go again: it comes back already exposed
 }
+/** Looks along the way a thing travels while the shutter is open. */
+const PATH = 11;
+/** That way, across the picture: never longer than seven hundredths of its height. */
+const path = (velocity: N, shutter: N, size: N): N => { const way = velocity.sample(uv()).xy.mul(vec2(0.5, -0.5)).mul(shutter).toVar(); way.mulAssign(min(float(size.y).mul(0.07).div(length(way.mul(size)).max(1e-3)), 1)); return way; };
+/** What moves across the picture leaves a trace on it, as on film: the road under the wheels, the wall that goes by. Who rides along with the camera stays sharp,
+ *  and what lies behind him does not drag him along. */
+function trail(sharp: N, t: N, velocity: N, way: N, size: N, shutter: N, exposure: N): N {
+  const col = sharp.toVar(), px = length(way.mul(size)).toVar();
+  If(px.greaterThan(1), () => {
+    const n = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.6).add(0.5).toVar(), sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar();
+    Loop(PATH, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(PATH).sub(0.5))).toVar(), as = length(velocity.sample(at).xy.mul(vec2(0.5, -0.5)).mul(shutter)).div(own), w = smoothstep(0.25, 0.7, as).add(1e-3).toVar(); sum.addAssign(vec4(min(t.sample(at).level(float(0)).rgb, vec3(40)), 1).mul(w)); });
+    col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), smoothstep(1, 3, px)));
+  }); return col;
+}
 
 export class Stage {
   readonly scene = new Scene();
@@ -50,7 +64,7 @@ export class Stage {
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), /** Share of a frame the shutter stays open. */ shutter: uniform(0.5), vignette: uniform(0.32), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
   /** Towards the sun, and how thick the air it shines through is. */
   readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
   private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private veil: N = null; private streaks: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
@@ -102,13 +116,14 @@ export class Stage {
     }
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
-      let col: N = t.temporal ? crisp(beauty, L.exposure, 0.78) : beauty.rgb.mul(L.exposure);
+      const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, way = t.temporal ? path(speed, L.shutter, canvas) : null;
+      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, way, canvas, L.shutter, L.exposure) : beauty.rgb.mul(L.exposure);
       if (this.overPass) { const drops = this.overPass.getTextureNode("output").sample(uv()).toVar(); col = col.mul(drops.a.oneMinus()).add(drops.rgb.mul(L.exposure)); }
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); halo = halo.add(smoothly(this.veil, uv(), sheet.div(2), 0)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       if (t.bloom) {
         const beams = smoothly(this.beams, uv(), sheet, 0).mul(L.exposure).toVar(); if (!t.temporal) beams.mulAssign(0.55);
-        // four looks at how far things are, between one pixel of the scene and the next: edges stay clean and do not shiver
-        else { const depth = p.getTextureNode("depth"), d = float(0.6).div(vec2(textureSize(textureLoad(depth)))).toVar(), air = (x: number, y: number) => perspectiveDepthToViewZ(depth.sample(uv().add(vec2(x, y).mul(d))).r, p._cameraNear, p._cameraFar).div(GATHER).exp().oneMinus(); beams.mulAssign(air(-0.4, -1).add(air(1, -0.4)).add(air(0.4, 1)).add(air(-1, 0.4)).mul(0.25)); }
+        // four looks at how far things are, between one pixel of the scene and the next and along the way they go: edges stay clean and do not shiver
+        else { const depth = p.getTextureNode("depth"), d = float(0.6).div(vec2(textureSize(textureLoad(depth)))).toVar(), air = (x: number, y: number, k: number) => perspectiveDepthToViewZ(depth.sample(uv().add(vec2(x, y).mul(d)).add(way.mul(k))).r, p._cameraNear, p._cameraFar).div(GATHER).exp().oneMinus(); beams.mulAssign(air(-0.4, -1, -0.375).add(air(1, -0.4, -0.125)).add(air(0.4, 1, 0.125)).add(air(-1, 0.4, 0.375)).mul(0.25)); }
         col = col.add(beams);
       }
       col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);

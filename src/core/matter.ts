@@ -105,7 +105,7 @@ function nodes() {
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0)));
     if (old) age(base, rough, up);
-    const edge = clamp(dot(bump, positionViewDirection), 0, 1).oneMinus().pow(3); dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
+    const edge = clamp(dot(up, positionViewDirection), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
     return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)).mul(colour.a)); // the fourth colour of a vertex is how much of it there is: `arrange` fills it, only who writes it by hand uses it
   });
   const three = texture(bake, b).rgb, soft = mix(world!.soft, bulbs.mul(three.mul(vec3(1, dance, 1))), knob(0, (l: Look) => (l.bake ? 1 : 0)));
@@ -155,7 +155,7 @@ class Lacquer extends MeshPhysicalNodeMaterial { setupEnvironment(): any { retur
 /** A material that opaque things share. Colour and emission are the usual properties, the rest is its look. */
 export function solid(look: Look & { color?: Color | number } = {}, name = "solid"): MeshStandardNodeMaterial { const g = nodes(), m = new Solid(); dressUp(m, g, look, name); m.side = DoubleSide; return m; }
 /** The same under a coat of lacquer: cars, helmets. */
-export function lacquer(look: Look & { color?: Color | number } = {}, name = "paint"): MeshPhysicalNodeMaterial { const g = nodes(), m = new Lacquer(); dressUp(m, g, look, name); m.side = DoubleSide; m.colorNode = worn(); m.clearcoatNode = coatLeft; m.clearcoatRoughnessNode = coatDull; return m; }
+export function lacquer(look: Look & { color?: Color | number } = {}, name = "paint"): MeshPhysicalNodeMaterial { const g = nodes(), m = new Lacquer(); dressUp(m, g, look, name); m.side = DoubleSide; m.colorNode = worn(); m.clearcoatNode = coatLeft; m.clearcoatRoughnessNode = coatDull; m.specularIntensityNode = g.specular; return m; }
 /** The same, seen through: windows, lenses, writing without paper, stains on the ground. It always lies on top of what is right behind it. */
 export function clear(look: Look & { color?: Color | number } = {}, name = "glass"): MeshStandardNodeMaterial { const m = solid(look, name); m.transparent = true; m.depthWrite = false; (m as any).forceSinglePass = true; m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; return m; }
 function dressUp(m: any, g: Record<string, N>, { color, ...look }: Look & { color?: Color | number }, name: string) {

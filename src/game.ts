@@ -161,10 +161,12 @@ export class Game {
   frame(now: number) {
     if (this.paused || !this.started || this.manual) return; const ms = this.last ? now - this.last : 16.7; this.last = now; const dt = clamp(ms / 1000, 0.001, 0.05);
     this.times.push(ms); if (this.times.length > 1200) this.times.shift();
-    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.reflect(); this.stage.render();
+    this.input.update(); this.step(dt); this.stage.govern(ms, dt); this.shutter(dt); this.reflect(); this.stage.render();
   }
   /** One frame of a film: whatever moves inside the shaders keeps the time of the film, not the time of the wall. */
-  tick(dt: number) { this.stage.beat(dt); this.input.update(); this.step(dt); this.reflect(); this.stage.render(); }
+  tick(dt: number) { this.stage.beat(dt); this.input.update(); this.step(dt); this.shutter(dt); this.reflect(); this.stage.render(); }
+  /** Open for a hundred-and-twentieth of a second, however long a frame lasts. */
+  private shutter(dt: number) { this.stage.look.shutter.value = clamp(1 / 120 / dt, 0.15, 0.9); }
   /** The surroundings, as paint and puddles see them. */
   private reflect(all = false) { this.air.shine(true); this.shown(all); this.air.shine(false); }
   private shown(all: boolean) {

@@ -38,7 +38,7 @@ export class SunShadow extends ShadowBaseNode {
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
       // the first sun comes over a roof a hundred and fifty metres away: that edge, on the road, is ten steps long and not a line
       if (o.soft) s.filterNode = penumbra(c.sheet, layer === MOVING ? { looks: 5, taps: 12, widest: 0.09, still: true } : span === 400 ? { looks: 6, taps: 8, widest: 0.85 } : { looks: 6, taps: 10, widest: 0.85 });
-      this.casters.push(c); this.maps.push(shadow(c as any, s));
+      if (span === 400) c.sheet.least.value = 1.6; this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
     this.nearR.value = o.nearSpan / 2;
   }

@@ -84,7 +84,8 @@ export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ
   // every lamp has its own switch
   const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.045, 0.0006, 0.0003] : [5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[2.4, 2.1, 1.6], "tail"], light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
   const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
-  outfit(root, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
+  // black plastic between two floodlit walls gives back a haze of their colour from every grain, and the whole scooter turns to bronze: the shine stays in the lacquer
+  outfit(root, (l, n) => { l.specular = n === "paint" ? 0.3 : n === "atlas" ? 0.45 : 1; if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } if (/^glass_(clear|red)/.test(n)) { l.rough = 0.17; l.specular = 0.55; } /* a lens is moulded and scratched: polished, its rim is a neon tube under every lamp */ const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
   const lens = plain && wired.find(([, , k]) => k === "tail"), stop = new Vector3(1.3, 0.016, 0.006); if (plain) { const g = new Vector3(); row(root, plain, g); wired.push([g, new Vector3(5.5, 0.12, 0.04), "tail"]); }
   const wheels = [front, rear].filter((w) => (w as Mesh).isMesh).map((w) => whirl(w as Mesh));
   const holder = root.getObjectByName("socket_plate"); if (holder) plateOn(root, holder, "scooters", plate);
