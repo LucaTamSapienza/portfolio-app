@@ -6,7 +6,7 @@ import { outfit } from "../../core/matter.ts";
 import type { ScooterBody } from "../bodies.ts";
 import { Grip, orient, reach, turn } from "../ik.ts";
 import type { Scooter } from "../scooter.ts";
-import { Fold, hairdresser, leather, legs, tailor, type Fabrics, wool } from "./cloth.ts";
+import { Fold, hairdresser, leather, legs, Rim, tailor, type Fabrics, wool } from "./cloth.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.155, jog: 2.95 } as const;
@@ -18,7 +18,7 @@ type Clip = "ride" | "idle" | "walk" | "jog" | "mount" | "dismount" | "sit_wall"
 const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 
 export class Luca {
-  readonly root: Group; readonly socket: Object3D; private bones = new Map<string, Object3D>(); private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private goal = new Map<string, number>();
+  readonly root: Group; readonly socket: Object3D; /** The edge of the visor, as wide as the distance asks. */ readonly rim: Rim; private bones = new Map<string, Object3D>(); private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private goal = new Map<string, number>();
   private folds: Fold[] = [];
   /** Clothes for sitting on a wall, once they are here, and how far they are from the first of their two shapes to the second. */
   private lap: Object3D | null = null; private turns: Fold[] = []; private seated = false;
@@ -29,13 +29,13 @@ export class Luca {
   readonly seconds: Record<string, number> = {};
   constructor(gltf: GLTF, private cloth: Fabrics | null = null, layers = 14) {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
-    hairdresser(this.root, layers); wool(this.root); leather(this.root); outfit(this.root, tailor(cloth)); legs(this.root);
+    hairdresser(this.root, layers); wool(this.root); leather(this.root); outfit(this.root, tailor(cloth)); legs(this.root); this.rim = new Rim(this.root);
     this.root.traverse((o) => { o.frustumCulled = false; });
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride"), true); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
     this.lessons(gltf.animations);
-    for (const n of ["spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
+    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
     this.dress(true); this.now("ride"); const lid = this.bone("helmet"); lid.updateWorldMatrix(true, true); new Box3().setFromObject(lid).getCenter(this.dome); lid.worldToLocal(this.dome);
   }
   private bone(n: string) { return this.bones.get(n)!; }
@@ -84,12 +84,12 @@ export class Luca {
   }
 
   update(dt: number, mode: "ride" | "walk" | "act", pace: number, b: Scooter, body: ScooterBody) {
-    this.t += dt; for (const [o, q] of this.touched) o.quaternion.copy(q);
+    this.t += dt; const hip = this.bone("pelvis"); for (const [o, q] of this.touched) o.quaternion.copy(q); if (this.hips) hip.position.copy(this.hips);
     if (mode === "walk") this.gait(pace); else if (mode === "ride") { this.goal.clear(); this.goal.set("ride", 1); }
     this.clips.forEach((a, n) => { const g = this.goal.get(n) ?? 0; a.weight = Math.abs(a.weight - g) < 0.004 ? g : damp(a.weight, g, mode === "act" ? 7 : 10, dt); });
     if (mode === "ride" && this.held !== body) this.now("ride"); // after a cut there is no way back into the saddle to blend: the hands are learnt from this pose
-    this.mixer.update(dt); for (const e of this.touched) e[1].copy(e[0].quaternion);
-    if (mode !== "ride") { this.slack(); this.held = null; return; }
+    this.mixer.update(dt); for (const e of this.touched) e[1].copy(e[0].quaternion); (this.hips ??= new Vector3()).copy(hip.position);
+    if (mode !== "ride") { if (mode === "walk") this.stand(dt, 1 - smooth(0.05, 0.6, pace)); this.slack(); this.held = null; return; }
     this.root.updateWorldMatrix(true, true); this.hold(body);
     // he stays a little more upright than the scooter, sits back when it pulls and looks where the road goes
     const v = Math.abs(b.speed), up = b.lean * 0.3, back = clamp(-b.accel * 0.017, -0.1, 0.07) + b.rattle * (noise1(this.t * 17) - 0.5) * 0.014, idle = b.engineOn ? Math.sin(this.t * 88) * 0.0016 * smooth(4, 0, v) : 0;
@@ -107,6 +107,22 @@ export class Luca {
     }
     this.slack();
     void orient; void this.once;
+  }
+  /** A point in the world worth a look while he is on foot, or nothing. */
+  regard(p: Vector3 | null) { this.seen = p; } private seen: Vector3 | null = null; private yaw = 0; private pitch = 0; private hips: Vector3 | null = null;
+  /** Nobody stands like a soldier: the weight is on one leg, that hip goes out and up, the other knee gives. And he looks at the cat, not at the horizon. */
+  private stand(dt: number, k: number) {
+    this.root.updateWorldMatrix(true, true); this.root.getWorldQuaternion(this.f); const about = (a: number, axis: Vector3) => this.w.setFromAxisAngle(this.v.copy(axis).applyQuaternion(this.f), a), hip = this.bone("pelvis");
+    if (k > 0.01) {
+      const feet = (["l", "r"] as const).map((s) => { const o = this.bone(`foot_${s}`); return { s, at: new Vector3().setFromMatrixPosition(o.matrixWorld), q: o.getWorldQuaternion(new Quaternion()) }; }), sway = 1 + 0.14 * Math.sin(this.t * 0.7);
+      const to = new Vector3().setFromMatrixPosition(hip.matrixWorld).add(this.v.set(-0.034 * k * sway, -0.011 * k, 0.012 * k).applyQuaternion(this.f)); hip.position.copy(hip.parent!.worldToLocal(to));
+      turn(hip, about(-0.075 * k * sway, Z)); hip.updateWorldMatrix(false, true);
+      for (const [n, a] of [["spine_01", 0.05], ["spine_02", 0.035], ["spine_03", 0.02]] as const) { const o = this.bone(n); turn(o, about(a * k * sway, Z)); o.updateWorldMatrix(false, true); }
+      for (const { s, at, q } of feet) { reach(this.bone(`thigh_${s}`), this.bone(`calf_${s}`), this.bone(`foot_${s}`), at, q); this.bone(`foot_${s}`).updateWorldMatrix(false, true); }
+    }
+    let yaw = 0, pitch = 0; if (this.seen) { const v = this.v.setFromMatrixPosition(this.bone("head").matrixWorld).negate().add(this.seen).applyQuaternion(this.q.copy(this.f).invert()), y = Math.atan2(v.x, v.z); if (Math.abs(y) < 1.8) { yaw = clamp(y, -1.1, 1.1) * lerp(0.35, 1, k); pitch = clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)), -0.45, 0.7) * lerp(0.35, 1, k); } }
+    this.yaw = damp(this.yaw, yaw, 3, dt); this.pitch = damp(this.pitch, pitch, 3, dt); if (Math.abs(this.yaw) + Math.abs(this.pitch) < 0.004) return;
+    const across = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); for (const [n, a] of [["spine_03", 0.14], ["neck_01", 0.36], ["head", 0.5]] as const) { const o = this.bone(n); turn(o, about(this.yaw * a, Y)); turn(o, about(this.pitch * a, across)); o.updateWorldMatrix(false, true); }
   }
   /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
   private slack() {

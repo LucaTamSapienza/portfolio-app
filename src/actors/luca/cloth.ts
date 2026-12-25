@@ -1,5 +1,6 @@
 // What Luca wears, up close: the weave comes from small tiles laid in metres, the folds from the baked maps.
-import { Color, Matrix4, RepeatWrapping, TextureLoader, type BufferAttribute, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture, Vector3 } from "three/webgpu";
+import { BufferAttribute, Color, Matrix4, RepeatWrapping, TextureLoader, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture, Vector3 } from "three/webgpu";
+import { grain } from "../../core/grain.ts";
 import { clamp, smooth } from "../../core/math.ts";
 import type { Look } from "../../core/matter.ts";
 import { crop } from "./hair.ts";
@@ -61,6 +62,21 @@ export function wool(o: Object3D) {
 /** The straps of the helmet share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
 export function leather(o: Object3D) {
   o.getObjectByName("helmet")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && was.name === "strap") { m.material = was.clone(); (m.material as Material).name = "tan"; } });
+}
+
+/** The rubber around the visor is three millimetres wide. From behind the scooter that is half a pixel, and it came out as a row of dashes over his head: it gets as
+ *  wide as a pixel has to be, and no wider. */
+export class Rim {
+  private parts: { m: Mesh; at: Float32Array; out: Float32Array }[] = []; private now = 0;
+  constructor(o: Object3D) {
+    o.getObjectByName("visor")?.traverse((c) => { const m = c as Mesh; if (!m.isMesh || !/^helmet_rubber/.test((m.material as Material).name)) return; const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, at = new Float32Array(p.count * 3), out = new Float32Array(p.count * 3), v = new Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).toArray(at, i * 3); v.fromBufferAttribute(n as BufferAttribute, i).normalize().toArray(out, i * 3); } m.geometry = m.geometry.clone(); m.geometry.setAttribute("position", new BufferAttribute(at.slice(), 3)); this.parts.push({ m, at, out }); });
+  }
+  /** `d`: metres from the eye. */
+  see(d: number) {
+    const k = Math.round(clamp(0.62 * grain.value * d - 0.0015, 0, 0.0045) * 4000) / 4000; if (k === this.now) return; this.now = k;
+    for (const { m, at, out } of this.parts) { const p = m.geometry.attributes.position as BufferAttribute, a = p.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] = at[i] + out[i] * k; p.needsUpdate = true; }
+  }
 }
 
 /** Two wide legs side by side in the same light are a skirt: where one looks at the other, and at the hem of the shirt, it is dark. */

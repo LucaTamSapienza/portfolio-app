@@ -10,15 +10,15 @@ import { here, moonlight, type Look } from "../core/matter.ts";
  *  edge, dark cloth needs when there is no sun. low: the same two with a sun on the horizon, which leaves everybody seen from behind in his own
  *  shade. eye: how far the colour is held against that of the lamps: a camera turns navy brown under an orange one and electric under a white one,
  *  an eye remembers what it is looking at. grey: how much colour the night takes away, where its light is not already orange. sun: colour, shine and edge of what must stay black at noon. */
-interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: RGB; night: [number, number]; low: [number, number]; eye: number; grey: number; sun?: [number, number, number]; /** Colour left in a room. */ room?: number; /** What a black cloth needs to stay black under the ceiling lamps of a room, in place of the general rule. */ indoors?: RGB }
+interface Kind { test: RegExp; fibres: [number, number]; dark: number; rough: number; specular: number; day: RGB; night: [number, number]; low: [number, number]; eye: number; grey: number; sun?: [number, number, number]; /** How much more of the light around it takes at noon: a sunlit street behind him is so bright that in the shade of a house he was a hole in it. */ noon?: number; /** Colour left in a room. */ room?: number; /** What a black cloth needs to stay black under the ceiling lamps of a room, in place of the general rule. */ indoors?: RGB }
 type RGB = [number, number, number];
 const KINDS: Kind[] = [
-  { test: /^knit/, fibres: [0.05, 0.08], dark: 0.66, rough: 0.8, specular: 0.55, day: [0.42, 0.53, 0.74], night: [1.05, 1.4], low: [1.4, 1.5], eye: 0.82, grey: 0.5, room: 0.7 },
-  { test: /^denim/, fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.9, 1.3], low: [1.25, 1.2], eye: 0.5, grey: 0.68, room: 0.6 },
+  { test: /^knit/, fibres: [0.032, 0.07], dark: 0.66, rough: 0.8, specular: 0.55, day: [0.47, 0.54, 0.65], night: [1.05, 1.2], low: [1.4, 1.35], eye: 0.38, grey: 0.6, noon: 1.5, room: 0.7 },
+  { test: /^denim/, fibres: [0.03, 0.06], dark: 0.62, rough: 0.7, specular: 0.7, day: [1, 1, 1], night: [0.9, 1.2], low: [1.25, 1.2], eye: 0.34, grey: 0.68, noon: 1.25, room: 0.6 },
   { test: /^(backpack_fabric|strap)/, fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4], indoors: [0.6, 0.85, 1.36] },
   { test: /^(plastic|lining|zip|reflective)/, fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
   // the scooter under him: black plastic between floodlit walls takes their colour, and the eye still calls it black
-  { test: /^(atlas|paint)$/, fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0 },
+  { test: /^(atlas|paint)$/, fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0, noon: 1.35 },
 ];
 
 const TONE = new Color(), AIR = new Color();
@@ -55,7 +55,7 @@ export class Cloths {
       c.look.rough = Math.min(1.25, c.rough * lerp(1, k.rough, wet) * lerp(1, 1.2, dark * (1 - wet))); c.look.specular = lerp(c.specular, k.specular, wet) * skin * lerp(1, 0.6, dark * (1 - wet));
       // a stitch is thinner than a pixel from the saddle, and at night each one that finds a lamp is a white dot
       c.look.bump = c.bump * lerp(1, 0.6, dark); if (room && k.indoors) TONE.setRGB(...k.indoors); else TONE.setRGB(back(AIR.r), back(AIR.g), back(AIR.b)); c.m.color.copy(c.dry).multiplyScalar(lerp(1, k.dark, wet) * ink * (room ? k.room ?? 1 : 1)).multiply(TONE); c.look.fuzz!.multiply(TONE);
-      const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g)); c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1); // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
+      const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g)); c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1) + high * (1 - dark) * ((k.noon ?? 1) - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1); // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
     }
   }
 }
