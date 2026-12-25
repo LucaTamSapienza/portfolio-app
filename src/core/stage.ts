@@ -3,6 +3,7 @@
 import { BlendMode, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MaterialBlending, NearestFilter, NoToneMapping, PCFShadowMap, RenderPipeline, RenderTarget, SRGBColorSpace, Scene, Vector2, Vector3, Vector4, WebGPURenderer, type Camera, type Object3D, type PerspectiveCamera } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { crew } from "./crew.ts";
+import { along, inside } from "./edges.ts";
 import { film } from "./film.ts";
 import { addUp, setGrain } from "./grain.ts";
 import { motion, taau } from "./taau.ts";
@@ -84,7 +85,7 @@ export class Stage {
   }
 
   private build() {
-    const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 })); addUp(t.temporal);
+    const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 })); addUp(t.temporal); if (!t.temporal) inside();
     if (t.temporal) p.setMRT(mrt({ output, velocity: motion }).setBlendMode("velocity", new BlendMode(MaterialBlending)));
     if (t.temporal) { this.overPass = pass(this.over, camera, { samples: 0, depthBuffer: false }); this.overPass.setResolutionScale(OVER); const o = this.overPass, draw = o.updateBefore; o.updateBefore = (f: N) => { const on = this.over.children.some((c) => c.visible); if (on || this.fell) draw.call(o, f); this.fell = on; }; this.wall = perspectiveDepthToViewZ(texture(p.renderTarget.depthTexture).sample(screenUV).r, p._cameraNear, p._cameraFar); }
     const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.watch(raw, t.temporal ? (at: N) => perspectiveDepthToViewZ(p.getTextureNode("depth").sample(at).r, p._cameraNear, p._cameraFar).negate() : null);
@@ -118,7 +119,7 @@ export class Stage {
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, way = t.temporal ? path(speed, L.shutter, canvas) : null;
-      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, way, canvas, L.shutter, L.exposure) : beauty.rgb.mul(L.exposure);
+      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, way, canvas, L.shutter, L.exposure) : along(beauty, L.exposure).toVar();
       if (this.overPass) { const drops = this.overPass.getTextureNode("output").sample(uv()).toVar(); col = col.mul(drops.a.oneMinus()).add(drops.rgb.mul(L.exposure)); }
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); halo = halo.add(smoothly(this.veil, uv(), sheet.div(2), 0)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       if (t.bloom) {
