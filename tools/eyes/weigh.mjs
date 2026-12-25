@@ -1,13 +1,13 @@
 // What a visit costs before the first frame: megabytes by kind, shaders by size, and how long the page stands still.
-//   node tools/eyes/weigh.mjs [place] [--q=high] [--phone] [--webgl] [--url=...]
+//   node tools/eyes/weigh.mjs [place] [--q=high] [--phone] [--webgl] [--url=...] [--dist=dist --assets=folder]
 import { chromium } from "playwright-core";
-import { spawn } from "node:child_process";
+import { serve } from "./server.mjs";
+setTimeout(() => { console.log("stuck: stopped after 90 s"); process.exit(1); }, 90000).unref();
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v ?? true]; })), place = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "borgata";
-let url = opt.url, server = null;
-if (!url) { const port = 5600 + Math.floor(Math.random() * 200); url = `http://localhost:${port}/`; server = spawn("npx", ["vite", "--port", String(port), "--strictPort", "--logLevel", "error"], { stdio: ["ignore", "inherit", "inherit"] }); for (let i = 0; i < 80; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not yet */ } await new Promise((r) => setTimeout(r, 150)); } }
-process.on("uncaughtException", (e) => { console.log("failed", e); server?.kill(); process.exit(1); });
+const server = await serve(opt), url = server.url;
+process.on("uncaughtException", (e) => { console.log("failed", e); void server.close(); process.exit(1); });
 const b = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal", "--mute-audio"] });
-const ctx = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1512, height: 945 }, deviceScaleFactor: opt.phone ? 3 : 2, hasTouch: !!opt.phone, isMobile: !!opt.phone }), p = await ctx.newPage(); p.setDefaultTimeout(100000);
+const ctx = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1512, height: 945 }, deviceScaleFactor: opt.phone ? 3 : 2, hasTouch: !!opt.phone, isMobile: !!opt.phone }), p = await ctx.newPage(); p.setDefaultTimeout(40000);
 p.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 400))); p.on("pageerror", (e) => console.log("crash", String(e).slice(0, 500)));
 const files = []; let open = true; p.on("response", async (r) => { if (!open) return; const path = new URL(r.url()).pathname; if (/^\/(src|node_modules|@)/.test(path)) return; try { files.push([(await r.body()).length, path]); } catch { /* streamed */ } });
 await p.addInitScript(() => {
@@ -27,4 +27,4 @@ const by = {}; for (const [l, n] of w.code) { const k = l.replace(/_?\d+$/, "");
 console.log(`pipelines ${w.pipes.length} (sync ${w.pipes.filter((x) => x[0] === "S").length}) modules ${w.code.length} code ${Math.round(w.code.reduce((a, c) => a + c[1], 0) / 1000)}k`);
 console.log("modules", Object.entries(by).sort((a, b) => b[1][1] - a[1][1]).slice(0, 26).map(([k, [n, s]]) => `${k}×${n} ${Math.round(s / 1000)}k`).join(" | ")); console.log("stalls [at, ms]", JSON.stringify(w.stalls));
 if (opt.dump) { const { writeFileSync, mkdirSync } = await import("node:fs"); mkdirSync(opt.dump, { recursive: true }); (await p.evaluate(() => window.codes)).forEach(([l, c], i) => writeFileSync(`${opt.dump}/${String(i).padStart(3, "0")}-${l.replace(/[^\w.]+/g, "_")}.wgsl`, c)); writeFileSync(`${opt.dump}/pipes.json`, JSON.stringify(w.pipes)); }
-await b.close(); server?.kill(); process.exit(0);
+await b.close(); void server.close(); process.exit(0);

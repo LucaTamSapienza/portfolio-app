@@ -74,7 +74,7 @@ function settle(m: Mesh, worn = false) {
   const a = m.geometry.attributes, n = a.position.count, e = m.matrixWorld.elements, pos = new Float32Array(n * 3), nor = new Int8Array(n * 4), uvs = new Float32Array(n * 2), spot = new Float32Array(n * 2).fill(-1), col = new Uint8Array(n * 4), msk = new Uint8Array(n * 4), idx = Uint32Array.from(m.geometry.index!.array);
   for (let i = 0; i < n; i++) {
     const x = a.position.getX(i), y = a.position.getY(i), z = a.position.getZ(i); pos[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-    nor[i * 4] = a.normal.getX(i) * 127; nor[i * 4 + 1] = a.normal.getY(i) * 127; nor[i * 4 + 2] = a.normal.getZ(i) * 127; uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
+    nor[i * 4] = Math.round(a.normal.getX(i) * 127); nor[i * 4 + 1] = Math.round(a.normal.getY(i) * 127); nor[i * 4 + 2] = Math.round(a.normal.getZ(i) * 127); uvs[i * 2] = a.uv.getX(i); uvs[i * 2 + 1] = a.uv.getY(i); if (a.uv1) { spot[i * 2] = a.uv1.getX(i); spot[i * 2 + 1] = a.uv1.getY(i); }
     for (const [to, from] of [[col, a.color], [msk, a._mask]] as const) { to[i * 4] = from.getX(i) * 255 + 0.5; to[i * 4 + 1] = from.getY(i) * 255 + 0.5; to[i * 4 + 2] = from.getZ(i) * 255 + 0.5; to[i * 4 + 3] = from.getW(i) * 255 + 0.5; }
   }
   if (worn) for (let i = 0; i < n * 4; i += 4) if (msk[i + 1] > 250 && Math.abs(nor[i + 1]) < 90) { const x = nor[i], y = nor[i + 1] + 127 * 2.6, z = nor[i + 2], k = 127 / Math.hypot(x, y, z); nor[i] = x * k; nor[i + 1] = y * k; nor[i + 2] = z * k; }
@@ -117,7 +117,9 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const byPart = new Map<string, Mesh[]>(); for (const m of P) { const k = split(m)[0]; byPart.set(k, [...(byPart.get(k) ?? []), m]); }
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
-  const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = 48;
+  const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : 48; // on a phone cells cost nothing, see sweep.ts
+  // walls are built with holes for these: hidden far away like the small things, they would let the sky through the house
+  const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
@@ -126,7 +128,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {
         if (ctx.light && far && i % 3) continue;
-        const key = `${far ? "far" : `${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
+        const key = `${far ? "far" : `${ctx.light && HOLE.test(g.name) ? "hole" : ""}${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }
@@ -162,5 +164,5 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }

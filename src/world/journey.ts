@@ -57,6 +57,8 @@ export class Journey {
   onEnter: ((p: Place, first: boolean) => void) | null = null; onLeave: ((p: Place) => void) | null = null; onAge: ((age: number) => void) | null = null;
   /** Asked before a tunnel closes behind the rider: how a place is dressed. */
   dress: (p: Place) => Promise<void> | void = () => {};
+  /** The way out is near: whoever has files to send for may start. */
+  onSoon: ((name: PlaceName) => void) | null = null;
   /** Asked once a place is dressed: shaders compiled before anybody sees it. */
   ready: (p: Place) => Promise<void> | void = () => {};
   constructor(readonly stage: Stage, readonly air: Air, readonly kit: TunnelKit) {}
@@ -86,7 +88,7 @@ export class Journey {
     if (this.busy) return null;
     if (this.passage) return this.inPassage(sc, this.passage);
     const t = this.place.tunnel(sc.x, sc.z); this.open = t ? 1 - smooth(-6, 30, t.s) : 1; this.day = t ? 13 / (13 + t.s * t.s) : 1;
-    for (const m of Object.values(this.place.mouths)) if (!this.next && this.place.near(m.id, sc.x, sc.z) < 70 && m.portal.to !== "borgata") this.next = { name: m.portal.to as PlaceName, plan: loadPlan(m.portal.to as PlaceName), ready: null };
+    for (const m of Object.values(this.place.mouths)) if (!this.next && this.place.near(m.id, sc.x, sc.z) < 70 && m.portal.to !== "borgata") { this.next = { name: m.portal.to as PlaceName, plan: loadPlan(m.portal.to as PlaceName), ready: null }; this.onSoon?.(this.next.name); }
     if (!t) return null;
     const inward = Math.cos(wrap(sc.yaw - t.yaw)) * sc.speed; if (t.s < HANDOVER || inward < 0) return null;
     return this.enterPassage(sc, t.mouth, t);

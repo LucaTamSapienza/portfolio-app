@@ -2,16 +2,16 @@
 export type TierName = "low" | "medium" | "high" | "ultra";
 export interface Tier {
   name: TierName;
-  /** Rendered pixels per CSS pixel before temporal upscaling, and the output cap. */
-  scale: number; maxDpr: number;
+  /** Rendered pixels per CSS pixel before temporal upscaling, and the output cap. `room`: how much sharper than planned it may get when the machine has margin. */
+  scale: number; maxDpr: number; room: number;
   temporal: boolean; ao: boolean; bloom: boolean; dof: boolean; shafts: boolean;
   shadow: number; dynShadow: number; cube: number; cubeRest: number; reflect: number; fur: number; lod: 0 | 1; crowd: number; aniso: number;
 }
 export const TIERS: Record<TierName, Tier> = {
-  low: { name: "low", scale: 0.85, maxDpr: 1, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, cube: 32, cubeRest: 10, reflect: 0.2, fur: 6, lod: 1, crowd: 0.25, aniso: 2 },
-  medium: { name: "medium", scale: 1, maxDpr: 1.5, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, cube: 64, cubeRest: 2, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
-  high: { name: "high", scale: 0.9, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.5, fur: 18, lod: 0, crowd: 1, aniso: 8 },
-  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
+  low: { name: "low", scale: 0.85, maxDpr: 2, room: 1.4, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, cube: 32, cubeRest: 10, reflect: 0.2, fur: 4, lod: 1, crowd: 0.25, aniso: 2 },
+  medium: { name: "medium", scale: 0.85, maxDpr: 2, room: 1.4, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, cube: 64, cubeRest: 2, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
+  high: { name: "high", scale: 0.9, maxDpr: 2, room: 1, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.5, fur: 18, lod: 0, crowd: 1, aniso: 8 },
+  ultra: { name: "ultra", scale: 1.1, maxDpr: 2, room: 1, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
 };
 
 export function guessTier(webgpu: boolean): TierName {
@@ -24,11 +24,19 @@ export function guessTier(webgpu: boolean): TierName {
   return cores >= 8 ? "high" : "medium";
 }
 
-/** Watches the frame time. First the picture gets a little softer, then the extras go, one level at a time. */
+/** The same guess before the graphics card has answered, for whoever has files to send for. */
+export const likelyTier = () => TIERS[guessTier("gpu" in navigator && !new URLSearchParams(location.search).has("webgl"))];
+
+/** Watches the frame time. First the picture gets a little softer, then the extras go, one level at a time. It gets sharper only when the graphics
+ *  card says it has time to spare: a screen that waits for its turn always looks punctual, and proves nothing. */
 export class Governor {
   private slow = 0; private fine = 0; private avg = 16; private hold = 3; private thrift = 0;
   /** Extra resolution factor. */
-  factor = 1; floor = 0.55;
+  factor = 1; floor = 0.55; room = 1;
+  /** Milliseconds of work in a frame, 0 while nobody knows. */
+  cost = 0;
+  /** Where to start from, given what a frame costs at the planned sharpness: well inside the budget, there is time to rise. */
+  begin(ms: number) { const k = Math.sqrt((this.room > 1 ? 8 : 12) / ms); this.factor = ms > 13 || this.room > 1 ? Math.min(this.room > 1 ? 1.1 : 1, Math.max(0.6, k)) : 1; return this.factor; }
   sample(ms: number, dt: number, target = 16.7): number | null {
     if (ms > 200) return null;
     this.avg += (ms - this.avg) * 0.05;
@@ -39,7 +47,8 @@ export class Governor {
       if (this.factor > (this.thrift < 3 ? 0.74 : this.floor)) { this.factor = Math.max(this.floor, this.factor - 0.12); return null; }
       if (this.thrift < 3) return ++this.thrift;
     }
-    if (this.fine > 8 && this.factor < 1) { this.fine = 0; this.hold = 2; this.factor = Math.min(1, this.factor + 0.06); }
+    const more = Math.min(this.room, this.factor + 0.06), spare = this.cost ? this.cost * (more / this.factor) ** 2 < target * 0.6 : more <= 1;
+    if (this.fine > (this.cost ? 4 : 8) && more > this.factor && spare) { this.fine = 0; this.hold = 2; this.factor = more; }
     return null;
   }
 }
