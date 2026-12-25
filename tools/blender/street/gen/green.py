@@ -167,6 +167,8 @@ class Green:
             rng = np.random.default_rng(int(abs(O[0] * 1327 + O[2] * 739 + O[1] * 31)) + 5); form = ("curtain", "corner", "fringe", "falls", "climber", "curtain", "fringe")[s.nth % 7]; s.nth += 1; at = lambda x, y, z: v3(O[0], 0, O[2]) + U * x + N * z + UP * y
             if rng.random() < .22: continue
             a = min(rng.uniform(.55, 1.5), l * .5); c = rng.uniform(a * .8, max(a * .81, l - a * .8)); lip = {}
+            if form == "climber":      # what climbs from the ground does it beside the writing, not in front of it: the nearest free place on the same wall
+                free = [x for x in np.arange(a * .8, max(a * .81, l - a * .8), .1) if not any(s.hides(at(x + k * a, 1.5, .1)) for k in (-1, -.5, 0, .5, 1))]; c = min(free, key=lambda x: abs(x - c)) if free else c
             def edge(x):
                 """Height of the coping at x, and how far out it comes."""
                 k = round(x, 2)
