@@ -60,11 +60,11 @@ def lived(S):
     g, plan, bag, rng = S.g, S.plan, S.bag, np.random.default_rng(1962); walk = plan.areas["sidewalk"]; top = lambda q: float(plan.y(*q)) + .11 * float(g.fall(np.asarray(q)[None])[0]) + float(g.heave(*q)); on = lambda q, r=.3: walk.buffer(-r).contains(Point(*q)) and not plan.holes.buffer(1.5).contains(Point(*q))
     def frame(q): r = min(plan.roads.values(), key=lambda r: abs(r.project(q[None])[1][0]) - r.width / 2); (s,), (o,) = r.project(q[None]); t = unit(r.at(min(r.length, s + .5), o)[0] - r.at(max(0, s - .5), o)[0]); return r, s, o, t
     def sheet(q, t, w, l, mat, tint, lift, mask=(0, 0, 0, 0), jag=0.0):
-        """A piece of ground laid over the ground, following it."""
+        """A piece of ground laid over the ground, following it. For the bake it is a sheet of paper: six millimetres above, it would leave a black rim on what it covers."""
         n = np.array([t[1], -t[0]]); m = max(2, round(l / .4)); P, L = [], []
         for i in range(m + 1):
             for e in (-1, 1): p = q + t * (i / m - .5) * l + n * e * (w / 2 + (rng.uniform(-jag, jag) if jag else 0)); P.append(v3(p[0], top(p) + lift, p[1])); L.append((i / m * l, (e + 1) / 2 * w))
-        F = [f for i in range(m) for a in [2 * i] for f in ((a, a + 1, a + 3), (a, a + 3, a + 2))]; P = np.array(P); c = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if c[1] > 0 else [f[::-1] for f in F]; bag.add(S.chunk([q]), mat, P, UP, F, P[:, [0, 2]], tint, mask, L, bag.atlas.chart(l + .01, w + 2 * jag + .01, 8))
+        F = [f for i in range(m) for a in [2 * i] for f in ((a, a + 1, a + 3), (a, a + 3, a + 2))]; P = np.array(P); c = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if c[1] > 0 else [f[::-1] for f in F]; bag.add("patch", mat, P, UP, F, P[:, [0, 2]], tint, mask, L, bag.atlas.chart(l + .01, w + 2 * jag + .01, 8))
     def crack(q, a, l):
         P = []; p = np.array(q, float)
         for _ in range(int(l / .11)):
@@ -86,8 +86,8 @@ def lived(S):
             if w < 1: continue
             spot = lambda d, k: r.at(float(np.clip(d, .5, r.length - .5)), sg * (r.width / 2 + w * k))[0]
             for d in np.arange(rng.uniform(4, 9), r.length - 3, 11.0):      # the gas, the water, the telephone: each dug on its own
-                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.30, .36, .50]) * rng.uniform(.9, 1.1)
-                if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: sheet(q, frame(q)[3], min(m, w - .5), l, "cement", (k, k * .985, k * .96, .7), .006, (0, .5, 0, 0), .018)
+                q = spot(d + rng.uniform(-3, 3), rng.uniform(.35, .7)); l, m = rng.uniform(.7, 3.6), rng.uniform(.45, .9); k = rng.choice([.24, .29, .38]) * rng.uniform(.9, 1.1)
+                if on(q, .5) and not near(q, 2.4) and g.fall(np.array([q + frame(q)[3] * k_ for k_ in np.linspace(-l / 2 - .5, l / 2 + .5, 7)])).min() > .985: sheet(q, frame(q)[3], min(m, w - .5), l, "cement", (k, k * .93, k * .95, .7), .006, (0, .5, 0, 0), .018)
             for d in np.arange(rng.uniform(6, 14), r.length - 3, 23.0):
                 q = spot(d + rng.uniform(-4, 4), rng.uniform(.3, .7)); t = frame(q)[3]; big = rng.random() < .4
                 if on(q, .35) and not near(q, 1.8): S.lay(1 if big else 3, *q, float(np.arctan2(*t)), *((.72, .72) if big else (.30, .30)), lift=top(q) - float(plan.y(*q)) + .012)

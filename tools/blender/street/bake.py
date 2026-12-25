@@ -35,7 +35,7 @@ for m in meta["meshes"]:
     if m["mat"] == "net": continue
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
-        if m["lm"]: (loose if m["mat"] == "decal" else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
+        if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].startswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb")))
         else: (leafy if m["mat"] == "leaf" else extra).append((g(k, "P"), g(k, "F"), A))
     else:      # every placed copy becomes real geometry: small, and it shades like the thing itself
         n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] in ("prop", "stone") else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]

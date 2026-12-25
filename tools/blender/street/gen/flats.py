@@ -9,7 +9,7 @@ from .borgata import shade
 from .letters import write
 
 X, Y, Z = K.X, K.Y, K.Z
-TRAVERTINE, CONCRETE = (.80, .75, .65), (.70, .67, .62)
+TRAVERTINE, CONCRETE = (.80, .75, .65), (.66, .605, .59)
 H, D = 3.2, 1.35           # a storey, and how far a balcony comes out
 SHUT, PANE, CLOTH, DEEP = -.055, -.15, -.25, .30      # shutter, glass, curtain and end of the opening, from the face of the wall
 SHUTTERS = ["#5f7f74", "#7d8f7c", "#b7ab8f", "#8a6a4a", "#c7bfae", "#6d7f86"]
@@ -200,8 +200,8 @@ def palazzina(S, b):
         if kind == "party":
             if T + .5 > by + .2: o.skin(by - .3, T + .5, foot=False)
             continue
-        if front and pil:       # open ground floor on square pillars, the glass door set back in the shade. Its floor leans away from the low sun, or the shadows of the pillars would comb it in black and white
-            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "cement", o.at(0, fl, .0), U, -N, w, back, tint=(.52, .485, .43, .7), dens=5, N=unit(UP - v3(S.plan.sky["sunToward"][0], 0, S.plan.sky["sunToward"][1]) * .16)); S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*TRAVERTINE, .7), dens=5)
+        if front and pil:       # open ground floor on square pillars, the glass door set back in the shade.
+            r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "cement", o.at(0, fl, .0), U, -N, w, back, tint=(.50, .46, .44, .7), dens=5); S.bag.quad(ch, "sill", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*TRAVERTINE, .7), dens=5)
             for k in range(nb + 1): u = np.clip(k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
         elif front: foot(S, o, F, rng, us, m, fl, b)
         for f in range(0 if not front else 1, n):
@@ -214,13 +214,13 @@ def palazzina(S, b):
         gy = fl + H - .3; low = (front or kind == "side") and not pil
         if low: o.skin(y0, gy, "slab", TRAVERTINE, cap=False)
         o.skin(gy if low or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
-        for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.72, .69, .63), mask=(.4, 0, .2, 0), dens=4)
+        for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.70, .645, .625), mask=(.4, 0, .2, 0), dens=4)
         if front: [balcony(S, o, fl + f * H, us, m, rng, solid, bal, age, iron, awn, office) for f in range(1, n)]
         if kind != "back":
             u = w - .18; y = o.g0 + .1
             while y < T - .4: l = min(3.0, T - .3 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#8a7a66"); y += l
             S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2], rng, .25)
-        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.72, .69, .63), mask=(.5, 0, .3, 0), dens=4)
+        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.70, .645, .625), mask=(.5, 0, .3, 0), dens=4)
     top(S, ch, poly, T + .1, rng); crown(S, ch, poly, T + .4, rng); c = poly.mean(0); ax = unit(v3(poly[1][0] - poly[0][0], 0, poly[1][1] - poly[0][1])); S.bag.box(ch, "plaster", v3(c[0], T + 1.6, c[1]), ax, UP, np.cross(ax, UP), (np.linalg.norm(poly[1] - poly[0]) * .55, 3.0, np.linalg.norm(poly[2] - poly[1]) * .5), tint=(*tint, .3), dens=2, faces="lrfbu")
 
 def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office):
@@ -238,7 +238,7 @@ def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office):
             if not (u0 < u < u1): continue
             if rng.random() < (.22 if not office else .12): S.parts.place("aircon_floor", cooler, o.at(u + m / 2 - .12, y + .02, .12), o.yaw, 1, "#ffffff", rng.random())
             if office: continue
-            if k and rng.random() < .22: S.bag.box(ch, "cement", o.at(u - m / 2, y + 1.0, D * .5), U, UP, N, (.06, 1.9, D - .1), tint=(.62, .60, .54, .7), mask=(.3, .3, .3, 0), dens=4, faces="lrfu")      # where one flat ends and the next begins
+            if k and rng.random() < .22: S.bag.box(ch, "cement", o.at(u - m / 2, y + 1.0, D * .5), U, UP, N, (.06, 1.9, D - .1), tint=(.60, .555, .535, .7), mask=(.3, .3, .3, 0), dens=4, faces="lrfu")      # where one flat ends and the next begins
             if rng.random() < .46: o.part("awning", K.awning, u, y + 2.75, .02, awn, scale=(1, 1, 1))
             if rng.random() < .3: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, y + .95, D + .02)
             for _ in range(rng.integers(0, 3)):

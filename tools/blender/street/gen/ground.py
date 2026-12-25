@@ -162,7 +162,7 @@ class Ground:
                 b = (x0 + i * tile, z0 + j * tile, min(x1, x0 + (i + 1) * tile), min(z1, z0 + (j + 1) * tile)); g = free.intersection(sbox(*b)); k = 0
                 for q in polys(g):
                     if q.area < 0.02: continue
-                    d = near.distance(Point(q.centroid)); s.emit(f"land{i // 3}_{j // (6 if s.p.name == 'martes' else 3)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
+                    d = near.distance(Point(q.centroid)); s.emit(f"land{i // (6 if s.p.name == 'martes' else 3)}_{j // (6 if s.p.name == 'martes' else 3)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 else 1.0, **(s.worn(q) if s.worn else {})}); k += 1
 
 def _paint_road(job):
     """Tone and cracks of one road, in road coordinates: patches, seams, trenches, wheel polish, drips."""
