@@ -33,11 +33,13 @@ export async function monument(g: Game, p: Place): Promise<boolean> {
   p.lamps = (x, y, z, out) => { add(out, 0, x, y + 0.6, z); add(out, 6, x, y + 3, z); };
   // Against a lit monument a black scooter is a hole in the picture: a hair of that light runs along every edge that turns away from
   // the eye, seat, fairing and tyres, as it already does on cloth. Not on glass, nor on the veil of a wheel that turns: they are all edge
-  const lined = new Map<Look, Color | undefined>(); let ridden: unknown = null;
+  const lined = new Map<Look, Color | undefined>(), edge = new Color(); let ridden: unknown = null;
   const bare = () => { lined.forEach((c, l) => (l.fuzz = c)); lined.clear(); };
   p.watch.push(() => {
-    const b = g.rider.body.root; if (ridden === b) return; ridden = b; bare();
-    b.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) { const l = m.userData.look as Look | undefined; if (l && !lined.has(l) && /^(atlas|paint)$/.test(m.name)) { lined.set(l, l.fuzz); l.fuzz = EDGE; } } });
+    // from behind both its sides are seen edge on, and the hair of light would be a coat of cream paint
+    const b = g.rider.body.root, m = b.matrixWorld.elements, c = g.rig.camera.position, x = c.x - m[12], z = c.z - m[14], across = (x * m[10] - z * m[8]) / (Math.hypot(x, z) * Math.hypot(m[8], m[10]) || 1);
+    edge.copy(EDGE).multiplyScalar(0.06 + 0.94 * across ** 4); if (ridden === b) return; ridden = b; bare();
+    b.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) { const l = m.userData.look as Look | undefined; if (l && !lined.has(l) && /^(atlas|paint)$/.test(m.name)) { lined.set(l, l.fuzz); l.fuzz = edge; } } });
   });
   p.leave.push(() => { bare(); halo.dispose(); C.dispose(); }); p.colosseum = C; p.root.add(C.root); return true;
 }
