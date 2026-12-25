@@ -65,6 +65,9 @@ const bend = (hold, mid, end) => Array.from({ length: 13 }, (_, i) => { const t 
 const fences = [bend(p.offsetLine("salita_e", "L", 26, 30, 0.1)[0], E(10, 21), E(23, 6.6)), bend(p.offsetLine("salita_o", "L", L0 - 26, L0 - 22, 0.1)[0], E(171, 21), E(157, 6.6))];
 fences.forEach((l) => l.forEach((q, i) => i && p.segment(l[i - 1], q))); p.zone("barriers", { lines: fences, step: [[74, 83], [110, 121]] });
 
+// the people of src/play/crowd.ts: nobody rides through them
+for (const [x, z, r] of [[7.47, 86.3, 0.7], [-46.4, 78.3, 0.9], [43.45, 79.15, 0.8], [-14.6, 160, 0.7]]) p.segment([x - r, z], [x + r, z]).segment([x, z - 0.4], [x, z + 0.4]);
+
 p.row("arrivo", "R", 34, [ { w: 14, set: 0.4, floors: 4, color: "ochre" } ], { style: "umbertino", d: 12 });
 p.building({ poly: [[21, 236], [21, 196], [13, 184.5], [-15, 184.5], [-23, 196], [-23, 236]], style: "umbertino", floors: 4, color: "salmon", fronts: [0, 1, 2, 3, 4], seed: 9 });
 p.wall({ pts: [[36, 240], [36, 200], [38, 172]], h: 4, style: "tuff" }).wall({ pts: [[-38, 240], [-38, 200], [-39, 172]], h: 4, style: "tuff" });
