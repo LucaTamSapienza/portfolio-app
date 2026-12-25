@@ -27,12 +27,12 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       go: [
         // three who had looked out of the window, one who had not
         { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BLACK }, kit: "umbrella_red", ...under, pace: 1.2, path: along(84, 22, -4.2), nosy: 0.3 },
-        { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: DENIM, shoe: BROWN, second: NAVY }, kit: "shelter", move: "run+shelter", stand: "wait+shelter", pace: 2.7, path: along(120, 26, -4.95), from: 62, nosy: 0 },
+        { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: DENIM, shoe: BROWN, second: NAVY }, kit: "shelter", move: "run+shelter", stand: "wait+shelter", pace: 2.7, path: along(62, 35.4, 5.15), then: "wait+shelter", from: 46, nosy: 0 },
         { cast: "suit", wear: { skin: OLD, hair: SILVER, top: GREY, legs: GREY, second: WHITE, shoe: BLACK }, kit: "umbrella", ...under, pace: 1.1, path: along(40, 140, -4.85), nosy: 0.2 },
         { cast: "jacket", wear: { hair: BLACK, top: NAVY, legs: BLACK, second: GREY, shoe: BROWN }, kit: "umbrella", ...under, pace: 1.25, path: along(140, 92, -4.25), from: 80, nosy: 0.4 },
         { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.075, 0.085, 0.10], shoe: BLACK, second: BROWN }, kit: "umbrella", ...under, pace: 0.9, path: [[59.6, 176.5], [58.9, 164], [58.6, 150], [57.8, 130]], from: 34, nosy: 0.6 },
       ],
-      // all of them on the side of the parked cars, where the ride leaves seven metres. The last one waits in a doorway: it will stop, sooner or later
+      // the umbrellas on the side of the parked cars, where the ride leaves seven metres. The last one waits in a doorway: it will stop, sooner or later
       stay: [{ cast: "youth", wear: { skin: PALE, hair: CHESTNUT, top: RUST, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [33.45, 188.38], yaw: Math.PI + 0.3, still: true, nosy: 0.5 }],
     };
   },
