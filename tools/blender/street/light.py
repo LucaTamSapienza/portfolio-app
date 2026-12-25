@@ -14,5 +14,14 @@ def nlm(img, ok, r=2, sig=.35):
     for y in range(-r, r + 1):
         for x in range(-r, r + 1): q, m, o = (np.roll(v, (y, x), (0, 1)) for v in (L, g, ok)); w = np.exp(-((g - m) ** 2).sum(2) / (2 * sig ** 2) - (x * x + y * y) / (2 * r * r / 2))[..., None] * (o & ok)[..., None]; acc += q * w; wt += w
     return np.where(ok[..., None], np.exp(acc / np.maximum(wt, 1e-6)), 0)
-a = nlm(a, ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
+def calm(img, ok, n=60, edge=.09):
+    """In the dark a few hundred samples get the amount of light right but not its colour: walls broke out in rainbows. The colour of bounced light
+    changes slowly, so it is let to spread from texel to texel, bright ones speaking louder, never across the gap between two charts and
+    hardly where the colour really turns, as at the edge of the sun."""
+    L = np.maximum(img @ np.array([.2126, .7152, .0722], "f4"), 1e-5); w = (np.sqrt(L) * ok)[..., None]; k = np.concatenate([np.where(ok[..., None], img / L[..., None], 0) * w, w], 2); four = [(1, 0), (-1, 0), (1, 1), (-1, 1)]
+    for _ in range(4): k = (.5 * k + .125 * sum(np.roll(k, *q) for q in four)) * ok[..., None]
+    c = k[..., :3] / np.maximum(k[..., 3:], 1e-6); pass_ = [(np.exp(-((c - np.roll(c, *q)) ** 2).sum(2) / (2 * edge ** 2)) * (ok & np.roll(ok, *q)))[..., None] * .2 for q in four]; stay = 1 - sum(pass_)
+    for _ in range(n): k = stay * k + sum(g * np.roll(k, *q) for g, q in zip(pass_, four))
+    return np.where(ok[..., None], k[..., :3] / np.maximum(k[..., 3:], 1e-6) * L[..., None], 0)
+a = calm(nlm(a, ok), ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
 write_hdr(D / "lightmap.hdr", np.maximum(a, 0)); print("LIGHTMAP", a.shape, "irradiance p5/p50/p95", np.percentile(a.mean(2), [5, 50, 95]).round(2))

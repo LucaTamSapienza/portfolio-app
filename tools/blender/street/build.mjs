@@ -19,8 +19,8 @@ await Promise.all([
   run("scene", py, "-m", "gen.scene", place, "--out", work, "--scale", draft ? "0.5" : "1", ...(clip ? [`--clip=${clip}`] : [])),
 ]);
 await run("probes", py, `${here}/probes.py`, work, "points");
-const night = reg.nights?.includes(place), passes = night ? ["sky", "lamps", "probes_sky", "probes_lamps"] : ["sky", "sun", "probes_sky", "probes_sun"], n = draft ? "16" : "112";
-// a draft fits one turn in the queue, a final bake takes two or three of about a minute
+const night = reg.nights?.includes(place), passes = night ? ["sky", "lamps", "probes_sky", "probes_lamps"] : ["sky", "sun", "probes_sky", "probes_sun"], n = draft ? "16" : "224";
+// a draft fits one turn in the queue, a final bake takes a few of about two minutes
 if (draft) await heavy("bake", `${here}/bake.sh`, work, n, ...passes); else for (const p of night ? [["sky", "probes_sky"], ["lamps"], ["probes_lamps"]] : [passes.slice(0, 2), passes.slice(2)]) await heavy(`bake ${p[0]}`, `${here}/bake.sh`, work, n, ...p);
 await Promise.all([run("gather", py, `${here}/probes.py`, work, "gather"), run("light", py, `${here}/light.py`, work)]);
 await run("pack", "node", `${here}/pack.mjs`, work, out);
