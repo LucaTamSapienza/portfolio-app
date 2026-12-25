@@ -26,6 +26,8 @@ export interface Cast {
   act?(clip: string, o?: { from?: number; speed?: number }): number;
   /** The point between his two palms, in the world. */
   palms?(out: Vector3): Vector3;
+  /** Where the rain lands on him: the middle of his helmet, and between his shoulders. */
+  drips?(crown: Vector3, back: Vector3): void;
 }
 /** Nobody yet: the ride starts when the real ones are here. */
 const nobody = (): Cast => { const luca = new Group(), lulu = new Group(), nest = new Group(); luca.add(nest); return { luca, lulu, nest, tuck: new Vector3(), lift: 0, look() {}, dress() {}, step: () => 0, pose() {} }; };

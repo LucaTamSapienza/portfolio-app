@@ -41,8 +41,16 @@ export function settle() {
   }
   return { total, direct: E0 };
 }
+let made: ReturnType<typeof settle> | null = null;
+const once = () => (made ??= settle());
+/** Light that falls on the road in the middle of a tunnel, on average, for a white lamp. */
+export const onRoad = () => { const { total } = once(); let t = 0, n = 0; for (let i = Math.ceil((LINING / ROUND) * M); i < M; i++) for (let s = 0; s < S; s++) { t += total[i * S + s]; n++; } return t / n; };
+/** Height that decides how fast the lamps of a tunnel are left behind. */
+const FADE = 4.2;
+/** Share of the row of lamps that a point still sees `d` metres inside the mouth, or outside when it is negative: at the mouth, one half. */
+export const row = (d: any) => d.div(d.mul(d).add(FADE * FADE).sqrt()).mul(0.5).add(0.5);
 /** The same as a texture: across is along the road, up is around the section. */
 export function glowMap() {
-  const { total } = settle(), px = new Uint16Array(M * S); for (let i = 0; i < total.length; i++) px[i] = DataUtils.toHalfFloat(total[i]);
+  const { total } = once(), px = new Uint16Array(M * S); for (let i = 0; i < total.length; i++) px[i] = DataUtils.toHalfFloat(total[i]);
   const t = new DataTexture(px, S, M, RedFormat, HalfFloatType); t.wrapS = RepeatWrapping; t.wrapT = ClampToEdgeWrapping; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; t.userData.shared = true; return t;
 }

@@ -5,7 +5,7 @@ import { HALF } from "../bore.ts";
 
 /** They stand out from the wall like the ones that lead to an exit: far enough to clear it, high enough to ride under. */
 export const SIGN_SIDE = HALF - 1.06, SIGN_HEIGHT = 2.78;
-const W = 1.86, H = 0.93, made = new Map<number, Material>(); let shell: Material | null = null;
+const W = 1.62, H = 0.81, made = new Map<number, Material>(); let shell: Material | null = null;
 
 /** Somebody running to the left, drawn with a thick pen. `k` is how tall they are. */
 function runner(x: CanvasRenderingContext2D, cx: number, foot: number, k: number) {
@@ -25,5 +25,7 @@ export function ageSign(n: number) {
     const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; m = solid({ map: t, lit: 0, specular: 0, shine: 0.95 }, "sign"); m.userData.shared = true; made.set(n, m);
   }
   if (!shell) { shell = solid({ color: 0x0b0a09, lit: 0, specular: 0, shine: 1 }, "sign_box"); shell.userData.shared = true; }
-  const o = new Group(), f = new Mesh(arrange(new PlaneGeometry(W, H)), m); f.position.z = 0.081; o.add(f, new Mesh(arrange(new BoxGeometry(W + 0.07, H + 0.07, 0.16)), shell)); o.children.forEach((c) => (c.receiveShadow = true)); return o;
+  // the box has no front of its own: a millimetre behind the sheet it would fight with it from far away
+  const box = new BoxGeometry(W, H, 0.16), o = new Group(), bar = (y: number) => new BoxGeometry(1.0, 0.045, 0.045).translate(0.62, y, -0.1); box.setIndex([...box.index!.array].filter((_, i) => i < 24 || i > 29));
+  o.add(new Mesh(arrange(new PlaneGeometry(W, H).translate(0, 0, 0.08)), m), new Mesh(arrange(box), shell), new Mesh(arrange(bar(0.24)), shell), new Mesh(arrange(bar(-0.24)), shell)); o.children.forEach((c) => (c.receiveShadow = true)); return o;
 }

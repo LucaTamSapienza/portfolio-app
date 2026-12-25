@@ -24,6 +24,8 @@ export interface Hour {
   film?: [number, number];
   /** What this film calls white: with a sun this low, the film of midday paints everything orange. Gold stays where the sun is, shadows go blue. */
   white?: [number, number, number];
+  /** How much of the grey glass is in front of the lens, 1 as usual: at noon the sky is allowed to be bright. */
+  glass?: number;
   /** The shoulder the eye looks over, -1 right (as usual) or 1 left: the other one hides less of what this place is about. */
   side?: number;
   /** Cold enough to see what you breathe, 0 to 1. */
@@ -116,6 +118,7 @@ export class Air {
     if (level) { const a = level.info.haze, g = level.info.sun ? a.toward : a.away, k = 0.9 * (h.dome ?? 1); u.dome.value = level.light.dim = h.dome ?? 1; u.haze.value.setRGB(a.away[0] * k, a.away[1] * k, a.away[2] * k); const [dr, dg, db] = h.dust ?? [1, 1, 1]; u.gold.value.setRGB(g[0] * k * dr, g[1] * k * dg, g[2] * k * db); this.stage.blaze = 2.6 * (g[0] * 0.2126 + g[1] * 0.7152 + g[2] * 0.0722); u.thick.value = a.density * (h.veil ?? 1); } u.basin.value = h.basin ?? 0;
     if (level) { this.photo.value = level.sky as Texture; const s = level.info.sun; this.power = s?.intensity ?? 0; if (s) { this.toSun.set(...s.toward).normalize(); u.dir.value.copy(this.toSun); this.sun.color.setRGB(...(h.light ?? s.color)); } const d = h.disc ?? [0, 0, 0]; u.disc.value.setRGB(d[0], d[1], d[2]); }
     const w = plan.sky.seen; this.seen.copy(this.toSun); if (w && level) { const a = (w.elevation * Math.PI) / 180, m = Math.hypot(...w.toward); this.seen.set((w.toward[0] / m) * Math.cos(a), Math.sin(a), (w.toward[1] / m) * Math.cos(a)); } u.dir.value.copy(this.seen);
+    this.sun.position.copy(this.toSun); this.sun.updateMatrixWorld(true); // the shadows know where it is, the light itself has to be told: left alone it falls from straight above
     const [x0, z0, x1, z1] = plan.bounds; this.shadow.aim(this.toSun, new Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) + 30, 420);
     this.stage.look.bloom.value = h.bloom; (this.stage.look.white.value as any).set(...(h.white ?? [1, 1, 1])); (this.stage.look.pour.value as any).set(...(h.pour ?? [1, 1, 1])); this.cloud = this.flash = this.murk = 0; this.thin = u.thick.value;
   }
@@ -123,7 +126,7 @@ export class Air {
   update(dt: number, open: number, p: Vector3) {
     this.open = damp(this.open, open, open > this.open ? 1.5 : 2.6, dt); if (this.place) { this.exposure = damp(this.exposure, this.place.exposure(p.x, p.z), 1.1, dt); this.place.look(p.x, p.z); }
     const h = this.hour, e = Math.exp(lerp(Math.log(TUNNEL_EXPOSURE), Math.log(this.exposure), this.open)); this.stage.look.exposure.value = e * this.stage.meter.adapt(dt, e, Math.exp(lerp(Math.log(TUNNEL_KEY), Math.log((this.mood?.key ?? h.key) * this.lift), this.open)));
-    const f = this.film, [k, c] = this.mood?.film ?? h.film ?? [1, 1]; f[0] = damp(f[0], lerp(1, k, this.open), 3, dt); f[1] = damp(f[1], lerp(1, c, this.open), 3, dt); this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open : 0;
+    const f = this.film, [k, c] = this.mood?.film ?? h.film ?? [1, 1]; f[0] = damp(f[0], lerp(1, k, this.open), 3, dt); f[1] = damp(f[1], lerp(1, c, this.open), 3, dt); this.stage.look.contrast.value = f[0]; this.stage.look.colour.value = f[1]; this.stage.look.graded.value = h.power > 0 ? this.open * lerp(h.glass ?? 1, 1, this.cloud) : 0;
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
     this.stage.sunward.copy(this.seen); this.stage.shafts = this.place?.info.sun && !this.u.inside.value ? (h.shafts ?? 0) * this.open * (1 - this.cloud) : 0;
     if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim = (h.dome ?? 1) * lerp(1, 0.16, this.cloud); } if (!this.u.inside.value) this.shadow.follow(p);
