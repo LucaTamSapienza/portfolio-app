@@ -11,7 +11,7 @@ export interface Spec {
 export const SYMPHONY: Spec = { name: "symphony", wheelbase: 1.335, rFront: 0.283, rRear: 0.3, accel: 5.2, vmax: 21, brake: 8.2, lateral: 7.4, minRadius: 2.3, idle: 1700, red: 8200 };
 export const TWEET: Spec = { ...SYMPHONY, name: "tweet", accel: 3.1, vmax: 13.2, brake: 7, idle: 1900, red: 9400 };
 
-export interface Controls { throttle: number; steer: number; brake: boolean; /** How much faster than usual the bars answer: his hands, when it matters. */ quick?: number }
+export interface Controls { throttle: number; steer: number; brake: boolean; /** How much faster than usual the bars answer: his hands, when it matters. */ quick?: number; /** Held by a finger: the road counts too. */ soft?: boolean }
 const G = 9.81;
 const SURFACE: Record<Surface, { grip: number; drag: number; rough: number }> = {
   asphalt: { grip: 1, drag: 0, rough: 0.16 }, sampietrini: { grip: 0.9, drag: 0.1, rough: 1 }, sidewalk: { grip: 0.95, drag: 0.4, rough: 0.35 },

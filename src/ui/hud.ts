@@ -1,29 +1,54 @@
 // The few words on screen. Everything here is plain HTML, so it also works before, after and without the 3D.
+import type { Input } from "../core/input.ts";
 import { pack } from "../core/pack.ts";
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
+/** What the page has to know of the ride. */
+export interface Ride { /** Wheels are turning, or a scene is on. */ away: boolean; auto: boolean; /** Somebody may need to be told how. */ lost: boolean; /** The button that rides alone makes sense now. */ free: boolean; sound: boolean; /** Light behind the two corners at the top, 0 to 1. */ sky: readonly [number, number] }
+
 export class Hud {
   private line = $("#say"); private key = $("#hint"); private dark = $("#veil"); private left = 0; private rest = 0; private queue: { text: string; hold: number }[] = [];
-  onAct: (() => void) | null = null;
-  constructor() { this.key.addEventListener("click", (e) => { e.stopPropagation(); this.onAct?.(); }); }
+  private body = document.body.classList; private me = $<HTMLButtonElement>("#me"); private ride = $<HTMLButtonElement>("#auto"); private noise = $("#to-sound"); private ring = $("#grip"); private shade = $("#shade"); private out = $<HTMLButtonElement>("#leave"); private small = matchMedia("(max-width: 640px), (max-height: 480px)");
+  private was = ""; private sky = [-1, -1]; private open = false; private over = false;
+  onAct: (() => void) | null = null; onAuto: (() => void) | null = null;
+  constructor() {
+    this.key.addEventListener("click", (e) => { e.stopPropagation(); this.onAct?.(); }); this.ride.addEventListener("click", () => this.onAuto?.());
+    this.me.addEventListener("click", () => { this.open = !this.open; this.was = ""; });
+  }
+  /** Asked at every step, writes only what has changed. */
+  state(r: Ride, input: Input) {
+    if (!r.away) this.open = false; // standing still everything is open already
+    const id = [r.away, r.auto, r.lost, r.free, r.sound, this.open, this.over, input.touch, this.small.matches].join();
+    if (id !== this.was) {
+      this.was = id; const b = this.body, shut = r.away && !this.open && !this.over && this.small.matches; b.toggle("touch", input.touch); b.toggle("away", shut); b.toggle("auto", r.auto); b.toggle("lost", r.lost); b.toggle("free", r.free);
+      this.me.disabled = !r.away || !this.small.matches; this.me.setAttribute("aria-expanded", String(!shut)); this.ride.querySelector("span")!.textContent = r.auto ? "I'll ride" : "Ride for me";
+      this.noise.setAttribute("aria-pressed", String(r.sound)); this.noise.querySelector("span")!.textContent = r.sound ? "Sound on" : "Sound off";
+    }
+    for (const k of [0, 1]) if (Math.abs(r.sky[k] - this.sky[k]) > 0.02) { this.sky[k] = r.sky[k]; this.shade.style.setProperty(k ? "--r" : "--l", r.sky[k].toFixed(2)); }
+    const f = input.thumb, on = !!f?.on; this.ring.classList.toggle("on", on); if (!f || !on) return;
+    this.ring.style.transform = `translate(${f.x0.toFixed(1)}px, ${f.y0.toFixed(1)}px)`; (this.ring.firstElementChild as HTMLElement).style.transform = `translate(${(f.x - f.x0).toFixed(1)}px, ${(f.y - f.y0).toFixed(1)}px)`;
+  }
   /** One sentence at a time, like the subtitles of a film. */
   say(text: string, hold = 0) { this.queue.push({ text, hold: hold || 1.6 + text.length * 0.062 }); this.next(); }
-  hush() { this.queue.length = 0; this.left = 0; this.rest = 0; this.line.classList.remove("on"); }
+  hush() { this.queue.length = 0; this.left = 0; this.rest = 0; this.line.classList.remove("on"); this.body.remove("saying"); }
   private next() {
-    if (this.left > 0 || this.rest > 0) return; const q = this.queue.shift(); if (!q) return; this.left = q.hold; this.line.innerHTML = ""; q.text.split("\n").forEach((t, i) => { if (i) this.line.append(document.createElement("br")); this.line.append(t); }); this.line.classList.add("on");
+    if (this.left > 0 || this.rest > 0) return; const q = this.queue.shift(); if (!q) return; this.left = q.hold; this.line.innerHTML = ""; q.text.split("\n").forEach((t, i) => { if (i) this.line.append(document.createElement("br")); this.line.append(t); }); this.line.classList.add("on"); this.body.add("saying");
   }
   /** Sentences last in game time, so a film and a slow phone read the same. */
-  update(dt: number) { if (this.left > 0 && (this.left -= dt) <= 0) { this.line.classList.remove("on"); this.rest = 0.42; } else if (this.rest > 0 && (this.rest -= dt) <= 0) this.next(); }
-  /** What the next touch or key does, if anything. */
-  hint(key: string | null, text = "") { const on = key !== null, id = `${key}|${text}`; if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
+  update(dt: number) { if (this.left > 0 && (this.left -= dt) <= 0) { this.line.classList.remove("on"); this.body.remove("saying"); this.rest = 0.42; } else if (this.rest > 0 && (this.rest -= dt) <= 0) this.next(); }
+  /** The way out of a scene, for whoever has no Escape key. */
+  leave(out: (() => void) | null) { this.out.classList.toggle("on", !!out); this.out.tabIndex = out ? 0 : -1; this.out.onclick = out; }
+  /** What the next touch or key does, if anything. `told`: it is done on the picture, not on these words. */
+  hint(key: string | null, text = "", told = false) { const on = key !== null, id = `${key}|${text}`; this.key.classList.toggle("told", told); if (this.key.dataset.id === id) return; this.key.dataset.id = id; this.key.classList.toggle("on", on); this.key.tabIndex = on ? 0 : -1; if (on) this.key.innerHTML = `${key ? `<kbd>${key}</kbd>` : ""}<span></span>`; if (on) this.key.querySelector("span")!.textContent = text; }
   /** The last frame: the contacts, large. */
-  end(on: boolean) { document.body.classList.toggle("ending", on); }
-  keys(on: boolean) { $("#keys").classList.toggle("on", on); }
+  end(on: boolean) { if (!on) this.hush(); this.over = on; this.body.toggle("ending", on); }
+  /** Scenes used to put the instructions away by hand. They leave by themselves now. */
+  keys(_on: boolean) {}
   /** How far the engine is, 0 to 1. */
   progress(k: number) { $("#wait b").style.setProperty("--k", k.toFixed(3)); }
   /** A real frame of a place while the place itself gets ready, or null when it is there. Nobody ever looks at a black page. */
   still(place: string | null, words = "") {
-    const s = $("#still"), w = $("#wait"); s.classList.toggle("on", !!place); w.classList.toggle("on", !!place); if (!place) return; if (words) w.firstElementChild!.textContent = words;
+    const s = $("#still"), w = $("#wait"); s.classList.toggle("on", !!place); w.classList.toggle("on", !!place); this.body.toggle("waiting", !!place); if (!place) return; if (words) w.firstElementChild!.textContent = words;
     const img = s.querySelector("img")!, to = pack.url(`stills/${place}.webp`); if (img.getAttribute("src") !== to) { s.querySelector("source")!.srcset = pack.url(`stills/${place}-tall.webp`); img.src = to; }
   }
   veil(on: boolean, s = 0.42) { this.dark.style.transitionDuration = `${s}s`; this.dark.classList.toggle("on", on); }

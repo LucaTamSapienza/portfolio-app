@@ -18,29 +18,38 @@
   <link rel="stylesheet" href="/src/ui/style.css">
   <link rel="stylesheet" href="/src/ui/text.css">
 </head>
-<body>
-  <canvas id="game" aria-label="A game: Luca rides a scooter through Rome with his cat in the backpack" tabindex="0"></canvas>
+<body class="waiting">
+  <canvas id="game" aria-label="A game: Luca rides a scooter through Rome with his cat in the backpack. W, A, S and D ride it, E does what a place offers" tabindex="0"></canvas>
   <div id="still" class="on" aria-hidden="true"><picture><source media="(max-aspect-ratio: 3/4)" srcset="/assets/stills/borgata-tall.webp"><img src="/assets/stills/borgata.webp" alt="" fetchpriority="high"></picture></div>
   <div id="veil"></div>
+  <div id="shade" aria-hidden="true"></div>
   <header id="who">
-    <h1>Luca Tam</h1>
-    <p>AI Engineer, Rome</p>
-    <nav aria-label="Contacts">
-      <a href="mailto:luca.tam04@gmail.com">Email</a>
-      <a href="https://github.com/LucaTamSapienza" rel="me noopener" target="_blank">GitHub</a>
-      <a href="https://www.linkedin.com/in/luca-tam" rel="me noopener" target="_blank">LinkedIn</a>
-      <a href="https://x.com/LucaTam4" rel="me noopener" target="_blank">X</a>
-    </nav>
+    <h1><button id="me" type="button" aria-expanded="true" aria-controls="about" disabled>Luca Tam</button></h1>
+    <div id="about">
+      <p>AI Engineer, Rome</p>
+      <nav aria-label="Contacts">
+        <a href="mailto:luca.tam04@gmail.com">Email</a>
+        <a href="https://github.com/LucaTamSapienza" rel="me noopener" target="_blank">GitHub</a>
+        <a href="https://www.linkedin.com/in/luca-tam" rel="me noopener" target="_blank">LinkedIn</a>
+        <a href="https://x.com/LucaTam4" rel="me noopener" target="_blank">X</a>
+      </nav>
+    </div>
   </header>
   <div id="ways">
-    <button id="to-colosseum" type="button">My work, at the Colosseum <kbd>C</kbd></button>
+    <button id="to-colosseum" type="button">My work<span>, at the Colosseum</span> <kbd>C</kbd></button>
     <a id="to-text" href="#text">Just the text</a>
-    <button id="to-sound" type="button" aria-pressed="true">Sound</button>
+    <button id="to-sound" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.4h3.4L12 5.3v13.4l-4.6-4.1H4z"/><path class="loud" d="M15.2 9.2c1.4 1.6 1.4 4 0 5.6M17.9 6.8c2.7 3 2.7 7.4 0 10.4"/><path class="mute" d="M15.6 9.6l5 5M20.6 9.6l-5 5"/></svg><span>Sound off</span></button>
   </div>
   <div id="wait" class="on" role="status"><span>Warming up the scooter</span><i><b></b><em></em></i></div>
   <p id="say" role="status" aria-live="polite"></p>
-  <button id="hint" type="button"></button>
-  <div id="keys" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>ride</span><i></i><kbd>click</kbd><span>it rides itself</span></div>
+  <button id="hint" type="button" tabindex="-1"></button>
+  <button id="leave" type="button" tabindex="-1" aria-label="Back to the ride"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.4l11.6 11.4M17.7 6.2L6.4 17.9"/></svg></button>
+  <div id="guide">
+    <div class="thumb" aria-hidden="true"><svg viewBox="0 0 200 150"><path class="way" d="M50 47c-9 .6-18 .3-27-.4M31 38c-3.4 2.7-6 5.6-8.4 8.7 2.6 2.7 5.6 5.2 8.9 7.3M150 47c9 .6 18 .3 27-.4M169 38c3.4 2.7 6 5.6 8.4 8.7-2.6 2.7-5.6 5.2-8.9 7.3"/><g class="hand"><circle class="tap" cx="100" cy="47" r="27"/><path class="skin" d="M75 150c-1-26-6-44-6-71 0-31 11-51 31-52 20 0 31 19 31 48 0 20 3 32 10 44 6 10 9 19 10 31"/><path d="M84 65c-3-17 3-28 15-28 13 0 19 11 16 27-8 6-23 6-31 1zM88 103c8 4 17 4 25 0M91 110c6 3 13 3 19 0"/></g></svg><p>Hold to ride. Slide to steer.</p></div>
+    <button id="auto" type="button"><span>Ride for me</span></button>
+    <div class="keys" aria-hidden="true"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>to ride</span></div>
+  </div>
+  <div id="grip" aria-hidden="true"><i></i></div>
   <section id="ask" aria-label="Ask Minerva" hidden>
     <div class="answer" aria-live="polite"></div>
     <div class="chips"></div>

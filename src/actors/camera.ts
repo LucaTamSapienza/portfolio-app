@@ -10,9 +10,14 @@ export interface Shot { pos: Vector3; look: Vector3; fov?: number }
 
 /** The rider stands a third of the way in, seen from low, wheels on the ground: the road and what waits at the end of it keep the middle. */
 const FRAME = { side: 0.5, yaw: 0.06, dist: 1.12, up: 0.05 };
+/** The same on a phone held upright: further back and a little higher, so that the end of the road passes beside the helmet and not behind it.
+ *  `third` is how much of the step aside is left, `rise` radians from above, `drop` how far the picture looks over his head. */
+export const TALL = { third: 0.75, yaw: 1.4, dist: 1.18, rise: 0.07, drop: 0.02, slow: 60, fast: 70 };
 
 export class CameraRig {
   readonly camera = new PerspectiveCamera(50, 1, 0.08, 1800);
+  /** For the test driver: tries other frames on the fly. */
+  readonly tall = TALL;
   /** Drag offsets the visitor has asked for. They fade away once the ride goes on. */
   yawOff = 0; pitchOff = 0;
   /** A place can ask for a different framing: yaw in radians, shift to the side, distance factor, eyes lifted by some radians. */
@@ -55,14 +60,14 @@ export class CameraRig {
     this.y = damp(this.y, s.y, 9, dt);
     const lift = this.lift.step(clamp(-s.accel * 0.012, -0.05, 0.09), dt);
     this.dist = damp(this.dist, (s.walking ? 3.1 : lerp(3.05, 3.65, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
-    const portrait = smooth(1.25, 0.55, aspect), d = this.dist * this.zoom * this.b.dist * FRAME.dist * lerp(1, 1.05, portrait);
+    const portrait = smooth(1.25, 0.55, aspect), d = this.dist * this.zoom * this.b.dist * FRAME.dist * lerp(1, TALL.dist, portrait);
     // the eye goes round to the other shoulder when somebody parked where it wanted to be
     if (walls && (this.since += dt) > 1.2) {
       const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), to = room(this.side) || !room(-this.side) ? this.side : -this.side;
       if (to !== this.want) { this.want = to; this.since = 0; }
     }
     this.at = damp(this.at, this.want, 1.1, dt);
-    const third = this.at * lerp(1, 0.34, portrait), yaw = this.yaw + this.yawOff + this.b.yaw - this.at * FRAME.yaw * lerp(1, 0.5, portrait), pitch = clamp(lerp(0.12, 0.09, fast) + this.pitchOff + this.b.height * 0.1, -0.12, 1.25);
+    const third = this.at * lerp(1, TALL.third, portrait), yaw = this.yaw + this.yawOff + this.b.yaw - this.at * FRAME.yaw * lerp(1, TALL.yaw, portrait), pitch = clamp(lerp(0.12, 0.09, fast) + TALL.rise * portrait + this.pitchOff + this.b.height * 0.1, -0.12, 1.25);
     const pivot = (s.walking ? 1.06 : lerp(1, 1.04, fast)) + lift + this.b.height;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = this.b.side + third * FRAME.side; if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
@@ -82,13 +87,15 @@ export class CameraRig {
     this.tgt.y += 0.06; this.tgt.x += n(4, 0.35) * 0.012; this.tgt.y += n(5, 0.3) * 0.01;
 
     const cam = this.camera;
-    this.fov = damp(this.fov, lerp(lerp(46, 58, fast), lerp(60, 70, fast), portrait) + this.b.fov, 2.8, dt);
+    this.fov = damp(this.fov, lerp(lerp(46, 58, fast), lerp(TALL.slow, TALL.fast, fast), portrait) + this.b.fov, 2.8, dt);
     this.roll = damp(this.roll, -s.lean * 0.13, 5, dt);
-    cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(this.b.up - FRAME.up); cam.rotateZ(-this.roll);
+    cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(this.b.up - FRAME.up + TALL.drop * portrait); cam.rotateZ(-this.roll);
     cam.fov = this.fov;
+    // upright the eye rides over the kerb: a pole that brushes the lens would black out half the screen, so what is closer than an arm is not drawn
+    let near = 0.08; if (portrait > 0 && !s.walking) near = Math.max(0.08, Math.min(0.9, this.pos.distanceTo(this.tgt) * 0.3, (this.pos.y - this.y) * 0.7) * portrait);
 
     // staged views blend in and out of the ride
-    if (this.shot || this.mix < 1) {
+    if (this.shot || this.mix < 1) { near = 0.08;
       this.mix = Math.min(1, this.mix + dt * this.mixRate);
       const k = this.mix * this.mix * this.mix * (this.mix * (this.mix * 6 - 15) + 10);
       if (this.shot) {
@@ -102,6 +109,6 @@ export class CameraRig {
         cam.fov = lerp(this.f0, this.fov, k);
       }
     }
-    cam.aspect = aspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.near = near; cam.aspect = aspect; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 }

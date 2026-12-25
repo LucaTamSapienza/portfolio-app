@@ -5,7 +5,7 @@ import { TWEET, SYMPHONY } from "../actors/scooter.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { asStatic } from "../world/sun.ts";
-import { words } from "./kit.ts";
+import { upright, words } from "./kit.ts";
 
 export const tweet: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.tweet, y = place.ground.height(m.x, m.z); let riding = false, gone = false, hide = () => {};
@@ -31,6 +31,8 @@ export const panda: PlayMaker = (g: Game, place: Place): Play => {
         // stuck across the card on the rear window, a little crooked, the way people do it
         model!.scene.updateMatrixWorld(true); const box = new Box3().setFromObject(card), c = box.getCenter(new Vector3()), d = box.getSize(new Vector3()), up = new Vector3(0, d.y, d.z).normalize(), out = new Vector3(0, d.z, -d.y).normalize(), s = words([{ text: "SOLD", size: 0.075, weight: 800 }], { w: 0.3, h: 0.11, ink: "#a3170f", paper: "#f3efe2", align: "center", pad: 0.012, px: 1200 });
         s.matrixAutoUpdate = false; s.matrix.makeBasis(up.clone().cross(out), up, out).multiply(new Matrix4().makeRotationZ(0.13)).setPosition(c.addScaledVector(out, 0.006)).premultiply(car); s.matrixWorldNeedsUpdate = true; place.root.add(s);
+        // on a tall screen the car stands outside the frame: the eye goes and reads the card
+        if (upright()) { const look = c.clone().applyMatrix4(car), pos = c.clone().add(new Vector3(0.55, 0.42, -2.9)).applyMatrix4(car); g.rig.play({ pos, look: look.setY(look.y - 0.12), fov: 42 }, 1.3); await g.clock.wait(1.1); }
       }
     }
     g.hud.say("I sold it to buy the scooter I'm on."); await g.clock.wait(1.2);
