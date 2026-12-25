@@ -157,7 +157,7 @@ def case(m):
     # back: window of the connectors, the fan, seven covers, the mouth of the power supply
     back = lambda a, b, q: (x0 - q, b, -a); fy, fz = Y0 + .235, .035; s.plate(rect(z0 * -1 * -1, y0, z1, y1), k, t, [rect(.025, Y0 + .147, .069, Y0 + .3, .001), ring(-fz, fy, .056, 32), rect(-.066, .024, .082, .108, .002)] + [rect(-.035, Y0 + .018 + i * .0203, .062, Y0 + .018 + i * .0203 + .013, .002) for i in range(5)], to=back)
     for i in range(5):
-        if i not in (3, 4) or True: s.box((x0 + .001, Y0 + .0245 + i * .0203, -.0135), (.0008, .0135, .1), m["steel"], .0002) if i != 4 else None
+        if i != 4: s.box((x0 + .001, Y0 + .0245 + i * .0203, -.0135), (.0008, .0135, .1), m["steel"], .0002)
     fr, bl = fan(.120, .025, m, 7, frame=m["fan"]); fans = [(fr, bl, ((x0 + .015, fy, fz), (0, math.pi / 2, 0)))]
     # front: a fan behind the mesh, and the cage of the disks
     fr, bl = fan(.120, .025, m, 7, frame=m["fan"]); fans.append((fr, bl, ((x1 - .018, .335, .01), (0, math.pi / 2, 0)))); front = lambda a, b, q: (x1 - .003 - q, b, a); s.plate(rect(z0, y0, z1 - .008, y1), k, t, [ring(.01, .335, .057, 32), ring(.01, .205, .057, 32)], to=front)
@@ -188,7 +188,7 @@ def cables(m):
             for j, p in enumerate(base): t = (base[min(j + 1, len(base) - 1)] - base[max(j - 1, 0)]).normalized(); u = t.cross(Vector((0, 0, 1))); u = u.normalized() if u.length > .1 else Vector((0, 1, 0)); v = t.cross(u); k = math.sin(math.pi * j / (len(base) - 1)); P_.append(tuple(p + (u * a + v * b) * r * gap + Vector(w) * k * 2))
             s.tube(P_, r, mat[i % len(mat)] if isinstance(mat, list) else mat, 5)
     ax, ay = P.ATX[:2]; c = q(ax, ay, 0); pc = (X0 + .150, .062)
-    s.box((c[0], c[1], Z0 + .020), (.0105, .054, .016), m["black"], .0006); bunch([(c[0], c[1], Z0 + .027), (c[0] + .002, c[1], Z0 + .043), (c[0] + .028, c[1] - .006, Z0 + .030), (.046, c[1] - .012, tray + .004), (.047, c[1] - .014, tray - .012)], 24, 2, .0011, m["wire"]) if False else None
+    s.box((c[0], c[1], Z0 + .020), (.0105, .054, .016), m["black"], .0006)
     for i in range(12):       # flat comb of 24 wires that bends over the edge of the board into the wall
         for j in (-1, 1): y = c[1] + (i - 5.5) * .0042; e = R.uniform(-.001, .001); s.tube(bend([(c[0] + j * .0022, y, Z0 + .027), (c[0] + j * .0022 + e, y, Z0 + .036 + j * -.001), (c[0] + .018, y - .002 + e, Z0 + .040 - j * .002), (.045 + e, y * .8 + .2 * .345 - .004, Z0 + .012), (.046, y * .8 + .2 * .345 - .004, tray - .01)], .012, 4), .0012, [m["wire"], m["wire_r"], m["wire_y"], m["wire"], m["wire_o"], m["wire_r"], m["wire"], m["wire_y"], m["wire_o"]][(i * 5 + j) % 9], 4)
     gx, gy, gz = X0 + .136 + .052, Y0 + .105 - .006, Z0 + .011 + .100       # to the card

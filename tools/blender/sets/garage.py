@@ -94,7 +94,7 @@ def carton(m, w, h, d, open_=(1.9, 2.2, 1.6, 2.4), mat="card_box", tape=True, se
     s.box((0, t / 2, 0), (w, t, d), k)
     if open_ is None: s.box((0, h, 0), (w + .001, t, d + .001), k, .0012); tape and s.box((0, h + .0024, 0), (w + .003, .0006, .05), m["tape"]); tape and [s.box((e * (bx + .0024), h - .03, 0), (.0006, .06, .05), m["tape"]) for e in (-1, 1)]
     else:
-        l = min(w, d) / 2 if False else d / 2
+        l = d / 2
         for sg, a, ax in ((1, open_[0], "z"), (-1, open_[1], "z"), (1, open_[2], "x"), (-1, open_[3], "x")):
             q = l if ax == "z" else min(l, w / 2); n = 4; bow = R.uniform(.03, .12)
             def fn(u, v, sg=sg, a=a, ax=ax, q=q, bow=bow): e = q * v; b = a + bow * v; o, y = math.sin(b) * e, math.cos(b) * e; return ((u - .5) * (w - .004), h + y, sg * (bz + o)) if ax == "z" else (sg * (bx + o), h + y, (u - .5) * (d - .004))
@@ -162,9 +162,9 @@ def on_bench(m):
     s = Solid("syringe"); s.cyl((0, .006, 0), .0055, .062, m["lid_white"], 12, "x"); s.cyl((.040, .006, 0), .0022, .016, m["resist"], 8, "x"); s.cyl((-.045, .006, 0), .0035, .034, m["resist"], 8, "x"); s.cyl((-.063, .006, 0), .0075, .002, m["resist"], 10, "x"); s.box((-.028, .006, 0), (.003, .004, .022), m["lid_white"], .001); s.make((.10, TOP, 4.625), (0, .5, 0))["atlas"] = "room"
     s = Solid("ties"); Rr = random.Random(5); [s.tube([(x + .0012 * i, .0012 + i * .0010, z_) for x, z_ in ((-.06 + .012 * k, .004 * math.sin(k * .8 + i) + i * .003) for k in range(11))], .0011, m["nylon_ties"], 4) for i in range(7)]; s.make((-.30, TOP, 4.885), (0, .3, 0))["atlas"] = "room"
     s = Solid("rag"); s.sheet(lambda u, v: ((u - .5) * .27 + .03 * noise.noise(Vector((v * 3, 1, 5))), .004 + .040 * abs(noise.noise(Vector((u * 3.1, v * 2.6, 3)))) + .014 * abs(noise.noise(Vector((u * 9, v * 8, 4)))), (v - .5) * .21 + .03 * noise.noise(Vector((u * 3, 2, 5)))), 30, 24, m["rag"], up=True); s.make((1.02, TOP + .001, 4.71), (0, .7, 0))["atlas"] = "room"
-    z = lambda v: v; put(model("spray_paint_bottles", None, 1800, age=(.3, .3), recolour=dict(Saturation=.8)), (-1.05, TOP, 5.20), (0, .3, 0), atlas="room"); put(model("small_plastic_torch", None, 1700, age=(.4, .3)), (1.02, TOP + .027, 5.05), (0, 2.1, 0), atlas="room"); put(model("screwdrivers_02", "02_a", 700, base="centre", age=(.3, .2)), (.03, TOP + .0135, 4.655), (0, 1.25, 0), atlas="room"); put(model("screwdriver", None, 800, base="centre", age=(.3, .2)), (-.20, TOP + .0135, 4.70), (q90, 0, 1.2), atlas="room")
+    put(model("spray_paint_bottles", None, 1800, age=(.3, .3), recolour=dict(Saturation=.8)), (-1.05, TOP, 5.20), (0, .3, 0), atlas="room"); put(model("small_plastic_torch", None, 1700, age=(.4, .3)), (1.02, TOP + .027, 5.05), (0, 2.1, 0), atlas="room"); put(model("screwdrivers_02", "02_a", 700, base="centre", age=(.3, .2)), (.03, TOP + .0135, 4.655), (0, 1.25, 0), atlas="room"); put(model("screwdriver", None, 800, base="centre", age=(.3, .2)), (-.20, TOP + .0135, 4.70), (q90, 0, 1.2), atlas="room")
     s = Solid("dish"); s.lathe([(0, .0025), (.052, .0025), (.058, .006), (.064, .018), (.0665, .0185), (.060, .003), (.054, 0)][::-1], m["enamel"], 28); R = random.Random(3)
-    for i in range(16): a, r = R.uniform(0, TAU), R.uniform(0, .042); s.cyl((r * math.cos(a), .0052, r * math.sin(a)), .0028, .003, m["steel"] if i % 3 else m["brass"], 7, rot_axis(R)) if False else s.cyl((r * math.cos(a), .0050, r * math.sin(a)), .0030, .0030, m["steel"] if i % 3 else m["brass"], 7)
+    for i in range(16): a, r = R.uniform(0, TAU), R.uniform(0, .042); s.cyl((r * math.cos(a), .0050, r * math.sin(a)), .0030, .0030, m["steel"] if i % 3 else m["brass"], 7)
     s.make((-.06, TOP, 4.78))["atlas"] = "room"
     s = Solid("manual"); s.sheet(lambda u, v: ((u - .5) * .30, .0025 + .010 * math.exp(-((u - .5) / .06) ** 2) * 1 + .012 * abs(u - .5) ** 1.5, (v - .5) * .21), 20, 2, m["manual"], up=True); s.make((-.36, TOP + .001, 4.72), (0, math.pi + .22, 0))["atlas"] = "room"
     s = Solid("list"); s.sheet(lambda u, v: ((u - .5) * .148, .0012 + .009 * max(0, v - .7) ** 1.5 * 6 + .004 * (u - .5) ** 2 * 4, (v - .5) * .21), 6, 10, m["todo"], up=True); s.make((-.62, TOP + .001, 4.665), (0, math.pi - .35, 0), sharp_=1.3)["atlas"] = "room"
@@ -202,7 +202,7 @@ def build():
     m = matter(); p = pc.assemble_matter(); m.update({k: p[k] for k in ("steel", "resist", "rubber")}); shell(m); dr = door(m); dr["atlas"] = "room"; dr["node"] = 1; bench(m); tools_board(m); left_side(m); right_side(m); on_bench(m); boxes(m); lamp = wires(m); desk_things(m, p); pcs = pc.machine(p, PC_AT, PC_ROT)
     side = Solid("side_panel"); side.box((0, .239, 0), (.46, .478, .004), p["coat"], .001, faces=None); side.box((0, .239, .004), (.40, .42, .003), p["coat"], .0015); [side.cyl((.222, y, .004), .004, .008, m["steel"], 10, "z") for y in (.04, .438)]; side.make((.10, .001, 4.50), (.17, math.pi + .08, .0))["atlas"] = "hero"
     for k, (at, r) in REST.items(): empty("rest_" + k[5:], at, r)
-    empty("cam_bench", (.03, 1.55, 3.56), look=(.01, 1.085, 4.98), fov=43); empty("cam_door", (.35, 1.55, -3.4), look=(-.02, 1.12, 3.4), fov=42); empty("stand_luca", (-.62, 0, 3.30), (0, .35, 0)); empty("sit_lulu", (-.335 + .0, TOP, 4.97) if False else (.42, TOP, 5.08), (0, math.pi - .1, 0))
+    empty("cam_bench", (.03, 1.55, 3.56), look=(.01, 1.085, 4.98), fov=43); empty("cam_door", (.35, 1.55, -3.4), look=(-.02, 1.12, 3.4), fov=42); empty("stand_luca", (-.62, 0, 3.30), (0, .35, 0)); empty("sit_lulu", (.42, TOP, 5.08), (0, math.pi - .1, 0))
     return dict(bulb=lamp, pcs=pcs)
 def matter():
     k = dict(dirt=.5, dust=.35)

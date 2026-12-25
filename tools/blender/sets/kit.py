@@ -152,7 +152,7 @@ class Solid:
         return q
     def lathe(s, prof, m, seg=24, c=(0, 0, 0), axis="y", arc=TAU, cap=True, uv=False):
         """Turns a profile [(radius, height), ...] around an axis. Bottom to top gives an outside."""
-        turn = {"y": lambda r, h, a: (r * math.cos(a), h, r * math.sin(a)), "z": lambda r, h, a: (r * math.cos(a), r * -math.sin(a), h), "x": lambda r, h, a: (h, r * math.cos(a), r * -math.sin(a)) if False else (h, r * math.sin(a), r * math.cos(a))}[axis]
+        turn = {"y": lambda r, h, a: (r * math.cos(a), h, r * math.sin(a)), "z": lambda r, h, a: (r * math.cos(a), r * -math.sin(a), h), "x": lambda r, h, a: (h, r * math.sin(a), r * math.cos(a))}[axis]
         full = abs(arc - TAU) < 1e-6; n = seg if full else seg + 1; P, U = [], []; L = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(prof, prof[1:])])]
         if uv: n = seg + 1
         for j, (r, h) in enumerate(prof):

@@ -102,6 +102,7 @@ def kept(me, seen):
 def whole(o): return o.name.startswith(("part_", "fan_")) and not o.name.startswith("part_board") or str(o.get("under", "")).startswith("part_") or bool(o.get("node"))
 def pack():
     Z = np.load(WORK / "seen.npz"); near, hits = Z["near"], Z["hits"]; room = S["room"]; first = {}
+    if any("light" in o.data.uv_layers for o in MESH()): raise SystemExit("Error: laid out already, the copies no longer share a mesh. Start again from prep.")
     for o in MESH(): first.setdefault(o.data.name, []).append(o)
     data = {}
     for name, users in first.items():
@@ -137,7 +138,8 @@ def pack():
         print("INFO share", g, " ".join(f"{k}:{v:.3f}" for k, v in sorted(use.items(), key=lambda q: -q[1])[:26]), "sum", round(sum(use.values()), 2)); print("ATLAS", g, len(L), "islands, scale", round(s_, 3), "of screen pixels", f"{time.time() - T0:.1f}s"); fit[g] = s_
         for j, (n, i) in enumerate(L): data[n]["size"] = sz; data[n].setdefault("at", {})[i] = (x[j], y[j], rot[j], s_ * data[n]["dens"][i], sz)
     for name, d in data.items():
-        if "at" not in d: continue
+        if "at" not in d:        # nobody sees it: folded into a point, or its raw unfolding would paint over everybody else
+            d["me"].uv_layers["atlas"].uv.foreach_set("vector", np.zeros(len(d["me"].loops) * 2, "f4")); print("INFO never seen", name); continue
         n = len(d["k"]); at = np.array([d["at"].get(i, (0, 0, 0, 0, d["size"])) for i in range(n)], "f8"); q = (d["uv"] - d["lo"][d["li"]]) * (d["k"] * at[:, 3])[d["li"]][:, None]; r = at[:, 2].astype(bool)[d["li"]]; q = np.where(r[:, None], q[:, ::-1], q); q = (q + at[d["li"], :2] + .5) / at[0, 4]; d["me"].uv_layers["atlas"].uv.foreach_set("vector", q.astype("f4").ravel())
     # light: every copy has its own, coarser and never mirrored
     LW, LH = LIGHT[room]; L = []
@@ -304,7 +306,7 @@ def clean():
     out, K = {}, ("bulb", "screen", "day"); parts = [sorted(WORK.glob(f"light_{k}_*.npy")) for k in K]; sheets = [np.mean([np.load(f).astype("f4") for f in p], 0) for p in parts]; on = sheets[0][..., 3] > .5
     for v in sheets: v[~np.isfinite(v)] = 0
     v = np.dstack([q[..., 0] for q in sheets]) * math.pi; v = grow(v, on, 5)
-    if S["room"] == "garage" or True: v = np.dstack([denoise(np.repeat(v[..., i:i + 1], 3, 2))[..., 0] for i in range(3)])
+    v = np.dstack([denoise(np.repeat(v[..., i:i + 1], 3, 2))[..., 0] for i in range(3)])
     out["still"] = np.maximum(v, 0); Z = [np.load(WORK / f"small_{k}.npz") for k in K]
     for k in ("all", "alone", "rest"):
         if k in Z[0].files: q = np.dstack([z[k][..., 0] for z in Z]) * math.pi; q = grow(q, Z[0][k][..., 3] > .5, 5); out[k] = np.maximum(np.dstack([denoise(np.repeat(q[..., i:i + 1], 3, 2))[..., 0] for i in range(3)]), 0)
