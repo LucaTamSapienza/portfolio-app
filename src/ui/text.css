@@ -22,7 +22,7 @@ body:has(#text:target) :is(#who, #ways, #shade, #say, #hint, #leave, #guide, #gr
 #text h2 small { display: block; margin-top: .2em; font-size: 16px; font-weight: 400; line-height: 1.3; letter-spacing: 0; }
 .dawn { background: linear-gradient(#e4cdbd, #c4cdd3 55%, #a7c1d4); }
 .afternoon { background: linear-gradient(#a7c1d4, #97adba 50%, #8d9aa2); } /* the storm gathers */
-.sunset { background: radial-gradient(circle at 84% 58%, #fff0cd 0 38px, rgb(255 222 160 / .62) 39px, rgb(255 186 110 / .28) 110px, transparent 260px), linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); }
+.sunset { background: radial-gradient(circle closest-side at 84% 56%, #fff0cd 0 38px, rgb(255 222 160 / .62) 39px, rgb(255 186 110 / .26) 56%, transparent 100%), linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); }
 #text .sunset { padding-top: 13vh; padding-bottom: 15vh; }
 .dusk { color: var(--ink); background: linear-gradient(#96485a, #4b335f 34%, #1f2149 82%, #171a3b); }
 #text .dusk { padding-top: 15vh; }
