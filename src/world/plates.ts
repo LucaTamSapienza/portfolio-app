@@ -20,12 +20,12 @@ const PEN: Record<string, string> = {
 const W = 1024, H = 1024, ROW = 112, BOX = 256, cell = (i: number) => [(i % 2) * 512, Math.floor(i / 2) * ROW, 512, 110] as const, box = (i: number) => [i * BOX, 6 * ROW + 32, BOX, BOX] as const;
 const ink = (() => {
   let m: ReturnType<typeof solid> | null = null; return () => {
-    if (m) return m; const c = document.createElement("canvas"), x = c.getContext("2d")!, k = matchMedia("(pointer: coarse)").matches ? 0.5 : 1; c.width = W * k; c.height = H * k; x.scale(k, k); x.fillStyle = "#dcdcd8"; x.fillRect(0, 0, W, H); x.fillStyle = "#264b9e"; for (const [n, of, share] of [[LONG.length, cell, 0.066], [SQUARE.length, box, 0.122]] as const) for (let i = 0; i < n; i++) { const [a, b, w, h] = of(i); x.fillRect(a, b, w * share, h); x.fillRect(a + w * (1 - share), b, w * share, h); }
-    x.strokeStyle = "#17181f"; x.lineJoin = "round";
+    if (m) return m; const c = document.createElement("canvas"), x = c.getContext("2d")!, k = matchMedia("(pointer: coarse)").matches ? 0.5 : 1; c.width = W * k; c.height = H * k; x.scale(k, k); x.fillStyle = "#cfcfca"; x.fillRect(0, 0, W, H); x.fillStyle = "#264b9e"; for (const [n, of, share] of [[LONG.length, cell, 0.066], [SQUARE.length, box, 0.122]] as const) for (let i = 0; i < n; i++) { const [a, b, w, h] = of(i); x.fillRect(a, b, w * share, h); x.fillRect(a + w * (1 - share), b, w * share, h); }
+    x.strokeStyle = "#0c0d11"; x.lineJoin = "round";
     /** `tall`: height of a letter in pixels, `wide`: how much of its natural width it keeps. */
-    const write = (text: string, cx: number, cy: number, tall: number, wide: number) => { const u = tall / 16, step = 12.6 * u * wide, gap = 7.4 * u * wide, w = [...text].reduce((n, l) => n + (l === " " ? gap : step), -2.6 * u * wide); let at = cx - w / 2; for (const l of text) { if (l === " ") { at += gap; continue; } x.setTransform(k * u * wide, 0, 0, k * u, k * at, k * (cy - tall / 2)); x.lineWidth = 2.05; x.stroke(new Path2D(PEN[l])); at += step; } };
+    const write = (text: string, cx: number, cy: number, tall: number, wide: number) => { const u = tall / 16, step = 12.6 * u * wide, gap = 7.4 * u * wide, w = [...text].reduce((n, l) => n + (l === " " ? gap : step), -2.6 * u * wide); let at = cx - w / 2; for (const l of text) { if (l === " ") { at += gap; continue; } x.setTransform(k * u * wide, 0, 0, k * u, k * at, k * (cy - tall / 2)); x.lineWidth = 2.3; x.stroke(new Path2D(PEN[l])); at += step; } };
     LONG.forEach((t, i) => { const [a, b, w, h] = cell(i); write(t, a + w / 2, b + h / 2, 74, 0.86); }); SQUARE.forEach((t, i) => { const [a, b, w, h] = box(i), [up, down] = t.split("|"); /* under the two screws */ write(up, a + w / 2, b + h * 0.4, 70, 1.3); write(down, a + w / 2, b + h * 0.765, 70, down.length > 2 ? 1 : 1.3); });
-    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return (m = solid({ map: t, rough: 0.45 }, "plate"));
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return (m = solid({ map: t, rough: 0.72, specular: 0.45 }, "plate"));
   };
 })();
 

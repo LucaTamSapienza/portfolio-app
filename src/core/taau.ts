@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Temporal upscaling. This is TAAUNode of three.js r188 (examples/jsm/tsl/display/TAAUNode.js), MIT License, Copyright 2010-2026
-// three.js authors, with four changes: see "Ours" below. Look at the original for what each number means.
+// three.js authors, with five changes: see "Ours" below. Look at the original for what each number means.
 import { HalfFloatType, Vector2, RenderTarget, RendererUtils, QuadMesh, NodeMaterial, Node, NodeUpdateType, Matrix4 } from 'three/webgpu';
 import { float, Fn, texture, uniform, uv, vec2, vec3, vec4, luminance, convertToTexture, passTexture, velocity, ivec2, mix, context, OnBeforeRenderPipeline, OnAfterRenderPipeline, safeHalfFloat, positionPrevious, projectionDepth, viewZToPerspectiveDepth } from 'three/tsl';
 import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl/utils/TAAUtils.js';
@@ -297,6 +297,8 @@ class TAAUNode extends Node {
 			const sumWeight = float( 0 ).toVar();
 			const moment1 = vec4( 0 ).toVar();
 			const moment2 = vec4( 0 ).toVar();
+			const squeeze = ( c ) => c.div( c.r.max( c.g ).max( c.b ).add( 1 ) );
+			const plain = vec4( 0 ).toVar(), around = vec3( 0 ).toVar();
 
 			// size the kernel in output pixels while the history is valid (FSR 2)
 
@@ -313,7 +315,7 @@ class TAAUNode extends Node {
 
 				const tap = closestTap.add( ivec2( x, y ) );
 				const tapCenter = vec2( tap ).add( vec2( 0.5 ).add( this._jitterOffset ) );
-				const delta = pIn.sub( tapCenter ).mul( kernelScale );
+				const away = pIn.sub( tapCenter ).toConst(), delta = away.mul( kernelScale );
 				const d2 = delta.dot( delta );
 
 				// FSR 2's Lanczos2ApproxSq, factored as (1 - d²) (1 - d² / 4)³.
@@ -341,6 +343,9 @@ class TAAUNode extends Node {
 				sumWeight.addAssign( w );
 
 				moment1.addAssign( c );
+				const p = away.dot( away ).mul( - 0.36 ).add( 1 ).max( 0 ).pow2().toConst();
+				plain.addAssign( vec4( c.rgb, 1 ).mul( p ) );
+				around.addAssign( squeeze( c.rgb ) );
 				moment2.addAssign( c.pow2() );
 
 			}
@@ -372,20 +377,20 @@ class TAAUNode extends Node {
 			const w0 = f.mul( f.mul( f.mul( - 0.5 ).add( 1 ) ).sub( 0.5 ) ).toConst(), w3 = f.mul( f ).mul( f.mul( 0.5 ).sub( 0.5 ) ).toConst();
 			const w1 = f.mul( f ).mul( f.mul( 1.5 ).sub( 2.5 ) ).add( 1 ).toConst(), w2 = f.mul( f.mul( f.mul( - 1.5 ).add( 2 ) ).add( 0.5 ) ).toConst(), w12 = w1.add( w2 ).toConst();
 			const p0 = corner.sub( 1 ).div( historySize ).toConst(), p3 = corner.add( 2 ).div( historySize ).toConst(), p12 = corner.add( w2.div( w12 ) ).div( historySize ).toConst();
-			const squeeze = ( c ) => c.div( c.r.max( c.g ).max( c.b ).add( 1 ) );
-			const remembered = vec3( 0 ).toVar(), all = float( 0 ).toVar(), least = vec3( 1 ).toVar(), most = vec3( 0 ).toVar();
+			const remembered = vec3( 0 ).toVar(), before = vec3( 0 ).toVar(), all = float( 0 ).toVar(), least = vec3( 1 ).toVar(), most = vec3( 0 ).toVar();
 
 			for ( const [ x, y, wx, wy ] of [ [ 0, 0, w1.x, w1.y ], [ 1, 0, w2.x, w1.y ], [ 0, 1, w1.x, w2.y ], [ 1, 1, w2.x, w2.y ] ] ) {
 
 				const c = squeeze( safeHalfFloat( historyNode.load( ivec2( corner ).add( ivec2( x, y ) ).clamp( ivec2( 0 ), ivec2( historySize ).sub( 1 ) ) ) ).rgb.toConst() ).toConst(), w = wx.mul( wy ).toConst();
-				remembered.addAssign( c.mul( w ) ); all.addAssign( w ); least.assign( least.min( c ) ); most.assign( most.max( c ) );
+				remembered.addAssign( c.mul( w ) ); before.addAssign( c ); all.addAssign( w ); least.assign( least.min( c ) ); most.assign( most.max( c ) );
 
 			}
 
 			for ( const [ x, y, wx, wy ] of [ [ p12.x, p0.y, w12.x, w0.y ], [ p0.x, p12.y, w0.x, w12.y ], [ p3.x, p12.y, w3.x, w12.y ], [ p12.x, p3.y, w12.x, w3.y ] ] ) {
 
 				const w = wx.mul( wy ).toConst();
-				remembered.addAssign( squeeze( safeHalfFloat( historyNode.sample( vec2( x, y ) ) ).rgb.toConst() ).mul( w ) );
+				const c = squeeze( safeHalfFloat( historyNode.sample( vec2( x, y ) ) ).rgb.toConst() ).toConst();
+				remembered.addAssign( c.mul( w ) ); before.addAssign( c );
 				all.addAssign( w );
 
 			}
@@ -416,10 +421,16 @@ class TAAUNode extends Node {
 			// memory stayed for a second as a squiggle of light. While the picture moves, what is remembered may outshine what is seen
 			// around it only a little.
 			const moving = uvNode.sub( historyUV ).mul( inputSizeF ).length().smoothstep( 0.05, 0.5 );
-			const around = luminance( sampleMax.rgb ).mul( 2 ).add( 0.004 ).toConst();
-			const outshines = luminance( historyColor.rgb ).smoothstep( around, around.mul( 2 ) );
-			const lock = canLock.select( thinFeature, float( 0 ) ).mul( moving.mul( outshines ).oneMinus() );
+			const brightest = luminance( sampleMax.rgb ).mul( 2 ).add( 0.004 ).toConst(), darkest = luminance( sampleMin.rgb ).mul( 0.5 ).toConst(), old = luminance( historyColor.rgb ).toConst();
+			const strange = old.smoothstep( brightest, brightest.mul( 2 ) ).max( old.smoothstep( darkest.mul( 0.5 ), darkest.add( 1e-6 ) ).oneMinus() );
+			const lock = canLock.select( thinFeature, float( 0 ) ).mul( moving.mul( strange ).oneMinus() );
 			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock );
+
+			// Ours: a road slides under the shadow of whoever rides on it. Its memory is right in place and wrong in light, and at the edge
+			// it was believed for a frame or two: steps, and crumbs of shadow left behind. If a whole patch of an unbroken surface was
+			// twice as bright or as dark a moment ago, only the present counts, drawn as smoothly as one frame can.
+			const turned = luminance( before ).div( 8 ).add( 1e-4 ).div( luminance( around ).div( N ).add( 1e-4 ) ).log2().abs().smoothstep( 0.4, 0.85 )
+				.mul( moving ).mul( isEdge.select( 0, 1 ) ).toConst();
 
 			// Scale coverage by the pixel area ratio and reject nonpositive sums.
 
@@ -429,10 +440,10 @@ class TAAUNode extends Node {
 			// first look stayed for a second wherever somebody had just moved away. Alpha now remembers how much was seen, and the first
 			// frames are averaged as equals.
 
-			const seen = known.add( sampleWeight.mul( this.currentFrameWeight ) ).toConst();
+			const seen = known.mul( turned.oneMinus() ).add( sampleWeight.mul( this.currentFrameWeight ) ).toConst();
 			const currentWeight = hasValidHistory.and( known.greaterThan( 1e-4 ) ).select( sampleWeight.mul( this.currentFrameWeight ).div( seen.max( 1e-4 ) ).add( motionFactor ).saturate(), 1 ).toConst();
 
-			return vec4( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, seen.clamp( 0, 1 ) );
+			return vec4( mix( flickerReduction( currentColor, lockedHistoryColor, currentWeight ).rgb, plain.rgb.div( plain.a.max( 1e-4 ) ), turned ), seen.clamp( 0, 1 ) );
 
 		} );
 

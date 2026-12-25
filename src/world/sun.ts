@@ -29,7 +29,7 @@ export class SunShadow extends ShadowBaseNode {
     for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span = span; s.shadowNode = undefined;
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
-      if (o.soft && span !== 400) s.filterNode = penumbra(c.sheet, layer === STATIC ? { looks: 6, taps: 8, widest: 0.2 } : { looks: 5, taps: 6, widest: 0.09 });
+      if (o.soft && span !== 400) s.filterNode = penumbra(c.sheet, layer === STATIC ? { looks: 6, taps: 8, widest: 0.2 } : { looks: 5, taps: 12, widest: 0.09, still: true });
       this.casters.push(c); this.maps.push(shadow(c as any, s));
     }
     this.nearR.value = o.nearSpan / 2;
