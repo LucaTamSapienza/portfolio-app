@@ -9,7 +9,7 @@ import type { Assets } from "../core/assets.ts";
 import { arrange, matter, weather, type Look, type Soft } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
-import { odds, paneAt, panes, rack, trinkets, wheels, type Parked } from "./odds.ts";
+import { odds, paneAt, panes, quarter, rack, trinkets, wheels, type Parked } from "./odds.ts";
 import { patina } from "./patina.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
 import { sheet } from "./sheet.ts";
@@ -69,8 +69,10 @@ function glaze(p: Piece[], pale?: [number, number]): Piece[] {
 }
 /** Before anything is painted on it: tyres, wheels, and what a van carries on its head. */
 function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piece[] {
-  const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1]);
-  const spot = close ? kind.pale : kind.blank; const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
+  const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1], k === "hatch" ? 0.783 : 0);
+  const spot = close ? kind.pale : kind.blank, body = p.find((q) => q.src.name === "paint"), side = p.find((q) => q.src.name === "glass_side"), back = k === "hatch" && spot && body && side ? quarter(body.geo, spot) : null;
+  if (back) for (const [q, g] of [[side!, back.pane], [atlas, back.seal]] as const) { q.geo = mergeGeometries([q.geo, g])!; q.geo.userData.arranged = true; q.geo.computeBoundingSphere(); }
+  const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
 }
 /** One mesh per material, wheels and doors where the model has them. */
 function flatten(gltf: GLTF, change?: (o: Object3D) => void): Piece[] {

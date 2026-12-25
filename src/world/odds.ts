@@ -29,13 +29,13 @@ export function paneAt(name: string, x: number, y: number, z: number, front: { l
   if (name === "glass_side" || name === "glass_smoke") return [0.004 + 0.492 * (((Math.abs(x) < 0.45 ? x : z) * 0.42 + 9.5) % 1), 0.006 + 0.488 * Math.min(1, Math.max(0, (y - 0.95) / 0.5))]; return [0.6, 0.4];
 }
 
-/** Turned front wheels, and tyres of the grey that tyres are: `at` is half the track and the two axles, `R` the wheel. */
-export function wheels(g: BufferGeometry, at: [number, number, number, number], R: number, turn: number) {
+/** Turned front wheels, and tyres of the grey that tyres are: `at` is half the track and the two axles, `R` the wheel. `slot`: closer to the middle of the car than this, what lies between the spokes of a hub cap is a hole. */
+export function wheels(g: BufferGeometry, at: [number, number, number, number], R: number, turn: number, slot = 0) {
   const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, c = Math.cos(turn), s = Math.sin(turn);
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), side = Math.sign(x), front = z > 0, d = Math.hypot(z - (front ? at[1] : at[2]), y - R); if (d > R + 0.016 || Math.abs(x) < at[0] - 0.115) continue;
-    if (d > R * 0.7) C.setXYZ(i, C.getX(i) * 0.8, C.getY(i) * 0.86, C.getZ(i) * 0.94); if (!front || !turn) continue;
-    const X = x - side * at[0], Z = z - at[1]; P.setXYZ(i, side * at[0] + X * c + Z * s, y, at[1] + Z * c - X * s); const a = N.getX(i), b = N.getZ(i); N.setXYZ(i, a * c + b * s, N.getY(i), b * c - a * s);
+    if (slot && d > 0.05 && d < 0.178 && Math.abs(x) < slot) { P.setX(i, x - side * 0.036); C.setXYZ(i, 0.02, 0.02, 0.021); } else if (d > R * 0.7) C.setXYZ(i, C.getX(i) * 0.8, C.getY(i) * 0.86, C.getZ(i) * 0.94); if (!front || !turn) continue;
+    const X = P.getX(i) - side * at[0], Z = z - at[1]; P.setXYZ(i, side * at[0] + X * c + Z * s, y, at[1] + Z * c - X * s); const a = N.getX(i), b = N.getZ(i); N.setXYZ(i, a * c + b * s, N.getY(i), b * c - a * s);
   }
 }
 
@@ -70,6 +70,20 @@ const sheet = () => (paper ??= clear({ map: canvas(1024, 512, (x) => {
 function relief(g: BufferGeometry, from: 0 | 2, sign: 1 | -1, keep: (p: Vector3) => boolean) {
   const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, T: Vector3[][] = [], v = (i: number) => new Vector3().fromBufferAttribute(P, I ? I.getX(i) : i); for (let i = 0; i < n; i += 3) { const t = [v(i), v(i + 1), v(i + 2)]; if (t.every(keep)) T.push(t); } const a = from === 2 ? "x" : "z", d = from === 2 ? "z" : "x";
   return (p: number, y: number): number | null => { let best: number | null = null; for (const [A, B, C] of T) { const e = (B[a] - A[a]) * (C.y - A.y) - (C[a] - A[a]) * (B.y - A.y); if (Math.abs(e) < 1e-9) continue; const u = ((p - A[a]) * (C.y - A.y) - (C[a] - A[a]) * (y - A.y)) / e, w = ((B[a] - A[a]) * (y - A.y) - (p - A[a]) * (B.y - A.y)) / e; if (u < -0.02 || w < -0.02 || u + w > 1.02) continue; const h = A[d] + (B[d] - A[d]) * u + (C[d] - A[d]) * w; if (best === null || h * sign > best * sign) best = h; } return best; };
+}
+/** The third side window, which the model of the estate car does not have: a pane laid on the bodywork, the dark of the boot behind it and a rubber seal around. Without it the whole back of the car is a wall. */
+export function quarter(paint: BufferGeometry, dark: [number, number]): { pane: BufferGeometry; seal: BufferGeometry } | null {
+  const line: [number, number][] = [], corners = [[-1.105, 1.0], [-1.515, 1.0], [-1.365, 1.312], [-0.985, 1.312]], round = 0.045, pos: number[][] = [[], []], idx: number[][] = [[], []], ink: number[] = [];
+  corners.forEach((c, i) => { const a = corners[(i + 3) % 4], b = corners[(i + 1) % 4], to = (q: number[]) => { const l = Math.hypot(q[0] - c[0], q[1] - c[1]); return [c[0] + ((q[0] - c[0]) / l) * round, c[1] + ((q[1] - c[1]) / l) * round]; }, A = to(a), B = to(b); for (let k = 0; k <= 4; k++) { const t = k / 4, u = 1 - t; line.push([u * u * A[0] + 2 * u * t * c[0] + t * t * B[0], u * u * A[1] + 2 * u * t * c[1] + t * t * B[1]]); } line.push([(B[0] * 2 + to2(b, c)[0]) / 3, (B[1] * 2 + to2(b, c)[1]) / 3], [(B[0] + to2(b, c)[0] * 2) / 3, (B[1] + to2(b, c)[1] * 2) / 3]); });
+  function to2(c: number[], from: number[]) { const l = Math.hypot(from[0] - c[0], from[1] - c[1]); return [c[0] + ((from[0] - c[0]) / l) * round, c[1] + ((from[1] - c[1]) / l) * round]; }
+  const n = line.length, mid = [-1.245, 1.15];
+  for (const side of [1, -1] as const) {
+    const at = relief(paint, 0, side, (p) => p.x * side > 0.35 && p.y > 0.9 && p.z < -0.8), ring = (g: number, grow: number, out: number, shade?: number) => { const o = pos[g].length / 3; for (const [z, y] of line) { const l = Math.hypot(z - mid[0], y - mid[1]), k = grow <= 0 ? 1 + grow : 1 + grow / l, Z = mid[0] + (z - mid[0]) * k, Y = mid[1] + (y - mid[1]) * k, x = at(Z, Y); if (x === null) return -1; pos[g].push(x + side * out, Y, Z); if (shade !== undefined) ink.push(shade, shade, shade * 1.05); } return o; };
+    const sew = (g: number, a: number, b: number) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx[g].push(a + i, a + j, b + j, a + i, b + j, b + i); } }, chain = (g: number, rows: [number, number, number?][]) => { const o = rows.map((q) => ring(g, ...q)); if (o.includes(-1)) return false; for (let i = 1; i < o.length; i++) sew(g, o[i - 1], o[i]); return true; };
+    if (!chain(0, [[-0.999, 0.004], [-0.5, 0.004], [0, 0.004]]) || !chain(1, [[-0.999, 0.0015, 0.012], [-0.5, 0.0015, 0.012], [0, 0.0015, 0.012]]) || !chain(1, [[-0.02, 0.003, 0.02], [0.002, 0.008, 0.02], [0.015, 0.008, 0.02], [0.021, -0.001, 0.02]])) return null;
+  }
+  const make = (g: number) => { const b = new BufferGeometry(), c = pos[g].length / 3; b.setAttribute("position", new Float32BufferAttribute(pos[g], 3)); b.setIndex(idx[g]); b.computeVertexNormals(); const N = b.attributes.normal; for (let i = 0; i < c; i++) if (N.getX(i) * pos[g][i * 3] < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); for (const k of ["uv", "uv1"]) b.setAttribute(k, new Float32BufferAttribute(Array.from({ length: c * 2 }, (_, i) => dark[i % 2]), 2)); if (g) b.setAttribute("color", new Float32BufferAttribute(ink, 3)); return arrange(b); };
+  return { pane: make(0), seal: make(1) };
 }
 export interface Parked { kind: string; m: Matrix4; seed: number; glass?: BufferGeometry; paint?: BufferGeometry }
 /** All of it for a whole street, in one thing to draw. */
