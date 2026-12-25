@@ -69,7 +69,7 @@ try {
     ff.stdin.end(); await new Promise((r) => ff.on("close", r)); say({ file, ...(await look()) });
   } else if (cmd === "gauge") {
     // how bright the bare picture gets behind the words, against what the light meter says: the numbers behind `veilFor` in src/game.ts
-    const shades = []; for (const p of ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) { await open(p); await page.addStyleTag({ content: "#shade, #who, #ways, #say, #guide, #hint { display: none !important; }" }); for (const s of [0, 45, 90, 150]) {
+    const shades = []; for (const p of ["borgata", "sanlorenzo", "martes", "minerva", "colosseo"]) { await open(p); await page.addStyleTag({ content: "#shade, #who, #ways, #say, #guide, #hint, #mark { display: none !important; }" }); for (const s of [0, 45, 90, 150]) {
       await page.evaluate((s) => window.roma.stand(+s), s); await nap(900); const m = await page.evaluate(() => { const g = window.roma, e = g.stage.look.exposure.value; return g.stage.meter.corners.map((c) => c * e); }), { data, info } = await sharp(await page.screenshot({ type: "png", scale: "css" })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
       for (const k of [0, 1]) { const v = []; for (let j = 8; j < 175; j++) for (let i = k ? info.width / 2 + 10 | 0 : 8; i < (k ? info.width - 8 : info.width / 2 - 10); i++) { const o = (j * info.width + i) * 3; v.push((data[o] * 0.2126 + data[o + 1] * 0.7152 + data[o + 2] * 0.0722) / 255); } v.sort((a, b) => a - b); shades.push([p, s, k, +Math.log2(m[k]).toFixed(2), +v[Math.floor(v.length * 0.95)].toFixed(3)]); }
     } } shades.sort((a, b) => a[3] - b[3]).forEach((r) => console.log(r.join("  ")));

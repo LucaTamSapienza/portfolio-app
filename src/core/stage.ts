@@ -86,7 +86,7 @@ export class Stage {
     const { scene, camera, look: L } = this, t = this.tier, p = (this.scenePass = pass(scene, camera, { samples: t.temporal ? 0 : 4 }));
     if (t.temporal) p.setMRT(mrt({ output, velocity: motion }));
     if (t.temporal) { this.overPass = pass(this.over, camera, { samples: 0, depthBuffer: false }); this.overPass.setResolutionScale(OVER); const o = this.overPass, draw = o.updateBefore; o.updateBefore = (f: N) => { const on = this.over.children.some((c) => c.visible); if (on || this.fell) draw.call(o, f); this.fell = on; }; this.wall = perspectiveDepthToViewZ(texture(p.renderTarget.depthTexture).sample(screenUV).r, p._cameraNear, p._cameraFar); }
-    const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.source = raw;
+    const raw = p.getTextureNode("output"), beauty = t.temporal ? (taau(raw, p.getTextureNode("depth"), p.getTextureNode("velocity"), camera) as N).getTextureNode() : raw; this.meter.watch(raw, t.temporal ? (at: N) => perspectiveDepthToViewZ(p.getTextureNode("depth").sample(at).r, p._cameraNear, p._cameraFar).negate() : null);
     if (t.bloom) {
       const bright = Fn(() => { const step = float(0.25).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = clamp(beauty.sample(uv().add(vec2(i - 1.5, j - 1.5).mul(step))).rgb, 0, 60).toVar(); sum = sum.add(c.mul(smoothstep(1, 1.12, luminance(c)))); } return vec4(sum.div(16), 1); });
       this.glow = rtt(bright(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
@@ -202,7 +202,7 @@ export class Stage {
   private fell = true;
   /** Whoever has to know where the camera is before the picture is drawn. */
   readonly before = new Set<(c: PerspectiveCamera) => void>();
-  render() { this.before.forEach((f) => f(this.camera)); const [, lines, k] = this.resolution; setGrain(this.camera.fov, lines * k); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer); }
+  render() { this.before.forEach((f) => f(this.camera)); const [, lines, k] = this.resolution; setGrain(this.camera.fov, lines * k); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer, this.camera); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */

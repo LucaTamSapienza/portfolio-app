@@ -20,7 +20,7 @@ export const tweet: PlayMaker = (g: Game, place: Place): Play => {
     if (!riding) { riding = true; g.rider.ride(TWEET); hide(); b.place(m.x + 1.1 * Math.cos(m.yaw), m.z - 1.1 * Math.sin(m.yaw), m.yaw, place.ground); b.engineOn = true; g.rig.snap(g.rider.subject()); }
     await g.fade(false, 0.42); g.hud.say("My first scooter, a Peugeot Tweet 50. Yes, that's as fast as it goes.");
   };
-  return { spots: [{ id: "tweet", x: m.x, z: m.z, get r() { return here ? 4.2 : 0; }, s: place.route.project(m.x, m.z).s, label: "Take the old one", act, quiet: true, on: () => ({ x: m.x, y: y + 1.16, z: m.z }) }], dispose() { gone = true; under.geometry.dispose(); if (riding) g.rider.ride(SYMPHONY); } };
+  return { spots: [{ id: "tweet", x: m.x, z: m.z, get r() { return here ? 4.2 : 0; }, s: place.route.project(m.x, m.z).s, label: "Ride my first scooter", act, quiet: true, on: () => ({ x: m.x, y: y + 1.16, z: m.z }) }], dispose() { gone = true; under.geometry.dispose(); if (riding) g.rider.ride(SYMPHONY); } };
 };
 
 export const panda: PlayMaker = (g: Game, place: Place): Play => {
@@ -38,5 +38,5 @@ export const panda: PlayMaker = (g: Game, place: Place): Play => {
     }
     g.hud.say("I sold it to buy the scooter I'm on."); await g.clock.wait(1.2);
   };
-  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at the car", act, quiet: true, on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + 1.55, z: m.z }) }] };
+  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at my old car", act, quiet: true, on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + 1.55, z: m.z }) }] };
 };
