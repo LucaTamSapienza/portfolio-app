@@ -70,7 +70,7 @@ def corner(S, pts, H, cope, rng):
         d = (q - before) / np.linalg.norm(q - before); W, U = v3(d[0], 0, d[1]), None; U = np.cross(UP, W); O = v3(q[0], float(S.plan.y(*q)), q[1]); ch = S.chunk([q], 40); y, i = -.3, 0; col = np.array(hexrgb("#8f8470"))
         while y < H - .02:
             h = min(rng.uniform(.38, .46), H - y); h = H - y if H - y - h < .2 else h; long = i % 2; t = (*(col * rng.uniform(.82, 1.08)), .9); m = (.3 * (y > H - 1), max(0, 1 - y / .9), .2, rng.random())
-            deep = 1.04 if long else .62; S.bag.box(ch, "sill", O + W * (.32 - deep / 2) + UP * (y + h / 2), U, UP, W, (.58 + rng.uniform(0, .014), h - .008, deep), bevel=.012, tint=t, mask=m, dens=7, faces="lrfb", uv0=tuple(rng.uniform(0, 9, 2)))      # flush with the wall, a finger proud of it
+            deep = 1.04 if long else .62; S.bag.box(ch, "sill", O + W * (.32 - deep / 2) + UP * (y + h / 2), U, UP, W, (.58 + rng.uniform(0, .014), h - .008, deep), bevel=.012, tint=t, mask=m, dens=7, faces="lrf", uv0=tuple(rng.uniform(0, 9, 2)))      # flush with the wall, a finger proud of it
             y += h; i += 1
         S.bag.box(ch, "sill", O + W * .02 + UP * (H + .07), U, UP, W, (.70, .175, .76), bevel=.01, tint=(*(np.array(hexrgb(cope)) * .95), .85), mask=(.4, .2, .5, .3), dens=7, faces="ulrfbd", uv0=tuple(rng.uniform(0, 9, 2)))
 

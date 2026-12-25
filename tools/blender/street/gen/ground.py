@@ -20,7 +20,7 @@ def up_facing(V, F):
 
 class Ground:
     def __init__(s, plan, bag, only=None):
-        s.p, s.b, s.only = plan, bag, only; s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else None; s.rows = []; old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
+        s.p, s.b, s.only = plan, bag, only; s.turns(); s.worn = None; s.flush = s.meet() if plan.name == "minerva" else s.stones(); s.rows = []; old = plan.name == "martes"; s.arcs = pavement.corners(plan) if old else []; s.trees = pavement.pines(plan) if old else []; s.heave = pavement.heave(s.trees); s.mouths = s.corners(); s.drives = pavement.drives(plan) if old else None; s.drives is not None and prepare(s.drives); s.solid = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"] if b.get("solid", True)] or [Point(0, 0)])
     def turns(s):
         """Before a tunnel the pavement opens towards the jamb of the arch: stopped dead, it left a strip of earth that nobody would have."""
         a = s.p.areas; more = []
@@ -32,6 +32,10 @@ class Ground:
                 out = [l for l in np.arange(2.0, 4.6, .05) if a["sidewalk"].contains(Point(*at(3.6, sg * l)))]
                 if out and out[-1] < 4.45: e = out[-1]; more.append(Polygon([at(3.6, sg * (e - .05)), at(2.6, sg * (e + .22)), at(1.5, sg * 4.75), at(.85, sg * 5.25), at(.6, sg * 5.25), at(.6, sg * 4.45), at(.04, sg * 4.45), at(.04, sg * (e - .05))]).buffer(0).difference(built))
         if more: a["sidewalk"] = unary_union([a["sidewalk"], *more])
+    def stones(s):
+        """At the Colosseum the pavements of two asphalt streets end on a carriageway of cobbles: they slope down to it, or their heads stand there like white blocks."""
+        if s.p.name != "colosseo": return None
+        g = unary_union([r.ribbon(-r.width / 2, r.width / 2) for r in s.p.roads.values() if r.surface == "sampietrini"]); prepare(g); return g
     def meet(s):
         """The square is as high as the road: pavements stop at its edge with a round corner and slope down to it."""
         a = s.p.areas; sq = a["travertine"].envelope; walk = a["sidewalk"].difference(sq); more = []; R = 1.2
@@ -99,6 +103,7 @@ class Ground:
                     s.emit(s.cell(r, k), r.surface, q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, -h, s1, h), dens=10, mask=(row / 255, k / 255, r.width / 20, 0), cell=1.0)
                 for sg, w in ((1, r.walkL), (-1, r.walkR)):
                     if not w: continue
+                    w += 1.7 * any(np.linalg.norm(r.at((s0 + s1) / 2)[0] - B.p0) < ROW / 2 + 3 for B in p.bores)      # it opens before a tunnel, see `turns`
                     a, b = (h, h + w) if sg > 0 else (-h - w, -h); mine = left.intersection(r.ribbon(a, b, max(0, s0 - .5), min(r.length, s1 + .5)))      # at a corner two pavements claim the same square
                     for q in s.local(r, mine, s0, s1, a, b):
                         s.emit(s.cell(r, k), "sidewalk", q, lambda L: r.at(L[:, 0], L[:, 1]), lambda L, W: np.stack([L[:, 1], L[:, 0]], 1), (s0, a, s1, b), lift=KERB, cell=.4 if any(abs(r.project(t[None])[0][0] - (s0 + s1) / 2) < ROW / 2 + 2 and abs(r.project(t[None])[1][0]) < b + 1 for t in s.trees) and sg > 0 else 1.0, dens=10, mask=lambda L, W: np.stack([np.clip(1 - np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), np.clip(np.abs(np.abs(L[:, 1]) - h) / w, 0, 1), 0 * L[:, 0], 0 * L[:, 0]], 1))
@@ -156,7 +161,7 @@ class Ground:
     def underlay(s, cell=6.0):
         """Dark earth a hand below everything that is paved: where two pieces do not quite meet one sees ground, not sky."""
         cell = 2.0 if s.p.name == "colosseo" else cell      # next to a bank six metres of flat earth come up through the cobbles
-        P, F = [], []; soft = s.squares.get("grass"); near = (s.covered.difference(unary_union(soft).buffer(-1)) if soft else s.covered).buffer(.2 if s.p.name == "colosseo" else 1.5).difference(s.p.holes.buffer(1.2)); x0, z0, x1, z1 = near.bounds; prepare(near)
+        P, F = [], []; soft = s.squares.get("grass"); near = (s.covered.difference(unary_union(soft).buffer(-1)) if soft else s.covered).buffer(.2 if s.p.name == "colosseo" else 1.5).difference(s.p.holes.buffer(.1)); x0, z0, x1, z1 = near.bounds; prepare(near)
         for x in np.arange(x0, x1, cell):
             for z in np.arange(z0, z1, cell):
                 for q in polys(near.intersection(sbox(x, z, x + cell, z + cell))): v, f = earclip(q); F += [tuple(t + len(P)) for t in np.asarray(f)]; P += [tuple(k) for k in v]
