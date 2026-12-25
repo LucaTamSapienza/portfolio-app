@@ -76,6 +76,8 @@ p.wall({ pts: [[36, 240], [36, 200], [38, 172]], h: 4, style: "tuff" }).wall({ p
 const SEAT = 40;
 p.line("lamp_roman", "anello", "R", 10, 240, 24, 3.3, { r: 0.18 });
 p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 });
+// this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
+p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });
 p.line("pine", "salita_o", "L", 24, 130, 15, 8, { jitter: 3 }).line("pine", "salita_e", "L", 40, L1 - 34, 15, 8, { jitter: 3 });
 // a few cypresses on the bank pass between you and the arches: without something close by, nobody feels a camera move
 p.line("cypress", "salita_o", "R", 58, 74, 7, 4.6, {}).line("cypress", "salita_e", "R", 92, 100, 7, 4.8, {});
