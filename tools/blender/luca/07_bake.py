@@ -1,10 +1,10 @@
 """Bake one map at a time so that every job in the queue stays short.
-   --set ride|walk|pack|shoe|helmet|body  --what normal|ao|vertex  --px 2048"""
+   --set ride|walk|sit|pack|shoe|helmet|body  --what normal|ao|vertex  --px 2048"""
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
 which, what, px = opt('set', 'ride'), opt('what', 'normal'), int(opt('px', 2048))
-SRC = dict(ride='06_ride', walk='06_walk', pack='05_pack_low', shoe='05_shoe', helmet='05_helmet', body='05_body')
+SRC = dict(ride='06_ride', walk='06_walk', sit='06_sit', pack='05_pack_low', shoe='05_shoe', helmet='05_helmet', body='05_body')
 open_blend(SRC[which])
 S = bpy.context.scene
 gpu()
@@ -22,7 +22,7 @@ JOBS = {
     'shoe': [('shoe_low', 'shoe_high', 'UVMap')],
     'helmet': [('helmet', None, 'metric')],
 }
-JOBS['walk'] = JOBS['ride']
+JOBS['walk'] = JOBS['sit'] = JOBS['ride']
 # Everything else in the file shadows the piece being baked: that is where the contact shade of the straps comes from.
 if which in ('ride', 'walk'):
     P = os.path.join(BLEND, '05_pack.blend')
@@ -36,6 +36,9 @@ if which in ('ride', 'walk'):
         for o in scene.mannequin():
             if not o.name.startswith(('moto_seat', 'moto_floor')):
                 bpy.data.objects.remove(o)
+if which == 'sit':                                    # the stone he sits on is there for good: its shade can be baked
+    import scene, seat
+    scene.box('wall', (-1.2, seat.STONE[0], 0), (1.2, seat.STONE[1], seat.WALL), scene.material('m_wall', (.5, .5, .5)), .012)
 hide = [o for o in S.objects if o.name.endswith('_lod1') or o.name.startswith(('moto_ground',)) or (what == 'ao' and (o.name.endswith('_high') or (which == 'pack' and o.name == 'pack'))) or o.name in ('body',)]
 if what == 'vertex':
     names = opt('objects').split(',')
@@ -78,6 +81,10 @@ img = bpy.data.images.new('bake', px, px, alpha=False, float_buffer=True, is_dat
 img.generated_color = (.5, .5, 1, 1) if what == 'normal' else (1, 1, 1, 1)
 for low, high, uv in JOBS[which]:
     o = obj(low)
+    if which == 'sit' and what == 'ao':                     # he hardly moves here, so one garment may darken the other: the lap under the shirt, the sleeve against the side
+        for x in S.objects:
+            if x.type == 'MESH':
+                x.hide_render = x.name not in ('jeans', 'polo', 'collar', 'moto_wall')
     if which in ('ride', 'walk') and what == 'ao':
         # Every garment alone: layers that touch would black each other out, and they move apart in the game.
         for x in S.objects:

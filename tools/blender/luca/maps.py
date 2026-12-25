@@ -187,6 +187,7 @@ def cloth(blend, maps, out, outfits):
     H = np.zeros((N, N), np.float32)
     alb = np.zeros((N, N, 3), np.float32) + np.array([.0150, .0190, .0360])
     rough = np.full((N, N), .9, np.float32)
+    waist = np.zeros((N, N), np.float32)                                  # where the shirt piles up on its band when he sits
     ji, pi = info['jeans'], info['polo']
     cell = ji['cell']
     pnames = {'jeans': ['front_l', 'back_l', 'front_r', 'back_r'], 'polo': ['front', 'back', 'sleeve_l', 'sleeve_r'], 'collar': ['collar']}
@@ -244,6 +245,8 @@ def cloth(blend, maps, out, outfits):
             col = np.maximum(col, .012)
             r = .93 - .05 * np.clip(c.wear, 0, 1)
         c.h += n2 * (.00010 if name == 'jeans' else .00006)
+        if name == 'polo' and part in ('front', 'back'):
+            waist[y0:y1, x0:x1] = step(my - lo[1], .16, .09)
         H[y0:y1, x0:x1], alb[y0:y1, x0:x1], rough[y0:y1, x0:x1] = c.h, col, r
     # Rows run up the texture here; flip when writing.
     px = 1 / (N * list(panels.values())[0]['scale'])          # metres per texel
@@ -256,11 +259,15 @@ def cloth(blend, maps, out, outfits):
     for o in outfits:
         raw = load(f'{maps}/{o}_normal.npy')
         nb = heal(unpack(raw), raw)
+        calm = 1 - .55 * waist if o == 'sit' else 1.                      # two shapes share these folds, and there they agree the least
+        nb = nb * np.stack([calm, calm, np.ones((N, N))], -1) if o == 'sit' else nb
         n = np.stack([nb[..., 0] / np.maximum(nb[..., 2], .15) - gx, nb[..., 1] / np.maximum(nb[..., 2], .15) - gy, np.ones((N, N))], -1)
         n /= np.linalg.norm(n, axis=2, keepdims=True)
         Image.fromarray(np.uint8((n * .5 + .5)[::-1] * 255 + .5)).save(f'{out}/{o}_normal.png')
         ao = load(f'{maps}/{o}_ao.npy')[..., 0]
         ao = np.clip((.35 + .65 * blur(ao, 2)) * cav, .35, 1)            # cloth is thin and moves: never a black hole
+        if o == 'sit':
+            ao = ao + (np.maximum(blur(ao, 9), .72) - ao) * .75 * waist
         orm = np.stack([ao, np.clip(rough, 0, 1), np.zeros((N, N))], -1)
         Image.fromarray(np.uint8(orm[::-1] * 255 + .5)).save(f'{out}/{o}_orm.png')
         print('CLOTH', o, 'ao', ao.mean().round(3))
@@ -377,6 +384,8 @@ def backpack(blend, maps, out):
             i, j = np.int32((hx + p['at'][0]) * s * N) - x0, np.int32((hy + p['at'][1]) * s * N) - y0
             ok = (i >= 0) & (i < sh[1]) & (j >= 0) & (j < sh[0])
             col[j[ok], i[ok]] = col[j[ok], i[ok]] * .72 + np.array([.30, .27, .23]) * .28 * r.uniform(.3, 1)
+        if name == 'polo' and part in ('front', 'back'):
+            waist[y0:y1, x0:x1] = step(my - lo[1], .16, .09)
         H[y0:y1, x0:x1], alb[y0:y1, x0:x1] = c.h + fine * .00005, col
         rough[y0:y1, x0:x1] = .56 + dust * .22 - np.clip(rub, 0, 1) * .06
     px = 1 / (N * panels['0']['scale'])

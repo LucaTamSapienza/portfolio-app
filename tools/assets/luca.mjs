@@ -42,13 +42,14 @@ for (const t of root.listTextures()) {
 doc.createExtension(KHRTextureBasisu).setRequired(true);
 // Weaves are laid in metres on the first UV set. Four metres become one unit, a quarter to the side, so that they fit in
 // sixteen bits like everything else: src/actors/luca/cloth.ts knows. Parts without textures lose their coordinates.
-const WOVEN = /^(denim|knit|strap|strap_pad|backpack_fabric)(_walk)?$/, PLAIN = /^(plastic|button|zip|liner|lining|helmet_rubber|reflective|visor)$/;
+const WOVEN = /^(denim|knit|strap|strap_pad|backpack_fabric)(_walk|_sit)?$/, PLAIN = /^(plastic|button|zip|liner|lining|helmet_rubber|reflective|visor)$/;
 // Positions stay in floats: quantizing them needs one scale per mesh, and these meshes share a skeleton. But nobody sees
 // less than a tenth of a millimetre, and with the last bits at zero they pack much smaller.
 const done = new Set();
 for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
   const n = p.getMaterial()?.getName() ?? "";
   const at = p.getAttribute("POSITION"); if (!done.has(at)) { done.add(at); at.setArray(Float32Array.from(at.getArray(), (v) => Math.round(v * 16384) / 16384)); }
+  for (const q of p.listTargets()) { const d = q.getAttribute("POSITION"); if (d && !done.has(d)) { done.add(d); d.setArray(Float32Array.from(d.getArray(), (v) => Math.round(v * 8192) / 8192)); } }
   if (PLAIN.test(n)) { p.setAttribute("TEXCOORD_0", null); p.setAttribute("TEXCOORD_1", null); }
   if (/^strap/.test(n)) p.setAttribute("TEXCOORD_1", null);
   const a = WOVEN.test(n) && p.getAttribute("TEXCOORD_0");
