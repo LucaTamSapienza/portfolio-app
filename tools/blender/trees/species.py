@@ -16,7 +16,7 @@ def bark(w, strip, foot, sway, limits, flare=.5, tone=lambda p, r: .5, rough=.05
         big = r.max(); lim = next((l for l in limits if big >= l[0]), None)
         if lim is None: continue
         keep = r >= limits[-1][0] * .45; k = max(2, int(keep.sum())); P, r = P[:k], r[:k]; Q, q = resample(P, r, lim[2]); n = lim[1]
-        tube(m, Q, q, n, strip, flare if trunk else 0, tone(Q[len(Q) // 2], big), sway, rough if big > .06 else 0, i, whole=trunk)
+        tube(m, Q, q, n, strip, flare if trunk else 0, tone(Q[len(Q) // 2], big), sway, rough if big > .06 else 0, i, whole=trunk or big > .085)
     return m
 
 def light(m, puffs, size, density, spread=.55, floor=.05, lift=.0, seed=1):
@@ -93,10 +93,10 @@ def pickle_(w, strip, foot, sway, bl, P, N, V, tris, leafs, puff, shade, flare=.
 def cypress(seed, H, R, lean=(0, 0), split=.0):
     """A flame of upright plumes. Never smooth: some tufts break away, the point is never quite straight."""
     w = Wood(seed); rng = w.rng; axis = lambda t: np.array([lean[0] * t * t + .12 * np.sin(t * 5 + seed), 0, lean[1] * t * t + .1 * np.sin(t * 4 + 1)]) ; k = w.node(np.zeros(3), UP, -1, "trunk"); w.curve(np.zeros(3), axis(1) + UP * H * .9, UP, UP, k, "trunk", .7, .004); w.thickness(.17, .02, 2.2); w.r = np.interp([q[1] for q in w.p], [0, H * .9], [.17, .03])
-    n = 4200; t = (np.arange(n) + .5) / n; t = .035 + .965 * t ** 1.22; a = np.arange(n) * 2.399963; prof = np.minimum(1, (t / .16) ** .55) * np.maximum(0, 1 - np.maximum(0, t - .26) / .74) ** .92
+    n = 4200; t = (np.arange(n) + .5) / n; t = .035 + .965 * t ** 1.22; a = np.arange(n) * 2.399963; prof = np.minimum(1, (t / .16) ** .55) * np.maximum(0, 1 - np.maximum(0, t - .3) / .7) ** .74
     lump = 1 + .13 * np.sin(a * 3 + t * 17 + seed) + .10 * np.sin(a * 5 - t * 31) + .07 * np.sin(a * 2 + t * 53) - split * np.exp(-((np.mod(a - t * 1.5, 6.283) - 3) / .35) ** 2) * (t > .35); deep = np.where(rng.random(n) < .24, rng.uniform(.45, .8, n), 1.); r = (R * prof + .05) * lump * deep
     P = np.array([axis(q) for q in t]) + np.stack([np.cos(a) * r, t * (H - .45) + .1, np.sin(a) * r], 1); N = unit(np.stack([np.cos(a), np.full(n, .28), np.sin(a)], 1)); V = unit(N + rng.normal(0, .16, P.shape)); sway = lambda p: .1 + .75 * (p[1] / H) ** 1.5
-    return pickle_(w, "cypress", .17, sway, ([(.05, 8, 1.2)], [(.05, 5, 3.)]), P, N, V, (5300, 1500), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("cypress0", "cypress1"), (1.08, 1.58)[lod], (.52, .52)[lod], .13, .09, tuck=.42, taper=lambda p: 1.05 - .62 * np.clip(p[1] / H, 0, 1) ** 3), (P, np.ones(n)), dict(density=1.5, spread=.75, floor=.1), .5)
+    return pickle_(w, "cypress", .17, sway, ([(.05, 8, 1.2)], [(.05, 5, 3.)]), P, N, V, (5300, 1500), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("cypress0", "cypress1"), (1.08, 1.58)[lod], (.52, .52)[lod], .13, .09, tuck=.42, taper=lambda p: 1.05 - .62 * np.clip(p[1] / H, 0, 1) ** 3), (P, np.ones(n)), dict(density=1.15, spread=.75, floor=.12), .5)
 
 def plane(seed, H, R, bole, lean=(0, 0)):
     """City plane: cut back again and again, so heavy knuckled limbs go up like a candlestick and young shoots carry big leaves."""
@@ -131,7 +131,7 @@ def oleander(seed, colour, H=2.4, R=1.15):
     w = Wood(seed); rng = w.rng; root = w.node(np.zeros(3) - UP * .05, UP, -1, "trunk"); P, N, T = [], [], []
     for i in range(24):
         a = i * 2.399963; q = np.sqrt((i + .5) / 24); e = np.array([np.cos(a) * q * R * .8, (H - .5) * (1 - .42 * q ** 2.2) * rng.uniform(.86, 1.02), np.sin(a) * q * R * .8]); k = w.curve(np.array([np.cos(a), 0, np.sin(a)]) * .13 * q - UP * .05, e, UP + np.array([np.cos(a), 0, np.sin(a)]) * q * .5, UP + np.array([np.cos(a), 0, np.sin(a)]) * q * .8, root, "limb", .3, .035)
-        for j in range(30): h = rng.random() ** .75; c = np.array([e[0], 0, e[2]]) * (.72 + .33 * np.sin(min(1, h * 1.25) * 1.57)) + UP * (.16 + (e[1] - .16) * h); d = unit(np.array([np.cos(a) * q, .5, np.sin(a) * q]) + rng.normal(0, .55, 3)); P.append(c + d * rng.uniform(.05, .22)); N.append(d); T.append(h > .72 and rng.random() < .62)
+        for j in range(30): h = rng.random() ** .75; c = np.array([e[0], 0, e[2]]) * (.72 + .33 * np.sin(min(1, h * 1.25) * 1.57)) + UP * (.16 + (e[1] - .16) * h); d = unit(np.array([np.cos(a) * q, .5, np.sin(a) * q]) + rng.normal(0, .55, 3)); P.append(c + d * rng.uniform(.05, .22)); N.append(d); T.append(h > .72 and rng.random() < .42)
     w.thickness(.05, .009, 2.2); w.r = np.clip(w.r, .009, .02); P, N, T = np.array(P), np.array(N), np.array(T); mid = np.array([0, H * .4, 0]); V = unit(N * .4 + unit((P - mid) / [R, H * .55, R]) * .8 + rng.normal(0, .12, P.shape)); sway = lambda p: float(np.clip(p[1] / H, 0, 1) ** 1.5 * .7)
     x0, y0, x1, y1 = UV[colour]; UV["olean_leaf"] = (x0, y0 + (y1 - y0) * .40, x1, y1)
     def leafs(ids, lod):
@@ -144,8 +144,8 @@ KINDS = {
     "pine_a": lambda: pine(11, 15.4, 5.3, 3.3, 7.6, .30, 3, lean=(-.8, .3), pads=38, hang=7, tufts=4600, off=(.3, 0), pad=(1.05, 1.5)),                      # old and wide
     "pine_b": lambda: pine(27, 14.0, 4.6, 3.7, 6.4, .27, 2, lean=(1.5, -.6), pads=33, hang=6, tufts=4400, off=(.7, -.3), bend=1.6, squash=.88, sag=.5),   # crooked, two limbs
     "pine_c": lambda: pine(43, 13.2, 3.9, 4.3, 7.0, .215, 4, lean=(.25, .2), pads=36, hang=4, tufts=4400, pad=(.95, 1.4), sag=.0),               # young, still round
-    "cypress_a": lambda: cypress(3, 13.4, 1.25, (.25, .1)),
-    "cypress_b": lambda: cypress(8, 10.8, 1.05, (-.35, .2), .28),
+    "cypress_a": lambda: cypress(3, 13.4, .95, (.25, .1)),
+    "cypress_b": lambda: cypress(8, 10.8, .80, (-.35, .2), .28),
     "tree_plane_a": lambda: plane(4, 11.2, 4.0, 3.5),
     "tree_plane_b": lambda: plane(9, 9.6, 3.5, 3.0, (.3, -.2)),
     "lemon_a": lambda: lemon(),

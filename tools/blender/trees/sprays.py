@@ -24,7 +24,7 @@ def wood(cell, pts, w0, w1, col=(.105, .072, .05)):
     pts = np.asarray(pts, float); w = np.linspace(w0, w1, len(pts)); c = np.array(col) * rng.uniform(.8, 1.2, (len(pts) - 1, 1)); ribbon(cell, pts[:-1], pts[1:], (w[:-1] + w[1:]) / 2, w[1:], c, c, .0, np.tile([0, 0, 1.], (len(pts) - 1, 1)))
 def arc(a, b, lift, n=8):
     t = np.linspace(0, 1, n)[:, None]; a, b = np.array(a, float), np.array(b, float); return a + (b - a) * t + np.array(lift) * (t * (1 - t) * 4) * .5
-OLD, NEW = np.array([.040, .066, .026]), np.array([.120, .158, .062])
+OLD, NEW = np.array([.040, .066, .026]), np.array([.092, .130, .050])
 def brush(cell, tip, axis, n, L, body, spread=(.35, 1.0), w=.0021, dry=.02):
     """The end of a shoot: needles in pairs all round the last centimetres, leaning forward, paler at the point."""
     axis = unit(np.array(axis, float)); e = unit(np.cross(axis, [.3, .2, 1.])); g = np.cross(axis, e); s = rng.random(n) ** .8; a = np.arange(n) * 2.399963; tilt = rng.uniform(*spread, n) * (1.12 - .62 * s); d = axis * np.cos(tilt)[:, None] + (e * np.cos(a)[:, None] + g * np.sin(a)[:, None]) * np.sin(tilt)[:, None]
@@ -33,19 +33,19 @@ def brush(cell, tip, axis, n, L, body, spread=(.35, 1.0), w=.0021, dry=.02):
 def pine(name, n, tilt, seed):
     global rng; rng = np.random.default_rng(seed); c = Cell(name); tips = []
     for i in range(n):
-        a = (i + .5) / n * 2 - 1 + rng.normal(0, .07); q = rng.uniform(.62, 1) if i % 3 else rng.uniform(.3, .6); x = np.sin(a * 1.25) * .37 * (.55 + .45 * q) + rng.normal(0, .015); y = .2 + .56 * q * np.cos(a * 1.0) + rng.normal(0, .02); tips.append((np.array([x + tilt * y * .1, y, rng.uniform(-.16, .16)]), a))
+        a = (i + .5) / n * 2 - 1 + rng.normal(0, .07); q = (rng.uniform(.8, 1), rng.uniform(.55, .85), rng.uniform(.25, .6))[i % 3]; x = np.sin(a * 1.25) * .41 * (.5 + .5 * q) + rng.normal(0, .02); y = .2 + .63 * q * np.cos(a * .95) + rng.normal(0, .02); tips.append((np.array([x + tilt * y * .1, y, rng.uniform(-.16, .16)]), a))
     main = arc((0, -.01, 0), (tilt * .1, .5, 0), (rng.normal(0, .06), 0, 0), 9); wood(c, main, .0085, .004)
     for t, a in sorted(tips, key=lambda q: q[0][2]):
-        s = main[int(np.clip((t[1] - .22) * 9, 1, 8))]; p = arc(s, t, (np.sin(a) * .06, -.05, 0), 7); wood(c, p, .0045, .0028); ax = unit(p[-1] - p[-2]) * .55 + np.array([0, .75, 0]) + rng.normal(0, .1, 3); brush(c, t, ax, 150, .155, .13)
-        if rng.random() < .55: q = p[4] + rng.normal(0, .02, 3); brush(c, q + [0, .03, 0], ax + rng.normal(0, .3, 3), 70, .125, .07)
+        s = main[int(np.clip((t[1] - .22) * 9, 1, 8))]; p = arc(s, t, (np.sin(a) * .06, -.05, 0), 7); wood(c, p, .0045, .0028); ax = unit(p[-1] - p[-2]) * .55 + np.array([0, .75, 0]) + rng.normal(0, .1, 3); brush(c, t, ax, 105, .098, .10, w=.0019)
+        if rng.random() < .55: q = p[4] + rng.normal(0, .02, 3); brush(c, q + [0, .03, 0], ax + rng.normal(0, .3, 3), 55, .085, .06, w=.0019)
 def pine_top():
     """The same tufts seen from the end of the shoot: stars of needles, big and small, with sky between them."""
     global rng; rng = np.random.default_rng(31); c = Cell("pine_top"); o = np.array([0, .5, 0]); pts = []
-    for i in range(23): q = np.sqrt((i + .4) / 23) * .355; a = i * 2.399963 + rng.normal(0, .2); pts.append(o + [np.cos(a) * q, np.sin(a) * q, rng.uniform(-.1, .1)])
-    for p in sorted(pts, key=lambda p: p[2]): wood(c, arc(o + [0, 0, -.2], p + [0, 0, -.12], (rng.normal(0, .05), rng.normal(0, .05), 0), 6), .0055, .003); out_ = (p - o) * [1.6, 1.6, 0] + [0, 0, .8]; brush(c, p, out_ + rng.normal(0, .12, 3), 135, .15, .07, spread=(.45, 1.45))
+    for i in range(46): q = np.sqrt((i + .4) / 46) * .405; a = i * 2.399963 + rng.normal(0, .2); pts.append(o + [np.cos(a) * q, np.sin(a) * q, rng.uniform(-.1, .1)])
+    for p in sorted(pts, key=lambda p: p[2]): wood(c, arc(o + [0, 0, -.2], p + [0, 0, -.12], (rng.normal(0, .05), rng.normal(0, .05), 0), 6), .0055, .003); out_ = (p - o) * [1.6, 1.6, 0] + [0, 0, .8]; brush(c, p, out_ + rng.normal(0, .12, 3), 95, .096, .05, spread=(.45, 1.45), w=.0019)
 def cypress(name, seed):
     """Flat plumes of scales that all point up, split again and again."""
-    global rng; rng = np.random.default_rng(seed); c = Cell(name); dark, pale = np.array([.030, .050, .024]), np.array([.078, .105, .045])
+    global rng; rng = np.random.default_rng(seed); c = Cell(name); dark, pale = np.array([.038, .060, .029]), np.array([.092, .122, .053])
     def plume(p, d, L, lev, z):
         q = arc(p, p + d * L, (rng.normal(0, .1) * L, 0, 0), 7); w = [.006, .0046, .0036][lev]; t = np.linspace(0, 1, 7); col = dark + (pale - dark) * (t[:-1, None] * .6 + .15 * lev + rng.uniform(-.1, .2)); ribbon(c, q[:-1], q[1:], w, w * .8, col, col * 1.1, .25 + .2 * lev, unit(np.tile([d[0] * .7, .25, .8], (6, 1)) + rng.normal(0, .2, (6, 3))))
         if lev < 2:
@@ -78,8 +78,11 @@ def oleander(name, petal, eye, seed):
     for x, y, z in ((-.1, .56, -.12), (.11, .52, -.1), (0, .72, 0)):
         s = arc((x * .15, -.01, z), (x, y, z), (x * .3, 0, 0), 12); wood(c, s, .006, .003, (.11, .12, .06))
         for i in range(2, 12):
-            for j in range(3): a = j * 2.09 + i * 1.05 + rng.normal(0, .2); d = np.array([np.cos(a) * .62, .62 + rng.normal(0, .1), np.sin(a) * .6]); blade(c, s[i], d, .2 * rng.uniform(.75, 1.1), .021, (rng.normal(0, .3), .3, 1 if rng.random() < .85 else -1), (.060, .100, .040), (.105, .135, .075), .5, lance, .45, .08)
-    fl = [np.array([np.cos(i * 2.4) * np.sqrt(i / 17) * .165, .775 + np.sin(i * 2.4) * np.sqrt(i / 17) * .15, .1 + .06 * (1 - i / 17) + rng.uniform(-.03, .03)]) for i in range(17)]
+            for j in range(3):
+                a = j * 2.09 + i * 1.05 + rng.normal(0, .2); d = np.array([np.cos(a) * .62, .62 + rng.normal(0, .1), np.sin(a) * .6])
+                if s[i][1] + .16 > .585: continue      # the lower part is also used alone, as a spray without flowers: nothing may cross the cut
+                blade(c, s[i], d, .2 * rng.uniform(.75, 1.1), .021, (rng.normal(0, .3), .3, 1 if rng.random() < .85 else -1), (.060, .100, .040), (.105, .135, .075), .5, lance, .45, .08)
+    fl = [np.array([np.cos(i * 2.4) * np.sqrt(i / 17) * .165, .805 + np.sin(i * 2.4) * np.sqrt(i / 17) * .13, .1 + .06 * (1 - i / 17) + rng.uniform(-.03, .03)]) for i in range(17)]
     for p in fl: wood(c, arc((0, .68, .02), p, (0, -.03, 0), 5), .0028, .0018, (.13, .15, .07))
     for p in sorted(fl, key=lambda p: p[2]):
         if rng.random() < .2:       # still closed
@@ -87,8 +90,8 @@ def oleander(name, petal, eye, seed):
         f = unit(np.array([p[0] * 2.4, (p[1] - .76) * 2.2, .8]) + rng.normal(0, .2, 3)); e = unit(np.cross(f, [0, 1, .1])); g = np.cross(f, e); a0 = rng.uniform(0, 6); R = rng.uniform(.045, .058)
         for j in range(5): a = a0 + j * 1.2566; d = e * np.cos(a) + g * np.sin(a) + f * .18; blade(c, p, d, R, R * .47, f + (e * np.sin(a) - g * np.cos(a)) * .3, np.array(petal), np.array(petal) * .9, .85, lambda t: np.sin(np.pi * np.clip(t, .06, 1) ** 1.35 * .93 + .08) ** .6, -.12, -.1, 6)
         k = 9; a = np.linspace(0, 2 * np.pi, k + 1)[:-1]; put(c(np.concatenate([[p + f * .012], p + f * .01 + (e * np.cos(a)[:, None] + g * np.sin(a)[:, None]) * R * .2])), [[0, i + 1, (i + 1) % k + 1] for i in range(k)], eye, .4, f)
-pine("pine0", 13, 0, 1); pine("pine1", 15, .5, 2); pine("pine2", 11, -.5, 3); pine_top(); cypress("cypress0", 4); cypress("cypress1", 6)
-leafy("plane", "palm", 74, 7, (.085, .125, .038), (.13, .155, .075), .21); leafy("lemon", "egg", 95, 8, (.050, .092, .024), (.105, .14, .055), .2, .25)
+pine("pine0", 30, 0, 1); pine("pine1", 34, .5, 2); pine("pine2", 26, -.5, 3); pine_top(); cypress("cypress0", 4); cypress("cypress1", 6)
+leafy("plane", "palm", 210, 7, (.075, .115, .036), (.12, .145, .072), .125); leafy("lemon", "egg", 95, 8, (.050, .092, .024), (.105, .14, .055), .2, .25)
 oleander("pink", (.66, .155, .24), (.55, .08, .16), 9); oleander("white", (.74, .72, .66), (.62, .60, .34), 10)
 # lemon skin: a full swatch, pitted
 c = Cell("lemon_skin"); g = 64; x, y = np.meshgrid(np.linspace(-.5, .5, g), np.linspace(0, 1, g)); h = rng.normal(0, 1, (g, g)); col = np.array([.68, .47, .045]) * (1 + .10 * np.clip(h, -2, 1))[..., None]; nn = unit(np.stack([np.gradient(h, axis=1) * .16, np.gradient(h, axis=0) * .16, np.ones((g, g))], -1)); i, j = np.meshgrid(np.arange(g - 1), np.arange(g - 1), indexing="ij"); q = (i * g + j).ravel(); f = np.concatenate([np.stack([q, q + 1, q + g + 1], 1), np.stack([q, q + g + 1, q + g], 1)]); k = count; put(c(np.stack([x, y, 0 * x], -1).reshape(-1, 3)), f, col.reshape(-1, 3), .3, [0, 0, 1.]); NRM[-1] = nn.reshape(-1, 3)

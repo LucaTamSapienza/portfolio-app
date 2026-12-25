@@ -71,7 +71,7 @@ def tube(m, P, r, n, strip, flare=0., tone=.5, sway=lambda p: 0., rough=0., seed
     d = A[:, None] * np.cos(a)[None, :, None] + B[:, None] * np.sin(a)[None, :, None]; Q = P[:, None] + d * R[..., None]; slope = np.gradient(r, np.maximum(L, 1e-6) + np.arange(k) * 1e-6) if k > 1 else 0 * r; N = unit(d - T[:, None] * slope[:, None, None])
     round_ = 2 * np.pi * r.mean()
     if whole: f = a / (2 * np.pi); span = 1.; scale = max(round_, 1.2)
-    else: span = min(.5, round_ / 2 / W + .06); f = o0 + span * (1 - np.abs(a / np.pi - 1)); scale = round_ / 2 / span
+    else: span = min(.5, round_ / 2 / W + .06); h = n // 2; f = o0 + span * np.r_[np.arange(h + 1) / h, np.arange(n - h - 1, -1, -1) / (n - h)]; scale = round_ / 2 / span
     U = np.stack([np.broadcast_to(u0 + (u1 - u0) * (.004 + .992 * f), (k, n + 1)), np.broadcast_to(((L / scale + v0) / VREP)[:, None], (k, n + 1))], -1)
     C = np.stack([np.ones((k, n + 1)), np.broadcast_to(np.array([sway(p) for p in P])[:, None], (k, n + 1)), np.full((k, n + 1), tone), np.ones((k, n + 1))], -1)
     i, j = np.meshgrid(np.arange(k - 1), np.arange(n), indexing="ij"); q = (i * (n + 1) + j).ravel(); F = np.concatenate([np.stack([q, q + n + 1, q + 1], 1), np.stack([q + 1, q + n + 1, q + n + 2], 1)]); 

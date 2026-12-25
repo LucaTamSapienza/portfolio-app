@@ -8,7 +8,7 @@ import type { FarPine, Probes } from "./level.ts";
 import { STATIC } from "./sun.ts";
 import { KINDS, modelOf, share } from "./woods.ts";
 
-const { Fn, attribute, cameraViewMatrix, dFdx, dFdy, float, frontFacing, interleavedGradientNoise, max, mix, normalLocal, normalWorld, positionLocal, positionPrevious, positionView, positionWorld, screenCoordinate, sign, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+const { Fn, attribute, cameraViewMatrix, dFdx, dFdy, float, frontFacing, interleavedGradientNoise, max, mix, normalLocal, normalWorld, positionLocal, positionPrevious, positionView, positionViewDirection, positionWorld, screenCoordinate, sign, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
 /** Bark repeats upwards: v is stored divided by this. */
@@ -20,6 +20,14 @@ type Model = (Part[] | null)[];
 interface Spot { m: Matrix4; x: number; y: number; z: number; tone: number; /** Out of reach: no shadow, no reflection, never in full detail. */ far?: boolean }
 /** What each copy carries: height of its ground, how much of it is drawn (see `keep`), how much wind, its own shade of green. */
 const INFO = 4;
+
+/** A tuft is mostly holes and shade. With the sun behind you it is bright; against the sun you see the dark side of the needles and a little light coming through. */
+class Needles extends MeshSSSNodeMaterial {
+  setupLightingModel() {
+    const m = super.setupLightingModel() as N, direct = m.direct.bind(m);
+    m.direct = (o: N, b: N) => direct({ ...o, lightColor: o.lightColor.mul(mix(float(1), float(0.3), smoothstep(-0.2, 0.9, positionViewDirection.dot(o.lightDirection).negate()))) }, b); return m;
+  }
+}
 
 /** All the copies of one model. */
 class Stand {
@@ -55,7 +63,9 @@ function openSky(p: Probes | null, night: boolean) {
     all.sort((a, b) => a[0] - b[0]); const from = Math.floor(all.length * 0.6), to = Math.max(from + 1, Math.floor(all.length * 0.9)), c = out[f].setRGB(0, 0, 0); for (const [, v] of all.slice(from, to)) { const e = 2 ** ((v >>> 27) - 24) / (to - from); c.r += (v & 511) * e; c.g += ((v >>> 9) & 511) * e; c.b += ((v >>> 18) & 511) * e; }
   }
   // after dark the lamps are below: they reach the underside of a crown and little else
-  if (night) { const under = out[3].clone().lerp(out[0], 0.5); out.forEach((c, f) => c.multiplyScalar([0.42, 0.42, 0.16, 1, 0.42, 0.42][f])); out[3].copy(under).multiplyScalar(1.15); }
+  if (night) { const under = out[3].clone().lerp(out[0], 0.5); out.forEach((c, f) => c.multiplyScalar([0.42, 0.42, 0.16, 1, 0.42, 0.42][f])); out[3].copy(under).multiplyScalar(1.15);
+    // and the sky over a city is never black
+    const glow = new Color(0.55, 0.75, 1.25).multiplyScalar((under.r * 0.21 + under.g * 0.72 + under.b * 0.07) * 0.22); out.forEach((c, f) => c.add(glow.clone().multiplyScalar(f === 2 ? 1 : f === 3 ? 0 : 0.6))); }
   return out;
 }
 
@@ -92,11 +102,11 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     return mix(probes.node(positionWorld, n, own.x), open, smoothstep(2.5, 8, positionWorld.y.sub(own.x)));
   };
   /** Where u and v run on the surface, seen from the eye. */
-  const frame = () => { const px = dFdx(positionView), py = dFdy(positionView), ux = dFdx(p), uy = dFdy(p), s = sign(ux.x.mul(uy.y).sub(ux.y.mul(uy.x))); return [px.mul(uy.y).sub(py.mul(ux.y)).mul(s).normalize(), px.mul(uy.x).sub(py.mul(ux.x)).mul(s).normalize()]; };
+  const frame = () => { const px = dFdx(positionView), py = dFdy(positionView), ux = dFdx(p), uy = dFdy(p), s = sign(ux.x.mul(uy.y).sub(ux.y.mul(uy.x))); const dir = (v: N) => v.div(max(v.length(), 1e-7)); return [dir(px.mul(uy.y).sub(py.mul(ux.y)).mul(s)), dir(px.mul(uy.x).sub(py.mul(ux.x)).mul(s))]; };
   const still = varying(cameraViewMatrix.transformDirection(normalLocal)) as N;
 
   const materials = (probes: Probes | null, night: boolean) => {
-    const bark = new MeshStandardNodeMaterial() as N, leaf = new MeshSSSNodeMaterial() as N, made = { bark, leaf };
+    const bark = new MeshStandardNodeMaterial() as N, leaf = new Needles() as N, made = { bark, leaf };
     for (const m of [bark, leaf]) { m.metalness = 0; m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x); }
     bark.name = "bark"; leaf.name = "leaf";
     { // old wood is grey, the limbs up in the light are pink
@@ -108,10 +118,12 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
       const ruffle = face.add(t.mul(xy.x).add(b.mul(xy.y.negate())).mul(0.55)), flat = t.mul(xy.x).add(b.mul(xy.y.negate())).add(face.mul(out).mul(max(float(1).sub(xy.dot(xy)), 0.02).sqrt()));
       leaf.normalNode = mix(ruffle, flat, whole).normalize();
       // no two trees are the same green, no two tufts either; what is deep inside is older and darker
-      const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade), a = c.a.add(noise.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.6 : 0));
+      const shade = mix(vec3(0.86, 0.94, 0.92), vec3(1.16, 1.07, 0.92), own.w).mul(tint.z.sub(0.5).mul(0.34).add(1)).mul(tint.x.mul(0.45).add(0.55)), col = c.rgb.mul(shade), 
+        // needles are thinner than a pixel: let through as much light as they really do, every tuft with its own grain
+        dust = interleavedGradientNoise(screenCoordinate.yx.add(frameNo.mul(3.137)).add(17)).add(tint.z.mul(7.31)).fract(), a = c.a.sub(0.5).mul(grain ? 1.4 : 1).add(0.5).add(dust.sub(0.5).mul(own.z.min(1)).mul(grain ? 0.95 : 0));
       // a picture of a tree seen from its edge is a line: it steps aside for the other one
       const edge = mix(float(1), smoothstep(0.12, 0.4, face.dot(positionView.normalize()).abs()), whole); leaf.colorNode = vec4(col, a.mul(step(noise.add(0.618).fract(), edge))); leaf.alphaTest = 0.5; leaf.side = DoubleSide; leaf.shadowSide = DoubleSide; leaf.roughnessNode = float(0.62); leaf.specularIntensity = 0.4;
-      leaf.thicknessColorNode = col.mul(vec3(1.5, 1.6, 0.5)).mul(n.z.mul(1.2).add(0.1)); leaf.thicknessDistortionNode = float(0.25); leaf.thicknessAmbientNode = float(0.10); leaf.thicknessAttenuationNode = float(1); leaf.thicknessPowerNode = float(3); leaf.thicknessScaleNode = float(2.2);
+      leaf.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(1.25, 1.3, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)); leaf.thicknessDistortionNode = float(0.25); leaf.thicknessAmbientNode = float(0.05); leaf.thicknessAttenuationNode = float(1); leaf.thicknessPowerNode = float(3); leaf.thicknessScaleNode = float(1.8);
     }
     return made as Record<string, Material>;
   };
