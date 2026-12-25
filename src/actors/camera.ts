@@ -1,5 +1,6 @@
 // The eye behind the rider: it lags, breathes with the speed, looks into the corner before the nose does.
 import { PerspectiveCamera, Quaternion, Vector3 } from "three/webgpu";
+import { gentle } from "../core/gentle.ts";
 import { Spring, clamp, damp, dampAngle, lerp, noise1, smooth, wrap } from "../core/math.ts";
 import type { Input } from "../core/input.ts";
 import type { Colliders } from "../world/collide.ts";
@@ -109,7 +110,7 @@ export class CameraRig {
     // hand-held, and rougher on cobbles
     this.shake = damp(this.shake, 0, 5, dt);
     const n = (k: number, f: number) => (noise1(this.t * f + k * 17.3) - 0.5) * 2;
-    const amp = 0.0016 + s.rattle * 0.0042 * smooth(2, 14, v) + this.shake * 0.05;
+    const amp = gentle ? 0 : 0.0016 + s.rattle * 0.0042 * smooth(2, 14, v) + this.shake * 0.05;
     this.a.set(n(1, 13), n(2, 15), n(3, 11)).multiplyScalar(amp); this.pos.add(this.a);
     this.tgt.y += 0.06; this.tgt.x += n(4, 0.35) * 0.012; this.tgt.y += n(5, 0.3) * 0.01;
 

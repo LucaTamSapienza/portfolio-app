@@ -40,8 +40,8 @@ function crisp(t: N, exposure: N, amount: number): N {
   const under = min(lo, e).div(max(hi.mul(4), 1e-4)), over = max(hi, e).oneMinus().div(min(lo.mul(4).sub(4), -1e-4)), k = max(under.negate(), over), lobe = clamp(max(k.r, max(k.g, k.b)), -0.1875, 0).mul(known.mul(amount)).toVar();
   const s = b.add(d).add(f).add(h).mul(lobe).add(e).div(lobe.mul(4).add(1)).max(0).toVar(), q = s.mul(s).toVar(); return q.div(max(luminance(q).oneMinus(), 0.02)); // squeezed light, let go again: it comes back already exposed
 }
-/** Looks along the way a thing travels while the shutter is open. */
-const PATH = 11;
+/** Looks along the way a thing travels while the shutter is open: a few where it is short, many where it is long and its steps would show. Pixels from one to the other. */
+const PATH = 9, LONG = 27, STEP = 20;
 /** That way, across the picture: never longer than seven hundredths of its height. */
 const path = (velocity: N, shutter: N, size: N): N => { const seen = velocity.sample(uv()).toVar(), way = seen.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(seen.w).toVar(); way.mulAssign(min(float(size.y).mul(0.07).div(length(way.mul(size)).max(1e-3)), 1)); return way; };
 /** What moves across the picture leaves a trace on it, as on film: the road under the wheels, the wall that goes by. Who rides along with the camera stays sharp,
@@ -50,7 +50,8 @@ function trail(sharp: N, t: N, velocity: N, way: N, size: N, shutter: N, exposur
   const col = sharp.toVar(), px = length(way.mul(size)).toVar();
   If(px.greaterThan(1), () => {
     const n = interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.6).add(0.5).toVar(), sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar();
-    Loop(PATH, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(PATH).sub(0.5))).toVar(), as = length(velocity.sample(at).xy.mul(vec2(0.5, -0.5)).mul(shutter)).div(own), w = smoothstep(0.25, 0.7, as).add(1e-3).toVar(); sum.addAssign(vec4(min(t.sample(at).level(float(0)).rgb, vec3(40)), 1).mul(w)); });
+    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), as = length(velocity.sample(at).xy.mul(vec2(0.5, -0.5)).mul(shutter)).div(own), w = smoothstep(0.25, 0.7, as).add(1e-3).toVar(); sum.addAssign(vec4(min(t.sample(at).level(float(0)).rgb, vec3(40)), 1).mul(w)); });
+    If(px.lessThan(STEP), () => gather(PATH)).Else(() => gather(LONG));
     col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), smoothstep(1, 3, px)));
   }); return col;
 }
