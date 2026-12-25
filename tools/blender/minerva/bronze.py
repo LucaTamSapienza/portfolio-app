@@ -8,10 +8,10 @@ from scipy.interpolate import griddata, NearestNDInterpolator
 from PIL import Image
 sys.path.insert(0, str(Path(__file__).parent)); from plan import *
 W = Path(sys.argv[1]); S = 2048; rng = np.random.default_rng(1935); sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, "f8") - a) / (b - a), 0, 1))
-def grain(h, w, cell, seed, oct=4, gain=.55, wrap=False):
+def grain(h, w, cell, seed, oct=4, gain=.55, wrap=False, order=1):
     r = np.random.default_rng(seed); out = np.zeros((h, w), "f4"); a = 1.0; t = 0
     for o in range(oct):
-        cy, cx = (cell if isinstance(cell, tuple) else (cell, cell)); cy, cx = max(1.5, cy / 2 ** o), max(1.5, cx / 2 ** o); g = r.normal(size=(int(h / cy) + 4, int(w / cx) + 4)).astype("f4"); yy, xx = np.meshgrid(np.arange(h) / cy + 1, np.arange(w) / cx + 1, indexing="ij"); out += a * nd.map_coordinates(g, [yy, xx], order=1, mode="nearest"); t += a * a; a *= gain
+        cy, cx = (cell if isinstance(cell, tuple) else (cell, cell)); cy, cx = max(1.5, cy / 2 ** o), max(1.5, cx / 2 ** o); g = r.normal(size=(int(h / cy) + 4, int(w / cx) + 4)).astype("f4"); yy, xx = np.meshgrid(np.arange(h) / cy + 1, np.arange(w) / cx + 1, indexing="ij"); out += a * nd.map_coordinates(g, [yy, xx], order=order, mode="nearest"); t += a * a; a *= gain
     return out / np.sqrt(t)
 H = np.zeros((S, S), "f4"); PX = np.ones((S, S), "f4"); COL = np.zeros((S, S, 3), "f4"); RGH = np.zeros((S, S), "f4"); MET = np.zeros((S, S), "f4"); USED = np.zeros((S, S), bool)     # height in metres, metres of a pixel
 parts = {}; V, N, U, F, G = [], [], [], [], []; count = 0
@@ -35,7 +35,7 @@ P = np.load(W / "shield_points.npy"); ax = int(np.argmin(np.ptp(P, 0))); keep = 
 K = 1100; ix, iy = ((A[:, 0] * .52 + .5) * K).astype(int).clip(0, K - 1), ((A[:, 1] * .52 + .5) * K).astype(int).clip(0, K - 1); top = np.full((K, K), -9.0); np.maximum.at(top, (iy, ix), D); hole = top < -5; near = nd.distance_transform_edt(hole, return_distances=False, return_indices=True); top = top[near[0], near[1]]; fine = nd.gaussian_filter(top, 2.0) - nd.gaussian_filter(top, 41); fine = np.clip(fine, -.03, .03); DENTS = [(rng.uniform(0, np.pi), rng.uniform(.2, .88), rng.uniform(.008, .035)) for _ in range(34)]
 def relief(z):
     """The front of the shield, `z` texels for one of the sheet: its height in metres, and the masks that the colour needs."""
-    yy, xx = np.meshgrid((np.arange(HH * z) + .5) / z - .5, (np.arange(S * z) + .5) / z - .5, indexing="ij"); gx, gz = (xx + .5 - 1024) / SC / R, 1 - (yy - .5) / SC / R; gr = np.hypot(gx, gz); ga = np.arctan2(gz, gx); g_ = lambda cell, seed, o=4: grain(HH * z, S * z, cell * z, seed, o)
+    yy, xx = np.meshgrid((np.arange(HH * z) + .5) / z - .5, (np.arange(S * z) + .5) / z - .5, indexing="ij"); gx, gz = (xx + .5 - 1024) / SC / R, 1 - (yy - .5) / SC / R; gr = np.hypot(gx, gz); ga = np.arctan2(gz, gx); g_ = lambda cell, seed, o=4: grain(HH * z, S * z, cell * z, seed, o, order=3)      # round, not faceted: light from below draws every facet as a line
     rel = nd.map_coordinates(fine, [(np.clip(gz / .97, -1, 1) * .52 + .5) * K, (np.clip(gx / .97, -1, 1) * .52 + .5) * K], order=1); dents = np.zeros_like(rel, "f4")
     for a_, r_, w_ in DENTS: d_ = np.hypot(gx - r_ * np.cos(a_), gz - r_ * np.sin(a_)) / w_; dents += np.where(d_ < 3, -np.exp(-d_ ** 2) + .35 * np.exp(-((d_ - 1.35) / .3) ** 2), 0) * w_ * .30
     step = np.pi / 46; na = (np.round(ga / step) * step); nails = .0042 * np.sqrt(np.clip(1 - (np.hypot(gx - .931 * np.cos(na), gz - .931 * np.sin(na)) / .0095) ** 2, 0, 1)); ringh = sum(k * np.exp(-((gr - c) / w) ** 2) for c, w, k in ((.955, .013, .006), (.905, .006, .004), (.60, .005, .0035), (.615, .003, .002), (.44, .005, .003)))
@@ -97,7 +97,8 @@ zfront = np.zeros((S, S)) + 9; zfront[:HH] = gz * R; zfront[by:by + bh, :bw] = b
 w = zfront + .05 * g2 + .02 * g3; lime = sm(.05, .09, w) * sm(.26, .13, w) + .4 * sm(.30, .32, w) * sm(.40, .35, w); slime = sm(.10, .03, w); c = c * (1 - .35 * sm(.7, .1, w))[..., None]; c = c + (np.array([.42, .43, .36]) - c) * (lime * .55 * sm(-1.2, .6, g3))[..., None]; c = c + (np.array([.035, .055, .020]) - c) * (slime * .92)[..., None]; rough = np.clip(rough + .15 * lime - .45 * slime, .22, .95); met = met * (1 - np.clip(lime + slime, 0, 1))
 gyy, gxx = np.gradient(nd.gaussian_filter(H, .6)); nx, ny = -gxx / PX, gyy / PX; k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1); nm = np.stack([nx * k, ny * k, k], -1) * .5 + .5; cav = np.clip(1 + .22 * np.clip(hi, -2.5, 0), 0, 1)
 # her lamps are in the water and their light was baked on a smooth disc: what the hammer did shows only if it is shaded from below here. Flat is FLAT, so that a lit edge has somewhere to go; the game gives it back (BRONZE in goddess.ts)
-FLAT = .66; graze = np.clip((k - 1.25 * ny * k) / 1.0, .25, 1.5); cav = np.clip(FLAT * cav * graze, 0, 1)
+# Mostly what was modelled, little of what is only rough: grain that casts a shade looks like combed hair.
+sy_, sx_ = np.gradient(nd.gaussian_filter(H, 2.4)); ny_ = .72 * sy_ / PX + .28 * ny; k_ = 1 / np.sqrt((sx_ / PX) ** 2 + ny_ ** 2 + 1); FLAT = .66; graze = np.clip(k_ - 1.25 * ny_ * k_, .25, 1.5); cav = np.clip(FLAT * cav * graze, 0, 1)
 srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055); save = lambda a, f, s=S: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype("u1")).resize((s, s), Image.LANCZOS).save(W / f"bronze_{f}.png")
 save(srgb(np.clip(c, .02, .8)), "color"); save(nm, "normal"); save(np.stack([cav, rough, met], -1), "orm"); np.savez(W / "bronze.npz", P=np.vstack(V).astype("f4"), N=np.vstack(N).astype("f4"), U=np.vstack(U).astype("f4"), I=np.vstack(F).astype("u4"), names=np.array(G)); np.save(W / "bronze_used.npy", USED)
 zoom = lambda a: nd.zoom(a, 2, order=1, grid_mode=True, mode="nearest"); H2, P2 = zoom(H), zoom(PX) / 2; H2[:HH * 2] = relief(2)[0]; gyy, gxx = np.gradient(nd.gaussian_filter(H2, .7)); nx, ny = -gxx / P2, gyy / P2; k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1); save(np.stack([nx * k, ny * k, k], -1) * .5 + .5, "fine", 2 * S)
