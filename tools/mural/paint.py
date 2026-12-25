@@ -133,7 +133,8 @@ class Wall:
                 if len(q) == 1: path.lineTo(float(q[0][0]) + 0.1, float(q[0][1]))
                 s.getCanvas().drawPath(path, skia.Paint(AntiAlias=True, Color=skia.ColorWHITE, Style=skia.Paint.kStroke_Style, StrokeWidth=a["r"] * kx, StrokeCap=skia.Paint.kRound_Cap)); m = cv2.GaussianBlur(s.toarray(colorType=skia.kRGBA_8888_ColorType)[..., 3].astype(np.float32) / 255, (0, 0), a["r"] * 0.42 * kx); fog = bank.at("fine", X + int(round(x0 * ppm)), Y, w, h, i % 50); m = np.clip(m * 0.75 + step_(0.9, 1.5, fog + m * 1.6 - 0.35) * m * 0.7, 0, 1); put(b, m, a["colour"], np.full(m.shape, sum(a["when"]) / 2), a["op"])
         # damp climbs from the ground and lifts the paint; under the coping it only thins
-        n = lambda k: bank.at(k, int(round(x0 * ppm)), 0, W, H); xs = np.arange(W) / kx + x0; far = n("slow") * 0.7 + (np.interp(xs, np.arange(0, 109, 1.7), np.random.default_rng(77).normal(0, 0.95, 65)))[None]; Y_ = (TALL - np.arange(H) / ky)[:, None]; cover *= 1 - step_(1.7, 2.5, far * 0.8 + n("mid") * 0.5 + n("grain") * 0.26 + np.exp(-Y_ / 0.2) * 1.2 + np.exp(-(TALL - Y_) / 0.12) * 0.5) * 0.95
+        # two coats hold longer than one: the wall comes through the grounds, much less through figures and letters
+        coats = cv2.GaussianBlur(((t2 - np.minimum(t1, t2) > 0.05) & (t2 < 1)).astype(np.float32), (0, 0), max(6 * f, 0.6)); n = lambda k: bank.at(k, int(round(x0 * ppm)), 0, W, H); xs = np.arange(W) / kx + x0; far = n("slow") * 0.7 + (np.interp(xs, np.arange(0, 109, 1.7), np.random.default_rng(77).normal(0, 0.8, 65)))[None]; Y_ = (TALL - np.arange(H) / ky)[:, None]; cover *= 1 - step_(1.7, 2.5, far * 0.8 + n("mid") * 0.5 + n("grain") * 0.26 + np.exp(-Y_ / 0.2) * 1.2 + np.exp(-(TALL - Y_) / 0.12) * 0.5 - coats * 1.5) * 0.95
         t1 = np.where(t1 >= 1, t2, np.minimum(t1, t2)); return dict(art=np.clip(art, 0.021, 0.84), under=np.clip(under, 0.021, 0.84), when=np.dstack([t1, t2, cover]))
 
 

@@ -42,10 +42,10 @@ class Sheets {
       const lx = X * W * (1 - Math.abs(a) * 0.35 * X * X), ly = Y * H * (1 - Math.abs(b) * 0.35 * Y * Y), lz = a * W * (X * X - 0.33) + b * H * (Y * Y - 0.33) + c * W * X * Y + crease, up = near * near * s.lift;
       const tx = 2 * (qy * lz - qz * ly), ty = 2 * (qz * lx - qx * lz), tz = 2 * (qx * ly - qy * lx), o = j * 3; P[o] = s.at.x + lx + qw * tx + qy * tz - qz * ty; P[o + 1] = Math.max(floor, s.at.y + ly + qw * ty + qz * tx - qx * tz) + up; P[o + 2] = s.at.z + lz + qw * tz + qx * ty - qy * tx;
     }
-    this.pos.set(P, i * V * 3);
+    this.pos.set(P, i * V * 3); const sky = s.face & 1 ? -0.8 : 0.8; // paper lets the light through: a sheet on edge is still lit by the sky behind it
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) {
       const l = (y * VX + Math.max(0, x - 1)) * 3, r = (y * VX + Math.min(NX, x + 1)) * 3, u = (Math.max(0, y - 1) * VX + x) * 3, d = (Math.min(NY, y + 1) * VX + x) * 3, ax = P[r] - P[l], ay = P[r + 1] - P[l + 1], az = P[r + 2] - P[l + 2], bx = P[u] - P[d], by = P[u + 1] - P[d + 1], bz = P[u + 2] - P[d + 2];
-      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, k = 32767 / (Math.hypot(nx, ny, nz) || 1), o = (i * V + y * VX + x) * 4; this.nor[o] = nx * k; this.nor[o + 1] = ny * k; this.nor[o + 2] = nz * k;
+      const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, l1 = Math.hypot(nx, ny, nz) || 1, up = ny + sky * l1, k = 32767 / (Math.hypot(nx, up, nz) || 1), o = (i * V + y * VX + x) * 4; this.nor[o] = nx * k; this.nor[o + 1] = up * k; this.nor[o + 2] = nz * k;
     }
   }
   flush() { const a = this.mesh.geometry.attributes; a.position.needsUpdate = a.normal.needsUpdate = true; }
@@ -56,7 +56,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   const r = rng(11), paper = new Sheets(COUNT), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, cloud = place.plan.zones.cloud as { from: [number, number]; to: [number, number] }, Z = [178.0, 186.0]; let said = false, wet = 0, t = 0, ready = false, rustle = 0, gone = false;
   mesh.visible = false; place.root.add(mesh); asMoving(mesh);
   void Promise.all(["papers", "papers_orm"].map((f) => g.assets.ktx2.loadAsync(`${g.assets.base}mural/${f}.ktx2`))).then(([map, orm]) => { if (gone) return; map.colorSpace = SRGBColorSpace; map.anisotropy = g.stage.tier.aniso; Object.assign(paper.look, { map, orm }); ready = true; }).catch((e) => console.warn("papers:", e));
-  const S: Sheet[] = Array.from({ length: COUNT }, (_, i) => ({ at: new Vector3(rain.from + 4 + r() * (rain.to - rain.from - 10), r() < 0.45 ? 0 : 0.6 + r() * 5, 178.4 + r() * 7.2), v: new Vector3(), q: new Quaternion().setFromEuler(new Euler(-Math.PI / 2 + (r() - 0.5), r() - 0.5, r() * 6.28)), w: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), k: r(), page: i % 2, down: 0, soak: 0, bend: [0, 0, 0], worn: 0.0005, corner: Math.floor(r() * 4), lift: 0, face: -1 }));
+  const S: Sheet[] = Array.from({ length: COUNT }, (_, i) => ({ at: new Vector3(rain.from + 4 + r() * 54, r() < 0.45 ? 0 : 0.6 + r() * 5, 178.4 + r() * 7.2), v: new Vector3(), q: new Quaternion().setFromEuler(new Euler(-Math.PI / 2 + (r() - 0.5), r() - 0.5, r() * 6.28)), w: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), k: r(), page: i % 2, down: 0, soak: 0, bend: [0, 0, 0], worn: 0.0005, corner: Math.floor(r() * 4), lift: 0, face: -1 }));
 
   const fly = (s: Sheet, h: number, gust: number, floor: number) => {
     const b = g.rider.bike, speed = Math.abs(b.speed), sx = Math.sin(b.yaw), sz = Math.cos(b.yaw), dx = s.at.x - b.x, dz = s.at.z - b.z, along = dx * sx + dz * sz, side = dx * sz - dz * sx, up = s.at.y - floor;
@@ -96,7 +96,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
         const y = place.ground.height(s.at.x, s.at.z), floor = y + 0.004 + (i % 11) * 0.0007, was = s.down; for (let k = 0; k < steps; k++) fly(s, h, gust, floor); if (was > 0 && s.down === 0) thrown++;
         if (s.at.z < Z[0] || s.at.z > Z[1]) { s.v.z *= -0.3; s.at.z = clamp(s.at.z, Z[0], Z[1]); }
         // whoever is left behind comes back from above, dry, further on: the street never runs out of them
-        if (s.at.x > rain.to - 3 || s.at.x < b.x - (b.speed > 3 ? 9 : 24)) { s.at.set(clamp(b.x + 16 + s.k * 30 + r() * 12, rain.from + 4, rain.to - 8), y + 2.6 + r() * 8, 178.6 + r() * 6.8); if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0; s.worn = 0.0005; s.lift = 0; } }
+        if (s.at.x > rain.to - 3 || s.at.x < b.x - (b.speed > 3 ? 9 : 24)) { s.at.set(clamp(b.x + 13 + s.k * 26 + r() * 9, rain.from + 4, rain.to - 8), y + 2.2 + r() * 6.5, 178.6 + r() * 6.8); if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0; s.worn = 0.0005; s.lift = 0; } }
         n.set(0, 0, 1).applyQuaternion(s.q); paper.turn(i, s, n.x * (eye.x - s.at.x) + n.y * (eye.y - s.at.y) + n.z * (eye.z - s.at.z) < 0); paper.write(i, s, floor);
       }); paper.flush(); rustle -= dt; if (thrown && rustle < 0) { g.sound.hit("paper", 0.5); rustle = 0.5; }
     },

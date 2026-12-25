@@ -13,7 +13,7 @@ import { bump } from "../world/street/surface.ts";
 const { Fn, float, mix, positionWorld, property, smoothstep, texture, uniform, uv, vec2, vec3, vec4, clamp: within } = TSL as any;
 type N = any;
 /** Metres between the first roller and the last drip, how far ahead of the rider the first roller is, height of the paint above the ground. */
-const SPAN = 15, LEAD = 31, FOOT = 0.64, TALL = 4.52;
+const SPAN = 15, LEAD = 28, FOOT = 0.64, TALL = 4.52;
 
 interface Cans { art: Texture[]; under: Texture[]; order: Texture[]; relief: Texture }
 let cans: Promise<Cans | null> | null = null;
@@ -40,9 +40,9 @@ export async function hang(g: Game, place: Place) {
     const thin = mix(0.17, 0.46, smoothstep(0.02, 0.1, when.g.sub(when.r)).oneMinus()), cover = smoothstep(0.3, 0.7, when.b.add(b.b.sub(0.5).mul(0.26)).sub(smoothstep(0.84, 1.06, wall.h.mul(0.66).add(a.b.mul(0.46))).mul(thin))).toVar(), col = mix(texture(under, at).rgb, texture(art, at).rgb, last).toVar();
     // two years of sun and rain: chalky in places, streaks under the coping, dust at the foot
     const run = macro(p.mul(vec2(0.52, 0.05))).g, high = p.y.sub(FOOT).div(TALL), streak = smoothstep(0.45, 0.8, run.add(high.mul(0.3)).add(a.r.mul(0.1))).mul(smoothstep(0.45, 1, high)), foot = smoothstep(0.35, 0.9, a.r.mul(0.5).add(float(1).sub(high.mul(5)).max(0).mul(0.6)));
-    const old = within(set.sub(when.g).mul(1.4), 0, 1).toVar(), tone = a.r.sub(0.5).mul(0.2).add(1).mul(wall.h.sub(0.5).mul(0.16).add(1)); col.mulAssign(tone); col.assign(mix(col, mix(col, vec3(0.42, 0.39, 0.34), 0.13), smoothstep(0.35, 0.75, a.g).mul(old))); col.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.56), streak.mul(0.45))); col.assign(mix(col, vec3(0.3, 0.27, 0.22), foot.mul(0.32)));
+    const old = within(set.sub(when.g).mul(1.4), 0, 1).toVar(), tone = a.r.sub(0.5).mul(0.2).add(1).mul(wall.h.sub(0.5).mul(0.28).add(1)); col.mulAssign(tone); col.assign(mix(col, mix(col, vec3(0.42, 0.39, 0.34), 0.13), smoothstep(0.35, 0.75, a.g).mul(old))); col.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.56), streak.mul(0.45))); col.assign(mix(col, vec3(0.3, 0.27, 0.22), foot.mul(0.32)));
     // fresh paint is dark and shines, for a couple of seconds
-    const fresh = old.oneMinus().pow(1.4).toVar(); col.mulAssign(mix(float(1), float(0.62), fresh)); rough.assign(mix(wall.h.mul(-0.12).add(0.86), float(0.2), fresh)); normal.assign(bump(skin.mul(fresh.mul(0.35).add(0.32)).add(wall.n.mul(mix(0.75, 0.4, fresh))), p));
+    const fresh = old.oneMinus().pow(1.4).toVar(); col.mulAssign(mix(float(1), float(0.62), fresh)); rough.assign(mix(wall.h.mul(-0.12).add(0.86), float(0.2), fresh)); normal.assign(bump(skin.mul(fresh.mul(0.35).add(0.32)).add(wall.n.mul(mix(1.0, 0.45, fresh))), p));
     return vec4(within(col, 0.02, 0.85), cover.mul(ground.max(last)));
   })();
   const light = place.level!.wallLight("mural"), nodes = { colorNode: colour, roughnessNode: rough, normalNode: normal, lightMapNode: light, openNode: float(0.45) }, one = (z.to - z.from) / 3;
@@ -55,10 +55,12 @@ export async function hang(g: Game, place: Place) {
 
 export const mural: PlayMaker = (g: Game, place: Place): Play => {
   const z = place.plan.zones.mural as { x: number; from: number; to: number }, w = walls.get(place); let far = z.from - SPAN, said = false, hiss = 0;
+  // a tall screen sees the wall only from further away: there the painters work further ahead
+  const lead = () => LEAD + 16 * clamp((1.25 - g.rig.camera.aspect) / 0.7, 0, 1);
   return { spots: [], update(dt) {
     const r = g.rider, riding = r.mode === "ride", x = riding ? r.bike.x : r.x, at = riding ? r.bike.z : r.z;
-    if (x > z.x - 1 && x < 6 && at > z.from - LEAD && at < z.to + 12) {
-      const want = clamp(at + LEAD, far, z.to + SPAN + 2);
+    if (x > z.x - 1 && x < 6 && at > z.from - lead() - 4 && at < z.to + 12) {
+      const want = clamp(at + lead(), far, z.to + SPAN + 2);
       if (want > far) { far = want; hiss -= dt; if (hiss < 0 && r.bike.speed > 1 && far < z.to + SPAN) { g.sound.hit("spray"); hiss = 0.34; } }
       if (!said && at > z.from - 4) { said = true; g.hud.say("My first two years at Sapienza."); }
     }

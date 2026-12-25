@@ -35,11 +35,11 @@ def melting(x0, x1, y0, y1, seed=0, wide=.62, into=1):
     return unary_union(out)
 
 
-def say(w, text, x, y, size, colour=BONE, seed=0, when=(.62, .82), inside=None, **k):
+def say(w, text, x, y, size, colour=BONE, seed=0, when=(.62, .82), inside=None, shade=None, **k):
     """Writes on the wall as it is read: x from the left of the picture. For metres of ride, x = LONG - s."""
     L, end = write(text, x, y, size, seed=seed, **k); drips = np.random.default_rng(seed + 11); was, w.flip = w.flip, False
     for i, l in enumerate(L):
-        letter(w, l, colour, when=when, inside=inside)
+        letter(w, l, colour, when=when, inside=inside, shade=shade)
         if drips.random() < .45: a = l[1].bounds; u = drips.uniform(a[0] + .05, a[2] - .1); w.drip(u, a[1] + .02, drips.uniform(.15, .8), INK if drips.random() < .6 else colour, drips.uniform(.014, .028))
     w.flip = was; return end
 
@@ -127,7 +127,7 @@ def night(w):
     crew = [(dict(skin="olive", helmet=(BONE, BRICK)), BRICK, NIGHT), (dict(skin="dark", helmet=(SAFFRON, INK), beard=True), CELADON, UMBER), (dict(skin="rose", helmet=(PETROL, BONE), glasses=True, tone="#8a3a22"), SAFFRON, NIGHT), (dict(skin="brown", helmet=(BRICK, SAFFRON)), BONE, PETROL), (dict(skin="pale", helmet=(BONE, PETROL), shut=True), ROSE, UMBER), (dict(skin="dark", helmet=(CELADON, INK), glasses=True), BRICK, NIGHT), (dict(skin="olive", helmet=(INK, SAFFRON), beard=True), PETROL, UMBER), (dict(skin="rose", helmet=(SAFFRON, BRICK), glad=1), CELADON, NIGHT)][:6] + [(dict(skin="rose", helmet=(SAFFRON, BRICK), glad=1), CELADON, NIGHT)]; n = len(crew); step = (x1 - 3.05 - x0 + .05) / (n - 1)
     for i, (face, c, t) in enumerate(crew): rider(w, x1 - 3.05 - i * step, seat + .2, .93 + .025 * np.sin(i * 2.1), two(c), two(t), dict(face), bars=(x1 - 1.05, y + 2.16) if i == 0 else None, lean=.1 + .04 * np.sin(i * 1.7))
     w.shape(sharp([(x0 - 1.52, y + .60), (x0 - .74, y + .56), (x0 - .73, y + .86), (x0 - 1.5, y + .90)]), BONE, .03, fill=(.5, .56)); small(w, "04.2024", x0 - .8, y + .66, .15, INK, 9, gap=.07)
-    poster(w, ["NEVER MET", "BEFORE."], 58.75, 1.1, 4.1, 6, inside=[None, SAFFRON]); poster(w, ["THIRD", "PLACE."], 66.35, 1.0, 4.2, 8, inside=[BRICK, BRICK])
+    poster(w, ["NEVER", "MET", "BEFORE."], 58.4, .95, 4.2, 6, inside=[None, SAFFRON, None]); poster(w, ["THIRD", "PLACE."], 66.35, 1.0, 4.2, 8, inside=[SAFFRON, SAFFRON], colour=NIGHT, shade=BONE)      # another voice, or it reads "THIRD NEVER MET"
 
 
 def relay(w):
@@ -151,7 +151,7 @@ def relay(w):
 def wall():
     w = Wall(); grounds(w); table(w); night(w); relay(w)
     # two places where the plaster has been opened and closed again
-    for x, y, a, b, n in ((44.4, 2.72, .34, .2, 7), (85.8, 1.2, .3, .24, 8)): r = np.random.default_rng(int(x * 10)); w.lose(sharp([(x + np.cos(t) * a * r.uniform(.45, 1.25), y + np.sin(t) * b * r.uniform(.45, 1.25)) for t in np.linspace(0, 6.28, n, endpoint=False)]))
+    for x, y, a, b, n in ((85.6, 3.0, .34, .2, 7), (41.7, 3.72, .3, .24, 8)): r = np.random.default_rng(int(x * 10)); w.lose(sharp([(x + np.cos(t) * a * r.uniform(.45, 1.25), y + np.sin(t) * b * r.uniform(.45, 1.25)) for t in np.linspace(0, 6.28, n, endpoint=False)]))
     return w
 
 
