@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from shapely import contains_xy
 from shapely.geometry import box as sbox, Point
-from .mesh import Atlas, Bag, UP, LENT, v3, unit, srgb2lin
+from .mesh import Atlas, Bag, ROWS, UP, LENT, v3, unit, srgb2lin
 from .plan import Plan, ROOT
 from .ground import Ground, painting, save_road, sheet_cols
 from .parts import Parts
@@ -15,7 +15,6 @@ from . import audit, arena, campus, borgata, school, rettorato, far, palazzo, wa
 FALLEN = {"plane": (4, 0, 0), "robinia": (4, 1, 0), "pine": (4, 0, 1), "crumbs": (4, 1, 1), "dust": (5, 0, 0), "needles": (5, 1, 0), "silt": (5, 0, 1), "drift": (5, 1, 1)}
 LITTER = {"borgata": ("robinia", "pine", "crumbs", "needles", "drift", "robinia"), "sanlorenzo": ("plane", "crumbs", "robinia", "plane", "drift", "silt"), "martes": ("pine", "needles", "crumbs", "drift", "robinia"), "minerva": ("pine", "needles", "crumbs", "drift"), "colosseo": ("pine", "crumbs", "needles", "robinia", "drift")}
 
-ROWS = 7      # of the sheet of decals, four cells wide (sheets.py)
 class Scene:
     def __init__(s, name, clip=None):
         s.plan = Plan(name); s.only = sbox(*clip) if clip else None; s.bag = Bag(Atlas()); s.parts = Parts(); s.anchors = {}; s.lit = []; s.lamps = []; s.faces = {}; s.night = name in ("minerva", "colosseo"); s.lots = []; s.fronts = []; s.wires, s.hooks, s.poles = [], [], []; s.pasted = set(); s.walls_ = {"hand": [], "bill": [], "big": []}; s.g = Ground(s.plan, s.bag, s.only); s.G = green.Green(s); s.rng = np.random.default_rng(5)
@@ -31,17 +30,16 @@ class Scene:
         used = {k for q, k in s.walls_[kind] if np.linalg.norm(q - c) < apart}; free = [k for k in range(n) if k not in used]
         if not free: return None
         k = free[int(abs(np.sin(c[0] * 12.9898 + c[2] * 78.233 + c[1] * 37.7) * 43758.5) % len(free))]; s.walls_[kind].append((c.copy(), k)); return k
-    def scrawl(s, cell, c, U, V, w, h):
-        """8 to 11 is a signature and 12, 13 a poster, whoever asks: which one is decided here, because the same hand twice in one street is a photocopy. Never within forty metres, never more than three together."""
+    def pick(s, cell, c, w):
+        """8 to 11 is a signature and 12, 13 a poster, whoever asks: which one is decided here, because the same hand twice in one street is a photocopy. Never within forty metres, never more than three together.
+        Its cell, which part of the cell, and how large it wants to be; or nothing."""
         c = np.asarray(c, float); near = [q for q, _ in s.walls_["hand"] if np.linalg.norm(q - c) < 5]
-        if cell > 11:
-            k = s.mine(c, "bill", 6, 16)      # the same concert twice in one street is how it is done, twice on one wall is not
-            if k is not None: s.decal((12, 13, 20, 21, 22, 23)[k], c, U, V, w, w * 1.42, part=(0, 0, 1, 1))
-            return
-        if len(near) >= 3: return
-        k = s.mine(c, "hand", 16, 40)
-        if k is None: return
-        w = min(w * 1.12, 1.7); s.decal((8 if k < 8 else 12) + k // 2, c, U, V, w, w / 2, part=(0, (k % 2) / 2, 1, (k % 2 + 1) / 2))
+        if cell > 11: k = s.mine(c, "bill", 6, 16); return None if k is None else ((12, 13, 20, 21, 22, 23)[k], (0, 0, 1, 1), w, w * 1.42)      # the same concert twice in one street is how it is done, twice on one wall is not
+        k = s.mine(c, "hand", 16, 40) if len(near) < 3 else None; w = min(w * 1.12, 1.7)
+        return None if k is None else ((8 if k < 8 else 12) + k // 2, (0, (k % 2) / 2, 1, (k % 2 + 1) / 2), w, w / 2)
+    def scrawl(s, cell, c, U, V, w, h):
+        got = s.pick(cell, c, w)
+        if got: s.decal(got[0], c, U, V, got[2], got[3], part=got[1])
     def decal(s, cell, c, U, V, w, h, dens=5, part=None):
         """A flat picture stuck on a surface; its cell of the sheet travels in the uv."""
         if part is None and 8 <= cell <= 13: return s.scrawl(cell, c, U, V, w, h)

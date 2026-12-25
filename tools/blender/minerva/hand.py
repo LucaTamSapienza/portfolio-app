@@ -28,7 +28,7 @@ for i in range(3):
     for s in (-1, 1): put(el[i] + np.array([.05, 0, .02]) * s, el[i + 1] + np.array([.07, 0, .02]) * s, rr[i], rr[i + 1], .16)
 put(WR + [.17, .04, .04], WR + [.17, .06, .05], .085, .085, .14)        # the bone that sticks out of a wrist
 # height, thickness; then knuckle, middle joint, last joint and tip, as distance and angle: no two fingers hold in the same way
-F = {"index": (.372, .109, (.500, -1), (.302, -56), (.298, -113), (.292, -164), .10), "middle": (.140, .113, (.545, -5), (.306, -61), (.296, -122), (.287, -177), .015), "ring": (-.095, .107, (.525, -8), (.300, -55), (.290, -117), (.282, -170), -.035), "pinky": (-.312, .092, (.455, -9), (.283, -47), (.268, -98), (.262, -146), -.075)}
+F = {"index": (.388, .107, (.500, -1), (.302, -56), (.298, -113), (.292, -160), .15), "middle": (.140, .113, (.545, -5), (.306, -61), (.296, -122), (.287, -179), .03), "ring": (-.095, .107, (.525, -8), (.300, -55), (.290, -117), (.282, -168), -.055), "pinky": (-.318, .089, (.455, -9), (.283, -47), (.268, -98), (.262, -141), -.13)}
 fingers = {}
 for name, (z, r, m, p, d, t, slope) in F.items():
     J = [at(*m, z + slope * .5), at(*p, z + slope * .1), at(*d, z - slope * .35), at(*t, z - slope * .8 - .012)]; fingers[name] = (J, r)
@@ -44,7 +44,7 @@ for name, (J, r) in fingers.items():
     for q, o, k in ((J[0], out[0], 1.0), (J[1], out[1], .74), (J[2], out[2], .56)): put(q + o * r * .34 - up * r * .22, q + o * r * .34 + up * r * .22, r * k * .84, r * k * .84, .06)      # knuckles
     for j, (q, o) in enumerate(zip(J[1:3], out[1:3])):            # skin folded over the joints: two or three short lines across the back, one deep one inside
         along = unit(J[j + 2] - J[j])
-        for w, deep in ((-.26, .0035), (.02, .0065), (.24, .003)): s, P = block(q + o * r * .8, r * 1.3); c = q + along * r * w; h = (P - c) @ along.astype("f4") + .10 * r * np.sin(((P - c) @ up.astype("f4")) / r * 2.2 + w * 9); D[s] += deep * np.exp(-(h / .0125) ** 2) * sm(.55 * r, 1.05 * r, (P - q) @ o.astype("f4"))
+        for w, deep in ((-.27, .006), (.02, .0105), (.25, .0055)): s, P = block(q + o * r * .8, r * 1.3); c = q + along * r * w; h = (P - c) @ along.astype("f4") + .10 * r * np.sin(((P - c) @ up.astype("f4")) / r * 2.2 + w * 9); D[s] += deep * np.exp(-(h / .0125) ** 2) * sm(.55 * r, 1.05 * r, (P - q) @ o.astype("f4"))
     # the nail: a plate that sits in the flesh, with a groove round it and a free edge
     a, o = unit(J[3] - J[2]), out[3]; o = unit(o - a * (o @ a) + a * .10); w = np.cross(a, o); c = J[3] + a * r * .10 + o * r * .62; s, P = block(c, r * 1.8); q = P - c.astype("f4"); x, y, h = q @ w.astype("f4"), q @ a.astype("f4"), q @ o.astype("f4"); e = np.abs(x / (r * .58)) ** 3 + np.abs(y / (r * .70)) ** 3.2
     curve = h + x * x / (r * 1.25) - r * .085; D[s] += .016 * np.exp(-((e - 1.12) / .20) ** 2) * sm(-.4 * r, 0, h); D[s] = np.minimum(D[s], np.maximum(np.maximum(curve, -h - r * .5 - x * x / r), (e ** (1 / 3) - 1) * r * .58))
@@ -52,7 +52,7 @@ for name, (J, r) in fingers.items():
 fing = D.copy(); D[:] = 9
 # ---- the thumb closes over the other side, on top of the first finger
 T = [at(.72, 74, .20), at(.46, 98, .43), at(.322, 163, .575), at(.306, 229, .528)]; r = .132; put(WR + [-.10, -.10, .05], T[0], .19, .175, .1); put(T[0], T[1], .175, r * 1.10, .1); put(T[1], T[2], r * 1.05, r * .92, .04); put(T[1] * .6 + T[2] * .4, T[1] * .3 + T[2] * .7, r * 1.02, r * .98, .05); put(T[2], T[3], r * .93, r * .80, .04); put(T[2] * .4 + T[3] * .6, T[3], r * 1.0, r * .84, .05); o = unit(np.array([*T[2][:2], .25])); put(T[2] + o * r * .3 - [0, 0, .03], T[2] + o * r * .3 + [0, 0, .03], r * .74, r * .74, .06); put(T[1] + unit(np.array([*T[1][:2], 0])) * .03, T[1], r * 1.0, r * 1.0, .07)
-for w, deep in ((-.28, .004), (.0, .007), (.3, .0035)): al = unit(T[3] - T[1]); s, P = block(T[2] + o * r * .8, r * 1.3); c = T[2] + al * r * w; h = (P - c) @ al.astype("f4"); D[s] += deep * np.exp(-(h / .0125) ** 2) * sm(.5 * r, 1.0 * r, (P - T[2]) @ o.astype("f4"))
+for w, deep in ((-.28, .006), (.0, .0105), (.3, .0055)): al = unit(T[3] - T[1]); s, P = block(T[2] + o * r * .8, r * 1.3); c = T[2] + al * r * w; h = (P - c) @ al.astype("f4"); D[s] += deep * np.exp(-(h / .0125) ** 2) * sm(.5 * r, 1.0 * r, (P - T[2]) @ o.astype("f4"))
 a = unit(T[3] - T[2]); o = unit(np.array([*unit(T[3][:2]) * .8, .60])); o = unit(o - a * (o @ a) + a * .08); w = np.cross(a, o); c = T[3] + a * r * .12 + o * r * .66; s, P = block(c, r * 1.8); q = P - c.astype("f4"); x, y, h = q @ w.astype("f4"), q @ a.astype("f4"), q @ o.astype("f4"); e = np.abs(x / (r * .60)) ** 3 + np.abs(y / (r * .72)) ** 3.2; D[s] += .018 * np.exp(-((e - 1.12) / .20) ** 2) * sm(-.4 * r, 0, h); D[s] = np.minimum(D[s], np.maximum(np.maximum(h + x * x / (r * 1.25) - r * .09, -h - r * .5 - x * x / r), (e ** (1 / 3) - 1) * r * .60))
 D = np.minimum(melt(hand, fing, .055), melt(D, hand, .10)); D = melt(D, np.full_like(D, 9), .01)
 # ---- what a few centuries took: the tip of the little finger, a corner of the third, a flake off the back of the hand

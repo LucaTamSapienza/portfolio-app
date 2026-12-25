@@ -12,6 +12,8 @@ def noise(p, f, seed, o=3):
     return r * 1.6
 big, mid, fine, grit = noise(at, 1.1, 1), noise(at, 5, 2), noise(at, 26, 3), noise(at, 90, 4, 1); mix = lambda C, c, k: C + (np.array(c, "f4") - C) * np.clip(k, 0, 1)[..., None]
 C = np.array([.60, .555, .475]) * (1 + .09 * big + .08 * mid + .05 * fine + .05 * grit)[..., None]; C = mix(C, [.36, .34, .32], sm(.10, .0, np.abs(noise(at + .3 * mid[..., None], 1.6, 6))) * .34); C = mix(C, [.50, .40, .27], sm(.05, .55, mid + big * .6) * .30)
+# dirt sits in every fold: it is what draws the joints of a finger from across the square
+fold = sm(.86, .35, get("fold")[..., 0]); C = mix(C, [.15, .13, .10], fold * .8)
 # black crust where rain does not reach, green where it stops, clean where it runs: on top of the knuckles and down the wrist
 low = sm(.75, .25, shade); C = mix(C, [.085, .080, .070], low * .62 * sm(-.5, .5, mid + .6)); up = n[..., 2]; C = mix(C, [.13, .125, .10], sm(-.15, -.75, up) * .55 * sm(-.2, .5, mid + .3 * fine)); drip = noise(at * [1, 1, .10], 9, 9); C = mix(C, [.20, .24, .16], sm(.25, .9, drip) * sm(.2, -.3, up) * .45); C = mix(C, [.66, .62, .54], sm(.35, .85, up) * .30)
 C = mix(C, [.40, .30, .10], sm(.62, .82, noise(at, 7, 12)) * sm(.1, .6, up) * .5); C = C * (1 - .55 * mk[..., :1]) * (1 - .15 * mk[..., 1:2]); C = mix(C, [.05, .048, .042], mk[..., 2] * .85)

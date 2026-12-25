@@ -169,11 +169,19 @@ class Sheet:
         """A word sprayed on the wall. `step` = (height, metres): below that height the wall comes forward, and the paint with it."""
         o = s.o; S = o.S
         if not step or y - h / 2 > step[0]: S.decal(cell, o.at(u, y, s.off + .006), o.U, UP, w, h); return
-        k = (step[0] - (y - h / 2)) / h
-        for a, b, out in ((0, k, step[1]), (k, 1, s.off)): sprayed(S, cell, o, u, y - h / 2 + a * h, w, h * (b - a), out + .006, 1 - b, 1 - a)
-def sprayed(S, cell, o, u, y, w, h, out, v0, v1):
-    """Part of a cell of the sheet, from `v0` to `v1` counted from the top."""
-    P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x) / 4, (cell // 4 + z) / 4) for x, z in ((.004, v1), (.996, v1), (.996, max(v0, .004)), (.004, max(v0, .004)))]
+        part = (0, 0, 1, 1)
+        if 8 <= cell <= 13:
+            got = S.pick(cell, o.at(u, y, s.off), w)
+            if not got: return
+            cell, part, w, h = got
+        k = min(1, max(0, (step[0] - (y - h / 2)) / h))
+        for a, b, out in ((0, k, step[1]), (k, 1, s.off)):
+            if b - a > .02: sprayed(S, cell, part, o, u, y - h / 2 + a * h, w, h * (b - a), out + .006, 1 - b, 1 - a)
+def sprayed(S, cell, part, o, u, y, w, h, out, v0, v1):
+    """`part` of a cell of the sheet, from `v0` to `v1` counted from its top."""
+    from .mesh import ROWS
+    x_, y_ = (lambda x: part[0] + (part[2] - part[0]) * x), (lambda v: part[1] + (part[3] - part[1]) * v)
+    P = [o.at(u + x * w, y + z * h, out) for x, z in ((-.5, 0), (.5, 0), (.5, 1), (-.5, 1))]; uv = [((cell % 4 + x_(x)) / 4, (cell // 4 + y_(z)) / ROWS) for x, z in ((.004, min(v1, .996)), (.996, min(v1, .996)), (.996, max(v0, .004)), (.004, max(v0, .004)))]
     S.bag.add(S.__dict__.get("desk", "") + o.ch, "decal", P, o.N, [(0, 1, 2), (0, 2, 3)], uv, (1, 1, 1, .5), (cell / 255, 0, 0, 0), [(0, 0), (w, 0), (w, h), (0, h)], S.bag.atlas.chart(w, h, 5))
 def area(v, f): a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]; return ((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / 2
 def ragged(ring, rng, amp=.022, step=.10):

@@ -13,7 +13,7 @@ s, m = (json.load(open(f"{W}/{k}.json")) for k in ("solid", "bronze")); P = np.a
 S.render.engine = "CYCLES"; C = S.cycles; C.use_denoising = False; C.device = "CPU"; C.max_bounces = C.diffuse_bounces = 3; C.sample_clamp_indirect = 6; img = sheet(size, low.data); high.data.materials.append(marble()); B = S.render.bake; B.use_selected_to_active = True; B.cage_extrusion = .04; B.max_ray_distance = .09; B.margin = 0; B.use_clear = True
 def cook(kind, n, file, **o): C.samples = n; only(high, low); bpy.ops.object.bake(type=kind, **o); a = grab(img, f"{W}/{file}.npy"); print("FIST", file, a.mean().round(3), a.max().round(3), flush=True)
 rest.hide_render = True; B.normal_space = "TANGENT"; cook("NORMAL", 4, "h_normal")
-rest.hide_render = False; S.world = bpy.data.worlds.new("w"); S.world.light_settings.distance = .5; cook("AO", 32, "h_shade"); B.use_pass_direct = B.use_pass_indirect = True; B.use_pass_color = False
+rest.hide_render = False; S.world = bpy.data.worlds.new("w"); S.world.light_settings.distance = .5; cook("AO", 32, "h_shade"); S.world.light_settings.distance = .05; cook("AO", 24, "h_fold"); B.use_pass_direct = B.use_pass_indirect = True; B.use_pass_color = False
 for what, n in (("sky", 40), ("flood", 40), ("answer", 24)):
     had = set(S.objects); lamps(S, what); cook("DIFFUSE", n, f"h_{what}"); [bpy.data.objects.remove(o) for o in set(S.objects) - had]
 t = high.data.materials[0].node_tree; show_marks(high); cook("EMIT", 1, "h_marks")
