@@ -1,10 +1,10 @@
-// Makes the Colosseum again from nothing:  node tools/blender/colosseum/build.mjs [--draft] [--only s1a,s2b] [--from carve|maps|light|pack]
+// Makes the Colosseum again from nothing:  node tools/blender/colosseum/build.mjs [--draft] [--only s1a,s2b] [--from carve|maps|light|pack] [--work dir] [--out dir]
 // --draft: coarser stone and fewer samples, for judging shapes. The bakes go through $HEAVY, a few pieces per turn.
 // The stains come from a CC BY photo scan (see CREDITS.md): $SCAN is its .glb. Without it the wall keeps only its own dirt.
 import { spawn, execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; }, draft = args.includes("--draft"), here = "tools/blender/colosseum", py = `${here}/uvrun.sh`;
-const work = opt("--work") ?? ".lavoro/tmp/colosseo/p", out = ".lavoro/assets/colosseum", scan = ".lavoro/tmp/colosseo/facciata", blender = process.env.BLENDER ?? "/Applications/Blender.app/Contents/MacOS/Blender", heavy = process.env.HEAVY?.split(" ") ?? (existsSync(".lavoro/bin/pesante") ? [".lavoro/bin/pesante", "-r", "colosseo-luce", "--"] : []);
+const work = opt("--work") ?? ".lavoro/tmp/colosseo/p", out = opt("--out") ?? ".lavoro/assets/colosseum", scan = ".lavoro/tmp/colosseo/facciata", blender = process.env.BLENDER ?? "/Applications/Blender.app/Contents/MacOS/Blender", heavy = process.env.HEAVY?.split(" ") ?? (existsSync(".lavoro/bin/pesante") ? [".lavoro/bin/pesante", "-r", "colosseo-luce", "--"] : []);
 const steps = ["carve", "maps", "light", "pack"], from = Math.max(0, steps.indexOf(opt("--from") ?? "carve")), t0 = Date.now(); for (const d of [work, out]) mkdirSync(d, { recursive: true });
 const all = execFileSync(py, ["-c", "from plan import PIECES; print(*PIECES)"]).toString().trim().split(" "), some = opt("--only")?.split(",") ?? all;
 const run = (cmd, a, keep) => new Promise((ok, no) => { const p = spawn(cmd, a, { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, THREADS: "3" } }); let o = ""; p.stdout.on("data", (d) => (o += d)); p.stderr.on("data", (d) => (o += d)); p.on("close", (c) => { console.log(c ? o : o.split("\n").filter((l) => keep.test(l)).join("\n")); c ? no(new Error(`${cmd} ${a.slice(0, 3)}`)) : ok(); }); });

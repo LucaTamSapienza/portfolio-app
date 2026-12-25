@@ -14,7 +14,7 @@ CELL = {"hedge": 0, "ivy": 1, "shrub": 2, "weed": 3, "grass": 4, "dry": 5, "flow
 CURTAIN, SHOOT, BODY = (.0, .0, .66, 1.), (.70, .0, 1., 1.), {"hedge": (.36, .34, .64, .62), "ivy": (.20, .14, .46, .46), "shrub": (.38, .36, .62, .60), "flower": (.38, .36, .62, .60)}
 WHOLE = (0., 0., 1., 1.)
 # how much of its yellow a leaf has lost with the light: under a blue sky after sunset grass is darker than stone, not a lamp. Set by `Green` for the place it grows in
-DUSK = {"minerva": .85}; dusk = 0.
+DUSK = {"minerva": .85, "colosseo": 1.}; dusk = 0.
 
 def leaves(p, items):
     """items: (centre of the foot, right, up, width, height, cell, picture in the cell, how deep in the shade 0-1, normal or a function of the point)."""
@@ -25,9 +25,9 @@ def leaves(p, items):
             q = c + r * x * w + u * y * h; t = x + .5; P.append(q); N.append(unit(look(q) if callable(look) else look)); uv.append(((cx + .02 + .96 * (x0 + (x1 - x0) * (1 - t if flip else t))) / 4, (cy + .02 + .96 * (y1 + (y0 - y1) * y)) / 2)); M.append((.8, y if deep < .6 else .4, deep, dusk))
         F += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
     p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
-def cards(p, items, n_from=None):
+def cards(p, items, n_from=None, deep=0.):
     """items: (centre, right, up, width, height, cell)."""
-    leaves(p, [(c, r, u, w, h, cell, WHOLE, 0., (lambda q: unit(q - n_from) + UP * .15) if n_from is not None else unit(np.cross(r, u)) * .3 + UP) for c, r, u, w, h, cell in items])
+    leaves(p, [(c, r, u, w, h, cell, WHOLE, deep, (lambda q: unit(q - n_from) + UP * .15) if n_from is not None else unit(np.cross(r, u)) * .3 + UP) for c, r, u, w, h, cell in items])
 def body(p, cell, C, close=True):
     """The dark inside. C: rings of points, one after the other; every face wears the solid middle of its cell."""
     x0, y0, x1, y1 = BODY[cell]; k, m = C.shape[:2]; mid = C.mean((0, 1)); cx, cy = CELL[cell] % 4, CELL[cell] // 4; P, N, F, uv = [], [], [], []
@@ -100,7 +100,7 @@ def ivyskin(seed):
     return b
 def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
-        rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)])
+        rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)], deep=.58 if dusk == 1. and cell in ("dry", "weed") else 0.)      # straw at midnight under a street lamp: pale by nature, it would be the brightest thing on the pavement
     return b
 
 # ---- ivy: four small things that cling, and a gardener that puts them where the stones are. All of them hang from their origin, wall behind at z = 0 ----

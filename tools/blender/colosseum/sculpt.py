@@ -5,9 +5,9 @@ from scipy.ndimage import gaussian_filter
 from skimage.measure import marching_cubes
 import fast_simplification as fs
 import stone; from plan import PIECES
-TRIS = dict(outer=9000, attic=5000, hall=2600, inner=8000, wedge=1200, spur=1800)
+TRIS = dict(outer=9000, attic=5000, hall=2600, inner=8000, wedge=1200, spur=7000)
 def carve(name, h):
-    p = PIECES[name]; P, T, ys, J, HO, (lo, hi) = stone.setup(p); h = h * dict(hall=2, wedge=2, spur=3).get(p["kind"], 1); lo, hi = np.array(lo), np.array(hi); n = np.ceil((hi - lo) / h).astype(int) + 1; G = np.empty(n, np.float32)
+    p = PIECES[name]; P, T, ys, J, HO, (lo, hi) = stone.setup(p); h = h * dict(hall=2, wedge=2, spur=2.4).get(p["kind"], 1); lo, hi = np.array(lo), np.array(hi); n = np.ceil((hi - lo) / h).astype(int) + 1; G = np.empty(n, np.float32)
     stone.grid(G, lo, h, P, *T, ys, J, HO); S = gaussian_filter(G, .055 / h, truncate=2.5); stone.mixwear(G, S, lo, h, p["seed"], min(1., .6 * P[8]), P[2]); return P, G, lo, h
 if __name__ == "__main__":
     a = sys.argv[1:]; opt = lambda k, d: type(d)(a[a.index(k) + 1]) if k in a else d; out = pathlib.Path(a[0]); out.mkdir(parents=True, exist_ok=True)
