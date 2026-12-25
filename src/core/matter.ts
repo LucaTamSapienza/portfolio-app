@@ -7,7 +7,7 @@ import * as TSL from "three/tsl";
 import { BLACK, FLAT, GREY, WHITE, cubeSlot, knob, pixel, slot } from "./family.ts";
 
 const {
-  Fn, attribute, cameraViewMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, lights, log2, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, specularColor, specularColorBlended, specularF90, texture, uv, varying, vec3, vec4,
+  Fn, If, attribute, cameraViewMatrix, clamp, clearcoatNormalView, clearcoatRoughness, cubeTexture, dFdx, dFdy, diffuseColor, dot, float, lights, log2, max, metalness, min, mix, negateOnBackSide, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, positionView, positionViewDirection, positionWorld, property, roughness, select, sin, specularColor, specularColorBlended, specularF90, texture, time, uv, varying, vec2, vec3, vec4,
 } = TSL as any;
 type N = any;
 
@@ -17,7 +17,7 @@ export interface Look {
   /** A tile of cloth: normal in red and green, light and dark of the thread in blue. */ weave?: Texture | null; /** Tiles for one unit of UV. */ weaves?: number; relief?: number; thread?: number; /** Light caught by loose fibres on the edge. */ fuzz?: Color;
   /** How much it shines by itself with its own colours, and how much it answers to light. */ shine?: number; lit?: number; /** Light of a lamp, read at every frame. */ glow?: Vector3; opacity?: number;
   specular?: number; /** Lacquer over the paint. */ coat?: number; coatRough?: number; /** Metres above the surface where shadows are read: hides the grid of coarse cloth. */ lift?: number;
-  /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3;
+  /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3; /** How much the light of the second lamp, and its own shine, dances as light does when moving water throws it back. */ ripple?: number;
   /** More soft light than its due, for somebody small and dark who has to be seen. */ card?: number;
 }
 /** Six colours of light at two heights above `y`: [+x -x +y], [-y +z -z] below, the same above. */
@@ -59,22 +59,29 @@ const frame = (at: N, n: N) => {
   return [t.mul(d).toVar(), s.mul(d).toVar()];
 };
 const GOLD = pixel(255, 255, 255);
+/** Light thrown up by water: bright threads that join, part and slide, longer across than up. 1 on average. */
+const dancing = (much: N): N => Fn(() => {
+  const k = float(1).toVar(); If(much.greaterThan(0), () => {
+    const w = positionWorld as N, q = vec2(w.x.mul(2.1).add(w.z.mul(0.9)), w.y.mul(1.5).sub(w.z.mul(1.7))).toVar(), t = time.mul(0.9).toVar(); q.addAssign(sin(q.yx.mul(1.3).add(vec2(t, t.mul(-0.83)))).mul(0.8)); q.addAssign(sin(q.yx.mul(2.1).sub(vec2(t.mul(1.27), t.mul(-0.61)))).mul(0.42)); q.addAssign(sin(q.yx.mul(3.7).add(vec2(t.mul(0.7), t.mul(1.9)))).mul(0.16));
+    const a = sin(q.x.mul(1.6)).add(sin(q.y.mul(1.9))).mul(0.5).abs().oneMinus(), b = sin(q.x.mul(0.9).add(q.y).add(t.mul(0.5))).abs().oneMinus(); k.assign(mix(float(1), a.pow(7).mul(1.9).add(b.pow(5).mul(0.7)).add(0.42), much));
+  }); return k;
+})();
 let graph: Record<string, N> | null = null;
 function nodes() {
   if (graph) return graph;
   const map = slot((l: Look) => l.map, WHITE), orm = slot((l: Look) => l.orm, GOLD), normal = slot((l: Look) => l.normal, FLAT), weave = slot((l: Look) => l.weave, GREY), bake = slot((l: Look) => l.bake, BLACK);
   const tint = knob(new Color(1, 1, 1), (_, o, m) => o.userData.tint ?? (m as any).color), glow = knob(new Vector3(), (l: Look, _, m) => l.glow ?? GLOW.setFromColor((m as any).emissive ?? NONE).multiplyScalar((m as any).emissiveIntensity ?? 1)), bulbs = knob(new Matrix3().multiplyScalar(0), (l: Look) => l.bulbs);
   const rough = property("float", "MatterRough") as N, metal = property("float", "MatterMetal") as N, bump = property("vec3", "MatterNormal") as N, shade = property("float", "MatterShade") as N, light = property("vec3", "MatterGlow") as N;
-  const a = varying(uv()) as N, b = varying(attribute("uv1", "vec2")) as N, colour = varying(attribute("color", "vec4")) as N;
+  const a = varying(uv()) as N, b = varying(attribute("uv1", "vec2")) as N, colour = varying(attribute("color", "vec4")) as N, dance = property("float", "MatterDance") as N;
   const paint = Fn(() => {
     const at = mix(a, b, number("set", 0)).toVar(), atN = mix(a, b, number("setN", 0)).toVar(), c = texture(map, at).toVar(), o = texture(orm, at).toVar(), lay = a.mul(number("weaves", 1)).toVar(), w = texture(weave, lay).toVar(), thread = number("thread", 0), relief = number("relief", 0), k = number("bump", 1), n = texture(normal, atN).xyz.mul(2).sub(1).toVar(), d = w.xy.sub(0.5).mul(relief.mul(2)).toVar();
     const base = c.rgb.mul(tint).mul(colour.rgb).mul(w.b.mul(thread.mul(2)).add(thread.oneMinus())).toVar(), up = negateOnBackSide(normalViewGeometry).toVar(), [T, S] = frame(atN, up), [t, s] = frame(a, up); // painted with v going up, glTF counts it down
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0)));
-    const edge = clamp(dot(bump, positionViewDirection), 0, 1).oneMinus().pow(3); light.assign(glow.add(base.mul(number("shine", 0))).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
+    const edge = clamp(dot(bump, positionViewDirection), 0, 1).oneMinus().pow(3); dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)));
     return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)));
   });
-  const three = texture(bake, b).rgb, soft = mix(world!.soft, bulbs.mul(three), knob(0, (l: Look) => (l.bake ? 1 : 0)));
+  const three = texture(bake, b).rgb, soft = mix(world!.soft, bulbs.mul(three.mul(vec3(1, dance, 1))), knob(0, (l: Look) => (l.bake ? 1 : 0)));
   return (graph = {
     colorNode: paint(), roughnessNode: rough, metalnessNode: metal, normalNode: bump, aoNode: shade, emissiveNode: light, lightMapNode: soft, lightsNode: world!.lit, receivedShadowPositionNode: (positionWorld as N).add((normalWorldGeometry as N).mul(number("lift", 0))),
     specular: number("specular", 1), coat: number("coat", 1), coatRough: number("coatRough", 0.05),

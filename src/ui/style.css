@@ -1,4 +1,4 @@
-:root { --ink: #fff7ea; --dim: rgb(255 247 234 / .72); --gap: max(18px, env(safe-area-inset-left)); --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; color-scheme: dark; }
+:root { --ink: #fff7ea; --dim: rgb(255 247 234 / .72); --gap: max(18px, env(safe-area-inset-left)); --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; color-scheme: dark; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #14110d; color: var(--ink); font: 400 15px/1.35 var(--sans); -webkit-font-smoothing: antialiased; overscroll-behavior: none; }
 #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; touch-action: none; cursor: grab; }
@@ -41,16 +41,32 @@ kbd { display: inline-block; min-width: 1.7em; padding: .12em .4em; margin-left:
 #keys kbd { margin: 0 .3em 0 0; }
 #keys i { width: 1.6em; }
 #keys.on { opacity: 1; }
-#ask { position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(680px, calc(100vw - 36px)); display: grid; gap: 12px; z-index: 4; text-shadow: 0 1px 10px rgb(0 0 0 / .7); }
+/* one low line under the books: where each answer comes from, something to ask, and the way out */
+#ask { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100vw - 28px)); display: grid; gap: 9px; z-index: 4; text-shadow: 0 1px 8px rgb(0 0 0 / .75); animation: rise .5s ease both; }
 #ask[hidden] { display: none; }
-#ask .answer { font-size: clamp(16px, 1.5vw, 20px); text-wrap: pretty; max-height: 34vh; overflow: auto; }
-#ask .answer p { margin: 0 0 8px; }
-#ask .source { white-space: nowrap; color: #ffd9a0; font-size: .85em; }
-#ask .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-#ask .chips button, #ask form button { background: rgb(18 16 13 / .55); border: 1px solid rgb(255 247 234 / .32); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
-#ask .chips button:hover, #ask form button:hover { background: rgb(255 247 234 / .16); }
-#ask form { display: flex; gap: 8px; }
-#ask input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: rgb(18 16 13 / .55); border: 1px solid rgb(255 247 234 / .32); border-radius: 999px; padding: 8px 16px; }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } }
+#ask .answer:empty { display: none; }
+#ask .answer { text-align: center; }
+#ask .answer p { margin: 0 0 4px; font: 500 clamp(19px, 2vw, 25px)/1.25 var(--serif); }
+#ask ol { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin: 0; padding: 0; font-size: 14px; }
+#ask li { display: flex; align-items: baseline; gap: 7px; opacity: .72; transition: opacity .25s; }
+#ask li.on, #ask li:hover, #ask li:focus-within { opacity: 1; }
+#ask li button { background: none; border: 0; padding: 3px 0; cursor: pointer; text-shadow: inherit; font: 600 15px/1.2 var(--serif); }
+#ask li:only-child button { cursor: default; }
+#ask .source { color: #ffd9a0; font: italic 400 15px/1.2 var(--serif); text-decoration: none; }
+#ask a.source { border-bottom: 1px solid rgb(255 217 160 / .5); }
+#ask a.source:hover { border-color: currentColor; }
+#ask .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#ask .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font-size: 14px; }
+#ask .chips button { background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--dim); text-shadow: inherit; }
+#ask .chips button:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+#ask form { display: flex; align-items: center; background: rgb(18 16 20 / .58); border: 1px solid rgb(255 247 234 / .26); border-radius: 999px; padding: 3px 5px 3px 18px; }
+#ask form:focus-within { border-color: rgb(255 217 160 / .75); }
+#ask input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; outline: 0; padding: 7px 0; }
+#ask form button { background: none; border: 0; border-radius: 999px; padding: 8px 13px; cursor: pointer; font-weight: 600; }
+#ask form button:hover { background: rgb(255 247 234 / .14); }
+#ask form .leave { font-weight: 400; color: var(--dim); }
+@media (max-width: 640px) { #ask .chips { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 -14px; padding: 0 14px; scrollbar-width: none; white-space: nowrap; } #ask .chips button { padding: 9px 0; } }
 .ending #who { transform: scale(1.5); transform-origin: top left; }
 #who { transition: transform 1.2s ease; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }

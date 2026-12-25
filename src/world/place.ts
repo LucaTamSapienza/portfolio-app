@@ -26,6 +26,8 @@ export class Place extends PlaceMap {
   readonly watch: ((x: number, z: number) => void)[] = [];
   /** Where to find the things that a scene is about. */
   readonly spots = new Map<string, Matrix4>();
+  /** Still water that shows the place upside down to whoever is within `r` metres of it. */
+  pond: { x: number; y: number; z: number; r: number } | null = null;
   constructor(plan: Layout, kit: TunnelKit) {
     super(plan); this.root.name = plan.name;
     for (const m of Object.values(this.mouths)) { const r = (this.runs[m.id] = kit.run(m.bore, lampOf(this.name, m.id), true)); this.root.add(r.root); }
