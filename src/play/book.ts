@@ -15,7 +15,7 @@ const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
 const roman = (n: number) => { let s = ""; for (const [v, r] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]] as const) while (n >= v) { s += r; n -= v; } return s; };
 
 /** Both pages of an answer, set the way a printer would. */
-function print(f: Fact, scale: number): CanvasTexture {
+export function print(f: Fact, scale: number): CanvasTexture {
   const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = SW * scale; c.height = SH * scale; x.scale(scale, scale); let s = f.title.length * 7919 + 11; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
   x.fillStyle = "#ece2cb"; x.fillRect(0, 0, SW, SH);
   for (let i = 0; i < 900; i++) { x.strokeStyle = `rgb(${rnd() < 0.5 ? "120 92 58" : "255 250 236"} / ${0.04 + rnd() * 0.07})`; x.lineWidth = 0.8 + rnd(); const a = rnd() * 6.3, X = rnd() * SW, Y = rnd() * PH, l = 6 + rnd() * 22; x.beginPath(); x.moveTo(X, Y); x.quadraticCurveTo(X + Math.cos(a) * l * 0.5 + rnd() * 6, Y + Math.sin(a) * l * 0.5, X + Math.cos(a) * l, Y + Math.sin(a) * l); x.stroke(); }
@@ -29,9 +29,9 @@ function print(f: Fact, scale: number): CanvasTexture {
   let y = 540 + size * 0.5; for (const l of t) { x.fillText(l, lm, y); y += size * 1.08; } y += 6; rule(lm - 130, lm + 130, y - size * 0.5, 5); rule(lm - 130, lm + 130, y - size * 0.5 + 11, 1.6); owl(x, lm, PH - 250, 74);
   // right: the sentence, and where it comes from
   const R0 = PW + 132, R1 = SW - 116; x.textAlign = "right"; x.fillStyle = INK; font(33); x.fillText(String(folio + 1), R1, 118); x.textAlign = "left"; font(30, "small-caps"); spaced("2px"); x.fillText(f.title, R0, 118); spaced("0px"); rule(R0, R1, 140, 2);
-  const cap = /^(?:[A-Z](?![A-Z]*\.)|\d+)/.exec(f.text)?.[0] ?? "", rest = f.text.slice(cap.length), top = 236, room = PH - top - 330;
-  let px = 92, lines: { text: string; x: number }[] = []; for (; px > 40; px -= 2) { font(px); lines = set(x, rest, R0, R1, cap, px); if (lines.length * px * 1.3 < room && !rest.split(/\s/).some((w) => x.measureText(w).width > R1 - R0)) break; }
-  if (cap) { font(px * 3.02, "500"); x.fillStyle = RED; x.fillText(cap, R0 - px * 0.08, top + px * 2.36 + px * 0.62); x.fillStyle = INK; } font(px); lines.forEach((l, i) => x.fillText(l.text, l.x, top + px * 0.98 + i * px * 1.3 - px * 0.02)); y = top + lines.length * px * 1.3 + (cap ? Math.max(0, 3 - lines.length) * px * 1.3 : 0) + 46;
+  const said = f.text.replace(/'/g, "\u2019"), cap = /^(?:[A-Z]|\d\d?(?!\d))/.exec(said)?.[0] ?? "", rest = said.slice(cap.length), top = 236, room = PH - top - 330;
+  let px = 92, lines: { text: string; x: number }[] = []; for (; px > 40; px -= 2) { font(px); lines = set(x, rest, R0, R1, cap, px); if (lines.length * px * 1.3 < room && lines.every((l) => l.x + x.measureText(l.text).width <= R1)) break; }
+  if (cap) { font(px * DROP, "500"); x.fillStyle = RED; x.fillText(cap, R0 - px * 0.1, top + px * 3.56); x.fillStyle = INK; } font(px); lines.forEach((l, i) => x.fillText(l.text, l.x, top + px * 0.98 + i * px * 1.3 - px * 0.02)); y = top + lines.length * px * 1.3 + (cap ? Math.max(0, 3 - lines.length) * px * 1.3 : 0) + 46;
   rule(R0, R0 + 150, y, 2.4); let q = 50; do { font((q -= 1), "italic"); } while (q > 30 && x.measureText(f.source).width > R1 - R0); wrapText(x, f.source, R1 - R0).forEach((l, i) => x.fillText(l, R0, y + 66 + i * 58));
   // the gutter swallows light
   const g = x.createLinearGradient(PW - 150, 0, PW + 150, 0); g.addColorStop(0, "rgb(70 46 24 / 0)"); g.addColorStop(0.36, "rgb(70 46 24 / .16)"); g.addColorStop(0.5, "rgb(44 28 14 / .78)"); g.addColorStop(0.64, "rgb(70 46 24 / .16)"); g.addColorStop(1, "rgb(70 46 24 / 0)"); x.fillStyle = g; x.fillRect(PW - 150, 0, 300, PH);
@@ -39,9 +39,10 @@ function print(f: Fact, scale: number): CanvasTexture {
   for (let i = 0; i < 512; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 256; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(512 + i, PH, 16, STRIP); }
   const tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
-/** Lines around a capital three lines tall. */
+/** A capital that stands on the third line and reaches the top of the first. */
+const DROP = 4.7;
 function set(x: CanvasRenderingContext2D, text: string, a: number, b: number, cap: string, px: number) {
-  const own = x.font; x.font = own.replace(/[\d.]+px/, `${px * 3.02}px`); const w = cap ? x.measureText(cap).width + px * 0.16 : 0; x.font = own; const out: { text: string; x: number }[] = []; let line = ""; const words = text.replace(/^\s/, "").split(/\s+/), from = () => a + (out.length < 3 ? w : 0);
+  const own = x.font; x.font = own.replace(/^\s*[\d.]+px/, `500 ${px * DROP}px`); const w = cap ? x.measureText(cap).width + px * 0.2 : 0; x.font = own; const out: { text: string; x: number }[] = []; let line = ""; const words = text.replace(/^\s/, "").split(/\s+/), from = () => a + (out.length < 3 ? w : 0);
   for (const k of words) { const t = line ? `${line} ${k}` : k; if (line && x.measureText(t).width > b - from()) { out.push({ text: line, x: from() }); line = k; } else line = t; } out.push({ text: line, x: from() }); return out;
 }
 /** Her owl, in a few strokes of the pen. */
