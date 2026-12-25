@@ -1,3 +1,5 @@
+import { BARE } from "../../src/world/spare.ts";
+
 // What becomes of each file on its way to the visitor. The first line that matches wins.
 // Versions of a texture: `soft` (baked light at half the side), `full`, `half`, `quarter` and `eighth` (its own smaller mips, nothing is lost), `mini` (64 pixels, for what
 // nobody sees yet). `desk` and `phone` say which one comes before the ride and which one stays.
@@ -34,15 +36,17 @@ export const SPLIT = [
 export const RAW = /^vehicles\//;
 /** Bodies: vertices stay as they are and where they are, only the last digits go. */
 export const BODIES = /^actors\//;
-/** The still part of a street, and what a phone does not draw of it (see `light` in src/world/level.ts). */
-export const STREET = { on: /^levels\/.*\/still\.glb$/, drop: /^farb/ };
+/** The still part of a street: whole, without what a phone does not draw, and the heavy walls that travel by themselves under another name (see src/world/spare.ts). */
+export const STREET = { on: /^levels\/.*\/still\.glb$/, near: "still_near.glb" };
+/** The pieces that repeat along it: a phone gets those it draws. */
+export const PIECES = /^levels\/.*\/parts\.glb$/;
 /** Pictures that are not KTX2: phones get them at half the side, computers leave with those too. */
 export const PICTURES = /^(vehicles|actors|tex\/fabric)\/.*\.webp$/;
 /** Loaded by the page itself: whoever wants the good version asks again once somebody rides. The same list is in src/core/pack.ts. */
 export const LONE = /^tex\/fabric\/|\.png$/;
 /** The light of the air, a colour every metre: one part in a hundred is enough. */
 export const AIR = /^levels\/.*\/probes\.bin$/;
-/** Tables of numbers, one row per thing. `drop`: the kinds that a phone does not draw (see `light` in src/world/level.ts), sent as empty rows. Places of windows, pipes and lamps: x y z yaw and three sizes as floats, a colour, six colours of light. */
-export const TABLES = [{ on: /^levels\/.*\/instances\.bin$/, row: 56, floats: [2048, 2048, 2048, 8192, 4096, 4096, 4096], lights: [8, 14], drop: /^(weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet)/ }];
+/** Tables of numbers, one row per thing. What a phone does not draw is sent to it as empty rows. Places of windows, pipes and lamps: x y z yaw and three sizes as floats, a colour, six colours of light. */
+export const TABLES = [{ on: /^levels\/.*\/instances\.bin$/, row: 56, floats: [2048, 2048, 2048, 8192, 4096, 4096, 4096], lights: [8, 14], drop: BARE }];
 /** Pictures that a computer too leaves with at a quarter of the side: the back of a cat, seen from a metre and a half. */
 export const FUR = /^actors\/lulu\//;

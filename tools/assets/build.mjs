@@ -9,9 +9,10 @@ import { basename, dirname, extname, join } from "node:path";
 import { constants, zstdCompress } from "node:zlib";
 import { promisify } from "node:util";
 import sharp from "sharp";
-import { close, lean, needed, only, open, pick, squeeze, street, strip } from "./glb.mjs";
+import { BARE, LITE, RICH, STAY, called, heavy } from "../../src/world/spare.ts";
+import { close, lean, needed, only, open, pick, squeeze, street, strip, weights } from "./glb.mjs";
 import { mini, shrink, softer } from "./ktx.mjs";
-import { AIR, BODIES, FUR, LONE, PICTURES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
+import { AIR, BODIES, FUR, LONE, PICTURES, PIECES, RAW, SPLIT, STREET, TABLES, TEXTURES } from "./recipes.mjs";
 
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("="))), from = opt.from ?? ".lavoro/assets", to = opt.to ?? "public/assets", LIMIT = 25e6;
 const asked = JSON.parse(readFileSync(opt.asked ?? new URL("./asked.json", import.meta.url), "utf8")), sha = (b) => createHash("sha256").update(b).digest("hex");
@@ -49,7 +50,12 @@ async function picture(path, src) {
   await versions(path, { full: { b: src }, half: await at(2), quarter: await at(4) }, [lone || FUR.test(path) ? "quarter" : "half", "full", "quarter", "half"]);
 }
 async function model(path, src) {
-  if (STREET.on.test(path)) return versions(path, { full: { b: await kept("street1", src, () => street(src)), pack: true }, light: { b: await kept(`street1${STREET.drop}`, src, () => street(src, STREET.drop)), pack: true } }, ["full", "full", "light", "light"]);
+  if (STREET.on.test(path)) {
+    const big = heavy(weights(open(src))), twin = (n) => big.has(called(n)), key = createHash("sha256").update(JSON.stringify([...big])).digest("hex").slice(0, 8);
+    if (big.size) await single(path.replace(/still\.glb$/, STREET.near), await kept(`street2near${key}`, src, () => street(src, (n) => RICH.test(n) && twin(n))), true);
+    return versions(path, { full: { b: await kept(`street2${key}`, src, () => street(src, (n) => !(RICH.test(n) && twin(n)) && !(LITE.test(n) && !twin(n)))), pack: true }, light: { b: await kept(`street2${STAY}`, src, () => street(src, (n) => !STAY.test(n))), pack: true } }, ["full", "full", "light", "light"]);
+  }
+  if (PIECES.test(path)) return versions(path, { full: { b: src, pack: true }, light: { b: await kept(`pieces1${BARE}`, src, () => only(src, (n) => !BARE.test(n.split("|")[0]))), pack: true } }, ["full", "full", "light", "light"]);
   const split = SPLIT.find((s) => s.on.test(path)), near = split && ((n, all) => (split.near instanceof RegExp ? split.near.test(n) : split.near(n, all))), folder = basename(path, ".glb");
   const whole = RAW.test(path) ? await kept("squeeze3", src, () => squeeze(src)) : BODIES.test(path) ? await (/_lod1\.glb$/.test(path) ? kept("lean1loose", src, () => lean(src, true)) : kept("lean1", src, () => lean(src))) : split?.shared ? await kept(`far3${split.near}`, src, () => only(src, (n, all) => !near(n, all))) : src;
   const g = open(whole), pictures = strip(g, folder), parts = [[path, split && !split.shared ? pick(g, (n, all) => !near(n, all)) : g]];

@@ -51,9 +51,11 @@ export async function only(b, keep) {
   for (const n of gone) if (!/^socket_/.test(n.getName())) n.dispose();
   await doc.transform(prune({ keepAttributes: true, keepLeaves: true, keepSolidTextures: true, keepExtras: true }), reorder({ encoder: MeshoptEncoder, target: "size" })); pack(doc); return Buffer.from(await io.writeBinary(doc));
 }
-/** For the still part of a street, which the game keeps with normals of one byte: more would only travel. `drop`: what a phone leaves out. */
-export async function street(b, drop = null) {
-  const doc = await (await reader()).readBinary(new Uint8Array(b)), round = rounder(); doc.setLogger(quiet); if (drop) for (const n of doc.getRoot().listNodes()) if (drop.test(n.getName())) n.dispose(); await doc.transform(prune({ keepAttributes: true, keepLeaves: true }));
+/** Triangles of each thing in the file, by name. */
+export const weights = ({ json }) => json.nodes.filter((n) => n.mesh !== undefined).map((n) => [n.name, json.meshes[n.mesh].primitives.reduce((t, p) => t + json.accessors[p.indices].count / 3, 0)]);
+/** For the still part of a street, which the game keeps with normals of one byte: more would only travel. `keep`: which things stay. */
+export async function street(b, keep = () => true) {
+  const doc = await (await reader()).readBinary(new Uint8Array(b)), round = rounder(); doc.setLogger(quiet); for (const n of doc.getRoot().listNodes()) if (!keep(n.getName())) n.dispose(); await doc.transform(prune({ keepAttributes: true, keepLeaves: true }));
   for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { round(p.getAttribute("TEXCOORD_0"), 2048); const n = p.getAttribute("NORMAL"); if (n && n.getComponentSize() > 1) { const v = new Int8Array(n.getCount() * 3), e = []; for (let i = 0; i < n.getCount(); i++) { n.getElement(i, e); v.set(e.slice(0, 3).map((x) => Math.round(x * 127)), i * 3); } n.setArray(v).setNormalized(true); } }
   await doc.transform(reorder({ encoder: MeshoptEncoder, target: "size" })); pack(doc); return Buffer.from(await io.writeBinary(doc));
 }
