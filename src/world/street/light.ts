@@ -60,7 +60,9 @@ class SkyReflection extends LightingNode {
   setup(b: any): any {
     const r = roughness as N, ray = r.pow(4).mix(positionViewDirection.negate().reflect(normalView), normalView).normalize().transformDirection(cameraWorldMatrix), up = vec3(ray.x, ray.y.max(0.004), ray.z).normalize();
     // rough things see a blurred sky: every step down the ladder of smaller pictures doubles the blur
-    b.context.radiance.addAssign(texture(dome, across(up)).level(r.mul(r.mul(-0.7).add(1.7)).mul(7)).rgb.mul(this.seen).mul(dim)); return undefined;
+    const sky = texture(dome, across(up)).level(r.mul(r.mul(-0.7).add(1.7)).mul(7)).rgb.mul(this.seen).mul(dim);
+    // a leaf or a bar of a fence knows how much light it gets, not from where: left to the sky, it would mirror a sunrise that a house stands in front of. Rough as it is, it gives back a little of what it got
+    b.context.radiance.addAssign(this.seen === open ? mix(sky, vec3(soft).div(Math.PI), smoothstep(0.5, 0.62, r).mul(spot.y.lessThan(-0.5).select(float(1), float(0)))) : sky); return undefined;
   }
 }
 export class StreetMaterial extends MeshStandardNodeMaterial {
