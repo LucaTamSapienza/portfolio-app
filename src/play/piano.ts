@@ -25,7 +25,7 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
   /** Who is standing on what, and what will sound by itself in a moment. */
   const on = new Map<string, number>(), later: { t: number; key: number; force: number; hold: number }[] = []; let said = false, waited = 0, since = 9, look: Vector3 | null = null, crossing = false, tapped = false; const hush = g.input.on("tap", () => { tapped = crossing; });
   const sync = () => { const down = new Set(on.values()); for (const q of later) if (q.t <= 0) down.add(q.key); K.keys.forEach((k, i) => { k.want = down.has(i) ? 1 : 0; }); };
-  const strike = (key: number, force: number) => { g.sound.note(K.keys[key].note, force); if (!said) { said = true; g.hud.say("Middle school. I played the piano."); } };
+  const strike = (key: number, force: number) => { g.sound.note(K.keys[key].note, force); if (!said) { said = true; g.hud.say("Middle school. I played the piano.", 0, true); } };
   const put = (who: string, key: number, force: number) => { if ((on.get(who) ?? -1) === key) return false; if (key < 0) on.delete(who); else { on.set(who, key); strike(key, force); } return key >= 0; };
   /** The road answers the front wheel: the rest of the chord runs away from it, left and right. */
   const answer = (key: number, force: number) => { const n = K.keys.filter((k) => !k.black).length; if (key >= n) return; const near = [2, 4, -3, 7, -5].map((d) => key + d).filter((i) => i >= 0 && i < n).slice(0, 3); near.forEach((k, i) => later.push({ t: 0.09 * (i + 1), key: k, force: force * (0.72 - i * 0.12), hold: 0.34 })); };
@@ -48,7 +48,7 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
     const film = { pos: eye(HALF - 1.5, -2.15, 0.3), look: eye(HALF + 0.05, -0.1, 0.26), fov: FOV }, follow = (dt: number, ahead = 0.3) => { const { u } = local(c.x, c.z), k = 1 - Math.exp(-3.2 * dt); film.pos.lerp(eye(u + EYE[0], EYE[1], EYE[2]), k); film.look.lerp(eye(u - ahead, LINE, 0.2), k); };
     const beside = (left: number, ahead: number): [number, number] => { const s = Math.sin(bike.yaw), k = Math.cos(bike.yaw), p = local(bike.x + k * left + s * ahead, bike.z - s * left + k * ahead); return [p.u, p.v]; };
     const act = async () => {
-      crossing = true; g.rig.play(film, 1.4); await w.wait(0.35); if (!crossing) return;
+      crossing = true; g.hud.listen(true); g.rig.play(film, 1.4); await w.wait(0.35); if (!crossing) return;
       const land = beside(0.75, 1.0), [lx, lz] = world(...land); r.hop(lx, G.height(lx, lz), lz, m.yaw + 0.6); g.sound.bell(0.5); await w.wait(0.48); await go(HALF + 0.32, -1.6, 0.85); await go(HALF + 0.3, LINE, 0.8); let last = -1, next = 0, held = 0;
       // one even pace over all of them. A note falls when a paw is on its key: the first one that lands there, or about then
       const from = HALF + 0.3, end = K.keys[K.of(FUGUE.at(-1)!)].u, pace = STEP / BEAT, all = (from - end) / pace; c.ground = feel;
@@ -66,7 +66,7 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
     };
     // whoever is in a hurry goes: she is back in the backpack before the wheel turns
     let left = 0; const hurry = w.until(() => (left += 1 / 60) > 0.8 && (g.input.throttle > 0 || tapped)); tapped = false; await Promise.race([act(), hurry]);
-    c.ground = null; if (r.cat.out || r.leap) { r.seat(); K.keys.forEach((_, i) => on.delete(`paw${i}`)); } crossing = false; look = null; if (going || tapped) g.auto = true; tapped = false;
+    c.ground = null; g.hud.listen(false); if (r.cat.out || r.leap) { r.seat(); K.keys.forEach((_, i) => on.delete(`paw${i}`)); } crossing = false; look = null; if (going || tapped) g.auto = true; tapped = false;
   };
   return {
     spots: [spot], compass: () => look,
