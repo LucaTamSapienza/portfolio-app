@@ -31,6 +31,8 @@ export interface FurUniforms {
   flutter: Node & { value: number };
   /** light that crosses the tips when the sun is behind her */
   backlight: Node & { value: number };
+  /** how much of the sun and the lamps reaches her: rooms are lit by their own soft light, and no wall of theirs stops the sun of the street */
+  open: Node & { value: number };
   /** strength of the two highlights along the hair */
   shine: Node & { value: number };
   /** colour of the undercoat over the colour of the tip */
@@ -40,7 +42,7 @@ export interface FurUniforms {
 export function furUniforms(): FurUniforms {
   return {
     length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
-    backlight: uniform(1), shine: uniform(0.45), root: uniform(new Color(0.3, 0.26, 0.24)),
+    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), root: uniform(new Color(0.3, 0.26, 0.24)),
   } as unknown as FurUniforms;
 }
 
@@ -48,7 +50,8 @@ export function furUniforms(): FurUniforms {
 export class FurLighting extends LightingModel {
   constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any, private alone: any) { super(); }
 
-  direct({ lightDirection: L, lightColor, reflectedLight }: any) {
+  direct({ lightDirection: L, lightColor: full, reflectedLight }: any) {
+    const lightColor = full.mul(this.u.open);
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
     const sL = dot(T, L).clamp(-1, 1), sV = dot(T, V).clamp(-1, 1);
     const across = V.sub(T.mul(sV)).normalize();

@@ -18,7 +18,7 @@ interface Move { n: number; b: number; fps: number; stride: number; q: number; p
 export interface Dance { m: Float32Array; n: number; b: number; seconds: number; /** Metres that one turn of the loop covers. */ stride: number }
 export type CastName = "man" | "jacket" | "big" | "elder" | "youth" | "suit" | "runner" | "woman" | "lady" | "girl" | "tourist" | "dog";
 /** In the shade skin loses blue and green first: light has been through it. */
-const BLOOD = [0.7, 1.08, 1.2], HIP = 0.995, SKIN: RGB = [0.37, 0.2, 0.132], PLAIN: Required<Wear> = { skin: SKIN, hair: [0.03, 0.022, 0.017], top: [0.1, 0.12, 0.16], legs: [0.05, 0.06, 0.085], shoe: [0.05, 0.04, 0.032], second: [0.3, 0.28, 0.24], tights: [0.022, 0.022, 0.026] }, EYE: RGB = [0.5, 0.47, 0.44];
+const BLOOD = [0.86, 1.03, 1.08], HIP = 0.995, SKIN: RGB = [0.37, 0.2, 0.132], PLAIN: Required<Wear> = { skin: SKIN, hair: [0.03, 0.022, 0.017], top: [0.1, 0.12, 0.16], legs: [0.05, 0.06, 0.085], shoe: [0.05, 0.04, 0.032], second: [0.3, 0.28, 0.24], tights: [0.022, 0.022, 0.026] }, EYE: RGB = [0.5, 0.47, 0.44];
 const L_HAND = 9, R_HAND = 17, FEET = [13, 21], NECK = 4, HEAD = 5;
 
 /** What somebody carries, drawn round the hand that holds it at a given moment of the move: up is up, in front is in front. */
@@ -170,7 +170,7 @@ export class Traces {
   /** `w` and `l`: half of what he covers; `own`: his shadow is already in the map of whatever stands still. */
   mark(x: number, y: number, z: number, yaw: number, w: number, l: number, tall = 1, own = false, one = true, eye?: Vector3) {
     const k = this.n++; if (k >= this.most) return; const s = Math.sin(yaw), c = Math.cos(yaw); if (one) this.patch(x, y, z, s, c, w, l);
-    if (!this.long.visible) return; const q = this.long.geometry.attributes.position as BufferAttribute; let [dx, dz, far] = this.sun, thin = 0.95; if (this.wet && eye) { dx = eye.x - x; dz = eye.z - z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; far = Math.min(2.6, d * 0.34); thin = 0.75; own = false; } const wide = Math.max(0.23, Math.abs(c * dz - s * dx) > 0.7 ? w : l) * thin; let o = k * 10; for (let r = 0; r < 5; r++) { const t = own ? 0 : (r / 4) * far * tall, u = x + dx * t, v = z + dz * t, h = own ? -50 : Math.max(this.ground.height(u, v), r ? -99 : y) + 0.017, W = wide * (1 + 0.25 * (r / 4)); q.setXYZ(o++, u - dz * W, h, v + dx * W); q.setXYZ(o++, u + dz * W, h, v - dx * W); }
+    if (!this.long.visible) return; const q = this.long.geometry.attributes.position as BufferAttribute; let [dx, dz, far] = this.sun, thin = 0.95; if (this.wet && eye) { dx = eye.x - x; dz = eye.z - z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; far = Math.min(2.6, d * 0.34); thin = 0.5; own = false; } const wide = Math.max(0.23, Math.abs(c * dz - s * dx) > 0.7 ? w : l) * thin; let o = k * 10; for (let r = 0; r < 5; r++) { const t = own ? 0 : (r / 4) * far * tall, u = x + dx * t, v = z + dz * t, h = own ? -50 : Math.max(this.ground.height(u, v), r ? -99 : y) + 0.017, W = wide * (1 + 0.25 * (r / 4)); q.setXYZ(o++, u - dz * W, h, v + dx * W); q.setXYZ(o++, u + dz * W, h, v - dx * W); }
   }
   end() { const a = this.feet.geometry.attributes.position as BufferAttribute, b = this.long.geometry.attributes.position as BufferAttribute; for (let i = this.f * 4; i < this.most * 8; i++) a.setY(i, -50); for (let i = this.n * 10; i < this.most * 10; i++) b.setY(i, -50); a.needsUpdate = true; if (this.long.visible) b.needsUpdate = true; }
 }

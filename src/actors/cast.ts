@@ -1,7 +1,7 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
 import { Box3, Group, ImageLoader, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
-import { smooth } from "../core/math.ts";
+import { damp, smooth } from "../core/math.ts";
 import { outfit } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
@@ -36,8 +36,10 @@ export async function enrol(g: Game) {
   }
   if (cat) {
     const l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; if (pack) l.edge = rim(pack.scene, r.cast.nest); r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
+    let press = 0;
     r.cast.pose = (rider, dt) => {
-      before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
+      // a stroke is two people's work: she comes up under the hand, and the fingers go into the coat instead of resting on it
+      press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
       l.through(g.rig.camera.layers.isEnabled(0) ? 1 : 0.12); const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }

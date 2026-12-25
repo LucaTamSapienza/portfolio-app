@@ -141,7 +141,13 @@ def cloth_map(p, H, floor):
     pieces, or two colours, becomes two points: a shirt ends where the trousers begin. Returns the piece and the picture coordinates."""
     b = BONES.index; lim = {0: [f"{k}_l" for k in ("upperarm", "lowerarm", "hand")], 1: [f"{k}_r" for k in ("upperarm", "lowerarm", "hand")], 2: [f"{k}_l" for k in ("thigh", "calf", "foot", "ball")], 3: [f"{k}_r" for k in ("thigh", "calf", "foot", "ball")]}
     w = np.stack([p.W[:, [b(k) for k in v]].sum(1) for v in lim.values()], 1); own = np.where(w.max(1) > .5, w.argmax(1), 4); cloth = np.isin(p.reg, [REG["top"], REG["legs"], REG["second"]]) & (p.W[:, b("head")] < .4); own = np.where((own >= 2) & (own < 4) & (p.reg != REG["legs"]), 4, own); own[~cloth] = 5
-    k = own[p.F]; part = np.where(k[:, 1] == k[:, 2], k[:, 1], k[:, 0]); g = p.reg[p.F]; g = np.where(g[:, 1] == g[:, 2], g[:, 1], g[:, 0]); key = p.F * 48 + part[:, None] * 8 + g[:, None]; u, inv = np.unique(key, return_inverse=True); at, cls = u // 48, u % 48 // 8; q = Piece(p.V[at], inv.reshape(-1, 3), u % 8, p.sh[at], p.W[at]); uv = np.zeros((len(at), 2)); uv[:] = (.97, .5)
+    k = own[p.F]; part = np.where(k[:, 1] == k[:, 2], k[:, 1], k[:, 0]); g = p.reg[p.F]; g = np.where(g[:, 1] == g[:, 2], g[:, 1], g[:, 0])
+    # a hem is a line, not the teeth of the triangles it runs through: the points between two colours are pulled into line with their neighbours
+    e = np.sort(np.vstack([p.F[:, [0, 1]], p.F[:, [1, 2]], p.F[:, [2, 0]]]), 1); c = np.tile(np.where(np.isin(g, [REG["top"], REG["legs"], REG["second"]]), g, -1), 3); o = np.lexsort((e[:, 1], e[:, 0])); e, c = e[o], c[o]; same = (e[1:] == e[:-1]).all(1) & (c[1:] != c[:-1]) & (c[1:] >= 0) & (c[:-1] >= 0); e = e[1:][same]
+    for _ in range(10):
+        if not len(e): break
+        m, n = np.zeros_like(p.V), np.zeros(len(p.V)); [(np.add.at(m, e[:, i], p.V[e[:, 1 - i]]), np.add.at(n, e[:, i], 1)) for i in (0, 1)]; on = n > 1; p.V[on] = .5 * p.V[on] + .5 * m[on] / n[on][:, None]
+    key = p.F * 48 + part[:, None] * 8 + g[:, None]; u, inv = np.unique(key, return_inverse=True); at, cls = u // 48, u % 48 // 8; q = Piece(p.V[at], inv.reshape(-1, 3), u % 8, p.sh[at], p.W[at]); uv = np.zeros((len(at), 2)); uv[:] = (.97, .5)
     for c, (a, e, u0, u1) in {0: ("upperarm_l", "hand_l", .01, .24), 1: ("upperarm_r", "hand_r", .01, .24), 2: ("thigh_l", "foot_l", .26, .49), 3: ("thigh_r", "foot_r", .26, .49)}.items():
         on = cls == c; A, m, E = H[a], H[a.replace("upperarm", "lowerarm").replace("thigh", "calf")], H[e]; v = q.V[on]; t0 = ((v - A) @ (m - A)) / ((m - A) @ (m - A)); t1 = ((v - m) @ (E - m)) / ((E - m) @ (E - m)); t = np.where(t0 < 1, t0 * .5, .5 + np.clip(t1, 0, 2) * .5); axis = np.where((t0 < 1)[:, None], A + (m - A) * t0[:, None], m + (E - m) * t1[:, None]); d = v - axis; k = (E - A) / np.linalg.norm(E - A); front = np.array([0, -1., 0]) - k * -k[1]; front /= np.linalg.norm(front); side = np.cross(k, front); a_ = np.abs(np.arctan2(d @ side, d @ front)) / math.pi; uv[on] = np.stack([u0 + (u1 - u0) * a_, .02 + .96 * np.clip((t + .08) / 1.14, 0, 1)], 1)
     on = cls == 4; v = q.V[on]; mid = H["spine_02"][1]; a_ = np.abs(np.arctan2(v[:, 0] * .72, -(v[:, 1] - mid))) / math.pi; uv[on] = np.stack([.51 + .38 * a_, .02 + .96 * np.clip((H["neck_01"][2] + .06 - v[:, 2]) / .95, 0, 1)], 1)
@@ -206,6 +212,9 @@ def build(name, c, seed):
         a = np.linspace(-1.15, 1.15, 9); rim = np.stack([np.sin(a) * .088, cy - np.cos(a) * (ry - .012), np.full(9, crown - .062)], 1); out = np.stack([np.sin(a) * .086, cy - np.cos(a) * (ry + .042) - .004, np.full(9, crown - .083)], 1); more += [R(grid(np.stack(x), False), "second", .8) for x in ((rim, out), (out - [0, 0, .004], rim - [0, 0, .004]))]
     face = body.keep(keep); isH = near[np.nonzero(np.isin(np.arange(len(body.V)), np.unique(body.F[keep])))[0]]; hands = np.minimum(np.linalg.norm(face.V - (H["hand_l"] * .3 + H["middle_01_l"] * .7), axis=1), np.linalg.norm(face.V - (H["hand_r"] * .3 + H["middle_01_r"] * .7), axis=1)) < .13; fh, fa = isH[face.F].all(1), hands[face.F].all(1) & ~isH[face.F].all(1)
     side = face.V[:, 0] > 0; parts0 = [("head", face.keep(fh))] + [("hand", face.keep(fa & (side[face.F].all(1) == b))) for b in (True, False)] + ([("limb", face.keep(~fh & ~fa))] if (~fh & ~fa).any() else [])
+    if not (c.get("tights") or c.get("bare") or c.get("shorts")):    # whatever skin still shows below a jacket is trousers
+        for k, p in parts0:
+            if k != "head": on = p.W[:, [BONES.index(b) for b in ("pelvis", "spine_01", "thigh_l", "thigh_r", "calf_l", "calf_r")]].sum(1) > .5; p.reg[on] = REG["legs"]; p.sh[on] = .8
     if c.get("tights"):
         for k, p in parts0:
             if k == "limb": on = p.V[:, 2] < H["pelvis"][2]; p.reg[on] = REG["sole"]; p.sh[on] = 1

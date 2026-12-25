@@ -7,7 +7,7 @@ import type { Place, PlaceName } from "../world/place.ts";
 
 type RGB = readonly [number, number, number];
 const NAVY: RGB = [0.028, 0.038, 0.075], GREY: RGB = [0.12, 0.12, 0.125], CAMEL: RGB = [0.30, 0.19, 0.10], OLIVE: RGB = [0.085, 0.09, 0.05], WINE: RGB = [0.16, 0.025, 0.035], CREAM: RGB = [0.46, 0.42, 0.34], BLACK: RGB = [0.022, 0.022, 0.025], DENIM: RGB = [0.07, 0.087, 0.122], SAND: RGB = [0.27, 0.22, 0.15], SKY: RGB = [0.18, 0.27, 0.38], RUST: RGB = [0.27, 0.085, 0.035], WHITE: RGB = [0.56, 0.55, 0.52], TEAL: RGB = [0.03, 0.12, 0.13];
-const PALE: RGB = [0.44, 0.258, 0.184], OLD: RGB = [0.39, 0.212, 0.142], BROWN: RGB = [0.175, 0.088, 0.052], DARKER: RGB = [0.115, 0.062, 0.041], SILVER: RGB = [0.30, 0.29, 0.275], FAIR: RGB = [0.21, 0.125, 0.055], CHESTNUT: RGB = [0.07, 0.034, 0.018];
+const PALE: RGB = [0.44, 0.258, 0.184], OLD: RGB = [0.39, 0.212, 0.142], BROWN: RGB = [0.172, 0.099, 0.066], DARKER: RGB = [0.112, 0.07, 0.05], SILVER: RGB = [0.30, 0.29, 0.275], FAIR: RGB = [0.19, 0.128, 0.072], CHESTNUT: RGB = [0.058, 0.035, 0.024];
 
 /** Somebody who stays: where, which way, and what he does, one thing after the other. */
 export interface Stay extends Look { at: P2; yaw: number; move: string | string[]; /** Seconds of each. */ each?: number; /** Metres above the sea, when it is not the ground. */ y?: number; /** 0 has seen a scooter before, 1 cannot help it. */ nosy?: number; still?: boolean; carpet?: boolean }
@@ -19,7 +19,7 @@ const run = (f: (z: number, off: number) => P2, a: number, b: number, off: numbe
 
 /** Somebody on the n-th step in front of the university: 0.4 m deep and 0.157 high each, the first one at z = 137.6. His feet are two steps below. */
 const step = (s: Stay): Stay => { const n = s.at[1]; return { ...s, at: [s.at[0], 137.6 + n * 0.4 + 0.17], y: 0.18 + 0.157 * (n - 2), still: true }; };
-export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; /** Too far for a nose: they are drawn all together, and only where there is room for them (not on a phone). */ crowd?: Stay[]; stop?: P2; bar?: [number, number, number] }>> = {
+export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; /** Too far for a nose: they are drawn all together, and only where there is room for them (not on a phone). */ crowd?: Stay[]; /** Bicycles left on their stand: where, and which way. */ bikes?: [number, number, number][]; stop?: P2; bar?: [number, number, number] }>> = {
   borgata: (p) => {
     const at = beside(p, "main"); return {
       go: [
@@ -69,6 +69,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-10.7, 78.9], yaw: 1.3, nosy: 0.5 },
       { cast: "man", wear: { skin: BROWN, hair: BLACK, top: NAVY, legs: GREY, shoe: BLACK }, move: "wait", at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
     ],
+    bikes: [[-13.7, 136.4, 1.35], [-13.5, 135.55, 1.5], [10.9, 136.5, -1.25]],
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam
     crowd: [
       step({ cast: "woman", wear: { skin: PALE, hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: "step_a", at: [-6.9, 4], yaw: 2.95 }),
