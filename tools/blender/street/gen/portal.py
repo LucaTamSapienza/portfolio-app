@@ -70,6 +70,10 @@ def build(S):
             for a_, b_, n_ in ((Q[0], Q[1], -flat(r0 + r1)), (Q[3], Q[2], flat(r0 + r1))): deep(a_, b_, z1 - .3 * e, Z0, n_, T, M)
             if jamb or key:      # longer than its neighbours: its two beds show
                 for a_, b_, n_ in ((Q[0], Q[3], -flat(p1 - p0)), (Q[1], Q[2], flat(p1 - p0))): deep(a_, b_, z1 - .3 * e, 0, n_, T, M)
+        # in one joint, high up where nobody weeds, something has taken root and hangs
+        from .green import CLING
+        p, r = joints[int(k * rng.choice([.27, .70]))]; q = p + r * .5
+        for n, (dx, dy, s_) in enumerate(((0, 0, .62), (-.05, .02, .48), (.06, -.01, .52), (.01, -.07, .40))): v = int(rng.integers(4)); S.parts.place(f"creepers{v}", CLING["s"](v), O + U * (q[0] + dx) + UP * (q[1] + dy) + N * (Z1 + .02), float(np.arctan2(N[0], N[2])), (s_, s_ * rng.uniform(.8, 1.2), s_), "#ffffff", rng.random(), probe=N * .62 + UP * .05)
         # the wall has an end, and an end has a thickness
         for sg in (-1, 1): x = sg * reach[sg]; h = float(prof(x)); S.bag.box(ch, mat, O + U * (x - sg * .02) + UP * ((h - .6) / 2) - N * .22, U, UP, N, (.45, h + .6, .5), bevel=.015, tint=(*(np.array(tint) * .96), .8), mask=(.4, .3, .2, 0), dens=7, faces="flrb", uv0=(x + 7, 7))
         A2 = np.array(arch()); Pn, Nn, Fq, Lq = [], [], [], []; run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(A2, axis=0), axis=1))])

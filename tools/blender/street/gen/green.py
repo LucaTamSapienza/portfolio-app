@@ -211,7 +211,7 @@ class Green:
                 k = round(x, 2)
                 if k not in lip:
                     h = solid.cast(at(x, top + 1.7, 0), -UP, 3.4); lip[k] = None
-                    if h:
+                    if h and abs(h[0] - 1.7) < .95:      # what lies a metre under the coping is not the coping: on the stones of an arch a run of ivy closed into a ball
                         y = top + 1.7 - h[0]; on = lambda z: (lambda q: bool(q) and abs(q[0] - .5) < .09)(solid.cast(at(x, y + .5, z), -UP, .8)); z0, z1 = 0., .75
                         for _ in range(6): m = (z0 + z1) / 2; z0, z1 = (m, z1) if on(m) else (z0, m)
                         if z1 < .74: lip[k] = (y, z0)
