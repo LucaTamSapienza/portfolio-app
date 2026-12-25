@@ -10,7 +10,7 @@ import { arrange, matter, weather, type Look, type Soft } from "../core/matter.t
 import { smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
-import { odds, paneAt, panes, quarter, rack, trinkets, wheels, type Parked } from "./odds.ts";
+import { freshener, odds, paneAt, panes, quarter, rack, seams, trinkets, wheels, type Parked } from "./odds.ts";
 import { patina, streaks } from "./patina.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
 import { sheet } from "./sheet.ts";
@@ -39,11 +39,13 @@ const KINDS: Record<string, Kind> = {
 /** Under lacquer there is no air: the paint itself mirrors almost nothing, only the coat above it does. Left with a shine of its own, a low sun smears over the whole side of a car and a red one turns cream. */
 export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { film, beads } = patina(); l.coat = 1; l.coatRough = 0.05; l.metal = metal; l.rough = rough * 1.4; l.weave = film; l.normal = beads; l.bump = 0; l.gloss = 1.6; l.peak = 1.6; (m as { specularIntensity: number }).specularIntensity = 0.1; }
 /** How faded, how dirty, a number of its own, where its wheels are. Two cars in five have a roof that has seen too much sun. */
-export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.35 + 0.65 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
+export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.62 + 0.6 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
 const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], city: [0.69, 1.13, -1.17, 0.095], hatch: [0.71, 1.22, -1.28, 0.095], van: [0.74, 1.32, -1.36, 0.1] };
 /** Where the aerial stands (height, metres ahead of the middle) and where the third brake light is. */
 const TOPS: Record<string, [[number, number], [number, number, number]]> = { panda: [[1.415, 0.14], [1.33, -1.35, 0.1]], city: [[1.47, -0.95], [1.36, -1.345, 0.13]], hatch: [[1.425, -1.15], [1.35, -1.585, 0.13]] };
+/** Under the mirror inside. */
+const MIRROR: Record<string, [number, number, number]> = { panda: [0, 1.25, 0.3], city: [0, 1.27, 0.3], hatch: [0, 1.24, 0.34] };
 /** How big the wheel is and how much the front ones were left turned. */
 const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], city: [0.29, 0.24], hatch: [0.295, 0], van: [0.305, 0.16] };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
@@ -79,6 +81,10 @@ function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piec
   const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1], k === "hatch" ? 0.783 : 0);
   const spot = close ? kind.pale : kind.blank, body = p.find((q) => q.src.name === "paint"), side = p.find((q) => q.src.name === "glass_side"), back = k === "hatch" && !light && spot && body && side ? quarter(body.geo, spot) : null;
   if (back) for (const [q, g] of [[side!, back.pane], [atlas, back.seal]] as const) { q.geo = mergeGeometries([q.geo, g])!; q.geo.userData.arranged = true; q.geo.computeBoundingSphere(); }
+  // rubber around the glass is black, also when the sun is on it. On the simple model whatever is above the doors and is not paint is rubber, a wiper or a mirror
+  if (body && !close && k !== "van") { const y = atlas.geo.attributes.position, c = atlas.geo.attributes.color; for (let i = 0; i < y.count; i++) if (y.getY(i) > 0.9) c.setXYZ(i, c.getX(i) * 0.3, c.getY(i) * 0.3, c.getZ(i) * 0.31); }
+  // before the third window is cut: its seal is already there
+  const lines = body && spot && !light ? seams(body.geo, spot, close ? 0.0045 : 0.0065, close ? 0.007 : 0.01, k === "van" ? 1.12 : 0.955) : null; if (lines) { atlas.geo = mergeGeometries([atlas.geo, lines, ...(close && k !== "van" ? [freshener(spot!, MIRROR[k])] : [])])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); }
   const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
 }
 /** One mesh per material, wheels and doors where the model has them. */
@@ -118,9 +124,9 @@ class Fleet {
   }
   private look(p: Piece, [, , , metal = 1, rough = 1]: Paint) {
     const paint = p.src.name === "paint", k = `${p.src.uuid}${paint ? `${metal},${rough}` : ""}`; let m = this.made.get(k);
-    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) undercoat(l, x, metal, rough);
+    if (!m) this.made.set(k, (m = matter(p.src, (l, x) => { if (paint) undercoat(l, x, metal, rough); else if (p.src.name === "atlas") l.specular = 0.5; /* from across the road the glass is painted on this one: with all its shine a low sun makes it as white as the door */
       // seats, a wheel and a shelf behind it: glass shows what is inside where one looks straight through, the street where one does not. Drops stand on it when it rains
-      if (p.src === PANE) { l.map = panes(); l.set = 0; l.normal = streaks(); l.setN = 1; l.specular = 3; Object.defineProperty(l, "bump", { get: () => 0.95 * weather.wet.value }); } else if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = 0.66; l.specular = 2; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
+      if (p.src === PANE) { l.map = panes(); l.set = 0; l.normal = streaks(); l.setN = 1; l.specular = 0.9; Object.defineProperty(l, "bump", { get: () => 0.95 * weather.wet.value }); } else if (/^glass_(side|smoke)/.test(p.src.name)) { l.opacity = /side/.test(p.src.name) ? 0.56 : 0.66; l.specular = 0.9; x.color.setRGB(0.01, 0.014, 0.014); } }))); return m;
   }
   private part({ geo, src }: Piece, s: Spot) { const m = new Mesh(geo, this.look({ geo, src }, s.paint)); m.name = `parked_${src.name}`; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !(m.material as Material).transparent; return m; }
   private park(m: Mesh, s: Spot) { m.matrix.copy(s.m); m.matrixWorldNeedsUpdate = true; if ((m.material as Material).name === "paint") { m.userData.tint = s.tint; m.userData.wear = s.wear; } m.userData.soft = s.soft; return m; }
