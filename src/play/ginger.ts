@@ -12,7 +12,7 @@ import { asStatic } from "../world/sun.ts";
 /** Around which point he looks for a seat, between which heights above the ground, and which way he faces: towards the road, if nobody says. */
 interface Seat { x: number; z: number; r: number; lo: number; hi: number; yaw?: number; /** Exactly there, without looking. */ y?: number; /** He sits on the chair somebody keeps outside the gate, and this is where it looks. */ chair?: number }
 /** On the wall of the last picture a lamp is close by. A pale red coat takes more of it than the eye would, and the film turns strong orange into pink. */
-const SHADE = [0.3, 0.375, 0.27];
+const SHADE = [0.205, 0.275, 0.24];
 const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
   borgata: () => ({ x: -3.24, z: -3.7, r: 0, lo: 0, hi: 0, y: CHAIR, chair: 1.05, yaw: 1.75 }),
   sanlorenzo: (p) => ({ x: p.plan.markers.panda.x, z: p.plan.markers.panda.z, r: 0.45, lo: 1.15, hi: 1.8 }),

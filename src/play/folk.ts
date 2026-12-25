@@ -1,117 +1,22 @@
 // Rome is never empty. A handful of people in each place, each with something to do: a dog that wants to go out at dawn, a carpet
 // that has waited since spring, a shop to close, a wall one photographs even at night. They mind their own business, turn round
 // when a scooter goes by, and step aside if it comes for them.
-import { BufferAttribute, BufferGeometry, Mesh, type Object3D, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, type Object3D, type PerspectiveCamera, Vector3 } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { Folk, Person, Things, Traces, type Look, type Wear } from "../actors/folk.ts";
+import { Folk, Gang, Person, Things, Traces } from "../actors/folk.ts";
 import { softAt } from "../actors/lit.ts";
 import { arrange, solid } from "../core/matter.ts";
 import { clamp, damp, dampAngle, lerp, smooth } from "../core/math.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import { Route, type P2 } from "../world/layout.ts";
-import type { Place, PlaceName } from "../world/place.ts";
+import type { Place } from "../world/place.ts";
+import { stains } from "../world/stains.ts";
 import { MIRRORED, asStatic } from "../world/sun.ts";
 import { at, words } from "./kit.ts";
+import { WHO, type Go, type Stay } from "./who.ts";
 
 type RGB = readonly [number, number, number];
-const NAVY: RGB = [0.028, 0.038, 0.075], GREY: RGB = [0.12, 0.12, 0.125], CAMEL: RGB = [0.30, 0.19, 0.10], OLIVE: RGB = [0.085, 0.09, 0.05], WINE: RGB = [0.16, 0.025, 0.035], CREAM: RGB = [0.46, 0.42, 0.34], BLACK: RGB = [0.022, 0.022, 0.025], DENIM: RGB = [0.07, 0.087, 0.122], SAND: RGB = [0.27, 0.22, 0.15], SKY: RGB = [0.18, 0.27, 0.38], RUST: RGB = [0.27, 0.085, 0.035], WHITE: RGB = [0.56, 0.55, 0.52], TEAL: RGB = [0.03, 0.12, 0.13];
-const PALE: RGB = [0.42, 0.265, 0.2], OLD: RGB = [0.37, 0.215, 0.155], BROWN: RGB = [0.15, 0.078, 0.048], DARKER: RGB = [0.062, 0.034, 0.024], SILVER: RGB = [0.30, 0.29, 0.275], FAIR: RGB = [0.21, 0.125, 0.055], CHESTNUT: RGB = [0.07, 0.034, 0.018];
 
-/** Somebody who stays: where, which way, and what he does, one thing after the other. */
-interface Stay extends Look { at: P2; yaw: number; move: string | string[]; /** Seconds of each. */ each?: number; /** Metres above the sea, when it is not the ground. */ y?: number; /** 0 has seen a scooter before, 1 cannot help it. */ nosy?: number; still?: boolean; carpet?: boolean }
-/** Somebody who goes, and what he does once there. */
-interface Go extends Look { path: P2[]; move: string; pace: number; then?: string; /** He leaves when the rider is this close to where he starts. */ from?: number; side?: number; dog?: Wear; /** Further along the same path already. */ ahead?: number; nosy?: number }
-/** From the middle of a road, a point on its left; the roads of these places never turn back on themselves. */
-const beside = (p: Place, road: string) => { const pts = p.plan.roads.find((r) => r.id === road)!.pts; return (z: number, off: number): P2 => { let i = 1; while (i < pts.length - 1 && pts[i][2] < z) i++; const a = pts[i - 1], b = pts[i], k = (z - a[2]) / (b[2] - a[2]), l = Math.hypot(b[0] - a[0], b[2] - a[2]); return [lerp(a[0], b[0], k) + ((b[2] - a[2]) / l) * off, z - ((b[0] - a[0]) / l) * off]; }; };
-const run = (f: (z: number, off: number) => P2, a: number, b: number, off: number): P2[] => Array.from({ length: 13 }, (_, i) => f(lerp(a, b, i / 12), off));
-
-const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; stop?: P2; bar?: [number, number, number] }>> = {
-  borgata: (p) => {
-    const at = beside(p, "main"); return {
-      go: [
-        { cast: "jacket", wear: { skin: OLD, hair: SILVER, top: OLIVE, legs: DENIM, second: GREY, shoe: BROWN }, move: "lead", pace: 1.12, path: run(at, 37, 3, -3.3), dog: { top: [0.34, 0.20, 0.09], second: [0.55, 0.5, 0.42] }, nosy: 0.9 },
-        { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.085, 0.09, 0.115], shoe: BLACK, second: [0.16, 0.07, 0.04] }, kit: "bags", move: "bags", pace: 0.98, tall: 0.98, path: run(at, 300, 247, -3.3), from: 60, nosy: 0.7 },
-      ],
-      stay: [
-        { cast: "lady", wear: { skin: OLD, hair: [0.12, 0.05, 0.03], top: [0.38, 0.27, 0.33], shoe: WINE }, kit: "beater", move: "beat", at: [-8.44, 28.35], yaw: 1.57, y: 11.67, carpet: true, nosy: 0.25 },
-        { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [8.75, 105.55], yaw: -2.35, nosy: 0.8 },
-        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [7.55, 104.55], yaw: 0.95, nosy: 0.6 },
-        { cast: "girl", wear: { hair: CHESTNUT, top: [0.30, 0.09, 0.07], legs: DENIM, shoe: WHITE, second: NAVY }, kit: "phone", move: "phone", at: at(167.6, -3.3), yaw: 1.2, nosy: 0.4 },
-        { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait", at: at(169.6, -3.45), yaw: 2.5, nosy: 0.7 },
-      ], stop: at(168.6, -3.62) as P2, bar: [9.52, 106.75, -1.53] };
-  },
-  martes: (p) => {
-    const at = beside(p, "viale"); return {
-      go: [
-        { cast: "elder", wear: { skin: OLD, hair: SILVER, top: CAMEL, legs: GREY, second: [0.10, 0.09, 0.07], shoe: BROWN }, move: "stroll", pace: 0.92, path: run(at, 78, 150, 4.85), side: 0.42, nosy: 0.3 },
-        { cast: "woman", wear: { skin: PALE, hair: SILVER, top: WINE, shoe: BLACK }, move: "walk", pace: 0.92, path: run(at, 78, 150, 4.85), side: -0.38, tall: 1.0, nosy: 0.4 },
-        { cast: "runner", wear: { skin: SKIN2, hair: BLACK, top: [0.42, 0.14, 0.02], legs: BLACK, shoe: WHITE }, move: "run", pace: 2.75, path: run(at, 236, 20, 4.4), from: 175, nosy: 0 },
-        { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN, second: [0.09, 0.16, 0.10] }, kit: "bags", move: "bags", pace: 1.12, path: run(at, 58, 96, -5.0), from: 58, nosy: 0.8 },
-      ],
-      stay: [
-        { cast: "big", wear: { skin: OLD, hair: GREY, top: [0.045, 0.07, 0.11], legs: [0.045, 0.07, 0.11], second: GREY, shoe: BROWN }, move: "arms", at: [-8.75, 215.2], yaw: 2.3, nosy: 1 },
-        { cast: "youth", wear: { hair: CHESTNUT, top: TEAL, legs: BLACK, shoe: WHITE }, kit: "phone", move: "phone", at: at(121.4, -4.55), yaw: 1.4, nosy: 0.5 },
-      ] };
-  },
-  minerva: () => ({
-    go: [
-      // lessons are over: two of them talk about something else, a professor still has a train to catch
-      { cast: "youth", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, shoe: WHITE }, move: "walk", pace: 1.12, path: [[-6.1, 27], [-6.2, 46], [-6.8, 66], [-10.6, 80], [-13.6, 96], [-14.6, 126], [-19, 138]], side: 0.4, nosy: 0.6 },
-      { cast: "girl", wear: { skin: BROWN, hair: BLACK, top: RUST, legs: BLACK, shoe: WHITE, second: SAND }, move: "walk", pace: 1.12, path: [[-6.1, 27], [-6.2, 46], [-6.8, 66], [-10.6, 80], [-13.6, 96], [-14.6, 126], [-19, 138]], side: -0.38, nosy: 0.5 },
-      { cast: "suit", wear: { skin: OLD, hair: SILVER, top: GREY, legs: GREY, second: WHITE, shoe: BROWN }, move: "walk", pace: 1.3, path: [[-16.5, 139], [-15.6, 120], [-14.4, 104], [-11.4, 90], [-8.6, 79], [-6.3, 64], [-6.1, 40]], from: 66, nosy: 0.3 },
-      { cast: "woman", wear: { skin: PALE, hair: BLACK, top: WINE, shoe: BLACK }, move: "walk", pace: 1.05, path: [[24.5, 128], [16, 130.5], [2, 131], [-16, 130]], from: 40, nosy: 0.7 },
-    ],
-    stay: [
-      // she is five metres of marble and books fly out of her: he takes a picture, his friend counts the books
-      { cast: "man", wear: { hair: BLACK, top: SAND, legs: BLACK, shoe: WHITE }, kit: "camera", move: "photo", at: [-10.9, 90.2], yaw: 0.82, nosy: 0.3 },
-      { cast: "girl", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: DENIM, shoe: WHITE, second: CREAM }, move: ["lookup", "point"], each: 9, at: [-12.0, 91.6], yaw: 0.95, nosy: 0.6 },
-      // on the rim, one looks at the ground and the other at the sky
-      { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "seat_b", at: [8.42, 101.6], y: 0.1, yaw: Math.PI / 2 - 0.12, nosy: 0.8, still: true },
-      { cast: "tourist", wear: { hair: CHESTNUT, top: CREAM, legs: DENIM, shoe: BROWN }, move: "seat_a", at: [8.42, 102.7], y: 0.1, yaw: Math.PI / 2 + 0.15, nosy: 0.6, still: true },
-      // the same three who said good night twenty minutes ago
-      { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [15.7, 84.4], yaw: 1.0, nosy: 0.5 },
-      { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
-      { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [15.9, 85.8], yaw: 2.4, nosy: 0.3 },
-      { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-10.7, 78.9], yaw: 1.3, nosy: 0.5 },
-      { cast: "man", wear: { skin: BROWN, hair: BLACK, top: NAVY, legs: GREY, shoe: BLACK }, move: "wait", at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
-    ],
-  }),
-  colosseo: () => ({
-    go: [
-      { cast: "suit", wear: { hair: GREY, top: BLACK, legs: BLACK, second: WHITE, shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: 0.4, nosy: 0.4, ahead: 14 },
-      { cast: "woman", wear: { skin: PALE, hair: BLACK, top: [0.13, 0.022, 0.028], shoe: BLACK }, move: "walk", pace: 1.05, path: [[-44, 85], [-26, 90], [-6, 91.6], [16, 90.6], [36, 86.5], [58, 77.5]], side: -0.4, nosy: 0.6, ahead: 14 },
-      { cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: WHITE, shoe: BROWN }, move: "walk", pace: 1.25, path: [[112, 40], [100, 44], [90, 52], [78, 60], [62, 71], [40, 80]], from: 85, nosy: 0.5 },
-      { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: BLACK, shoe: WHITE }, move: "walk", pace: 1.2, path: [[-26, 162.4], [-10, 163.2], [8, 163.6], [26, 162.6], [44, 161.2]], from: 90, nosy: 0.6 },
-    ],
-    stay: [
-      // under the wall: he takes the picture, she has seen better ones
-      { cast: "man", wear: { hair: BLACK, top: SKY, legs: BLACK, shoe: WHITE }, kit: "camera", move: "photo", at: [-41.6, 84.2], yaw: 2.75, nosy: 0.3 },
-      { cast: "girl", wear: { hair: FAIR, top: CREAM, legs: DENIM, shoe: WHITE, second: WINE }, move: "lookup", at: [-40.1, 85.4], yaw: 2.9, nosy: 0.7 },
-      { cast: "elder", wear: { skin: PALE, hair: SILVER, top: GREY, legs: SAND, second: CAMEL, shoe: BROWN }, move: ["point", "lookup"], each: 9, at: [-38.6, 84.3], yaw: 2.6, nosy: 0.3 },
-      // the low wall across the road, two who have finished talking and two who have not
-      { cast: "youth", wear: { hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [2.4, 113.35], yaw: Math.PI + 0.15, nosy: 0.8, still: true },
-      { cast: "tourist", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: SAND, shoe: WHITE }, move: "seat_b", at: [3.35, 113.4], yaw: Math.PI - 0.1, nosy: 0.6, still: true },
-      { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: GREY, second: WHITE, shoe: BLACK }, move: ["chat", "listen"], each: 8, at: [10.6, 89.4], yaw: 1.2, nosy: 0.4 },
-      { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: ["listen", "chat"], each: 8, at: [11.8, 89.85], yaw: -1.9, nosy: 0.5 },
-      { cast: "man", wear: { skin: BROWN, hair: BLACK, top: RUST, legs: BLACK, shoe: BLACK }, kit: "roses", move: "sell", at: [16.4, 92.4], yaw: -1.2, nosy: 1 },
-      { cast: "girl", wear: { skin: PALE, hair: FAIR, top: SKY, legs: BLACK, shoe: WHITE, second: RUST }, kit: "camera", move: "photo", at: [4.2, 89.6], yaw: 2.9, nosy: 0.3 },
-      { cast: "tourist", wear: { hair: CHESTNUT, top: RUST, legs: SAND, shoe: WHITE }, move: ["lookup", "point"], each: 9, at: [5.5, 88.9], yaw: 3.1, nosy: 0.5 },
-      // round the corner, where the wall is broken: a whole family of cousins
-      { cast: "tourist", wear: { hair: BLACK, top: WHITE, legs: DENIM, shoe: BROWN }, kit: "camera", move: "photo", at: [92.6, 50.2], yaw: -2.2, nosy: 0.4 },
-      { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "point", at: [94.1, 51.4], yaw: -2.05, nosy: 0.5 },
-      { cast: "big", wear: { skin: PALE, hair: FAIR, top: DENIM, legs: DENIM, second: WHITE, shoe: BROWN }, move: "lookup", at: [95.3, 50.4], yaw: -2.0, nosy: 0.5 },
-      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.09, 0.14, 0.12], shoe: BLACK }, move: "wait", at: [96.0, 51.9], yaw: -1.6, nosy: 0.9 },
-      { cast: "suit", wear: { hair: BLACK, top: NAVY, legs: NAVY, second: WHITE, shoe: BLACK }, kit: "phone", move: "phone", at: [101.8, 59.4], yaw: -2.6, nosy: 0.3 },
-      { cast: "girl", wear: { skin: BROWN, hair: BLACK, top: [0.34, 0.24, 0.04], legs: BLACK, shoe: WHITE, second: BLACK }, move: ["chat", "listen"], each: 8, at: [103.0, 60.4], yaw: -2.3, nosy: 0.5 },
-      // the terrace: elbows, a last picture
-      { cast: "man", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, shoe: BROWN }, move: "lookup", at: [18.9, 160.9], yaw: 3.05, nosy: 0.5 },
-      { cast: "woman", wear: { skin: PALE, hair: FAIR, top: GREY, shoe: BLACK }, kit: "camera", move: "photo", at: [17.8, 160.95], yaw: 3.25, nosy: 0.4 },
-      { cast: "jacket", wear: { hair: SILVER, top: BROWN, legs: GREY, second: CREAM, shoe: BLACK }, move: ["point", "listen"], each: 9, at: [-15, 160.7], yaw: 3.0, nosy: 0.3 },
-      { cast: "girl", wear: { hair: BLACK, top: TEAL, legs: GREY, shoe: WHITE, second: SAND }, move: ["listen", "lookup"], each: 9, at: [-14.0, 160.9], yaw: 3.3, nosy: 0.6 },
-    ],
-  }),
-};
-const SKIN2: RGB = [0.30, 0.17, 0.11];
 /** Metres beyond which nobody is drawn, and within which one sees a nose: on a computer, on a phone. */
 /** By day somebody further than this is a crumb in the haze; at night they stand against the lamps. */
 const SEEN = [120, 34], BY_DAY = 80, NOSE = [11, 4.5], CROWD = [99, 7];
@@ -122,15 +27,27 @@ function round(place: Place, path: P2[], side: number): Route {
   for (let k = 0; k < 14; k++) { q.forEach(([x, z, cx, cz], i) => { const at = (o: number) => place.walls.hit(x + cx * (side + o), z + cz * (side + o), 0.36); if (!at(off[i])) return; for (let d = 0.06; d < 1.1; d += 0.06) { const s = off[i] < 0 ? -1 : 1; if (!at(off[i] + s * d)) { off[i] += s * d; return; } if (!at(off[i] - s * d)) { off[i] -= s * d; return; } } }); if (k < 13) for (let i = 1; i < n; i++) off[i] = off[i] * 0.4 + (off[i - 1] + off[i + 1]) * 0.3; }
   return new Route(q.map(([x, z, cx, cz], i): P2 => [x + cx * off[i], z + cz * off[i]]));
 }
+/** A stranger is a figure at seven metres and a mannequin at three. Whoever would come into the picture closer than that does not
+ *  come into it: he is somewhere else until the eye has looked away. Nobody goes out like a lamp in front of the viewer. */
+const CLOSE = 6.5;
+export class Discretion {
+  /** In the picture, and not there. */
+  away = false; private was = false; private v = new Vector3();
+  /** `cut`: the eye has jumped, so everything in the picture has just come into it. */
+  see(cam: PerspectiveCamera, cut: boolean, x: number, y: number, z: number, wide = 0.45): boolean {
+    const v = this.v.set(x, y + 1, z).applyMatrix4(cam.matrixWorldInverse), up = Math.tan((cam.fov * Math.PI) / 360) / cam.zoom, d = -v.z, inside = d > -wide && Math.abs(v.x) < d * up * cam.aspect + wide && Math.abs(v.y) < d * up + 1.2;
+    if (!inside) this.away = false; else if (!this.was || cut) this.away = v.length() < CLOSE; this.was = inside; return inside;
+  }
+}
 class Walker {
-  readonly route: Route; s: number; v = 0; aside = 0; private yaw = 0; gone = false; private start = false;
+  readonly route: Route; s: number; v = 0; aside = 0; private yaw = 0; gone = false; /** Straight towards the eye, and nearly there: he stops to look at something. */ hold = false; private start = false;
   constructor(readonly him: Person, readonly who: Go, place: Place) { this.route = round(place, who.path, who.side ?? 0); this.s = who.ahead ?? 0; this.start = !who.from; }
   step(dt: number, place: Place, bx: number, bz: number, bvx: number, bvz: number, soon: number) {
     const p = this.him, w = this.who; if (!this.start) { const a = this.route.at(this.s); if (Math.hypot(a.x - bx, a.z - bz) < w.from!) this.start = true; else { this.set(place, 0); if (!w.kit) p.does("wait", 0.1); p.step(dt); return; } }
     // somebody is coming: where will he be in a moment, and on which side of me
     const dx = p.x - bx, dz = p.z - bz, v2 = bvx * bvx + bvz * bvz, t = v2 > 0.5 ? clamp((dx * bvx + dz * bvz) / v2, 0, 2.4) : 0, nx = dx - bvx * t, nz = dz - bvz * t, miss = Math.hypot(nx, nz), danger = smooth(1.5, 0.7, miss) * smooth(2.4, 1.6, t), c = Math.cos(this.yaw), s = Math.sin(this.yaw), side = nx * c - nz * s >= 0 ? 1 : -1;
     const home = (w.side ?? 0), want = danger > 0.05 ? this.aside + side * 0.9 * danger : 0, next = damp(this.aside, clamp(want, -1.4, 1.4), danger > 0.05 ? 4.5 : 0.8, dt), a = this.route.at(this.s), ax = a.x + c * (home + next), az = a.z - s * (home + next); if (danger < 0.05 || !place.walls.hit(ax, az, 0.24)) this.aside = next;
-    const end = this.route.length - this.s, pace = end < 0.4 ? 0 : w.pace * (danger > 0.35 ? 0.25 : 1) * soon; this.v = damp(this.v, pace, 3.5, dt); if (this.v < 0.02) this.v = 0; const went = this.v * dt; this.s = Math.min(this.route.length, this.s + went); this.set(place, dt);
+    const end = this.route.length - this.s, pace = end < 0.4 || this.hold ? 0 : w.pace * (danger > 0.35 ? 0.25 : 1) * soon; this.v = damp(this.v, pace, 3.5, dt); if (this.v < 0.02) this.v = 0; const went = this.v * dt; this.s = Math.min(this.route.length, this.s + went); this.set(place, dt);
     if (end < 0.5 && w.then) p.does(w.then); else if (this.v < 0.16 && p.move !== "wait" && !w.kit) p.does("wait", 0.6); else if (this.v > 0.3) p.does(w.move, 0.5); p.step(dt, went);
   }
   private set(place: Place, dt: number) { const p = this.him, a = this.route.at(this.s), b = this.route.at(Math.min(this.route.length, this.s + 0.8)), yaw = this.s < this.route.length - 0.8 ? Math.atan2(b.x - a.x, b.z - a.z) : this.yaw; this.yaw = dt ? dampAngle(this.yaw, yaw, 4, dt) : yaw; const c = Math.cos(this.yaw), s = Math.sin(this.yaw), o = (this.who.side ?? 0) + this.aside; p.x = a.x + c * o; p.z = a.z - s * o; p.y = place.ground.height(p.x, p.z); p.yaw = this.yaw; }
@@ -157,6 +74,18 @@ class Dog {
 
 /** A post with a sign, where a bus has been expected for a while. */
 function busStop() { const t = new Things(new Vector3(), new Vector3()), v = (x: number, y: number, z: number) => new Vector3(x, y, z); t.rod(v(0, 0, 0), v(0, 2.75, 0), 0.03, 0.03, [0.1, 0.105, 0.11], 0, 8); t.lump(v(0, 2.42, 0.045), 0.24, 0.32, 0.014, [0.40, 0.26, 0.03], 0, 0.18, 12); t.lump(v(0, 2.60, 0.062), 0.2, 0.09, 0.006, [0.05, 0.05, 0.055], 0, 0.18, 12); for (let k = 0; k < 4; k++) t.lump(v(-0.02 + (k % 2) * 0.02, 2.42 - k * 0.065, 0.062), 0.15 - (k % 3) * 0.02, 0.014, 0.004, [0.06, 0.05, 0.03], 0, 0.3, 6); t.lump(v(0, 1.45, 0.045), 0.16, 0.24, 0.012, [0.42, 0.41, 0.38], 0, 0.18, 12); return still(t, "bus_stop"); }
+/** The bicycle of a student: two wheels, a frame that has had three owners, a basket. All of them in one drawing. */
+function bicycles(where: [number, number, number][], height: (x: number, z: number) => number) {
+  const t = new Things(new Vector3(), new Vector3()), IRON: RGB = [0.06, 0.06, 0.065], BLACK: RGB = [0.022, 0.022, 0.024];
+  where.forEach(([x, z, yaw], n) => {
+    const s = Math.sin(yaw), c = Math.cos(yaw), y0 = height(x, z), LEAN = 0.13, v = (a: number, b: number, k: number) => { const q = a + b * LEAN; return new Vector3(x + c * q + s * k, y0 + b, z - s * q + c * k); }, paint: RGB = ([[0.04, 0.075, 0.06], [0.12, 0.03, 0.03], [0.24, 0.23, 0.2]] as const)[n % 3], bar = (a: Vector3, b: Vector3, r: number, col: RGB = paint, m = 5) => t.rod(a, b, r, r, col, 0, m);
+    for (const k of [-0.53, 0.53]) { const hub = v(0, 0.34, k); for (const [r, w, col] of [[0.33, 0.017, BLACK], [0.306, 0.009, [0.34, 0.34, 0.35]]] as const) t.tube(Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * 6.283; return Array.from({ length: 4 }, (_, j) => { const e = j * 1.571, q = r + Math.cos(e) * w; return v(Math.sin(e) * w, 0.34 + Math.sin(a) * q, k + Math.cos(a) * q); }); }), (p) => p.clone().sub(hub), col, 0); for (let i = 0; i < 8; i++) { const a = i * 0.7854; bar(hub, v(0, 0.34 + Math.sin(a) * 0.3, k + Math.cos(a) * 0.3), 0.0016, [0.3, 0.3, 0.31], 3); } bar(v(-0.05, 0.34, k), v(0.05, 0.34, k), 0.012, IRON); }
+    const crank = v(0, 0.29, -0.07), seat = v(0, 0.72, -0.24), head = v(0, 0.78, 0.33), neck = v(0, 0.66, 0.37); bar(crank, seat, 0.015); bar(crank, neck, 0.017); bar(seat, head, 0.013); for (const e of [-0.04, 0.04]) { bar(v(e, 0.34, -0.53), crank, 0.009); bar(v(e, 0.34, -0.53), seat, 0.008); bar(v(e, 0.34, 0.53), neck, 0.01); } bar(neck, v(0, 0.98, 0.29), 0.014, IRON); bar(seat, v(0, 0.88, -0.29), 0.012, IRON); t.lump(v(0, 0.9, -0.3), 0.07, 0.028, 0.12, BLACK, 0, 1, 8);
+    bar(v(-0.27, 1.0, 0.2), v(0, 1.0, 0.3), 0.011, IRON); bar(v(0.27, 1.0, 0.2), v(0, 1.0, 0.3), 0.011, IRON); for (const e of [-1, 1]) bar(v(e * 0.27, 1.0, 0.2), v(e * 0.29, 0.995, 0.1), 0.016, BLACK); t.lump(crank, 0.012, 0.085, 0.085, IRON, 0, 1, 10); bar(v(0.02, 0.29, -0.07), v(0.09, 0.15, -0.02), 0.009, IRON); bar(v(-0.02, 0.29, -0.07), v(-0.09, 0.43, -0.12), 0.009, IRON); bar(v(0.03, 0.27, -0.12), v(0.17, 0.012, -0.16), 0.009, IRON);
+    if (n % 2 === 0) for (let k = 0; k < 4; k++) { const h = 0.76 + k * 0.065, w = 0.13 + k * 0.012, q = [v(-w, h, 0.42), v(w, h, 0.42), v(w, h, 0.42 + w * 1.7), v(-w, h, 0.42 + w * 1.7)]; q.forEach((a, i) => { bar(a, q[(i + 1) % 4], 0.005, IRON, 3); if (k === 3) bar(a, v([-0.13, 0.13, 0.13, -0.13][i], 0.76, i < 2 ? 0.42 : 0.64), 0.005, IRON, 3); }); }
+  });
+  return still(t, "bicycles");
+}
 /** Wool, forty years, two metres by one: half inside, half over the railing. */
 function rug() { const rows = 11, P: number[] = [], C: number[] = [], I: number[] = []; const W = 0.62, line: [number, number][] = [[-0.12, 0.45], [-0.11, 0.62], [-0.09, 0.8], [-0.045, 0.955], [0, 0.985], [0.05, 0.955], [0.085, 0.8], [0.1, 0.6], [0.105, 0.4], [0.11, 0.2], [0.115, 0.02]];
   for (let r = 0; r < rows; r++) for (let k = 0; k < 13; k++) { const u = k / 12, x = (u - 0.5) * 2 * W, wave = 0.018 * Math.sin(u * 17 + 1) * (r > 5 ? (r - 5) / 5 : 0.2), [z, y] = line[r]; P.push(x, y + 0.006 * Math.sin(u * 9), z + wave); const edge = Math.min(u, 1 - u) < 0.09 || r === 0 || r === rows - 1, d = Math.abs(((r + 0.5) % 4) - 2) / 2 + Math.abs(((u * 4) % 1) - 0.5) * 2; C.push(...(edge ? [0.05, 0.035, 0.05] : d < 0.85 ? [0.34, 0.24, 0.13] : d < 1.25 ? [0.05, 0.06, 0.1] : [0.24, 0.035, 0.03])); }
@@ -174,19 +103,22 @@ function still(t: Things, name: string) { const g = new BufferGeometry(); g.setA
 
 export const folk: PlayMaker = (g: Game, place: Place): Play => {
   const plan = WHO[place.name]?.(place); let off = false; if (!plan) return { spots: [] };
-  const small = g.stage.tier.lod === 1 ? 1 : 0, sun = place.plan.sky.sunElevation, soft = () => g.soft, stays: { p: Person; w: Stay; t: number; k: number; hop: number; hx: number; hz: number }[] = [], walks: Walker[] = [], dogs: Dog[] = [], all: { p: Person; nosy: number; lit: number; lx: number; lz: number; own: boolean; sit: boolean }[] = []; let traces: Traces | null = null, screens: Screens | null = null, thump = 0;
+  const small = g.stage.tier.lod === 1 ? 1 : 0, sun = place.plan.sky.sunElevation, soft = () => g.soft, stays: { p: Person; w: Stay; t: number; k: number; hop: number; hx: number; hz: number }[] = [], walks: Walker[] = [], dogs: Dog[] = [], all: { p: Person; nosy: number; lit: number; lx: number; lz: number; own: boolean; sit: boolean; eye: Discretion; walk?: Walker }[] = []; const gangs: { g: Gang; eyes: Discretion[]; moves: { list: string[]; t: number; each: number; k: number }[] }[] = []; let traces: Traces | null = null, screens: Screens | null = null, thump = 0; const last = new Vector3(1e6, 0, 0);
   const seen = sun > 0 ? Math.min(BY_DAY, SEEN[small]) : SEEN[small], things: Object3D[] = [];
   void g.rider.later.then(async () => {
-    const F = await Folk.come(); if (!F || off) return; const here: Person[] = [], add = (p: Person, own: boolean, nosy = 0.5, sit = false) => { here.push(p); all.push({ p, nosy, lit: 9, lx: 1e9, lz: 0, own, sit }); return p; };
-    plan.go.slice(0, small ? 3 : 99).forEach((w, i) => { const p = add(new Person(F, w, w.move, i + 3), false, w.nosy), k = new Walker(p, w, place); walks.push(k); k.step(0, place, 1e6, 1e6, 0, 0, 1); if (w.dog) { const d = new Dog(add(new Person(F, { cast: "dog", wear: w.dog }, "dog_walk", 2), false, 0.9), k); dogs.push(d); } });
+    const F = await Folk.come(); if (!F || off) return; const here: Person[] = [], add = (p: Person, own: boolean, nosy = 0.5, sit = false) => { here.push(p); all.push({ p, nosy, lit: 9, lx: 1e9, lz: 0, own, sit, eye: new Discretion() }); return p; };
+    plan.go.slice(0, small ? 3 : 99).forEach((w, i) => { const p = add(new Person(F, w, w.move, i + 3), false, w.nosy), k = new Walker(p, w, place); walks.push(k); all[all.length - 1].walk = k; k.step(0, place, 1e6, 1e6, 0, 0, 1); if (w.dog) { const d = new Dog(add(new Person(F, { cast: "dog", wear: w.dog }, "dog_walk", 2), false, 0.9), k); dogs.push(d); } });
     plan.stay.slice(0, CROWD[small]).forEach((w, i) => { const own = sun > 0 && !small, p = add(new Person(F, w, [w.move].flat()[0], i * 1.7 + 1), own, w.nosy, w.still); [p.x, p.z] = w.at; p.y = w.y ?? place.ground.height(p.x, p.z); p.yaw = w.yaw; p.put(); stays.push({ p, w, t: 3 + ((i * 2.6) % 5), k: 0, hop: 0, hx: 0, hz: 0 }); if (own) asStatic(p.mesh); if (w.carpet) { const r = rug(); r.position.set(p.x + 0.36, p.y - 0.02, p.z + 0.12); r.rotation.y = w.yaw; if (g.soft) r.userData.soft = softAt(g.soft, p.x + 1, p.y, p.z); asStatic(r); place.root.add(r); } });
     if (plan.bar) { const [x, z, yaw] = plan.bar, b = bar(x, place.ground.height(x, z), z, yaw); b.traverse((o) => { if (g.soft) o.userData.soft = softAt(g.soft, x - 0.8, b.position.y, z); }); asStatic(b); place.root.add(b); things.push(b); }
+    if (plan.bikes && !small) { const m = bicycles(plan.bikes, (x, z) => place.ground.height(x, z)), [x, z] = plan.bikes[0]; if (g.soft) m.userData.soft = softAt(g.soft, x, place.ground.height(x, z), z); asStatic(m); place.root.add(m, stains(plan.bikes.flatMap(([a, b, yaw]) => [[-0.53, 0.05, 0.26], [0.53, 0.05, 0.26], [0, 0.26, 0.95]].map(([k, w, l], i) => ({ m: new Matrix4().makeRotationY(yaw).setPosition(a + Math.sin(yaw) * k, place.ground.height(a, b) + 0.004 + i * 0.001, b + Math.cos(yaw) * k), w, l }))))); for (const [bx, bz, yaw] of plan.bikes) place.walls.box(bx, bz, 0.2, 0.85, yaw); }
     if (plan.stop) { const m = busStop(), [x, z] = plan.stop; m.position.set(x, place.ground.height(x, z), z); m.rotation.y = 2.95; if (g.soft) m.userData.soft = softAt(g.soft, x, m.position.y, z); asStatic(m); place.root.add(m); things.push(m); }
-    const marks = new Traces(place.ground, all.length, place.plan.sky.sunToward as [number, number], sun); for (const p of here) { if (g.soft) p.soft = softAt(g.soft, p.x, p.y, p.z); if (place.plan.sky.sunElevation <= 0) p.mesh.layers.enable(MIRRORED); await g.stage.compile(p.mesh); if (off) return; place.root.add(p.mesh); } for (const m of marks.group) place.root.add(m); screens = new Screens(all.length); if (sun <= 0) place.root.add(screens.mesh); for (const d of dogs) place.root.add(d.leash.mesh); traces = marks; // nobody takes a step until the last one is here
+    const far = small ? [] : (plan.crowd ?? []).map((w, i) => { const p = new Person(F, w, [w.move].flat()[0], i * 2.3 + 1); [p.x, p.z] = w.at; p.y = w.y ?? place.ground.height(p.x, p.z); p.yaw = w.yaw; return p; });
+    for (const seated of [true, false]) { const some = far.filter((_, i) => !!plan.crowd![i].still === seated); if (!some.length) continue; const one = new Gang(F, some), c = one.mesh.geometry.boundingSphere!.center; if (g.soft) one.mesh.userData.soft = softAt(g.soft, c.x, c.y, c.z); if (sun <= 0) one.mesh.layers.enable(MIRRORED); place.root.add(one.mesh); gangs.push({ g: one, eyes: some.map(() => new Discretion()), moves: some.map((p, i) => { const w = plan.crowd![far.indexOf(p)]; return { list: [w.move].flat(), t: 3 + ((i * 2.6) % 5), each: w.each ?? 8, k: 0 }; }) }); }
+    const marks = new Traces(place.ground, all.length + far.length, place.plan.sky.sunToward as [number, number], sun, sun <= 0 ? 1 : 0); for (const p of here) { if (g.soft) p.soft = softAt(g.soft, p.x, p.y, p.z); if (place.plan.sky.sunElevation <= 0) p.mesh.layers.enable(MIRRORED); await g.stage.compile(p.mesh); if (off) return; place.root.add(p.mesh); } for (const m of marks.group) place.root.add(m); screens = new Screens(all.length); if (sun <= 0) place.root.add(screens.mesh); for (const d of dogs) place.root.add(d.leash.mesh); traces = marks; // nobody takes a step until the last one is here
   });
   return {
     spots: [], update(dt) {
-      if (!traces) return; const b = g.rider.bike, foot = g.rider.mode === "walk", bx = foot ? g.rider.x : b.x, bz = foot ? g.rider.z : b.z, vx = foot ? 0 : b.vx, vz = foot ? 0 : b.vz, cam = g.rig.camera.position;
+      if (!traces) return; const b = g.rider.bike, foot = g.rider.mode === "walk", bx = foot ? g.rider.x : b.x, bz = foot ? g.rider.z : b.z, vx = foot ? 0 : b.vx, vz = foot ? 0 : b.vz, cam = g.rig.camera.position, cut = cam.distanceTo(last) > 1.2 + Math.hypot(vx, vz) * dt * 2; last.copy(cam); g.rig.camera.updateMatrixWorld();
       for (const w of walks) w.step(dt, place, bx, bz, vx, vz, 1); for (const d of dogs) { d.step(dt, place); const a = Math.hypot(d.him.x - bx, d.him.z - bz); if (!d.barked && a < 7 && Math.hypot(vx, vz) > 3) { d.barked = true; g.sound.bark(d.him); } }
       for (const s of stays) {
         const list = [s.w.move].flat(); if (list.length > 1 && (s.t -= dt) < 0) { s.t = s.w.each ?? 8; s.k = (s.k + 1) % list.length; s.p.does(list[s.k], 0.8); } s.p.step(dt);
@@ -196,12 +128,17 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
       }
       traces.begin(); screens!.begin(); for (const o of things) o.visible = Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < seen + 5;
       for (const a of all) {
-        const p = a.p, d = Math.hypot(p.x - cam.x, p.z - cam.z), near = Math.hypot(p.x - bx, p.z - bz); p.mesh.visible = d < seen; if (!p.mesh.visible) continue; p.detail(d, NOSE[small]);
+        const p = a.p, d = Math.hypot(p.x - cam.x, p.z - cam.z), near = Math.hypot(p.x - bx, p.z - bz), inside = a.eye.see(g.rig.camera, cut, p.x, p.y, p.z); if (a.walk) a.walk.hold = inside && !a.eye.away && d < 8 && Math.cos(Math.atan2(cam.x - p.x, cam.z - p.z) - p.yaw) > 0.5; p.mesh.visible = d < seen && !a.eye.away; if (!p.mesh.visible) continue; p.detail(d, NOSE[small]);
         if (near < 17 && near > 0.8) p.glance(bx, bz, a.nosy * smooth(17, 12, near)); else p.want = 0; p.put(); if (sun <= 0 && p.look.kit && d < 70) screens!.show(p.screen());
         if ((a.lit += dt) > 0.3 && soft() && Math.hypot(p.x - a.lx, p.z - a.lz) > 0.5) { a.lit = 0; a.lx = p.x; a.lz = p.z; p.soft = softAt(soft()!, p.x, p.y, p.z); }
-        const dog = p.look.cast === "dog"; traces.mark(p.x, p.y, p.z, p.yaw, dog ? 0.17 : 0.32, dog ? 0.4 : a.sit ? 0.5 : 0.28, dog ? 0.34 : p.size, a.own);
+        const dog = p.look.cast === "dog", shod = !small && !dog && !a.sit && d < 45; traces.mark(p.x, p.y, p.z, p.yaw, dog ? 0.17 : 0.32, dog ? 0.4 : a.sit ? 0.5 : 0.28, dog ? 0.34 : p.size, a.own, !shod, cam); if (shod) traces.shoes(p);
       }
-      screens!.end(); traces.end(); for (const d of dogs) { d.leash.mesh.visible = d.him.mesh.visible; if (d.leash.mesh.visible) d.tie(); }
+      for (const c of gangs) {
+        c.moves.forEach((m, i) => { if (m.list.length > 1 && (m.t -= dt) < 0) { m.t = m.each; m.k = (m.k + 1) % m.list.length; c.g.who[i].does(m.list[m.k], 0.8); } });
+        const jump = c.eyes.map((e, i) => { const p = c.g.who[i], was = e.away; e.see(g.rig.camera, cut, p.x, p.y, p.z); if (e.away !== was) c.g.sew(i, e.away); return e.away !== was; }); if (jump.includes(true)) for (const k of ["position", "normal"]) { const a = c.g.mesh.geometry.attributes[k] as BufferAttribute; a.clearUpdateRanges(); a.needsUpdate = true; } else c.g.step(dt, (i) => c.eyes[i].away);
+        c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = /^step/.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam); traces!.shoes(p); });
+      }
+      screens!.end(); traces.end(); for (const d of dogs) { const both = d.him.mesh.visible && d.man.him.mesh.visible; d.him.mesh.visible = d.man.him.mesh.visible = d.leash.mesh.visible = both; if (d.leash.mesh.visible) d.tie(); }
     }, dispose() { off = true; },
   };
 };

@@ -1,0 +1,71 @@
+// Luca's hair: a short cut that thins out down the nape. It grows on his own scalp while the game starts, so there is nothing to
+// download: a cap is lifted off the head and drawn a dozen times, each copy a little further along the hair, and only the
+// texels where a hair is still there survive. The cards of the model only say where hair grows.
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshStandardNodeMaterial, Vector3, type Matrix4, type SkinnedMesh } from "three/webgpu";
+import * as TSL from "three/tsl";
+import { smooth } from "../../core/math.ts";
+import { underSky } from "../../core/matter.ts";
+import { FurLighting, furUniforms } from "../lulu/fur.ts";
+import { strandTexture } from "../lulu/strands.ts";
+
+const { Fn, attribute, cameraViewMatrix, clamp, dot, float, floor, fract, fwidth, instanceIndex, log2, max, mix, modelWorldMatrix, normalLocal, normalWorld, normalize, positionLocal, positionPrevious, positionWorld, pow, smoothstep, tangentLocal, texture, uniform, uv, varying, vec2, vec3, vec4 } = TSL as any;
+type N = any;
+
+/** The longest hair on his head, and metres covered by one tile of strands. */
+const LONGEST = 0.034, TILE = 0.105;
+/** Where the hair turns round itself, and the middle of the skull: metres, in the pose the body was modelled in. */
+const CROWN = new Vector3(0.012, 1.8, -0.02), SKULL = new Vector3(0, 1.705, 0.045);
+/** Which way it lies: away from the crown, forwards and a little to one side on top, down on the sides and the nape. */
+function comb(p: Vector3, out: Vector3) {
+  const x = p.x - CROWN.x, z = p.z - CROWN.z, top = smooth(1.742, 1.775, p.y), ahead = smooth(-0.03, 0.03, p.z);
+  out.set(x * 6, -0.5, z * 6); const down = new Vector3(x * 1.2, -0.12, z * 0.4 - 0.03); down.normalize(); out.normalize().lerp(down, 1 - top); if (ahead * top > 0) out.lerp(new Vector3(0.35 + x * 2, 0.12, 1).normalize(), ahead * top); return out.normalize();
+}
+/** How long it is, metres. */
+const long = (p: Vector3) => 0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 * smooth(0.08, 0.14, p.z);
+
+let coat: { m: MeshStandardNodeMaterial; layers: { value: number } } | null = null;
+function material(layers: number) {
+  if (coat) return coat; const m = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 }), count = uniform(layers), u = furUniforms(); m.name = "hair"; (u.backlight as any).value = 0.35; (u.shine as any).value = 0.25;
+  const grow = attribute("color", "vec4") as N, length = grow.r.mul(LONGEST), h = varying(max(float(1).sub(float(instanceIndex).div(count)), 0), "v_hairHigh") as N, dir = varying(vec3(0), "v_hairWay") as N;
+  m.positionNode = Fn((_: any, builder: any) => {
+    const n = normalize(normalLocal).toVar(), t = tangentLocal as N, way = normalize(t.sub(n.mul(dot(t, n))).add(vec3(1e-5))).toVar(), stands = mix(0.42, 0.62, grow.r), tip = normalize(n.mul(stands).add(way.mul(h.mul(0.5).add(0.62)))).toVar(), off = tip.mul(length.mul(h)).toVar();
+    dir.assign(cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(tip, 0))).xyz); if (builder.needsPreviousData()) positionPrevious.addAssign(off); return positionLocal.add(off);
+  })();
+  // hairs hold together in locks a finger wide, and every lock leans its own way. Thinner than a pixel they only flicker: from further away they come in thicker bunches
+  const s512 = strandTexture(), st = uv().div(TILE).toVar(), lock = texture(s512, st.mul(0.085)).toVar(), lock2 = texture(s512, st.mul(0.19).add(0.31)).toVar(), lean = vec2(fract(lock.g.mul(5.7)).sub(0.5), fract(lock.g.mul(11.3)).sub(0.5)).mul(h.mul(h)).mul(0.045);
+  const at0 = st.add(lean), wide = max(fwidth(st.x), fwidth(st.y)).mul(512 / 4), step = clamp(log2(max(wide, 1e-4)).add(0.35), 0, 4).toVar(), k = floor(step), f = smoothstep(0.25, 0.75, fract(step)), at = (e: N) => texture(s512, at0.div(pow(2, e)).add(e.mul(0.37))).level(float(0.5)), s = mix(at(k), at(k.add(1)), f).toVar();
+  const here = varying(grow.g) as N, reach = varying(grow.r) as N, tall = s.r.mul(mix(0.62, 1.2, lock.b)).mul(mix(0.8, 1.15, lock2.b)), left = tall.sub(h.mul(0.86)).toVar();
+  // near the edge fewer hairs, not shorter ones: the skin shows between them
+  m.maskNode = left.greaterThan(0.02).and(fract(s.g.mul(3.7).add(0.13)).lessThan(here.mul(1.25).sub(0.12))).and(here.greaterThan(0.03));
+  const tone = mix(0.62, 1.5, s.g).mul(mix(0.8, 1.22, fract(lock.g.mul(3.1)))), root = mix(0.42, 1.12, pow(h, 0.7));
+  m.colorNode = vec4(vec3(0.043, 0.029, 0.0205).mul(tone).mul(root), 1);
+  const jitter = vec3(s.g.sub(0.5), fract(s.g.mul(7.3)).sub(0.5), fract(s.g.mul(13.7)).sub(0.5)).mul(0.5), strand = normalize(normalize(dir).add(jitter)), occ = mix(mix(0.9, 0.34, reach), 1.05, pow(h, 0.75)), alone = mix(float(0.15), float(1), smoothstep(0.04, 0.35, left));
+  m.setupLightingModel = () => new FurLighting(strand, h, float(0), occ, u, mix(0.7, 0.35, smoothstep(0, 2.5, step)), alone) as any; m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.014)); m.side = DoubleSide; m.userData.look = {}; underSky(m);
+  return (coat = { m, layers: count });
+}
+
+/** The part of the head where hair grows, with four small faces for each of the model's, rounded like the skull is. */
+function scalp(body: SkinnedMesh, cards: Mesh, nape: boolean) {
+  const g = body.geometry, P = g.attributes.position, Q = g.attributes.normal, I = g.index!, C = cards.geometry.attributes.position, cell = new Map<string, Vector3[]>(), CELL = 0.012, key = (x: number, y: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)},${Math.floor(z / CELL)}`, v = new Vector3();
+  for (let i = 0; i < C.count; i++) { v.fromBufferAttribute(C, i); if (v.z > 0.1 && v.y < 1.757) continue; /* eyebrows */ const k = key(v.x, v.y, v.z); (cell.get(k) ?? cell.set(k, []).get(k)!).push(v.clone()); }
+  const grows = (p: Vector3) => { let d = 1; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const q of cell.get(key(p.x + x * CELL, p.y + y * CELL, p.z + z * CELL)) ?? []) d = Math.min(d, q.distanceTo(p)); return smooth(0.0115, 0.0045, d); };
+  const pos: number[] = [], nor: number[] = [], tan: number[] = [], uvs: number[] = [], col: number[] = [], idx: number[] = [], made = new Map<string, number>(), way = new Vector3();
+  const put = (p: Vector3, n: Vector3) => {
+    const k = `${Math.round(p.x * 2e4)},${Math.round(p.y * 2e4)},${Math.round(p.z * 2e4)}`, had = made.get(k); if (had !== undefined) { for (let c = 0; c < 3; c++) nor[had * 3 + c] += n.getComponent(c); return had; } const o = pos.length / 3; made.set(k, o); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); comb(p, way); tan.push(way.x, way.y, way.z, 1);
+    // laid out from the crown like a map from the pole: nothing pinches where anybody looks
+    v.subVectors(p, SKULL); const r = v.length(), a = Math.acos(Math.min(1, Math.max(-1, v.y / r))), l = Math.hypot(v.x, v.z) || 1; uvs.push((v.x / l) * a * 0.095, (v.z / l) * a * 0.095);
+    const hides = nape ? smooth(1.672, 1.655, p.y) * smooth(0.05, 0.035, p.z) : 1, on = grows(p) * hides * (p.z < 0.03 ? 0.12 + 0.88 * smooth(1.622, 1.668, p.y) : 1); col.push((long(p) / LONGEST) * (0.45 + 0.55 * on), on, 0, 1); return o;
+  };
+  const corner = (i: number): [Vector3, Vector3] => [new Vector3().fromBufferAttribute(P, i), new Vector3().fromBufferAttribute(Q, i).normalize()];
+  const middle = ([a, m]: [Vector3, Vector3], [b, n]: [Vector3, Vector3]): [Vector3, Vector3] => { const p = a.clone().lerp(b, 0.5), q = p.clone().addScaledVector(m, -p.clone().sub(a).dot(m) * 0.5).addScaledVector(n, -p.clone().sub(b).dot(n) * 0.5); return [q, m.clone().add(n).normalize()]; };
+  for (let t = 0; t < I.count; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => corner(I.getX(t + k))); if (Math.max(a[0].y, b[0].y, c[0].y) < 1.6 || [a, b, c].every(([p]) => grows(p) < 0.02) || (nape && Math.min(a[0].y, b[0].y, c[0].y) > 1.672)) continue;
+    const d = middle(a, b), e = middle(b, c), f = middle(c, a), [A, B, D, E, F, G] = [a, b, c, d, e, f].map(([p, n]) => put(p, n)); for (const q of [[A, E, G], [E, B, F], [G, F, D], [E, F, G]]) if (q.some((i) => col[i * 4 + 1] > 0.02)) idx.push(...q);
+  }
+  const out = new BufferGeometry(), set = (n: string, a: number[], s: number) => out.setAttribute(n, new BufferAttribute(new Float32Array(a), s)); set("position", pos, 3); set("tangent", tan, 4); set("uv", uvs, 2); set("color", col, 4); for (let i = 0; i < nor.length; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; for (let c = 0; c < 3; c++) nor[i + c] /= l; } set("normal", nor, 3); out.setIndex(idx); return out;
+}
+
+/** Hair on this head, in place of the cards of the same name. `bone`: from the pose of the model to the bone it hangs from. */
+export function crop(body: SkinnedMesh, cards: Mesh, all: Mesh, bone: Matrix4, layers: number) {
+  const nape = /nape/.test(cards.name), { m } = material(layers), h = new Mesh(scalp(body, all, nape), m) as Mesh & { count: number }; h.count = layers; h.name = cards.name; h.matrixAutoUpdate = false; h.matrix.copy(bone); h.castShadow = false; h.receiveShadow = true; return h;
+}

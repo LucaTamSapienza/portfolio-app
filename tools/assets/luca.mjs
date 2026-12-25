@@ -22,7 +22,8 @@ for (const a of root.listAnimations()) for (const c of a.listChannels()) {
   const bone = c.getTargetNode()?.getName() ?? "", path = c.getTargetPath();
   if (path === "scale" || (path === "translation" && !/^(pelvis|backpack)$/.test(bone))) { c.getSampler()?.dispose(); c.dispose(); }
 }
-await doc.transform(dedup());
+// wool and denim share one picture: by content alone they are the same material, and the game tells cloths apart by name
+await doc.transform(dedup({ keepUniqueNames: true }));
 // Hair is cut out, not blended: the game sorts nothing and gets clean edges from alpha to coverage.
 for (const m of root.listMaterials()) if (m.getName() === "hair") m.setAlphaMode("MASK").setAlphaCutoff(0.55);
 // Encoding is the slow part and most pictures do not change between two runs: keep what was made, by content.

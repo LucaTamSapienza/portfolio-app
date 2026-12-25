@@ -11,4 +11,4 @@ run() { "$B" -b --factory-startup -P "$@" 2>&1 | grep -E "CAST.*lod 0|MOVE|Error
 for g in "man woman youth" "jacket lady" "big girl elder" "suit runner tourist"; do run "$H/cast.py" -- "$1" "$W/cast" $g & done; wait
 run "$H/dog.py" -- "$W/cast" "$W/moves"
 run "$H/moves.py" -- "$2" "$W/moves"
-PYTHONPATH="$H" uv run -q --with numpy python "$H/pack.py" "$W/cast" "$W/moves" "$3"
+PYTHONPATH="$H" uv run -q --with numpy --with pillow python "$H/pack.py" "$W/cast" "$W/moves" "$3"

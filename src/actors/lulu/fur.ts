@@ -31,6 +31,8 @@ export interface FurUniforms {
   flutter: Node & { value: number };
   /** light that crosses the tips when the sun is behind her */
   backlight: Node & { value: number };
+  /** how much of the sun and the lamps reaches her: rooms are lit by their own soft light, and no wall of theirs stops the sun of the street */
+  open: Node & { value: number };
   /** strength of the two highlights along the hair */
   shine: Node & { value: number };
   /** colour of the undercoat over the colour of the tip */
@@ -40,15 +42,16 @@ export interface FurUniforms {
 export function furUniforms(): FurUniforms {
   return {
     length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
-    backlight: uniform(1), shine: uniform(0.45), root: uniform(new Color(0.3, 0.26, 0.24)),
+    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), root: uniform(new Color(0.3, 0.26, 0.24)),
   } as unknown as FurUniforms;
 }
 
 /** Hair is not a surface: it shines along rings, scatters sideways and glows when the light is behind it. After Marschner and Karis. */
-class FurLighting extends LightingModel {
+export class FurLighting extends LightingModel {
   constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any, private alone: any) { super(); }
 
-  direct({ lightDirection: L, lightColor, reflectedLight }: any) {
+  direct({ lightDirection: L, lightColor: full, reflectedLight }: any) {
+    const lightColor = full.mul(this.u.open);
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
     const sL = dot(T, L).clamp(-1, 1), sV = dot(T, V).clamp(-1, 1);
     const across = V.sub(T.mul(sV)).normalize();
@@ -90,7 +93,9 @@ class FurLighting extends LightingModel {
     // on the silhouette the reflected direction is the one that goes straight through, so the sky behind her lights the edge
     const edge = pow(float(1).sub(nv), 3).mul(this.high).mul(this.alone).mul(this.u.backlight).mul(0.55);
     const glow = pow(C, vec3(0.5)).mul(edge).add(this.occ.mul(0.012).mul(this.u.shine));
-    reflectedLight.indirectSpecular.addAssign(radiance.mul(mix(glow, vec3(0.05), this.bare)));
+    // in a room the live cube has the sunrise at the door in it, hundreds of times brighter than the bulb: it painted her chest and legs orange
+    const around = mix(irradiance.div(Math.PI), radiance, this.u.open);
+    reflectedLight.indirectSpecular.addAssign(around.mul(mix(glow, vec3(0.05), this.bare)));
   }
 }
 
@@ -156,7 +161,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // same cat, larger marks. Single hairs stop having a colour of their own, and the coat closes over its dark roots.
   const away = (o.far ? smoothstep(float(1.3), float(2.5), step) : float(0)).toVar() as any;
   // the same stripes on another cat: rust, orange and cream by how dark they are. One shader for both
-  const dye = knob(0, (l) => l.dye), dyed = (c: any): any => { const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(c, mix(mix(vec3(0.33, 0.122, 0.04), vec3(0.58, 0.285, 0.112), smoothstep(0.025, 0.15, l)), vec3(0.82, 0.68, 0.5), smoothstep(0.17, 0.38, l)), dye); };
+  const dye = knob(0, (l) => l.dye), dyed = (c: any): any => { const l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return mix(c, mix(mix(vec3(0.296, 0.13, 0.064), vec3(0.531, 0.295, 0.157), smoothstep(0.025, 0.15, l)), vec3(0.82, 0.68, 0.5), smoothstep(0.17, 0.38, l)), dye); };
   const tipColour = dyed((texture(o.map, uv()) as any).rgb).toVar();
   const hairy = float(1).sub(bare);
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
