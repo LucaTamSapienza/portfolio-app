@@ -2,7 +2,8 @@
 // The sun is low, ahead and a little to the left: everything is backlit.
 import { Place, along } from "../lib.mjs";
 const p = new Place("borgata");
-p.sky({ hdri: "umhlanga_sunrise", sunToward: [0.27, 0.963], sunElevation: 8.5, time: "dawn" });
+// the eye finds the sun inside the arches; its light comes from a little higher, or the whole street would be in the shade of the first garden wall
+p.sky({ hdri: "umhlanga_sunrise", sunToward: [0.139, 0.99], sunElevation: 7, seen: { toward: [0.044, 0.999], elevation: 2.2 }, time: "dawn" });
 
 p.road("main", { width: 5.4, walkR: 1.1, surface: "asphalt", pts: [
   [0, -26, 9.6], [0, 0, 9.2], [-1, 40, 7.7], [1.5, 80, 5.7], [4, 112, 4.4], [2.5, 142, 3.5], [-4, 172, 2.7], [-10, 202, 1.9],
@@ -28,7 +29,7 @@ p.wall({ road: "main", side: "R", from: 0, to: 178, set: 0.15, h: 1.9, style: "g
 p.wall({ road: "loop", side: "R", from: 9, to: 190, set: 0.4, h: 1.8, style: "garden", gates: 5 });
 p.wall({ road: "loop", side: "L", from: 9, to: 178, set: 0.4, h: 1.7, style: "mesh", gates: 3 });
 p.wall({ pts: [[-3.2, -26], [3.2, -26]], h: 2.2, style: "garden" });
-p.wall({ road: "main", side: "L", from: 0, to: 25, set: 0.5, h: 1.9, style: "garden" });
+p.wall({ road: "main", side: "L", from: 0, to: 6.02, set: 0.5, h: 1.9, style: "garden" });
 
 // the school with the piano crossing, on the outside of the bend
 p.building({ id: "school", style: "school", floors: 2, color: "ochre", poly: [[6, 196], [4.5, 232], [18, 233], [20, 197]], seed: 3 });

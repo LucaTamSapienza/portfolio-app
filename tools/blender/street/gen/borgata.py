@@ -71,7 +71,7 @@ def house(S, b):
             d = h[4]; sd = dict(tint=(*tint, age), dens=9 if near else 5, uv0=uvo)
             bag.quad(ch, "plaster", at(h[0], h[2], 0), -N, UP, d, h[3] - h[2], **sd); bag.quad(ch, "plaster", at(h[1], h[2], -d), N, UP, d, h[3] - h[2], **sd); bag.quad(ch, "plaster", at(h[0], h[3], -d), U, N, h[1] - h[0], d, **sd); bag.quad(ch, "sill", at(h[0], h[2], 0), U, -N, h[1] - h[0], d, tint=(*hexrgb(STONE), .5), dens=6)
         # cement skirting, broken where the doors are
-        xs = sorted([(h[0] - .03, h[1] + .03) for h in holes if h[2] < fl + dado]); x = 0.0
+        xs = sorted([(h[0] - .03, h[1] + .03) if h[1] - h[0] < 2.4 else (h[0] + .015, h[1] - .015) for h in holes if h[2] < fl + dado]); x = 0.0  # around a garage it runs up to the frame
         for x0, x1 in xs + [(w, w)]:
             if x0 - x > .05: bag.sweep(ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
             x = x1

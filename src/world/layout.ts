@@ -12,7 +12,7 @@ export interface Marker { x: number; y: number; z: number; yaw: number; look?: P
 export interface Portal { x: number; y: number; z: number; yaw: number; to: string; at: string; /** The tunnel behind it bends right instead of left. */ turn?: -1 }
 export interface Layout {
   name: string;
-  sky: { hdri: string; sunToward: P2; sunElevation: number; time: string; rain?: boolean };
+  sky: { hdri: string; sunToward: P2; sunElevation: number; /** Where the eye finds the sun, when it is not where its light comes from. */ seen?: { toward: P2; elevation: number }; time: string; rain?: boolean };
   areas: Area[]; roads: Road[]; buildings: Building[]; walls: Wall[]; props: Prop[];
   markers: Record<string, Marker>; portals: Record<string, Portal>; zones: Record<string, any>; route: P2[];
   colliders: { segments: [number, number, number, number][]; circles: [number, number, number][]; boxes: [number, number, number, number, number][] };

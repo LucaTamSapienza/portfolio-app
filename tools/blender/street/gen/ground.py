@@ -132,6 +132,7 @@ class Ground:
     def land(s, tile=24.0, dens=2.5):
         """Everything else, down to the edge of the plan."""
         x0, z0, x1, z1 = s.p.d["bounds"]; free = s.inside(sbox(x0, z0, x1, z1).difference(s.covered.buffer(-0.02)))
+        free = free.difference(unary_union([Polygon(b["poly"]).buffer(-.45) for b in s.p.d["buildings"] if b.get("solid", True) and not b.get("pilotis") and not b.get("portico")]))  # nobody sees the earth under a house, and a room may want its floor there
         near = s.covered
         for i in range(int(np.ceil((x1 - x0) / tile))):
             for j in range(int(np.ceil((z1 - z0) / tile))):

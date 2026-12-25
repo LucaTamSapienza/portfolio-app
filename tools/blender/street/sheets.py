@@ -168,10 +168,13 @@ def sky(place, w=2048):
     # pictures of the sky keep less sun than there was: on a clear afternoon it gives five or six times the light of the sky, and it is warm
     name, gain = SKIES[place]; strong = {"sanlorenzo": np.array([1.5, 1.33, 1.06])}.get(place, 1.0); f = SKY / f"{name}.hdr"
     # here the sun is behind a cloud in the picture, or cut by the camera: its light, as a share of what the whole sky gives
-    given = {"martes": (1.75, (1, .36, .085)), "borgata": (1.9, (1, .6, .3))}.get(place)
+    given = {"martes": (1.75, (1, .36, .085)), "borgata": (2.5, (1, .56, .25))}.get(place)
     if not f.exists(): f.write_bytes(urllib.request.urlopen(urllib.request.Request(f"https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/{name}_2k.hdr", headers={"User-Agent": "asset-fetch/1.0"}), timeout=90).read())
     a = read_hdr(f) * np.array({"minerva": [.74, .86, 1.28]}.get(place, [1, 1, 1]), np.float32); h, w = a.shape[:2]; L = a @ np.array([.2126, .7152, .0722], np.float32); up = L.copy(); up[h // 2:] = 0; y, x = np.unravel_index(gaussian_filter(up, 2).argmax(), L.shape); el = 90 - (y + .5) / h * 180
     a = bare(a, name, x)
+    if place == "borgata":       # clouds a little darker, and the dust that the first light sets on fire along the horizon
+        el_ = 90 - (np.arange(h) + .5) / h * 180; az_ = np.abs((np.arange(w) - x + w / 2) % w - w / 2) / w * 360; t = np.clip((el_ - 7) / 26, 0, 1); warm = np.exp(-(np.maximum(el_, 0) / 9) ** 1.25)[:, None] * (.18 + .82 * np.exp(-(az_ / 62) ** 2))[None]
+        a = a * (1 - .42 * t * t * (3 - 2 * t))[:, None, None] * (1 + warm[..., None] * np.array([2.3, 1.1, .12], np.float32))
     if place == "colosseo":      # a summer night over the Forum: deep blue above, colder and paler towards the west, the glow of the city only along the roofs. Stars are drawn by the game (`stars` in level.ts): a texel here is as wide as the moon
         lat = np.radians(90 - (np.arange(h) + .5) / h * 180)[:, None, None]; up_ = np.maximum(lat, 0); g = np.exp(-up_ / .32); city = np.exp(-(up_ / .045) ** 1.3); turn_ = 1 + .35 * np.cos((np.arange(w) / w * 2 * np.pi))[None, :, None]
         a = (np.array([.004, .008, .022]) * (1 - g) + np.array([.0185, .0235, .0365]) * g * (.75 + .25 * turn_) + np.array([.050, .024, .008]) * city * (1.6 - .6 * turn_)).astype(np.float32); a *= 1 + .06 * (gaussian_filter(np.random.default_rng(3).normal(size=(h, w, 1)), (22, 60, 0), mode="wrap") * 90).clip(-1.5, 1.5) * (.3 + g)
@@ -180,7 +183,7 @@ def sky(place, w=2048):
         ring = (ang > 3.2) & (ang < 4.2); base = np.median(a[ring], 0); hot = (ang < 3.2) & (L > base @ np.array([.2126, .7152, .0722]) * (1.02 if not given else 9)); E = ((a - base) * hot[..., None] * dw).sum((0, 1)); E = E * strong; a = np.where(hot[..., None], base * (1 if not given else 9), a)
         if given: lum = np.array([.2126, .7152, .0722]); all_ = float((a[:h // 2] * np.sin(np.radians(90 - (np.arange(h // 2) + .5) / h * 180))[:, None, None] * dw[:h // 2]).sum((0, 1)) @ lum); c = np.array(given[1]); E = c / (c @ lum) * all_ * given[0]
     # game heading = atan2(x, z); three reads equirectangular u = atan2(z, x) / 2pi + 0.5
-    sx, sz = plan["sunToward"]; u = np.arctan2(sz, sx) / (2 * np.pi) + .5; a = np.roll(a, int(round(u * w)) - x, 1) * gain; a[h // 2:] = np.minimum(a[h // 2:], a[h // 2 - 1:h // 2] * .5) if name not in LAND else gaussian_filter(a[h // 2 - 8:h // 2].mean(0), (90, 0), mode="wrap")[None] * np.linspace(.42, .2, h - h // 2)[:, None, None]  # no beach under a city: earth, as bright as the sky above it makes it
+    sx, sz = plan.get("seen", {}).get("toward", plan["sunToward"]); u = np.arctan2(sz, sx) / (2 * np.pi) + .5; a = np.roll(a, int(round(u * w)) - x, 1) * gain; a[h // 2:] = np.minimum(a[h // 2:], a[h // 2 - 1:h // 2] * .5) if name not in LAND else gaussian_filter(a[h // 2 - 8:h // 2].mean(0), (90, 0), mode="wrap")[None] * np.linspace(.42, .2, h - h // 2)[:, None, None]  # no beach under a city: earth, as bright as the sky above it makes it
     write_hdr(TMP / f"sky_{place}.hdr", a); small = a.reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3)); write_hdr(TMP / f"sky_{place}_1k.hdr", small); basis("-file", TMP / f"sky_{place}_1k.hdr", "-hdr", "-uastc_level", 1, "-mipmap", "-mip_filter", "gaussian", "-mip_scale", 1.3, "-mip_slow", "-ktx2", "-output_file", OUT / f"sky_{place}.ktx2")  # rough surfaces reflect the smaller pictures
     up = np.sin(np.radians(90 - (np.arange(h) + .5) / h * 180)).clip(0)[:, None, None]; open_ = float(((a * up * dw).sum((0, 1))) @ np.array([.2126, .7152, .0722]))
     # the air takes the colour of the sky it stands in front of: away from the sun, and towards it
