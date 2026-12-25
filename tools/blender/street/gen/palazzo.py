@@ -181,6 +181,20 @@ def balcony(o, u, y, w, rng, iron, stone, d=.95):
     for q in (-1, 1): S = o.S; S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u + q * (w / 2 - .02), y + .04, d - .05), o.yaw + np.pi / 2, ((d - .05) / r, 1, 1), iron, rng.random())
     for _ in range(rng.integers(0, 4)): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); o.part("pot", K.pot, x, y + .05, d - .25, scale=rng.uniform(.8, 1.1)); o.S.green(o.at(x, y + .3, d - .25), .35, rng)
 
+def written(S, o, fl, pt, w, us, door):
+    """Travertine does not flake, but in this neighbourhood nobody spares it: names on the plinth, on the pilasters, in the strip next to a window. Each one lies on a single plane, or it would float where the stone steps back. Computers only."""
+    rng = np.random.default_rng(int(abs(o.O[0] * 53 + o.O[2] * 29)) + 3); S.desk = "rich_"; bay = w / len(us); pick = lambda: int(rng.choice([8, 9, 10, 11, 8])); put = lambda u, y, out, q: S.decal(pick(), o.at(u, y, out + .002 * rng.random()), o.U, UP, q, q * .8)
+    free = lambda u, q: q / 2 + .05 < u < w - q / 2 - .05 and (door is None or abs(u - us[door]) > 1.35 + q / 2)
+    u = .3
+    while u < w - .3:      # the plinth, from one end to the other, thick in places and then nothing for two metres
+        q = rng.uniform(.45, (pt - fl) / .8 - .06); free(u, q) and put(u, fl + q * .4 + rng.uniform(.0, max(.01, pt - fl - q * .8 - .02)), .115, q); u += rng.exponential(.55) + .25 if rng.random() < .8 else rng.uniform(1.6, 2.6)
+    for k in range(len(us) + 1):
+        u = float(np.clip(k * bay, .3, w - .3))
+        for y in np.arange(pt + .30, fl + 2.05, .42): rng.random() < .55 and put(u, y + rng.uniform(-.06, .06), .115, rng.uniform(.40, .52))
+        for sg in (-1, 1):      # between the pilaster and the frame of the window
+            x = u + sg * (bay / 2 - .75 - .275) / 2 + sg * .275 - sg * .05; q = min(.62, bay / 2 - .75 - .275 - .16)
+            if q > .3 and .4 < x < w - .4 and (door is None or abs(x - us[door]) > 1.35 + q / 2): [rng.random() < .5 and put(x, y + rng.uniform(-.05, .05), .008, q * rng.uniform(.85, 1)) for y in np.arange(pt + .3, fl + 2.0, .5)]
+    S.desk = ""
 def rationalist(S, b):
     """The university of the thirties: travertine or brick, tall windows in a grid that never moves, no ornament at all."""
     rng = np.random.default_rng(9000 + b["seed"] * 17 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; frame = rng.choice(["#d6d0c2", "#bfb8a6", "#a59f8e"]); H = 4.1; fl = max(float(S.plan.y(*p)) for p in poly) + .15; T = fl + n * H; col = b.get("color", "travertine"); skin, tint = ("slab", (.80, .775, .712)) if col == "travertine" else ("brick", (.95, .92, .88)) if col in ("brick", "red", "ochre") else ("plaster", shade(COLORS[col], rng, .03)); trav = (.80, .775, .712); paint = np.random.default_rng(b["seed"] + 71); main = int(paint.integers(4)); ink = lambda: main if paint.random() < .6 else int(paint.integers(4)); age = .72; port = b.get("portico"); deep = b.get("deep"); ww = 1.5
@@ -211,6 +225,7 @@ def rationalist(S, b):
             pt = fl + .85 - (.10 if deep else .045); ph = pt - fl + .10      # the plinth stops right under the sills: they rest on it, and the frames rest on them
             for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.rise("pilaster", u, pt, T, .275); o.trims.append((u - .28, u + .28, pt, T, "pilaster")); o.box(u, (pt + T) / 2 - .02, .04, .55, T - pt - .04, .14, "slab", (.79, .76, .695), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
             for x0, x1 in ((0, w),) if not front else ((0, us[mid] - 1.3), (us[mid] + 1.3, w)): o.plinth(x0, x1, pt); o.box((x0 + x1) / 2, pt - ph / 2, .05, x1 - x0, ph, .12, "slab", (.70, .672, .62), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr" if front else "fu")
+            if S.plan.name == "sanlorenzo": written(S, o, fl, pt, w, us, mid if front else None)
         if skin != "slab": o.skin(y0, low, "slab", trav, cap=False)
         o.skin(low if skin != "slab" else y0, T, skin, tint, foot=skin == "slab", reveal="slab"); o.band(T - .05, [(0, 0), (.10, .01), (.10, .32), (-.2, .34)], mat="slab", col=trav, mask=(.5, 0, .3, 0), dens=4)
         if skin != "slab": o.band(low - .05, [(0, 0), (.05, .01), (.05, .2), (0, .22)], mat="slab", col=trav, mask=(.4, 0, 0, 0), dens=5, worn=True)
