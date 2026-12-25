@@ -102,7 +102,7 @@ def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
         rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)], deep=.58 if dusk == 1. and cell in ("dry", "weed") else 0.)      # straw at midnight under a street lamp: pale by nature, it would be the brightest thing on the pavement
         # a plant is dark where it leaves the ground, and stands in what it has dropped: without this it hovers
-        a0 = rng.uniform(0, 3); leaves(p, [(v3(-np.sin(a), 0, np.cos(a)) * -w * .30 + UP * (.010 + .004 * k), v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), .02, np.cos(a)), w * .75, w * .62, CELL["dry"], WHOLE, .92, UP) for k, a in enumerate((a0, a0 + 2.2))])
+        a0 = rng.uniform(0, 3); leaves(p, [(v3(-np.sin(a), 0, np.cos(a)) * -w * .36 + UP * .012, v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), .02, np.cos(a)), w * .95, w * .74, CELL["dry"], WHOLE, .92, UP) for a in (a0,)])
     return b
 
 # ---- ivy: four small things that cling, and a gardener that puts them where the stones are. All of them hang from their origin, wall behind at z = 0 ----
