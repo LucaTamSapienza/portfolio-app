@@ -17,7 +17,7 @@ const BESIDE = [0.6, 0.931, -0.09] as const;
 /** Where whoever stops has something bright in front of him that no lamp of the level knows about, from his right: the goddess under her
  *  floodlights, the arches from the wall. Without it he is a shape cut out of the picture he looks at. */
 const GLOWS: Record<string, Glow> = {
-  minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [3.4, 2.1, 1.05], sky: [0.3, 0.38, 0.55] },
+  minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [5.4, 3.2, 1.5], sky: [0.3, 0.38, 0.55] },
   colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [1.7, 0.92, 0.38], sky: [0.12, 0.16, 0.26] },
 };
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */

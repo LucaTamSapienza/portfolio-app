@@ -89,9 +89,9 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam
     crowd: [
       // on the rim, their backs to the goddess: one tells how it went, two have not been asked yet
-      { close: true, cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE, second: BLACK }, move: "perch_a", at: [-4.7, 91.08], y: 0, yaw: Math.PI - 0.2, still: true },
+      { close: true, cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE, second: OLIVE }, move: "perch_a", at: [-4.7, 91.08], y: 0, yaw: Math.PI - 0.2, still: true },
       { close: true, cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: BLACK, shoe: WHITE }, move: "perch_b", at: [-5.7, 91.08], y: 0, yaw: Math.PI + 0.12, still: true },
-      { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
+      { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BLACK }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
       // the bench by the barriers: two and a half pages to go, and somebody who has already finished
       { close: true, cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
       { close: true, cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },

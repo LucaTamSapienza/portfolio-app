@@ -52,7 +52,7 @@ export class Cloths {
     this.was = wet; this.at = dark; this.up = high; this.lit = halo; this.air.copy(AIR); const low = (1 - high) * (1 - dark);
     for (const c of this.all) {
       const k = c.kind, [ink, skin, rim] = k.sun?.map((v) => lerp(1, v, high * (1 - dark))) ?? [1, 1, 1], held = k.eye * lerp(0.4, 1, dark), back = (v: number) => clamp(v ** -held, 0.5, 2.4);
-      const f = lerp(k.fibres[0], k.fibres[1], wet) * lerp(0.35, 1, dark) * c.near * rim * (1 + 7 * halo); c.look.fuzz!.setRGB(c.own.r + f, c.own.g + f, c.own.b + f).multiplyScalar(lerp(1, k.night[1], dark) + low * (k.low[1] / 0.35 - 1) * c.near);
+      const f = lerp(k.fibres[0], k.fibres[1], wet) * lerp(0.35, 1, dark) * c.near * rim, glow = c.near < 1 || !/^(knit|denim)/.test(c.m.name) ? 0 : halo; c.look.fuzz!.setRGB(c.own.r + f * (1 + 1.7 * glow), c.own.g + f * (1 + 0.7 * glow), c.own.b + f * (1 - 0.2 * glow)).multiplyScalar(lerp(1, k.night[1], dark) + low * (k.low[1] / 0.35 - 1) * c.near);
       c.look.rough = Math.min(1.25, c.rough * lerp(1, k.rough, wet) * lerp(1, 1.2, dark * (1 - wet))); c.look.specular = lerp(c.specular, k.specular, wet) * skin * lerp(1, 0.6, dark * (1 - wet));
       // a stitch is thinner than a pixel from the saddle, and at night each one that finds a lamp is a white dot
       c.look.bump = c.bump * lerp(1, 0.6, dark); if (room && k.indoors) TONE.setRGB(...k.indoors); else TONE.setRGB(back(AIR.r), back(AIR.g), back(AIR.b)); c.m.color.copy(c.dry).multiplyScalar(lerp(1, k.dark, wet) * ink * (room ? k.room ?? 1 : 1)).multiply(TONE); c.look.fuzz!.multiply(TONE);
