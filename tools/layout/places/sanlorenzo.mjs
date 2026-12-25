@@ -47,6 +47,8 @@ p.prop("nasone", 12, 57.4, 0, { r: 0.25 }).prop("dumpster", 18, 9.2, 1.57, { box
 p.prop("tree_plane", 11.4, 12.6, 0, { r: 0.3 }).prop("tree_plane", 24.6, 14.2, 1, { r: 0.3 }).prop("tree_plane", 12, 34, 2, { r: 0.3 }).prop("tree_plane", 21, 35, 3, { r: 0.3 });
 p.prop("traffic_light", 5.4, 177.2, 0, { r: 0.12 });
 
+// one street cannot see into the other: what is small there is not drawn from here
+p.zone("behind", [{ from: [-6, -60, 6, 165], hide: [44, 166, 300, 300] }, { from: [-6, 66, 6, 165], hide: [40, -100, 300, 300] }, { from: [34, 172, 300, 200], hide: [-60, -100, 30, 158] }]);
 p.zone("rain", { road: "volsci", from: 12, to: 150 });
 p.marker("panda", 4.2, 43, 0);
 p.portal("entry", "arrivo", 34, -1, { to: "borgata", at: "exit" });
