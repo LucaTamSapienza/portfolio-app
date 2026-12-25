@@ -26,8 +26,10 @@ export interface Cast {
   act?(clip: string, o?: { from?: number; speed?: number }): number;
   /** Fetches what he wears to sit on a wall. */
   lounge?(): Promise<void>;
-  /** The point between his two palms, in the world. */
+  /** Where a small ball sits in his right hand, in the world. */
   palms?(out: Vector3): Vector3;
+  /** Moves that come in a file of their own, for the one place where he needs them. */
+  practise?(file: string): Promise<void>;
   /** Where the rain lands on him: the middle of his helmet, and between his shoulders. */
   drips?(crown: Vector3, back: Vector3): void;
   /** Where the front of his left (0) or right (1) shoe is. */
@@ -154,6 +156,8 @@ export class Rider {
     }
     c.pose(this, dt); this.watch(dt, eye);
   }
+  /** Lulù turns to whoever is watching, for so many seconds. */
+  glimpse(seconds: number) { this.glance = seconds; }
   /** Lulù is the compass: she looks where the next thing is, and every so often at you. */
   private watch(dt: number, eye: Vector3) {
     const p = this.cast.lulu; p.updateWorldMatrix(true, false); const at = this.glance > 0 || !this.gaze ? eye : this.gaze;

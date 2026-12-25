@@ -1,5 +1,5 @@
 // Martes AI, at sunset. One window is lit in a dark building. Upstairs there is a hoop, and Lulù keeps the score.
-import { BufferAttribute, CanvasTexture, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type BufferGeometry, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, solid, type Look } from "../core/matter.ts";
@@ -11,11 +11,11 @@ import { Glimpse } from "./glimpse.ts";
 import { bathe, indoors, upright, view } from "./kit.ts";
 
 /** Floors are 3.2 m apart; the lit one is the second above the porch. */
-const LIT = 2, SILL = 0.92, RIM = 0.135, BALL = 0.062, BOARD = 6.33, CEILING = 2.86;
+const LIT = 2, SILL = 0.92, RIM = 0.135, BALL = 0.07, BOARD = 6.33, CEILING = 2.79;
 /** Seconds of the throw: hands at their lowest, and hands empty. */
 const WIND = 0.3, RELEASE = 0.57;
 /** How long the ball flies (longer, and it would go through the ceiling), and how strong a hand has to be. */
-const FLIGHT = 0.7, RIGHT = 0.66, DOTS = 13;
+const FLIGHT = 0.7, RIGHT = 0.66;
 
 /** The net: it swells while the ball goes through, then swings and settles. */
 class Net {
@@ -31,12 +31,37 @@ class Net {
   }
 }
 
-/** What a screen shows to whoever stands behind it: lines too far away to be read, or the blinds of the window it looks at. Drawn small, so that it blurs by itself. */
-function picture(blinds: boolean) {
-  const c = document.createElement("canvas"), w = (c.width = 192), h = (c.height = 108), x = c.getContext("2d")!, R = (i: number) => ((Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1; x.fillStyle = "#50555c"; x.fillRect(0, 0, w, h); x.fillStyle = "#474b52"; x.fillRect(0, 0, 34, h); x.fillRect(0, 0, w, 6);
-  for (let i = 0, y = 12; y < h - 6; i++, y += 5) { if (R(i) < 0.16) continue; let at = 42 + Math.floor(R(i + 40) * 4) * 8; for (let k = 0; k < 1 + R(i + 80) * 4; k++) { const l = 6 + R(i * 7 + k) * 26; x.fillStyle = ["#787d84", "#80858a", "#74807f", "#857e84"][Math.floor(R(i * 3 + k) * 4)]; x.fillRect(at, y, Math.min(l, w - 8 - at), 2); if ((at += l + 4) > w - 20) break; } if (i % 2) { x.fillStyle = "#5f646b"; x.fillRect(6, y, 10 + R(i + 9) * 14, 2); } }
-  if (blinds) { x.transform(1, -0.07, 0.1, 1, 0, 0); for (let y = 16; y < 104; y += 6.5) { x.fillStyle = "rgba(255,176,104,0.42)"; x.fillRect(52, y, 82, 3.1); } }
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+/** The way the ball would take, in chalk: close dots at the ball, further apart and smaller towards the basket. White with a dark edge, because behind them the
+ *  wall is striped with sun. All in one mesh that faces the eye. */
+class Arc {
+  readonly mesh: Mesh; private readonly at: BufferAttribute; private readonly eye = new Vector3(); private readonly side = new Vector3(); private readonly up = new Vector3();
+  private static readonly DOTS = 17; private static readonly SIDES = 12;
+  constructor(material: Mesh["material"]) {
+    const { DOTS, SIDES } = Arc, each = 1 + SIDES * 3, c = new Float32Array(DOTS * each * 3), ix: number[] = [];
+    for (let i = 0; i < DOTS; i++) { const o = i * each; for (let k = 0; k < each; k++) c.fill(k <= SIDES ? 1 : 0.03, (o + k) * 3, (o + k) * 3 + 3); for (let k = 0; k < SIDES; k++) { const n = (k + 1) % SIDES, a = o + 1 + SIDES + k, b = o + 1 + SIDES + n; ix.push(o, o + 1 + k, o + 1 + n, a, a + SIDES, b + SIDES, a, b + SIDES, b); } }
+    const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(DOTS * each * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(DOTS * each * 3).fill(1), 3)); /* without a normal the chalk is black */ g.setAttribute("color", new BufferAttribute(c, 3)); g.setIndex(ix); arrange(g); this.at = g.getAttribute("position") as BufferAttribute; this.mesh = new Mesh(g, material); this.mesh.name = "arc"; this.mesh.frustumCulled = this.mesh.castShadow = this.mesh.visible = false; this.mesh.receiveShadow = true;
+  }
+  /** `show`: how big they are, 0 to 1. `eye`: where they are looked at from, in the room. */
+  draw(from: Vector3, v: Vector3, eye: Vector3, show: number) {
+    this.mesh.visible = show > 0.02; if (!this.mesh.visible) return; const { DOTS, SIDES } = Arc, a = this.at.array as Float32Array, each = 1 + SIDES * 3, d = v.y * v.y - 19.62 * (2.12 - from.y), last = Math.min(d > 0 ? (v.y + Math.sqrt(d)) / 9.81 : (v.y / 9.81) * 1.6, (6.28 - from.z) / v.z);
+    for (let i = 0; i < DOTS; i++) {
+      const k = i / (DOTS - 1), t = 0.028 + (last - 0.028) * (0.72 * k + 0.28 * k * k), x = from.x + v.x * t, y = from.y + v.y * t - 4.905 * t * t, z = from.z + v.z * t, r = (0.0135 - 0.0035 * k) * show; this.eye.set(eye.x - x, eye.y - y, eye.z - z).normalize(); this.side.set(this.eye.z, 0, -this.eye.x).normalize(); this.up.crossVectors(this.eye, this.side);
+      const put = (q: number, w: number, g: number) => { const c = Math.cos(w) * g, s = Math.sin(w) * g, o = (i * each + q) * 3; a[o] = x + this.side.x * c + this.up.x * s; a[o + 1] = y + this.up.y * s; a[o + 2] = z + this.side.z * c + this.up.z * s; };
+      put(0, 0, 0); for (let q = 0; q < SIDES; q++) { const w = (q / SIDES) * 2 * Math.PI; put(1 + q, w, r); put(1 + SIDES + q, w, r); put(1 + SIDES * 2 + q, w, r * (1.34 + 0.3 * k)); }
+    }
+    this.at.needsUpdate = true;
+  }
+}
+
+/** What a screen shows to whoever stands behind it: a tree of files, lines of code in few colours, a panel with a log. Too far away to be read, close enough to be believed. */
+function picture(seed: number) {
+  const c = document.createElement("canvas"), w = (c.width = 512), h = (c.height = 288), x = c.getContext("2d")!, R = (i: number) => ((Math.sin((i + seed * 57) * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1, box = (f: string, a: number, b: number, d: number, e: number) => { x.fillStyle = f; x.fillRect(a, b, d, e); };
+  box("#3b3f46", 0, 0, w, h); box("#32363c", 0, 0, 92, h); box("#2c2f35", 0, 0, w, 16); box("#3b3f46", 92, 0, 84, 16); box("#2f3339", 92, 222, w, h); box("#2a5a7a", 0, 280, w, 8);
+  for (let y = 26, i = 0; y < 270; y += 9, i++) if (R(i + 900) > 0.12) box(i === 6 ? "#9aa1ab" : "#6d737c", 10 + (R(i + 700) > 0.45 ? 10 : 0), y, 24 + R(i + 800) * 38, 3);
+  const ink = ["#a7adb6", "#7fa7c9", "#b58fb4", "#a3b387", "#a7adb6"]; let deep = 0;
+  for (let y = 26, i = 0; y < 214; y += 8, i++) { box("#565b63", 100, y, 7, 3); if (R(i) < 0.14) { deep = Math.max(0, deep - 1); continue; } let at = 118 + deep * 14; for (let k = 0; k < 2 + R(i + 80) * 4; k++) { const l = 9 + R(i * 7 + k) * 44; if (at + l > w - 24) break; box(ink[Math.floor(R(i * 3 + k * 11) * ink.length)], at, y, l, 3.2); at += l + 5; } deep = clamp(deep + (R(i + 200) > 0.6 ? 1 : R(i + 200) < 0.24 ? -1 : 0), 0, 4); }
+  for (let y = 234, i = 0; y < 272; y += 8, i++) { box(i % 3 ? "#7b828b" : "#8fae7c", 100, y, 14, 3); box("#7b828b", 120, y, 60 + R(i + 400) * 190, 3); }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
 /** A small basketball: leather with a grain, two circles and two bows. */
@@ -51,26 +76,26 @@ function leather() {
 }
 
 export const office: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.office, door = (m as { door?: number[] }).door ?? [m.x - 3.5, m.z], b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
+  const m = place.plan.markers.office, b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, /** The glass door is at the back of the porch: the level knows where, the plan only guesses. */ door = (L?.info.anchors.door as number[] | undefined) ?? ((q) => [q[0], m.y, q[1]])((m as { door?: number[] }).door ?? [m.x - 3.5, m.z]), panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
   // the lit one is on the second floor, right above the door
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], hero = L?.info.anchors.office_lit as [number, number, number] | undefined, far = (w: number[]) => (hero ? Math.hypot(w[2] - hero[0], w[3] - hero[1], w[4] - hero[2]) : Math.abs(w[4] - m.z)), lit = panes.filter((w) => w[1] === LIT).sort((a, c) => far(a) - far(c))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
   const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward) : null; if (glimpse) place.root.add(glimpse.mesh);
-  const ready = pack.soon(() => loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base })).then(async (r) => {
+  const ready = pack.soon(() => Promise.all([loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base }), g.rider.cast.practise?.("actors/luca_hoop.glb").catch(() => {})])).then(async ([r]) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
-    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); for (const d of dots) r.root.add(d); room = r;
+    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
   }).catch((e) => console.warn("office:", e));
   const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 3.2] : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
-  /** The desk on the right faces the windows, the others do not. */
+  /** The desk on the right has its own work on it. */
   const shown: { dispose(): void }[] = [], screens = (r: Room) => {
-    const pics = [picture(false), picture(true)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.5, specular: 0 }, "display")); shown.push(...pics, ...mats);
+    const pics = [picture(1), picture(2)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.62, specular: 0 }, "display")); shown.push(...pics, ...mats);
     for (const n of Object.keys(r.nodes)) if (/^screen_\d$/.test(n)) r.nodes[n].traverse((o) => {
       const q = o as Mesh; if (!q.isMesh) return; q.geometry.computeBoundingBox(); const g = q.geometry, p = g.getAttribute("position"), { min, max } = g.boundingBox!, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - min.x) / (max.x - min.x); uv[i * 2 + 1] = (p.getY(i) - min.y) / (max.y - min.y); } g.setAttribute("uv", new BufferAttribute(uv, 2)); q.material = mats[r.nodes[n].getWorldPosition(new Vector3()).applyMatrix4(r.root.matrixWorld.clone().invert()).x < 0 ? 1 : 0];
     });
   };
   // chalk dots along the way the ball would take
-  const chalk = solid({ color: 0xffffff, lit: 0, shine: 1.5, specular: 0 }, "chalk"), GO = new Color(1, 0.3, 0.03), WAIT = new Color(1, 1, 1), grain = arrange(new SphereGeometry(0.0125, 10, 8)), dots = Array.from({ length: DOTS }, () => { const d = new Mesh(grain, chalk); d.visible = false; d.castShadow = false; return d; });
+  const chalk = solid({ color: 0xffffff, lit: 0, shine: 1.5, specular: 0 }, "chalk"), GO = new Color(1, 0.3, 0.03), WAIT = new Color(1, 1, 1), arc = new Arc(chalk);
 
-  const H = new Vector3(0, 2.12, 6.15), pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), aim = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, visits = 0, streak = 0, won = false, idle = 0, party = -1, toss = 0, own = false, end: (() => void) | null = null, on = false;
+  const H = new Vector3(0, 2.12, 6.15), pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), from = new Vector3(), eye = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, streak = 0, won = false, idle = 0, party = -1, waiting = 0, back = 1, joy = 0, own = false, end: (() => void) | null = null, on = false;
   /** What tells how far away a ball is: the dark spot under it. */
   const under = shades([[0, 0.004, 0, 0.12, 0.12]]);
   /** Speed of a ball that leaves `from` with this much strength. Hands get steadier with every try. */
@@ -83,50 +108,52 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       if (pos.y < BALL && vel.y < 0) { hit(vel.y); vel.y *= -0.7; pos.y = BALL; vel.x *= 0.86; vel.z *= 0.86; }
       const dx = pos.x - H.x, dz = pos.z - H.z, r = Math.hypot(dx, dz) || 1e-6, rx = H.x + (dx / r) * RIM, rz = H.z + (dz / r) * RIM, ox = pos.x - rx, oy = pos.y - H.y, oz = pos.z - rz, d = Math.hypot(ox, oy, oz);
       if (d < BALL + 0.008) { const nx = ox / d, ny = oy / d, nz = oz / d, vn = vel.x * nx + vel.y * ny + vel.z * nz; if (vn < 0) { vel.x -= nx * vn * 1.55; vel.y -= ny * vn * 1.55; vel.z -= nz * vn * 1.55; hit(vn, "rim"); } pos.set(rx + nx * (BALL + 0.0085), H.y + ny * (BALL + 0.0085), rz + nz * (BALL + 0.0085)); }
-      const over = pos.y > H.y; if (above && !over && r < RIM - 0.02 && !scored) { scored = won = true; streak++; swish = 1; g.sound.hit("net"); net?.hit(1); vel.multiplyScalar(0.42); } above = over;
+      const over = pos.y > H.y; if (above && !over && r < RIM - 0.02 && !scored) { scored = won = true; streak++; swish = joy = 1; g.sound.hit("net"); net?.hit(1.5); vel.multiplyScalar(0.42); if (!told2) { told2 = true; g.hud.say("Now it has an office. And a hoop."); } } above = over;
     }
   };
-  /** Back in his hands. */
-  const again = () => { toss = 0; idle = 0; flying = false; letting = -1; power = 0; rest = 0; held = false; above = false; g.rider.doing = "hoop_aim"; g.sound.hit("catch", 0.4); };
+  /** The wall gives it back: half a second through the air, and it is on his fingers again. */
+  const again = (flight = true) => { waiting = 0; idle = 0; flying = false; letting = -1; power = 0; rest = 0; held = false; above = false; back = flight ? 0 : 1; from.copy(pos); g.rider.doing = "hoop_aim"; };
 
-  const beside = (r: number) => Math.hypot(g.rider.bike.x - m.x - 6, g.rider.bike.z - m.z) < r; let told = false, waited = 0, sure = false, /** Seconds since he said which window it is. */ said = 99;
+  const beside = (r: number) => Math.hypot(g.rider.bike.x - m.x - 6, g.rider.bike.z - m.z) < r; let told = false, told2 = false, waited = 0, lifts = false, sure = false, /** Seconds since he said which window it is. */ said = 99;
   const act = async () => {
     const r = g.rider, c = g.clock, luca = r.cast.luca, lulu = r.cast.lulu, up: [number, number, number] = [sill.x, sill.y + 0.2, sill.z]; r.dismount(g.journey.world);
     g.rig.play(view([m.x + 8.6, m.y + 1.6, m.z - 6.4], up, 40), 2.1); if (!told) { told = true; g.hud.say("This is where I work."); await c.wait(2.3); } g.hud.say("When I joined, Martes AI wasn't even a company yet."); await Promise.all([c.wait(3.5), ready]); if (!room) { g.rider.mount(); return; }
     const R = room as Room, world = (x: number, y: number, z: number): [number, number, number] => R.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], stand = R.nodes.stand_luca.position, tall = upright(), /* upright there is no room for her desk: she sits on the floor, under the basket */ seat = tall ? new Vector3(-0.28, 0, 3.75) : R.nodes.sit_lulu.position, eye = R.nodes.cam_throw.position, look = R.info.eyes.cam_throw.look;
     await g.fade(true, 0.38); on = true; R.root.visible = true; const a = world(stand.x, 0, stand.z), l = world(seat.x, seat.y, seat.z); Object.assign(r, { doing: "hoop_aim", x: a[0], y: a[1], z: a[2], yaw: inward, pace: 0 }); Object.assign(r.cat, { x: l[0], y: l[1], z: l[2], yaw: inward - 0.5, pace: 0, sit: 1, out: true }); r.leap = null;
     if (!soften.size) { soften.add(luca); soften.add(lulu); } const s1 = R.soft(luca), s2 = R.soft(lulu); luca.position.set(...a); lulu.position.set(...l); R.moment("enter"); bathe(luca, s1); bathe(lulu, s2);
-    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); power = 0; tries = 0; streak = 0; won = false; party = -1; scored = false; again(); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
-    live = true; g.hud.hint(g.input.touch ? "" : "E", "Hold to aim, let go to shoot", true); g.hud.leave(() => g.input.emit("back")); let stop = () => {}; await new Promise<void>((d) => { end = d; stop = g.input.on("back", d); }); stop(); g.hud.leave(null); end = null; live = false; g.hud.hint(null); for (const d of dots) d.visible = false;
-    if (won || !visits) { visits++; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
+    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); power = 0; tries = 0; streak = 0; won = false; party = -1; scored = false; joy = 0; again(false); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
+    live = true; g.hud.hint(g.input.touch ? "" : "E", "Hold to aim, let go to shoot", true); g.hud.leave(() => g.input.emit("back")); let stop = () => {}; await new Promise<void>((d) => { end = d; stop = g.input.on("back", d); }); stop(); g.hud.leave(null); end = null; live = false; g.hud.hint(null); arc.mesh.visible = false;
+    if (!told2) { told2 = true; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
     // outside nothing has moved: the same few rooms are lit as when he went in (the level says which), and his is the warmest
     on = false; indoors(g, place, null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount();
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
   };
   return {
-    spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up to Martes AI", act, on: () => ({ x: door[0], y: m.y + 2.5, z: door[1] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return said < 4.4 ? 0.47 : 0.2; } }],
+    spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Go up to Martes AI", act, on: () => ({ x: door[0], y: door[1] + 2.2, z: door[2] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return lifts ? 0.47 : 0.2; } }],
     /** She does not lose sight of the ball. In the street she looks where he looks: up, at the window with the light on. */
     compass: () => (on ? (room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null) : beside(26) ? tmp.copy(sill) : null),
-    dispose() { gone = true; glimpse?.dispose(); g.hud.leave(null); indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); grain.dispose(); },
+    dispose() { gone = true; glimpse?.dispose(); g.hud.leave(null); indoors(g, place, null); end?.(); bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
     update(dt) {
-      said += dt; if (!told && !g.scene && g.rider.mode === "ride" && Math.abs(g.rider.bike.speed) < 0.4 && beside(9) && (waited += dt) > 1.6) { told = true; said = 0; g.hud.say("That window with the light on is where I work."); }
-      const R = room; if (glimpse) { const e = g.stage.camera.position, near = !on && Math.hypot(e.x - sill.x, e.z - sill.z) < 75; glimpse.mesh.visible = near; if (near) glimpse.update(dt); } if (!R || !on) return; net?.update(dt); /* nobody at the ball: he takes the shot himself, and he has had practice */ if (!own) own = live && !flying && !held && letting < 0 && !won && toss > 2 && g.input.quiet > 5.5; else if (!live || g.input.quiet < 0.5 || power >= RIGHT - 0.006) own = false; const ball = R.nodes.ball, press = live && (own || g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.2, 1.6, 2.6);
+      said += dt; const still = !told && !g.scene && g.rider.mode === "ride" && Math.abs(g.rider.bike.speed) < 0.4 && beside(9);
+      // first the eye goes up, then he speaks: "that window" means nothing if the window is not in the picture
+      if (still) { waited += dt; const e = tmp.copy(sill).project(g.stage.camera); if (waited > 1.2 && e.z < 1 && Math.abs(e.x) < 0.8 && Math.abs(e.y) < 0.72) { told = true; said = 0; g.hud.say("That window with the light on is where I work."); } } else if (!told) waited = 0; lifts = still ? waited > 0.35 : lifts && said < 4.4;
+      const R = room; if (glimpse) { const e = g.stage.camera.position, near = !on && Math.hypot(e.x - sill.x, e.z - sill.z) < 75; glimpse.mesh.visible = near; if (near) glimpse.update(dt); } if (!R || !on) return; net?.update(dt); /* nobody at the ball: he takes the shot himself, and he has had practice */ if (!own) own = live && !flying && !held && letting < 0 && !!won && waiting > 2 && g.input.quiet > 5.5; else if (!live || g.input.quiet < 0.5 || power >= RIGHT - 0.006) own = false; const ball = R.nodes.ball, press = live && (own || g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.05, 1.73, 2.6);
       if (!flying) {
         // hold: he bends his knees and the dots reach further; let go: he throws
-        if (letting < 0) { if (press && party < 0) { held = true; power = Math.min(1, power + dt * 0.62); cast.act?.("hoop_throw", { from: WIND * smooth(0, 0.75, power), speed: 0.0001 }); g.rider.doing = "hoop_throw"; } else if (held && power > 0.1) { letting = WIND * smooth(0, 0.75, power); cast.act?.("hoop_throw", { from: letting }); aim.copy(hand); } else if (held) { held = false; power = 0; g.rider.doing = "hoop_aim"; } }
+        if (letting < 0) { if (press && party < 0 && back >= 1) { held = true; power = Math.min(1, power + dt * 0.62); cast.act?.("hoop_throw", { from: WIND * smooth(0, 0.75, power), speed: 0.0001 }); g.rider.doing = "hoop_throw"; } else if (held && power > 0.1) { letting = WIND * smooth(0, 0.75, power); cast.act?.("hoop_throw", { from: letting }); } else if (held) { held = false; power = 0; g.rider.doing = "hoop_aim"; } }
         else if ((letting += dt) >= RELEASE) { flying = true; tries++; rest = 0; scored = false; launch(hand, power, vel); g.sound.hit("throw"); }
-        // waiting, he keeps it moving: up over his head, down again. That is how you know what is in his hands
-        const T = 1.7, air = 0.74; toss += dt; const u = Math.min(1, (toss % T) / air); if (held || letting >= 0 || party >= 0) toss = air; else if (u < 1 && toss > T) { cast.palms?.(hand); R.root.worldToLocal(hand); }
-        pos.copy(hand); if (!held && letting < 0 && u < 1) { pos.y += 2.69 * u * (1 - u); pos.x -= 0.1 * Math.sin(u * Math.PI); ball?.rotateX(dt * 5); } if (won && live && !held && letting < 0 && party < 0 && (idle += dt) > 2.4) { end?.(); idle = -99; } launch(hand, power, tmp); const show = held && letting < 0 ? smooth(0.05, 0.25, power) : 0;
-        dots.forEach((d, i) => { const t = ((i + 1) / DOTS) * FLIGHT * 1.02 * smooth(0, 0.5, power); d.visible = show > 0.02; /* they grow with the distance, so that the end of the line is as clear as its beginning */ d.position.set(hand.x + tmp.x * t, hand.y + tmp.y * t - 4.905 * t * t, hand.z + tmp.z * t); d.scale.setScalar(show * (0.8 + (i / DOTS) * 1.1)); });
+        waiting += dt; pos.copy(hand); if (back < 1) { back = Math.min(1, back + dt / 0.5); pos.lerpVectors(from, hand, back); pos.y += 1.5 * back * (1 - back); ball?.rotateX(-dt * 9); if (back >= 1) g.sound.hit("catch", 0.4); }
+        if (won && live && !held && letting < 0 && party < 0 && (idle += dt) > 2.4) { end?.(); idle = -99; } launch(hand, power, tmp); arc.draw(hand, tmp, R.root.worldToLocal(eye.copy(g.rig.camera.position)), held && letting < 0 ? smooth(0, 0.16, power) : 0);
         // right now: the whole line lights up, and a phone says so to the thumb
         const go = held && letting < 0 && Math.abs(power - RIGHT) < 0.07 + tries * 0.05; if (go !== sure) { sure = go; (chalk as any).color.copy(go ? GO : WAIT); (chalk.userData.look as Look).shine = go ? 2.6 : 1.7; if (go) { g.buzz(10); g.sound.hit("click", 0.25); } }
       } else {
-        for (const d of dots) d.visible = false; sim(dt); rest += dt; ball?.rotateX(dt * 7); swish = damp(swish, 0, 2, dt); if (scored && rest > 1.2) { if (streak >= 3) { party = 0; streak = 0; } tries = 2; if (live) again(); } else if (rest > 1.75 && !scored) { streak = 0; if (tries >= 6) { end?.(); rest = -99; } else if (live) again(); }
+        arc.mesh.visible = false; sim(dt); rest += dt; ball?.rotateX(dt * 7); swish = damp(swish, 0, 2, dt); if (scored && rest > 1.2) { if (streak >= 3) { party = 0; streak = 0; } tries = 2; if (live) again(); } else if (rest > 1.75 && !scored) { streak = 0; if (tries >= 6) { end?.(); rest = -99; } else if (live) again(); }
       }
       if (ball) ball.position.copy(pos); under.position.set(pos.x, 0, pos.z); under.scale.setScalar(1 + pos.y * 0.5); under.visible = pos.y < 3.2;
       // three in a row: the whole floor finds out. The ceiling beats like an arena, and Lulù gets up
-      if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? smooth(0, 0.26, beat) * Math.exp(-Math.max(0, beat - 0.26) * 3.4) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 4 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
+      if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? smooth(0, 0.26, beat) * Math.exp(-Math.max(0, beat - 0.26) * 3.4) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 2.4 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
+      // one basket: the lamps blink once, and she looks at who made it
+      else if (joy > 0 && live) { if (joy === 1) g.rider.glimpse(2.2); joy = Math.max(0, joy - dt / 0.7); R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 1.5 * joy * joy); shine(R); }
       R.relight();
     },
   };
