@@ -12,6 +12,7 @@ import type { Passer as Voice } from "../sound/passer.ts";
 import type { Route } from "../world/layout.ts";
 import { otherLane } from "../world/oncoming.ts";
 import type { Place } from "../world/place.ts";
+import { plateOn } from "../world/plates.ts";
 import { stains } from "../world/stains.ts";
 import { asMoving } from "../world/sun.ts";
 
@@ -34,7 +35,7 @@ class Vehicle implements Oncoming {
     const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
     outfit(shape, (l, n) => { if (n === "paint") { l.coat = 1; l.coatRough = 0.05; l.metal = what.paint[3] ?? 1; l.rough = what.paint[4] ?? 1; } if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
     const tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) this.wheels.push(o); if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") m.userData.tint = tint; } });
-    this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
+    plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "city" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye
     const flare = clear({ map: glare(), lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 5 : 16) }, "flare"); for (const [x, y, z] of k.lamps) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.set(x, y, z + 0.03); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
     // a low sun throws the shadow of a van across the whole road: drawn once, by hand

@@ -1,0 +1,47 @@
+// Number plates that nobody can have. Italy never gives out the letters I, O, Q and U, so a plate with one of them does not
+// belong to anybody; the numbers are for whoever has ever read the answers of a server. One picture and one call per place.
+import { BufferGeometry, CanvasTexture, Euler, Float32BufferAttribute, Matrix4, Mesh, Quaternion, SRGBColorSpace, Vector3, type Object3D } from "three/webgpu";
+import { arrange, clear } from "../core/matter.ts";
+
+/** Height of its middle, distance from the middle of the vehicle, how much it looks up, how wide (metres) it is written. */
+type Face = [y: number, z: number, up: number, wide: number];
+const CAR = 0.52, SMALL = 0.177, FACES: Record<string, { front?: Face; back: Face }> = {
+  panda: { front: [0.375, 1.7024, 0.02, 0.37], back: [0.545, -1.7154, 0.04, CAR] }, city: { front: [0.48, 1.7378, 0.03, CAR], back: [0.47, -1.7396, 0.03, CAR] }, hatch: { front: [0.4985, 1.983, 0.03, CAR], back: [0.744, -1.9088, 0.03, CAR] },
+  van: { front: [0.5, 2.0485, 0.03, CAR], back: [0.56, -2.117, 0.03, CAR] }, ape: { back: [0.455, -1.4294, 0, SMALL] }, scooters: { back: [0.508, -0.9428, 0.4905, SMALL] },
+};
+/** Long ones: found, not found, moved for good, too large, the usual suspects. */
+const LONG = ["QO 404 OU", "OK 200 IU", "IO 403 UQ", "OQ 500 UI", "UO 408 QI", "OI 204 UQ", "IO 202 QU", "QU 410 IO", "UI 301 QO", "QO 413 OU", "IQ 302 OU", "OU 307 QI"], SQUARE = ["LU|LÙ", "IO|418", "OQ|423", "LU|CA"];
+const STREET = LONG.slice(0, 8);
+/** Drawn with one line of the same width, like the real ones, on a grid of 10 by 16. */
+const PEN: Record<string, string> = {
+  A: "M.9 15.4L4.2 1h1.6l3.3 14.4M2 10.8h6", C: "M9 5V4.5A4 3.5 0 0 0 1 4.5v7a4 3.5 0 0 0 8 0V11", I: "M5 .6v14.8", K: "M1 .6v14.8M9 .6L1.4 9.4M4 6.8l5 8.6", L: "M1 .6v13.8h8", O: "M1 4.5a4 3.5 0 0 1 8 0v7a4 3.5 0 0 1-8 0z", Q: "M1 4.5a4 3.5 0 0 1 8 0v7a4 3.5 0 0 1-8 0zM5.4 10.6l4 5", U: "M1 .6v10.9a4 3.5 0 0 0 8 0V.6", "Ù": "M1 .6v10.9a4 3.5 0 0 0 8 0V.6M3.4-3.4L6-1.4",
+  0: "M1.4 4.4a3.6 3.4 0 0 1 7.2 0v7.2a3.6 3.4 0 0 1-7.2 0z", 1: "M2.2 4.6L5.8 1.2v14.2", 2: "M1.4 5V4.4a3.6 3.4 0 0 1 7.2 0c0 3.8-7 6.2-7.2 10H9", 3: "M1.6 4.6a3.4 3.3 0 0 1 6.8-.2c0 2-1.4 3-3.6 3c2.4 0 3.8 1.2 3.8 3.7a3.6 3.5 0 0 1-7.2.3", 4: "M6.4.8L1 11.2h8.2M6.9 7.4v8", 5: "M8.4 1.2H2.2L1.7 7.8c2.2-1.7 6.9-1.1 6.9 3.3a3.6 3.5 0 0 1-7.2.4", 7: "M1.2 1.2h7.4L3.8 15.4", 8: "M5 7.4a3.1 3.1 0 1 1 .01 0a3.6 3.6 0 1 1-.01 0",
+};
+const W = 1024, H = 1024, ROW = 112, BOX = 256, cell = (i: number) => [(i % 2) * 512, Math.floor(i / 2) * ROW, 512, 110] as const, box = (i: number) => [i * BOX, 6 * ROW + 32, BOX, BOX] as const;
+const ink = (() => {
+  let m: ReturnType<typeof clear> | null = null; return () => {
+    if (m) return m; const c = document.createElement("canvas"), x = c.getContext("2d")!, k = matchMedia("(pointer: coarse)").matches ? 0.5 : 1; c.width = W * k; c.height = H * k; x.strokeStyle = "#17181f"; x.lineJoin = "round";
+    /** `tall`: height of a letter in pixels, `wide`: how much of its natural width it keeps. */
+    const write = (text: string, cx: number, cy: number, tall: number, wide: number) => { const u = tall / 16, step = 12.6 * u * wide, gap = 7.4 * u * wide, w = [...text].reduce((n, l) => n + (l === " " ? gap : step), -2.6 * u * wide); let at = cx - w / 2; for (const l of text) { if (l === " ") { at += gap; continue; } x.setTransform(k * u * wide, 0, 0, k * u, k * at, k * (cy - tall / 2)); x.lineWidth = 2.05; x.stroke(new Path2D(PEN[l])); at += step; } };
+    LONG.forEach((t, i) => { const [a, b, w, h] = cell(i); write(t, a + w / 2, b + h / 2, 74, 0.86); }); SQUARE.forEach((t, i) => { const [a, b, w, h] = box(i), [up, down] = t.split("|"); write(up, a + w / 2, b + h * 0.285, 84, 1.15); write(down, a + w / 2, b + h * 0.72, down === "LÙ" ? 78 : 84, down.length > 2 ? 0.86 : 1.15); });
+    const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return (m = clear({ map: t, rough: 0.5, specular: 0.5 }, "plate_ink"));
+  };
+})();
+
+export interface Plate { kind: string; m: Matrix4; text: string }
+/** The writing of many plates, front and back. */
+export function plates(list: Plate[]): Mesh {
+  const P: number[] = [], N: number[] = [], T: number[] = [], I: number[] = [], v = new Vector3(), n = new Vector3(), q = new Quaternion(), one = new Vector3(1, 1, 1), at = new Matrix4();
+  for (const { kind, m, text } of list) for (const [end, face] of Object.entries(FACES[kind] ?? {}) as [string, Face][]) {
+    const [y, z, up, wide] = face, long = LONG.indexOf(text), [a, b, w, h] = long >= 0 ? cell(long) : box(Math.max(0, SQUARE.indexOf(text))), high = (wide * h) / w, o = P.length / 3; if ((wide === SMALL) !== long < 0) continue;
+    at.compose(v.set(0, y, z), q.setFromEuler(new Euler(-up, end === "front" ? 0 : Math.PI, 0, "YXZ")), one).premultiply(m); n.set(0, 0, 1).transformDirection(at);
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.set((i - 0.5) * wide, (j - 0.5) * high, 0.0006).applyMatrix4(at); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); T.push((a + i * w) / W, 1 - (b + (1 - j) * h) / H); } I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const g = new BufferGeometry(); g.setAttribute("position", new Float32BufferAttribute(P, 3)); g.setAttribute("normal", new Float32BufferAttribute(N, 3)); g.setAttribute("uv", new Float32BufferAttribute(T, 2)); g.setIndex(I); const o = new Mesh(arrange(g), ink()); o.name = "plates"; o.receiveShadow = true; o.castShadow = false; o.userData.unseen = true; return o;
+}
+/** One plate on something that moves, fixed to `part` of it, whose place in the vehicle is where `root` says it is now. */
+export function plateOn(root: Object3D, part: Object3D, kind: string, text: string) {
+  root.updateWorldMatrix(true, true); const m = new Matrix4().copy(part.matrixWorld).invert().multiply(root.matrixWorld), o = plates([{ kind, m, text }]); part.add(o); return o;
+}
+/** What is written on whatever is parked, the n-th of its place. */
+export const plateOf = (kind: string, n: number, sale = false) => (sale ? "UI 301 QO" : kind === "van" ? "QO 413 OU" : kind === "ape" ? "IO|418" : kind === "scooters" ? "OQ|423" : STREET[n % STREET.length]);
