@@ -58,7 +58,7 @@ export class Room {
     if (hero) this.looks.set("hero", { rest: hero("rest"), alone: hero("alone"), all: hero("all"), air: hero("air") });
   }
   get matrix() { return this.bulbs; }
-  dispose() { const seen = new Set<Material>(); this.root.traverse((o) => { const q = o as Mesh; if (q.isMesh) { q.geometry.dispose(); seen.add(q.material as Material); } }); this.looks.forEach((l) => Object.values(l).forEach((m) => seen.add(m))); seen.forEach((m) => m.dispose()); this.sheets.forEach((t) => t.dispose()); this.root.removeFromParent(); }
+  dispose() { const seen = new Set<Material>(); this.root.traverse((o) => { const q = o as Mesh; if (q.isMesh) { (q as any).dispose(); q.geometry.dispose(); seen.add(q.material as Material); } }); this.looks.forEach((l) => Object.values(l).forEach((m) => seen.add(m))); seen.forEach((m) => m.dispose()); this.sheets.forEach((t) => t.dispose()); this.root.removeFromParent(); }
 }
 
 export async function loadSet(name: string, ctx: SetContext): Promise<Room> {

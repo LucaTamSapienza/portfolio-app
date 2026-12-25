@@ -16,7 +16,7 @@ export async function enrol(g: Game) {
   new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
   const r = g.rider, far = g.stage.tier.lod === 1, best = async (n: string) => (far ? await g.assets.model(`${n}_lod1.glb`) : null) ?? (await g.assets.model(`${n}.glb`));
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
-  cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony); r.ride(); }
+  cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony, far); r.ride(); }
   if (man && pack) {
     const l = new Luca(man, cloth), lid = resting(l.helmet); let was: string | null = null; outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     r.cast = {
@@ -47,5 +47,5 @@ function resting(helmet: Object3D) { const c = helmet.clone(true), out = new Gro
 /** What can arrive while the visitor is already riding. */
 export function enrolLater(g: Game) {
   for (const [n, t] of Object.entries(cloths ?? {})) { const f = `tex/fabric/${n}.webp`; if (pack.stands(f)) pack.later(async () => { const s = await new ImageLoader().loadAsync(g.assets.base + f); t.dispose(); t.image = s; t.needsUpdate = true; }); }
-  pack.later(async () => { const low = g.stage.tier.lod === 1 ? await g.assets.model("vehicles/scooter_tweet_lod1.glb") : null, tweet = low ?? (await g.assets.model("vehicles/scooter_tweet.glb")); if (tweet) g.rider.garage.tweet = () => realScooter(tweet); g.rider.arrived(); });
+  pack.later(async () => { const low = g.stage.tier.lod === 1 ? await g.assets.model("vehicles/scooter_tweet_lod1.glb") : null, tweet = low ?? (await g.assets.model("vehicles/scooter_tweet.glb")); if (tweet) g.rider.garage.tweet = () => realScooter(tweet, !!low); g.rider.arrived(); });
 }

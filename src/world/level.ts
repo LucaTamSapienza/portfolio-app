@@ -115,6 +115,8 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   // Pieces that repeat are downloaded once and written out here, block by block and material by material: a street has a
   // hundred kinds of small things, and one draw call for each would cost more than their triangles.
   const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : 48; // on a phone cells cost nothing, see sweep.ts
+  // walls are built with holes for these: hidden far away like the small things, they would let the sky through the house
+  const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.8), 1.15) }); continue; }
@@ -123,7 +125,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {
         if (ctx.light && far && i % 3) continue;
-        const key = `${far ? "far" : `${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
+        const key = `${far ? "far" : `${ctx.light && HOLE.test(g.name) ? "hole" : ""}${Math.floor(floats[i * W] / CELL)}_${Math.floor(floats[i * W + 2] / CELL)}`}|${mat}`; let l = cells.get(key); if (!l) cells.set(key, (l = []));
         const last = l[l.length - 1]; if (last?.src === src) last.ids.push(i); else l.push({ mat, src, ids: [i] });
       }
     }
@@ -159,5 +161,5 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
     const f = Math.exp((-t / n) * 0.5); return info.exposure * (info.night ? Math.min(1.15, Math.max(0.85, f)) : Math.min(1.8, Math.max(0.88, f)));
   }, rooms(name, x0, z0, x1, z1) {
     const l: number[] = []; for (const g of info.instances.groups) if (name.test(g.name)) for (let i = g.from; i < g.from + g.count; i++) { const x = floats[i * W], z = floats[i * W + 2]; if (x > x0 && x < x1 && z > z0 && z < z1) l.push(i); } return l;
-  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < reach; } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
+  }, look(x, z, reach = ctx.light ? 60 : 240) { for (const m of small) { const c = m.geometry.boundingSphere!; m.visible = Math.hypot(c.center.x - x, c.center.z - z) - c.radius < (m.name.startsWith("pieces:hole") ? 240 : reach); } }, dispose() { root.removeFromParent(); root.traverse((o: any) => { o.geometry?.dispose(); }); made.forEach((m) => m.dispose()); [lightmap, road, marks, sky, pieces, probes.map].forEach((t) => t?.dispose()); } };
 }
