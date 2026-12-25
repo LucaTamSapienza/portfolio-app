@@ -138,7 +138,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
     // far away a tree is four pictures round a pole: only the one that faces the eye is there, two of them for a moment while they change. A picture on its own only hides when it is a line
     const eye = positionView.normalize(), tilt = eye.dot(cameraViewMatrix.transformDirection(vec3(0, 1, 0))), facing = face.dot(eye).abs(), edge = mix(float(1), mix(smoothstep(0.12, 0.4, facing), smoothstep(0.866, 0.913, facing.div(max(tilt.mul(tilt).oneMinus(), 0.05).sqrt())), step(0.5, tint.w)), whole);
     m.colorNode = vec4(mix(col, barkCol, wood), mix(a.mul(step(noise.add(0.618).fract(), edge)), 1, wood)); m.alphaTest = 0.5; m.side = DoubleSide; m.shadowSide = DoubleSide; m.roughnessNode = mix(float(0.62), Bn.z, wood); m.specularIntensityNode = mix(float(0.4), 1, wood);
-    m.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(1.25, 1.3, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)).mul(wood.oneMinus()); m.thicknessDistortionNode = float(0.25); m.thicknessAmbientNode = float(0.05); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = uniform(night ? 0.3 : 1.8); // the sun goes through a tuft; a headlight four metres away only turned it into a green lamp
+    m.thicknessColorNode = col.mul(mix(vec3(1, 0.9, 0.9), vec3(0.98, 1.16, 0.62), step(c.r, c.g))).mul(n.z.mul(1.2).add(0.1)).mul(wood.oneMinus()); m.thicknessDistortionNode = float(0.25); m.thicknessAmbientNode = float(0.05); m.thicknessAttenuationNode = float(1); m.thicknessPowerNode = float(3); m.thicknessScaleNode = uniform(night ? 0.3 : 1.25); // the sun goes through a tuft; a headlight four metres away only turned it into a green lamp
     return m;
   };
 

@@ -3,7 +3,7 @@ First the arcade as it was built, then what happened to it: brick linings that s
 facing that fell off the core, bays that came down and left a stump, feet gnawed by water and goats, earth heaped against them.
 The surface is walked by naive surface nets; light from the real sky is measured at every vertex, so vaults are dark because
 they are vaults. Metres: `u` along a leg, `y` up, `w` out of it."""
-import json
+import json, os
 from pathlib import Path
 import numpy as np
 from shapely import contains_xy
@@ -84,6 +84,7 @@ def tidy(G, X, eye):
     them away and keeps the edges. Away from `eye`, where nobody passes close, the wall is smoothed: its triangles go where they are looked at."""
     from scipy.ndimage import median_filter, gaussian_filter
     G = median_filter(G, 3); k = ease(11, 20, np.abs(X - eye)) if eye is not None else 0 * X; return np.asarray(G + (gaussian_filter(G, 1.1) - G) * k[:, None, None] if eye is not None else G, "f4")
+LAP = .46         # how far the fine wall goes on under the coarse one: a big triangle of that one reaches further in than its middle does
 STRAY = .13      # metres a corner may stand off the wall it was cut from
 def rest(V, W, h):
     """Fewer triangles must not mean longer thorns: a corner that left the wall goes back to it."""
@@ -108,12 +109,13 @@ def skin(S, G, axes, h, fields, ground, frame, keep, chunk, split=None, clip=Non
     soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(.75, .05, ly - gl) * .6, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]
     if fields.get("eye") is not None: alb = alb * (1 + ease(18, 70, np.abs(lx - fields["eye"]))[:, None] * np.array([.38, .0, -.40]))      # the air between is blue: what is far must be browner than brown to arrive brown
     # two materials: bricks, and the rubble they were hiding
-    rough = np.maximum(naked, dirt)[F].mean(1) > .5; ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0; mid = lx[F].mean(1)
+    rough = np.maximum(naked, dirt)[F].mean(1) > .5; t_ = lx[F]; under = None if split is None else (t_.min(1) > split[0][0] - LAP) & (t_.max(1) < split[0][1] + LAP)      # only what lies whole under the fine skin leaves: choosing by its middle, a big triangle took its far corner away with it and one saw the sky through the masonry
+    ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0
     for mat, m in (("roman", ~rough), ("core", rough)):
         mean = np.array(reg["sets"][reg["materials"][mat]["set"]]["mean"])
         for axis in range(3):
             for name, part in ((chunk, None),) if split is None else ((chunk, False), (split[1] + chunk, True)):
-                f = m & (ax == axis); f = F[f if part is None else f & (((mid > split[0][0]) & (mid < split[0][1])) == part)]
+                f = m & (ax == axis); f = F[f if part is None else f & (under == part)]
                 if not len(f): continue
                 ids, inv = np.unique(f, return_inverse=True); q = inv.reshape(-1, 3); uv = {0: np.stack([lw[ids] + 7, ly[ids]], 1), 1: np.stack([lw[ids] + 3, lx[ids]], 1), 2: np.stack([lx[ids], ly[ids]], 1)}[axis]; t = np.clip(alb[ids] * E[ids] / mean, 0, 1) ** (1 / 2.2); S.bag.add(name, mat, P[ids], NN[ids], q, uv, np.concatenate([t, np.full((len(t), 1), .7)], 1), (.25, 0, .15, 0)); tris += len(q)
     _made.append(tris); return E, n, ly, gl
@@ -139,7 +141,7 @@ def close(S, G, axes, h, fields, ground, frame, chunk, span, bays, spring, rng):
     for q, hy in enumerate(np.arange(g + 1.9, Y[-1] - 1, 1.62)):
         for hx in np.arange(span[0] + .4 + .8 * (q % 2), span[1], 1.6): hx += r2.normal(0, .08); hw = r2.uniform(.055, .075); m = np.maximum(np.abs(x - hx) - hw, 0)[:, None] + np.maximum(np.abs(y - hy) - .06, 0)[None]; r2.random() < .86 and np.maximum(cut, np.where((m < .02)[:, :, None] & face[None, None], .24, 0), out=cut)
     g_ = g_ + np.where(soil, .02 * mid, cut) * fade - .012 * fade; g_[:, :, 0] = g_[:, :, -1] = 1; g_[:, -1] = 1; g_ = np.asarray(g_, "f4"); lump = blocks(r2, x, y, w, (.17, .11, .15)); g_ = g_ + np.where(soil, 0, core * .042 * lump * fade); low["core"] = core; hollow = gaussian_filter(g_, 2.6)
-    skin(S, g_, (x, y, w), f, low, np.interp(x, X, ground), frame, CLOSE, "rich_" + chunk, clip=(span[0] - .15, span[1] + .15), hollow=hollow - 0); print(f"  skin beside the road: {_made[-1]}"); return 0
+    skin(S, g_, (x, y, w), f, low, np.interp(x, X, ground), frame, CLOSE, "rich_" + chunk, clip=(span[0] - LAP, span[1] + LAP), hollow=hollow - 0); print(f"  skin beside the road: {_made[-1]}"); return 0
 COURSE, CLOSE = .055, .16      # metres from a course to the next, and how much of that grid is worth its triangles
 def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqueduct", eye=None, span=None):
     """`bays`: (left, right, height of the springing). `fate`: what happened to them, by number. `eye`: where along it somebody rides past."""
@@ -195,6 +197,87 @@ def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqu
     fields = dict(core=core, kind=np.asarray(kind, "f4"), soil=np.asarray(soil, "f4"), blot=np.broadcast_to(slow, sh), fine=n2, eye=-999. if eye is None else eye); frame = (a, U3, W3, top, floor); E, n, ly, gl = skin(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, keep, f"{chunk}{i}", None if span is None else (span, "lite_")); tris = _made[-1]
     if span is not None: tris += close(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, f"{chunk}{i}", span, bays, spring, rng)
     probe = lambda u_, y_, w_=0.0: float(sample(G, np.array([[(u_ - X[0]) / h, (y_ - Y[0]) / h, (w_ - W[0]) / h]]))[0]); return dict(L=L, U3=U3, W3=W3, at=lambda u_, y_, o=0.0: v3(a[0], 0, a[1]) + U3 * u_ + UP * y_ + W3 * o, probe=probe, tris=tris, runs=runs, G=G, axes=(X, Y, W), core=core, h=h, gr=gr[:, 0, 0], shade=[E[(n[:, 2] * k > .8) & (ly > gl + 8)].mean(0) for k in (-1, 1)])
+# ---- a leg seen from far away ----
+ROUGH = [1.0]      # how long a break is, over what it would be a hundred metres away
+def torn(rng, P, step=.42, deep=.34, share=.75):
+    """An outline that weather has worked on: it breaks where the bricks end, up or down a few courses, in or out by a brick or three. Never in waves."""
+    out = []; step *= 1.5 * ROUGH[0]
+    for a, b in zip(P[:-1], P[1:]):
+        a, b = np.asarray(a, float), np.asarray(b, float); l = np.linalg.norm(b - a)
+        if l < .3: out.append(a); continue
+        d = (b - a) / l; n = np.array([-d[1], d[0]]); q = 0.0; o = 0.0; out.append(a)
+        while q < l:
+            q += float(np.clip(rng.lognormal(0, .75), .3, 4.5)) * step      # long and short: breaks at an even step make a zip of it
+            if q > l - .15: break
+            e = float(np.clip(o * .55 + rng.normal(0, deep * .62), -deep, deep)) if rng.random() < share else 0.0; out += [a + d * q + n * o, a + d * q + n * e]; o = e
+    return out + [np.asarray(P[-1], float)]
+def far_leg(S, i, a, b, top, bays, spring, floor, fate, rng, chunk="aqueduct", face=1, z_=1.0):
+    """The same ruin for whoever sees it over the fields. A field of distances on a coarse grid makes clay of it: here its front is drawn, with every break
+    where a brick ends, and cut out as deep as it is. The skin of bricks is a sheet of its own a foot thick, and where it fell off one sees its edge. `face`: the side the road looks at."""
+    import shapely
+    from shapely.geometry import Polygon, box as sbox
+    from shapely.ops import unary_union
+    from .ground import earclip, polys
+    ROUGH[0] = 1.25 * z_; L = float(np.linalg.norm(b - a)); U = (b - a) / L; U3 = v3(U[0], 0, U[1]); W3 = np.cross(U3, UP); fallen, lined, walled, props = (fate.get(k, {}) for k in ("fallen", "lined", "walled", "props")); g0 = min(floor(u) for u in np.linspace(0, L, 9)) - 1.2
+    # the crest: whole for a while, then the roof of the channel gone, then its walls too
+    crest = [(-.2, g0), (-.2, top - 1)]; u = -.2; y = 0.0
+    while u < L:
+        l = rng.uniform(2.5, 15); goal = rng.choice([0, .35, .8, 1.7, 2.6], p=[.28, .24, .2, .16, .12]); e = min(L, u + l)
+        while u < e: y += np.clip(goal - y, -.62, .62) + rng.normal(0, .10); y = max(0, y); q = min(e, u + rng.uniform(.5, 2.2) * z_); crest += [(u, top - y), (q, top - y + rng.uniform(-.05, .05))]; u = q
+    wall = Polygon(crest + [(L, g0)]).buffer(0); cut = []; heal = []
+    for k, (p, q, sp) in enumerate(bays):
+        if k in fallen: continue
+        c, r = (p + q) / 2, (q - p) / 2 - lined.get(k, 0); t = np.linspace(np.pi, 0, 13 if z_ < 1.5 else 9); ring = [(c + np.cos(x) * r, sp + np.sin(x) * r) for x in t]; whole = k in lined
+        left = [(c - r, g0 - 1), (c - r, sp)] if whole else torn(rng, [(c - r, g0 - 1), (c - r, sp)], .5, .17, .5); right = [(c + r, sp), (c + r, g0 - 1)] if whole else torn(rng, [(c + r, sp), (c + r, g0 - 1)], .5, .17, .5); cut.append(Polygon(left + ring[1:-1] + right).buffer(0)); whole and heal.append(sbox(c - r - 1.0, g0, c + r + 1.0, sp + r + .9))
+        for m in (p, q):      # feet: a goat, a cart, eighteen winters
+            for _ in range(rng.integers(0, 3 if z_ < 1.5 else 2)): z = floor(float(np.clip(m, 0, L))) + rng.uniform(.4, 2.8); w, h = rng.uniform(.25, .6), rng.uniform(.3, .9); cut.append(sbox(m - w, z, m + w, z + h))
+    runs = []
+    for k in sorted(fallen): runs[-1].append(k) if runs and runs[-1][-1] == k - 1 else runs.append([k])
+    keepers = []
+    for run in runs:      # at the two ends of a gap the arch still tries: the masonry hangs out over the void, step by step
+        p, q, sp = bays[run[0]][0], bays[run[-1]][1], bays[run[0]][2]
+        def edge(x, sg): lean = rng.uniform(.25, .9); return torn(rng, [(x, g0 - 1), (x, sp - .5), (x + sg * lean * .5, sp + 1.6), (x + sg * (lean + rng.uniform(.4, 1.3)), top + 2)], .55, .42, .95)
+        cut.append(Polygon(edge(p + rng.uniform(-.5, .1), 1) + edge(q + rng.uniform(-.1, .5), -1)[::-1]).buffer(0))
+        for k in run[:-1]:
+            H = fallen[k]; m0, m1 = bays[k][1], bays[k + 1][0]
+            if H > .5: f = floor((m0 + m1) / 2); h1, h2 = H + rng.uniform(-1.2, 1.2), H + rng.uniform(-1.2, 1.2); keepers.append(Polygon(torn(rng, [(m0, g0), (m0 + .1, f + h1 * .6), (m0 + rng.uniform(.2, .8), f + h1), (m1 - rng.uniform(.2, .8), f + h2), (m1 - .1, f + h2 * .6), (m1, g0)], .5, .3, .9)).buffer(0))
+    wall = unary_union([q for q in polys(wall.difference(unary_union(cut))) if q.area > 1.5 and q.bounds[1] < g0 + 2] + keepers).simplify(.05 * z_); shapely.prepare(wall); mend = unary_union(heal) if heal else Polygon(); fills = []
+    for k, H in walled.items(): p, q, sp = bays[k]; f = floor((p + q) / 2); fills.append(Polygon([(p - .2, g0)] + torn(rng, [(p - .2, f + H + rng.uniform(-.6, .6)), (q + .2, f + H + rng.uniform(-.6, .6))], .7, .4) + [(q + .2, g0)]).buffer(0).difference(wall))
+    # facing lost, in sheets with corners: more of it low down and next to what fell
+    lost = []; gaps = [bays[r_[0]][0] for r_ in runs] + [bays[r_[-1]][1] for r_ in runs]
+    for _ in range(int(L * .42 / z_ ** 1.5)):
+        x = rng.uniform(0, L) if not gaps or rng.random() < .6 else rng.choice(gaps) + rng.normal(0, 3); z = floor(float(np.clip(x, 0, L))) + (rng.exponential(4) if rng.random() < .6 else rng.uniform(4, top)); w, h = rng.uniform(.6, 2.8) * z_ ** .5, rng.uniform(.5, 2.3) * z_ ** .5
+        lost.append(Polygon(torn(rng, [(x - w, z), (x - w * rng.uniform(.4, 1), z + h), (x + w * rng.uniform(.3, 1), z + h * rng.uniform(.8, 1.2)), (x + w, z + h * .3), (x + w * .4, z - h * .4), (x - w, z)], .5, .2, .8)[:-1]).buffer(0))
+    skin_ = wall.difference(unary_union(lost)).simplify(.05 * z_).union(wall.intersection(mend)); skin_ = unary_union([q for q in polys(skin_) if q.area > .8 * z_]); shapely.prepare(skin_); half, foot = DEPTH / 2, .34
+    # what the light sees of it
+    h = .8; X, Y, W = np.arange(-3, L + 3, h), np.arange(g0, top + 1.6, h), np.arange(-4.4, 4.5, h); xx, yy = np.meshgrid(X, Y, indexing="ij"); inn = shapely.contains_xy(wall, xx.ravel(), yy.ravel()).reshape(xx.shape); gr = np.array([floor(float(np.clip(u_, 0, L))) for u_ in X]); G = np.where((inn[..., None] & (np.abs(W) < half)) | (yy < gr[:, None])[..., None], -1., 1.).astype("f4"); reg = REG(); tris = 0; blot = lambda x, y, k: np.sin(x * .23 * k + 1.9 * np.sin(y * .31 * k + i)) * np.sin(y * .27 * k + 1.3 * np.sin(x * .37 * k + 2 * i))
+    at = lambda u_, y_, o=0.0: v3(a[0], 0, a[1]) + U3 * u_ + UP * y_ + W3 * o; Ef = {}
+    def put(V, n, F, bare, new=0, dark=1.0, name=None):
+        nonlocal tris; V = np.asarray(V, float); N = np.broadcast_to(np.asarray(n, float), V.shape); F = np.asarray(F); E = light(S, G, np.stack([(V[:, 0] - X[0]) / h, (V[:, 1] - Y[0]) / h, (V[:, 2] - W[0]) / h], 1), N, h, (U3, W3), floor); lum = E @ [.2126, .7152, .0722]; E = E * .28 + lum[:, None] * np.array([1.13, .98, .80]) * .72; lx, ly, lw = V.T; gl = np.interp(lx, X, gr)
+        c = np.array(BRICK) * (1 - bare) + np.array(CORE) * bare; c = c * (1 - new) + np.array(MEND) * new; alb = np.tile(c, (len(V), 1)) * (dark * (1 + .20 * blot(lx, ly, 1) + .13 * blot(lx + 9, ly, 3.1)))[:, None]; soot = ease(3.4, .1, top - ly) * .34 + .16 * ease(.2, .8, blot(lx, ly * .2, .8)); alb *= (1 - soot)[:, None]; e = ease(1.2, .0, ly - gl) * .6; alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]; alb = alb * np.array([1.38, 1.0, .60])      # the air between is blue: what is far must be browner than brown to arrive brown
+        P = v3(a[0], 0, a[1]) + lx[:, None] * U3 + ly[:, None] * UP + lw[:, None] * W3; NN = N[:, :1] * U3 + N[:, 1:2] * UP + N[:, 2:] * W3; g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); F = np.where(((g * NN[F[:, 0]]).sum(1) < 0)[:, None], F[:, ::-1], F); mat = "core" if bare > .5 else "roman"; mean = np.array(reg["sets"][reg["materials"][mat]["set"]]["mean"]); ax = np.abs(np.asarray(n, float)).reshape(-1, 3).mean(0).argmax(); uv = {0: np.stack([lw + 7, ly], 1), 1: np.stack([lw + 3, lx], 1), 2: np.stack([lx, ly], 1)}[int(ax)]
+        S.bag.add(name or f"{chunk}{i}", mat, P, NN, F, uv, np.concatenate([np.clip(alb * E / mean, 0, 1) ** (1 / 2.2), np.full((len(V), 1), .7)], 1), (.25, 0, .15, 0)); tris += len(F); return E
+    def front(g, w, sg, cell, **k):
+        V, F, n = [], [], 0; x0, y0, x1, y1 = g.bounds
+        for x in np.arange(np.floor(x0 / cell[0]) * cell[0], x1, cell[0]):
+            for y_ in np.arange(np.floor(y0 / cell[1]) * cell[1], y1, cell[1]):
+                for q in polys(g.intersection(sbox(x, y_, x + cell[0], y_ + cell[1]))): v, f = earclip(q); V.append(v); F.append(f + n); n += len(v)
+        if V: V, F = np.vstack(V), np.vstack(F); return V, put(np.column_stack([V, np.full(len(V), w * sg)]), (0, 0, sg), F, **k)
+    def sides(g, w0, w1, **k):
+        for q in polys(g):
+            for ring in (q.exterior, *q.interiors):
+                C = np.array(ring.coords); C = C if ring.is_ccw else C[::-1]; C = C if ring is q.exterior else C[::-1]; d = np.diff(C, axis=0); l = np.linalg.norm(d, axis=1); ok = (l > .01) & (np.maximum(C[:-1, 1], C[1:, 1]) > g0 + .3); A, B, d, l = C[:-1][ok], C[1:][ok], d[ok], l[ok]; n = np.stack([d[:, 1], -d[:, 0], 0 * l], 1) / l[:, None]
+                for axis in (0, 1):
+                    m = (np.abs(n[:, 0]) >= np.abs(n[:, 1])) == (axis == 0); c = int(m.sum())
+                    if c: V = np.stack([np.column_stack([A[m], np.full(c, w0)]), np.column_stack([B[m], np.full(c, w0)]), np.column_stack([B[m], np.full(c, w1)]), np.column_stack([A[m], np.full(c, w1)])], 1).reshape(-1, 3); j = np.arange(c)[:, None] * 4; put(V, np.repeat(n[m], 4, 0), np.concatenate([j + [0, 1, 2], j + [0, 2, 3]]), **k)
+    sg = face; res = front(skin_, half, sg, (4.4 * z_, 3.0 * z_), bare=0); body = half - foot; bare_ = wall.difference(skin_.buffer(-.05)); front(bare_, body, sg, (9.0, 6.0), bare=1); front(wall, half - .06, -sg, (13.0, 9.0), bare=0); sides(skin_, sg * body, sg * half, bare=0, dark=.92); sides(wall, -sg * (half - .06), sg * body, bare=.4, dark=.9)
+    for y0, y1, o in ((spring - .75, spring - .28, .13), (top - 2.95, top - 2.45, .17)): g = skin_.intersection(sbox(-1, y0, L + 1, y1)); g.is_empty or (front(g, half + o, sg, (9, 9), bare=0, dark=1.12), sides(g, sg * half, sg * (half + o), bare=0, dark=.8))
+    for y_ in np.arange(np.floor(g0) + 3.1, top - 1.2, 1.48 if z_ < 1.2 else 2.96) if z_ < 1.5 else ():      # five rows of small bricks, one of large flat ones, all the way up: from the road it is lines
+        g = skin_.intersection(sbox(-1, y_, L + 1, y_ + .13)); g.is_empty or front(g, half + .025, sg, (40, 40), bare=0, dark=.62, name=f"rich_{chunk}{i}")
+    for g in fills:
+        if not g.is_empty: front(g, -.35 + .42 if sg > 0 else .35 + .42, sg, (3, 2.4), bare=0, new=1); front(g, .42, -sg, (6, 5), bare=0, new=1); sides(g, -.78, .78, bare=0, new=1)
+    def probe(u_, y_, w_=0.0): return -1.0 if shapely.contains_xy(wall, u_, y_) and abs(w_) <= (half if (w_ * sg < 0 or shapely.contains_xy(skin_, u_, y_)) else body) else 1.0
+    lit = res[1][res[0][:, 1] > floor(L / 2) + 6].mean(0); return dict(L=L, U3=U3, W3=W3, at=at, probe=probe, tris=tris, runs=runs, h=.25, far=True, shade=[lit, lit])
 _reg = None
 def REG():
     global _reg
@@ -218,6 +301,7 @@ def aqueduct(S, w, base):
     from .green import hanging, bush
     pts = np.array(w["pts"], float); own = w["cross"]["leg"] - 1; c = np.array(w["cross"]["at"], float); half = w["cross"]["span"] / 2; top = w["top"]; total = 0
     for i, (a, b) in enumerate(zip(pts, pts[1:])):
+        if (i == own) == (os.environ.get("SKETCH") == "1") and os.environ.get("SKETCH"): continue      # 1: a minute less, for whoever is working on something else. road: only the leg over the road
         rng = np.random.default_rng(520 + i); L = float(np.linalg.norm(b - a)); U = (b - a) / L; near = i == own; floor = (lambda u: float(S.plan.y(*(a + U * u)))) if near else (lambda u: ground_y(S, *(a + U * u), base)); spring = top - CROWN - SPAN / 2; fate = dict(FATE[i % len(FATE)])
         if near:
             m = float((c - a) @ U); bays = [(m - half, m + half, top - 5.6 - half)]; x = m + half
@@ -227,7 +311,7 @@ def aqueduct(S, w, base):
             road = next(k for k, q in enumerate(bays) if abs((q[0] + q[1]) / 2 - m) < .1); fate["quiet"] = set(range(max(0, road - 3), road + 2)); fate["fallen"] = {road + 3: 11.5, road + 4: 0} if road + 4 < len(bays) else {}; fate["lined"] = {road + 2: .5, 0: .5}; fate["props"] = {road + 2: (10, -1)}
         else: n = int((L - PIER) // PITCH); o = (L - n * PITCH - PIER) / 2; bays = [(o + PIER + k * PITCH, o + (k + 1) * PITCH, spring) for k in range(n)]
         for k in ("fallen", "lined", "walled", "props"): fate[k] = {q: v for q, v in fate.get(k, {}).items() if 0 <= q < len(bays)}
-        r = leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None, span=(bays[road - 1][0] + .5, bays[road + 1][1] - .5) if near else None); rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], np.random.default_rng(900 + i), near, (bays[road - 1][0], bays[road + 1][1]) if near else None); holes(S, i, r, L, spring, top, floor, (bays[road - 1][0], bays[road + 1][1]) if near else None); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
+        mid_ = (a + b) / 2; w_ = np.cross(v3(U[0], 0, U[1]), UP); r = far_leg(S, i, a, b, top, bays, spring, floor, fate, rng, face=1 if w_[[0, 2]] @ (np.array([-4, 200.]) - mid_) > 0 else -1, z_={4: 1.0, 2: 1.3}.get(i, 3.4 if i in (0, len(pts) - 2) else 2.5)) if not near else leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None, span=(bays[road - 1][0] + .5, bays[road + 1][1] - .5) if near else None); rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], np.random.default_rng(900 + i), near, (bays[road - 1][0], bays[road + 1][1]) if near else None); holes(S, i, r, L, spring, top, floor, (bays[road - 1][0], bays[road + 1][1]) if near else None); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
         total += r["tris"]; print(f"  leg {i}: {r['tris']}{' (the road)' if near else ''}")
         if near:
             for k, (p, q, _) in enumerate(bays):
@@ -251,7 +335,7 @@ def rings(S, i, r, bays, rng, phone=True, span=None):
     """Two rows of bricks on edge around every arch that still has its face: they fan out, and that is how one knows it is an arch."""
     at, probe, W3 = r["at"], r["probe"], r["W3"]; mean = np.array(REG()["sets"]["laterizio"]["mean"])
     for k, (p, q, sp) in enumerate(bays):
-        c, r0 = (p + q) / 2, (q - p) / 2 + .02; rough = r["h"] >= .3; lift, deep, skirt = (.15, .85, .42) if rough else (.035, .15, .12)      # far away the wall is a rough sketch of itself: the ring looks for it deeper
+        c, r0 = (p + q) / 2, (q - p) / 2 + .02; rough = r["h"] >= .3; lift, deep, skirt = (.15, .85, .42) if rough else (.10, .5, .12) if r.get("far") else (.035, .15, .12)      # far away the wall is a rough sketch of itself: the ring looks for it deeper
         r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
         for s in (-1, 1):
             shade = r["shade"][int(s > 0)]; P, N, F, uv = [], [], [], []

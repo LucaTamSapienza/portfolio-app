@@ -95,12 +95,14 @@ def ivyskin(seed):
     """A few real leaves over a hand of curtain: they stand off the wall by two fingers, one over the other like tiles."""
     def b(p):
         rng = np.random.default_rng(1500 + seed); P, N, F, uv, M = [], [], [], [], []
-        for i in range(15): x, y = rng.uniform(-.17, .17), rng.uniform(-.34, .04); k = rng.uniform(.55, 1.25); blade(P, N, F, uv, M, v3(x, y, .085 + .035 * rng.random()), v3(rng.normal(0, .35), rng.uniform(.1, .8), 1), v3(rng.normal(0, .5), -1, .15), .062 * k, .062 * k, "ivy", rng, 0., True)
+        for i in range(15): x, y = rng.uniform(-.21, .21), rng.uniform(-.40, .05); k = rng.uniform(.55, 1.25); blade(P, N, F, uv, M, v3(x, y, .085 + .035 * rng.random()), v3(rng.normal(0, .35), rng.uniform(.1, .8), 1), v3(rng.normal(0, .5), -1, .15), .062 * k, .062 * k, "ivy", rng, 0., True)
         p.b.add(p.n, "leaf", P, N, F, uv, (1, 1, 1, .5), M)
     return b
 def tuft(cell, seed, n=5, w=.35, h=.3):
     def b(p):
         rng = np.random.default_rng(seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .05), -.02, rng.normal(0, .05)), v3(np.cos(a0 + k * np.pi / n), 0, np.sin(a0 + k * np.pi / n)), unit(v3(rng.normal(0, .2), 1, rng.normal(0, .2))), w * rng.uniform(.7, 1.2), h * rng.uniform(.7, 1.2), CELL[cell]) for k in range(n)], deep=.58 if dusk == 1. and cell in ("dry", "weed") else 0.)      # straw at midnight under a street lamp: pale by nature, it would be the brightest thing on the pavement
+        # a plant is dark where it leaves the ground, and stands in what it has dropped: without this it hovers
+        a0 = rng.uniform(0, 3); leaves(p, [(v3(-np.sin(a), 0, np.cos(a)) * -w * .36 + UP * .012, v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), .02, np.cos(a)), w * .95, w * .74, CELL["dry"], WHOLE, .92, UP) for a in (a0,)])
     return b
 
 # ---- ivy: four small things that cling, and a gardener that puts them where the stones are. All of them hang from their origin, wall behind at z = 0 ----
@@ -115,6 +117,7 @@ def cling(seed):
     """A hand of curtain, thick: dark against the wall, leaves like tiles over it."""
     def b(p):
         rng = np.random.default_rng(720 + seed); it = [(v3(0, -.30, .010), v3(1, 0, 0), UP, .22, .30, 1, BODY["ivy"], 1., v3(0, .2, 1))]
+        it.append((v3(.025, -.50, .016), v3(1, 0, 0), UP, .42, .52, 1, CURTAIN, 1., v3(0, .2, 1)))      # its shadow, a little lower than itself: no light map has room for a leaf
         for x, y, z in ((-.05, .05, .045), (.06, .01, .060), (0, -.05, .080)): t = rng.normal(0, .22); r = unit(v3(np.cos(t), np.sin(t), rng.normal(0, .25))) * rng.choice([-1, 1]); u = unit(v3(-np.sin(t), np.cos(t), -.16)); u = u if u[1] > 0 else -u; w = rng.uniform(.26, .33); h = w * rng.uniform(1.25, 1.5); it.append((v3(x, y, z) - u * h, r, u, w, h, 1, CURTAIN, 0., v3(rng.normal(0, .3), .45, 1)))
         leaves(p, it)
     return b
@@ -168,7 +171,6 @@ ROOTED = re.compile(r"(weed|grass|dry|tall|straw|bramble|hedge\dl?$)")
 DROPS = {"pine": "pine", "cypress": "pine", "tree_plane": "plane", "lemon": "crumbs", "oleander": "robinia"}
 class Green:
     def __init__(s, S): global dusk; dusk = DUSK.get(S.plan.name, 0.); s.S, s.rng, s.runs, s.nth, s.tips = S, np.random.default_rng(77), [], 0, []
-    def tuft(s, pos, size, rng): k = int(rng.integers(3)); s.S.parts.place(f"potgreen{k}", bush("shrub" if k else "flower", 40 + k, 12, (.2, .22, .2), .3), pos, rng.uniform(0, 6), size / .35 * rng.uniform(.8, 1.2), "#ffffff", rng.random())
     def close(s, q, most=5.5):
         """Whether whoever rides past ever comes near enough to tell one leaf from another."""
         return any(abs(r.project(q[None][:, [0, 2]])[1][0]) < r.width / 2 + most for r in s.S.plan.roads.values())
@@ -212,7 +214,7 @@ class Green:
                 k = round(x, 2)
                 if k not in lip:
                     h = solid.cast(at(x, top + 1.7, 0), -UP, 3.4); lip[k] = None
-                    if h:
+                    if h and abs(h[0] - 1.7) < .95:      # what lies a metre under the coping is not the coping: on the stones of an arch a run of ivy closed into a ball
                         y = top + 1.7 - h[0]; on = lambda z: (lambda q: bool(q) and abs(q[0] - .5) < .09)(solid.cast(at(x, y + .5, z), -UP, .8)); z0, z1 = 0., .75
                         for _ in range(6): m = (z0 + z1) / 2; z0, z1 = (m, z1) if on(m) else (z0, m)
                         if z1 < .74: lip[k] = (y, z0)
@@ -267,8 +269,8 @@ class Green:
         """A cushion lies on something, a curtain has a wall a finger behind it or hangs from a ledge."""
         return bool(solid.cast(q + UP * .25, -UP, .45) if kind == "m" else solid.cast(q - UP * .10 * k + n * .2, -n, .27) or solid.cast(q - n * .05 + UP * .1, -UP, .25))
     def hides(s, q, k=1.0):
-        """Would it hang over something that is written on the wall? Whoever paints a word also cuts the ivy."""
-        z = s.S.plan.d["zones"].get("mural") or {}; return abs(q[0] - z.get("x", 1e9)) < 1.2 and q[1] - .5 * k < 5.0 and any(a - .22 * k < q[2] < b + .22 * k for a, b in z.get("words", ()))
+        """Would it hang over the mural? Whoever paints a hundred metres of wall also cuts the ivy, and not only where the words are."""
+        z = s.S.plan.d["zones"].get("mural") or {}; return abs(q[0] - z.get("x", 1e9)) < 1.2 and q[1] - .5 * k < 5.0 and (z.get("from", 1e9) - .3 * k < q[2] < z.get("to", -1e9) + .3 * k)
     def rough(s, q, rng, tall=1.0):
         """One plant of the kind nobody planted."""
         k = rng.choice(["tall", "straw", "bramble", "weed"], p=[.36, .575, .035, .03]); v = int(rng.integers(2)); yaw = rng.uniform(0, 6)
@@ -374,7 +376,7 @@ class Green:
         S, bad = s.S, []
         for n, v in S.parts.items.items():
             for q in v:
-                if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush|potgreen", n) else print("green:", say)
+                if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush", n) else print("green:", say)
                 p = q[0]; n_ = v3(np.sin(q[1]), 0, np.cos(q[1]))
                 if re.match(r"creeper", n) and s.hides(p, float(q[2][1]) * .85): bad.append(f"ivy over the writing: {n} at {p.round(2)}")
                 if re.match(r"creeper[mcs]", n): s.clings(solid, n[7], p, n_, q[2][1]) or bad.append(f"ivy on nothing: {n} at {p.round(2)}")

@@ -82,11 +82,12 @@ def school(S, b):
             if x0 - x > .1: S.bag.sweep(ch, "cement", [o.at(x, 0), o.at(min(x0, w), 0)], [(.05, y0), (.05, fl + .86), (.03, fl + .9), (0, fl + .905)], side=N, tint=(*dcol, .95), mask=[(0, 1, 0, 0), (0, .35, 0, 0), (.4, 0, 0, 0), (.4, 0, 0, 0)], dens=8 if seen else 3, uv0=o.uvo, caps=True)
             x = x1
         # the bones: pillars and floors of concrete, a hand proud of the wall
+        turns = (o.corner(0), o.corner(1)); PROUD = .08      # where the wall turns, two pillars meet edge to edge: each stopping at its own wall left a notch as deep as they stand proud, and the light came through in dashes
         for k in range(nb + 1):
-            u = float(np.clip(k * m, .17, w - .17))
-            if not any(h[0] - .2 < u < h[1] + .2 for h in o.holes): o.box(u, (y0 + T) / 2, .035, .34, T - y0, .09, "cement", CONCRETE, .8, .012, (.35, .15, .3, 0), 6 if seen else 2, "flr")
-        for f in range(1, n): o.band(fl + f * H - .42, [(0, 0), (.09, .01), (.09, .36), (0, .38)], col=CONCRETE, mat="cement", age=.8, mask=(.5, 0, .4, 0), dens=6 if seen else 2)
-        o.band(T - .30, [(0, 0), (.10, .01), (.10, .28), (.42, .32), (.45, .52), (.40, .56), (0, .58)], col=CONCRETE, mat="cement", age=.85, mask=(.7, 0, .6, 0), dens=6 if seen else 2)
+            u = float(np.clip(k * m, .17, w - .17)); end = 0 if k == 0 else 1 if k == nb else -1; more = PROUD if end >= 0 and turns[end] else 0
+            if not any(h[0] - .2 < u < h[1] + .2 for h in o.holes): o.box(u + (more / 2 if end else -more / 2), (y0 + T) / 2, PROUD - .045, .34 + more, T - y0, .09, "cement", CONCRETE, .8, .012, (.35, .15, .3, 0), 6 if seen else 2, "f" + ("l" if end != 0 or not more else "") + ("r" if end != 1 or not more else ""))
+        for f in range(1, n): o.band(fl + f * H - .42, [(0, 0), (.09, .01), (.09, .36), (0, .38)], col=CONCRETE, mat="cement", age=.8, mask=(.5, 0, .4, 0), dens=6 if seen else 2, mitre=turns)
+        o.band(T - .30, [(0, 0), (.10, .01), (.10, .28), (.42, .32), (.45, .52), (.40, .56), (0, .58)], col=CONCRETE, mat="cement", age=.85, mask=(.7, 0, .6, 0), dens=6 if seen else 2, mitre=turns)
         if seen:
             for u in ([.52, w - .52] if front else [w - .52]):      # rain from the roof: the iron has painted the wall
                 y = o.g0 + .15

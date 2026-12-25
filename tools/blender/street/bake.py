@@ -41,7 +41,7 @@ for m in meta["meshes"]:
     k = m["key"]; g = lambda k, a, own=m.get("own"): Z[f"{k}/{a}"][:own] if a == "F" else Z[f"{k}/{a}"]      # faces that read the light of another are not measured
     A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
     if m["mat"] == "net" or m["chunk"].startswith("drift"): continue      # as thin as a carpet: its baked shade would show as a black rim
-    if m["kind"] == "part" and m["chunk"].startswith(("aircon", "meter", "letterbox", "buzzer")): continue      # the game hides them from seventy metres, and always on a phone: their shade would stay on the wall like a burn
+    if m["kind"] == "part" and m["chunk"].startswith(("aircon", "meter", "letterbox", "buzzer", "yard_gas", "yard_planter", "yard_wash", "yard_tap")): continue      # the game hides them from seventy metres, and always on a phone: their shade would stay on the wall like a burn
     if m["mat"] == "decal": A = np.full_like(A, .12)
     if m["kind"] == "still":
         if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].startswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb"), g(k, "N")))

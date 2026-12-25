@@ -14,7 +14,7 @@ interface Kind { /** Half width and half length of what hides the ground. */ foo
 const KINDS: Record<string, Kind> = {
   lamp: { foot: [0.16, 0.16], near: 20, far: 300 }, pole: { foot: [0.16, 0.16], near: 16, far: 300 }, lamp_roman: { foot: [0.2, 0.2], near: 16, far: 300 }, lamp_low: { foot: [0.09, 0.09], near: 14, far: 200 }, lamp_wall: { foot: [0, 0], near: 18, far: 200 },
   bollard: { foot: [0.08, 0.08], near: 8, far: 70 }, dumpster: { foot: [0.9, 0.55], near: 13, far: 160 }, nasone: { foot: [0.2, 0.2], near: 12, far: 90 }, traffic_light: { foot: [0.1, 0.1], near: 16, far: 160 }, bin: { foot: [0.2, 0.2], near: 11, far: 90 },
-  sign_no: { foot: [0.05, 0.05], near: 12, far: 120 }, scooter_cover: { foot: [0.3, 0.9], near: 12, far: 120 }, chair: { foot: [0.2, 0.2], near: 9, far: 60 }, crate: { foot: [0.27, 0.18], near: 9, far: 60 }, bag: { foot: [0.24, 0.24], near: 9, far: 60 },
+  sign_no: { foot: [0.05, 0.05], near: 12, far: 120 }, scooter_cover: { foot: [0.3, 0.9], near: 12, far: 120 }, chair: { foot: [0.2, 0.2], near: 22, far: 60 } /* the plain one has arms that nothing holds */, crate: { foot: [0.27, 0.18], near: 9, far: 60 }, bag: { foot: [0.24, 0.24], near: 9, far: 60 },
 };
 /** Two containers in a row are never the same: glass goes in the green one, everything else in the grey one. */
 const PLASTIC = [new Color(0.046, 0.178, 0.084), new Color(0.075, 0.082, 0.088)];

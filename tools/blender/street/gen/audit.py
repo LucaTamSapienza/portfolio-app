@@ -86,12 +86,13 @@ def seams(S, far=1.0, flush=.006):
     from shapely.ops import unary_union
     P, F, own, n = [], [], [], 0
     for (chunk, mat), parts in S.bag.items.items():
-        if mat not in SOIL or chunk == "far" or (mat == "cement" and chunk != "under"): continue
+        if mat not in SOIL or chunk == "far" or (mat == "cement" and chunk != "under" and chunk != getattr(getattr(S, "yard", None), "name", None)): continue
         for q in parts: P.append(q[0]); F.append(q[2] + n); own += [n] * len(q[2]); n += len(q[0])
     P, F, own = np.concatenate(P), np.concatenate(F), np.array(own); _, key = np.unique(np.round(P / .002).astype(int), axis=0, return_inverse=True); key = key.reshape(-1); K = key[F]; E = np.concatenate([K[:, [0, 1]], K[:, [1, 2]], K[:, [2, 0]]]); O = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); T = np.tile(np.arange(len(F)), 3); C = P[F].mean(1)[T]
     _, inv, cnt = np.unique(np.sort(E, 1), axis=0, return_inverse=True, return_counts=True); lone = (cnt[inv.reshape(-1)] == 1) & (E[:, 0] != E[:, 1]); A, B, C, T = P[O[lone, 0]], P[O[lone, 1]], C[lone], T[lone]; d = (B - A)[:, [0, 2]]; l = np.linalg.norm(d, axis=1); ok = l > .02; A, B, C, T, d, l = A[ok], B[ok], C[ok], T[ok], d[ok], l[ok]
     nrm = np.stack([d[:, 1], -d[:, 0]], 1) / l[:, None]; nrm *= np.where(((C - A)[:, [0, 2]] * nrm).sum(1) > 0, -1, 1)[:, None]      # out of the sheet
-    M = (A + B) / 2; x0, z0, x1, z1 = S.plan.d["bounds"]; c = S.plan.d["colosseum"]; keep = (M[:, 0] > x0 + 1) & (M[:, 0] < x1 - 1) & (M[:, 2] > z0 + 1) & (M[:, 2] < z1 - 1) & (np.hypot(M[:, 0] / (c["a"] + 6.6), M[:, 2] / (c["b"] + 6.6)) > 1)
+    M = (A + B) / 2; x0, z0, x1, z1 = S.plan.d["bounds"]; c = S.plan.d.get("colosseum"); keep = (M[:, 0] > x0 + 1) & (M[:, 0] < x1 - 1) & (M[:, 2] > z0 + 1) & (M[:, 2] < z1 - 1)
+    if c: keep &= np.hypot(M[:, 0] / (c["a"] + 6.6), M[:, 2] / (c["b"] + 6.6)) > 1
     no = unary_union([Polygon(b["poly"]).buffer(.6) for b in S.plan.d["buildings"]] + [S.plan.holes.buffer(1.5)]); shapely.prepare(no); keep &= ~shapely.contains_xy(no, M[:, 0], M[:, 2]); keep &= np.abs(M[:, 1] - S.plan.y(M[:, 0], M[:, 2])) < .7      # the hill over a tunnel is somebody else's
     M, T, nrm = M[keep], T[keep], nrm[keep]
     tri = P[F][:, :, [0, 2]]; tree = shapely.STRtree(shapely.polygons(tri)); good = np.zeros(len(M), bool)
@@ -117,6 +118,7 @@ def check(S):
         sheet = lambda name: [(q[0], q[2]) for (c, m), v in S.bag.items.items() if m == "grass" and c.startswith(name) for q in v]; whole = lambda v: np.concatenate([p[f] for p, f in v]); path, lawn = whole(sheet("farbland")), whole(sheet("land"))
         Q = np.einsum("kj,tjc->tkc", np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [1, 1, 0], [0, 1, 1], [1, 0, 1]]) / np.array([3, 6, 6, 6, 2, 2, 2])[:, None], path).reshape(-1, 3); over = Q[:, 1] - heights(lawn.reshape(-1, 3), np.arange(len(lawn) * 3), Q[:, [0, 2]]); print(f"ground: the lawn comes up through a path in {(over < .002).sum()} places of {len(over)}, lowest {over.min():.3f}")
         if (over < .002).any(): raise SystemExit(str(Q[over < .002][:20].round(2).tolist()))
+    if S.only is None:
         gaps = seams(S); print(f"ground: {len(gaps)} cracks")
         if len(gaps): raise SystemExit("the ground is open at " + ", ".join(f"({x:.1f}, {y:.2f}, {z:.1f})" for x, y, z in gaps[:: max(1, len(gaps) // 40)]))
     jerk = max(getattr(S.g, "string", None) or [0]); print(f"kerbs: {len(getattr(S.g, 'string', []))} stones, at most {jerk * 1000:.1f} mm out of line")
@@ -126,5 +128,5 @@ def check(S):
     torn = [P[0].round(1).tolist() for (c, m), q in S.bag.items.items() if m == "decal" for P, _, _, uv, *_ in q if len(P) == 4 and np.floor(uv[:, 1] * ROWS - 1e-6).max() > np.floor(uv[:, 1] * ROWS + 1e-6).min()]; print(f"walls: {len(torn)} pictures across two rows of the sheet")
     if torn: raise SystemExit("pictures cut across two rows of the sheet: " + str(torn[:12]))
     if twins: raise SystemExit(f"the same hand twice within forty metres, {len(twins)} times")
-    bad = faults(S.fronts) + wires(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
+    from .potted import check as pots; bad = faults(S.fronts) + wires(S) + pots(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))

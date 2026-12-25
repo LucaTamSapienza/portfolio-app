@@ -1,7 +1,7 @@
 """Self-built houses of the thirties to fifties: one to three storeys, plaster, a cement skirting, everything added later."""
 import numpy as np
 from .mesh import UP, LENT, v3, unit, hexrgb
-from . import parts as K, skin
+from . import parts as K, potted, skin
 from .audit import Front
 
 PLASTER = {"yellow": "#d6ae6a", "ochre": "#c2925f", "pink": "#cb967a", "white": "#d3ccbd", "cream": "#dcc4a5", "red": "#a5503a", "brick": "#a2664c", "grey": "#b0a99b", "salmon": "#cf987c"}
@@ -67,7 +67,7 @@ def house(S, b):
             return (leak, float(np.clip(1 - (v - gy) / .9, 0, 1)), float(np.clip(1 - (T - v) / .5, 0, 1)), 0)
         skip = lambda u, v: any(h[0] < u < h[1] and h[2] < v < h[3] for h in holes); c = .022
         rich = front and w > 3
-        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat", "corner", "coat") if b.get("garage") else None)
+        full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat", "square") if b.get("garage") else None)
         bag.panel("lite_" + ch if full else ch, "plaster", O, U, UP, [max(c, min(w - c, x)) for x in us_], vs_, skip, (*tint, age), mask, 9 if near else 5, uv0=uvo + i * 7.3, chart=full.chart + LENT if full else None)      # the same wall twice: one that has lived, one that a phone can afford
         n2 = walls[(i + 1) % k][4] if (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) @ (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) < .01 else walls[(i - 1) % k][4]
         C = O + U * (w - c); D = O + U * w - n2 * c * 0 - N * c; e = D - C; L = np.linalg.norm(e); vv = [y0, max(g0, g1) + .9, T]    # rounded corner
@@ -108,7 +108,7 @@ def balcony(S, ch, at, U, N, yaw, u, y, w, rng, iron, tint):
     S.parts.place(f"rail_{w:.1f}", K.rail(round(w, 1), .95), at(u - w / 2, y, d - .04), yaw, (w / round(w, 1), 1, 1), iron, rng.random()); r = round(d, 1)
     for q in (-1, 1): S.parts.place(f"rail_{r}", K.rail(r, .95), at(u + q * (w / 2 - .02), y, d - .04), yaw + np.pi / 2, (d / r, 1, 1), iron, rng.random())
     if rng.random() < .55: s = int(rng.integers(1, 5)); S.parts.place(f"washing{s}", K.washing(s), at(u, y + .92, d), yaw, 1)
-    for _ in range(rng.integers(1, 5)): S.parts.place("pot", K.pot, at(u + rng.uniform(-w / 2 + .2, w / 2 - .2), y, d - rng.uniform(.18, .3)), rng.uniform(0, 6), rng.uniform(.7, 1.1), "#ffffff", rng.random()); S.green(at(u + rng.uniform(-w / 2 + .2, w / 2 - .2), y + .25, d - .22), .35, rng)
+    for _ in range(rng.integers(1, 5)): potted.put(S, at(u + rng.uniform(-w / 2 + .2, w / 2 - .2), y, d - rng.uniform(.24, .32)), rng.uniform(0, 6), rng.uniform(.7, 1.1), rng)
 
 def staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan):
     n = 18; r = H / n; t = .27; wd = 1.05; land = 1.40; x1 = u - land / 2 - .1; S.bag.box(ch, "cement", at(u, fl + H - .08, wd / 2), U, UP, N, (land + .2, .16, wd), bevel=.01, tint=(.68, .65, .6, .6), dens=8); T = dict(tint=(*tint, .7), dens=8)
