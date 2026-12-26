@@ -201,7 +201,9 @@ if (does("words")) {
     g.rider.bike.engineOn = true;
   });
   await live(p, 2);
-  await p.click("#to-text");
+  /* now, and not when he stops in front of the garage: a small screen puts the link away while he rides */ await p.evaluate(() =>
+    document.querySelector("#to-text").click(),
+  );
   await p.waitForTimeout(700);
   await p.screenshot({ path: `${out}/odd-words${opt.phone ? "-phone" : ""}.jpg`, type: "jpeg", quality: 80 });
   const a = await p.evaluate(() => ({
