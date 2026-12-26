@@ -5,7 +5,7 @@ import type { StreetKit } from "../materials.ts";
 import { asStatic } from "../sun.ts";
 import type { Object3D } from "three/webgpu";
 import { fans, iron, road, walls } from "./shape.ts";
-import { Skin } from "./skin.ts";
+import { Skin, type Haze } from "./skin.ts";
 
 const BENDS: Bend[] = [0, 1, -1];
 type Part = "walls" | "road" | "iron" | "fans";
@@ -13,7 +13,7 @@ const PARTS: Part[] = ["walls", "road", "iron", "fans"];
 
 export class TunnelKit {
   readonly skin: Skin; private made = new Map<string, BufferGeometry>();
-  constructor(kit: StreetKit, suns: Light[]) { this.skin = new Skin(kit, suns); }
+  constructor(kit: StreetKit, suns: Light[], haze?: Haze) { this.skin = new Skin(kit, suns, haze); }
   geometry(p: Part, b: Bend) { const k = p + b; let g = this.made.get(k); if (!g) this.made.set(k, (g = { walls, road, iron, fans }[p](b))); return g; }
   /** Meshes for a stretch of tunnel. `day` when its first metre is in the open air, `room` leaves space for pieces added later. */
   run(bore: Bore, lamp: Color, day: boolean, room = 0) { return new TunnelRun(this, bore, lamp, day, room); }

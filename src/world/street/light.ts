@@ -25,7 +25,7 @@ export const haloMap = (l: any): Texture | undefined => light(l)?.halo?.map;
 const halo = slot(haloMap, BLACK), haloAt = knob(new Vector4(0, 0, 0, 0), (l) => light(l)?.halo?.at), haloTint = knob(new Color(0, 0, 0), (l) => (l.road ? undefined : light(l)?.halo?.tint)), haloLamp = knob(new Vector2(1, 0), (l) => light(l)?.halo?.lamp);
 const gates = [0, 1].map((i) => [knob(new Vector4(0, 0, 0, 0), (l) => light(l)?.gates?.[i]?.at), knob(new Color(0, 0, 0), (l) => light(l)?.gates?.[i]?.tint)] as [N, N]);
 /** What comes out of a tunnel at night: a tongue of light that opens as it goes. */
-const spill = ([at, tint]: [N, N]) => { const d = positionWorld.xz.sub(at.xy).toVar(), away = d.dot(at.zw).negate().max(0).toVar(), side = d.x.mul(at.w).sub(d.y.mul(at.z)).abs(); return vec3(tint).mul(row(away.negate())).mul(smoothstep(away.mul(0.8).add(HALF + 0.9), away.mul(0.25).add(HALF - 0.9), side)); };
+const spill = ([at, tint]: [N, N]) => { const d = positionWorld.xz.sub(at.xy).toVar(), away = d.dot(at.zw).negate().max(0).toVar(), side = d.x.mul(at.w).sub(d.y.mul(at.z)).abs(); return vec3(tint).mul(row(away.negate())).mul(/* three or four metres of it are plainly to be seen */ smoothstep(7, 1, away).mul(0.7).add(1)).mul(smoothstep(away.mul(0.8).add(HALF + 0.9), away.mul(0.25).add(HALF - 0.9), side)); };
 export const shade = knob(new Color(1, 1, 1), (l) => light(l)?.shade) as N;
 /** Where the light of this vertex is: a point of the lightmap, or [number of the piece, -1], or [-1, -1] for the open sky. */
 export const spot = varying(attribute("spot", "vec2")) as N;

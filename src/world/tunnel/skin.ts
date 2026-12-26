@@ -20,6 +20,9 @@ class TunnelMaterial extends MeshStandardNodeMaterial {
   setupFog(_: any, out: any): any { return this.air ? this.air(out) : out; }
 }
 
+/** The air of the street: seen from out there a mouth stands in the same haze as the wall around it, gold against the sun and grey away from it. */
+export interface Haze { colour: (ray: N) => N; thick: (metres: N) => N }
+
 export class Skin {
   readonly material: TunnelMaterial;
   /** Colour of the open air seen from the mouth, and 1 when the eye is out there. */
@@ -30,7 +33,7 @@ export class Skin {
   private at: N = attribute("sect", "vec3"); private st: N = uv();
   private along: N; private side: N; private depth: N; private ahead: N; private left: N; private view: N; private dist: N;
 
-  constructor(readonly kit: StreetKit, suns: Light[]) {
+  constructor(readonly kit: StreetKit, suns: Light[], private haze?: Haze) {
     const { run, at, st } = this, yaw = varying(attribute("run", "vec4").w.add(attribute("sect", "vec3").z.mul(uv().x).div(RADIUS)));
     this.along = run.x.add(run.y.mul(st.x)); this.side = run.y.mul(at.x); this.depth = run.z.add(st.x);
     this.ahead = vec3(sin(yaw), 0, cos(yaw)); this.left = vec3(cos(yaw), 0, sin(yaw).negate());
@@ -51,11 +54,11 @@ export class Skin {
   }
   private make(suns: Light[]) {
     const m = new TunnelMaterial(); m.name = "tunnel"; m.metalness = 0; m.lightsNode = lights(suns); m.userData.shared = true;
-    m.lightMapNode = this.glow.sample(vec2(this.st.x.div(MODULE), this.st.y.div(ROUND))).r.mul(this.lamp).mul(row(this.depth)).add(this.day(this.depth).mul(mix(this.outside, this.floor.mul(/* under the arch the road still sees most of its sky */ mix(1.65, 1, smoothstep(0, 6, this.depth))), step(varying(attribute("tone", "vec4").w), -1.5))).mul(Math.PI));
+    m.lightMapNode = this.glow.sample(vec2(this.st.x.div(MODULE), this.st.y.div(ROUND))).r.mul(this.lamp).mul(row(this.depth)).add(mix(this.day(this.depth), /* the road looks out of the arch for longer than the walls do: eight or ten metres */ this.day(this.depth.mul(0.6)), step(varying(attribute("tone", "vec4").w), -1.5)).mul(mix(this.outside, this.floor.mul(/* under the arch the road still sees most of its sky */ mix(2.3, 1, smoothstep(0, 9, this.depth))), step(varying(attribute("tone", "vec4").w), -1.5))).mul(Math.PI));
     m.air = (o) => {
       // outside air only counts for the stretch before the mouth, inside there is smoke lit by the lamps
-      const inside = min(this.dist, this.depth.max(0)), away = this.dist.sub(inside).mul(this.out), a = exp(away.mul(this.thick).negate()), s = exp(mix(this.dist, inside, this.out).div(-170));
-      return vec4(mix(this.veil, mix(this.lamp.mul(0.085), o.rgb, s), a), o.a);
+      const inside = min(this.dist, this.depth.max(0)), away = this.dist.sub(inside).mul(this.out), a = exp((this.haze ? mix(away.mul(this.thick), this.haze.thick(away), this.out) : away.mul(this.thick)).negate()), s = exp(mix(this.dist, inside, this.out).div(-170));
+      return vec4(mix(this.haze ? mix(this.veil, this.haze.colour(positionWorld.sub(cameraPosition)), this.out) : this.veil, mix(this.lamp.mul(0.085), o.rgb, s), a), o.a);
     };
     return m;
   }

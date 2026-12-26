@@ -107,6 +107,17 @@ def folds(S, most=.2):
     from shapely.geometry import LineString
     A = S.plan.areas["sampietrini"].difference(shapely.unary_union([LineString(w["pts"]) for w in S.plan.d["walls"]]).buffer(1.2)).buffer(-.6); shapely.prepare(A); x0, z0, x1, z1 = A.bounds; X, Z = (q.ravel() for q in np.meshgrid(np.arange(x0, x1, .5), np.arange(z0, z1, .5))); k = shapely.contains_xy(A, X, Z); X, Z, e, y = X[k], Z[k], .75, S.plan.y
     lean = np.hypot(y(X + e, Z) - y(X - e, Z), y(X, Z + e) - y(X, Z - e)) / (2 * e); return np.stack([X, Z, lean], 1)[lean > most], lean.max()
+def irons(S, most=3.0):
+    """Lids that were laid like a rhombus across the street, or with a corner on the pavement. Measured on what was drawn, not on what was asked: `S.irons` only says where to look."""
+    bad = []; flat = [(P, uv) for (c, m), q in S.bag.items.items() if m == "decal" for P, _, _, uv, *_ in q if len(P) == 4]; mid = np.array([P.mean(0) for P, _ in flat]) if flat else np.zeros((0, 3))
+    for (x, z), tx, tz, half in getattr(S, "irons", []):
+        for i in np.flatnonzero(np.hypot(mid[:, 0] - x, mid[:, 2] - z) < .02):
+            P, uv = flat[i]; cell = (int(uv[:, 0].mean() * 4), int(uv[:, 1].mean() * ROWS))
+            if cell not in ((0, 0), (1, 0), (3, 0)): continue
+            e = (P[1] - P[0])[[0, 2]]; turn = abs((np.degrees(np.arctan2(e[0], e[1]) - np.arctan2(tx, tz)) + 45) % 90 - 45); out = max(abs((q[0] - x) * tz - (q[2] - z) * tx) for q in P)
+            if turn > most: bad.append(f"iron at ({x:.1f}, {z:.1f}) is {turn:.0f} degrees out of line with its kerb")
+            if out > half: bad.append(f"iron at ({x:.1f}, {z:.1f}) runs {out - half:.2f} m under the kerb")
+    return bad
 def check(S):
     if S.plan.name == "colosseo" and S.only is None:
         bad, most = folds(S); print(f"ground: the cobbles fold in {len(bad)} places, they lean {most:.0%} at most")
@@ -132,5 +143,5 @@ def check(S):
     if np.abs(stones / stones.mean() - 1).max() > .09: raise SystemExit("a low wall made of stones of different colours")
     holes = S.g.gaps() if hasattr(S.g, "laid") else []
     if holes: raise SystemExit(f"pavements without a kerb (metres, x, z): {holes[:30]}")
-    from .potted import check as pots; bad = faults(S.fronts) + wires(S) + pots(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
+    from .potted import check as pots; bad = faults(S.fronts) + wires(S) + pots(S) + irons(S); print(f"irons: {len(getattr(S, 'irons', []))} lids measured against their kerb"); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
     if bad: raise SystemExit("\n".join(bad[:60]))
