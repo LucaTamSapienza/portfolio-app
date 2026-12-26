@@ -152,6 +152,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 .touch #guide .thumb { display: grid; justify-items: center; opacity: 0; transition: opacity .35s; }
 .touch.lost #guide .thumb { opacity: 1; }
 .touch #guide p { margin: 0; padding: 5px 14px; border-radius: 999px; background: rgb(18 16 20 / .5); }
+/* under a thumb the two pills live in the same place: the new one waits for the old one to go */ .touch #hint.on { transition: opacity .22s .14s, background .2s; }
 .touch #hint { white-space: nowrap; min-height: 48px; padding: 0 26px; bottom: calc(max(14px, 2.2vh) + env(safe-area-inset-bottom)); }
 /* the way out has the corner: what the thumb has to do goes one line up */
 @media (max-width: 640px) { .touch:has(#leave.on) #hint { bottom: calc(max(14px, 2.2vh) + 60px + env(safe-area-inset-bottom)); } }
