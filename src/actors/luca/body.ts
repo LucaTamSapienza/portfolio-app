@@ -9,7 +9,7 @@ import { against } from "./hair.ts";
 import { forearms, ribs } from "./wrist.ts";
 import { Grip, orient, reach, turn } from "../ik.ts";
 import type { Scooter } from "../scooter.ts";
-import { cuffs, Falls, Fold, hairdresser, heels, lap as inLap, leather, legs, Rim, round, tailor, type Fabrics, wool } from "./cloth.ts";
+import { cuffs, Falls, Fold, hairdresser, heels, lap as inLap, leather, legs, Rim, round, soles, tailor, type Fabrics, wool } from "./cloth.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.155, jog: 2.95 } as const;
@@ -37,7 +37,7 @@ export class Luca {
   readonly seconds: Record<string, number> = {};
   constructor(gltf: GLTF, private cloth: Fabrics | null = null, layers = 14) {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
-    hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); creases(this.root); welts(this.root); forearms(this.root); ribs(this.root, this.root); this.rim = new Rim(this.root);
+    hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); soles(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); creases(this.root); welts(this.root); forearms(this.root); ribs(this.root, this.root); this.rim = new Rim(this.root);
     this.root.traverse((o) => { o.frustumCulled = false; });
     for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride"), true); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;

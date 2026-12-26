@@ -90,6 +90,21 @@ export function heels(o: Object3D) {
   o.traverse((c) => { const m = c as Mesh; if (!m.isMesh || !/^sneaker/.test((m.material as Material).name)) return; const p = m.geometry.attributes.position as BufferAttribute; for (let i = 0; i < p.count; i++) { const up = p.getY(i) - 0.111; if (up > 0) p.setXYZ(i, p.getX(i), 0.111 + up * 0.12, p.getZ(i) + 0.55 * up * (p.getZ(i) < 0.0 ? 1 : 0)); } p.needsUpdate = true; });
 }
 
+/** From five metres a white shoe was a white slipper: what makes it a shoe is where the light does not get, and where the street does. The parts are told apart by where
+ *  they are on their picture (tools/blender/luca/shoes.py, BOX): the rubber is greyer than the leather and worn under the toe, between the two there is a line, behind the laces it is dark. */
+export function soles(o: Object3D) {
+  o.traverse((c) => {
+    const m = c as Mesh; if (!m.isMesh || !/^sneaker/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, t = g.attributes.uv, col = new Float32Array(p.count * 3), wear = (i: number) => 0.5 + 0.5 * Math.sin(p.getX(i) * 90 + p.getZ(i) * 47) * Math.sin(p.getZ(i) * 71 + 1.3);
+    for (let i = 0; i < p.count; i++) {
+      const u = t.getX(i), v = 1 - t.getY(i), y = p.getY(i); let r = 1, gr = 1, b = 1; const set = (x: number, h: number, z: number) => { r = x; gr = h; b = z; };
+      if (v > 0.458) { const line = smooth(0.036, 0.027, y), toe = smooth(0.07, 0.035, y) * wear(i) * 0.24, k = (0.94 - 0.5 * line) * (1 - toe); set(k, k * 0.985, k * 0.955); } else if (v > 0.4) set(0.34, 0.32, 0.3); else if (v > 0.22) { const k = 0.74 - 0.26 * smooth(0.016, 0.003, y) - 0.14 * wear(i), gap = 1 - 0.55 * smooth(0.024, 0.03, y); set(k * gap, k * 0.95 * gap, k * 0.86 * gap); }
+      else if (u < 0.51) set(0.4, 0.38, 0.35); else if (u < 0.69) set(0.52, 0.51, 0.49); else if (u < 0.85) set(1, 1, 1); else set(0.9, 0.9, 0.9);
+      col.set([r, gr, b], i * 3);
+    }
+    g.setAttribute("color", new BufferAttribute(col, 3));
+  });
+}
+
 /** The straps of the helmet share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
 export function leather(o: Object3D) {
   o.getObjectByName("visor")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && /^helmet_rubber/.test(was.name)) { m.material = was.clone(); (m.material as Material).name = "acrylic"; } }); // and the border of a visor is the visor itself, cut and polished: see Rim

@@ -43,9 +43,9 @@ if want('idle'):
     # The right hand holds the strap of the backpack where it leaves the shoulder, the other one hangs a little ahead.
     N = 210
     ease_ = stand.copy()
-    ease_.foot('l', by=[.030, -.075, .012], yaw=17, pitch=7, toe=7, knee=[.30, -1, 0]).foot('r', by=[.012, .02, 0], yaw=-7)
-    ease_.move(x=-.044, y=.006, z=-.014).bend('pelvis', roll=5.5, yaw=5, pitch=2)
-    ease_.spine(roll=-9, yaw=-3, pitch=3).bend('clavicle_r', roll=-4).bend('clavicle_l', roll=2).bend('neck_01', roll=2, pitch=2).bend('head', roll=2.5, pitch=3)
+    ease_.foot('l', by=[.055, -.120, .014], yaw=24, pitch=9, toe=9, knee=[.42, -1, 0]).foot('r', by=[.012, .02, 0], yaw=-7)
+    ease_.move(x=-.050, y=.004, z=-.007).bend('pelvis', roll=7, yaw=6, pitch=2)
+    ease_.spine(roll=-11, yaw=-4, pitch=3).bend('clavicle_r', roll=-5).bend('clavicle_l', roll=2).bend('neck_01', roll=2, pitch=2).bend('head', roll=2.5, pitch=3)
     ease_.hand('l', by=[-.006, -.030, .006], fingers=[-.10, -.34, -1], palm=[-1, .42, .0], elbow=[.42, 1, 0]).fingers('l', .26, .35)
     for n, k in (('index', -5), ('ring', 5), ('pinky', 10)):   # no two fingers hang alike
         ease_.bend(f'{n}_01_l', pitch=-k * .8)
@@ -66,7 +66,7 @@ if want('idle'):
             c.bend('clavicle_' + sd, roll=-sg * .8 * b)
         c.hand('l', by=[.006 * w, .006 * math.sin(W * t + 1), .003 * b])
         at = strap(c)
-        c.hand('r', pos=[at.x - .062, at.y - .030, at.z - .058], fingers=[.72, -.22, .66], palm=[.35, .93, -.10], elbow=[-.62, .30, -1]).fingers('r', .62, .35)
+        c.hand('r', pos=[at.x - .060, at.y - .022, at.z - .056], fingers=[.72, -.22, .66], palm=[.35, .93, -.10], elbow=[-.62, .30, -1]).fingers('r', .84, .75)
         return c.pose()
     record(rig, 'idle', N, f, 3)
 
