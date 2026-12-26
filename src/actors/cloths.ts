@@ -62,7 +62,7 @@ export class Cloths {
       const q = c.m.color, l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, g = k.grey * dark * smooth(0.45, 1, AIR.b); q.setRGB(lerp(q.r, l, g), lerp(q.g, l, g), lerp(q.b, l, g));
       // Fibres seen edge on are more of the same wool, not a lamp: whatever stands in front of him, the hem of light around him is never more than half as bright again as the cloth it belongs to, and it has its colour
       if (c.yarn) { const z = c.look.fuzz!, much = EDGE * lerp(1, 0.75, dark), y = c.yarn; z.setRGB(Math.min(z.r, y.r * q.r * much), Math.min(z.g, y.g * q.g * much), Math.min(z.b, y.b * q.b * much)); }
-      c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1) + high * (1 - dark) * ((k.noon ?? 1) - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1) * (1 + k.hem[1] * hem) * (c.near < 1 && !room ? lerp(1, /^knit/.test(c.m.name) ? 2.5 : 1.6, dark) : 1) /* on the wall his back is a third of the picture and faces the one side with no lamp: at its due it was a hole with an outline */; // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
+      c.look.card = (lerp(1, k.night[0], dark) + low * (k.low[0] - 1) + high * (1 - dark) * ((k.noon ?? 1) - 1)) * (ink < 1 ? lerp(1, 0.9 / ink, high * (1 - dark)) : 1) * (1 + k.hem[1] * hem) * (c.near < 1 && !room ? lerp(1, /^knit/.test(c.m.name) ? 1.5 : 1.25, dark) : 1) /* on the wall his back is a third of the picture and faces the one side with no lamp: at its due it was a hole with an outline */; // the ink is for the sun alone: in the shade of a house at noon a black bag still has a shape
     }
   }
 }
