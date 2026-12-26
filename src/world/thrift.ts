@@ -38,7 +38,8 @@ export async function slim(list: BufferGeometry[], share: number): Promise<Buffe
     for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (N) more.set([N.getX(i), N.getY(i), N.getZ(i)], i * 6); if (C) more.set([C.getX(i), C.getY(i), C.getZ(i)], i * 6 + 3); } return { g, at, more, idx };
   }), want = all.reduce((s, m) => s + m.idx.length, 0) * share; let cut: Uint32Array[] = all.map((m) => m.idx);
   for (const [e, w, loose] of [[0.004, 0.004], [0.008, 0.008], [0.012, 0.012], [0.012, 0.04, 1], [0.018, 0.045, 1], [0.028, 0.05, 1], [0.04, 0.055, 1], [0.06, 0.06, 1]]) {
-    cut = all.map((m) => S.simplifyWithAttributes(m.idx, m.at, 3, m.more, 6, [w, w, w, w, w, w], null, 0, e, loose ? ["ErrorAbsolute", "Prune", "Permissive"] : ["ErrorAbsolute", "Prune"])[0]); if (cut.reduce((s, c) => s + c.length, 0) <= want) break;
+    const next: Uint32Array[] = []; for (const m of all) { next.push(S.simplifyWithAttributes(m.idx, m.at, 3, m.more, 6, [w, w, w, w, w, w], null, 0, e, loose ? ["ErrorAbsolute", "Prune", "Permissive"] : ["ErrorAbsolute", "Prune"])[0]); await new Promise((r) => setTimeout(r)); } // a few milliseconds at a time: somebody is riding
+    cut = next; if (cut.reduce((s, c) => s + c.length, 0) <= want) break;
   }
   return all.map(({ g, idx }, k) => { const r = new BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) r.setAttribute(n, a); r.setIndex(Array.from(cut[k].length ? cut[k] : idx)); r.userData.arranged = true; r.boundingSphere = g.boundingSphere; return r; });
 }
