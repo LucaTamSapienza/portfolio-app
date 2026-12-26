@@ -224,6 +224,12 @@ if throws:
         long_ = np.linalg.norm(wr - el); ax = (wr - el) / long_; e1 = np.cross(ax, (0, 1., .2)); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
         first = len(rr) - m - 1; ends = ((x[rr[-1]] - el) @ ax).mean(); more = max(0, long_ - .028 - ends)
         mids = np.array([x[r].mean(0) for r in rr]); near = int(np.argmin(np.linalg.norm(mids[4:first] - el, axis=1))) + 4          # a bent arm comes back past its own elbow: from there on
+        if not bent:                                    # the same from the shoulder down, when the arm is up: a sleeve is wider there than below
+            sh = np.array(rig.pose.bones['upperarm_' + s].matrix.translation); bone = np.linalg.norm(el - sh); a2 = (el - sh) / bone
+            for i in range(9, near + 7):
+                r = rr[i]; q = x[r] - sh; t_ = q @ a2; on = float(np.clip((i - 9) / 9, 0, 1) * np.clip((near + 7 - i) / 7, 0, 1)); p_ = q - np.outer(t_, a2)
+                c_ = p_.mean(0); off_ = np.linalg.norm(c_); p_ -= c_ * max(0, 1 - .010 / max(off_, 1e-6)); rad = np.linalg.norm(p_, axis=1); least = np.interp(t_.mean() / bone, [.2, 1], [.057, .047])
+                x[r] += (sh + np.outer(t_, a2) + p_ * (np.clip(rad, least, least + .016) / np.maximum(rad, 1e-6))[:, None] - x[r]) * on; low_[r] = max(low_[r].max(), on)
         below = list(range(near, len(rr))); go = 2 * np.pi * np.arange(len(rr[-1])) / len(rr[-1]); polar = {}
         for i in below:
             q = x[rr[i]] - el; q = q - np.outer(q @ ax, ax); q = q - q.mean(0); polar[i] = np.arctan2(q @ e2, q @ e1)
