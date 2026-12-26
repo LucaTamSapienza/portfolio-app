@@ -12,7 +12,7 @@ export interface Tier {
 export const TIERS: Record<TierName, Tier> = {
   low: { name: "low", scale: 0.85, maxDpr: 2, pixels: 2.4, room: 1.4, budget: 8, temporal: false, ao: false, bloom: false, dof: false, shafts: false, shadow: 1024, dynShadow: 512, cube: 32, cubeRest: 10, reflect: 0.2, fur: 4, lod: 1, crowd: 0.25, aniso: 2 },
   medium: { name: "medium", scale: 0.85, maxDpr: 2, pixels: 3.2, room: 1.4, budget: 8, temporal: false, ao: false, bloom: true, dof: false, shafts: false, shadow: 2048, dynShadow: 512, cube: 64, cubeRest: 2, reflect: 0.3, fur: 8, lod: 1, crowd: 0.5, aniso: 4 },
-  high: { name: "high", scale: 0.9, maxDpr: 2, pixels: 3.3, room: 1.25, budget: 12, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.4, fur: 18, lod: 0, crowd: 1, aniso: 8 },
+  high: { name: "high", scale: 0.9, maxDpr: 2, pixels: 3, room: 1.25, budget: 12, temporal: true, ao: true, bloom: true, dof: false, shafts: false, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 1, reflect: 0.34, fur: 18, lod: 0, crowd: 1, aniso: 8 },
   ultra: { name: "ultra", scale: 1.1, maxDpr: 2, pixels: 9, room: 1, budget: 12, temporal: true, ao: true, bloom: true, dof: true, shafts: true, shadow: 4096, dynShadow: 1024, cube: 128, cubeRest: 0, reflect: 0.6, fur: 26, lod: 0, crowd: 1, aniso: 16 },
 };
 
@@ -43,10 +43,12 @@ export class Governor {
     if (ms > 200) return null;
     this.avg += (ms - this.avg) * 0.05;
     if ((this.hold -= dt) > 0) return null;
-    if (this.avg > target * 1.22) { this.slow += dt; this.fine = 0; } else if (this.avg < target * 1.06) { this.fine += dt; this.slow = 0; } else this.slow = this.fine = 0;
-    if (this.slow > 1.2) {
-      this.slow = 0; this.hold = 1.2;
-      if (this.factor > (this.thrift < 3 ? 0.74 : this.floor)) { this.factor = Math.max(this.floor, this.factor - 0.12); return null; }
+    // Late because the graphics card is: a little every time, before anybody sees it stumble. A screen held back to save the battery is late too, and there a softer picture is no help
+    const full = this.cost > target, late = this.avg > target * (full ? 1.03 : 1.22) && !(this.cost && this.cost < target * 0.8);
+    if (late) { this.slow += dt; this.fine = 0; } else if (this.avg < target * 1.06) { this.fine += dt; this.slow = 0; } else this.slow = this.fine = 0;
+    if (this.slow > (full ? 0.7 : 1.2)) {
+      this.slow = 0; this.hold = full ? 0.8 : 1.2; const much = this.avg > target * 1.22 ? 0.12 : 0.06;
+      if (this.factor > (this.thrift < 3 ? 0.74 : this.floor)) { this.factor = Math.max(this.floor, this.factor - much); return null; }
       if (this.thrift < 3) return ++this.thrift;
     }
     const more = Math.min(this.room, this.factor + 0.06), spare = this.cost ? this.cost * (more / this.factor) ** 2 < target * 0.6 : more <= 1;

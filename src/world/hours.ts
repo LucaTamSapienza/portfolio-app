@@ -177,7 +177,7 @@ export class Air {
     this.fill.intensity = this.fine ? 0 : h.ambient * lerp(0.05, 1, open) * lerp(1, 0.72, this.cloud); this.sun.intensity = (this.power * (1 - this.cloud) ** 2 + this.flash * 5) * (1 - this.u.inside.value); this.u.cloud.value = this.cloud; this.u.front.value = this.front ?? this.cloud; this.u.flash.value = this.flash; this.u.thick.value = this.thin * (1 + this.cloud) + this.murk * 0.002;
     this.stage.sunward.copy(this.seen); this.stage.shafts = this.place?.info.sun && !this.u.inside.value ? (h.shafts ?? 0) * this.open * (1 - this.cloud) : 0;
     if (this.place) { const s = h.light ?? this.place.info.sun?.color, f = Math.min(1, this.flash * 3); if (s) this.sun.color.setRGB(lerp(s[0], 0.72, f), lerp(s[1], 0.84, f), lerp(s[2], 1, f)); this.place.light.dim?.copy(this.gloss).multiplyScalar(lerp(1, 0.16, this.cloud)); } 
-    if (this.guest) { this.sun.intensity = this.guest.power; this.sun.color.setRGB(...this.guest.colour); this.shadow.moving = 5; } if (!this.u.inside.value) this.shadow.follow(p);
+    if (this.guest) { this.sun.intensity = this.guest.power; this.sun.color.setRGB(...this.guest.colour); this.shadow.moving = 5; } if (!this.u.inside.value) this.shadow.follow(p); this.shadow.power = this.sun.intensity;
   }
   /** How much light there is around, 0 to 1: pupils care. */
   get brightness() { return lerp(this.open * (this.hour.power > 0 ? Math.min(1, 0.25 + this.hour.power * 0.09) * (1 - this.cloud * 0.45) : 0.08) + (1 - this.open) * 0.22, 0.2, clamp((this.lamp - 1) / 0.36, 0, 1)); }

@@ -1,16 +1,16 @@
 // One sun, three shadow maps: the whole place drawn once, a sharper piece around the rider redrawn every few metres,
 // and a small one every frame for whatever moves. Buildings cost nothing per frame and the scooter still gets a crisp shadow.
 import { DirectionalLight, Object3D, ShadowBaseNode, Vector2, Vector3 } from "three/webgpu";
-import { Fn, If, float, max, mix, positionWorld, property, shadow, smoothstep, uniform, vec4 } from "three/tsl";
+import { Fn, If, dFdx, dFdy, float, max, mix, positionWorld, property, shadow, smoothstep, uniform, vec4 } from "three/tsl";
 import { knob } from "../core/family.ts";
 import { alone } from "../core/grain.ts";
-import { DISC, Sheet, penumbra, plain } from "./penumbra.ts";
+import { DISC, Sheet, penumbra, plain, stepX, stepY } from "./penumbra.ts";
 import { spared, stripes, within } from "./slats.ts";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
  *  `userData.unseen` keeps something out of all of them, `userData.shadeOnly` out of every picture: only its shadow is there. */
 export const STATIC = 1, MOVING = 2, MIRRORED = 3;
-/** Of what never moves, the part that a phone puts in its reflections: houses, roads and hills, without their window sills. */
+/** Of what never moves, the part that the paint and the puddles of a phone show: houses, roads and hills, without kerbs and window sills. */
 export const BIG = 4;
 /** The same without what is wet: a mirror that looks into itself shows nothing. */
 export const DRY = 5;
@@ -18,7 +18,7 @@ export const DRY = 5;
 export const CROWNS = 7;
 /** Too small to be missed in a puddle: door bells, wires, and whatever stands so far away that it is drawn with a handful of triangles. A lamp is never one of them. */
 const speck = (o: any) => /^pieces:tiny/.test(o.name) || (o.parent?.name === "furniture" && /_lod1$/.test(o.name) && !/lamp|light/.test(o.name));
-const trinket = (o: any) => { if (!o.isMesh) return true; if (/^(pieces:|parked_|trees)/.test(o.name) || o.parent?.name === "furniture") return true; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius < 2.5; };
+const trinket = (o: any) => { if (!o.isMesh) return true; if (/^(pieces:|parked_|trees|farb|square|students|bicycles|life)|\|(sill|kerb|slab|decal|net|veil)$/.test(o.name) || o.parent?.name === "furniture") return true; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere.radius < 2.5; };
 const wet = (o: any) => [o.material].flat().some((m: any) => m?.userData?.wet);
 const join = (o: Object3D, layer: number) => o.traverse((c) => { if (c.userData.unseen) return; if (c.userData.shadeOnly) { c.layers.set(layer); return; } c.layers.enable(layer); if (/^trees/.test(c.name)) c.layers.enable(CROWNS); if (!wet(c) && !speck(c)) c.layers.enable(MIRRORED); if (layer === STATIC && !trinket(c)) { c.layers.enable(BIG); if (!wet(c)) c.layers.enable(DRY); } });
 export const asStatic = (o: Object3D) => join(o, STATIC);
@@ -42,6 +42,8 @@ export class SunShadow extends ShadowBaseNode {
   readonly casters: Caster[] = [];
   private maps: any[] = [];
   private strength = uniform(1); /** 1 by night: a floodlight has the maps of the sun, and nobody reads the one of the whole place. */ private lent = uniform(0); private own: number;
+  /** Is there anything to look for? By night, under the storm and in a tunnel three maps would be asked, at every point of the road, about a sun that is not there. */
+  private awake = uniform(1);
   private dir = new Vector3(0, -1, 0); private at = new Vector3(1e9, 0, 0); private r = new Vector3(); private u = new Vector3(); private c = new Vector3(); private m = new Vector3();
   constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number; /** Edges as soft as the distance asks. */ soft?: boolean }) {
     super(sun); this.own = o.nearSpan;
@@ -55,6 +57,8 @@ export class SunShadow extends ShadowBaseNode {
   }
   attach(parent: Object3D) { for (const c of this.casters) parent.add(c, c.target); }
   set intensity(v: number) { this.strength.value = v; }
+  /** Told every frame how strong the sun is. A floodlight that has its maps, or a room, counts as one. */
+  set power(v: number) { this.awake.value = v > 1e-4 || this.lent.value || this.inside ? 1 : 0; }
   /** How wide the sun is in this air, for its shadows. */
   set disc(v: number) { for (const c of this.casters) c.sheet.disc.value = v; }
   /** Call when the place or the hour changes. `bounds`: x0, z0, x1, z1 of the place; `tall`: metres of its highest wall that can stand in a shadow. */
@@ -90,9 +94,9 @@ export class SunShadow extends ShadowBaseNode {
   follow(p: Vector3) {
     const n = this.casters[1], d = this.m.subVectors(p, this.at);
     if (this.inside) { /* the street is not in the picture */ } else if (Math.abs(d.dot(this.r)) > n.span.x * 0.1 || Math.abs(d.dot(this.u)) > n.span.y * 0.08 || d.lengthSq() > 3600) { this.at.copy(p); this.put(n, this.m.copy(p).addScaledVector(this.u, this.lift)); n.shadow.needsUpdate = true; this.centre.value.copy(this.c); }
-    this.put(this.casters[2], p); this.casters[2].shadow.needsUpdate = true;
+    this.put(this.casters[2], p); this.heart.value.copy(this.c); this.casters[2].shadow.needsUpdate = true;
   }
-  private centre = uniform(new Vector3());
+  private centre = uniform(new Vector3()); /** The middle of the map of what moves. */ private heart = uniform(new Vector3());
   private put(c: Caster, p: Vector3) {
     const cam = c.shadow.camera, w = c.span.x / 2, h = c.span.y / 2, size = c.shadow.mapSize.width, tx = c.span.x / size, ty = c.span.y / size, texel = Math.max(tx, ty);
     if (cam.right !== w || cam.top !== h || cam.far !== c.reach * 2) { cam.left = -w; cam.right = w; cam.bottom = -h; cam.top = h; cam.near = 0.1; cam.far = c.reach * 2; cam.updateProjectionMatrix(); }
@@ -106,12 +110,19 @@ export class SunShadow extends ShadowBaseNode {
   }
   setup(): any {
     return Fn((b: any) => {
-      this.setupShadowPosition(b);
-      const [far, near, moving] = this.maps, o = this.casters[1].sheet, d = positionWorld.sub(this.centre), half = (o.span as any).mul(0.5);
-      const world = mix(float(near), mix(float(far), float(1), this.lent), smoothstep(0.76, 0.94, max(d.dot(o.right).abs().div(half.x), d.dot(o.up).abs().div(half.y))));
-      // In a room the maps of the street know nothing: the blinds decide, and whoever stands in between. What is painted already gets no second sun, only the shadow.
-      const stood = float(moving).toVar(), seen = float(0).toVar(), bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any, left = spared(b.material);
-      If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); if (left) (kept as any).assign(mix(float(1), left, stood.oneMinus().mul(bare.oneMinus()))); seen.assign(s.min(stood).mul(bare)); }).Else(() => { seen.assign((world as any).min(stood)); });
+      this.setupShadowPosition(b); (stepX as any).assign(dFdx(positionWorld)); (stepY as any).assign(dFdy(positionWorld));
+      const [far, near, moving] = this.maps, wide = this.casters[1].sheet, tight = this.casters[2].sheet, seen = float(1).toVar() as any;
+      /** 0 in the middle of a sheet, 1 at its edge. */
+      const out = (at: any, o: Sheet) => { const d = positionWorld.sub(at), half = (o.span as any).mul(0.5); return max(d.dot(o.right).abs().div(half.x), d.dot(o.up).abs().div(half.y)); };
+      // three maps, and most of a picture needs one: each is asked only where it has something to say
+      If((this.awake as any).greaterThan(0.5), () => {
+        const stood = float(1).toVar() as any, bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any, left = spared(b.material); If(out(this.heart, tight).lessThan(1.01), () => { stood.assign(moving); });
+        // In a room the maps of the street know nothing: the blinds decide, and whoever stands in between. What is painted already gets no second sun, only the shadow.
+        If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); if (left) (kept as any).assign(mix(float(1), left, stood.oneMinus().mul(bare.oneMinus()))); seen.assign(s.min(stood).mul(bare)); }).Else(() => {
+          const k = smoothstep(0.76, 0.94, out(this.centre, wide)).toVar() as any; If(k.lessThan(1), () => { seen.assign(near); }); If(k.greaterThan(0), () => { const f = float(1).toVar() as any; If((this.lent as any).lessThan(0.5), () => { f.assign(far); }); seen.assign(mix(seen, f, k)); });
+          seen.assign(seen.min(stood));
+        });
+      });
       (sunlit as any).assign(seen); return vec4(mix(float(1), seen, this.strength));
     })();
   }

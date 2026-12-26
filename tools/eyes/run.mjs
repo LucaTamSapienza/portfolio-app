@@ -19,7 +19,7 @@ const phone = !!opt.phone, [W, H] = (opt.size ?? (phone ? "390x844" : "1512x945"
 mkdirSync(out, { recursive: true });
 
 const server = await serve(opt), url = server.url;
-const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--use-angle=metal", "--autoplay-policy=no-user-gesture-required", "--disable-frame-rate-limit=false", "--mute-audio", "--hide-scrollbars"];
+const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--use-angle=metal", "--autoplay-policy=no-user-gesture-required", ...(opt.vsync ? [] : ["--disable-frame-rate-limit"]), "--mute-audio", "--hide-scrollbars"];
 const browser = await chromium.launch({ channel: "chrome", headless: !opt.head, args });
 const stop = async (code = 0) => { try { await browser.close(); } catch { /* gone */ } await server.close(); process.exit(code); };
 browser.on("disconnected", () => process.exit(1)); /* a browser that dies takes its questions with it: nobody waits for the answers */ process.on("SIGINT", () => stop(1)); process.on("SIGTERM", () => stop(1));

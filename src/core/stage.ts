@@ -44,7 +44,7 @@ function crisp(t: N, exposure: N, amount: number): N {
   const s = b.add(d).add(f).add(h).mul(lobe).add(e).div(lobe.mul(4).add(1)).max(0).toVar(), q = s.mul(s).toVar(); return q.div(max(luminance(q).oneMinus(), 0.02)); // squeezed light, let go again: it comes back already exposed
 }
 /** Looks along the way a thing travels while the shutter is open: a few where it is short, many where it is long and its steps would show. Pixels from one to the other. */
-const PATH = 11, LONG = 31, STEP = 18;
+const PATH = 9, LONG = 25, STEP = 16;
 /** The longest a trail gets, as a share of the height of the picture: for what goes by near the wheels, and for what is too far away to go by at all. There only the head
  *  of whoever films turns, and he holds it still: a moon with a trail is a mistake. In metres, where one begins to become the other and where it has. */
 const NEAR = 0.065, FAR = 0.007, HERE = 14, THERE = 60;
@@ -69,7 +69,7 @@ const across = (v: N, shutter: N): N => v.xy.mul(vec2(0.5, -0.5)).mul(shutter).m
 function within(v: N, shutter: N, size: N): N { const w = across(v, shutter).toVar(), px = length(w.mul(size)).toVar(), k = min(size.y.mul(mix(NEAR, FAR, smoothstep(HERE, THERE, v.z.negate()))).div(px.max(1e-3)), 1).toVar(); return vec3(w.mul(k), px.mul(k)); }
 /** What goes by in front smears over what is behind it, beyond its own outline: a car by the kerb had an edge cut with scissors. The picture is divided in squares, as tall as half
  *  the longest trail, and each of them says which way its quickest thing goes (x, y), how far from the eye it is (z), and by how many pixels it goes (w). */
-const SQUARES = [48, 30] as const, SPOTS = 8, OVERS = 19;
+const SQUARES = [48, 30] as const, SPOTS = 8, OVERS = 15;
 const quickest = (velocity: N, shutter: N, size: N) => Fn(() => {
   const all = vec2(...SQUARES), grid = vec2(textureSize(textureLoad(velocity))).toVar(), at = floor(uv().mul(all)).toVar(), best = vec4(0).toVar();
   Loop(SPOTS, SPOTS, ({ i, j }: N) => { const v = velocity.load(ivec2(min(at.add(vec2(float(i), float(j)).add(0.5).div(SPOTS)).div(all).mul(grid), grid.sub(1)))).toVar(), w = within(v, shutter, size).toVar(); If(w.z.greaterThan(best.w).and(v.z.lessThan(-0.001)), () => { best.assign(vec4(w.xy, v.z.negate(), w.z)); }); });

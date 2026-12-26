@@ -191,7 +191,7 @@ export class Game {
   /** The surroundings, as paint and puddles see them. */
   private reflect(all = false) { this.air.shine(true); this.shown(all); this.air.shine(false); }
   private shown(all: boolean) {
-    const s = this.rider.subject(), c = this.rig.camera, m = this.mirror; this.eye.set(s.x, s.y + 0.75, s.z); this.surround[all ? "all" : "update"](this.eye);
+    const s = this.rider.subject(), c = this.rig.camera, m = this.mirror; this.eye.set(s.x, s.y + 0.75, s.z); if (all) this.surround.all(this.eye); else this.surround.update(this.eye, !!this.journey.passage);
     if (!m) return; const w = this.journey.passage ? null : this.journey.place?.pond, pond = w && Math.hypot(c.position.x - w.x, c.position.z - w.z) < w.r ? w : null; if (!pond && ((this.kit.wet.value as number) < 0.02 || this.journey.open < 0.3)) { m.on.value = 0; return; } m.y = pond ? pond.y : this.journey.world.ground.height(s.x, s.z); c.updateMatrixWorld(); aim(c); m.render(c);
   }
   /** Game time without drawing: a whole ride in a few seconds, for tests. */

@@ -4,7 +4,7 @@ import { Compatibility, Vector2, Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { alone, wheel } from "../core/grain.ts";
 
-const { Fn, If, cos, dFdx, dFdy, float, floor, interleavedGradientNoise, ivec2, max, normalWorldGeometry, positionWorld, reference, renderGroup, screenCoordinate, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
+const { Fn, If, cos, float, floor, interleavedGradientNoise, ivec2, max, normalWorldGeometry, property, reference, renderGroup, screenCoordinate, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
 type N = any;
 /** Width of the soft edge for every metre between who casts and who receives. In clear air a little more than the disc of the sun; in the haze of a low one, two or three discs. */
 export const DISC = 0.0112;
@@ -17,8 +17,10 @@ export class Sheet {
   readonly right = uniform(new Vector3(1, 0, 0)); readonly up = uniform(new Vector3(0, 1, 0)); readonly sun = uniform(new Vector3(0, 1, 0)); readonly span = uniform(new Vector2(10, 10)); readonly deep = uniform(100); readonly disc = uniform(DISC); /** The sharpest edge, in points of the map: finer than this a grazing sun shows the points. */ readonly least = uniform(1.5);
 }
 
+/** How far the next pixel is from this one, across and down, in the world. Whoever asks for a shadow writes them first: only there do four pixels still walk together. */
+export const stepX = property("vec3", "StepX") as N, stepY = property("vec3", "StepY") as N;
 /** Metres that a pixel covers on whatever it shows, as the sun sees them. */
-const foot = (o: Sheet) => { const p = vec2(positionWorld.dot(o.right), positionWorld.dot(o.up)); return dFdx(p).length().mul(dFdy(p).length()).sqrt().min(0.05); };
+const foot = (o: Sheet) => { const p = (d: N) => vec2(d.dot(o.right), d.dot(o.up)).length(); return p(stepX).mul(p(stepY)).sqrt().min(0.05); };
 /** Where frames stand alone every point of the map shows its corners: under each look the pixel shakes by half a point, a different way, and twenty looks together
  *  have no steps and no grain. A graphics card that compares depths by itself has already smoothed them (`still` true); on Android none does. */
 const shake = (texel: N, still: boolean) => (i: number): N => (still ? vec2(0) : vec2(interleavedGradientNoise(screenCoordinate.xy.add(i * 5.3)), interleavedGradientNoise(screenCoordinate.yx.add(i * 3.7 + 11))).sub(0.5).mul(texel));
