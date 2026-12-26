@@ -10,6 +10,8 @@ const HIGH = 0.72, SPOT = 8.5;
 
 /** The red lamp behind, as a wet road sees it: where it is, and whether it is on. */
 const tail = { at: uniform(new Vector3(0, -99, 0)), on: uniform(0) };
+/** Whether this point is near enough to see any of it: the rest of the street does not pay. */
+export const behind = (): any => tail.on.greaterThan(0).and(positionWorld.sub(tail.at).length().lessThan(4));
 /** The red that lies on wet ground under a tail lamp. In the picture of the street upside down the lens is four pixels wide, and lost: here it is worked out.
  *  Water that leans by half the angle between the eye and the lamp shows it; a road leans up and down all the time and hardly sideways, so it is a stripe towards the eye. `lean`: slope of this stone. */
 export const trail = (lean: any): any => {

@@ -3,7 +3,7 @@ import { Vector2, Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { DoubleSide } from "three/webgpu";
 import { BLACK, GREY, knob, slot } from "../../core/family.ts";
-import { trail } from "../beam.ts";
+import { behind, trail } from "../beam.ts";
 import { rings, type Mirror } from "../mirror.ts";
 import { StreetMaterial, haloMap, open, settle, soft } from "./light.ts";
 import { bump, dice, lay, pixels, type Macro } from "./surface.ts";
@@ -162,7 +162,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const v = normalize(cameraPosition.sub(w)), film = max(pool.add(damp.mul(gloss)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond), f = float(0.03).add(mix(mix(grain, mix(0.78, 0.66, step(kind, SIDEWALK + 0.5)), pour), 0.97, clean).mul(clamp(v.y, 0, 1).oneMinus().pow(5)));
       open.mulAssign(film.mul(mirror.on).mul(/* no stone lies flat: some of them always look over the roofs */ pour.mul(-0.45).add(1)).oneMinus()); If(film.greaterThan(0.004), () => { // under the rain there is no mirror: rings, a chop that never rests, and every stone just under the water still lifts its own piece of the picture
         const chop = macro(g.mul(1.7).add(vec2(time.mul(0.31), time.mul(-0.23)))).rg.sub(0.5).mul(0.085).add(macro(g.mul(4.3).add(vec2(time.mul(-0.4), time.mul(0.37)))).gb.sub(0.5).mul(0.07)).mul(kit.rain).toVar();
-        glow.assign(mirror.see(rings(kit.rain).mul(2.2).add(chop).mul(pool).add(lean).add(facet.mul(mix(clean.oneMinus(), float(1), kit.rain.mul(0.45)))), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean), pond).mul(f).mul(film).mul(still)); If(kind.lessThan(PAVING + 1.5).and(pond.lessThan(0.5)), () => { glow.addAssign(trail(facet.mul(clean.oneMinus())).mul(film).mul(kit.rain.mul(0.06).add(0.012))); }); });
+        glow.assign(mirror.see(rings(kit.rain).mul(2.2).add(chop).mul(pool).add(lean).add(facet.mul(mix(clean.oneMinus(), float(1), kit.rain.mul(0.45)))), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean), pond).mul(f).mul(film).mul(still)); If(kind.lessThan(PAVING + 1.5).and(pond.lessThan(0.5)).and(behind()), () => { glow.addAssign(trail(facet.mul(clean.oneMinus())).mul(film).mul(kit.rain.mul(0.06).add(0.012))); }); });
     }
     return vec4(col, 1);
   });
