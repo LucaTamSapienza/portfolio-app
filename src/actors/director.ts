@@ -11,7 +11,8 @@ import { smooth } from "../core/math.ts";
 interface Take { from: number; to: number; yaw: number; dist?: number; low?: number; up?: number; side?: number; lens?: number; /** Metres it needs to begin and to end, where one goes at walking pace. */ ease?: number }
 export const TAKES: Record<PlaceName, Take[]> = {
   borgata: [
-    { from: 20, to: 62, yaw: -0.38, dist: 1, low: 0.26, side: 0.25, lens: -4, ease: 16 },
+    // from the first metre on: straight from behind her head is in front of his helmet, and nobody sees that there is a cat in the bag
+    { from: -14, to: 62, yaw: -0.38, dist: 1, low: 0.26, side: 0.25, lens: -4, ease: 16 },
     // down by the wheel, with the sun coming along the road
     { from: 58, to: 104, yaw: -0.2, dist: 0.82, low: 0.6, up: 0.1, side: 0.3, lens: 3 },
     { from: 148, to: 190, yaw: -0.68, dist: 1.02, low: 0.32, side: 0.45, lens: -6, ease: 14 },
