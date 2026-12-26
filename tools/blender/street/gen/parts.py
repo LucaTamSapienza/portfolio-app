@@ -277,11 +277,16 @@ def bus_stop(p):
     for h in (1.3, 1.6, 2.2, 2.75): p.box((0, h, .014), (.11, .03, .055), **STEEL)
 POSTS = {"sign_school": sign_school, "bus_stop": bus_stop}
 def bag(p):
-    rng = np.random.default_rng(3); n, m = 9, 6; P, N, F = [], [], []
+    """A shopping bag knotted by its handles: it sags on the side it rests on, its folds all run to the knot, and two ears stand up. With a die thrown for every corner it was a white gem."""
+    n, m = 22, 12; a = np.linspace(0, 2 * np.pi, n, endpoint=False); G = np.zeros((m, n, 3))
     for j in range(m):
-        for i in range(n): a, t = 2 * np.pi * i / n, j / (m - 1); r = (.02 + .17 * np.sin(np.pi * min(1, t * 1.15) ** .8)) * rng.uniform(.75, 1.2); q = v3(np.cos(a) * r, t * .24 + rng.normal(0, .008), np.sin(a) * r); P.append(q); N.append(unit(v3(np.cos(a), .5 * (t * 2 - 1) + rng.normal(0, .3), np.sin(a))))
-        if j: F += [t for i in range(n) for t in (((j - 1) * n + i, j * n + i, j * n + (i + 1) % n), ((j - 1) * n + i, j * n + (i + 1) % n, (j - 1) * n + (i + 1) % n))]
-    p.b.add(p.n, "prop", P, N, F, (0, 0), (1, 1, 1, .5), (.4, 0, 1, .4))
+        t = j / (m - 1); r = float(np.interp(t, [0, .06, .22, .45, .64, .76, .82, .90, 1], [.055, .125, .172, .160, .095, .040, .026, .046, .062])); y = float(np.interp(t, [0, .06, .22, .45, .64, .76, .82, .90, 1], [.004, .006, .050, .130, .190, .212, .222, .250, .285]))
+        pull = float(np.interp(t, [0, .3, .7, 1], [.03, .06, .30, .12])); fold = np.sin(a * 7 + 1.1 * np.sin(a * 2) + t * 1.6) * .62 + np.sin(a * 11 + 2.1 - t * 2) * .38
+        ear = 1 + (.85 * np.cos(2 * a) if t > .85 else 0); q = r * (1 + pull * fold) * ear; q = q * (1 + .16 * np.cos(a - .7) * (1 - t)); lean = .05 * t * t
+        G[j] = np.stack([np.cos(a) * q + lean, y + (.012 * np.sin(a * 3 + .5) * (t > .3) + (.05 * np.abs(np.cos(a)) if t > .95 else 0)) * np.ones(n), np.sin(a) * q * .92], 1)
+    du = np.roll(G, -1, 1) - np.roll(G, 1, 1); dv = np.gradient(G, axis=0); N = np.cross(dv, du); N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-9
+    F = [t for j in range(1, m) for i in range(n) for t in (((j - 1) * n + i, j * n + i, j * n + (i + 1) % n), ((j - 1) * n + i, j * n + (i + 1) % n, (j - 1) * n + (i + 1) % n))]
+    p.b.add(p.n, "prop", list(G.reshape(-1, 3)), list(N.reshape(-1, 3)), F, (0, 0), (1, 1, 1, .5), (.38, 0, 1, .35))
 def tyre(p):
     a = np.linspace(0, 2 * np.pi, 11); p.lathe([(.235 + .065 * np.cos(t), .09 + .085 * np.sin(t)) for t in a[::-1]], 18, tint=col("#262523"), rough=.85, own=0, grime=.8)
 def crate(p):

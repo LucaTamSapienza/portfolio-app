@@ -165,10 +165,10 @@ def shed(p):
 def tub(p):
     E = dict(tint=K.col("#d9d6cc"), own=0, rough=.35, grime=.9); a = np.linspace(0, 2 * np.pi, 17)
     ring = lambda r, y: [(np.cos(t) * .34 * r, y, np.sin(t) * .80 * r) for t in a]; p.tube(ring(1.02, .58), .025, 5, **E)
-    for (r0, y0), (r1, y1) in (((.72, .12), (.92, .30)), ((.92, .30), (1.0, .58))):
-        A, B = ring(r0, y0), ring(r1, y1)
-        for i in range(16): U = v3(*A[i]) - v3(*A[i + 1]); p.quad(A[i + 1], U, v3(*B[i + 1]) - v3(*A[i + 1]), np.linalg.norm(U) * 1.04, np.linalg.norm(v3(*B[i + 1]) - v3(*A[i + 1])), **E)
-    p.b.panel(p.n, "prop", v3(-.30, .50, .70), K.X, v3(0, 0, -1), [0, .6], [0, 1.4], tint=(.05, .06, .055, .5), mask=lambda u, v: (.08, 0, 0, .1), lm=False)
+    # one skin from the plug to the rim: made of flat strips, all as wide at the foot as at the top, it had teeth
+    L = [(.02, .10), (.55, .10), (.72, .125), (.84, .20), (.92, .32), (1.0, .58)]; G = np.array([ring(r, y) for r, y in L]); du, dv = np.gradient(G, axis=1), np.gradient(G, axis=0); N = np.cross(dv, du); N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-9; m = 17
+    p.b.add(p.n, "prop", list(G.reshape(-1, 3)), list(N.reshape(-1, 3)), [t for j in range(1, len(L)) for i in range(16) for t in (((j - 1) * m + i, j * m + i, j * m + i + 1), ((j - 1) * m + i, j * m + i + 1, (j - 1) * m + i + 1))], (0, 0), (*E["tint"][:3], .5), (E["rough"], 0, 0, E["grime"]))
+    W = [v3(*q) for q in ring(.955, .50)]; p.b.add(p.n, "prop", [v3(0, .50, 0)] + W, [UP] * 18, [(0, i + 2, i + 1) for i in range(16)], (0, 0), (.05, .06, .055, .5), (.08, 0, 0, .1))      # rain water, as far as the enamel and not beyond
     for x, z in ((-.2, .5), (.2, .5), (-.2, -.5), (.2, -.5)): p.box((x, .06, z), (.16, .12, .16), tint=(.40, .38, .35, .5), own=0, rough=.95, faces="fblr")
 def drum(p):
     p.lathe([(.27, 0), (.29, .02), (.29, .28), (.302, .30), (.29, .32), (.29, .58), (.302, .60), (.29, .62), (.29, .86), (.275, .88), (.25, .86), (.01, .85)], 14, rough=.6, grime=.9)
