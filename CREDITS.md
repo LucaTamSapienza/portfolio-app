@@ -21,7 +21,7 @@ Everything here can be redistributed. What is not in this list was made for this
 | Bark Platanus | bark of the plane trees, repainted | Dimitrios Savva | CC0 | https://polyhaven.com/a/bark_platanus |
 | Chinese Cedar Bark | bark of cypress, lemon and oleander, recoloured | Charlotte Baglioni | CC0 | https://polyhaven.com/a/chinese_cedar_bark |
 | Athena (Head of Athena from Basel Museum) | the head of Minerva in the basin: the shape of the marble, read from the scan, mended, remeshed and painted again | Armin Schönfeld (bucorax) | CC BY 4.0 | https://sketchfab.com/3d-models/athena-be5a4d6ac5cb43538b16c04705fc02d5 |
-| Bronze votive shield - Delfos Museum | the relief on the shield of Minerva, read as a height and cast again | Arqueomodel3D | CC BY 4.0 | https://sketchfab.com/3d-models/e39e20f1bd2b432a965a4782cdea892f |
+| Pencil Hand Pack | the hand of Minerva: one of the scanned hands, turned into the other one, opened from a pencil to a spear, broken at the wrist, remeshed and painted as marble | Arkify 3D | CC BY 4.0 | https://sketchfab.com/3d-models/f8ac468d9f1047f88e3506f0cdd1aab0 |
 | Scops owl's call in night silence | sound: scops owl | darthbaul | CC0 1.0 | https://freesound.org/people/darthbaul/sounds/266898/ |
 | Fumbling around in toolbox | sound: side stand | GreekIrish | CC0 1.0 | https://freesound.org/people/GreekIrish/sounds/265311/ |
 | People Chating in an Italian Bar | sound: voices of the bars, layered and half of them backwards | bassimat | CC0 1.0 | https://freesound.org/people/bassimat/sounds/846891/ |
