@@ -1,5 +1,5 @@
 // Martes AI, at sunset. One window is lit in a dark building. Upstairs there is a hoop, and Lulù keeps the score.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type Object3D, type Vector4 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
@@ -7,8 +7,8 @@ import { arrange, solid, type Look } from "../core/matter.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
-import { strengths } from "../world/slats.ts";
-import { asMoving } from "../world/sun.ts";
+import { restless } from "../core/taau.ts";
+import { flying as aloft } from "../world/slats.ts";
 import { shades } from "./crowd.ts";
 import { Glimpse } from "./glimpse.ts";
 import { BALL, fly, launch, RIGHT, slack, type Touch } from "./shot.ts";
@@ -94,10 +94,12 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward, g.assets) : null; if (glimpse) place.root.add(glimpse.mesh);
   const ready = pack.soon(() => Promise.all([loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base }), g.rider.cast.practise?.("actors/luca_hoop.glb").catch(() => {})])).then(async ([r]) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
-    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.castShadow = true; asMoving(q); /* the same sun that draws the blinds draws him on the wood, and he had nothing in his hands */ q.geometry.dispose(); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
+    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.castShadow = false; /* its shadow is worked out: see `past` in world/slats.ts */ q.geometry.dispose(); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
   }).catch((e) => console.warn("office:", e));
-  // at sunset nobody needs the ceiling: its panels are opal plastic with the sky in it, and wake up with the evening and with a ball that goes in
-  const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 0.42 * Math.min(12, (r.lamps.bulb.r / 0.7) ** 2.4)] as const : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
+  /** The lid of his backpack hangs open with its grey lining outwards. In a sun as orange as this one, in front of wood, it became the colour of the wood: one could see through the bag. */
+  const NYLON = new Color(0.5, 0.74, 1.2), grey = (yes: boolean) => g.rider.cast.luca.traverse((o) => { const q = o as Mesh, m = q.material as any; if (!q.isMesh || m?.name !== "lining") return; if (yes) o.userData.tint = new Color().copy(m.color).multiply(NYLON); else delete o.userData.tint; });
+  // the light on the desks and on the wall that one sees from the street comes from them: at sunset they are on, and low. A ball that goes in wakes them up
+  const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 1.9 * Math.min(4, (r.lamps.bulb.r / 0.7) ** 1.6)] as const : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
   /** The desk on the right has its own work on it. */
   const shown: { dispose(): void }[] = [], screens = (r: Room) => {
     const pics = [picture(1), picture(2)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.62, specular: 0 }, "display")); shown.push(...pics, ...mats);
@@ -129,18 +131,18 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     const R = room as Room, world = (x: number, y: number, z: number): [number, number, number] => R.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], stand = R.nodes.stand_luca.position, tall = upright(), /* upright there is no room for her desk: she sits on the floor, under the basket */ seat = tall ? new Vector3(-0.28, 0, 3.75) : R.nodes.sit_lulu.position, eye = R.nodes.cam_throw.position, look = R.info.eyes.cam_throw.look;
     await g.fade(true, 0.38); on = true; R.root.visible = true; const a = world(stand.x, 0, stand.z), l = world(seat.x, seat.y, seat.z); Object.assign(r, { doing: "hoop_aim", x: a[0], y: a[1], z: a[2], yaw: inward, pace: 0 }); Object.assign(r.cat, { x: l[0], y: l[1], z: l[2], yaw: inward - 0.5, pace: 0, sit: 1, out: true }); r.leap = null;
     if (!soften.size) { soften.add(luca); soften.add(lulu); } const s1 = R.soft(luca), s2 = R.soft(lulu); luca.position.set(...a); lulu.position.set(...l); R.moment("enter"); bathe(luca, s1); bathe(lulu, s2);
-    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); g.air.let({ at: R.root.matrixWorld, power: SUNSET, colour: [1, 0.55, 0.25] }); power = 0; tries = 0; streak = 0; won = taught = false; party = -1; scored = false; joy = 0; again(false); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
+    g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); grey(true); g.air.let({ at: R.root.matrixWorld, power: SUNSET, colour: [1, 0.55, 0.25] }); power = 0; tries = 0; streak = 0; won = taught = false; party = -1; scored = false; joy = 0; again(false); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
     live = true; await g.enough((d) => { end = d; return () => { end = null; }; }); live = false; g.hud.hint(null); arc.mesh.visible = false;
     if (!told2) { told2 = true; g.hud.say(HOOP); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
     // outside nothing has moved: the same few rooms are lit as when he went in (the level says which), and his is the warmest
-    on = false; indoors(g, place, null); g.air.let(null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount();
+    on = false; indoors(g, place, null); grey(false); restless.value = 0; g.air.let(null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount();
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
   };
   return {
     spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Visit Martes AI, where I work", act, on: () => ({ x: door[0], y: door[1] + 2.2, z: door[2] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return lifts ? 0.47 : 0.2; } }],
     /** She does not lose sight of the ball. In the street she looks where he looks: up, at the window with the light on. */
     compass: () => (on ? (room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null) : beside(26) ? tmp.copy(sill) : null),
-    dispose() { gone = true; g.stage.look.vignette.value = LENS; glimpse?.dispose(); indoors(g, place, null); g.air.let(null); end = null; bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
+    dispose() { gone = true; grey(false); restless.value = 0; g.stage.look.vignette.value = LENS; glimpse?.dispose(); indoors(g, place, null); g.air.let(null); end = null; bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
     update(dt) {
       said += dt; const still = !told && !g.scene && g.rider.mode === "ride" && Math.abs(g.rider.bike.speed) < 0.4 && beside(9);
       // first the eye goes up, then he speaks: "that window" means nothing if the window is not in the picture
@@ -163,7 +165,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? smooth(0, 0.26, beat) * Math.exp(-Math.max(0, beat - 0.26) * 3.4) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 2.4 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
       // one basket: the lamps blink once, and she looks at who made it
       else if (joy > 0 && live) { if (joy === 1) g.rider.glimpse(2.2, g.rider.cast.luca.position.clone().setY(g.rider.cast.luca.position.y + 1.6)); joy = Math.max(0, joy - dt / 0.7); R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 1.5 * joy * joy); shine(R); }
-      R.relight(); const lum = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; (strengths.value as Vector3).set(lum(R.lamps.bulb), lum(R.lamps.screen), lum(R.lamps.day));
+      R.relight(); R.root.localToWorld(tmp.copy(pos)); (aloft.value as Vector4).set(tmp.x, tmp.y, tmp.z, BALL); restless.value = flying ? 1 : Math.max(0, restless.value - dt / 0.6);
     },
   };
 };

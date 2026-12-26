@@ -15,7 +15,7 @@ class Yard:
     def __init__(s, S):
         b = next(b for b in S.plan.d["buildings"] if b["id"] == HOUSE); p = np.array(b["poly"], float); s.S = S; s.A, d = p[0], p[1] - p[0]; s.w = float(np.linalg.norm(d)); s.U = d / s.w; s.N = np.array([-s.U[1], s.U[0]]); s.N = s.N if s.N @ (p[0] - p.mean(0)) > 0 else -s.N
         s.yaw = float(np.arctan2(*s.N)); s.rng = np.random.default_rng(1994); s.stands = []; s.name = "rich_" + S.chunk([s.A + s.U * s.w / 2 + s.N * 2]); s.gate = None
-        s.edge = s.outline(); s.plot = Polygon([(-.7, -.2), (s.w + .7, -.2), (s.w + .7, 9.4), (-.7, 9.4)]); w = Polygon(s.xz(np.array(s.plot.exterior.coords)[:-1])).difference(S.g.covered); s.area = max(polys(w), key=lambda q: q.area)
+        s.edge = s.nibble(s.outline()); s.plot = Polygon([(-.7, -.2), (s.w + .7, -.2), (s.w + .7, 9.4), (-.7, 9.4)]); w = Polygon(s.xz(np.array(s.plot.exterior.coords)[:-1])).difference(S.g.covered); s.area = max(polys(w), key=lambda q: q.area)
     def xz(s, L): L = np.asarray(L, float).reshape(-1, 2); return s.A + L[:, :1] * s.U + L[:, 1:] * s.N
     def local(s, W): W = np.asarray(W, float) - s.A; return np.stack([W @ s.U, W @ s.N], 1)
     def ramp(s, L):
@@ -32,6 +32,12 @@ class Yard:
             a = np.sort(r.uniform(0, 2 * np.pi, 7)); g = g.difference(Polygon([(u + np.cos(t) * q * k, o + np.sin(t) * q * k) for t, k in zip(a, r.uniform(.6, 1.25, 7))]).buffer(0))
         return max(polys(g.buffer(0)), key=lambda q: q.area)
 
+    def nibble(s, g):
+        """Old concrete never ends in a line: every few centimetres a grain is missing, and here and there a bite as wide as a hand. Along the house it was poured against the wall."""
+        r = np.random.default_rng(77); L = np.array(shapely.segmentize(g.exterior, .05).coords)[:-1]; n = len(L); d = np.roll(L, -1, 0) - np.roll(L, 1, 0); d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]; m = np.stack([-d[:, 1], d[:, 0]], 1) * (1 if g.exterior.is_ccw else -1); into = np.abs(r.normal(0, .009, n)) + r.uniform(0, .006, n)
+        for i in r.choice(n, n // 13, replace=False): w = int(r.integers(1, 3)); k = np.arange(i - w, i + w + 1) % n; into[k] += r.uniform(.015, .045) * (1 - np.abs(np.arange(-w, w + 1)) / (w + 1)) * r.uniform(.7, 1.2, 2 * w + 1)
+        free = L[:, 1] > .25; q = Polygon(np.where(free[:, None], L + m * into[:, None], L)).buffer(0); return max(polys(q), key=lambda q: q.area)
+
     # ---- the earth around it: bald where they walk and park, grass again under the fence ----
     def worn(s, q, base):
         def mask(L, W):
@@ -40,9 +46,38 @@ class Yard:
         def tint(L, W):
             t = base["tint"](L, W) if base else np.tile((.95, .95, .92, .5), (len(W), 1)); l = s.local(W); d = shapely.distance(s.edge, shapely.points(l)); k = np.clip(1 - d / .5, 0, 1)[:, None]; damp = np.exp(-(((l[:, 0] - 12.7) / .6) ** 2 + ((l[:, 1] - 1.2) / 1.6) ** 2))[:, None]; t[:, :3] *= (1 - .16 * k) * (1 - .4 * damp) * np.array([1.0, .97, .92]); return t
         return dict(mask=mask, tint=tint)
+    TRENCH = .30
+    def low(s, V):
+        """How far the earth lies under what the plan says. Rain runs off the concrete and digs along it: there one sees how thick it is."""
+        V = np.asarray(V, float).reshape(-1, 2); d = np.where(shapely.contains_xy(s.edge, V[:, 0], V[:, 1]), 0, shapely.distance(s.edge, shapely.points(V))); k = np.clip(1 - d / s.TRENCH, 0, 1); k = k * k * (3 - 2 * k); u, o = V[:, 0], V[:, 1]
+        return LOW + .004 - k * (.031 + .007 * np.sin(u * 3.1 + 1.4 * np.sin(o * 2.3)) * np.sin(o * 2.7 + np.sin(u * 1.9))) + .003 * np.sin(u * 17 + 2 * np.sin(o * 13)) * np.sin(o * 19 + 2 * np.sin(u * 11)) * np.clip(d / .06, 0, 1) * np.clip((.34 - d) / .1, 0, 1)
+    def bank(s, base):
+        """The strip of earth that goes down to the foot of the concrete."""
+        inner = s.edge.simplify(.04); g = inner.buffer(s.TRENCH + .06, join_style=2).simplify(.02).difference(inner.buffer(-.18)); local = Polygon(s.local(np.array(s.area.exterior.coords)[:-1])); g = g.intersection(local).intersection(sbox(-9, .02, 30, 30)); V, F, n, cell = [], [], 0, .15; x0, y0, x1, y1 = g.bounds
+        for a in np.arange(x0, x1, cell):
+            for b in np.arange(y0, y1, cell):
+                for q in polys(g.intersection(sbox(a, b, a + cell, b + cell))): v, f = earclip(q); V.append(v); F.append(f + n); n += len(v)
+        V, F = np.vstack(V), np.vstack(F); _, k, inv = np.unique(V.round(4), axis=0, return_index=True, return_inverse=True); V, F = V[k], inv.reshape(-1)[F]; W = s.xz(V); h = lambda L: (lambda w: s.S.plan.y(w[:, 0], w[:, 1]) + s.low(L))(s.xz(L)); e = .04; dy = lambda d: (h(V + d) - h(V - d)) / (2 * e); N = UP - np.outer(dy(np.array([e, 0])), v3(s.U[0], 0, s.U[1])) - np.outer(dy(np.array([0, e])), v3(s.N[0], 0, s.N[1])); N /= np.linalg.norm(N, axis=1)[:, None]
+        t = s.worn(s.area, base); c = t["tint"](V, W); c[:, :3] *= (1 - .30 * np.clip((LOW - s.low(V)) / .03, 0, 1))[:, None]; m = t["mask"](V, W); m[:, 0] = np.maximum(m[:, 0], .9); s.S.bag.add(s.name, "land", np.stack([W[:, 0], h(V), W[:, 1]], 1), N, up_facing(W, F), W, c, m, V - (x0, y0), s.S.bag.atlas.chart(x1 - x0, y1 - y0, 8))
+        # a phone gets the same earth without the dip: fifty triangles and not three thousand
+        for q in polys(inner.simplify(.12).buffer(s.TRENCH + .10, join_style=2).difference(inner.simplify(.12).buffer(-.18)).intersection(local).intersection(sbox(-9, .02, 30, 30))):
+            v, f = earclip(q); w = s.xz(v); s.S.bag.add(s.name.replace("rich_", "lite_"), "land", np.stack([w[:, 0], s.S.plan.y(w[:, 0], w[:, 1]) + LOW, w[:, 1]], 1), np.tile(UP, (len(v), 1)), up_facing(w, f), w, t["tint"](v, w), t["mask"](v, w), v - (x0, y0), s.S.bag.atlas.chart(x1 - x0, y1 - y0, 3))
+    def crumbs(s):
+        """What has come off the edge and lies where it fell: bits of the same concrete, with corners, nearer to it the bigger they are."""
+        r = np.random.default_rng(78); P, N, F, C, L = [], [], [], [], []
+        for _ in range(210):
+            at = r.uniform(0, s.rim.length); p = np.array(s.rim.interpolate(at).coords[0]); q = np.array(s.rim.interpolate((at + .05) % s.rim.length).coords[0]) - p; q /= max(np.linalg.norm(q), 1e-6); out = np.array([q[1], -q[0]]) if s.rim.is_ccw else np.array([-q[1], q[0]]); far = r.exponential(.09) + .012; p = p + out * far
+            if p[1] < .3 or s.edge.contains(Point(*p)): continue
+            z = min(.05, r.uniform(.011, .022) + r.exponential(.011) * np.exp(-far / .12)); n = int(r.integers(4, 7)); a = np.sort(r.uniform(0, 6.28, n)); R = np.stack([np.cos(a), np.sin(a)], 1) * (z * r.uniform(.7, 1.2, n))[:, None]; t = np.array((.56, .525, .47)) * r.uniform(.75, 1.15) * (1, .985, .96); w = s.xz(p + R); wc = s.xz([p])[0]; y = float(s.S.plan.y(wc[:1], wc[1:])[0]) + float(s.low([p])[0]) - .003; b = len(P); top = z * r.uniform(.45, .9); lean = r.normal(0, .25, 2)
+            for i in range(n):
+                for h in (0, top + float(R[i] @ lean)): k = .86 if h else 1; x = wc + (w[i] - wc) * k; P.append(v3(x[0], y + h, x[1])); N.append(unit(v3(w[i][0] - wc[0], 1.6 * z if h else 1.1 * z, w[i][1] - wc[1]))); C.append((*(t * (1 if h else .7)), .8)); L.append(p + .8)
+            T = [(b + 2 * i, b + 2 * i + 1, b + 2 * ((i + 1) % n) + 1) for i in range(n)] + [(b + 2 * i, b + 2 * ((i + 1) % n) + 1, b + 2 * ((i + 1) % n)) for i in range(n)] + [(b + 1, b + 2 * i + 1, b + 2 * i + 3) for i in range(1, n - 1)]
+            for f in T: X = np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]) @ (N[f[0]] + N[f[1]] + N[f[2]]); F.append(f if X > 0 else f[::-1])
+        L = np.array(L); s.S.bag.add(s.name, "cement", np.array(P), np.array(N), F, L * 1.0 + np.array(P)[:, 1:2] * 3, np.array(C), (0, .3, 0, 0), L, s.chart + LENT)
     def earth(s):
-        g = s.S.g; hole = Polygon(s.xz(np.array(s.edge.buffer(-.16).simplify(.05).exterior.coords)[:-1])); house = Polygon(next(b for b in s.S.plan.d["buildings"] if b["id"] == HOUSE)["poly"]).buffer(-.3); base = g.worn(s.area) if g.worn else None
+        g = s.S.g; hole = Polygon(s.xz(np.array(s.edge.simplify(.04).buffer(s.TRENCH, join_style=2).simplify(.05).exterior.coords)[:-1])); house = Polygon(next(b for b in s.S.plan.d["buildings"] if b["id"] == HOUSE)["poly"]).buffer(-.3); base = g.worn(s.area) if g.worn else None
         for q in polys(s.area.buffer(.03).difference(unary_union([hole, house]))): g.emit("land_yard", "land", q, lambda L: L, lambda L, W: W, q.bounds, dens=8, cell=1.3, lift=LOW, **s.worn(q, base))
+        s.bank(base)
 
     # ---- the concrete ----
     def sheet(s, g, tint, up=0.0, chunk=None, mask=None, cell=.17, own=False, mat="cement", tilt=(0, 0), turn=0.0):
@@ -63,22 +98,22 @@ class Yard:
         u, o = V[:, 0], V[:, 1]; wob = lambda a, b, k: np.sin(u * a + 1.7 * np.sin(o * b + k)) * np.sin(o * a * .9 + 1.3 * np.sin(u * b * 1.1 + k * 2)); c = np.tile(tint[:3], (len(V), 1)) * (1 + .055 * wob(1.3, .9, 1) + .045 * wob(3.7, 2.1, 2) + .035 * wob(9, 6, 3))[:, None]
         for x, y, w, h, k, t in s.SPILT: d = np.hypot((u - x) / w, (o - y) / h) + .16 * wob(7, 5, x) + .09 * wob(17, 11, y); q = np.clip(1.15 - d, 0, 1); q = (q * q * (3 - 2 * q))[:, None] * k; c *= 1 - q * (1 - .35 * np.array(t))
         for x in (3.15, 4.72): c *= 1 - (.15 * np.exp(-((u - x - .05 * np.sin(o)) / .13) ** 2) * np.clip(o / 1.2, 0, 1) * (.75 + .25 * wob(2, 1.5, 4)))[:, None]
-        near = np.clip(1 - shapely.distance(s.rim, shapely.points(V)) / (.13 + .10 * wob(4, 2.6, 5)), 0, 1) * (o > .3); k = (near * (.42 + .25 * wob(8, 5, 6)))[:, None]; c = c * (1 - k) + np.array((.40, .355, .29)) * k
+        near = np.clip(1 - shapely.distance(s.rim, shapely.points(V)) / (.13 + .10 * wob(4, 2.6, 5)), 0, 1) * (o > .3); k = (near * np.clip(.52 + .25 * wob(8, 5, 6) + .30 * wob(31, 27, 3), 0, .95))[:, None]; c = c * (1 - k) + np.array((.40, .355, .29)) * k
         foot = np.clip(1 - o / (.16 + .09 * wob(3, 2, 7)), 0, 1)[:, None] * .5; c = c * (1 - foot) + np.array((.30, .33, .24)) * foot; return np.concatenate([np.clip(c, .03, .9), np.full((len(V), 1), .75)], 1)
     def dirt(s, V):
         """Rain washes the middle: earth stays along the edges and at the foot of the wall."""
         d = shapely.distance(s.rim, shapely.points(V)); o = np.zeros((len(V), 4)); o[:, 1] = np.clip(.95 - d / .55, 0, .95) + np.clip(.5 - V[:, 1] / .6, 0, .5); return o
     def skirt(s, g, tint, up, tilt=(0, 0), deep=THICK):
-        """The side of a slab, as thick as it was poured."""
-        for ring in [g.exterior, *g.interiors]:
-            L = np.array(ring.coords); L = L if ring.is_ccw else L[::-1]; L = L[::-1] if ring is not g.exterior else L; c = np.array(g.centroid.coords[0]); W = s.xz(L); y = s.y(L) + LIFT + up + (L - c) @ np.asarray(tilt); P, N, F, uv, C, M = [], [], [], [], [], []; run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
+        """The side of a slab, as thick as it was poured. It leans up more than it does: four centimetres above the earth it gets the light of the earth, not that of the sky alone."""
+        for hole, ring in enumerate([g.exterior, *g.interiors]):
+            L = np.array(ring.coords); L = L if ring.is_ccw else L[::-1]; L = L[::-1] if hole else L; c = np.array(g.centroid.coords[0]); W = s.xz(L); y = s.y(L) + LIFT + up + (L - c) @ np.asarray(tilt); P, N, F, uv, C, M, T = [], [], [], [], [], [], []; k = .92 + .16 * np.sin(L[:, 0] * 23 + 2 * np.sin(L[:, 1] * 17)) * np.sin(L[:, 1] * 19); run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
             for i in range(len(L) - 1):
                 d = L[i + 1] - L[i]; l = np.linalg.norm(d)
                 if l < 1e-5: continue
                 out = np.array([d[1], -d[0]]) / l; n = out[0] * s.U + out[1] * s.N; b = len(P)
-                for j, h in ((i, 0), (i + 1, 0), (i + 1, -deep), (i, -deep)): P.append(v3(W[j][0], y[j] + h, W[j][1])); N.append(unit(v3(n[0], .25, n[1]))); uv.append((run[j], h)); C.append(L[j] + .8); M.append((0, .5 if h == 0 else 1, 0, 0))
+                for j, h in ((i, 0), (i + 1, 0), (i + 1, -deep), (i, -deep)): P.append(v3(W[j][0], y[j] + h, W[j][1])); N.append(unit(v3(n[0], 1.5, n[1]))); uv.append((run[j], h)); C.append(L[j] + .8); M.append((0, .2 if h == 0 else .8, 0, 0)); T.append((*(np.asarray(tint[:3]) * ((.70, .675, .635) if h == 0 else (.20, .165, .125)) * k[j]), tint[3]))
                 q = np.cross(P[b + 1] - P[b], P[b + 2] - P[b]) @ N[b] > 0; F += [(b, b + 1, b + 2), (b, b + 2, b + 3)] if q else [(b, b + 2, b + 1), (b, b + 3, b + 2)]
-            s.S.bag.add(s.name, "cement", P, N, F, uv, tint, M, C, s.chart + LENT)
+            s.S.bag.add(s.name, "cement", P, N, F, uv, np.array(T), M, C, s.chart + LENT)
     def crack(s, p, a, l, wild=.32):
         r = s.rng; P = [np.array(p, float)]
         while l > 0: q = r.uniform(.05, .16); a += r.normal(0, wild); P.append(P[-1] + q * np.array([np.cos(a), np.sin(a)])); l -= q; a += (0 - 0) * .1
@@ -96,19 +131,19 @@ class Yard:
             for _ in range(2): k = int(r.integers(2, len(P) - 2)); cuts.append(s.split(s.crack(P[k], a + r.choice([-1, 1]) * r.uniform(.7, 1.3), r.uniform(.3, .9)), w * .6))
         steps = sbox(6.95, -.2, 8.15, 1.6); pieces = [p for p in polys(s.edge.difference(unary_union(cuts))) if p.area > .0015]
         for p in pieces:
-            c = p.centroid; new = 5.42 < c.x < 8.05 and c.y < 2.3; t = tone * r.normal(1, .035) * (1.10 if new else 1) * np.array([1, 1, 1 + r.normal(0, .012)]); up = float(r.normal(0, .0008)) - (.004 if p.area < .3 else 0); tilt = r.normal(0, .0007 if p.area > .5 else .010, 2); s.sheet(p, (*np.clip(t, 0, 1), .75), up, own=True, tilt=tilt, turn=float(r.uniform(0, .2)) if p.area > 2 else 0); s.skirt(p.simplify(.002), (*(t * .72), .9), up, tilt)
+            c = p.centroid; new = 5.42 < c.x < 8.05 and c.y < 2.3; t = tone * r.normal(1, .035) * (1.10 if new else 1) * np.array([1, 1, 1 + r.normal(0, .012)]); up = float(r.normal(0, .0008)) - (.004 if p.area < .3 else 0); tilt = r.normal(0, .0007 if p.area > .5 else .010, 2); s.sheet(p, (*np.clip(t, 0, 1), .75), up, own=True, tilt=tilt, turn=float(r.uniform(0, .2)) if p.area > 2 else 0); s.skirt(p.simplify(.002), (*t, .9), up, tilt)
         low = s.edge.buffer(-.02); climb = sbox(s.gate[0] - .5, -.2, s.gate[1] + .5, .9)
-        for q, cell in ((low.difference(climb), 1.0), (low.intersection(climb), .17)): s.sheet(q, (.17, .145, .115, .8), -.019, mask=(0, 1, 0, 0), cell=cell)      # what has collected at the bottom of every crack: cut as small as the concrete where this climbs, or it comes out of it
+        for q, cell in ((low.difference(climb), 1.0), (low.intersection(climb), .17)): s.sheet(q, (.30, .26, .205, .8), -.019, mask=(0, .3, 0, 0), cell=cell)      # what has collected at the bottom of every crack: cut as small as the concrete where this climbs, or it comes out of it
         plain = s.edge.simplify(.12); s.sheet(max(polys(plain), key=lambda q: q.area), (*tone, .75), 0, chunk=s.name.replace("rich_", "lite_"), cell=2.0)
-        s.stains()
+        s.stains(); s.crumbs()
     def stains(s):
-        """Oil: four small patches that the concrete drank, each with an edge of its own, the drops around them, the last ones still wet. And the square mended last summer."""
+        """Oil: four patches that the concrete drank years ago, wider than they were and paler, the drops around them, the last ones still wet. And the square mended last summer."""
         r = s.rng; blob = lambda x, y, w, h, n, k: Polygon([(x + np.cos(t) * w * q, y + np.sin(t) * h * q) for t, q in zip(np.linspace(0, 6.28, n + 1)[:-1], k)])
         for x, y, w, h in s.OIL:      # three rings, one inside the other: pale where it spread, dark where it fell
             n = 22; k = np.clip(1 + .30 * np.sin(np.arange(n) * 6.28 / n * 2 + r.uniform(0, 6)) * r.uniform(.4, 1) + .20 * np.sin(np.arange(n) * 6.28 / n * 5 + r.uniform(0, 6)) + r.normal(0, .06, n), .45, 1.6)
-            for q, (z, c) in enumerate(((1.25, (.485, .445, .385)), (1.0, (.40, .355, .295)), (.62, (.30, .26, .215)))): s.sheet(blob(x, y, w * z, h * z, n, k ** (1 - .2 * q)), (*c, .6), .0012 + .0009 * q, mask=(0, 0, 0, 0))
-            for _ in range(9): a, d = r.uniform(0, 6.28), r.uniform(1.4, 2.8); q = r.uniform(.006, .020); s.sheet(blob(x + np.cos(a) * d * w, y + np.sin(a) * d * h, q, q * r.uniform(.8, 1.2), 7, r.uniform(.8, 1.15, 7)), (.34, .30, .25, .6), .002, mask=(0, 0, 0, 0))
-        for _ in range(7): c, q = np.array((3.45, 2.38)) + r.normal(0, (.30, .22)), r.uniform(.007, .020); s.sheet(Polygon([(c[0] + np.cos(t) * q * k, c[1] + np.sin(t) * q * k) for t, k in zip(np.linspace(0, 6.28, 9)[:-1], r.uniform(.8, 1.15, 8))]), (.20, .185, .165, .5), .004, mask=(0, 0, 0, 0))
+            for q, z in enumerate((2.3, 1.95, 1.6, 1.25, .9, .55)): c = np.array((.585, .535, .465)) * (1 - .050 * q); s.sheet(blob(x, y, w * z, h * z, n, k ** (1 - .1 * q)), (*c, .6), .0010 + .0006 * q, mask=(0, 0, 0, 0))
+            for _ in range(9): a, d = r.uniform(0, 6.28), r.uniform(1.4, 2.8); q = r.uniform(.006, .020); s.sheet(blob(x + np.cos(a) * d * w, y + np.sin(a) * d * h, q, q * r.uniform(.8, 1.2), 7, r.uniform(.8, 1.15, 7)), (.44, .405, .355, .6), .005, mask=(0, 0, 0, 0))
+        for _ in range(7): c, q = np.array((3.45, 2.38)) + r.normal(0, (.30, .22)), r.uniform(.007, .020); s.sheet(Polygon([(c[0] + np.cos(t) * q * k, c[1] + np.sin(t) * q * k) for t, k in zip(np.linspace(0, 6.28, 9)[:-1], r.uniform(.8, 1.15, 8))]), (.30, .275, .24, .5), .006, mask=(0, 0, 0, 0))
         q = sbox(8.75, 2.45, 9.75, 3.2); g = Polygon([(x + r.normal(0, .010), y + r.normal(0, .010)) for x, y in np.array(q.exterior.segmentize(.11).coords)[:-1]]); s.sheet(g, (.635, .615, .575, .4), .0055, mask=(0, .1, 0, 0), cell=.5); s.skirt(g, (.46, .44, .40, .6), .0055, deep=.006)
 
     # ---- what stands on it ----
@@ -125,9 +160,9 @@ class Yard:
         s.put("planter", planter, window[0], .07, window[2] + .045); s.put("wash", wash, window[0] - .05, 0, window[2] - .14); s.put("wood", logs, .95, .24, room=.0); s.put("tap", tap, 1.86, 0, g(1.86) + .72); s.put("hose", hose, 1.72, .42, room=.3); s.put("gas", gas, 6.42, 0, g(6.42) + .45); s.put("beads", beads, door[0], -.045, door[2]); s.put("bell", bell, door[0] - .78, 0, door[2] + 1.28); s.put("mat", mat, door[0], STEPS[1] - .15, door[2] - .010); s.put("broom", broom, 8.32, .20, room=.05); s.put("can", can, 5.52, .85, None, .8, 1, .16); s.put("bowl", bowl, 8.55, 1.35, None, 0, 1, .1); s.put("ball", ball, 11.7, 1.15, room=.12)
         for _ in range(34):      # small stones: along the edge, in the joints, against the wall. Never in the middle, where somebody sweeps
             p = np.array(s.rim.interpolate(r.uniform(0, s.rim.length)).coords[0]) + r.normal(0, .16, 2) if r.random() < .72 else np.array(s.seams[int(r.integers(len(s.seams)))]) + r.normal(0, .05, 2)
-            if p[1] > .1: v = int(r.integers(3)); c = p[None]; w = s.xz(c)[0]; s.S.parts.place(f"yard_pebbles{v}", pebbles(v), v3(w[0], float(s.y(c)[0]) + (LIFT if s.edge.contains(Point(*p)) else LOW), w[1]), r.uniform(0, 6), r.uniform(.7, 1.25), "#ffffff", r.random())
-        for p in [s.seams[i] for i in r.permutation(len(s.seams))[:15]] + [np.array(s.rim.interpolate(t).coords[0]) for t in r.uniform(0, s.rim.length, 34)]:
-            if p[1] > .25 and not sbox(2.5, -.1, 5.3, 5).contains(Point(*p)) and not sbox(6.8, 0, 8.3, 2.1).contains(Point(*p)): w = s.xz([p])[0]; v = int(r.integers(4)); s.S.parts.place(f"yard_grass{v}", grass(v), v3(w[0], float(s.y([p])[0]) - .014, w[1]), r.uniform(0, 6), r.uniform(.6, 1.25), "#ffffff", r.random())
+            if p[1] > .1: v = int(r.integers(3)); c = p[None]; w = s.xz(c)[0]; s.S.parts.place(f"yard_pebbles{v}", pebbles(v), v3(w[0], float(s.y(c)[0]) + (LIFT if s.edge.contains(Point(*p)) else float(s.low(c)[0])), w[1]), r.uniform(0, 6), r.uniform(.7, 1.25), "#ffffff", r.random())
+        for p in [s.seams[i] for i in r.permutation(len(s.seams))[:44]] + [np.array(s.rim.interpolate(t).coords[0]) for t in r.uniform(0, s.rim.length, 34)]:      # only where there is a crack to come out of
+            if p[1] > .25 and not sbox(2.5, -.1, 5.3, 5).contains(Point(*p)) and not sbox(6.8, 0, 8.3, 2.1).contains(Point(*p)): w = s.xz([p])[0]; v = int(r.integers(4)); s.S.parts.place(f"yard_grass{v}", grass(v), v3(w[0], float(s.y([p])[0]) - .016, w[1]), r.uniform(0, 6), r.uniform(.45, .95), "#ffffff", r.random())
         w = s.xz([[9.75, 5.0]])[0]; s.S.lay(1, *w, s.yaw + .06, .62, .62, LOW + .006)
     def check(s):
         """Nothing floats, nothing stands inside something else, nobody has to climb over a pot to get home, and the way of the wheels is free."""

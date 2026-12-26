@@ -41,6 +41,19 @@ def no_stopping(p):
     disc = lambda r, z, c, n=28: p.b.add(p.n, "prop", [v3(0, .07, z)] + [v3(np.cos(a) * r, .07 + np.sin(a) * r, z) for a in np.linspace(0, 2 * np.pi, n + 1)], Z, [(0, k + 1, k + 2) for k in range(n)], (0, 0), K.col(c), (.45, 0, 0, .3)); disc(.185, .0150, "#a62b22"); disc(.150, .0156, "#23508c")
     d = unit(X + -Y); n = unit(np.cross(Z, d)); o = v3(0, .07, .0163); p.b.add(p.n, "prop", [o - d * .165 - n * .018, o + d * .165 - n * .018, o + d * .165 + n * .018, o - d * .165 + n * .018], Z, [(0, 1, 2), (0, 2, 3)], (0, 0), K.col("#a62b22"), (.45, 0, 0, .3))
 
+def plate(S, ch, o, u, y):
+    """The plate beside the bells is as big as such plates are, five metres deep in the shade of a porch: nobody has ever read it from a saddle. This one is on the end of the house that
+    whoever arrives has in front of him, over the pillars: a sheet of brass on four studs, letters as tall as a hand is long and half."""
+    S.bag.box(ch, "prop", o.at(u, y, .045), o.U, UP, o.N, (2.62, .56, .012), tint=(.60, .49, .285, .5), mask=(.34, .35, 0, .15), dens=16, faces="lrfbu"); write(S.bag, ch, "MARTES AI", o.at(u, y), o.U, o.N, .30, deep=.012, off=.052, tint=(*DARK, .5), mask=(.5, .3, 0, .1), dens=16)
+    for sx in (-1, 1):
+        for sy in (-1, 1): S.bag.box(ch, "prop", o.at(u + sx * 1.25, y + sy * .22, .026), o.U, UP, o.N, (.035, .035, .062), tint=(.55, .42, .22, .5), mask=(.3, .9, 0, .1), dens=6, faces="lrfu")
+def upright(S, ch, o, u, y, tall):
+    """The same name down the side of a pillar, a letter under the other: whoever rides by sees those sides one after the other and never the wall behind them, and a word half a metre wide is a grey smear from there."""
+    s = -1. if o.U[2] > 0 else 1.; n = o.U * s; right = np.cross(UP, n) * (1 if np.cross(UP, o.N) @ o.U > 0 else -1); at = o.at(u + s * .25, y, -.3); word = "MARTES AI"; step = (tall - .10) / (len(word) - .4)
+    S.bag.box(ch, "prop", at + n * .012, right, UP, n, (.38, tall, .010), tint=(.66, .54, .315, .5), mask=(.40, .2, 0, .15), dens=24, faces="lrfbu"); q = tall / 2 - .05 - step / 2
+    for c in word:
+        if c == " ": q -= step * .6; continue
+        write(S.bag, ch, c, at + UP * q, right, n, step * .80, deep=.006, off=.020, tint=(*DARK, .5), mask=(.5, .3, 0, .1), dens=24, thick=.17); q -= step
 def entry(S, o, r, u, fl, back, high, pillars):
     """`o` is the front of the house, `r` the wall at the back of the porch, `u` the middle of the door."""
     ch, put = r.ch, lambda n, b, du, y, out, yaw=0.0, color="#ffffff", scale=1, seed=.4: S.parts.place(n, b, r.at(u + du, fl + y, out), r.yaw + yaw, scale, color, seed); rng = np.random.default_rng(118)
@@ -56,6 +69,7 @@ def entry(S, o, r, u, fl, back, high, pillars):
     put("porch_rack", rack, -5.1, 0, .62); put("porch_bike", bike(0), -4.95, 0, .78, np.pi / 2 + .04, "#3d5a4c"); put("porch_chain", chain, -5.05, 0, .70)
     for du, out in ((0, 1.7), (-m_of(o) * 2, back * .5), (m_of(o) * 2, back * .5)): put("lamp_porch", ceiling_lamp, du, high, out); S.lit.append(["lamp_porch", len(S.parts.items["lamp_porch"]) - 1, 4.6, 3.1, 1.55])
     k = pillars[len(pillars) // 2]; at = o.at(k, fl + 1.95, -.04); S.parts.place("no_stopping", no_stopping, at, o.yaw, 1, "#ffffff", .5); write(S.bag, "rich_" + ch, "PASSO CARRABILE", at - UP * .215 + o.N * .013, o.U, o.N, .030, deep=.001, off=.0025, tint=(.03, .03, .035, .5), mask=(.5, 0, 0, .1), dens=8, thick=.15)
+    upright(S, "rich_" + ch, o, min((k for k in pillars if (k - u) * o.U[2] < 0), key=lambda k: abs(k - u)), fl + high - 1.45, 2.2)
     forecourt(S, o)
 def m_of(o): return (o.w - .6) / max(2, round(o.w / 3.7))
 

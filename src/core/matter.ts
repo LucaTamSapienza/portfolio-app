@@ -18,7 +18,7 @@ export interface Look {
   /** A tile of cloth: normal in red and green, light and dark of the thread in blue. */ weave?: Texture | null; /** Tiles for one unit of UV. */ weaves?: number; relief?: number; thread?: number; /** Light caught by loose fibres on the edge. */ fuzz?: Color; /** Light that comes from behind and goes around the outline: a thread, as strong as what stands there is bright. */ hem?: number;
   /** How much it shines by itself with its own colours, and how much it answers to light. */ shine?: number; lit?: number; /** Light of a lamp, read at every frame. */ glow?: Vector3; opacity?: number;
   specular?: number; /** Lacquer over the paint. */ coat?: number; coatRough?: number; /** Metres above the surface where shadows are read: hides the grid of coarse cloth. */ lift?: number;
-  /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3; /** How much the light of the second lamp, and its own shine, dances as light does when moving water throws it back. */ ripple?: number;
+  /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3; /** The third lamp again without the sun: what is left of it where somebody stands in the way. It takes the place of the cloth, which no wall has. */ shade?: Texture | null; /** How much the light of the second lamp, and its own shine, dances as light does when moving water throws it back. */ ripple?: number;
   /** Paint that has a life: how many times stronger the street comes back from it than from new lacquer in a showroom, and the brightest its glint of the sun may be. Where it is worn, `userData.wear` says. */ gloss?: number; peak?: number; /** How blurred the street is in it, however smooth it is to the sun: 0.35 a car that sleeps outside, 0.5 one that works. */ aged?: number;
   /** More soft light than its due, for somebody small and dark who has to be seen. */ card?: number;
   /** The least of the light that comes back, 0 to 1. The blackest plastic in a shop gives back three parts in a hundred: painted blacker than that a thing is a hole cut in the picture. */ least?: number;
@@ -41,7 +41,7 @@ class Around extends LightingNode {
   }
 }
 
-const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]), kept = property("float", "SunKept") as N, sunlit = property("float", "SunLit") as N;
+const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]), kept = property("float", "SunKept") as N, sunlit = property("float", "SunLit") as N, /** The part of a painted light that came straight from the sun. */ beam = property("vec3", "SunBeam") as N;
 /** How wet whatever stands in the street is, and how hard it rains on it, 0 to 1. */
 export const weather = { wet: uniform(0) as N, rain: uniform(0) as N };
 /** What years and rain do to the lacquer of one point: how the ray that bounces off it leans, how much lacquer is left. */
@@ -100,7 +100,7 @@ const dancing = (much: N): N => Fn(() => {
 let graph: Record<string, N> | null = null;
 function nodes() {
   if (graph) return graph;
-  const map = slot((l: Look) => l.map, WHITE), orm = slot((l: Look) => l.orm, GOLD), normal = slot((l: Look) => l.normal, FLAT), weave = slot((l: Look) => l.weave, GREY), bake = slot((l: Look) => l.bake, BLACK);
+  const map = slot((l: Look) => l.map, WHITE), orm = slot((l: Look) => l.orm, GOLD), normal = slot((l: Look) => l.normal, FLAT), weave = slot((l: Look) => l.weave ?? l.shade, GREY), bake = slot((l: Look) => l.bake, BLACK);
   const tint = knob(new Color(1, 1, 1), (_, o, m) => o.userData.tint ?? (m as any).color), glow = knob(new Vector3(), (l: Look, _, m) => l.glow ?? GLOW.setFromColor((m as any).emissive ?? NONE).multiplyScalar((m as any).emissiveIntensity ?? 1)), bulbs = knob(new Matrix3().multiplyScalar(0), (l: Look) => l.bulbs);
   const rough = property("float", "MatterRough") as N, metal = property("float", "MatterMetal") as N, bump = property("vec3", "MatterNormal") as N, shade = property("float", "MatterShade") as N, light = property("vec3", "MatterGlow") as N;
   const a = varying(uv()) as N, b = varying(attribute("uv1", "vec2")) as N, colour = varying(attribute("color", "vec4")) as N, dance = property("float", "MatterDance") as N;
@@ -109,7 +109,7 @@ function nodes() {
     const base = c.rgb.mul(tint).mul(colour.rgb).mul(w.b.mul(thread.mul(2)).add(thread.oneMinus())).max(number("least", 0)).toVar(), up = negateOnBackSide(normalViewGeometry).toVar(), [T, S] = frame(atN, up), [t, s] = frame(a, up); // painted with v going up, glTF counts it down
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)).add(far.mul(0.3)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0))); // `userData.mist`, 0 to 1: wet glass too far away to count the drops only mirrors softly
-    if (old) age(base, rough, up); kept.assign(1);
+    if (old) age(base, rough, up); kept.assign(1); beam.assign(vec3(0)); If(knob(0, (l: Look) => (l.shade ? 1 : 0)).greaterThan(0), () => { beam.assign(bulbs.mul(vec3(0, 0, max(texture(bake, b).b.sub(texture(weave, b).r), 0)))); });
     const edge = clamp(dot(up, positionViewDirection).abs(), 0, 1).oneMinus().pow(3); /* the edge of the body, not of every fold: a fold that catches it is a white scratch. `abs`: a side that has already turned past the outline is no longer its edge */ dance.assign(dancing(number("ripple", 0))); light.assign(glow.add(base.mul(number("shine", 0)).mul(dance)).add(world!.soft.mul(knob(new Color(0, 0, 0), (l: Look) => l.fuzz)).mul(edge)).add(world!.behind.div(luminance(world!.behind).mul(1.3).add(1)).mul(number("hem", 0)).mul(world!.lee).mul(edge.mul(edge)).mul(smoothstep(0.16, 0.46, fwidth(up).length()).oneMinus()))); /* around a shoulder, never around a seam: where the surface turns over in two pixels the thread broke into dots, and every welt and every knob of the tyre was drawn with a pen */
     return vec4(base.mul(number("lit", 1)), c.a.mul(number("opacity", 1)).mul(colour.a)); // the fourth colour of a vertex is how much of it there is: `arrange` fills it, only who writes it by hand uses it
   });
@@ -151,8 +151,9 @@ function age(base: N, rough: N, up: N) {
   }); void up;
 }
 
-/** A painted light knows nothing of whoever walks in front of the lamp: here is where he is taken into account. */
-class Painted extends PhysicalLightingModel { indirect(b: any) { b.context.irradiance.mulAssign(kept); if (b.material.transparent) (diffuseColor as N).a.mulAssign(mix(float(1), sunlit, number("drawn", 0))); (super.indirect as any)(b); } }
+/** A painted light knows nothing of whoever walks in front of the lamp: here is where he is taken into account. He stops the sun and nothing else, so his shadow has the same
+ *  colour as the one that a slat of the blind painted next to it, and where the two meet there is one shadow. */
+class Painted extends PhysicalLightingModel { indirect(b: any) { b.context.irradiance.subAssign(beam.mul((kept as N).oneMinus())); if (b.material.transparent) (diffuseColor as N).a.mulAssign(mix(float(1), sunlit, number("drawn", 0))); (super.indirect as any)(b); } }
 class Solid extends MeshStandardNodeMaterial {
   setupLightingModel(): any { return new Painted(); }
   setupEnvironment(): any { return world!.around(); }

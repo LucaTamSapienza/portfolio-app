@@ -249,16 +249,22 @@ def lamp_only(which):
         if not p: continue
         for k in ("Metallic", "Normal", "Specular IOR Level"): [m.node_tree.links.remove(l) for l in list(p.inputs[k].links)]
         p.inputs["Metallic"].default_value = 0; p.inputs["Specular IOR Level"].default_value = .2
-def shine(objs, w, h, uv="light"):
+def shine(objs, w, h, uv="light", what={"DIRECT", "INDIRECT"}):
     """Irradiance / pi of these objects on one sheet: h x w x 4, the last is where something is."""
     img = bpy.data.images.new("light", w, h, float_buffer=True, alpha=True, is_data=True); target(img); bpy.ops.object.select_all(action="DESELECT")
     for o in objs: o.hide_render = False; o.select_set(True); o.data.uv_layers.active = o.data.uv_layers[uv]
-    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer=uv, margin=0, use_clear=True); v = np.empty(w * h * 4, "f4"); img.pixels.foreach_get(v); bpy.data.images.remove(img); return v.reshape(h, w, 4)[::-1].copy()
+    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.bake(type="DIFFUSE", pass_filter=set(what), uv_layer=uv, margin=0, use_clear=True); v = np.empty(w * h * 4, "f4"); img.pixels.foreach_get(v); bpy.data.images.remove(img); return v.reshape(h, w, 4)[::-1].copy()
+def parted(objs, w, h):
+    """Everything a lamp does, and the same without what comes straight from the sun: where somebody stands in its way the second one is what is left. None where there is no sun."""
+    L = [o for o in S.objects if o.type == "LIGHT"]; suns = [o for o in L if o.data.type == "SUN"]
+    if not suns: return shine(objs, w, h), None
+    rest = shine(objs, w, h, what={"INDIRECT"}); only(suns, False); sky = shine(objs, w, h, what={"DIRECT"}); only(suns, True); only([o for o in L if o not in suns], False); sun = shine(objs, w, h, what={"DIRECT"}); only(L, True)
+    rest[..., :3] += sky[..., :3]; full = rest.copy(); full[..., :3] += sun[..., :3]; return full, rest
 def pieces(): return [o for o in MESH() if o.name.startswith("part_") or str(o.get("under", "")).startswith("part_")]
 def only(objs, on):
     for o in objs: o.hide_render = not on
 def light(which, spp, seed):
-    look.cycles(spp, False); S.cycles.seed = seed; lamp_only(which); only(pieces() + [o for o in MESH() if o.name in ("cables", "ball")], False); objs = [o for o in MESH() if o.get("still")]; W, H = LIGHT[S["room"]]; t = time.time(); v = shine(objs, W, H); np.save(WORK / f"light_{which}_{seed}.npy", v.astype("f2")); print("BAKE light", which, seed, f"{time.time() - t:.1f}s of {time.time() - T0:.1f}", "mean", float(v[..., :3][v[..., 3] > .5].mean()))
+    look.cycles(spp, False); S.cycles.seed = seed; lamp_only(which); only(pieces() + [o for o in MESH() if o.name in ("cables", "ball")], False); objs = [o for o in MESH() if o.get("still")]; W, H = LIGHT[S["room"]]; t = time.time(); v, dim = parted(objs, W, H); np.save(WORK / f"light_{which}_{seed}.npy", v.astype("f2")); dim is not None and np.save(WORK / f"light_{which}shade_{seed}.npy", dim.astype("f2")); print("BAKE light", which, seed, f"{time.time() - t:.1f}s of {time.time() - T0:.1f}", "mean", float(v[..., :3][v[..., 3] > .5].mean()))
 SMALL = 512; DIRS = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 def probes(points):
     """A speck of six white faces for every point: what falls on each is what a body there would get from that side."""
@@ -296,7 +302,9 @@ def small(which, spp):
         only(P, False); S.view_layers[0].update(); boxes = {}; q = pad(P); out["bare"] = shine([q], 384, 256)
         for i, n in enumerate(sorted({o.name for o in P if o.name.startswith("part_") and not o.get("under")})): mine = [o for o in P if o.name == n or str(o.get("under", "")) == n]; only(mine, True); v = shine([q], 384, 256); out["shade_" + n[5:]] = v[(i // 3) * 128:(i // 3) * 128 + 128, (i % 3) * 128:(i % 3) * 128 + 128]; only(mine, False)
         bpy.data.objects.remove(q); only(P, False); rest(False)
-    elif lit: out["all"] = shine(lit, SMALL, SMALL)
+    elif lit:
+        out["all"], dim = parted(lit, SMALL, SMALL)
+        if dim is not None: out["allshade"] = dim
     pts = soft_points(); q = probes([(p[0], y, p[2]) for _, p, hs in pts for y in hs]); n = len(pts) * 2; S.cycles.samples = max(spp, 512); v = shine([q], 24, n * 4)[::-1, :, 0].reshape(n, 4, 6, 4)[:, 1:3, :, 1:3].mean((1, 3)) * math.pi; out["soft"] = v; np.savez(WORK / f"small_{which}.npz", **out); json.dump([[n, p, list(h)] for n, p, h in pts], open(WORK / "soft.json", "w")); print("BAKE small", which, f"{time.time() - t:.1f}s of {time.time() - T0:.1f}"); [print("INFO soft", which, p[0], np.round(v[i * 2], 3).tolist(), np.round(v[i * 2 + 1], 3).tolist()) for i, p in enumerate(pts)]
 def pad(P):
     """One patch of air for every piece at rest, a hair over what lies under it, all on one sheet of 3 x 2."""
@@ -327,10 +335,16 @@ def clean():
     out["still"] = np.maximum(v, 0); Z = [np.load(WORK / f"small_{k}.npz") for k in K]
     for k in ("all", "alone", "rest"):
         if k in Z[0].files: q = np.dstack([z[k][..., 0] for z in Z]) * math.pi; q = grow(q, Z[0][k][..., 3] > .5, 5); out[k] = np.maximum(np.dstack([denoise(np.repeat(q[..., i:i + 1], 3, 2))[..., 0] for i in range(3)]), 0)
+    # the light of day without the sun is all bounces: half as many points hold it
+    half = lambda v: v.reshape(v.shape[0] // 2, 2, v.shape[1] // 2, 2).mean((1, 3)); dim = lambda q, on: half(np.maximum(denoise(grow(np.repeat(np.nan_to_num(q[..., :1]), 3, 2) * math.pi, on, 5)), 0)[..., 0])
+    p = [np.load(f).astype("f4") for f in sorted(WORK.glob("light_dayshade_*.npy"))]
+    if p: q = np.mean(p, 0); out["shade_still"] = dim(q, q[..., 3] > .5)
+    if "allshade" in Z[2].files: q = Z[2]["allshade"]; out["shade_all"] = dim(q, q[..., 3] > .5)
+    for k in ("shade_still", "shade_all"): k in out and exr(WORK / f"{k}.exr", np.repeat(out[k][..., None], 3, 2))
     if "bare" in Z[0].files:
         w = S["weights"] if "weights" in S else (1, .3, .6)
         for i, k in enumerate(sorted(k for k in Z[0].files if k.startswith("shade_"))): full = sum(a_ * z["bare"][(i // 3) * 128:(i // 3) * 128 + 128, (i % 3) * 128:(i % 3) * 128 + 128, 0] for a_, z in zip(w, Z)); less = sum(a_ * z[k][..., 0] for a_, z in zip(w, Z)); q = np.where(full > np.percentile(full, 90) * .06, 1 - less / np.maximum(full, 1e-5), 0); q = np.clip(denoise(np.repeat(np.clip(q, 0, 1)[..., None], 3, 2))[..., 0], 0, 1); e = np.minimum(np.arange(128), np.arange(128)[::-1]) / 10; out[k] = q * np.clip(np.minimum.outer(e, e), 0, 1)
-    out["soft"] = np.stack([z["soft"] for z in Z], -1); np.savez(WORK / "light.npz", **{k: v.astype("f4") for k, v in out.items()})
+    [out.pop(k, None) for k in ("shade_still", "shade_all")]; out["soft"] = np.stack([z["soft"] for z in Z], -1); np.savez(WORK / "light.npz", **{k: v.astype("f4") for k, v in out.items()})
     for k in ("still", "all", "alone", "rest"): k in out and exr(WORK / f"light_{k}.exr", out[k])
     json.dump(dict(points=[[n, p, h, out["soft"][i * 2:i * 2 + 2].round(4).tolist()] for i, (n, p, h) in enumerate(json.load(open(WORK / "soft.json")))]), open(WORK / "soft_all.json", "w"))
     print("DONE", {k: v.shape for k, v in out.items()}, "p99", np.percentile(out["still"], 99, axis=(0, 1)).round(2).tolist())

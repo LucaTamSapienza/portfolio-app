@@ -4,7 +4,7 @@ import { Compatibility, Vector2, Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { alone, wheel } from "../core/grain.ts";
 
-const { Fn, If, cos, float, floor, interleavedGradientNoise, ivec2, max, normalWorldGeometry, property, reference, renderGroup, screenCoordinate, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
+const { Fn, If, Loop, cos, float, floor, interleavedGradientNoise, ivec2, max, normalWorldGeometry, property, reference, renderGroup, screenCoordinate, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
 type N = any;
 /** Width of the soft edge for every metre between who casts and who receives. In clear air a little more than the disc of the sun; in the haze of a low one, two or three discs. */
 export const DISC = 0.0112;
@@ -16,6 +16,13 @@ const RUNGS = [0.3, 1.2, 4, 14, 45, 140];
 export class Sheet {
   readonly right = uniform(new Vector3(1, 0, 0)); readonly up = uniform(new Vector3(0, 1, 0)); readonly sun = uniform(new Vector3(0, 1, 0)); readonly span = uniform(new Vector2(10, 10)); readonly deep = uniform(100); readonly disc = uniform(DISC); /** The sharpest edge, in points of the map: finer than this a grazing sun shows the points. */ readonly least = uniform(1.5);
 }
+
+/** Where a shadow is soft, this many touches more than the usual twelve. A handful always: twelve were a honeycomb on a wall that a low sun grazes, and the memory of the picture never let go of it.
+ *  Many just after a cut: there is no memory yet, and what a frame draws is what one sees. */
+const FEW = 8, MANY = 40, FRESH = 20;
+export const more = uniform(FEW, "int"), /** The same for the looks that decide how soft it is; and in those frames nobody takes a short cut: a point whose first looks found nothing was sharp next to one that was not. */ peeks = uniform(3, "int"), all_ = uniform(0); let since = FRESH;
+/** Called once per frame: did the picture just jump somewhere else? */
+export const jumped = (cut: boolean) => { since = cut ? 0 : since + 1; const k = Math.max(0, Math.min(1, 2 - (2 * since) / FRESH)); more.value = Math.round(FEW + (MANY - FEW) * k); peeks.value = Math.round(3 + 15 * k); all_.value = k > 0 ? 1 : 0; };
 
 /** How far the next pixel is from this one, across and down, in the world. Whoever asks for a shadow writes them first: only there do four pixels still walk together. */
 export const stepX = property("vec3", "StepX") as N, stepY = property("vec3", "StepY") as N;
@@ -45,7 +52,8 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   const look = (d: N) => { const least = widest * 0.8 + 0.03, gap = here(d).sub(textureLoad(depthTexture, ivec2(at(d).mul(size)))).mul(o.deep).toVar(), hit = step(least, gap).toVar(); sum.addAssign(hit.div(gap.max(least))); hits.addAssign(hit); };
   if (thrifty) {
     const some = (list: number[]) => { for (const i of list) look(spread(i, 6, spin).mul(widest).toVar()); };
-    look(vec2(0)); some(LOOKS[0]); If(hits.greaterThan(0.5).and(hits.lessThan(LOOKS[0].length + 0.5)), () => some(LOOKS[1]));
+    // straight at the sun, give or take a point of the map: always the same one said "near" on one side of its rim and "far" on the other, and the edge of a shadow was a flight of steps
+    look(vec2(cos(turn.mul(3)), sin(turn.mul(3))).mul(texel).mul(1.2)); some(LOOKS[0]); If(hits.greaterThan(0.5).and(hits.lessThan(LOOKS[0].length + 0.5)).or(all_.greaterThan(0.5)), () => { some(LOOKS[1]); Loop(peeks, ({ i }: N) => look(vogelDiskSample(i, peeks, turn.mul(2).add(2.1)).mul(widest).toVar())); });
   }
   // The first look goes straight to the sun. Without it a thin pole far away was missed by one pixel in three, and each of those drew the hard shadow the others were blurring: a printer's screen
   const n_ = blind ? Math.min(looks, RUNGS.length) : looks; if (!thrifty) for (let i = blind ? 0 : -1; i < n_; i++) {
@@ -61,7 +69,7 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   const tap = (d: N) => all.addAssign(texture(depthTexture, at(d)).compare(here(d).sub(back)));
   if (thrifty) {
     const other = turn.add(1.7).toVar(), askew = vec2(cos(other), sin(other)).toVar(), first = TAPS[0].length, of = float(first).toVar(), some = (list: number[]) => { for (const i of list) tap(spread(i, 12, askew).mul(r).toVar()); };
-    some(TAPS[0]); If(all.greaterThan(0.01).and(all.lessThan(first - 0.01)), () => { of.assign(12); some(TAPS[1]); });
+    some(TAPS[0]); If(all.greaterThan(0.01).and(all.lessThan(first - 0.01)).or(all_.greaterThan(0.5)), () => { of.assign(float(more).add(12)); some(TAPS[1]); Loop(more, ({ i }: N) => tap(vogelDiskSample(i, more, turn.mul(2).add(0.6)).mul(r).toVar())); });
     lit.assign(all.div(of));
   } else { for (let i = 0; i < taps; i++) tap(vogelDiskSample(i, taps, turn.add(1.7)).mul(r).add(rub(i)).toVar()); lit.assign(all.div(taps)); }
   if (still || blind) return lit;

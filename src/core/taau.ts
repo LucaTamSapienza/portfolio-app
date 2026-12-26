@@ -7,6 +7,9 @@ import { clipAABB, flickerReduction, sampleCurrentDepth } from 'three/addons/tsl
 import { haltonSequence } from 'three/addons/math/Halton.js';
 import { Reprojection } from 'three/addons/utils/Reprojection.js';
 
+/** 1 while something throws a quick shadow in front of a camera that stands still. */
+export const restless = uniform( 0 );
+
 const _quadMesh = /*@__PURE__*/ new QuadMesh();
 const _size = /*@__PURE__*/ new Vector2();
 const _jitterMatrix = /*@__PURE__*/ new Matrix4();
@@ -443,9 +446,11 @@ class TAAUNode extends Node {
 			// memory stayed for a second as a squiggle of light. While the picture moves, what is remembered may outshine what is seen
 			// around it only a little.
 			const brightest = luminance( sampleMax.rgb ).mul( 2 ).add( 0.004 ).toConst(), darkest = luminance( sampleMin.rgb ).mul( 0.5 ).toConst(), old = luminance( historyColor.rgb ).toConst();
+			// Ours: the same goes for a still camera in a room where a ball flies: the shadow it leaves on a white board is nobody's movement, and the board kept crumbs of it.
+			const alive = moving.max( restless ).toConst();
 			const strange = old.smoothstep( brightest, brightest.mul( 2 ) ).max( old.smoothstep( darkest.mul( 0.5 ), darkest.add( 1e-6 ) ).oneMinus() );
 			// a wall under a street lamp does not change with the sky as much as the others: while the light jumps, memory stays within what is seen now
-			const lock = canLock.select( thinFeature, float( 0 ) ).mul( moving.mul( strange ).oneMinus() ).mul( flare.log2().abs().smoothstep( 0.03, 0.2 ).oneMinus() );
+			const lock = canLock.select( thinFeature, float( 0 ) ).mul( alive.mul( strange ).oneMinus() ).mul( flare.log2().abs().smoothstep( 0.03, 0.2 ).oneMinus() );
 			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock );
 
 			// Ours: a road slides under the shadow of whoever rides on it. Its memory is right in place and wrong in light, and at the edge
@@ -454,7 +459,7 @@ class TAAUNode extends Node {
 			// as one frame can. The soft edge of a far shadow is all grain in a single frame, but the truth lies between its grains.
 			const squeezed = luminance( before ).div( 8 ).toConst(), then = squeezed.mul( brighter ).div( squeezed.mul( brighter.sub( 1 ) ).add( 1 ) ).add( 1e-4 ).toConst();
 			const turned = then.div( luminance( squeeze( sampleMax.rgb ) ).add( 1e-4 ) ).max( luminance( squeeze( sampleMin.rgb ) ).add( 1e-4 ).div( then ) ).log2().smoothstep( 0.05, 0.4 )
-				.mul( moving ).mul( isEdge.select( 0, 1 ) ).toConst();
+				.mul( alive ).mul( isEdge.select( 0, 1 ) ).toConst();
 
 			// Scale coverage by the pixel area ratio and reject nonpositive sums.
 

@@ -1,6 +1,7 @@
 // Home, at dawn. The garage door is half up and the light is on. Inside, a PC in pieces on the bench. I was twelve.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, Quaternion, SRGBColorSpace, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, type Object3D, Quaternion, SRGBColorSpace, Vector3 } from "three/webgpu";
 import type { Game, Play, PlayMaker } from "../game.ts";
+import type { Oncoming } from "../actors/instinct.ts";
 import type { Part as Piece } from "../sound/foley.ts";
 import type { Place } from "../world/place.ts";
 import { arrange, clear, solid, tintOf, type Soft } from "../core/matter.ts";
@@ -51,6 +52,8 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     if (gone) { r.dispose(); return; } r.root.position.set(ax, ay, az); r.root.rotation.y = facing + Math.PI; r.root.updateMatrixWorld(true); r.door(0); r.nodes.screen?.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).material = screen.face; }); for (const p of r.pieces) { r.nodes[p].userData.pick = p.slice(5); r.nodes[p].traverse((o) => (o.userData.shutter = 0.35)); /* a graphics card in the air has to be read as one */ }
     // dust on everything: what stands still in there gives back a third of what new things do, and the dawn in the doorway stays out of the oil and of the bottles
     for (const n of ["room", "desk"]) r.nodes[n]?.traverse((o) => { const l = (o as Mesh).material && ((o as Mesh).material as any).userData?.look; if (l) l.specular = 0.3; });
+    // the light that was baked already knows where things touch: the shade painted on their sheets on top of it drew everybody's outline in ink
+    r.root.traverse((o) => { const l = ((o as Mesh).material as any)?.userData?.look; if (l?.ao) l.ao = 0.5; });
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
   }).catch((e) => console.warn("garage:", e));
   /** What the old wood under her sends back up, and what a lit monitor sends sideways. The probes stand further along the bench and know neither: half of her was black. */
@@ -64,6 +67,8 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   // upright: the bench low in the picture, tools and bulb above it. Then a step aside, because what counts at the end is the monitor
   const bench = () => (upright() ? view(world(0.34, 1.66, 2.42), world(0.34, 1.4, 4.95), 43) : eye("cam_bench")), works = () => (upright() ? view(world(-0.12, 1.6, 2.5), world(-0.16, 1.36, 4.95), 42) : null);
 
+  /** Behind the net at the end of the yard passes the road he came from. Sixty metres away a van that drives behind a net is a handful of dots: while this picture lasts, nobody does. */
+  const empty = (yes: boolean) => { for (const v of g.coming as (Oncoming & { root?: Object3D; shadow?: Object3D })[]) for (const o of [v.root, v.shadow]) if (o) o.visible = !(yes && Math.hypot(v.x - ax, v.z - az) > 25); };
   /** The last picture: the whole yard from the road, a little from the side. */
   const yard = () => (upright() ? view(world(-1.9, 1.75, -9.4), world(0.3, 1.25, -1.5), 56) : view(world(-1.9, 1.4, -8.6), world(0.72, 1.06, -3.2), 36));
 
@@ -98,8 +103,8 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     }
     // while nobody looks the scooter goes where it always slept, on its own stain of oil. Then one step back, out of the door: the warm room, him, and her already waiting
     bathe(lulu, null); hers = null; dark.removeFromParent(); const b = r.bike, [bx, , bz] = world(...PARKED), [cx, , cz] = world(...WAITS), G = place.ground; r.mount(); b.place(bx, bz, facing + 0.55, G); r.dismount(g.journey.world, false); r.yaw = Math.atan2(cx - r.x, cz - r.z);
-    Object.assign(r.cat, { x: cx, z: cz, y: G.height(cx, cz), yaw: Math.atan2(r.x - cx, r.z - cz) - 0.5, pace: 0, sit: 1 }); indoors(g, place, null); inside = 0; g.air.mood = null; g.rig.play(yard(), 2.4); /* the second half of the sentence belongs to who stands in the yard today */ if (booted >= 0) void c.wait(1.1).then(() => { if (!gone) g.hud.say("Ten years later, same habit.", 4.4); }); await c.wait(5);
-    await new Promise<void>((d) => { r.board(d); void c.wait(7).then(() => { r.mount(); d(); }); }); g.rig.snap(r.subject());
+    Object.assign(r.cat, { x: cx, z: cz, y: G.height(cx, cz), yaw: Math.atan2(r.x - cx, r.z - cz) - 0.5, pace: 0, sit: 1 }); indoors(g, place, null); inside = 0; g.air.mood = null; empty(true); g.rig.play(yard(), 2.4); /* the second half of the sentence belongs to who stands in the yard today */ if (booted >= 0) void c.wait(1.1).then(() => { if (!gone) g.hud.say("Ten years later, same habit.", 4.4); }); await c.wait(5);
+    await new Promise<void>((d) => { r.board(d); void c.wait(7).then(() => { r.mount(); d(); }); }); empty(false); g.rig.snap(r.subject());
   };
   return {
     spots: [{ id: "home", x: m.x, z: m.z, r: 10.5, s: place.route.project(m.x, m.z).s, label: "See what I built at age 12", act, on: () => ({ x: ax, y: ay + 2.3, z: az }), aside: true, berth: YARD }],

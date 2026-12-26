@@ -246,6 +246,7 @@ def palazzina(S, b):
         if void: x0, x1 = (void[1], w) if void[0] == 0 else (0.0, void[0]); o.skin(y0, gy, "plaster", cap=False, u0=x0, u1=x1)
         if turn is not None and not (brick and kind != "back"): painted(o, turn, gy if low or void else y0, T, not low, 300 + 17 * b["seed"] + i)
         else: (front and office) or o.skin(gy if low or void or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
+        if office and void and N[2] < -.5: porch.plate(S, "rich_" + ch, o, (void[0] + 2.05) if void[0] == 0 else (void[1] - 2.05), gy + .30 + .50)
         for f in range(1, n + 1): (kind != "back" or turn is not None) and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.71, .595, .58), mask=(.4, 0, .2, 0), dens=4)
         if front: [balcony(S, o, fl + f * H, us, m, rng, solid, bal, age, iron, awn, office, f) for f in range(1, n)]
         if kind != "back":

@@ -5,7 +5,7 @@ import { Fn, If, dFdx, dFdy, float, max, mix, positionWorld, property, shadow, s
 import { knob } from "../core/family.ts";
 import { alone } from "../core/grain.ts";
 import { DISC, Sheet, penumbra, plain, stepX, stepY } from "./penumbra.ts";
-import { spared, stripes, within } from "./slats.ts";
+import { past, stripes, within } from "./slats.ts";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
  *  `userData.unseen` keeps something out of all of them, `userData.shadeOnly` out of every picture: only its shadow is there. */
@@ -28,7 +28,7 @@ export const away = (o: Object3D, far: boolean) => o.traverse((c) => { const d =
 
 /** 0 to 1: how much of the sun this point sees. Written while the light of the sun is worked out, for whoever comes after. */
 export const sunlit = property("float", "SunLit");
-/** In a room, whose sun is painted on the walls: how much of the light is left where somebody stands in its way. */
+/** In a room, whose sun is painted on the walls: how much of that sun gets past whoever stands in its way. */
 export const kept = property("float", "SunKept");
 
 /** The lowest floor of any place, in metres. */
@@ -116,9 +116,9 @@ export class SunShadow extends ShadowBaseNode {
       const out = (at: any, o: Sheet) => { const d = positionWorld.sub(at), half = (o.span as any).mul(0.5); return max(d.dot(o.right).abs().div(half.x), d.dot(o.up).abs().div(half.y)); };
       // three maps, and most of a picture needs one: each is asked only where it has something to say
       If((this.awake as any).greaterThan(0.5), () => {
-        const stood = float(1).toVar() as any, bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any, left = spared(b.material); If(out(this.heart, tight).lessThan(1.01), () => { stood.assign(moving); });
+        const stood = float(1).toVar() as any, bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any; If(out(this.heart, tight).lessThan(1.01), () => { stood.assign(moving); });
         // In a room the maps of the street know nothing: the blinds decide, and whoever stands in between. What is painted already gets no second sun, only the shadow.
-        If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); if (left) (kept as any).assign(mix(float(1), left, stood.oneMinus().mul(bare.oneMinus()))); seen.assign(s.min(stood).mul(bare)); }).Else(() => {
+        If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); stood.assign(stood.min(past(tight.sun))); (kept as any).assign(stood); seen.assign(s.min(stood).mul(bare)); }).Else(() => {
           const k = smoothstep(0.76, 0.94, out(this.centre, wide)).toVar() as any; If(k.lessThan(1), () => { seen.assign(near); }); If(k.greaterThan(0), () => { const f = float(1).toVar() as any; If((this.lent as any).lessThan(0.5), () => { f.assign(far); }); seen.assign(mix(seen, f, k)); });
           seen.assign(seen.min(stood));
         });
