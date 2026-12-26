@@ -26,7 +26,10 @@ body:has(#text:target) :is(#who, #ways, #shade, #say, #hint, #leave, #guide, #gr
 #text .sunset { padding-top: 13vh; padding-bottom: 15vh; }
 .dusk { color: var(--ink); background: linear-gradient(#96485a, #4b335f 34%, #1f2149 82%, #171a3b); }
 #text .dusk { padding-top: 15vh; }
-.night, #text footer { color: var(--ink); background: radial-gradient(1px 1px at 21% 18%, #fff, transparent 2px), radial-gradient(1px 1px at 68% 9%, rgb(255 255 255 / .8), transparent 2px), radial-gradient(1.4px 1.4px at 88% 41%, #fff, transparent 2.4px), radial-gradient(1px 1px at 45% 57%, rgb(255 255 255 / .55), transparent 2px), radial-gradient(1px 1px at 9% 76%, rgb(255 255 255 / .7), transparent 2px), radial-gradient(1px 1px at 76% 83%, rgb(255 255 255 / .6), transparent 2px), var(--sky); background-size: 610px 470px, 530px 610px, 890px 710px, 470px 530px, 710px 590px, 830px 650px, auto; /* uneven tiles, so the stars never line up */ }
+.night, #text footer { position: relative; isolation: isolate; color: var(--ink); background: var(--sky); }
+/* uneven tiles, so the stars never line up. And none behind the words: one under the O of "One" had made a Q of it */
+.night::before, #text footer::before { content: ""; position: absolute; inset: 0; z-index: -1; --side: max(24px, calc(50vw - 500px)); -webkit-mask-image: linear-gradient(90deg, #000 60%, transparent) , linear-gradient(-90deg, #000 60%, transparent); mask-image: linear-gradient(90deg, #000 60%, transparent), linear-gradient(-90deg, #000 60%, transparent); -webkit-mask-size: var(--side) 100%; mask-size: var(--side) 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: left, right; mask-position: left, right;
+  background: radial-gradient(1px 1px at 21% 18%, #fff, transparent 2px), radial-gradient(1px 1px at 68% 9%, rgb(255 255 255 / .8), transparent 2px), radial-gradient(1.4px 1.4px at 88% 41%, #fff, transparent 2.4px), radial-gradient(1px 1px at 45% 57%, rgb(255 255 255 / .55), transparent 2px), radial-gradient(1px 1px at 9% 76%, rgb(255 255 255 / .7), transparent 2px), radial-gradient(1px 1px at 76% 83%, rgb(255 255 255 / .6), transparent 2px); background-size: 610px 470px, 530px 610px, 890px 710px, 470px 530px, 710px 590px, 830px 650px; }
 .night { --sky: linear-gradient(#171a3b, #0c0e22 60%, #0a0c1a); }
 #text footer { --sky: linear-gradient(#0a0c1a, #0a0c1a); padding-top: 7vh; padding-bottom: 12vh; }
 
@@ -37,6 +40,6 @@ body:has(#text:target) :is(#who, #ways, #shade, #say, #hint, #leave, #guide, #gr
 #text footer p:first-child { font-size: clamp(30px, 4vw, 48px); line-height: 1.1; margin-bottom: .7em; }
 #text .long { font: 500 19px/1.8 var(--sans); }
 #text .small { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 9vh 0 0; font: 400 15px/1.6 var(--sans); }
-#text .back { position: fixed; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); padding: 9px 16px; border-radius: 999px; background: #17110d; color: var(--ink); font: 500 15px/1.2 var(--sans); text-decoration: none; }
+#text .back { position: fixed; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); padding: 9px 16px; border-radius: 999px; background: #17110d; box-shadow: 0 0 0 1px rgb(255 240 215 / .2); color: var(--ink); font: 500 15px/1.2 var(--sans); text-decoration: none; }
 #text .back:hover { background: #33251c; }
 @media (max-width: 760px) { #text section { display: block; } #text .night { padding-top: 76px; } #text h2 { margin-bottom: 1em; } #text h2 small { display: inline; margin-left: .35em; } .sunset { background: linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); } }
