@@ -16,18 +16,6 @@ CROWN = 4.7                      # masonry between the crown of an arch and the 
 BRICK, CORE, MEND, EARTH = (.440, .292, .190), (.470, .385, .285), (.400, .245, .160), (.165, .128, .084)
 
 # ---- noise ----
-def _axis(n, h, scale, off):
-    """Weights from a coarse lattice to `n` samples `h` apart, eased so that no crease shows where cells meet."""
-    t = (np.arange(n) * h) / scale + off; i = np.floor(t).astype(int); f = t - i; f = f * f * (3 - 2 * f); W = np.zeros((n, i.max() + 2), "f4"); W[np.arange(n), i] = 1 - f; W[np.arange(n), i + 1] = f; return W
-def noise(rng, shape, h, scale):
-    """Smooth noise, about -1 to 1. `scale` metres between lumps, one number or one per axis."""
-    s = np.broadcast_to(scale, len(shape)); Ws = [_axis(n, h, k, rng.random()) for n, k in zip(shape, s)]; L = rng.uniform(-1, 1, [w.shape[1] for w in Ws]).astype("f4")
-    for W in Ws: L = np.tensordot(L, W, (0, 1))
-    return L * 1.35
-def fbm(rng, shape, h, scale, octaves=3, fall=.5): return sum(noise(rng, shape, h, np.asarray(scale, float) * .5 ** k) * fall ** k for k in range(octaves))
-def blocks(rng, X, Y, W, size=(1.25, .62, .9)):
-    """One number for every stone, rows laid across the joints of the row below: what falls, falls by the block."""
-    j = np.floor(Y / size[1]).astype(int); j -= j.min(); k = np.floor(W / size[2]).astype(int); k -= k.min(); i = np.floor(X[:, None] / size[0] + .5 * (j[None] % 2)).astype(int); i -= i.min(); T = rng.uniform(-1, 1, (i.max() + 1, j.max() + 1, k.max() + 1)).astype("f4"); return T[i[:, :, None], j[None, :, None], k[None, None, :]]
 def ease(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 # ---- from the field to triangles ----
@@ -79,205 +67,194 @@ def light(S, G, P, N, h, axes, floor):
     return out * 4 / len(D)
 
 # ---- one leg ----
-def tidy(G, X, eye):
-    """What no mason and no century leaves: a sheet one step of the grid thick, a splinter alone in the air. The median of the neighbours takes
-    them away and keeps the edges. Away from `eye`, where nobody passes close, the wall is smoothed: its triangles go where they are looked at."""
-    from scipy.ndimage import median_filter, gaussian_filter
-    G = median_filter(G, 3); k = ease(11, 20, np.abs(X - eye)) if eye is not None else 0 * X; return np.asarray(G + (gaussian_filter(G, 1.1) - G) * k[:, None, None] if eye is not None else G, "f4")
-LAP = .46         # how far the fine wall goes on under the coarse one: a big triangle of that one reaches further in than its middle does
+class Noise:
+    """Smooth noise and numbers by the block, nailed to the wall: the same place answers the same whatever grid asks, so the wall one rides past and the one across the fields are the same wall."""
+    def __init__(s, seed, lo, hi): s.seed, s.lo, s.hi = seed, np.asarray(lo, float), np.asarray(hi, float)
+    def __call__(s, k, axes, scale, octaves=1, fall=.5, dims=(0, 1, 2)):
+        """About -1 to 1. `axes`: one list of coordinates for each of `dims`."""
+        out = 0
+        for o in range(octaves):
+            r = np.random.default_rng(s.seed * 1009 + k * 31 + o); sc = np.broadcast_to(np.asarray(scale, float) * .5 ** o, len(axes)); off = r.random(len(axes)); L = r.uniform(-1, 1, [int((s.hi[d] - s.lo[d]) / q) + 3 for d, q in zip(dims, sc)]).astype("f4")
+            for a, d, q, f in zip(axes, dims, sc, off):
+                t = np.clip((np.asarray(a, float) - s.lo[d]) / q + f, 0, L.shape[0] - 1.001); i = t.astype(int); f_ = t - i; f_ = (f_ * f_ * (3 - 2 * f_)).astype("f4"); W = np.zeros((len(t), L.shape[0]), "f4"); W[np.arange(len(t)), i] = 1 - f_; W[np.arange(len(t)), i + 1] = f_; L = np.tensordot(L, W, (0, 1))
+            out = out + L * fall ** o
+        return out * 1.35
+    def stones(s, k, axes, size, dims=(0, 1, 2)):
+        """One number for every stone, rows laid across the joints of the row below: what falls, falls by the block. The second of `axes` is the height."""
+        T = np.random.default_rng(s.seed * 1013 + k).uniform(-1, 1, (127, 113, 31)).astype("f4"); at = [np.asarray(a, float) - s.lo[d] for a, d in zip(axes, dims)]; j = np.floor(at[1] / size[1]).astype(int); shift = np.random.default_rng(k + 5).random(997)[j % 997]; i = np.floor(at[0][:, None] / size[0] + shift[None]).astype(int)
+        if len(axes) == 2: return T[i % 127, j[None] % 113, 7]
+        q = np.floor(at[2] / size[2]).astype(int); return T[i[:, :, None] % 127, j[None, :, None] % 113, q[None, None] % 31]
+GRIDS = ((.055, .11), (.11, .33), (.2, .33), (.3, .44), (.4, .5))      # metres of a grid, and how high the steps are in which it can still show a wall losing its bricks
+class Leg:
+    """One straight stretch of it, as a field of distances: negative in the masonry. Any grid can be asked of it, near or far, and it is always one solid without a joint."""
+    def __init__(s, i, a, b, top, bays, spring, floor, fate, quiet=None):
+        s.i, s.a, s.top, s.bays, s.spring, s.floor, s.fate = i, a, top, bays, spring, floor, fate; s.L = float(np.linalg.norm(b - a)); U = (b - a) / s.L; s.U3 = v3(U[0], 0, U[1]); s.W3 = np.cross(s.U3, UP); s.pad, s.wide = 2.4, 4.6; s.g0 = min(floor(u) for u in np.linspace(0, s.L, 9)) - 1.6; s.n = Noise(700 + i, (-s.pad - 1, s.g0 - 1, -s.wide - 1), (s.L + s.pad + 1, top + 3, s.wide + 1)); s.quiet = quiet
+        rng = np.random.default_rng(520 + i); L, pad = s.L, s.pad; s.cx = np.arange(-pad - 1, L + pad + 1, .1); c = np.zeros(len(s.cx)); u = -pad - 1
+        while u < L + pad + 1: l = float(np.clip(rng.lognormal(1.6, .6), 1.6, 16)); c[(s.cx >= u) & (s.cx < u + l)] = rng.choice([0, .4, .9, 1.5, 2.3], p=[.30, .26, .20, .15, .09]); u += l
+        k = 5; c = np.convolve(np.pad(c, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid"); s.crest_ = c + np.abs(s.n(1, [s.cx], 1.9, 3, dims=(0,))) * .42 + np.maximum(0, s.n(2, [s.cx], 6.0, dims=(0,))) * .7; s.crest_ += .30 * np.repeat(np.random.default_rng(40 + i).uniform(-1, 1, len(s.cx)), 1 + np.random.default_rng(41 + i).integers(2, 13, len(s.cx)))[:len(s.cx)]; s.crest_ = np.maximum(0, s.crest_) * (.35 + .65 * s.calm(s.cx))
+        s.runs = []
+        for k in sorted(fate["fallen"]): s.runs[-1].append(k) if s.runs and s.runs[-1][-1] == k - 1 else s.runs.append([k])
+        s.cuts = [(bays[r[0]][0], bays[r[-1]][1], bays[r[0]][2], rng.uniform(.5, 2.0, 2), rng.uniform(0, .13, 2), [(bays[k][1], bays[k + 1][0], fate["fallen"][k], rng.uniform(-.5, .5)) for k in r[:-1]], [(rng.uniform(-1, 1), rng.normal(0, 1.9), rng.uniform(.4, 1.4), rng.uniform(.9, 2.3)) for _ in range(4 + 3 * len(r))]) for r in s.runs]; s.feet = rng.uniform(.02, .09, len(bays) + 1); s.near = {}
+    def calm(s, x):
+        """1 where anything may have happened, 0 in the bays the sun rises in: those are left as they were built."""
+        k = np.ones(len(x), "f4")
+        for q in s.quiet or (): p, r, _ = s.bays[q]; k = np.minimum(k, ease(1.0, 6, np.maximum(p - x, x - r)))
+        return k
+    def at(s, u, y, o=0.0): return v3(s.a[0], 0, s.a[1]) + s.U3 * u + UP * y + s.W3 * o
+    def ground(s, X): return np.array([s.floor(float(np.clip(u, 0, s.L))) for u in X], "f4")
+    def field(s, h, step, x0=None, x1=None):
+        L, top, bays, n = s.L, s.top, s.bays, s.n; X = np.arange(-s.pad if x0 is None else x0, (L + s.pad if x1 is None else x1) + h, h); Y = np.arange(np.floor(s.g0 / h) * h, top + 1.0, h); W = np.arange(-DEPTH / 2 - 1.15 - (1.9 if s.fate["props"] else 0), DEPTH / 2 + 1.15 + h + (1.9 if s.fate["props"] else 0), h); sh = (len(X), len(Y), len(W)); f4 = lambda a: np.asarray(a, "f4"); x, y, w = f4(X)[:, None, None], f4(Y)[None, :, None], f4(W)[None, None]; gr = s.ground(X); g = gr[:, None, None]; calm = f4(s.calm(X))[:, None]; up = f4(Y)[None] - gr[:, None]; fine = h < .08; brick = h < .15
+        crest = f4(top - np.interp(X, s.cx, s.crest_)); wound = np.zeros(len(X), "f4")
+        for p, q, *_ in s.cuts: wound = np.maximum(wound, 1 - ease(0, 8, np.maximum(p - X, X - q)))
+        wound = wound[:, None]
+        # where the bricks end they end by the brick: noise is read once for every block, not once for every point, and the edge of a loss is a row of teeth
+        yq = np.floor(Y / step) * step; xq = np.floor(X / (step * 1.4)) * step * 1.4
+        # the facing: a foot thick, gone in sheets with the rubble showing. More of it at the feet, along the crest, and next to what came down
+        half, bare = [], []
+        for side in (0, 1):
+            m = n(10 + side, [xq, yq], (4.4, 3.1), 2, .6, (0, 1)) + .30 * n.stones(20 + side, [X, Y], (step * 1.9, step), (0, 1)) + .75 * np.exp(-np.maximum(up, 0) / 3.6) + .55 * wound + 1.15 * ease(3.4, .3, crest[:, None] - Y[None]) - .80 + (calm - 1) * .22
+            b = ease(0, .10 if fine else .16, m); d = .11 + .13 * np.clip(m, 0, 1) + .10 * np.clip(n(12 + side, [X, Y], (1.1, .8), 2, .6, (0, 1)), -.8, 1); small = .013 * n(14 + side, [X, Y], (1.5, 1.1), 2, .5, (0, 1)) + (.007 * n.stones(24, [X, Y], (.27, .055), (0, 1)) if fine else 0)
+            sill = s.spring - .35; proud = (np.abs(Y - sill) < .15) * .11 + (np.abs(Y - top + 2.75) < .17) * .15; proud = proud[None] * (n.stones(26 + side, [X, Y], (.62, .4), (0, 1)) > -.62); half.append(f4(DEPTH / 2 + (1 - b) * (proud + small) - b * d)); bare.append(f4(b))
+        # feet: the footing comes out of the ground wider than the pier, and above it damp, carts and goats have eaten a waist
+        eat = np.clip(.42 + .75 * n(30, [X, Y], (3.2, 1.3), 2, .6, (0, 1)) + .3 * n.stones(31, [X, Y], (.5, .33), (0, 1)), 0, 1.5) * np.exp(-((up - 1.35) / .85) ** 2) * .34 * (.35 + .65 * calm); toe = np.clip(.50 + .45 * n(32, [xq, yq], (1.3, .5), 2, .6, (0, 1)) + .35 * n.stones(33, [X, Y], (.62, .33), (0, 1)), 0, 1.2) * ease(.60, .48, up - .22 * n.stones(34, [X, Y], (1.1, 9), (0, 1))) * .26; belt = f4(toe - eat); half = [q + belt for q in half]; raw = f4(np.maximum(ease(.85, .45, up), ease(.12, .3, eat)))
+        far_side = W < 0; H_ = lambda pair: np.where(far_side[None, None], pair[0][..., None], pair[1][..., None]); core = np.maximum(H_(bare), raw[..., None]); lump = n(40, [X, Y, W], (.42, .34, .42), 2 if brick else 1, .6); face = np.abs(w) - H_(half) + core * lump * (.075 if brick else .05)
+        # tunnels under the arches, and what their sides lost
+        room = np.full(sh[:2], -9., "f4"); mended = np.zeros(sh[:2], bool); xx, yy = X[:, None], Y[None]
+        for k, (p, q, sp) in enumerate(bays):
+            c, r = (p + q) / 2, (q - p) / 2; lined = s.fate["lined"].get(k)
+            if lined: r -= lined; mended |= (np.abs(xx - c) < r + .95) & (yy < sp + r + .95) & (np.abs(xx - c) > r - .5)
+            room = np.maximum(room, np.where(yy > sp, r - np.hypot(xx - c, yy - sp), r - np.abs(xx - c)))
+        wq = np.floor(W / (step * 1.4)) * step * 1.4; jamb = n(50, [X, yq, wq], (7.0, 2.6, 1.9), 2, .6) + .30 * n.stones(51, [X, Y, W], (9, step, step * 1.8)) + (.55 * np.exp(-np.maximum(up, 0) / 3.0) - .66 + (calm - 1) * .22)[..., None]; jb = ease(0, .10 if fine else .16, jamb); void = room[..., None] + jb * (.10 + .15 * np.clip(jamb, 0, 1) + .07 * lump) + (0 if h > .15 else .012 * n(52, [X, Y, W], (5, .5, .7))) - belt[..., None] * .8; near_room = room[..., None] > -.42; core = np.maximum(core, np.where(near_room & (face < -.28), np.maximum(jb, raw[..., None]), 0))
+        lid = y - crest[:, None, None] - .20 * n.stones(60, [X, Y, W], (.7, .33, .6)); body = np.maximum(np.maximum(face, void), lid)
+        # corners are the first to go: course by course, a finger here and an arm there
+        gone = np.clip(n(70, [xq, yq], (3.4, 2.3), 2, .55, (0, 1)) + .30 * n.stones(71, [X, Y], (4.0, step), (0, 1)) + .22 * n.stones(73, [X, Y], (4.0, step * 3), (0, 1)) + .40 * np.exp(-np.maximum(up, 0) / 2.0) - .42, 0, 1.0) * (.30 + .70 * calm); gone = f4(.022 + .020 * n.stones(74, [X, Y], (4.0, step), (0, 1)) + .62 * gone); arch = ease(s.spring - .2, s.spring + .5, Y)[None]; gone = gone * (1 - .45 * arch)
+        body = np.maximum(body, (face + void) * .7071 + gone[..., None]); body = np.maximum(body, (face + lid) * .7071 + .09 + f4(.24 * np.clip(n(72, [X], 1.7, 2, dims=(0,)), -.7, 1))[:, None, None] * calm[..., None]); core = np.maximum(core, np.where((face > -.5) & (lid > -.9), 1, 0)); core = np.maximum(core, ease(.10, .16, gone)[..., None] * ((face + void) > -1.42 * gone[..., None] - .22))
+        body = np.maximum(body, np.maximum(-x, x - L) - 1.6)
+        # what came down. At the two ends of a gap the arch still tries: a stub of it hangs in the air
+        heap = np.zeros((len(X), len(W)), "f4")
+        for p, q, sp, (s0, s1), (k0, k1), piers, stones in s.cuts:
+            ragged = .55 * n(80, [xq, yq, W], (1.5, 1.6, 1.8), 2, .6) + .30 * n.stones(81, [X, Y, W], (.8, step, .75)); hi = np.maximum(y - sp - 1, 0); cut = np.minimum(x - (p + s0 - k0 * hi), (q - s1 + k1 * hi) - x)
+            for a1, b1, H, tilt in piers: m = (a1 + b1) / 2; cut = np.minimum(cut, np.maximum(np.abs(x - m) - PIER / 2 - .5, y - (g + H + (x - m) * tilt)))
+            if H_ is not None: body = np.maximum(body, cut + ragged); core = np.maximum(core, cut + ragged > -.55)
+            for m, z, hh, r in stones: m = (p + q) / 2 + m * ((q - p) / 2 + 1); heap = np.maximum(heap, f4(hh * np.exp(-((X[:, None] - m) ** 2 + (W[None] - z) ** 2) / r ** 2)))
+            ch = np.minimum(.46 - np.abs(w), np.minimum(y - (top - 2.35), top - .75 - y)); body = np.maximum(body, np.where((x > p - 2.6) & (x < q + 2.6), ch, -9))      # the channel, seen in section where it was cut
+        kind = np.zeros(sh, "f4"); kind[mended] = 1; kind *= 1 - .8 * core
+        # walls somebody built into an arch, to keep animals in or the rest of it up; and buttresses against a pier
+        for k, H in s.fate["walled"].items(): p, q, sp = bays[k]; fill = np.maximum(np.maximum(np.maximum(p - .2 - x, x - q - .2), np.abs(w + .35) - .42), y - (g + H) - .35 * n(83, [X, Y], (1.1, .6), 2, .5, (0, 1))[..., None]) + lump * .03; m = fill < body; kind[m] = 1; core = np.where(m, 0, core); body = np.minimum(body, fill)
+        for k, (H, side) in s.fate["props"].items(): m = bays[k][0] - PIER / 2; out = DEPTH / 2 - .3 + 2.3 * np.clip(1 - (y - g) / H, 0, 1) ** .9; prop = np.maximum(np.maximum(np.abs(x - m) - 1.05, w * side - out), np.maximum(-(w * side), y - (g + H))) + lump * .05; m = prop < body; kind[m] = 1; core = np.where(m, .15, core); body = np.minimum(body, prop)
+        # the holes of the scaffolding, where one passes close enough to see that they are holes
+        if fine:
+            for u, v, e, hgt, side in s.putlogs(): i0, i1, j0, j1 = *np.searchsorted(X, (u - e, u + e)), *np.searchsorted(Y, (v, v + hgt)); i0 < i1 <= len(X) - 1 and np.maximum(body[i0:i1, j0:j1], np.where(w[0, 0] * side > DEPTH / 2 - .42, .05, -9), out=body[i0:i1, j0:j1])
+        foot = np.zeros((len(X), len(W)), "f4")
+        for k in range(len(bays) + 1): m = bays[k][0] - PIER / 2 if k < len(bays) else bays[-1][1] + PIER / 2; d = np.maximum(np.maximum(np.abs(X[:, None] - m) - PIER / 2, np.abs(W[None]) - DEPTH / 2), 0); foot = np.maximum(foot, s.feet[k] * np.exp(-(d / .45) ** 2))
+        earth = y - g - (np.maximum(foot, heap) * (1 + .3 * n(84, [X, W], .9, 2, .5, (0, 2))))[:, None] + .12; soil = earth < body; body = f4(np.minimum(body, earth)); body[:, :, 0] = body[:, :, -1] = body[0] = body[-1] = body[:, -1] = 1
+        from scipy.ndimage import median_filter
+        if not fine: body = median_filter(body, 3)      # a sheet one step of the grid thick, a splinter alone in the air: no mason leaves those
+        return body, (X, Y, W), dict(core=f4(np.broadcast_to(core, sh)), kind=kind, soil=f4(soil), blot=f4(np.broadcast_to(n(90, [X, Y], 9, 1, dims=(0, 1))[..., None], sh)), fine=f4(n(91, [X, Y, W], 1.1, 2))), gr
+    def putlogs(s):
+        """Where the beams of the scaffolding went in. Whoever built it had an eye and no ruler: rows a little off, some holes closed, some that have since grown."""
+        if "logs" in s.near: return s.near["logs"]
+        r = np.random.default_rng(60 + s.i); out = []; y = s.floor(s.L / 2) + 2.0
+        while y < s.top - 1.3:
+            for side in (-1, 1):
+                u = r.uniform(.2, 1.6)
+                while u < s.L - .3:
+                    if r.random() < .64: e = float(np.clip(r.lognormal(-2.55, .32), .05, .17)); out.append((u, y + r.normal(0, .06), e, e * r.uniform(1.6, 2.7), side))
+                    u += float(np.clip(r.normal(1.65, .42), .8, 3.0))
+            y += float(np.clip(r.normal(1.62, .26), 1.1, 2.4))
+        s.near["logs"] = out; return out
+    def solid(s, u, y, w):
+        """Distance from the wall at one point, read on the grid the leg was drawn with: negative in the masonry."""
+        G, (X, Y, W) = s.near["grid"]; h = X[1] - X[0]; return float(sample(G, np.array([[(u - X[0]) / h, (y - Y[0]) / h, (w - W[0]) / h]]))[0])
+    def flush(s, u, y, side, reach=.09):
+        """Whether the facing is still there: full just behind its plane, empty just before it."""
+        return s.solid(u, y, side * (DEPTH / 2 - reach)) < -.01 and s.solid(u, y, side * (DEPTH / 2 + .16)) > 0
 STRAY = .13      # metres a corner may stand off the wall it was cut from
 def rest(V, W, h):
     """Fewer triangles must not mean longer thorns: a corner that left the wall goes back to it."""
     from scipy.spatial import cKDTree
-    d, i = cKDTree(W).query(V); far = d * h > STRAY; V = np.where(far[:, None], W[i], V); return V, int(far.sum())
-_made = []
-def skin(S, G, axes, h, fields, ground, frame, keep, chunk, split=None, clip=None, hollow=None):
-    """Triangles of a field with their colour and their light. `split`: between these two places along the wall a phone keeps this skin and a computer gets a finer one. `clip`: what to keep of it. `hollow`: the same field blurred, which tells a crack from a corner."""
-    X, Y, W = axes; a, U3, W3, top, floor = frame; V, F = nets(G); y_ = Y[0] + V[:, 1] * h; gg = np.interp(X[0] + V[:, 0] * h, X, ground); F = F[(y_[F] > gg[F] - .25).any(1)]
-    if clip: x_ = X[0] + V[:, 0] * h; F = F[((x_[F] > clip[0]) & (x_[F] < clip[1])).all(1)]
-    use = np.unique(F); new = -np.ones(len(V), int); new[use] = np.arange(len(use)); V, F = V[use], new[F]; whole = V; V, F = thin(V, F, keep); V, back = rest(V, whole, h)
-    n = np.stack([sample(np.gradient(G, axis=k), V) for k in range(3)], 1); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-6)[:, None]
-    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); flip = (fn * n[F].mean(1)).sum(1) < 0
-    if flip.mean() > .5: F = F[:, ::-1]; fn = -fn
-    k = max(1, round(.2 / h)); G0 = G[::k, ::k, ::k]; E = light(S, G0, V / k, n, h * k, (U3, W3), floor)      # the light does not need the fine grid
-    lum = E @ [.2126, .7152, .0722]; E = E * .28 + lum[:, None] * np.array([1.13, .98, .80]) * .72      # what bounces between brown walls is brown: a ruin in the shade is never blue
-    lx, ly, lw = X[0] + V[:, 0] * h, Y[0] + V[:, 1] * h, W[0] + V[:, 2] * h; P = v3(a[0], 0, a[1]) + lx[:, None] * U3 + ly[:, None] * UP + lw[:, None] * W3; NN = n[:, :1] * U3 + n[:, 1:2] * UP + n[:, 2:] * W3
-    fg = lambda A: sample(np.asarray(A, "f4"), V / (np.array(G.shape) - 1) * (np.array(A.shape) - 1)); naked, new_, dirt = fg(fields["core"]), fg(fields["kind"]), fg(fields["soil"]); gl = np.interp(lx, X, ground); blot = fg(fields["blot"]); fine = fg(fields["fine"])
+    d, i = cKDTree(W).query(V); far = d * h > STRAY; return np.where(far[:, None], W[i], V)
+LAP = .30         # how far the wall beside the road goes on over its neighbour
+def skin(S, leg, cut, h, want, name, clip=None, eye=None, tone=(1, 1, 1)):
+    """Triangles of a field with their colour and their light, about `want` of them. `clip`: the stretch to keep, inside or outside of it."""
+    from scipy.ndimage import gaussian_filter
+    G, (X, Y, W), fields, gr = cut; U3, W3, top, floor = leg.U3, leg.W3, leg.top, leg.floor; V, F = nets(G); y_ = Y[0] + V[:, 1] * h; gg = np.interp(X[0] + V[:, 0] * h, X, gr); F = F[(y_[F] > gg[F] - .25).any(1)]
+    if clip: x_ = X[0] + V[:, 0] * h; inn = ((x_[F] > clip[0]) & (x_[F] < clip[1])).all(1); F = F[inn if clip[2] else ~inn]
+    use = np.unique(F); new = -np.ones(len(V), int); new[use] = np.arange(len(use)); V, F = V[use], new[F]; whole = V; V, F = thin(V, F, min(1, want / len(F))); V = rest(V, whole, h)
+    n = np.stack([sample(np.gradient(G, axis=k), V) for k in range(3)], 1); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-6)[:, None]; fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); flip = (fn * n[F].mean(1)).sum(1) < 0
+    if flip.mean() > .5: F = F[:, ::-1]
+    k = max(1, round(.2 / h)); E = light(S, G[::k, ::k, ::k], V / k, n, h * k, (U3, W3), floor); lum = E @ [.2126, .7152, .0722]; E = E * .28 + lum[:, None] * np.array([1.13, .98, .80]) * .72      # what bounces between brown walls is brown: a ruin in the shade is never blue
+    lx, ly, lw = X[0] + V[:, 0] * h, Y[0] + V[:, 1] * h, W[0] + V[:, 2] * h; P = v3(leg.a[0], 0, leg.a[1]) + lx[:, None] * U3 + ly[:, None] * UP + lw[:, None] * W3; NN = n[:, :1] * U3 + n[:, 1:2] * UP + n[:, 2:] * W3; fg = lambda A: sample(A, V); naked, new_, dirt, blot, fine = (fg(fields[k]) for k in ("core", "kind", "soil", "blot", "fine")); gl = np.interp(lx, X, gr); hollow = fg(gaussian_filter(G, .14 / h)) - fg(G)
     alb = np.array(BRICK) * (1 - naked[:, None]) + np.array(CORE) * naked[:, None]; alb = alb * (1 - new_[:, None]) + np.array(MEND) * new_[:, None]; band = np.sin(ly * 7.9 + 2.2 * np.sin(ly * 1.7) + 1.4 * blot) * np.clip(.5 + .8 * np.sin(lx * .9 + ly * .35), 0, 1); alb = alb * (1 + .26 * blot + .20 * fine + .085 * band - .17 * (np.abs((ly - top) % 1.48 - .74) < .075) * (1 - naked))[:, None] * np.where((fine > .35)[:, None], [1.04, .98, .90], 1)      # some courses were laid with bricks from another kiln; and no two square metres have the same history
-    if hollow is not None: alb = alb * np.clip(1 + 4.0 * np.minimum(fg(hollow), .02), .30, 1.08)[:, None] ** (1 - .5 * naked[:, None])
+    alb = alb * np.clip(1 + 4.0 * np.clip(hollow, -.17, .03), .34, 1.10)[:, None]
     # rain runs down from the crest and leaves it black; the feet are the colour of the field
-    soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(.75, .05, ly - gl) * .6, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]
-    if fields.get("eye") is not None: alb = alb * (1 + ease(18, 70, np.abs(lx - fields["eye"]))[:, None] * np.array([.38, .0, -.40]))      # the air between is blue: what is far must be browner than brown to arrive brown
+    soot = ease(3.2, .2, top - ly) * .30 + .16 * ease(.2, .8, blot); alb = alb * (1 - soot)[:, None] * np.where(soot[:, None] > 0, 1 - soot[:, None] * np.array([.12, .02, -.08]), 1); e = np.maximum(ease(.75, .05, ly - gl) * .6, dirt); alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]; alb = alb * (np.array(tone) if eye is None else 1 + ease(18, 70, np.abs(lx - eye))[:, None] * (np.array(FAR) - 1))
     # two materials: bricks, and the rubble they were hiding
-    rough = np.maximum(naked, dirt)[F].mean(1) > .5; t_ = lx[F]; under = None if split is None else (t_.min(1) > split[0][0] - LAP) & (t_.max(1) < split[0][1] + LAP)      # only what lies whole under the fine skin leaves: choosing by its middle, a big triangle took its far corner away with it and one saw the sky through the masonry
-    ax = np.abs(np.stack([n[F].mean(1)[:, k] for k in range(3)], 1)).argmax(1); reg = REG(); tris = 0
+    rough = np.maximum(naked, dirt)[F].mean(1) > .5; ax = np.abs(n[F].mean(1)).argmax(1); reg = REG()
     for mat, m in (("roman", ~rough), ("core", rough)):
         mean = np.array(reg["sets"][reg["materials"][mat]["set"]]["mean"])
         for axis in range(3):
-            for name, part in ((chunk, None),) if split is None else ((chunk, False), (split[1] + chunk, True)):
-                f = m & (ax == axis); f = F[f if part is None else f & (under == part)]
-                if not len(f): continue
-                ids, inv = np.unique(f, return_inverse=True); q = inv.reshape(-1, 3); uv = {0: np.stack([lw[ids] + 7, ly[ids]], 1), 1: np.stack([lw[ids] + 3, lx[ids]], 1), 2: np.stack([lx[ids], ly[ids]], 1)}[axis]; t = np.clip(alb[ids] * E[ids] / mean, 0, 1) ** (1 / 2.2); S.bag.add(name, mat, P[ids], NN[ids], q, uv, np.concatenate([t, np.full((len(t), 1), .7)], 1), (.25, 0, .15, 0)); tris += len(q)
-    _made.append(tris); return E, n, ly, gl
-def close(S, G, axes, h, fields, ground, frame, chunk, span, bays, spring, rng):
-    """The same wall where somebody rides past it, on a grid as fine as a course of bricks: corners worn round, bricks gone in handfuls down to the rubble,
-    the square holes of the scaffolding. Only for computers; it lies a finger over the coarse one, which goes on for a hand under its two ends."""
-    from scipy.ndimage import map_coordinates, gaussian_filter
-    X, Y, W = axes; u0, u1 = span[0] - .5, span[1] + .5; f = COURSE; x, w = np.arange(u0, u1, f), np.arange(-DEPTH / 2 - 1.1, DEPTH / 2 + 1.1, f); g = float(np.interp((u0 + u1) / 2, X, ground)); y = np.arange(np.floor((g - 1.2) / f) * f, Y[-1], f)
-    at = np.meshgrid((x - X[0]) / h, (y - Y[0]) / h, (w - W[0]) / h, indexing="ij"); g_ = map_coordinates(G, at, order=1, mode="nearest").astype("f4"); sh = g_.shape; r2 = np.random.default_rng(4100)
-    low = {k: v if k in ("blot",) else map_coordinates(np.asarray(v, "f4"), at, order=1, mode="nearest").astype("f4") for k, v in fields.items() if k not in ("blot", "eye")}; low["blot"] = map_coordinates(np.asarray(fields["blot"], "f4"), at, order=1, mode="nearest").astype("f4"); core = low["core"]
-    # a smooth field first: the coarse grid left steps of its own
-    fade = (ease(0, .9, np.minimum(x - span[0], span[1] - x)))[:, None, None]; soil = low["soil"] > .5; g_ = g_ + .13 * soil * fade; g_ = gaussian_filter(g_, 1.2) * (1 - fade) + gaussian_filter(g_, 3.2) * fade      # a wall goes straight into the pavement, it does not melt into it
-    big, mid, small = fbm(r2, sh, f, 1.5, 2), fbm(r2, sh, f, .55, 2), fbm(r2, sh, f, .20, 2); high = (y - g)[None, :, None]
-    # corners: worn to an arc, more where carts and goats pass, never all along
-    for s, k in ((2.2, .75), (5.0, .55)): g_ = g_ + np.clip(gaussian_filter(g_, s) - g_, 0, .25) * (k + .9 * np.clip(big + .5 * mid + .25 * np.exp(-np.maximum(high, 0) / 2), 0, 1.4)) * fade
-    # the face stays in one plane, a finger in or out by the brick; where it is gone it is gone by the brick too, and what is left behind is rubble
-    j = np.arange(sh[1]); brick = lambda along: r2.uniform(-1, 1, (int(along.max() / .25) + 4, sh[1])).astype("f4")[np.clip(((along[:, None] - along.min()) / .25 + .5 * (j % 2)[None]).astype(int), 0, None), j[None]]
-    bx, bw = brick(x)[:, :, None], brick(w - w.min())[:, :, None].transpose(2, 1, 0); one = .5 * (bx + bw)
-    lack = big + .55 * mid + .30 * one + .30 * np.exp(-np.maximum(high, 0) / 2.5) + .25 * core; hole = ease(.64, .69, lack); depth = .055 + .15 * np.clip(.5 + .7 * small + .5 * mid, 0, 1.3)
-    cut = hole * depth + core * (.055 * small + .045 * mid) + (1 - np.maximum(hole, core)) * (.010 * mid + .009 * one); core = np.maximum(core, np.minimum(1, hole * 1.4))
-    # scaffolding: a square hole every five feet, and the row above over the gaps of the row below
-    face = np.abs(np.abs(w) - DEPTH / 2) < .55
-    for q, hy in enumerate(np.arange(g + 1.9, Y[-1] - 1, 1.62)):
-        for hx in np.arange(span[0] + .4 + .8 * (q % 2), span[1], 1.6): hx += r2.normal(0, .08); hw = r2.uniform(.055, .075); m = np.maximum(np.abs(x - hx) - hw, 0)[:, None] + np.maximum(np.abs(y - hy) - .06, 0)[None]; r2.random() < .86 and np.maximum(cut, np.where((m < .02)[:, :, None] & face[None, None], .24, 0), out=cut)
-    g_ = g_ + np.where(soil, .02 * mid, cut) * fade - .012 * fade; g_[:, :, 0] = g_[:, :, -1] = 1; g_[:, -1] = 1; g_ = np.asarray(g_, "f4"); lump = blocks(r2, x, y, w, (.17, .11, .15)); g_ = g_ + np.where(soil, 0, core * .042 * lump * fade); low["core"] = core; hollow = gaussian_filter(g_, 2.6)
-    skin(S, g_, (x, y, w), f, low, np.interp(x, X, ground), frame, CLOSE, "rich_" + chunk, clip=(span[0] - LAP, span[1] + LAP), hollow=hollow - 0); print(f"  skin beside the road: {_made[-1]}"); return 0
-COURSE, CLOSE = .055, .16      # metres from a course to the next, and how much of that grid is worth its triangles
-def leg(S, i, a, b, top, bays, spring, floor, h, fate, rng, keep=1.0, chunk="aqueduct", eye=None, span=None):
-    """`bays`: (left, right, height of the springing). `fate`: what happened to them, by number. `eye`: where along it somebody rides past."""
-    L = float(np.linalg.norm(b - a)); U = (b - a) / L; U3 = v3(U[0], 0, U[1]); W3 = np.cross(U3, UP); wide = 5.2; g0 = min(floor(u) for u in np.linspace(0, L, 9)) - 1.6; pad = 3.2
-    X, Y, W = np.arange(-pad, L + pad + h, h), np.arange(g0, top + 1.6, h), np.arange(-wide, wide + h, h); sh = (len(X), len(Y), len(W)); x, y, w = X[:, None, None], Y[None, :, None], W[None, None, :]; gr = np.array([floor(float(np.clip(u, 0, L))) for u in X], "f4")[:, None, None]
-    n1 = fbm(rng, sh, h, 2.6); n2 = fbm(rng, sh, h, 1.15, 2); chip = blocks(rng, X, Y, W); slow = noise(rng, sh[:2], h, 9)[..., None]
-    fallen, lined, walled, props = (fate.get(k, {}) for k in ("fallen", "lined", "walled", "props")); quiet = fate.get("quiet", set())      # quiet: bays the sun rises in, left as they are
-    calm = np.ones(len(X), "f4")
-    for k in quiet: p, q, _ = bays[k]; calm = np.minimum(calm, ease(1.5, 7, np.maximum(p - X, X - q)))
-    calm = (.35 + .65 * calm)[:, None, None]
-    # the crest: whole for a while, then the roof of the channel gone, then its walls too
-    crest = np.zeros(len(X)); u = -pad
-    while u < L + pad: l = rng.uniform(2.5, 17); crest[(X >= u) & (X < u + l)] = rng.choice([0, .35, .8, 1.7, 2.5], p=[.30, .24, .18, .16, .12]); u += l
-    k = max(1, int(.7 / h)); crest = np.convolve(np.pad(crest, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid"); crest = crest + np.abs(fbm(rng, (len(X),), h, 1.7, 3)) * .35 + np.maximum(0, noise(rng, (len(X),), h, 5)) * .5; crest = crest[:, None, None] * calm
-    # facing lost: a skin a foot thick, gone in sheets, more of it low down and next to what fell
-    wound = np.zeros(len(X))
-    for k in fallen: p, q, _ = bays[k]; wound = np.maximum(wound, 1 - ease(0, 9, np.maximum(p - X, X - q)))
-    wound = wound[:, None, None]; low = np.exp(-np.maximum(y - gr, 0) / 5.5); sides = [noise(rng, sh[:2], h, (4.6, 3.4))[..., None] + .5 * noise(rng, sh[:2], h, 1.5)[..., None] for _ in range(2)]; bare = np.where(w > 0, sides[0], sides[1]) + .55 * low + .75 * wound + .25 * ease(4, 0, top - crest - y) - .74; bare = np.broadcast_to(ease(0, .16, bare), sh)
-    sill = bays[len(bays) // 2][2] - .35; band = (np.abs(y - sill) < .27) * .17 + (np.abs(y - top + 2.75) < .27) * .24; half = DEPTH / 2 - bare * (.34 + .10 * n2 + .16 * chip) * calm - .10 * (y > top - 2.7) + band * (1 - bare) * (chip > -.75); body = np.maximum(np.abs(w) - half, y - (top - crest + chip * .16)); body = np.maximum(body, np.maximum(-x, x - L) - 2.2); core = bare.copy(); kind = np.zeros(sh, "u1")
-    # tunnels under the arches
-    room = np.full(sh[:2], -9., "f4"); xx, yy = X[:, None], Y[None, :]; mended = np.zeros(sh[:2], bool)
-    for k, (p, q, sp) in enumerate(bays):
-        c, r = (p + q) / 2, (q - p) / 2
-        if k in lined: r -= lined[k]; mended |= (np.abs(xx - c) < r + 1.0) & (yy < sp + r + 1.0) & (np.abs(xx - c) > r - .5)
-        t = np.where(yy > sp, r - np.hypot(xx - c, yy - sp), r - np.abs(xx - c)); room = np.maximum(room, t)
-    # feet: gnawed where the damp stands, each pier in its own way
-    near = noise(rng, (len(X),), h, 6)[:, None, None]; by = 1 if span is None else 1 - .75 * ease(3, 0, np.maximum(span[0] - X, X - span[1]))[:, None, None]; gnaw = by * np.exp(-((y - gr - 1.9) / 1.5) ** 2) * np.clip(.18 + .7 * near, 0, 1) * .75 * calm; grain = n1 * .35 + n2 * .35 + chip * .6      # soft where water licked it, square where a block went
-    body = np.maximum(body, room[..., None] + grain * (.03 + .24 * bare) - .16 * (np.abs(y - sill) < .27) * (1 - bare)); body = body + gnaw * np.clip(.6 + chip * .9, 0, 1.6) * .55 + np.exp(-np.maximum(y - gr - .4, 0) / 2.2) * np.where(chip > .30, .17, 0) * calm * by + grain * (.025 + .17 * bare + .12 * wound)
-    # what came down. At the two ends of a gap the arch still tries: a stub of it hangs in the air
-    dead = sorted(fallen); runs = []
-    for k in dead: runs[-1].append(k) if runs and runs[-1][-1] == k - 1 else runs.append([k])
-    heap = np.zeros((len(X), len(W)), "f4"); ragged = n1 * .45 + n2 * .2 + chip * .55
-    for run in runs:
-        p, q = bays[run[0]][0], bays[run[-1]][1]; sp = bays[run[0]][2]; s0, s1 = rng.uniform(.5, 2.1, 2); k0, k1 = rng.uniform(.06, .34, 2); cut = np.minimum(x - (p + s0 - k0 * np.maximum(y - sp - 1, 0)), (q - s1 + k1 * np.maximum(y - sp - 1, 0)) - x)
-        for k in run[:-1]:      # the pier in the middle of a gap keeps a height of its own
-            a1, b1 = bays[k][1], bays[k + 1][0]; H = fallen[k]; m = (a1 + b1) / 2; tilt = rng.uniform(-.7, .7); inside = np.maximum(np.abs(x - m) - PIER / 2 - .5, y - (gr + H + (x - m) * tilt)); cut = np.minimum(cut, inside)
-        body = np.maximum(body, cut + ragged)
-        for _ in range(3 + 3 * len(run)): m, z, hh, s = rng.uniform(p - 1, q + 1), rng.normal(0, 1.9), rng.uniform(.4, 1.5), rng.uniform(.9, 2.3); heap = np.maximum(heap, hh * np.exp(-((X[:, None] - m) ** 2 + (W[None] - z) ** 2) / s ** 2))
-        # the channel, seen in section where it was cut
-        ch = np.minimum(.46 - np.abs(w), np.minimum(y - (top - 2.35), top - .75 - y)); body = np.maximum(body, np.where((x > p - 2.6) & (x < q + 2.6), ch, -9))
-    # walls somebody built into an arch, to keep animals in or the rest of it up
-    for k, H in walled.items():
-        p, q, sp = bays[k]; fill = np.maximum(np.maximum(np.maximum(p - .2 - x, x - q - .2), np.abs(w + .35) - .42), y - (gr + H)) + n1 * .10 + n2 * .06; kind[np.broadcast_to(fill, sh) < .25] = 1; body = np.minimum(body, fill)
-    for k, (H, side) in props.items():      # buttresses against the pier on the left of bay k
-        m = bays[k][0] - PIER / 2; out = DEPTH / 2 - .3 + 2.3 * np.clip(1 - (y - gr) / H, 0, 1) ** .9; prop = np.maximum(np.maximum(np.abs(x - m) - 1.05, w * side - out), np.maximum(-(w * side), y - (gr + H))) + n1 * .09 + n2 * .05; kind[np.broadcast_to(prop, sh) < .2] = 1; body = np.minimum(body, prop)
-    kind[np.broadcast_to(mended[..., None], sh)] = 1
-    # earth against the feet
-    foot = np.zeros((len(X), len(W)), "f4")
-    for k, (p, q, _) in enumerate(bays):
-        for m in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()): d = np.maximum(np.maximum(np.abs(X[:, None] - m) - PIER / 2, np.abs(W[None]) - DEPTH / 2), 0); foot = np.maximum(foot, rng.uniform(.10, .24) * np.exp(-(d / rng.uniform(.45, .8)) ** 2))      # a wall goes straight into the field: earth heaped any higher makes it look melted
-    ground = y - gr - (np.maximum(foot, heap) * (1 + .35 * n1[:, 3, :]))[:, None, :] + .12; soil = ground < body; body = np.minimum(body, ground + n2 * .05 * (heap[:, None, :] > .3))
-    G = np.asarray(body, "f4"); G[:, :, 0] = G[:, :, -1] = G[0] = G[-1] = np.maximum(G[0].max(), 1); G[:, -1] = 1; G = tidy(G, X, eye)
-    fields = dict(core=core, kind=np.asarray(kind, "f4"), soil=np.asarray(soil, "f4"), blot=np.broadcast_to(slow, sh), fine=n2, eye=-999. if eye is None else eye); frame = (a, U3, W3, top, floor); E, n, ly, gl = skin(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, keep, f"{chunk}{i}", None if span is None else (span, "lite_")); tris = _made[-1]
-    if span is not None: tris += close(S, G, (X, Y, W), h, fields, gr[:, 0, 0], frame, f"{chunk}{i}", span, bays, spring, rng)
-    probe = lambda u_, y_, w_=0.0: float(sample(G, np.array([[(u_ - X[0]) / h, (y_ - Y[0]) / h, (w_ - W[0]) / h]]))[0]); return dict(L=L, U3=U3, W3=W3, at=lambda u_, y_, o=0.0: v3(a[0], 0, a[1]) + U3 * u_ + UP * y_ + W3 * o, probe=probe, tris=tris, runs=runs, G=G, axes=(X, Y, W), core=core, h=h, gr=gr[:, 0, 0], shade=[E[(n[:, 2] * k > .8) & (ly > gl + 8)].mean(0) for k in (-1, 1)])
-# ---- a leg seen from far away ----
-ROUGH = [1.0]      # how long a break is, over what it would be a hundred metres away
-def torn(rng, P, step=.42, deep=.34, share=.75):
-    """An outline that weather has worked on: it breaks where the bricks end, up or down a few courses, in or out by a brick or three. Never in waves."""
-    out = []; step *= 1.5 * ROUGH[0]
-    for a, b in zip(P[:-1], P[1:]):
-        a, b = np.asarray(a, float), np.asarray(b, float); l = np.linalg.norm(b - a)
-        if l < .3: out.append(a); continue
-        d = (b - a) / l; n = np.array([-d[1], d[0]]); q = 0.0; o = 0.0; out.append(a)
-        while q < l:
-            q += float(np.clip(rng.lognormal(0, .75), .3, 4.5)) * step      # long and short: breaks at an even step make a zip of it
-            if q > l - .15: break
-            e = float(np.clip(o * .55 + rng.normal(0, deep * .62), -deep, deep)) if rng.random() < share else 0.0; out += [a + d * q + n * o, a + d * q + n * e]; o = e
-    return out + [np.asarray(P[-1], float)]
-def far_leg(S, i, a, b, top, bays, spring, floor, fate, rng, chunk="aqueduct", face=1, z_=1.0):
-    """The same ruin for whoever sees it over the fields. A field of distances on a coarse grid makes clay of it: here its front is drawn, with every break
-    where a brick ends, and cut out as deep as it is. The skin of bricks is a sheet of its own a foot thick, and where it fell off one sees its edge. `face`: the side the road looks at."""
-    import shapely
-    from shapely.geometry import Polygon, box as sbox
-    from shapely.ops import unary_union
-    from .ground import earclip, polys
-    ROUGH[0] = 1.25 * z_; L = float(np.linalg.norm(b - a)); U = (b - a) / L; U3 = v3(U[0], 0, U[1]); W3 = np.cross(U3, UP); fallen, lined, walled, props = (fate.get(k, {}) for k in ("fallen", "lined", "walled", "props")); g0 = min(floor(u) for u in np.linspace(0, L, 9)) - 1.2
-    # the crest: whole for a while, then the roof of the channel gone, then its walls too
-    crest = [(-.2, g0), (-.2, top - 1)]; u = -.2; y = 0.0
-    while u < L:
-        l = rng.uniform(2.5, 15); goal = rng.choice([0, .35, .8, 1.7, 2.6], p=[.28, .24, .2, .16, .12]); e = min(L, u + l)
-        while u < e: y += np.clip(goal - y, -.62, .62) + rng.normal(0, .10); y = max(0, y); q = min(e, u + rng.uniform(.5, 2.2) * z_); crest += [(u, top - y), (q, top - y + rng.uniform(-.05, .05))]; u = q
-    wall = Polygon(crest + [(L, g0)]).buffer(0); cut = []; heal = []
-    for k, (p, q, sp) in enumerate(bays):
-        if k in fallen: continue
-        c, r = (p + q) / 2, (q - p) / 2 - lined.get(k, 0); t = np.linspace(np.pi, 0, 13 if z_ < 1.5 else 9); ring = [(c + np.cos(x) * r, sp + np.sin(x) * r) for x in t]; whole = k in lined
-        left = [(c - r, g0 - 1), (c - r, sp)] if whole else torn(rng, [(c - r, g0 - 1), (c - r, sp)], .5, .17, .5); right = [(c + r, sp), (c + r, g0 - 1)] if whole else torn(rng, [(c + r, sp), (c + r, g0 - 1)], .5, .17, .5); cut.append(Polygon(left + ring[1:-1] + right).buffer(0)); whole and heal.append(sbox(c - r - 1.0, g0, c + r + 1.0, sp + r + .9))
-        for m in (p, q):      # feet: a goat, a cart, eighteen winters
-            for _ in range(rng.integers(0, 3 if z_ < 1.5 else 2)): z = floor(float(np.clip(m, 0, L))) + rng.uniform(.4, 2.8); w, h = rng.uniform(.25, .6), rng.uniform(.3, .9); cut.append(sbox(m - w, z, m + w, z + h))
-    runs = []
-    for k in sorted(fallen): runs[-1].append(k) if runs and runs[-1][-1] == k - 1 else runs.append([k])
-    keepers = []
-    for run in runs:      # at the two ends of a gap the arch still tries: the masonry hangs out over the void, step by step
-        p, q, sp = bays[run[0]][0], bays[run[-1]][1], bays[run[0]][2]
-        def edge(x, sg): lean = rng.uniform(.25, .9); return torn(rng, [(x, g0 - 1), (x, sp - .5), (x + sg * lean * .5, sp + 1.6), (x + sg * (lean + rng.uniform(.4, 1.3)), top + 2)], .55, .42, .95)
-        cut.append(Polygon(edge(p + rng.uniform(-.5, .1), 1) + edge(q + rng.uniform(-.1, .5), -1)[::-1]).buffer(0))
-        for k in run[:-1]:
-            H = fallen[k]; m0, m1 = bays[k][1], bays[k + 1][0]
-            if H > .5: f = floor((m0 + m1) / 2); h1, h2 = H + rng.uniform(-1.2, 1.2), H + rng.uniform(-1.2, 1.2); keepers.append(Polygon(torn(rng, [(m0, g0), (m0 + .1, f + h1 * .6), (m0 + rng.uniform(.2, .8), f + h1), (m1 - rng.uniform(.2, .8), f + h2), (m1 - .1, f + h2 * .6), (m1, g0)], .5, .3, .9)).buffer(0))
-    wall = unary_union([q for q in polys(wall.difference(unary_union(cut))) if q.area > 1.5 and q.bounds[1] < g0 + 2] + keepers).simplify(.05 * z_); shapely.prepare(wall); mend = unary_union(heal) if heal else Polygon(); fills = []
-    for k, H in walled.items(): p, q, sp = bays[k]; f = floor((p + q) / 2); fills.append(Polygon([(p - .2, g0)] + torn(rng, [(p - .2, f + H + rng.uniform(-.6, .6)), (q + .2, f + H + rng.uniform(-.6, .6))], .7, .4) + [(q + .2, g0)]).buffer(0).difference(wall))
-    # facing lost, in sheets with corners: more of it low down and next to what fell
-    lost = []; gaps = [bays[r_[0]][0] for r_ in runs] + [bays[r_[-1]][1] for r_ in runs]
-    for _ in range(int(L * .42 / z_ ** 1.5)):
-        x = rng.uniform(0, L) if not gaps or rng.random() < .6 else rng.choice(gaps) + rng.normal(0, 3); z = floor(float(np.clip(x, 0, L))) + (rng.exponential(4) if rng.random() < .6 else rng.uniform(4, top)); w, h = rng.uniform(.6, 2.8) * z_ ** .5, rng.uniform(.5, 2.3) * z_ ** .5
-        lost.append(Polygon(torn(rng, [(x - w, z), (x - w * rng.uniform(.4, 1), z + h), (x + w * rng.uniform(.3, 1), z + h * rng.uniform(.8, 1.2)), (x + w, z + h * .3), (x + w * .4, z - h * .4), (x - w, z)], .5, .2, .8)[:-1]).buffer(0))
-    skin_ = wall.difference(unary_union(lost)).simplify(.05 * z_).union(wall.intersection(mend)); skin_ = unary_union([q for q in polys(skin_) if q.area > .8 * z_]); shapely.prepare(skin_); half, foot = DEPTH / 2, .34
-    # what the light sees of it
-    h = .8; X, Y, W = np.arange(-3, L + 3, h), np.arange(g0, top + 1.6, h), np.arange(-4.4, 4.5, h); xx, yy = np.meshgrid(X, Y, indexing="ij"); inn = shapely.contains_xy(wall, xx.ravel(), yy.ravel()).reshape(xx.shape); gr = np.array([floor(float(np.clip(u_, 0, L))) for u_ in X]); G = np.where((inn[..., None] & (np.abs(W) < half)) | (yy < gr[:, None])[..., None], -1., 1.).astype("f4"); reg = REG(); tris = 0; blot = lambda x, y, k: np.sin(x * .23 * k + 1.9 * np.sin(y * .31 * k + i)) * np.sin(y * .27 * k + 1.3 * np.sin(x * .37 * k + 2 * i))
-    at = lambda u_, y_, o=0.0: v3(a[0], 0, a[1]) + U3 * u_ + UP * y_ + W3 * o; Ef = {}
-    def put(V, n, F, bare, new=0, dark=1.0, name=None):
-        nonlocal tris; V = np.asarray(V, float); N = np.broadcast_to(np.asarray(n, float), V.shape); F = np.asarray(F); E = light(S, G, np.stack([(V[:, 0] - X[0]) / h, (V[:, 1] - Y[0]) / h, (V[:, 2] - W[0]) / h], 1), N, h, (U3, W3), floor); lum = E @ [.2126, .7152, .0722]; E = E * .28 + lum[:, None] * np.array([1.13, .98, .80]) * .72; lx, ly, lw = V.T; gl = np.interp(lx, X, gr)
-        c = np.array(BRICK) * (1 - bare) + np.array(CORE) * bare; c = c * (1 - new) + np.array(MEND) * new; alb = np.tile(c, (len(V), 1)) * (dark * (1 + .20 * blot(lx, ly, 1) + .13 * blot(lx + 9, ly, 3.1)))[:, None]; soot = ease(3.4, .1, top - ly) * .34 + .16 * ease(.2, .8, blot(lx, ly * .2, .8)); alb *= (1 - soot)[:, None]; e = ease(1.2, .0, ly - gl) * .6; alb = alb * (1 - e[:, None]) + np.array(EARTH) * e[:, None]; alb = alb * np.array([1.38, 1.0, .60])      # the air between is blue: what is far must be browner than brown to arrive brown
-        P = v3(a[0], 0, a[1]) + lx[:, None] * U3 + ly[:, None] * UP + lw[:, None] * W3; NN = N[:, :1] * U3 + N[:, 1:2] * UP + N[:, 2:] * W3; g = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); F = np.where(((g * NN[F[:, 0]]).sum(1) < 0)[:, None], F[:, ::-1], F); mat = "core" if bare > .5 else "roman"; mean = np.array(reg["sets"][reg["materials"][mat]["set"]]["mean"]); ax = np.abs(np.asarray(n, float)).reshape(-1, 3).mean(0).argmax(); uv = {0: np.stack([lw + 7, ly], 1), 1: np.stack([lw + 3, lx], 1), 2: np.stack([lx, ly], 1)}[int(ax)]
-        S.bag.add(name or f"{chunk}{i}", mat, P, NN, F, uv, np.concatenate([np.clip(alb * E / mean, 0, 1) ** (1 / 2.2), np.full((len(V), 1), .7)], 1), (.25, 0, .15, 0)); tris += len(F); return E
-    def front(g, w, sg, cell, **k):
-        V, F, n = [], [], 0; x0, y0, x1, y1 = g.bounds
-        for x in np.arange(np.floor(x0 / cell[0]) * cell[0], x1, cell[0]):
-            for y_ in np.arange(np.floor(y0 / cell[1]) * cell[1], y1, cell[1]):
-                for q in polys(g.intersection(sbox(x, y_, x + cell[0], y_ + cell[1]))): v, f = earclip(q); V.append(v); F.append(f + n); n += len(v)
-        if V: V, F = np.vstack(V), np.vstack(F); return V, put(np.column_stack([V, np.full(len(V), w * sg)]), (0, 0, sg), F, **k)
-    def sides(g, w0, w1, **k):
-        for q in polys(g):
-            for ring in (q.exterior, *q.interiors):
-                C = np.array(ring.coords); C = C if ring.is_ccw else C[::-1]; C = C if ring is q.exterior else C[::-1]; d = np.diff(C, axis=0); l = np.linalg.norm(d, axis=1); ok = (l > .01) & (np.maximum(C[:-1, 1], C[1:, 1]) > g0 + .3); A, B, d, l = C[:-1][ok], C[1:][ok], d[ok], l[ok]; n = np.stack([d[:, 1], -d[:, 0], 0 * l], 1) / l[:, None]
-                for axis in (0, 1):
-                    m = (np.abs(n[:, 0]) >= np.abs(n[:, 1])) == (axis == 0); c = int(m.sum())
-                    if c: V = np.stack([np.column_stack([A[m], np.full(c, w0)]), np.column_stack([B[m], np.full(c, w0)]), np.column_stack([B[m], np.full(c, w1)]), np.column_stack([A[m], np.full(c, w1)])], 1).reshape(-1, 3); j = np.arange(c)[:, None] * 4; put(V, np.repeat(n[m], 4, 0), np.concatenate([j + [0, 1, 2], j + [0, 2, 3]]), **k)
-    sg = face; res = front(skin_, half, sg, (4.4 * z_, 3.0 * z_), bare=0); body = half - foot; bare_ = wall.difference(skin_.buffer(-.05)); front(bare_, body, sg, (9.0, 6.0), bare=1); front(wall, half - .06, -sg, (13.0, 9.0), bare=0); sides(skin_, sg * body, sg * half, bare=0, dark=.92); sides(wall, -sg * (half - .06), sg * body, bare=.4, dark=.9)
-    for y0, y1, o in ((spring - .75, spring - .28, .13), (top - 2.95, top - 2.45, .17)): g = skin_.intersection(sbox(-1, y0, L + 1, y1)); g.is_empty or (front(g, half + o, sg, (9, 9), bare=0, dark=1.12), sides(g, sg * half, sg * (half + o), bare=0, dark=.8))
-    for y_ in np.arange(np.floor(g0) + 3.1, top - 1.2, 1.48 if z_ < 1.2 else 2.96) if z_ < 1.5 else ():      # five rows of small bricks, one of large flat ones, all the way up: from the road it is lines
-        g = skin_.intersection(sbox(-1, y_, L + 1, y_ + .13)); g.is_empty or front(g, half + .025, sg, (40, 40), bare=0, dark=.62, name=f"rich_{chunk}{i}")
-    for g in fills:
-        if not g.is_empty: front(g, -.35 + .42 if sg > 0 else .35 + .42, sg, (3, 2.4), bare=0, new=1); front(g, .42, -sg, (6, 5), bare=0, new=1); sides(g, -.78, .78, bare=0, new=1)
-    def probe(u_, y_, w_=0.0): return -1.0 if shapely.contains_xy(wall, u_, y_) and abs(w_) <= (half if (w_ * sg < 0 or shapely.contains_xy(skin_, u_, y_)) else body) else 1.0
-    lit = res[1][res[0][:, 1] > floor(L / 2) + 6].mean(0); return dict(L=L, U3=U3, W3=W3, at=at, probe=probe, tris=tris, runs=runs, h=.25, far=True, shade=[lit, lit])
+            f = F[m & (ax == axis)]
+            if not len(f): continue
+            ids, inv = np.unique(f, return_inverse=True); q = inv.reshape(-1, 3); uv = {0: np.stack([lw[ids] + 7, ly[ids]], 1), 1: np.stack([lw[ids] + 3, lx[ids]], 1), 2: np.stack([lx[ids], ly[ids]], 1)}[axis]; t = np.clip(alb[ids] * E[ids] / mean, 0, 1) ** (1 / 2.2); S.bag.add(name, mat, P[ids], NN[ids], q, uv, np.concatenate([t, np.full((len(t), 1), .7)], 1), (.25, 0, .15, 0))
+    leg.shade = [E[(n[:, 2] * k > .8) & (ly > gl + 8)].mean(0) for k in (-1, 1)]; return len(F)
+FAR = (1.38, 1.0, .60)      # the air between is blue: what is far must be browner than brown to arrive brown
+def tinted(leg, C, side, set_, tone=(1, 1, 1)): return np.concatenate([np.clip(np.asarray(C) * tone * leg.shade[int(side > 0)] / np.array(REG()["sets"][set_]["mean"]), 0, 1) ** (1 / 2.2), np.full((len(C), 1), .7)], 1)
+def quads(S, name, mat, Q, N, uv, C, mask=(.2, 0, .1, 0)):
+    """Loose four-cornered faces, each turned to look along its normal."""
+    if not len(Q): return 0
+    Q, N = np.asarray(Q, float), np.asarray(N, float); flip = (np.cross(Q[:, 1] - Q[:, 0], Q[:, 2] - Q[:, 0]) * N).sum(1) < 0; i = np.arange(len(Q))[:, None] * 4; F = np.where(flip[:, None, None], np.stack([i + [2, 1, 0], i + [3, 2, 0]], 1), np.stack([i + [0, 1, 2], i + [0, 2, 3]], 1)); C = np.repeat(np.asarray(C, float), 4, 0) if len(C) == len(Q) else C
+    S.bag.add(name, mat, Q.reshape(-1, 3), np.repeat(N, 4, 0), F.reshape(-1, 3), np.asarray(uv, float).reshape(-1, 2), C, mask); return len(Q) * 2
+def ring(S, leg, k, side, name, tone, near, n=18):
+    """Two rows of bricks a foot and a half long, stood on edge around the arch: they fan out, they stand proud of the wall by the thickness of a hand, and that is how one knows it is an arch.
+    Where the facing fell the ring went with it. `near`: one counts the bricks, with the lime sunk between them."""
+    p, q, sp = leg.bays[k]; lined = leg.fate["lined"].get(k, 0); c, r0 = (p + q) / 2, (q - p) / 2 - lined - .02; rng = np.random.default_rng(900 + leg.i * 40 + k * 2 + (side > 0)); at, U3, W3 = leg.at, leg.U3, leg.W3; col = np.array(MEND) * rng.uniform(.66, .84) * (1.16, 1.0, .88); pt = lambda a, r, o: at(c - np.cos(a) * r, sp + np.sin(a) * r, side * (DEPTH / 2 + o)); ray = lambda a: -np.cos(a) * U3 + np.sin(a) * UP; tris = 0; rows = ((r0, r0 + .30, .065), (r0 + .315, r0 + .60, .042))
+    stands = lambda a, r: leg.flush(c - np.cos(a) * r, sp + np.sin(a) * r, side) if not lined else leg.solid(c - np.cos(a) * r, sp + np.sin(a) * r, side * (DEPTH / 2 - .1)) < 0
+    for lo, hi, lift in rows:
+        Q, N, V, C = [], [], [], []; m = int((np.pi + .16) * (lo + hi) / 2 / (.062 if near else (np.pi * r0 / n))); step = (np.pi + .16) / m; ok = [stands(-.08 + (j + .5) * step, (lo + hi) / 2 + .06) for j in range(m)]
+        if not near: ok = [o and (ok[j - 1] if j else True) or (o and j + 1 < m and ok[j + 1]) for j, o in enumerate(ok)]
+        for j in range(m):
+            if not ok[j] or (near and rng.random() < .03): continue
+            a, b = -.08 + j * step, -.08 + (j + 1) * step
+            if near:      # the lime first, then the brick over it
+                Q.append([pt(a, lo, .02), pt(b, lo, .02), pt(b, hi, .02), pt(a, hi, .02)]); N.append(W3 * side); V.append([(a * lo, lo), (b * lo, lo), (b * hi, hi), (a * hi, hi)]); C.append(np.array([.36, .30, .23]) * .62); d = .0075 / ((lo + hi) / 2); a, b = a + d * rng.uniform(.7, 1.6), b - d * rng.uniform(.7, 1.6); lo_, hi_ = lo + rng.uniform(-.008, .012), hi - rng.uniform(0, .035)
+            else: lo_, hi_ = lo, hi
+            o = lift + (rng.uniform(-.014, .012) if near else rng.uniform(-.012, .012)); tint = col * (rng.uniform(.72, 1.2) if near else rng.uniform(.88, 1.1)) * [1, rng.uniform(.90, 1.04), rng.uniform(.84, 1.04)]; mid = (a + b) / 2; T = -np.array(np.sin(mid)) * -U3 + np.cos(mid) * UP; back = .0 if near else -.22
+            Q.append([pt(a, lo_, o), pt(b, lo_, o), pt(b, hi_, o), pt(a, hi_, o)]); N.append(unit(W3 * side + S_(rng, U3) * (1 if near else 0))); V.append([(lo_, a * hi), (lo_, b * hi), (hi_, b * hi), (hi_, a * hi)]); C.append(tint)
+            for r_, s_, k_ in ((hi_, 1, 1.0), (lo_, -1, .62)): Q.append([pt(a, r_, back), pt(b, r_, back), pt(b, r_, o), pt(a, r_, o)]); N.append(ray(mid) * s_); V.append([(0, a * hi), (0, b * hi), (.1, b * hi), (.1, a * hi)]); C.append(tint * k_)
+            for e, s_, open_ in ((a, -1, near or not (j and ok[j - 1])), (b, 1, near or not (j + 1 < m and ok[j + 1]))):
+                if open_: Q.append([pt(e, lo_, back), pt(e, hi_, back), pt(e, hi_, o), pt(e, lo_, o)]); N.append(T * s_); V.append([(lo_, 0), (hi_, 0), (hi_, .1), (lo_, .1)]); C.append(tint * .7)
+        if Q: tris += quads(S, name, "cement" if near else "brick", Q, N, V, tinted(leg, C, side, "concrete" if near else "laterizio", tone))
+    return tris
+def courses(S, leg, name, sides, tone, skip=None, lift=.032):
+    """Five rows of small bricks, one of large flat ones, all the way up. From across the fields it is lines, darker where the lime washed out, paler where somebody mended: what says bricks when a brick is less than a pixel."""
+    rng = np.random.default_rng(1200 + leg.i); Q, N, V, C = [], [], [], []; tris = 0; y = np.floor(leg.g0) + 2.4
+    for side in sides:
+        Q, N, V, C = [], [], [], []; y = leg.floor(leg.L / 2) + 1.4
+        while y < leg.top - .5:
+            u = rng.uniform(-.5, 1); hgt = float(rng.choice([.07, .10, .14, .30], p=[.4, .3, .2, .1]))
+            while u < leg.L:
+                l = float(np.clip(rng.lognormal(.6, .6), .5, 6)); a, b = max(.1, u), min(leg.L - .1, u + l); u += l * rng.uniform(1.0, 1.5)
+                if skip and b > skip[0] and a < skip[1]: continue
+                e = np.arange(a, b, .3); good = [leg.flush(v, y, side, .07) for v in e]; run = None
+                for v, g in zip(np.append(e, b), good + [False]):      # only the part of it that still has a wall under it
+                    if g and run is None: run = v
+                    if not g and run is not None:
+                        if v - run > .55: q0, q1 = run + .06, v - .24; Q.append([leg.at(q0, y - hgt / 2, side * (DEPTH / 2 + lift)), leg.at(q1, y - hgt / 2, side * (DEPTH / 2 + lift)), leg.at(q1, y + hgt / 2, side * (DEPTH / 2 + lift)), leg.at(q0, y + hgt / 2, side * (DEPTH / 2 + lift))]); N.append(leg.W3 * side); V.append([(q0, y), (q1, y), (q1, y + hgt), (q0, y + hgt)]); C.append(np.array(BRICK) * ((rng.uniform(.56, .80) if skip is None else rng.uniform(.70, .88)) if rng.random() < .8 else rng.uniform(1.06, 1.18)))
+                        run = None
+            y += float(rng.choice([.44, .74, 1.48], p=[.3, .45, .25]))
+        if Q: tris += quads(S, name, "roman", Q, N, V, tinted(leg, C, side, "cortina", tone))
+    return tris
+def holes(S, leg, name, sides, tone, skip=None):
+    """The same holes of the scaffolding for whoever sees them from the road: black, uneven, one in three closed."""
+    Q, N, V, C = [], [], [], []; rng = np.random.default_rng(61 + leg.i)
+    for u, y, e, hgt, side in leg.putlogs():
+        if side not in sides or (skip and skip[0] < u < skip[1]): continue
+        o = DEPTH / 2 + .1
+        while o > DEPTH / 2 - .5 and leg.solid(u, y + hgt / 2, side * o) > 0: o -= .04
+        if o < DEPTH / 2 - .46 or any(leg.solid(u + a, y + hgt / 2 + b, side * (o - .14)) > 0 for a in (-.3, .3) for b in (-.3, .3)): continue
+        j = lambda: rng.uniform(.78, 1.18); Q.append([leg.at(u - e * j(), y, side * (o + .05)), leg.at(u + e * j(), y + rng.normal(0, .02), side * (o + .05)), leg.at(u + e * j(), y + hgt * j(), side * (o + .05)), leg.at(u - e * j(), y + hgt * j(), side * (o + .05))]); N.append(leg.W3 * side); V.append([(0, 0), (.2, 0), (.2, .2), (0, .2)]); C.append((.16, .13, .11, .7))
+    return quads(S, name, "core", Q, N, V, np.repeat(np.array(C), 4, 0), (.9, 0, .1, 0)) if Q else 0
 _reg = None
 def REG():
     global _reg
@@ -285,89 +262,69 @@ def REG():
     return _reg
 
 # What happened to each leg, decided by hand: the sun rises in the bays the road looks at, everything else may have fallen.
-# fallen: bay -> height of the stump on its right, when the next bay fell too.
+# fallen: bay -> height of the stump on its right, when the next bay fell too. grid: metres; want: triangles; seen from this far it is one solid like the one beside the road, only with fewer of them.
 FATE = [
-    dict(fallen={3: 9, 4: 0}, lined={1: .5, 10: .55}, step=1.25, keep=.55),
-    dict(fallen={2: 0, 7: 12, 8: 0}, lined={4: .5, 11: .5}, step=1.05, keep=.5),
-    dict(fallen={3: 0}, lined={0: .55, 5: .5}, walled={1: 6}, step=.8, keep=.34),
-    dict(lined={-2: .5}, step=.20, keep=.105),
-    dict(fallen={2: 0, 7: 13, 8: 6, 9: 0}, lined={0: .5, 4: .6, 6: .5}, walled={5: 7.5}, props={4: (12, -1), 11: (9, -1)}, step=.5, keep=.26),
-    dict(fallen={1: 0, 6: 7, 7: 0}, lined={3: .5, 8: .55}, step=.9, keep=.36),
-    dict(fallen={3: 0, 8: 4, 9: 0}, lined={5: .5}, step=1.25, keep=.55),
+    dict(fallen={3: 9, 4: 0}, lined={1: .5, 10: .55}, grid=.40, want=4200),
+    dict(fallen={2: 0, 7: 12, 8: 0}, lined={4: .5, 11: .5}, grid=.30, want=5600),
+    dict(fallen={3: 0}, lined={0: .55, 5: .5}, walled={1: 6}, grid=.20, want=7000, rich=26000),
+    dict(lined={-2: .5}),
+    dict(fallen={2: 0, 7: 13, 8: 6, 9: 0}, lined={0: .5, 4: .6, 6: .5}, walled={5: 7.5}, props={4: (12, -1), 11: (9, -1)}, grid=.20, want=9000, rich=30000),
+    dict(fallen={1: 0, 6: 7, 7: 0}, lined={3: .5, 8: .55}, grid=.30, want=5600),
+    dict(fallen={3: 0, 8: 4, 9: 0}, lined={5: .5}, grid=.40, want=4200),
 ]
+def whole(leg, cut):
+    """No light may come through it: every loose piece of a leg stands on the ground, and nothing in it is thinner than a brick is long."""
+    from scipy.ndimage import label
+    G, (X, Y, W), _, gr = cut; L, n = label(G < 0); low = np.unique(L[np.arange(len(X))[:, None], np.clip(np.searchsorted(Y, gr + .3), 0, len(Y) - 1)[:, None], np.arange(len(W))[None]]); loose = np.setdiff1d(np.arange(1, n + 1), low)
+    if len(loose): G[np.isin(L, loose)] = .5
+    return len(loose)
 def aqueduct(S, w, base):
     """Fifteen metres of arch, six hundred of ruin. One bay is wider and has a road in it."""
     from .far import ground_y
-    from .green import hanging, bush
-    pts = np.array(w["pts"], float); own = w["cross"]["leg"] - 1; c = np.array(w["cross"]["at"], float); half = w["cross"]["span"] / 2; top = w["top"]; total = 0
+    pts = np.array(w["pts"], float); own = w["cross"]["leg"] - 1; c = np.array(w["cross"]["at"], float); half = w["cross"]["span"] / 2; top = w["top"]; total = 0; only = os.environ.get("LEGS")
     for i, (a, b) in enumerate(zip(pts, pts[1:])):
-        if (i == own) == (os.environ.get("SKETCH") == "1") and os.environ.get("SKETCH"): continue      # 1: a minute less, for whoever is working on something else. road: only the leg over the road
-        rng = np.random.default_rng(520 + i); L = float(np.linalg.norm(b - a)); U = (b - a) / L; near = i == own; floor = (lambda u: float(S.plan.y(*(a + U * u)))) if near else (lambda u: ground_y(S, *(a + U * u), base)); spring = top - CROWN - SPAN / 2; fate = dict(FATE[i % len(FATE)])
+        if only and str(i) not in only: continue
+        L = float(np.linalg.norm(b - a)); U = (b - a) / L; near = i == own; floor = (lambda u, a=a, U=U: float(S.plan.y(*(a + U * u)))) if near else (lambda u, a=a, U=U: ground_y(S, *(a + U * u), base)); spring = top - CROWN - SPAN / 2; fate = dict(FATE[i % len(FATE)]); quiet = None
         if near:
             m = float((c - a) @ U); bays = [(m - half, m + half, top - 5.6 - half)]; x = m + half
             while x + PITCH < L + .6: bays.append((x + PIER, x + PITCH, spring)); x += PITCH
             x = m - half
             while x - PITCH > -.6: bays.insert(0, (x - PITCH, x - PIER, spring)); x -= PITCH
-            road = next(k for k, q in enumerate(bays) if abs((q[0] + q[1]) / 2 - m) < .1); fate["quiet"] = set(range(max(0, road - 3), road + 2)); fate["fallen"] = {road + 3: 11.5, road + 4: 0} if road + 4 < len(bays) else {}; fate["lined"] = {road + 2: .5, 0: .5}; fate["props"] = {road + 2: (10, -1)}
+            road = next(k for k, q in enumerate(bays) if abs((q[0] + q[1]) / 2 - m) < .1); quiet = set(range(max(0, road - 3), road + 2)); fate["fallen"] = {road + 3: 11.5, road + 4: 0} if road + 4 < len(bays) else {}; fate["lined"] = {road + 2: .5, 0: .5}; fate["props"] = {road + 2: (10, -1)}
         else: n = int((L - PIER) // PITCH); o = (L - n * PITCH - PIER) / 2; bays = [(o + PIER + k * PITCH, o + (k + 1) * PITCH, spring) for k in range(n)]
         for k in ("fallen", "lined", "walled", "props"): fate[k] = {q: v for q, v in fate.get(k, {}).items() if 0 <= q < len(bays)}
-        mid_ = (a + b) / 2; w_ = np.cross(v3(U[0], 0, U[1]), UP); r = far_leg(S, i, a, b, top, bays, spring, floor, fate, rng, face=1 if w_[[0, 2]] @ (np.array([-4, 200.]) - mid_) > 0 else -1, z_={4: 1.0, 2: 1.3}.get(i, 3.4 if i in (0, len(pts) - 2) else 2.5)) if not near else leg(S, i, a, b, top, bays, spring, floor, fate["step"], fate, rng, fate["keep"], eye=m if near else None, span=(bays[road - 1][0] + .5, bays[road + 1][1] - .5) if near else None); rings(S, i, r, [(p + fate["lined"].get(k, 0), q - fate["lined"].get(k, 0), sp) for k, (p, q, sp) in enumerate(bays) if k not in fate["fallen"]], np.random.default_rng(900 + i), near, (bays[road - 1][0], bays[road + 1][1]) if near else None); holes(S, i, r, L, spring, top, floor, (bays[road - 1][0], bays[road + 1][1]) if near else None); at, probe = r["at"], r["probe"]; dress(S, i, r, bays, top, floor, near, rng)
-        total += r["tris"]; print(f"  leg {i}: {r['tris']}{' (the road)' if near else ''}")
+        leg = Leg(i, a, b, top, bays, spring, floor, fate, quiet); mid_ = (a + b) / 2; face = 1 if leg.W3[[0, 2]] @ (np.array([-4, 200.]) - mid_) > 0 else -1; name = f"aqueduct{i}"; up = [k for k in range(len(bays)) if k not in fate["fallen"]]; tris = 0
+        def cut(h, step, *x): q = leg.field(h, step, *x); return q, whole(leg, q)
+        if near:
+            span = (bays[road - 1][0] + .5, bays[road + 1][1] - .5); (rough, _) = cut(.20, .33); leg.near["grid"] = rough[:2]; light_ = skin(S, leg, rough, .20, 24000, "lite_" + name, eye=m)
+            mid, loose = cut(.11, .33); leg.near["grid"] = mid[:2]; tris += skin(S, leg, mid, .11, 62000, "rich_" + name, (span[0] + .02, span[1] - .02, False), eye=m); fine, more = cut(.055, .11, span[0] - .5, span[1] + .5); tris += skin(S, leg, fine, .055, 95000, "rich_" + name, (span[0] - LAP, span[1] + LAP, True), eye=m); loose += more
+            for k in up:
+                here = span[0] - .6 < bays[k][0] and bays[k][1] < span[1] + .6
+                for side in (-1, 1): tris += ring(S, leg, k, side, "rich_" + name, (1, 1, 1), here, 24); light_ += ring(S, leg, k, side, "lite_" + name, (1, 1, 1), False, 10) if side == face else 0
+            tris += courses(S, leg, "rich_" + name, (-1, 1), (1, 1, 1), span, .014) + holes(S, leg, "rich_" + name, (-1, 1), (1, 1, 1), span)
+        else:
+            h = fate["grid"]; far, loose = cut(h, max(.33, h * 1.3)); leg.near["grid"] = far[:2]; rich = fate.get("rich"); light_ = skin(S, leg, far, h, fate["want"], ("lite_" if rich else "") + name, tone=FAR)
+            if rich: tris += skin(S, leg, far, h, rich, "rich_" + name, tone=FAR)
+            for k in up:
+                if rich: tris += sum(ring(S, leg, k, side, "rich_" + name, FAR, False, 16) for side in (-1, 1))
+                light_ += ring(S, leg, k, face, ("lite_" if rich else "") + name, FAR, False, 9)
+            tris += courses(S, leg, "rich_" + name, (face,), FAR) + holes(S, leg, "rich_" + name, (face,), FAR)
+        dress(S, leg, bays, near, np.random.default_rng(530 + i)); total += tris; print(f"  leg {i}: {tris} close, {light_} from afar, {loose} loose stones taken away" + (" (the road)" if near else ""))
         if near:
             for k, (p, q, _) in enumerate(bays):
-                for u in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()): S.anchors.setdefault("piers", []).append([*[round(float(v), 2) for v in at(u, 0)[[0, 2]]], 2.05])
+                for u in (p - PIER / 2,) + ((q + PIER / 2,) if k == len(bays) - 1 else ()): S.anchors.setdefault("piers", []).append([*[round(float(v), 2) for v in leg.at(u, 0)[[0, 2]]], 2.05])
     print(f"aqueduct: {total} triangles")
 S_ = lambda rng, U3: U3 * rng.normal(0, .05) + UP * rng.normal(0, .05)
-def holes(S, i, r, L, spring, top, floor, span):
-    """Where the beams of the scaffolding went in: rows of square black holes, which is what the eye counts to know how tall it is. Only for computers."""
-    at, probe, W3 = r["at"], r["probe"], r["W3"]; rng = np.random.default_rng(60 + i); P, N, F = [], [], []
-    for q, y in enumerate(np.arange(floor(L / 2) + 2.2, top - 1.2, 1.62)):
-        for u in np.arange(.5 + .8 * (q % 2), L - .5, 1.6):
-            for s in (-1, 1):
-                x, v, e = u + rng.normal(0, .09), y + rng.normal(0, .04), rng.uniform(.065, .10)
-                if (span and span[0] < x < span[1]) or rng.random() < .22: continue
-                o = DEPTH / 2 + .3
-                while o > DEPTH / 2 - .45 and probe(x, v, s * o) > 0: o -= .03
-                if o <= DEPTH / 2 - .42 or max(probe(x + a, v + b, s * (o - .12)) for a in (-.25, .25) for b in (-.25, .25)) > 0: continue
-                j = len(P); P += [at(x + a * e, v + b * e * 1.15, s * (o + (.045 if r["h"] < .3 else .16))) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; N += [W3 * s] * 4; f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [t[::-1] for t in f]
-    if F: P = np.array(P); S.bag.add(f"rich_aqueduct{i}", "core", P, N, F, P[:, :2], (.20, .16, .13, .7), (.9, 0, .1, 0)); r["tris"] += len(F)
-def rings(S, i, r, bays, rng, phone=True, span=None):
-    """Two rows of bricks on edge around every arch that still has its face: they fan out, and that is how one knows it is an arch."""
-    at, probe, W3 = r["at"], r["probe"], r["W3"]; mean = np.array(REG()["sets"]["laterizio"]["mean"])
-    for k, (p, q, sp) in enumerate(bays):
-        c, r0 = (p + q) / 2, (q - p) / 2 + .02; rough = r["h"] >= .3; lift, deep, skirt = (.15, .85, .42) if rough else (.10, .5, .12) if r.get("far") else (.035, .15, .12)      # far away the wall is a rough sketch of itself: the ring looks for it deeper
-        r1 = r0 + rng.uniform(.62, .78); n = 20; t = np.linspace(-.12, np.pi + .12, n + 1); col = np.array(MEND) * rng.uniform(.85, 1.15) * ([1.05, .98, .92] if span is not None and span[0] - .1 < c < span[1] + .1 else [1.62, 1.18, .72])
-        for s in (-1, 1):
-            shade = r["shade"][int(s > 0)]; P, N, F, uv = [], [], [], []
-            for a, b in zip(t, t[1:]):
-                m = (a + b) / 2; g = [c - np.cos(m) * (r0 + r1) / 2, sp + np.sin(m) * (r0 + r1) / 2]; o = DEPTH / 2
-                while o > DEPTH / 2 - deep - .01 and probe(g[0], g[1], s * o) > 0: o -= .04
-                if o <= DEPTH / 2 - deep or probe(c - np.cos(m) * (r0 + skirt), sp + np.sin(m) * (r0 + skirt), s * (o - .25)) > .02: continue
-                j = len(P)
-                for ang, rad in ((a, r0), (b, r0), (b, r1), (a, r1)): P.append(at(c - np.cos(ang) * rad, sp + np.sin(ang) * rad, s * (o + lift))); N.append(W3 * s); uv.append((rad, ang * r1))
-                f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; F += f if np.cross(P[j + 1] - P[j], P[j + 2] - P[j]) @ W3 * s > 0 else [x[::-1] for x in f]
-            here = span is not None and span[0] - .1 < c < span[1] + .1
-            if here:      # beside the road one counts them: brick by brick, lime in between
-                B, M, T, C, V = [], [], [], [], []
-                for lo, hi in ((r0, r0 + .31), (r0 + .325, r0 + .325 + .30)):
-                    k_ = int((np.pi + .2) * (lo + hi) / 2 / .062)
-                    for z in range(k_):
-                        m = -.1 + (np.pi + .2) * (z + .5) / k_; d = .0235 / ((lo + hi) / 2) * rng.uniform(.9, 1.08); a_, b_ = lo + rng.uniform(0, .015), hi - rng.uniform(0, .03); mid = (c - np.cos(m) * (a_ + b_) / 2, sp + np.sin(m) * (a_ + b_) / 2); o = DEPTH / 2 + .1
-                        while o > DEPTH / 2 - .10 and probe(*mid, s * o) > 0: o -= .015
-                        if o <= DEPTH / 2 - .09 or rng.random() < .04: continue
-                        o += .022 + rng.uniform(-.004, .008); j = len(B); B += [at(c - np.cos(m + e) * w_, sp + np.sin(m + e) * w_, s * o) for e, w_ in ((-d, a_), (d, a_), (d, b_), (-d, b_))]; M += [unit(W3 * s + S_(rng, r["U3"]))] * 4; V += [(e, w_) for e, w_ in ((0, a_), (.047, a_), (.047, b_), (0, b_))]; C += [col * rng.uniform(.72, 1.18) * [1, rng.uniform(.9, 1.04), rng.uniform(.84, 1.04)]] * 4; f = [(j, j + 1, j + 2), (j, j + 2, j + 3)]; T += f if np.cross(B[j + 1] - B[j], B[j + 2] - B[j]) @ W3 * s > 0 else [t_[::-1] for t_ in f]
-                if T: S.bag.add(f"rich_aqueduct{i}", "cement", B, M, T, V, np.concatenate([np.clip(np.array(C) * shade / np.array(REG()["sets"]["concrete"]["mean"]), 0, 1) ** (1 / 2.2), np.full((len(C), 1), .7)], 1), (.2, 0, .1, 0)); r["tris"] += len(T)
-            if F: S.bag.add(("lite_" if here else "" if phone else "rich_") + f"aqueduct{i}", "brick", P, N, F, uv, (*np.clip(col * shade / mean, 0, 1) ** (1 / 2.2), .7), (.2, 0, .1, 0)); r["tris"] += len(F)
 def rubble(v):
     """A lump of the core, corners knocked off, half in the earth."""
     def b(p):
         rng = np.random.default_rng(300 + v); D = np.array([(np.cos(a) * np.sin(t), np.cos(t), np.sin(a) * np.sin(t)) for t in (.9, 1.75) for a in np.arange(5) * 2 * np.pi / 5 + t] + [(0, 1, 0)]); P = D * [.17, .13, .13] * rng.uniform(.7, 1.25, (11, 1)) + [0, .05, 0]; F = [t for k in range(5) for j in [(k + 1) % 5] for t in ((k, 10, j), (k, j, k + 5), (j, j + 5, k + 5))]
         for f in F: q = P[list(f)]; n = np.cross(q[1] - q[0], q[2] - q[0]); q = q if n @ (q.mean(0) - [0, .05, 0]) > 0 else q[::-1]; n = unit(np.cross(q[1] - q[0], q[2] - q[0])); p.b.add(p.n, "stone", q, unit(n + unit(q.mean(0)) * .5), [(0, 1, 2)], q[:, [0, 1]] + q[:, [2, 2]], (.9, .9, .9, .5), (.9, 0, 1, .4))
     return b
-def dress(S, i, r, bays, top, floor, near, rng):
+def dress(S, leg, bays, near, rng):
     """What grows on it and at its feet: capers and ivy down the face, a fig in a crack, high grass where nobody can mow."""
     from .green import hanging, bush
-    at, probe, L, W3 = r["at"], r["probe"], r["L"], r["W3"]; seen = i in (2, 3, 4, 5)
+    i, top, floor, at, probe, L, W3 = leg.i, leg.top, leg.floor, leg.at, leg.solid, leg.L, leg.W3; seen = i in (2, 3, 4, 5)
     if not seen: return
     keep = S.g.covered.buffer(.25); free = lambda q: not near or not contains_xy(keep, q[0], q[2])      # people walk there: nothing roots in a pavement
     def crest(u, w=0.0):
