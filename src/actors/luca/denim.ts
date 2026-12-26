@@ -7,12 +7,14 @@ import { More } from "./wrist.ts";
 /** From and to: how far down the leg (0 hip, 1 knee, 1.5 half a calf) and where around it in degrees (0 in front, 90 outside, 180 behind); then how high and how wide, millimetres. */
 const FOLDS = [[0.05, -8, 0.2, 118, 12, 13], [0.15, -28, 0.36, 104, 11, 13], [0.29, -34, 0.53, 76, 7, 12], [1.0, 158, 0.6, 62, 11, 13], [0.9, 178, 0.44, 108, 8, 14], [1.07, 142, 0.81, 34, 6, 11], [1.1, 160, 1.26, 52, 5, 11], [1.2, 184, 1.42, 78, 4.5, 12]] as const;
 const HIP = [0.111, 0.988, -0.005] as const, KNEE = [0.152, 0.542, 0.03] as const, FOOT = [0.198, 0.1, 0.016] as const, THIGH = HIP[1] - KNEE[1];
+/** The same for whoever stands: denim cut long lies on the shoe and gives way three or four times above it, sags behind the knee that is not carrying him, and is pulled from the hip that is. */
+const STANDS: readonly (readonly [number, number, number, number, number, number])[] = [[1.87, -75, 1.8, 92, 16.0, 15], [1.81, 55, 1.735, 218, 14.5, 14], [1.735, -65, 1.665, 74, 14.5, 15], [1.63, 108, 1.7, 238, 11.0, 14], [1.55, -45, 1.615, 62, 9.5, 14], [0.96, 118, 1.05, 214, 10.0, 15], [1.14, 236, 1.07, 138, 10.0, 14], [0.9, -34, 1.0, 52, 7.0, 14], [0.05, 6, 0.24, 86, 10.0, 13], [0.15, -24, 0.33, 58, 8.5, 13]];
 /** The middle of the leg at a height, in the pose the clothes hang in when nobody wears them. */
 const core = (y: number, c: 0 | 2) => { const [a, b] = y > KNEE[1] ? [KNEE, HIP] : [FOOT, KNEE], k = clamp((y - a[1]) / (b[1] - a[1]), 0, 1); return a[c] + (b[c] - a[c]) * k; };
 
 /** Metres out, at a place on the leg. `m` keeps the folds of one leg from being those of the other. */
-function high(s: number, a: number, m: number) {
-  let h = 0; for (const [i, [s0, a0, s1, a1, up, wide]] of FOLDS.entries()) {
+function high(s: number, a: number, m: number, folds: readonly (readonly [number, number, number, number, number, number])[]) {
+  let h = 0; for (const [i, [s0, a0, s1, a1, up, wide]] of folds.entries()) {
     const sway = m * 0.035 * Math.sin(i * 2.4 + 1), R = 0.095, ax = (a0 * Math.PI) / 180 * R, ay = (s0 + sway) * THIGH, bx = (a1 * Math.PI) / 180 * R, by = (s1 + sway) * THIGH, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, x = a * R, y = s * THIGH, t = ((x - ax) * dx + (y - ay) * dy) / l2; if (t < -0.12 || t > 1.12) continue;
     // a fold bows a little, is tall where it is pinched and dies out at the other end; next to it the cloth sinks
     const l = Math.sqrt(l2), off = ((x - ax) * dy - (y - ay) * dx) / l + 0.009 * Math.sin(Math.PI * clamp(t, 0, 1)) * (i % 2 ? 1 : -1), w = (wide / 1000) * (0.8 + 0.5 * clamp(t, 0, 1)), q = off / w; h += (up / 1000) * smooth(-0.1, 0.12, t) * smooth(1.1, 0.4, t) * (Math.exp(-q * q) - 0.55 * Math.exp(-((q - 1.75) ** 2)) - 0.3 * Math.exp(-((q + 1.8) ** 2)));
@@ -22,16 +24,16 @@ function high(s: number, a: number, m: number) {
 
 const jeans = (o: Object3D, f: (m: SkinnedMesh) => void) => o.traverse((c) => { const m = c as SkinnedMesh; if (m.isSkinnedMesh && /^denim/.test((m.material as Material).name)) f(m); });
 
-/** `k`: how much of the folds: all of them in the saddle. */
+/** `k`: how much of the folds. In the saddle or on his feet, by the name of the cloth. */
 export function creases(o: Object3D, k = 1) {
   jeans(o, (m) => {
-    if (!/^denim$/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal as BufferAttribute, tone = g.attributes.color as BufferAttribute, v = new Vector3(), at = new Vector3(), out = new Vector3(), e = 0.004;
+    const name = (m.material as Material).name, stands = name === "denim_walk"; if (name !== "denim" && !stands) return; const deep = stands ? 96 : 62; /* how dark a hollow is, for its depth */ const folds = stands ? STANDS : FOLDS, low = stands ? 0.112 : 0.2, g = m.geometry, p = g.attributes.position, n = g.attributes.normal as BufferAttribute, tone = g.attributes.color as BufferAttribute, v = new Vector3(), at = new Vector3(), out = new Vector3(), e = 0.004;
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i); if (y > 1.0 || y < 0.2) continue; const side = p.getX(i) > 0 ? 1 : -1, x = p.getX(i) * side - core(y, 0), z = p.getZ(i) - core(y, 2), r = Math.hypot(x, z); if (r < 0.02) continue;
-      const here = (dy: number, da: number) => { const a = Math.atan2(x, z) + da; return high((HIP[1] - y - dy) / THIGH, a < -Math.PI * 0.6 ? a + 2 * Math.PI : a, side); }, h = here(0, 0) * k, fade = smooth(1.0, 0.95, y) * smooth(0.2, 0.28, y) * smooth(-0.35, 0.1, x / r); if (!fade) continue;
+      const y = p.getY(i); if (y > 1.0 || y < low) continue; const side = p.getX(i) > 0 ? 1 : -1, x = p.getX(i) * side - core(y, 0), z = p.getZ(i) - core(y, 2), r = Math.hypot(x, z); if (r < 0.02) continue;
+      const here = (dy: number, da: number) => { const a = Math.atan2(x, z) + da; return high((HIP[1] - y - dy) / THIGH, a < -Math.PI * 0.6 ? a + 2 * Math.PI : a, side, folds); }, h = here(0, 0) * k, fade = smooth(1.0, 0.95, y) * smooth(low, low + (stands ? 0.03 : 0.08), y) * smooth(-0.35, 0.1, x / r); if (!fade) continue;
       const along = (here(e, 0) - here(-e, 0)) / (2 * e) * k * fade, round = (here(0, e / r) - here(0, -e / r)) / (2 * e) * k * fade; out.set((x / r) * side, 0, z / r); at.set((z / r) * side, 0, -x / r); p.setXYZ(i, p.getX(i) + out.x * h * fade, y, p.getZ(i) + out.z * h * fade);
       v.set(n.getX(i), n.getY(i), n.getZ(i)); v.y -= along; v.addScaledVector(at, -round).normalize(); n.setXYZ(i, v.x, v.y, v.z);
-      const d = 0.9 * clamp(1 + h * fade * 62, 0.45, 1.16); /* in the shade of a street nothing but this tells a fold from a tube */ for (let c = 0; c < 3; c++) tone.setComponent(i, c, Math.min(1, tone.getComponent(i, c) * d));
+      const d = 0.9 * clamp(1 + h * fade * deep, 0.4, 1.16); /* in the shade of a street nothing but this tells a fold from a tube */ for (let c = 0; c < 3; c++) tone.setComponent(i, c, Math.min(1, tone.getComponent(i, c) * d));
     }
     p.needsUpdate = n.needsUpdate = tone.needsUpdate = true;
   });

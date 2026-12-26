@@ -1,5 +1,6 @@
 """Finish one outfit in its own pose: untangle polo and jeans, sew collar and buttons, lay the straps, thin the
-meshes, pack the shared atlas. --pose ride|walk|sit|pet: who sits on the wall has left his backpack next to him"""
+meshes, pack the shared atlas. --pose ride|walk|sit|pet|hoop_aim|hoop_free|hoop_end|hoop_rest:
+who sits on the wall or throws a ball has left his backpack next to him"""
 import sys, os, json
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
@@ -13,10 +14,11 @@ open_blend('02_patterns')
 rig, body = obj('rig'), obj('body')
 sk = fk.Skeleton(rig)
 pose = fk.outfit_pose(sk, which)
-seated = which in ('sit', 'pet')
+seated, throws = which in ('sit', 'pet'), which.startswith('hoop')
+light = seated or throws                              # no backpack on his shoulders
 
 # ---- one more bone: the backpack hangs from the upper back and can sway on its own
-PM = pack.matrix('walk' if seated else which)
+PM = pack.matrix('walk' if light else which)
 if 'backpack' not in rig.data.bones:
     fk.stand_pose(sk).apply()
     pb = rig.pose.bones['spine_03']
@@ -32,7 +34,7 @@ if 'backpack' not in rig.data.bones:
     bpy.ops.object.mode_set(mode='OBJECT')
     sk = fk.Skeleton(rig)
     pose.sk = sk
-if not seated:
+if not light:
     pose.hold_pack(PM)
 pose.apply()
 names = deform_bones(rig)
@@ -119,6 +121,22 @@ for o, times in ((jeans, 2), (polo, 1)):
                 x = average(o, x, 14, .5, ids * np.clip(1.6 - np.linalg.norm(x - knee - pit * .075, axis=1) / .085, 0, 1))
     print('CHESS', o.name, was, 'to', int((chess(o, x) >= .75).sum()), 'vertices')
     set_coords(o, x)
+if throws:
+    # A raised sleeve is squeezed along its length, and what the simulation makes of that is a rope: beads as wide as two points of the cloth. The big folds are
+    # right. So the beads go, the folds come back half as deep again, and there is a finger of air in the sleeve.
+    x = coords(polo)
+    bent = which in ('hoop_aim', 'hoop_rest')
+    low, mid_ = average(polo, x, 46), average(polo, x, 7 if bent else 15)
+    slv = np.zeros(len(x))
+    for s in 'lr':
+        n_ = len(info['polo']['sleeves'][s])
+        for i, r in enumerate(info['polo']['sleeves'][s]):
+            slv[r] = np.interp(i, [0, 5, n_ - info['polo']['cuff'] - 5, n_ - info['polo']['cuff'] - 1], [0, 1, 1, 0])
+    slv = average(polo, np.repeat(slv[:, None], 3, 1), 6)[:, :1]
+    x = low + (mid_ - low) * (1.35 + (.75 if bent else -.1) * slv)          # bent, an arm gathers wool; straight, it draws it out
+    set_coords(polo, x); polo.data.update()
+    nr = np.empty(len(x) * 3); polo.data.vertices.foreach_get('normal', nr)
+    set_coords(polo, x + average(polo, nr.reshape(-1, 3), 5) * .0055 * slv)
 def ring_fit(x, ids, waves, k):
     """Pull a closed ring of vertices onto its own smooth outline: only the first few waves survive."""
     p = x[ids]
@@ -140,9 +158,9 @@ def deepen():
     gain = np.zeros(len(x))
     for s in 'lr':
         for i, r in enumerate(rr[s]):
-            gain[r] = np.interp(i, [3, 9, 18, 28, 34, len(rr[s]) - cuff - 2, len(rr[s]) - cuff], [0, .5, .3, 0, .6, .6, 0])
+            gain[r] = 0 if throws else np.interp(i, [3, 9, 18, 28, 34, len(rr[s]) - cuff - 2, len(rr[s]) - cuff], [0, .5, .3, 0, .6, .6, 0])
     for i, r in enumerate(rings):
-        gain[r] = np.maximum(gain[r], np.interp(i, [6, 9, 18, 26], [0, .7, .7, .3]))
+        gain[r] = np.maximum(gain[r], 0 if throws else np.interp(i, [6, 9, 18, 26], [0, .7, .7, .3]))
     x += (x - low) * average(polo, np.repeat(gain[:, None], 3, 1), 4)
     set_coords(polo, x)
     nr = np.empty(len(x) * 3)
@@ -157,8 +175,9 @@ def deepen():
         sh, el, wr = (J(n + s) for n in ('upperarm_', 'lowerarm_', 'hand_'))
         R = rr[s]
         elbow = int(np.argmin(np.linalg.norm(np.array([low[r].mean(0) for r in R]) - el, axis=1)))
-        if which == 'ride':
+        if which in ('ride', 'hoop_aim', 'hoop_rest'):
             laid += folds.sleeve(low, R, elbow, len(R) - cuff, (sh, el, wr), seed)
+        if which == 'ride':
             pit = low[R[0]][np.argmin(low[R[0]][:, 2])]
             laid += folds.shoulder(cast, pit, seed)
     if which == 'ride':
@@ -196,24 +215,85 @@ for s in 'lr':
     for i, r in enumerate(rr[-m - 1:]):
         x[r] += line[i] - c[i]
     x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
+if throws:
+    # The simulation let the sleeve slide off to one side of a raised arm. A sleeve has an arm in the middle of it: the rings below the elbow go back round
+    # the bone, never tighter than a forearm in a shirt, and the ribs sit square on the wrist.
+    for s in 'lr':
+        rr = info['polo']['sleeves'][s]; m = info['polo']['cuff']; low_ = np.zeros(len(x))
+        el, wr = (np.array(rig.pose.bones[n + s].matrix.translation) for n in ('lowerarm_', 'hand_'))
+        long_ = np.linalg.norm(wr - el); ax = (wr - el) / long_; e1 = np.cross(ax, (0, 1., .2)); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
+        first = len(rr) - m - 1; ends = ((x[rr[-1]] - el) @ ax).mean(); more = max(0, long_ - .028 - ends)
+        mids = np.array([x[r].mean(0) for r in rr]); near = int(np.argmin(np.linalg.norm(mids[4:first] - el, axis=1))) + 4          # a bent arm comes back past its own elbow: from there on
+        below = list(range(near, len(rr))); go = 2 * np.pi * np.arange(len(rr[-1])) / len(rr[-1]); polar = {}
+        for i in below:
+            q = x[rr[i]] - el; q = q - np.outer(q @ ax, ax); q = q - q.mean(0); polar[i] = np.arctan2(q @ e2, q @ e1)
+        way = max((1, -1), key=lambda w_: sum(abs(np.exp(1j * (polar[i] - w_ * go)).mean()) for i in below))                       # crumpled rings lie about which way round they go: ask all of them
+        turn_ = np.unwrap([np.angle(np.exp(1j * (polar[i] - way * go)).mean()) for i in below]); turn_ = np.convolve(np.pad(turn_, 3, 'edge'), np.ones(7) / 7, 'valid')
+        for n_, i in enumerate(below):
+            r = rr[i]; q = x[r] - el; t_ = q @ ax; at = t_.mean(); on = float(np.clip((i - near) / 7, 0, 1)); lean = float(np.clip((i - first + 7) / 7, 0, 1))
+            p_ = q - np.outer(t_, ax); c_ = p_.mean(0); off_ = np.linalg.norm(c_); p_ = p_ - c_ * max(0, 1 - .006 * (1 - lean) / max(off_, 1e-6)); rad = np.linalg.norm(p_, axis=1)
+            fair = way * go + turn_[n_]; a_ = fair + np.angle(np.exp(1j * (np.arctan2(p_ @ e2, p_ @ e1) - fair))) * .45 * (1 - lean)
+            least = np.interp(at / long_, [.1, .5, 1], [.045, .041, .035]); rad = np.clip(rad, least, least + .012) if i < first else np.full(len(r), .0335 if i < len(rr) - 1 else .0318); low_[r] = i < first
+            new = el + np.outer(at + more * np.clip(at / ends, 0, 1) + (t_ - at) * (1 - lean) * .6, ax) + (np.outer(np.cos(a_), e1) + np.outer(np.sin(a_), e2)) * rad[:, None]
+            x[r] += (new - x[r]) * on
+        print('CUFF', which, s, 'elbow at ring', near, 'of', len(rr), 'goes on by', round(more * 1000), 'mm')
+        x = average(polo, x, 3, .5, low_)
 for i, r in enumerate(info['polo']['rings'][:6]):                     # and so does the band at the bottom
     ring_fit(x, r, 22, .75 - .08 * i)
     if i < 2:
         firm += r
 set_coords(polo, x)
+if throws:
+    # Both arms up and the shirt goes up with them, as far as the simulation lets it: farther than his trousers. Wool gives. The tilt of the hem stays as it
+    # fell, but it covers the waist all the way round, and the cloth in between is longer by as much.
+    y = coords(jeans)
+    waist = y[info['jeans']['top'][0]]
+    R_ = info['polo']['rings']
+    mid = waist.mean(0)
+    turn_ = lambda p: np.arctan2(p[:, 0] - mid[0], p[:, 1] - mid[1])
+    o_ = np.argsort(turn_(waist))
+    hem = x[R_[0]]
+    lack = hem[:, 2] - (np.interp(turn_(hem), turn_(waist)[o_], waist[o_, 2], period=2 * np.pi) - .055)
+    down = np.maximum(0, lack + .3 * (lack.max() - lack))          # what is left of the tilt
+    w_ = np.argsort(turn_(hem)); down = down[w_]; side_ = turn_(hem)[w_]
+    all_ = sorted({i for r in R_ for i in r} | {i for k_ in ('front_ids', 'back_ids') for r in info['polo'][k_] for i in r})
+    z = x[all_, 2]; low_ = hem[:, 2].mean()
+    at_ = np.interp(turn_(x[all_]), side_, np.convolve(np.r_[down[-6:], down, down[:6]], np.ones(13) / 13, 'valid'), period=2 * np.pi)
+    x[all_, 2] -= at_ * np.clip(1 - (z - low_) / .46, 0, 1) ** 1.3
+    flat_ = np.zeros(len(x))                            # what bunched up over the waist is pulled smooth by the same hand
+    for i, r in enumerate(R_):
+        flat_[r] = np.interp(i, [0, 9, 18], [1, 1, 0]) * min(1, down.max() / .1)
+    x = average(polo, x, 26, .5, flat_)
+    print('HEM', which, 'down', down.min().round(3), down.max().round(3), 'behind', float(np.interp(0, side_, down).round(3)))
+    set_coords(polo, x)
 xj = coords(jeans)
 for s in 'lr':
     for i, r in enumerate(info['jeans']['legs'][s][::-1][:4]):
         ring_fit(xj, r, 9, .8 - .2 * i)
+if throws:
+    # Between one fall and the next the hem is a mean of two, and a mean of two cuts corners. Under it the trousers draw in, and the band stands a little off
+    # them, so that there is always air between the two.
+    top_ = xj[info['jeans']['top'][0]]
+    mid = top_.mean(0)
+    turn_ = lambda p: np.arctan2(p[:, 0] - mid[0], p[:, 1] - mid[1])
+    o_ = np.argsort(turn_(top_))
+    under = np.interp(turn_(xj), turn_(top_)[o_], top_[o_, 2], period=2 * np.pi) - xj[:, 2]          # metres below the waist
+    rad_ = xj - mid; rad_[:, 2] = 0
+    xj -= rad_ / np.maximum(np.linalg.norm(rad_, axis=1, keepdims=True), 1e-6) * (.012 * np.clip((.062 - under) / .034, 0, 1) ** 1)[:, None]
+    z_ = coords(polo); R_ = info['polo']['rings']; c_ = z_[R_[0]].mean(0)
+    for i, r in enumerate(R_[:12]):
+        q_ = z_[r] - c_; q_[:, 2] = 0
+        z_[r] += q_ / np.linalg.norm(q_, axis=1, keepdims=True) * .006 * (1 - i / 12)
+    set_coords(polo, z_)
 set_coords(jeans, xj)
-print('UNTANGLED', lift_off(polo, tree_of(jeans), .0035))
+print('UNTANGLED', lift_off(polo, tree_of(jeans), .0035, rounds=8 if throws else 4))
 
 # ---- collar: a stand that hugs the neck, a leaf that falls over the shoulders
 P = coords(polo)
 ptree = tree_of(polo)
 loop = info['polo']['neck']
 L0 = P[loop]
-k = int(np.argmin(L0[:, 1] + np.abs(L0[:, 0]) * .5)) if which == 'walk' else int(np.argmin(np.abs(L0[:, 0]) + (L0[:, 1] > L0[:, 1].mean()) * 9))
+k = int(np.argmin(L0[:, 1] + np.abs(L0[:, 0]) * .5)) if which == 'walk' or throws else int(np.argmin(np.abs(L0[:, 0]) + (L0[:, 1] > L0[:, 1].mean()) * 9))
 L0 = np.roll(L0, -k, 0)
 L0 = np.vstack([L0, L0[:1]])
 if L0[5][0] < L0[0][0]:
@@ -303,7 +383,7 @@ buttons = B.build('buttons')
 w = weights_array(body, names)
 w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
 posed = skin(coords(body), w, mats)
-if not seated:
+if not light:
     wrap = BVHTree.FromPolygons([tuple(p) for p in np.vstack([coords(polo)])], [tuple(p.vertices) for p in polo.data.polygons])
     paths = np.load(os.path.join(BLEND, f'straps_{which}.npy'), allow_pickle=True).item()
     A = hw.Parts()
@@ -380,11 +460,30 @@ def leg_side(x):
         ids = sorted({i for r in info['jeans']['legs'][s][8:] for i in r})
         other = [names.index(n + ('_r' if s == 'l' else '_l')) for n in ('thigh', 'calf', 'foot', 'ball')]
         m[np.ix_(ids, other)] = 0
-    if seated:                                             # a forearm lies on the thigh: when it leaves, the trousers stay
+    if light:                                              # a forearm lies on the thigh: when it leaves, the trousers stay
         m[:, [i for i, n in enumerate(names) if not n.startswith(('pelvis', 'thigh', 'calf', 'foot', 'ball', 'spine_01'))]] = 0
+    return m
+def torso(x):
+    """With an arm in front of the chin the nearest skin to a collar is that of the arm: it asks only the back and the neck."""
+    m = np.zeros((len(x), len(names)))
+    for n in ('spine_02', 'spine_03', 'neck_01', 'clavicle_l', 'clavicle_r'):
+        m[:, names.index(n)] = 1
     return m
 def trunk(x):
     m = np.ones((len(x), len(names)))
+    if throws:
+        pos = {n: np.array(rig.pose.bones[n].matrix.translation) for n in ('upperarm_l', 'upperarm_r')}
+        own = {s: sorted({i for r in info['polo']['sleeves'][s] for i in r}) for s in 'lr'}
+        body_ = np.ones(len(x), bool)
+        for s, o_ in (('l', 'r'), ('r', 'l')):
+            body_[own[s]] = False
+        for s, o_ in (('l', 'r'), ('r', 'l')):
+            for n in [n for n in names if n.endswith('_' + o_)] + ['neck_01', 'head']:
+                m[own[s], names.index(n)] = 0
+            far = np.linalg.norm(x - pos['upperarm_' + s], axis=1)
+            for n in [n for n in names if n.startswith(('lowerarm_', 'hand_')) and n.endswith('_' + s)]:
+                m[body_, names.index(n)] = 0
+            m[body_, names.index('upperarm_' + s)] = np.clip((.19 - far[body_]) / .10, 0, 1)
     for n in ('hand_l', 'hand_r', 'head', 'calf_l', 'calf_r'):
         m[:, names.index(n)] = 0
     ids = sorted({i for r in info['polo']['rings'][:-4] for i in r})
@@ -399,21 +498,21 @@ def trunk(x):
 W = {}
 W['jeans'] = borrow(jeans, 10, leg_side)
 W['polo'] = borrow(polo, 8, trunk)
-W['collar'] = borrow(collar, 12, None)
+W['collar'] = borrow(collar, 12, torso if throws else None)
 W['collar'][:, names.index('head')] = 0
-W['buttons'] = borrow(buttons, 2, None)
-hg = np.zeros((0, len(names))) if seated else borrow(harness, 6, None)
+W['buttons'] = borrow(buttons, 2, torso if throws else None)
+hg = np.zeros((0, len(names))) if light else borrow(harness, 6, None)
 for n in names:
     if n.startswith(('upperarm', 'lowerarm', 'hand', 'thigh', 'calf')):
         hg[:, names.index(n)] *= .15
 hg /= np.maximum(hg.sum(1, keepdims=True), 1e-9)
 bk = names.index('backpack')
-for i, (s, t_, e_) in enumerate([] if seated else along):
+for i, (s, t_, e_) in enumerate([] if light else along):
     k = max(np.interp(t_, [.02, .09], [1, 0]), np.interp(t_, [e_ - .20, e_ - .03], [0, 1]))
     hg[i] *= 1 - k
     hg[i, bk] += k
 W['harness'] = hg
-for o in (jeans, polo, collar, buttons) if seated else (jeans, polo, collar, buttons, harness):
+for o in (jeans, polo, collar, buttons) if light else (jeans, polo, collar, buttons, harness):
     write_weights(o, names, W[o.name])
 
 # ---- shared atlas: jeans, polo and collar panels, same layout for both outfits
@@ -458,8 +557,8 @@ for o in (jeans, polo):
     hi = o.copy(); hi.data = o.data.copy(); hi.name = o.name + '_high'
     bpy.context.scene.collection.objects.link(hi)
     s = hi.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 2
-if which == 'pet':                                   # the other shape of the same shirt: only its vertices matter
-    save_blend('06_pet')
+if which == 'pet' or throws and which != 'hoop_aim':  # another shape of the same clothes: only their vertices matter
+    save_blend('06_' + which)
     sys.exit()
 def thin(o, target, keep=None, spend=None):
     """spend: per vertex, 1 where triangles can go, less where people look."""
@@ -483,20 +582,22 @@ for o in (jeans, polo):
 x = coords(polo)
 spend = np.full(len(x), .45)
 inside = np.c_[x, np.ones(len(x))] @ np.linalg.inv(np.array(PM)).T
-under = np.zeros(len(x), bool) if seated else (np.abs(inside[:, 0]) < .125) & (inside[:, 2] > -.40) & (inside[:, 2] < -.02) & (inside[:, 1] < .05) & (inside[:, 1] > -.10)
+under = np.zeros(len(x), bool) if light else (np.abs(inside[:, 0]) < .125) & (inside[:, 2] > -.40) & (inside[:, 2] < -.02) & (inside[:, 1] < .05) & (inside[:, 1] > -.10)
 trunk_ids = np.zeros(len(x), bool)
 trunk_ids[sorted({i for r in info['polo']['rings'] for i in r} | {i for k in ('front_ids', 'back_ids') for r in info['polo'][k] for i in r})] = True
 chest = trunk_ids & (x[:, 1] < x[trunk_ids, 1].mean())
 spend[~trunk_ids] = .3
 spend[under & trunk_ids] = 1
 spend[chest] = .85
+if throws:                                           # everything he wears is looked at from two metres, and from behind
+    spend[:] = np.where(chest, .8, .3)
 hems = {i for s in 'lr' for r in info['jeans']['legs'][s][-2:] for i in r}
 if seated:                                           # below the knee he is behind the wall, and nobody stands in front of him
     y = coords(jeans)
     thin(jeans, 8000, hems, np.where(y[:, 2] < .40, 1, np.where((y[:, 1] < -.25) | (y[:, 2] < .488), .8, .15)))
 else:
     thin(jeans, 9000, hems)
-thin(polo, 13000, set(firm), spend)
+thin(polo, 17000 if throws else 13000, set(firm), spend)
 for o in (jeans, polo):
     o.vertex_groups.remove(o.vertex_groups['thin'])
 thin(obj('jeans_lod1'), 3600); thin(obj('polo_lod1'), 3000)

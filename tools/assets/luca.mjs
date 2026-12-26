@@ -43,7 +43,7 @@ for (const t of root.listTextures()) {
 doc.createExtension(KHRTextureBasisu).setRequired(true);
 // Weaves are laid in metres on the first UV set. Four metres become one unit, a quarter to the side, so that they fit in
 // sixteen bits like everything else: src/actors/luca/cloth.ts knows. Parts without textures lose their coordinates.
-const WOVEN = /^(denim|knit|strap|strap_pad|backpack_fabric)(_walk|_sit)?$/, PLAIN = /^(plastic|button|zip|liner|lining|helmet_rubber|reflective|visor)$/;
+const WOVEN = /^(denim|knit|strap|strap_pad|backpack_fabric)(_walk|_sit|_hoop)?$/, PLAIN = /^(plastic|button|zip|liner|lining|helmet_rubber|reflective|visor)$/;
 // Positions stay in floats: quantizing them needs one scale per mesh, and these meshes share a skeleton. But nobody sees
 // less than a tenth of a millimetre, and with the last bits at zero they pack much smaller.
 const done = new Set();

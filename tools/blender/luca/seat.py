@@ -28,7 +28,10 @@ def rest(sk):
     for s, sg in (('l', 1), ('r', -1)):
         # legs hang over the edge, one shoe a little further in
         c.foot(s, pos=[sg * (.165 if s == 'l' else .150), -.452 + (.045 if s == 'l' else -.02), .092], yaw=sg * 11, pitch=12, toe=0, knee=[sg * .26, -1, .5])
-    c.hand('l', pos=[.250, .020, WALL + .052], fingers=[.74, .60, .09], palm=[.09, -.05, -1], elbow=[.70, .80, 0]).fingers('l', -.03, -.5)
+# The arm leans out over the hand and the heel of the hand is off the stone: a wrist gives sixty degrees, not ninety. The rest is in the elbow and in the fingers.
+    c.hand('l', pos=[.330, .090, WALL + .075], fingers=[.78, .55, -.25], palm=[.2, .1, -1], elbow=[.6, .9, .1]).fingers('l', -.12, -.4)
+    for i, (n, side) in enumerate((('index', 7), ('middle', 2), ('ring', -3), ('pinky', -9))):       # and they are spread, as they are when they carry something
+        j = f'{n}_01_l'; c.r[j] = act.q(Quaternion(c.r[j]).to_matrix() @ rot(Z, side))
     c.hand('r', pos=[-.125, -.330, WALL + .185], fingers=[.42, -.80, -.42], palm=[.25, -.30, -.92], elbow=[-.62, .55, -.55]).fingers('r', .30, .35)
     return c
 
