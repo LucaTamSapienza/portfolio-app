@@ -94,8 +94,10 @@ function trail(sharp: N, t: N, velocity: N, [way, share, back, front]: [N, N, N,
   If(q.w.greaterThan(2.5).and(q.z.lessThan(back.mul(0.8))), () => {
     const sum = vec4(0).toVar(), rest = vec4(0).toVar(), step = q.xy.mul(size).toVar();
     Loop(OVERS, ({ i }: N) => { const at = uv().add(q.xy.mul(float(i).add(n).div(OVERS).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = smoothstep(0.3, 0.7, across(v, shutter).mul(size).dot(step).div(q.w.mul(q.w))).mul(smoothstep(0.8, 0.9, away(v.z).div(back)).oneMinus()).toVar(), c = look(at).toVar(); sum.addAssign(vec4(c, 1).mul(w)); rest.addAssign(vec4(c, 1).mul(w.oneMinus())); });
-    // a point on the outline itself is neither the one nor the other: what is behind it has to be asked of its neighbours, or the outline is a line drawn in ink
-    col.assign(mix(mix(col, rest.rgb.div(rest.a.max(1e-3)).mul(exposure), smoothstep(0, 0.2, front).mul(min(rest.a, 1))), sum.rgb.div(sum.a.max(1e-3)).mul(exposure), sum.a.div(OVERS)));
+    // a point on the outline itself is neither the one nor the other: what is behind it has to be asked of its neighbours, or the outline is a line drawn in ink.
+    // The picture is finer than what is known of its depth: the outline is also whoever has one of those points next to him, on the way of the trail
+    const grid = vec2(textureSize(textureLoad(velocity))), next = q.xy.div(length(q.xy.mul(grid)).max(1e-4)).mul(1.4).toVar(), near = (k: number) => smoothstep(0.8, 0.9, away(velocity.sample(uv().add(next.mul(k))).z).div(back)).oneMinus(), rim = max(smoothstep(0, 0.2, front), max(near(1), near(-1)));
+    col.assign(mix(mix(col, rest.rgb.div(rest.a.max(1e-3)).mul(exposure), rim.mul(min(rest.a, 1))), sum.rgb.div(sum.a.max(1e-3)).mul(exposure), sum.a.div(OVERS)));
   }); return col;
 }
 
