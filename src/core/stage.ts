@@ -11,7 +11,7 @@ import { Meter } from "./meter.ts";
 import { twins } from "./twins.ts";
 import { Governor, TIERS, guessTier, type Tier, type TierName } from "./quality.ts";
 
-const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, length, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
+const { Fn, If, Loop, clamp, float, floor, fract, hash, interleavedGradientNoise, ivec2, length, luminance, max, min, mix, mrt, output, pass, perspectiveDepthToViewZ, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, step, texture, textureLoad, textureSize, time, uniform, uv, vec2, vec3, vec4 } = TSL as any;
 type N = any;
 
 /** Size of the sheet the drops are drawn on, against the finished picture: half is soft enough to look like something that moves. */
@@ -49,7 +49,10 @@ const PATH = 9, LONG = 25, STEP = 16;
  *  of whoever films turns, and he holds it still: a moon with a trail is a mistake. In metres, where one begins to become the other and where it has. */
 const NEAR = 0.065, FAR = 0.007, HERE = 14, THERE = 60;
 /** The most light one look can bring along, as the film sees it. A lamp is a thousand times brighter than what is around it: its trail was a bar of dots across the sky. */
-const FLASH = 9;
+const FLASH = 30;
+/** Looks are averaged as an eye tells them apart, not as light. Averaged as light, one look in fifteen that finds a bright sky turns the edge of a dark pillar grey, the point next to it
+ *  finds two, and along every outline there walked a row of ants. */
+const seen = (c: N): N => c.sqrt(), lit = (c: N): N => c.mul(c);
 /** Metres from the eye. The sky has none. */
 const away = (z: N): N => z.lessThan(-0.001).select(z.negate(), 1e4);
 /** What moves across the picture leaves a trace on it, as on film: the road under the wheels, the wall that goes by. Who rides along with the camera stays sharp,
@@ -75,10 +78,15 @@ const quickest = (velocity: N, shutter: N, size: N) => Fn(() => {
   Loop(SPOTS, SPOTS, ({ i, j }: N) => { const v = velocity.load(ivec2(min(at.add(vec2(float(i), float(j)).add(0.5).div(SPOTS)).div(all).mul(grid), grid.sub(1)))).toVar(), w = within(v, shutter, size).toVar(); If(w.z.greaterThan(best.w).and(v.z.lessThan(-0.001)), () => { best.assign(vec4(w.xy, v.z.negate(), w.z)); }); });
   return best;
 })();
-/** And the quickest of a square and of the eight around it, because a trail reaches that far. */
+/** And the one that matters most here, among a square and the eight around it: a trail reaches that far, but only the way it goes. A railing that runs along the road under a pillar
+ *  is quicker than the pillar and never crosses the sky above: taken for the quickest thing there, it left the pillar with an edge cut with scissors. */
 const around = (squares: N) => Fn(() => {
-  const at = floor(uv().mul(vec2(...SQUARES))).toVar(), best = vec4(0).toVar();
-  for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) { const q = squares.load(ivec2(clamp(at.add(vec2(x, y)), vec2(0), vec2(SQUARES[0] - 1, SQUARES[1] - 1)))).toVar(); If(q.w.greaterThan(best.w), () => { best.assign(q); }); } return best;
+  const all = vec2(...SQUARES), at = floor(uv().mul(all)).toVar(), best = vec4(0).toVar(), most = float(0).toVar();
+  for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) {
+    const q = squares.load(ivec2(clamp(at.add(vec2(x, y)), vec2(0), all.sub(1)))).toVar(), far = q.xy.mul(all).mul(0.5).toVar(), into = (k: N) => smoothstep(0.03, 0.4, k.abs());
+    let score: N = q.w; if (x) score = score.mul(into(far.x)); if (y) score = score.mul(into(far.y)); if (x && y) score = score.mul(step(0, far.x.mul(far.y).mul(x * y)));
+    const s = score.toVar(); If(s.greaterThan(most), () => { most.assign(s); best.assign(q); });
+  } return best;
 })();
 /** Looks along a trail, added up one step late. The outline of whoever stands in front is softer in the picture than in what is known of its depth: the point next to it passes for
  *  what is behind and wears the colour of what is in front. Dragged along, those points were a comb of bright dashes on every shield and every mudguard. Whoever has something in front
@@ -89,7 +97,7 @@ function beside(sum: N) {
 }
 function trail(sharp: N, t: N, velocity: N, [way, share, back, front]: [N, N, N, N], size: N, shutter: N, exposure: N, squares: N): N {
   // every point starts from a place of its own along the step, nine neighbours from all of them: whoever looks sees one smear, not copies side by side
-  const col = sharp.toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar(), top = float(FLASH).div(exposure).toVar(), look = (at: N) => { const c = t.sample(at).level(float(0)).rgb.toVar(); return c.mul(min(top.div(max(c.r, max(c.g, c.b)).max(1e-4)), 1)); };
+  const col = seen(sharp).toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar(), look = (at: N) => { const c = t.sample(at).level(float(0)).rgb.mul(exposure).max(0).toVar(); return seen(c.mul(min(float(FLASH).div(max(c.r, max(c.g, c.b)).max(1e-4)), 1))); };
   const all = vec2(...SQUARES), q = squares.load(ivec2(clamp(floor(uv().mul(all).add(vec2(n, fract(n.mul(7.31))).sub(0.5).mul(0.6))), vec2(0), all.sub(1)))).toVar(), over = q.w.greaterThan(2.5).and(q.z.lessThan(back.mul(0.8))).toVar();
   If(share.greaterThan(0.004), () => {
     // what goes as I go is me; what is behind me shows while I am not there yet, or not any more. Whoever stands in front of me and is still has nothing to do with my trail,
@@ -97,18 +105,23 @@ function trail(sharp: N, t: N, velocity: N, [way, share, back, front]: [N, N, N,
     const sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar();
     const gather = (looks: number) => { const row = beside(sum); Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), z = away(v.z).div(back).toVar(), w = max(smoothstep(0.25, 0.7, length(across(v, shutter)).div(own)), smoothstep(1.1, 1.25, z)), before = smoothstep(0.8, 0.9, z).oneMinus().toVar(); row.next(vec4(look(at), 1).mul(w.mul(over.select(before.oneMinus(), 1)).add(1e-3)), before); }); row.end(); };
     If(own.mul(size.y).lessThan(STEP), () => gather(PATH)).Else(() => gather(LONG));
-    col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), share));
+    col.assign(mix(col, sum.rgb.div(sum.a), share));
   });
   If(over, () => {
-    const sum = vec4(0).toVar(), rest = vec4(0).toVar(), step = q.xy.mul(size).toVar();
+    const sum = vec4(0).toVar(), rest = vec4(0).toVar(), course = q.xy.mul(size).toVar();
     const row = beside(rest);
-    Loop(OVERS, ({ i }: N) => { const at = uv().add(q.xy.mul(float(i).add(n).div(OVERS).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), before = smoothstep(0.8, 0.9, away(v.z).div(back)).oneMinus().toVar(), w = smoothstep(0.3, 0.7, across(v, shutter).mul(size).dot(step).div(q.w.mul(q.w))).mul(before).toVar(), c = look(at).toVar(); sum.addAssign(vec4(c, 1).mul(w)); row.next(vec4(c, 1).mul(w.oneMinus()), before); });
+    // what stands in front goes at a pace of its own, slower than the quickest thing around: its trail is as long as that pace says, and it covers me for as long as I am inside it
+    Loop(OVERS, ({ i }: N) => {
+      const k = float(i).add(n).div(OVERS).sub(0.5).toVar(), at = uv().add(q.xy.mul(k)).toVar(), v = velocity.sample(at).toVar(), before = smoothstep(0.8, 0.9, away(v.z).div(back)).oneMinus().toVar();
+      const its = within(v, shutter, size).toVar(), long = its.z.toVar(), same = smoothstep(0.55, 0.85, its.xy.mul(size).dot(course).div(long.mul(q.w).max(1e-3))), goes = before.mul(smoothstep(1, 2.5, long)).mul(same).toVar();
+      const w = goes.mul(smoothstep(0.42, 0.5, k.abs().mul(q.w).div(long.max(1))).oneMinus()).mul(min(q.w.div(long.max(1)), 6)).toVar(), c = look(at).toVar(); sum.addAssign(vec4(c, 1).mul(w)); row.next(vec4(c, 1).mul(goes.oneMinus()), before);
+    });
     row.end();
     // a point on the outline itself is neither the one nor the other: what is behind it has to be asked of its neighbours, or the outline is a line drawn in ink.
     // The picture is finer than what is known of its depth: the outline is also whoever has one of those points next to him, on the way of the trail
     const grid = vec2(textureSize(textureLoad(velocity))), next = q.xy.div(length(q.xy.mul(grid)).max(1e-4)).mul(1.4).toVar(), near = (k: number) => smoothstep(0.8, 0.9, away(velocity.sample(uv().add(next.mul(k))).z).div(back)).oneMinus(), rim = max(smoothstep(0, 0.2, front), max(near(1), near(-1)));
-    col.assign(mix(mix(col, rest.rgb.div(rest.a.max(1e-3)).mul(exposure), rim.mul(min(rest.a, 1))), sum.rgb.div(sum.a.max(1e-3)).mul(exposure), sum.a.div(OVERS)));
-  }); return col;
+    col.assign(mix(mix(col, rest.rgb.div(rest.a.max(1e-3)), rim.mul(min(rest.a, 1))), sum.rgb.div(sum.a.max(1e-3)), min(sum.a.div(OVERS), 1)));
+  }); return lit(col);
 }
 
 export class Stage {
