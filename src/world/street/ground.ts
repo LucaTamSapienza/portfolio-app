@@ -13,6 +13,9 @@ import { tileOf } from "./wall.ts";
 const { Break, Fn, If, Loop, attribute, cameraPosition, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, hash, log2, max, min, mix, mod, normalViewGeometry, normalWorldGeometry, normalize, positionView, positionWorld, property, round, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, length, sin } = TSL as any;
 type N = any;
 /** Which part of the shader a floor uses. */
+/** What stands in the basin of Minerva, and makes rings: x, z, how wide it is, how tall the rings are. Her neck, the shaft of the spear, the marble that broke off, the books that fell in (minerva.ts). */
+const STANDING = [[0, 100.4, 1.45, 0.05], [-5.35, 99.95, 0.17, 0.085], [3.35, 95.3, 0.24, 0.04], [0.55, 94.9, 0.24, 0.04], [-4.3, 94.7, 0.24, 0.04], [1.75, 97.1, 0.24, 0.04], [5.7, 97.4, 0.24, 0.04]] as const;
+
 export const ASPHALT = 0, SIDEWALK = 1, SOIL = 2, PAVING = 3, COBBLES = 4, BASIN = 5;
 
 /** Cobbles come four courses at a time, eight hands to a sheet (tools/blender/street/stones.py). Each hand is dealt anew and slid sideways: the joint
@@ -155,8 +158,12 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // Waves that are waves: a picture of noise has corners between its points, and what the water showed came back cut out with scissors. A slow swell bends the crests, short ones ride on it and are gone before they are thinner than a pixel; here and there the air does not touch it at all
       const away = length(cameraPosition.sub(w)).toVar(), bent = vec2(sin(g.y.mul(0.83).add(time.mul(0.21))).add(sin(g.x.mul(0.47).sub(g.y.mul(0.31)).add(time.mul(0.13)))), sin(g.x.mul(0.71).sub(time.mul(0.17))).add(sin(g.y.mul(0.59).add(g.x.mul(0.37))))).toVar(), air = macro(g.mul(0.021).add(time.mul(0.0011))).r.mul(1.5).add(0.15).toVar();
       const crest = (long: number, turn: number, pace: number, tall: number): N => { const k = 6.2832 / long, x = Math.cos(turn), z = Math.sin(turn); return vec2(x, z).mul(sin(g.x.mul(k * x).add(g.y.mul(k * z)).add(bent.x.mul(1.1 + 0.12 * k * x)).add(bent.y.mul(0.9 - 0.12 * k * z)).add(time.mul(pace))).mul(tall)); };
-      const swell = crest(2.3, 0.35, 0.62, 0.085).add(crest(1.35, 1.75, -0.85, 0.075)).add(crest(0.86, 2.7, 1.1, 0.06)), short = crest(0.41, 1.1, 1.7, 0.026).add(crest(0.27, 2.2, -2.2, 0.018)).mul(smoothstep(26, 5, away)).add(crest(0.12, 0.5, 3.1, 0.016).add(crest(0.085, 1.9, -3.7, 0.013)).mul(smoothstep(11, 2.5, away)));
-      col.assign(vec3(0.02, 0.032, 0.028)); rough.assign(0.04); lean.assign(swell.add(short.mul(air))); normal.assign(bump(lean.mul(0.09), g, 1)); lean.mulAssign(0.05); pond.assign(1); melt.assign(smoothstep(1, 24, away).mul(0.34)); flat.assign(0); low.assign(-9);
+      // Three long ones that cross at odd angles and never fall into step, a little shorter ones where the air is, almost nothing where it is not: what makes water is the smooth next to the ruffled. And small rings where something stands in it: her neck, the spear, the books that fell in
+      const airy = smoothstep(0.38, 0.66, macro(g.mul(0.043).add(vec2(time.mul(0.0016), time.mul(-0.0009)))).g.mul(0.7).add(macro(g.mul(0.13).add(time.mul(0.0021))).r.mul(0.3))).toVar();
+      const swell = crest(6.1, 0.42, 0.5, 0.064).add(crest(3.3, 2.03, -0.68, 0.056)).add(crest(1.9, 2.86, 0.92, 0.042)).mul(airy.mul(0.5).add(0.5)), short = crest(0.74, 1.23, 1.45, 0.032).add(crest(0.43, 2.44, -1.9, 0.022)).mul(smoothstep(24, 5, away)).add(crest(0.19, 0.61, 2.7, 0.015).add(crest(0.115, 1.87, -3.4, 0.011)).mul(smoothstep(10, 2.5, away))).mul(airy);
+      const ring = ([x, z, r, tall]: readonly number[]): N => { const d = g.sub(vec2(x, z)).toVar(), l = length(d).max(0.01).toVar(), out = l.sub(r).toVar(); return d.div(l).mul(sin(out.mul(23 - r * 4).sub(time.mul(1.9 + r)).add(bent.x.mul(0.8))).mul(out.max(0).mul(-2.1).exp()).mul(smoothstep(-0.06, 0.05, out)).mul(tall)); };
+      const stirred = STANDING.map(ring).reduce((p, q) => p.add(q)).mul(smoothstep(20, 6, away));
+      col.assign(vec3(0.02, 0.032, 0.028)); rough.assign(0.04); lean.assign(swell.add(short.mul(air)).add(stirred)); normal.assign(bump(lean.mul(0.09), g, 1)); lean.mulAssign(0.05); pond.assign(1); melt.assign(smoothstep(1, 24, away).mul(0.34)); flat.assign(0); low.assign(-9);
     });
     // rain on a porous floor: darker, then shiny, then a film of water. `low` is 1 in the hollows. When it pours the film lies on everything, pavements too
     gloss.assign(mix(gloss, mix(gloss.mul(0.55).add(0.4), gloss.mul(0.9).add(0.14), step(kind, ASPHALT + 0.5)), pour.mul(step(kind, PAVING + 0.5)))); dull.mulAssign(pour.mul(-0.6).add(1));

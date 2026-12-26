@@ -6,7 +6,7 @@ from pathlib import Path
 from scipy import ndimage as nd
 from scipy.interpolate import griddata, NearestNDInterpolator
 from PIL import Image
-sys.path.insert(0, str(Path(__file__).parent)); from plan import *
+sys.path.insert(0, str(Path(__file__).parent)); from plan import *; from owl import owl
 W = Path(sys.argv[1]); S = 2048; rng = np.random.default_rng(1935); sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, "f8") - a) / (b - a), 0, 1))
 def grain(h, w, cell, seed, oct=4, gain=.55, wrap=False, order=1):
     r = np.random.default_rng(seed); out = np.zeros((h, w), "f4"); a = 1.0; t = 0
@@ -22,30 +22,35 @@ def add(name, P, uv, tris, flip=False):
 def grid(m, n, wrap=False): i, j = np.meshgrid(np.arange(m - 1), np.arange(n - 1), indexing="ij"); k = (i * n + j).ravel(); return np.concatenate([np.stack([k, k + n, k + n + 1], 1), np.stack([k, k + n + 1, k + 1], 1)])
 
 # ---- the shield. Upper half and a hand below the water. Its plan is flat, so its picture is a photograph from the front
-R = SHIELD["r"]; LOW = -.45; SC = 2044 / (2 * R * 1.0); HH = int((R - LOW) * SC) + 2; bite = lambda a: .05 * np.exp(-((a - 2.42) / .05) ** 2) + .035 * np.exp(-((a - 2.50) / .025) ** 2) + .022 * np.exp(-((a - .52) / .03) ** 2) + .012 * np.exp(-((a - 1.18) / .018) ** 2) + .003 * np.sin(a * 41) * np.sin(a * 17)
+R = SHIELD["r"]; LOW = -.45; SC = 2044 / (2 * R * 1.0); HH = int((R - LOW) * SC) + 2; GONE = np.array([(2.300, 0), (2.306, .050), (2.345, .098), (2.392, .078), (2.420, .128), (2.462, .118), (2.478, .040), (2.500, 0)]); bite = lambda a: np.interp(a, *GONE.T, left=0, right=0)      # cast round, and round it stayed, but for one piece that broke off the edge
 bowl = lambda q: np.where(q < .90, .150 * np.sqrt(np.clip(1 - (q / .90) ** 2.4, 0, 1)) ** 1.0, 0) + .012 * np.exp(-((q - .955) / .018) ** 2) + .010 * np.exp(-((q - .905) / .012) ** 2)      # of the radius, towards who looks
-q = np.concatenate([np.linspace(0, .86, 13), [.885, .905, .93, .955, .975, .992, 1.0]]); th = np.radians(np.concatenate([np.linspace(-6, 186, 97)])); Q, T = np.meshgrid(q, th, indexing="ij"); rr = Q * (1 - bite(T) * sm(.86, 1, Q)) * R; X, Z = rr * np.cos(T), rr * np.sin(T); Z = np.maximum(Z, LOW)
+q = np.concatenate([np.linspace(0, .86, 13), [.885, .905, .93, .955, .975, .992, 1.0]]); th = np.unique(np.concatenate([np.radians(np.linspace(-6, 186, 97)), GONE[:, 0], GONE[1:-1, 0] + .004])); Q, T = np.meshgrid(q, th, indexing="ij"); rr = Q * (1 - bite(T) * sm(.86, 1, Q)) * R; X, Z = rr * np.cos(T), rr * np.sin(T); Z = np.maximum(Z, LOW)
 def stand(P): c = SHIELD; M = rz(c["yaw"]) @ rx(-c["lean"]); return P @ M.T + np.array(c["at"])
 f = lambda s, off: stand(np.stack([X, -bowl(Q) * R * s + off, Z], -1).reshape(-1, 3)); tri = grid(len(q), len(th))
 add("front", f(1, 0), np.stack([1024 + X * SC, (R - Z) * SC + 1], -1).reshape(-1, 2), tri); s2 = .5; by = HH + 6
 add("back", f(1, .055), np.stack([512 - X * SC * s2, by + (R - Z) * SC * s2], -1).reshape(-1, 2), tri, True)
 rim = np.arange((len(q) - 1) * len(th), len(q) * len(th)); a, b = f(1, 0)[rim], f(1, .055)[rim]; uv = np.stack([1024 + X[-1] * SC * .996, (R - Z[-1] * .996) * SC + 1], -1); add("rim", np.vstack([a, b]), np.vstack([uv, uv]), grid(2, len(th)), True)
-# relief: the real one from Delphi, as deep as bronze this thick would be; then rings and nails of our own near the edge
-P = np.load(W / "shield_points.npy"); ax = int(np.argmin(np.ptp(P, 0))); keep = [i for i in range(3) if i != ax]; P = P - (P.max(0) + P.min(0)) / 2; r0 = np.ptp(P[:, keep], 0).mean() / 2; A = P[:, keep] / r0; D = P[:, ax] / r0; D = D if D[np.hypot(*A.T) < .1].mean() > D[np.hypot(*A.T) > .8].mean() else -D
-K = 1100; ix, iy = ((A[:, 0] * .52 + .5) * K).astype(int).clip(0, K - 1), ((A[:, 1] * .52 + .5) * K).astype(int).clip(0, K - 1); top = np.full((K, K), -9.0); np.maximum.at(top, (iy, ix), D); hole = top < -5; near = nd.distance_transform_edt(hole, return_distances=False, return_indices=True); top = top[near[0], near[1]]; fine = nd.gaussian_filter(top, 2.0) - nd.gaussian_filter(top, 41); fine = np.clip(fine, -.03, .03); DENTS = [(rng.uniform(0, np.pi), rng.uniform(.2, .88), rng.uniform(.008, .035)) for _ in range(34)]
+# relief: rings, a rim like a rope, waves, and in the field, one on each side of her neck because her head hides the middle, the owl of the coins of Athens
+DENTS = [(rng.uniform(0, np.pi), rng.uniform(.2, .78), rng.uniform(.008, .030)) for _ in range(34)][:20]; OWL = .435          # how tall the bird is, of the radius
 def relief(z):
     """The front of the shield, `z` texels for one of the sheet: its height in metres, and the masks that the colour needs."""
     yy, xx = np.meshgrid((np.arange(HH * z) + .5) / z - .5, (np.arange(S * z) + .5) / z - .5, indexing="ij"); gx, gz = (xx + .5 - 1024) / SC / R, 1 - (yy - .5) / SC / R; gr = np.hypot(gx, gz); ga = np.arctan2(gz, gx); g_ = lambda cell, seed, o=4: grain(HH * z, S * z, cell * z, seed, o, order=3)      # round, not faceted: light from below draws every facet as a line
-    rel = nd.map_coordinates(fine, [(np.clip(gz / .97, -1, 1) * .52 + .5) * K, (np.clip(gx / .97, -1, 1) * .52 + .5) * K], order=1); dents = np.zeros_like(rel, "f4")
-    for a_, r_, w_ in DENTS: d_ = np.hypot(gx - r_ * np.cos(a_), gz - r_ * np.sin(a_)) / w_; dents += np.where(d_ < 3, -np.exp(-d_ ** 2) + .35 * np.exp(-((d_ - 1.35) / .3) ** 2), 0) * w_ * .30
-    step = np.pi / 46; na = (np.round(ga / step) * step); nails = .0042 * np.sqrt(np.clip(1 - (np.hypot(gx - .931 * np.cos(na), gz - .931 * np.sin(na)) / .0095) ** 2, 0, 1)); ringh = sum(k * np.exp(-((gr - c) / w) ** 2) for c, w, k in ((.955, .013, .006), (.905, .006, .004), (.60, .005, .0035), (.615, .003, .002), (.44, .005, .003)))
-    # a band of waves runs round it, as on every shield since Achilles
-    band = (gr > .66) & (gr < .84); u, v = ga / (np.pi / 23) % 1, (gr - .66) / .18; wave = np.zeros_like(rel, "f4")
-    for k in (-1, 0, 1): cx, cy = u - .5 + k, v - .5; rad = np.hypot(cx * 1.0, cy * .95); ang = np.arctan2(cy, cx); sp = np.abs(((rad * 5.2 - ang / (2 * np.pi)) % 1) - .5); wave = np.maximum(wave, sm(.20, .32, sp) * sm(.44, .36, rad))
-    wave = np.maximum(wave, (sm(.06, .02, np.abs(v - .035)) + sm(.06, .02, np.abs(v - .965)))) * band
-    # it was beaten on an anvil, and cast bronze has pores: only the fine sheet has room for them
-    beat = np.abs(g_(13, 61, 1)) * .0011 + (g_(2.2, 62, 2) * .00022 - .0011 * sm(1.7, 2.6, g_(3.1, 63, 1)) if z > 1 else 0)
-    return (rel * .62 + dents * .8 + nails + ringh * .8 + wave * .0042 + .0009 * g_(26, 3) + .0005 * g_(7, 4) + beat) * R, gx, gz, gr, ga, wave, nails
+    dents = np.zeros_like(gr, "f4"); warp = .0007 * g_(190, 91, 2), .0007 * g_(190, 92, 2)          # a mould is made by hand
+    for a_, r_, w_ in DENTS: d_ = np.hypot(gx - r_ * np.cos(a_), gz - r_ * np.sin(a_)) / w_; dents += np.where(d_ < 3, -np.exp(-d_ ** 2) + .35 * np.exp(-((d_ - 1.35) / .3) ** 2), 0) * w_ * .22
+    round_ = lambda x: np.sqrt(np.clip(1 - x * x, 0, 1)); q_ = gr + warp[0]
+    # from the edge inwards: a rope, a step, waves between two threads, nails, and a double thread that shuts the field
+    ropes = np.pi / 78; tw = (ga / ropes + (q_ - .972) / .046 * 1.15) % 1; rope = .0135 * round_((q_ - .972) / .023) * (.40 + .60 * round_((tw - .5) / .56)); step = .0050 * sm(.946, .940, q_) * sm(.915, .921, q_)
+    band = (q_ > .850) & (q_ < .922); n_ = 40; u, v = (ga / (np.pi / n_)) % 1, (q_ - .850) / .072; wave = np.zeros_like(gr, "f4")
+    for k in (-1, 0, 1):          # each one curls over the next, like water
+        cx, cy = (u - .5 + k) * 1.28, v - .52; rad = np.hypot(cx, cy); ang = np.arctan2(cy, cx); arm = np.abs(((rad * 3.6 - ang / (2 * np.pi) + .1) % 1) - .5); wave = np.maximum(wave, sm(.16, .30, arm) * sm(.44, .37, rad)); wave = np.maximum(wave, sm(.075, .04, np.abs(cy + .43 - .12 * np.sin(np.pi * np.clip(cx + .5, 0, 1)))) * (np.abs(cx) < .66))
+    wave = wave * band; threads = sum(k * round_((q_ - c) / w) for c, w, k in ((.846, .0046, .0050), (.812, .0058, .0058), (.799, .0032, .0036), (.300, .008, .006), (.275, .004, .004)))
+    na = (np.round(ga / (np.pi / 58)) * np.pi / 58); nails = .0056 * round_(np.hypot(gx - .8290 * np.cos(na), gz - .8290 * np.sin(na)) / .0078)
+    birds = np.zeros_like(gr, "f4")
+    for s_, x_, z_, k_ in ((-1, -.492, .108, 1.0), (1, .505, .100, .97)): a_ = np.radians(-4 * s_); U_, V_ = -s_ * (gx - x_) + warp[0] * 1.2, gz - z_ + warp[1] * 1.2; U_, V_ = (U_ * np.cos(a_) + V_ * np.sin(a_)) / (OWL * k_), (V_ * np.cos(a_) - U_ * np.sin(a_)) / (OWL * k_); birds = np.maximum(birds, np.where((np.abs(U_) < .7) & (V_ > -.1) & (V_ < 1.2), owl(U_, V_), 0))
+    birds = birds * sm(.790, .782, gr)
+    # what stands out has been touched, rained on and polished flat; it was beaten on an anvil, and cast bronze has pores: only the fine sheet has room for them
+    tired = .82 + .18 * sm(-1, .8, g_(40, 95, 2)); beat = np.abs(g_(13, 61, 1)) * .0003 + (g_(2.2, 62, 2) * .00010 - .0011 * sm(1.7, 2.6, g_(3.1, 63, 1)) if z > 1 else 0)
+    return (birds * .0240 * tired + dents * .8 + nails + rope + step + threads + wave * .0066 * tired + .0005 * g_(26, 3) + .00012 * g_(7, 4) + beat) * R, gx, gz, gr, ga, wave, nails
 Hs, gx, gz, gr, ga, wave, nails = relief(1); H[:HH] = Hs; PX[:HH] = 1 / SC; USED[:HH] |= gr <= 1.004
 bh, bw = int(HH * s2), 1024; yy, xx = np.meshgrid(np.arange(bh), np.arange(bw), indexing="ij"); bx, bz = (512 - xx) / (SC * s2) / R, 1 - yy / (SC * s2) / R; br = np.hypot(bx, bz); ba = np.arctan2(bz, bx); Hb = .010 * np.exp(-((br - .9) / .012) ** 2) * R * .3 + .012 * grain(bh, bw, 60, 8) * .4 + .02 * sm(.02, .008, np.abs((ba * 9 / np.pi) % 1 - .5)) * sm(.2, .3, br) * sm(.9, .85, br); H[by:by + bh, :bw] = Hb; PX[by:by + bh, :bw] = 1 / (SC * s2); USED[by:by + bh, :bw] |= br <= 1.01
 
@@ -109,12 +114,15 @@ for y in range(HH): wet = np.maximum(wet * long, ledge[y] * pick); drip[y] = wet
 drip = nd.gaussian_filter(drip, (3, .8)); pool = nd.gaussian_filter(ledge, (2.2, 1.6))        # what runs down, and what stays under the edge
 streak = np.zeros((S, S)); streak[:HH] = np.clip(1.25 * drip + .35 * pool, 0, 1) * sm(.995, .9, gr) + .16 * sm(.6, 1.9, run[:HH]) * sm(.99, .5, gr); under = np.zeros((S, S)); under[:HH] = pool; streak[by:by + 2 * ch + 6, cx0:] = sm(.0, 1.5, grain(2 * ch + 6, S - cx0, (90, 5), 56)); streak[sy:sy + 160] = sm(.4, 1.6, grain(160, S, (6, 300), 57)); streak[by:by + bh, :bw] = sm(.3, 1.6, run[by:by + bh, :bw])
 # from far away it has to be one dark disc with a worn edge: green only where water has been running or standing
-patina = np.clip(.10 + .10 * g1 + .12 * g2 + .42 * lo * sm(-1.6, .4, g2) + .34 * under + .78 * streak * sm(-1.6, .4, g1 + .4 * g2) - .30 * up, 0, 1); metal = np.array([.088, .060, .037]); black = np.array([.036, .033, .030]); olive = np.array([.070, .078, .056]); green = np.array([.105, .172, .140]); pale = np.array([.200, .300, .250])
+deep = np.zeros((S, S)); hh_ = nd.gaussian_filter(Hs, 1.0); deep[:HH] = sm(.006, .034, nd.grey_closing(nd.gaussian_filter(Hs, 1.2), size=(9, 9)) - hh_) * (gr < .99)          # the bottom of every groove, and nothing else: there the rain stays
+plain_ = np.zeros((S, S)); plain_[:HH] = 1; patina = np.clip(.10 + .10 * g1 + .12 * g2 + .42 * lo * sm(-1.6, .4, g2) + .34 * under + .78 * streak * sm(-1.6, .4, g1 + .4 * g2) - .30 * up, 0, 1)
+patina = np.where(plain_ > 0, np.clip(.10 + .05 * g1 + .05 * g2 + .85 * deep * sm(-1.4, .2, g2 + .5 * g1) + .22 * under + .80 * streak * sm(-1.0, .7, g1 + .4 * g2), 0, 1), patina); metal = np.array([.088, .060, .037]); black = np.array([.036, .033, .030]); olive = np.array([.070, .078, .056]); green = np.array([.105, .172, .140]); pale = np.array([.200, .300, .250])
 c = metal * (1 + .16 * g2[..., None]); k = sm(-.2, 1.6, g1 + .5 * g2)[..., None]; c = c * (1 - k * .55) + black * k * .55; k = sm(.12, .45, patina)[..., None] * .7; c = c * (1 - k) + olive * k; k = sm(.42, .90, patina)[..., None]; c = c * (1 - k) + green * (1 + .18 * g2 + .12 * g3)[..., None] * k; k = (sm(.78, 1.0, patina) * sm(-.4, .9, g3 + g2 * .5))[..., None] * .7; c = c * (1 - k) + pale * k
-worn = np.zeros((S, S)); worn[:HH] = np.clip(wave * .55 + sm(.0015, .004, nails) + .75 * np.exp(-((gr - .955) / .016) ** 2) + .35 * np.exp(-((gr - .61) / .012) ** 2) + .8 * sm(.985, .998, gr), 0, 1) * sm(-1.3, .5, g2[:HH] + .5 * g1[:HH]); worn[sy:by2 + 150] = np.maximum(worn[sy:by2 + 150], .25)
-# the edge that looks down finds the lamps in the water: every wave, ring and nail has a bright lip and a dark one
-fall = np.zeros((S, S)); hs_ = nd.gaussian_filter(np.where(gr < .99, wave * .0042 + nails, 0) * R, .9); fall[:HH] = -np.gradient(hs_, axis=0) / PX[:HH]; ring_ = nd.gaussian_filter(Hs, 1.6); fall[:HH] += np.clip(-np.gradient(ring_, axis=0) / PX[:HH] - .10, 0, .4) * .6; lip = sm(.10, .55, fall); shut = sm(.10, .55, -fall)
-gold = (np.maximum(sm(1.4, 3.6, hi + .3 * g2) * .55, worn) * (1 - streak * .6))[..., None] * .62; c = c * (1 - gold) + np.array([.40, .255, .120]) * gold; c = c * (1 - .45 * shut)[..., None]; k = (lip * (1 - .55 * streak))[..., None] * .85; c = c * (1 - k) + np.array([.50, .335, .165]) * k
+# no light in the colour, only metal: bare and bright on the few edges that stand highest, where hands and weather go
+crest_ = np.zeros((S, S)); c1, c2 = nd.gaussian_filter(Hs, 1.1), nd.gaussian_filter(Hs, 5.0); edge_ = c1 - c2; crest_[:HH] = sm(.0045, .017, edge_) * sm(-1.5, .6, g2[:HH] + .6 * g1[:HH]) * (gr < 1.0); crest_[:HH] = np.maximum(crest_[:HH], .8 * sm(.990, .998, gr) * (gr < 1.002)); worn = np.zeros((S, S)); worn[sy:by2 + 150] = .25; worn[by:by + 2 * ch + 6, cx0:] = sm(1.4, 3.6, (hi + .3 * g2)[by:by + 2 * ch + 6, cx0:]) * .55
+c = c * (1 - .50 * deep)[..., None]; gold = (np.maximum(worn, crest_ * .85) * (1 - .7 * streak))[..., None] * .62; c = c * (1 - gold) + np.array([.255, .175, .095]) * gold; lip = 0 * hi
+# where a piece broke off, the metal inside is lighter and has had less time to turn
+frac = np.zeros((S, S)); frac[:HH] = sm(.020, .004, np.abs((1 - bite(ga)) - gr)) * (bite(ga) > .001); frac = frac[..., None] * .6; c = c * (1 - frac) + np.array([.115, .120, .085]) * frac
 # the shaft is what passed through most hands and most rain: brown under a green that is thick in the hollows, washed off in lines
 sp_ = np.s_[sy:by2 + 150]; a_ = (.55 + .30 * g2 + .25 * g1)[sp_]; k = sm(.35, 1.1, a_)[..., None]; q = np.array([.138, .104, .060]) * (1 + .16 * g2[sp_] + .08 * g3[sp_])[..., None]; q = q * (1 - k) + np.array([.100, .146, .104]) * (1 + .12 * g3[sp_])[..., None] * k; k = np.clip(streak[sp_] * 1.1, 0, 1)[..., None] * .75; q = q * (1 - k) + np.array([.180, .255, .198]) * k; k = (sm(.5, 1.6, (g3 + .6 * g2)[sp_]) * .5)[..., None]; q = q * (1 - k) + np.array([.062, .056, .044]) * k; c[sp_] = q
 rough = .62 + .26 * sm(.3, .8, patina) - .16 * gold[..., 0] + .06 * g3; met = np.clip(.85 - .95 * sm(.25, .6, patina), 0, 1); rough = rough - .10 * lip; rough[sp_] = .62 + .10 * k[..., 0] + .05 * g3[sp_]; met[sp_] = .22
@@ -125,7 +133,8 @@ c = c * (1 - .72 * soak - .22 * sm(.55, .15, w) * (1 - soak))[..., None]; c = c 
 gyy, gxx = np.gradient(nd.gaussian_filter(H, .6)); nx, ny = -gxx / PX, gyy / PX; k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1); nm = np.stack([nx * k, ny * k, k], -1) * .5 + .5; cav = np.clip(1 + .22 * np.clip(hi, -2.5, 0), 0, 1)
 # her lamps are in the water and their light was baked on a smooth disc: what the hammer did shows only if it is shaded from below here. Flat is FLAT, so that a lit edge has somewhere to go; the game gives it back (BRONZE in goddess.ts)
 # Mostly what was modelled, little of what is only rough: grain that casts a shade looks like combed hair.
-sy_, sx_ = np.gradient(nd.gaussian_filter(H, 2.4)); ny_ = .72 * sy_ / PX + .28 * ny; k_ = 1 / np.sqrt((sx_ / PX) ** 2 + ny_ ** 2 + 1); FLAT = .66; graze = np.clip(k_ - 1.25 * ny_ * k_, .25, 1.5); cav = np.clip(FLAT * cav * graze, 0, 1)
+sy_, sx_ = np.gradient(nd.gaussian_filter(H, 2.4)); ny_ = .72 * sy_ / PX + .28 * ny; k_ = 1 / np.sqrt((sx_ / PX) ** 2 + ny_ ** 2 + 1); cav[:HH] = 1 - .45 * deep[:HH]; FLAT = .66; graze = np.clip(k_ - 1.25 * ny_ * k_, .25, 1.5); own_ = nd.gaussian_filter(Hs, 1.4); graze[:HH] = np.clip(k_ - 1.9 * ny_ * k_, .12, 1.5)[:HH] * (1 - .55 * sm(.004, .045, nd.gaussian_filter(Hs, 11) - own_)) * (1 + .22 * sm(.01, .06, own_ - nd.gaussian_filter(Hs, 30)))      # what stands out is what one sees: the ground next to a figure is in its shade
+cav = np.clip(FLAT * cav * graze, 0, 1)
 srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - .055); save = lambda a, f, s=S: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype("u1")).resize((s, s), Image.LANCZOS).save(W / f"bronze_{f}.png")
 save(srgb(np.clip(c, .02, .8)), "color"); save(nm, "normal"); save(np.stack([cav, rough, met], -1), "orm"); np.savez(W / "bronze.npz", P=np.vstack(V).astype("f4"), N=np.vstack(N).astype("f4"), U=np.vstack(U).astype("f4"), I=np.vstack(F).astype("u4"), names=np.array(G)); np.save(W / "bronze_used.npy", USED)
 zoom = lambda a: nd.zoom(a, 2, order=1, grid_mode=True, mode="nearest"); H2, P2 = zoom(H), zoom(PX) / 2; H2[:HH * 2] = relief(2)[0]; gyy, gxx = np.gradient(nd.gaussian_filter(H2, .7)); nx, ny = -gxx / P2, gyy / P2; k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1); save(np.stack([nx * k, ny * k, k], -1) * .5 + .5, "fine", 2 * S)
