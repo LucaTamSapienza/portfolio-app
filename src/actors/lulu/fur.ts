@@ -44,12 +44,14 @@ export interface FurUniforms {
   below: Node & { value: number };
   /** The least brown a dark stripe has: all of it by day, half between floodlights, where black next to orange stone is what the eye expects. */
   tan: Node & { value: number };
+  /** How much of the old ink is left in her far drawing. On the road she is sixty pixels tall behind his helmet, and brown on brown her face had no marks. */
+  bold: Node & { value: number };
 }
 
 export function furUniforms(): FurUniforms {
   return {
     length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
-    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), tan: uniform(1),
+    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), tan: uniform(1), bold: uniform(0),
   } as unknown as FurUniforms;
 }
 
@@ -182,10 +184,10 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const ink = clamp(pow(bright.div(0.19), 1), 0.32, 1.22);
   // The film has blacks of its own now, and with all of these at full strength she was a black cat with white stripes. She is brown with black ones, warm down to her paws:
   // the palest hair is held back, or it takes the blue of the sky and looks like snow
-  const warm = (c: any): any => c.mul(vec3(1.12, 1, 0.84)).mul(float(1).sub(smoothstep(0.2, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.5)));
+  const warm = (c: any): any => c.mul(vec3(1.15, 0.965, 0.85)).mul(float(1).sub(smoothstep(0.2, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.5)));
   const close = warm(tipColour).mul(mix(vec3(1), mix(vec3(1), band, 0.6).mul(mix(1, pepper, 0.5)).mul(mix(1, ink, 0.45)), hairy));
   // small pictures of a drawing lose its thin lines first, and in full sun she turned into a beige statuette: the black comes back after them
-  const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), 1.2), 0.32, 1.14), hairy));
+  const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), mix(1.2, 1.6, o.uniforms.bold as any)), mix(0.32, 0.1, o.uniforms.bold as any), 1.14), hairy));
   // Her stripes are dark brown, never black: in the darkest photograph of her they are still fur. A coat that the shade closes is a hole in the shape of a cat
   const brown = (c: any): any => c.add((vec3 as any)(0.024, 0.0168, 0.0112).mul(o.uniforms.tan as any).mul(float(1).sub(smoothstep(0.0, 0.085, dot(c, vec3(0.2126, 0.7152, 0.0722))))).mul(hairy));
   m.colorNode = vec4(o.far ? mix(close, warm(deepen((texture(o.far, uv()) as any).rgb)).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), drawn) : close, 1) as any; m.colorNode = vec4(brown((m.colorNode as any).rgb), 1) as any;

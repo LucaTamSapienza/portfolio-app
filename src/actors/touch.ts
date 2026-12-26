@@ -47,7 +47,7 @@ let print: DataTexture | null = null;
 export function tread() {
   if (!print) {
     const W = 48, H = 96, px = new Uint8Array(W * H * 4); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const x = ((i + 0.5) / W - 0.5) * 0.2, z = ((j + 0.5) / H - 0.5) * 0.42, t = Math.min(1, Math.max(-1, z / 0.105)), half = 0.036 + 0.009 * t, d = Math.max(0, Math.hypot(x, Math.max(0, Math.abs(z) - 0.105)) - half), rest = 0.8 + 0.2 * Math.cos(z * 30); px[(j * W + i) * 4 + 3] = 255 * Math.min(1, 0.9 * rest * Math.exp(-((d / 0.017) ** 2)) + 0.16 * Math.exp(-((d / 0.042) ** 2))) * smooth(0, 6, Math.min(i, j, W - 1 - i, H - 1 - j));
+      const x = ((i + 0.5) / W - 0.5) * 0.2, z = ((j + 0.5) / H - 0.5) * 0.42, t = Math.min(1, Math.max(-1, z / 0.105)), half = 0.036 + 0.009 * t, d = Math.max(0, Math.hypot(x, Math.max(0, Math.abs(z) - 0.105)) - half), rest = 0.8 + 0.2 * Math.cos(z * 30); px[(j * W + i) * 4 + 3] = 255 * Math.min(1, 0.9 * rest * Math.exp(-((d / 0.021) ** 2)) + 0.24 * Math.exp(-((d / 0.046) ** 2))) * smooth(0, 6, Math.min(i, j, W - 1 - i, H - 1 - j));
     }
     print = new DataTexture(px, W, H, RGBAFormat); print.minFilter = print.magFilter = LinearFilter; print.needsUpdate = true; print.userData.shared = true;
   }
@@ -55,6 +55,6 @@ export function tread() {
   const m = new Mesh(arrange(g), clear({ map: print, lit: 0, rough: 1, specular: 0 }, "shade")); m.name = "tread"; m.castShadow = false; m.renderOrder = 1; m.userData.unseen = true; m.visible = false; m.matrixAutoUpdate = false; const w = new Matrix4(), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
   return Object.assign(m, { set(x: number, z: number, yaw: number, k: number, ground: (x: number, z: number) => number) {
     m.visible = k > 0.02; if (!m.visible || !m.parent) return; (m.material.userData.look as { opacity?: number }).opacity = k; const s = Math.sin(yaw), c = Math.cos(yaw), a = ground(x + s * 0.12, z + c * 0.12), b = ground(x - s * 0.12, z - c * 0.12), l = ground(x + c * 0.05, z - s * 0.05), r = ground(x - c * 0.05, z + s * 0.05);
-    Z.set(s, (a - b) / 0.24, c); X.set(c, (l - r) / 0.1, -s); Y.crossVectors(Z, X).normalize(); w.makeBasis(X, Y, Z).setPosition(x, (a + b) / 2 + 0.004, z); m.matrix.copy(m.parent.matrixWorld).invert().multiply(w); m.matrixWorldNeedsUpdate = true;
+    Z.set(s, (a - b) / 0.24, c); X.set(c, (l - r) / 0.1, -s); Y.crossVectors(Z, X).normalize(); w.makeBasis(X, Y, Z).setPosition(x, (a + b) / 2 + 0.009, z); m.matrix.copy(m.parent.matrixWorld).invert().multiply(w); m.matrixWorldNeedsUpdate = true;
   } });
 }

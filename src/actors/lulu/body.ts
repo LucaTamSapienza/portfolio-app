@@ -87,7 +87,7 @@ export class Lulu {
    *  where a black coat on a black piano is a hole. `sun`: its colour. `sky`: how much more of the light around her fur gets. */
   known(sun: Color, sky: number) { const l = 0.2126 * sun.r + 0.7152 * sun.g + 0.0722 * sun.b || 1, u = this.fur.uniforms, k = (v: number) => Math.min(2.8, Math.max(0.45, (Math.max(v, 1e-3) / l) ** -0.78)), c = u.sun.value.setRGB(k(sun.r), k(sun.g), k(sun.b)); c.multiplyScalar(1 / (0.2126 * c.r * sun.r / l + 0.7152 * c.g * sun.g / l + 0.0722 * c.b * sun.b / l)); u.sky.value.setRGB(0.95 * sky, sky, 1.06 * sky); }
   /** How much of the soft light a pale floor sends back up to her belly, and how brown her stripes are at the least. */
-  floor(k: number, tan = 1) { this.fur.uniforms.below.value = k; this.fur.uniforms.tan.value = tan; }
+  floor(k: number, tan = 1, bold = 0) { const u = this.fur.uniforms; u.below.value = k; u.tan.value = tan; u.bold.value = bold; }
   /** 0 in full sun, 1 in the dark. */
   pupil(v: number) { this.eye.pupil = v; if (this.lids) this.lids.weight = 0.36 - 0.24 * v; }
   /** Air against the coat, in world space. */
