@@ -423,6 +423,10 @@
    "desk",
    "phone"
   ],
+  "props/window.glb": [
+   "desk",
+   "phone"
+  ],
   "sets/garage/hero_colour.ktx2": [
    "desk",
    "phone"
