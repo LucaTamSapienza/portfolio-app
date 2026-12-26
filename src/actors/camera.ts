@@ -20,6 +20,8 @@ export const TALL = { third: 0.75, yaw: 1.4, dist: 1.18, rise: 0.07, drop: 0.02,
 const ROOM = 0.7;
 /** How far ahead in time it looks for what is about to stand behind it, in seconds, on the road and while it goes round him. */
 const SOON = 0.3, SWING = 0.5;
+/** Where the wheels touch the ground, metres from the middle, and how far down the picture they may go: 1 is the edge. */
+const AXLES = [0.82, -0.82], SILL = 0.95;
 /** Air it leaves above a parked roof, in metres. Upright the picture reaches much further down, and a roof would fill it. */
 const ROOF = { wide: 0.42, tall: 0.95 }, RISE = 4;
 
@@ -41,6 +43,8 @@ export class CameraRig {
   private b = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
   /** Somebody has the bars in his hands. */
   riding = false; private now = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
+  /** Radians the picture looks down so as not to cut his wheels. */
+  private tuck = 0;
   /** Seconds he has been standing there, up to seven, and how far the eye has wandered meanwhile. */
   private rest = 0; private wander = 0;
   private yaw = 0; private idle = 9; private y = 0; private dist = 3.4; private zoom = 1; private fov = 50; private roll = 0;
@@ -49,7 +53,7 @@ export class CameraRig {
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.above = this.climb = this.turned = this.raised = this.rest = this.drawn = 0; this.pull.set(0, 0, 0); this.reach = 1; if (!this.shot) this.mix = 1; }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.above = this.climb = this.turned = this.raised = this.rest = this.drawn = this.tuck = 0; this.pull.set(0, 0, 0); this.reach = 1; if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {
@@ -132,6 +136,14 @@ export class CameraRig {
     this.roll = damp(this.roll, -s.lean * 0.13, 5, dt);
     cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(b.up + this.raised - FRAME.up + TALL.drop * portrait); cam.rotateZ(-this.roll);
     cam.fov = this.fov;
+    // wheels cut off by a finger look like a mistake: while it films, either the whole scooter is in the picture or the frame ends well above the axles
+    let tuck = 0;
+    if (this.cine && !this.riding && !s.walking && !t) {
+      const T = Math.tan((this.fov * Math.PI) / 360), back = this.qa.copy(cam.quaternion).invert(); let low = 0;
+      for (const k of AXLES) { this.a.set(s.x + Math.sin(s.yaw) * k, this.y, s.z + Math.cos(s.yaw) * k).sub(cam.position).applyQuaternion(back); if (this.a.z < -0.3) low = Math.min(low, this.a.y / -this.a.z / T); }
+      if (low < -SILL) tuck = (Math.atan(-low * T) - Math.atan(SILL * T)) * smooth(-1.5, -1.24, low);
+    }
+    this.tuck = damp(this.tuck, tuck, 1.6, dt); if (this.tuck > 1e-4) cam.rotateX(-this.tuck);
     // upright the eye rides over the kerb: a pole that brushes the lens would black out half the screen, so what is closer than an arm is not drawn
     let near = 0.08; if (portrait > 0 && !s.walking) near = Math.max(0.08, Math.min(0.9, this.pos.distanceTo(this.tgt) * 0.3, (this.pos.y - this.y) * 0.7) * portrait);
     // except a parked car: cut open, it shows that it is a shell
