@@ -22,7 +22,7 @@ def rettorato(S, b):
                 if not .8 < u < w - .8: continue
                 for y, h, ww in ((fl + 1.0, 1.3, 1.25), (fl + 4.5, 2.05, 1.25), (fl + 8.1, 2.05, 1.25)):
                     v = rng.choice([0., .2, .45, 1.], p=[.42, .26, .2, .12]); o.hole(u, y, ww, h, .3); ink = int(paint.choice(4, p=[.15, .60, .10, .15])); o.part(f"wr_r{h}_{ink}_{v}", K.window(ww, h, f"grid:{v}:{ink}"), u, y, 0, "#6a3a2c"); o.part(f"fr_r{h}", K.surround(ww, h, "thin"), u, y, 0, "#cfc6b2"); o.part("sill_r", K.sill(ww + .1), u, y, .02, "#b9b09c")
-        o.holes.append((m - hw, m + hw, fl - 2, T + 1, .01)); o.skin(fl - .6, T, "course", TRAV, cap=2.7); o.band(T - .05, [(0, 0), (.12, .01), (.12, .42), (-.3, .44)], mat="course", col=TRAV, mask=(.5, 0, .3, 0), dens=5); o.band(T - 2.55, [(0, 0), (.04, .01), (.04, .07), (0, .08)], mat="course", col=TRAV, dens=5)
+        o.holes.append((m - hw, m + hw, fl - 2, T + 1, .01)); o.skin(fl - .6, T, "course", TRAV, cap=2.7); o.band(T - .05, [(0, 0), (.12, .01), (.12, .42), (-.3, .44)], mat="course", col=TRAV, mask=(.5, 0, .3, 0), dens=5)
         q, B = S.bag.quad, S.bag.box
         def mass(x0, x1, out, y1, hole=None):      # a block that stands forward of the wall: face, two cheeks, a lid
             f = Wall(S, ch, a + (U[[0, 2]] * x0 + N[[0, 2]] * out), U, x1 - x0, N, TRAV, .25, o.uvo, 5)
