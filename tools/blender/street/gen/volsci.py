@@ -259,28 +259,28 @@ def faded(c, rng):
 def gone(S, b, o, w, n, fl, H0, H, T, y0, shut, stone):
     """The house next door fell in the summer of 1943 and nobody built it again. Its rooms are still on the wall: the colour each family had chosen, the tiles of
     the kitchens, a dark line where every floor went in, the stairs climbing to nothing, the soot of the chimneys. The few windows were opened later."""
-    rng = np.random.default_rng([b["seed"], 1943]); D = skin.Damp(b["seed"], .9, .5, .5, True, slow=.42, dark=.38); D.splash = .40, .3; o.tint = (.66, .60, .50); o.age = .8; lev = [fl + 4.1 + 3.55 * k for k in range(n - 1)]; roof = lev[-1] + .4; o.levels = lev
+    rng = np.random.default_rng([b["seed"], 1943]); D = skin.Damp(b["seed"], .9, .5, .5, True, slow=.42, dark=.38); D.splash = .40, .3; o.tint = (.50, .445, .36); o.age = .8; lev = [fl + 4.1 + 3.55 * k for k in range(n - 1)]; roof = lev[-1] + .4; o.levels = lev
     for u, f, big in ((w * .80, n - 1, 1), (w * .80, 2, 0), (w * .30, n - 1, 0), (w * .55, 1, 1)):
         y = fl + H0 + (f - 1) * H + 1.05; q = (1.0, 1.7) if big else (.6, .95); o.hole(u, y, *q, .24); o.part("win_back2", back, u, y, color=faded(shut, rng)) if big else o.part("win_bath", K.window(.6, .95, "plain", .24), u, y, 0, shut); o.part(f"sill_{q[0]}", K.sill(q[0]), u, y, 0, stone)
         for e in (-.5, .5): D.run(u + e * q[0], y - .05, rng.uniform(.8, 2.2), rng.uniform(.06, .12), rng.uniform(.3, .55))
     for _ in range(5): D.run(rng.uniform(.4, w - .4), T - .05, rng.uniform(1.6, 5.5), rng.uniform(.14, .40), rng.uniform(.28, .5))
     walls = [.5, w * .27, w * .56, w - 1.1]; [D.run(u, roof - .2, 4.6, .34, .5) for u in (walls[1] + .7, walls[2] + .8)]      # the soot of the flues came through
-    C = skin.wall(o, y0, T, damp=D, fine=T - .1, step=.9, eaves=True); lay = lambda g, m, c, out, tear=.05: C.lay(C.free(Polygon(skin.ragged(g.exterior, rng, tear, .30)).buffer(0), .06), m, c, out, .85, 1.0)
+    C = skin.wall(o, y0, T, damp=D, fine=T - .1, step=1.5, eaves=True); lay = lambda g, m, c, out, tear=.05: C.lay(C.free(Polygon(skin.ragged(g.exterior, rng, tear, .30)).buffer(0), .06), m, c, out, .85, 1.7)
     hues = [(.50, .60, .52), (.72, .52, .46), (.48, .57, .66), (.76, .66, .42), (.74, .70, .60), (.62, .50, .52)]; last = None
     for f, y in enumerate([fl + .2] + lev[:-1]):
         for a, c in zip(walls[1:-1] if f == 0 else walls[1:], walls[2:]):
-            last = int(rng.choice([k for k in range(6) if k != last])); top = (lev[f] - .22); lay(sbox(a + .07, y + .16, c - .07, top - rng.uniform(.05, .3)), "plaster", np.array(hues[last]) * rng.uniform(.74, .86) + np.array(o.tint) * .16, .004)
+            last = int(rng.choice([k for k in range(6) if k != last])); top = (lev[f] - .22); lay(sbox(a + .07, y + .16, c - .07, top - rng.uniform(.05, .3)), "plaster", np.array(hues[last]) * rng.uniform(.68, .80) + np.array(o.tint) * .24, .004)
             if a == walls[2]: u = a + .5; lay(sbox(u, y + .2, u + 1.5 + .25 * (f % 2), y + 1.35 + .1 * (f % 2)), "plaster", (.70, .70, .65), .009, .02)      # the tiles over the sink: kitchens stand one on the other, like the pipes
-            for _ in range(int(rng.integers(3, 6))): C.flake(skin.lost(rng.uniform(a + .2, c - .2), rng.uniform(y + .2, top - .8), rng.uniform(.7, 2.1), rng.uniform(.5, 1.5), rng, 8).intersection(sbox(a + .1, y + .2, c - .1, top - .1)), rng, (("brick", (.62, .60, .56)),), lip=.010)
-    for y in lev: [lay(sbox(e, y - .14, min(e + d, w - 1.05), y + .08), "brick", (.52, .48, .42), .010, .035) for e, d in ((.45, w * .36), (w * .42, w * .3), (w * .74, 9)) if rng.random() < .85]      # where the floors went in
+            for _ in range(int(rng.integers(1, 4)) if f else 0): C.flake(skin.lost(rng.uniform(a + .2, c - .2), rng.uniform(y + .2, top - .8), rng.uniform(.7, 2.1), rng.uniform(.5, 1.5), rng, 8).intersection(sbox(a + .1, y + .2, c - .1, top - .1)), rng, (("brick", (.62, .60, .56)),), lip=.010)
+    for y in lev: [lay(sbox(e, y - .14, min(e + d, w - 1.05), y + .10), "cement", (.33, .29, .24), .010, .05) for e, d in ((.45, w * .36), (w * .42, w * .3), (w * .74, 9)) if rng.random() < .85]      # where the floors went in
     for a in walls[1:-1]: lay(sbox(a - .08, fl, a + .08, lev[-2]), "cement", (.44, .40, .35), .008, .03)
     for f, y in enumerate([fl + .1] + lev[:-2]):      # the stairs, one flight a floor, one this way and one that
         a, c = walls[0] + .1, walls[1] - .15; a, c = (a, c) if f % 2 else (c, a); m = 9; h = (lev[f] - y) / m; P = [(a, y)]
         for k in range(m): u = a + (c - a) * k / m; P += [(u, y + h * (k + 1)), (a + (c - a) * (k + 1) / m, y + h * (k + 1))]
         g = Polygon(P + [(c, y + h * m - .34), (a, y - .30)]).buffer(0); [C.lay(C.free(q, .06), "cement", (.36, .33, .29), .012, .9, 1.0) for q in getattr(g, "geoms", [g])]
-    for u in (walls[1] + .7, walls[2] + .8): lay(sbox(u - .12, lev[0] + .5 + 2.2 * rng.random(), u + .12, roof - .1), "cement", (.29, .265, .235), .013, .015)      # flues, open like a cut vein
+    for u in (walls[1] + .7, walls[2] + .8): lay(sbox(u - .19, lev[0] + .5 + 2.2 * rng.random(), u + .19, roof - .1), "cement", (.25, .225, .195), .013, .03)      # flues, open like a cut vein
     ridge = lambda u: roof + 1.0 - 1.4 * abs(u - w * .46) / (w * .46)
-    for a, c in ((.3, w * .19), (w * .24, w * .46), (w * .46, w * .63), (w * .70, w - .9)): lay(Polygon([(a, ridge(a)), (c, ridge(c)), (c, ridge(c) + .13), (a, ridge(a) + .13)]), "cement", (.27, .25, .225), .015, .015)      # what is left of the tar that kept the rain out of the joint with the roof
+    for a, c in ((.3, w * .19), (w * .24, w * .46), (w * .46, w * .63), (w * .70, w - .9)): lay(Polygon([(a, ridge(a)), (c, ridge(c)), (c, ridge(c) + .24), (a, ridge(a) + .24)]), "cement", (.23, .21, .185), .015, .03)      # what is left of the tar that kept the rain out of the joint with the roof
     o.band(T - .30, [(0, 0), (.06, .01), (.08, .14), (.20, .18), (.21, .34), (.18, .37), (0, .60)], col=stone, mask=(.35, 0, .4, 0), dens=4)
 def weather(o, y0, T, tint, us, ww, seen):
     """The storeys above the shops. The sun eats the paint by the room and not by the hand, every sill cries from its two corners, the gutter
