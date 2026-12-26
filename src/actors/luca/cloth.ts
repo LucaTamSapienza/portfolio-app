@@ -100,7 +100,7 @@ export function soles(o: Object3D) {
     const m = c as Mesh; if (!m.isMesh || !/^sneaker/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, t = g.attributes.uv, col = new Float32Array(p.count * 3), wear = (i: number) => 0.5 + 0.5 * Math.sin(p.getX(i) * 90 + p.getZ(i) * 47) * Math.sin(p.getZ(i) * 71 + 1.3);
     for (let i = 0; i < p.count; i++) {
       const u = t.getX(i), v = 1 - t.getY(i), y = p.getY(i); let r = 1, gr = 1, b = 1; const set = (x: number, h: number, z: number) => { r = x; gr = h; b = z; };
-      if (v > 0.458) { const line = smooth(0.037, 0.027, y), low = smooth(0.085, 0.034, y), k = (0.57 - 0.34 * line) * (1 - low * (0.16 + 0.26 * wear(i))) * (1 - 0.12 * wear(i + 7)); set(k, k * 0.972, k * 0.915); } else if (v > 0.4) set(0.24, 0.225, 0.21); else if (v > 0.22) { const k = 0.47 - 0.3 * smooth(0.017, 0.002, y) - 0.15 * wear(i), gap = 1 - 0.55 * smooth(0.024, 0.03, y); set(k * gap, k * 0.95 * gap, k * 0.86 * gap); }
+      if (v > 0.458) { const line = smooth(0.037, 0.027, y), low = smooth(0.085, 0.034, y), k = (0.52 - 0.3 * line) * (1 - low * (0.16 + 0.26 * wear(i))) * (1 - 0.12 * wear(i + 7)); set(k, k * 0.972, k * 0.915); } else if (v > 0.4) set(0.24, 0.225, 0.21); else if (v > 0.22) { const k = 0.44 - 0.36 * smooth(0.021, 0.004, y) - 0.13 * wear(i) * smooth(0.002, 0.012, y), gap = 1 - 0.55 * smooth(0.024, 0.03, y); set(k * gap, k * 0.95 * gap, k * 0.86 * gap); }
       else if (u < 0.51) set(0.4, 0.38, 0.35); else if (u < 0.69) set(0.52, 0.51, 0.49); else if (u < 0.85) set(0.86, 0.845, 0.8); else set(0.78, 0.76, 0.72); // laces go in the wash, shoes do not
       col.set([r, gr, b], i * 3);
     }
