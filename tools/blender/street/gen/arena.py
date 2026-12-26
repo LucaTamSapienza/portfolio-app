@@ -5,7 +5,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely import contains_xy, prepare
 from shapely.ops import unary_union
 from .mesh import UP, v3, unit
-from . import parts as K
+from . import parts as K, potted
 from .green import hanging, tuft, wisp
 
 def barrier(p):
@@ -112,6 +112,15 @@ def blades(S, q, y, rng, tall=.17):
     """Two or three roots of dry grass a hand apart, ten to thirty centimetres high."""
     for i in range(int(rng.integers(1, 4))): p = np.asarray(q, float) + rng.normal(0, .11, 2) * (i > 0); v = int(rng.integers(5)); w = rng.uniform(.16, .30); S.parts.place(f"drywisp{v}", wisp(v), v3(p[0], y if i == 0 else y + float(S.plan.y(*p)) - float(S.plan.y(*q)), p[1]), rng.uniform(0, 6), (w, float(np.clip(rng.lognormal(np.log(tall), .35), .10, .31)), w), str(rng.choice(DUSTY)), rng.random())
 
+def oleander(v):
+    """In a tub, on the square: long stems from the soil up, narrow leaves, a few heads still in flower. Made here and not with the trees, because it stands in the light of the arches and has to take it on the side they are."""
+    def b(p):
+        rng = np.random.default_rng(410 + v); potted.shape(p, potted.TERRE * (.92, 1.05, .8)[v], .17, .29); stems = potted.fan(rng, (15, 12, 17)[v], (.21, .26, .18)[v], (.42, .33, .50)[v], lean=(1.2, 1.45, 1.0)[v]); potted.plant(p, rng, stems, 13, .030, .098, ((.25, .34, .17), (.30, .38, .19), (.22, .32, .18))[v], first=.22, k=4, open_=1.1, tone=.4, wood=(.33, .28, .21), thick=.006)
+        for i in range((5, 3, 6)[v]):
+            c = stems[(i * 2 + v) % len(stems)][2] + UP * .015
+            for _ in range(7): d = unit(rng.normal(size=3) + UP * .5); u = unit(np.cross(d, v3(.3, .1, 1))); q = c + d * .026; p.b.add(p.n, "prop", [q + u * .015, q + np.cross(d, u) * .015, q - u * .015, q - np.cross(d, u) * .015], d, [(0, 1, 2), (0, 2, 3)], (0, 0), (*np.clip(np.array(((.74, .38, .42), (.80, .77, .72), (.72, .30, .36))[v]) * rng.uniform(.8, 1.1), 0, .85), .5), (.8, 0, 0, 0))
+    return b
+
 def verge(S, rng):
     """Grass nobody sowed, along the road: thick by the kerb, and earth where people cut across. Only computers draw it, and only near."""
     P = S.plan; roads = [r for r in P.roads.values() if r.id != "anello"]; taken = unary_union([S.g.covered.buffer(.12)] + [Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(.5)]); prepare(taken); walls = unary_union([LineString(w["pts"]).buffer(.35) for w in P.d["walls"]]); prepare(walls); lawn = unary_union(S.g.squares.get("grass", [])); prepare(lawn); n = 0
@@ -129,7 +138,7 @@ def verge(S, rng):
                     blades(S, q, y(*q) - .02 * steep, rng, .20 if off < r.width / 2 + 3 else .15)
         for d in np.arange(6, r.length - 4, 21.0):      # what falls out of a pocket
             q = r.at(d + rng.uniform(-3, 3), rng.choice([-1, 1]) * (r.width / 2 + max(r.walkL, r.walkR) + rng.uniform(.3, 1.6)))[0]
-            if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): S.parts.place(*(("bottle", K.bottle) if rng.random() < .55 else ("bag", K.bag)), v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), "#bdb8ac", rng.random())
+            if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): rng.random(); S.parts.place("bottle", K.bottle, v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), "#bdb8ac", rng.random())
     path = LineString(P.d["route"]); near = sorted((path.distance(Point(float(o[0][0]), float(o[0][2]))), *np.round(o[0], 1).tolist()) for k, v in S.parts.items.items() if re.fullmatch(r"(tall|straw|grass|dry|weed)(wisp)?\d", k) for o in v if o[0][1] < 10)      # on top of the tunnels it may grow where it likes
     if near and near[0][0] < .8: raise SystemExit(f"verge: grass under the wheels: {near[:6]}")
     print(f"   verge: the nearest blade is {near[0][0]:.2f} m from the line of the ride")
@@ -182,6 +191,7 @@ def build(S):
     way = LineString(S.plan.d["route"]); shut = [q for q in [*Z.get("posts", []), *([Z["kiosk"][:2]] if "kiosk" in Z else [])] if way.distance(Point(*q)) < 4]
     if shut: raise SystemExit(f"arena: iron where the scooter goes: {shut}")
     for x, z in Z.get("posts", []): S.parts.place("porch_bollard", bollard, v3(x, y((x, z)), z), 0, 1, "#ffffff", rng.random())
+    for i, (x, z, a, k) in enumerate(Z.get("tubs", [])): S.parts.place(f"tub{i % 3}", oleander(i % 3), v3(x, y((x, z)), z), a, (2.3 * k ** .4, 2.3 * k, 2.3 * k ** .4), "#ffffff", rng.random())
     if "kiosk" in Z: x, z, a = Z["kiosk"]; S.parts.place("porch_kiosk", kiosk, v3(x, y((x, z)), z), a, 1, "#ffffff", .5)
     if "kiosk" in Z:      # the owner leaves one light on over the shutter, for the cats and against thieves
         N = v3(np.sin(a), 0, np.cos(a)); q = v3(x, y((x, z)) + 2.42, z) + N * 1.0; S.parts.place("lantern", K.lantern(), q, a, 1, "#ffffff", .5); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, .95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])

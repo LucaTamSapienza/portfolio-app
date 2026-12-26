@@ -120,8 +120,11 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const places = new DataTexture(place, C, 3, RGBAFormat, FloatType); places.minFilter = places.magFilter = NearestFilter; places.needsUpdate = true;
   const levels = new Float32Array(n * 4), lit = new DataTexture(levels, n, 4, RedFormat, FloatType); lit.minFilter = lit.magFilter = NearestFilter; lit.needsUpdate = true;
 
+  /** Every lamp has its age: from full to a little more than half, and the one next to it never the same. */
+  const worn = (i: number, f: number) => 0.58 + 0.42 * ((i * 0.618034 + f * 0.37) % 1);
+
   // ---- shader
-  const base = uniform(1), lamp = uniform(0.55), warm = uniform(new Color(1, 0.4, 0.022)), cool = uniform(new Color(1, 0.66, 0.37)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), fans = uniform(7), veil = uniform(5), row = uniform(2.4), rakes = uniform(0.55), /** Those lamps come on with the rest of the wall. */ awake = uniform(0), /** What the pale floor under the arches gets from vaults and pillars, even where no lamp looks at it. */ bounce = uniform(0.018), black = pixel(0, 0, 0, 0);
+  const base = uniform(1), lamp = uniform(0.55), warm = uniform(new Color(1, 0.4, 0.022)), cool = uniform(new Color(1, 0.76, 0.51)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), fans = uniform(1.4), veil = uniform(5), row = uniform(2.4), rakes = uniform(0.55), /** Those lamps come on with the rest of the wall. */ awake = uniform(0), /** What the pale floor under the arches gets from vaults and pillars, even where no lamp looks at it. */ bounce = uniform(0.018), black = pixel(0, 0, 0, 0);
   const slots = NOTHING.map((nothing) => ({ tex: texture(nothing) as N, at: uniform(new Vector4(0, 1, 0, 0)) }));
   const lookup = (i: N, f: N) => textureLoad(lit, ivec2(int(mod(i.add(n * 2 + 0.5), n)), int(f.add(0.5)))).r, S = info.scale;
   const material = () => {
@@ -190,7 +193,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
       up = normalize(vec3(sign(N0.x).mul(across).mul(0.4), mix(1, 0.5, across), mix(0.42, 0.2, across))), rake = clamp(dot(N2, up).div(max(dot(N0, up), 0.2)), 0.15, 2.2), graze = added.mul(beams.mul(0.62).add(0.2)).mul(rake).mul(foot.mul(-0.085).exp()).mul(smoothstep(-0.2, 1.4, wall.y)).mul(smoothstep(-0.35, 0.25, dot(N0, up))).mul(smoothstep(-1.5, -0.3, P.z).max(across)).mul(awake).mul(rakes).toVar();
     // no two lamps are of the same age: some have gone pale, some red. Those on the ground are newer and colder
     const age2 = hash(kind.w.mul(97).add(round(wall.x.div(W))).add(40)), hue = mix(mix(vec3(warm), mix(vec3(1, 0.36, 0.028), vec3(1, 0.56, 0.13), age2), 0.45), vec3(cool).mul(mix(vec3(1, 0.88, 0.72), vec3(1, 1.05, 1.16), age2)), step(fk, 0.5));
-    const spill = mix(hue.mul(mix(vec3(1, 0.74, 0.5), vec3(1), smoothstep(0.05, 1.6, lamps))), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(vec3(wash).mul(ledge.add(graze)).mul(lamp)).add(city.mul(base)).mul(Math.PI); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
+    const spill = mix(hue.mul(mix(mix(vec3(1, 0.88, 0.74), vec3(1, 0.74, 0.5), step(0.5, fk)), vec3(1), smoothstep(0.05, 1.6, lamps))), vec3(wash), step(2.5, fk)); m.lightMapNode = spill.mul(lamps).mul(lamp).add(vec3(wash).mul(ledge.add(graze)).mul(lamp)).add(city.mul(base)).mul(Math.PI); m.roughnessNode = mix(float(0.93), tc.a.mul(-0.12).add(0.95), near);
     return m;
   };
 
@@ -212,7 +215,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
         gx = p.x.sub(i).mul(W).mul(1.55).div(max(y.add(3.5), 1.6)), bars = cos(gx.mul((Math.PI * 2) / 0.145)).mul(smoothstep(6.2, 0.5, y)).mul(smoothstep(2.15, 1.9, abs(gx))).mul(low.oneMinus()).mul(0.3).add(1); const on = lookup(i, float(0)).mul(shut).toVar(), old = s.mul(s).mul(smoothstep(0.99, 0.8, v)).mul(step(0, u)).mul(step(u, 1)),
         // the arch cuts the light of its lamp like a window: a fan that opens as it goes, and between one and the next the shadow of the pillar, sharp at its foot and lost ten metres out
         x = abs(p.x.sub(i).mul(W)), q = y.max(0), side = q.add(BACK).div(BACK).mul(HALF), blur = q.mul(0.055).add(0.08).add(low.mul(q.mul(0.12).add(0.35))), fan_ = smoothstep(side.add(blur), side.sub(blur), x).mul(smoothstep(REACH, 6, length(vec2(x.mul(0.9), q))).pow(2.1)).mul(smoothstep(5.6, 7.6, y).mul(1.6).add(0.19)).mul(smoothstep(-1.2, 0.4, y)); // it is aimed at the cobbles, which are black and wet, and only brushes the pale slabs
-      sum.addAssign(old.mul(0.45).add(fan_.mul(fans)).mul(bars).mul(on).mul(/* where only the inner ring is left nothing stands between the lamps and the square, and they were turned down */ low.mul(-0.72).add(1))); }
+      sum.addAssign(old.mul(0.075).add(fan_.mul(fans)).mul(bars).mul(on).mul(/* where only the inner ring is left nothing stands between the lamps and the square, and they were turned down */ low.mul(-0.72).add(1))); }
     // and where it is strongest the stone is still to be seen: no film holds a lamp and the ground under it
     const e = sum.mul(G.scale).toVar(); return e.div(e.mul(0.13).add(1));
   });
@@ -312,7 +315,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     root, bays, bayAt: (i) => bays[wrap(i)], levels, base, lamp, warm, cool, groundLight, pool, facade, knobs: { fans, throws, veil, row, rakes, bounce }, stats,
     shine(x, y, z, out) { out.set(0, 0, 0); const c = bayNear(x, z).i; for (let k = -10; k <= 10; k++) for (let f = 0; f < 3; f++) { const b = bays[wrap(c + k)], v = levels[f * n + b.i]; if (v > 0.003 && (b.tall || f < 2)) from(b, f, x, y, z, out, v * strength * veil.value); } return out; },
     bayNear,
-    level(bay, storey, value) { levels[storey * n + wrap(bay)] = value; },
+    level(bay, storey, value) { levels[storey * n + wrap(bay)] = value * (storey < 3 ? worn(wrap(bay), storey) : 1); },
     projector: { set(slot, tex, bay, width, value) { slots[slot].tex.value = tex ?? black; (slots[slot].at.value as Vector4).set((((bay % n) + n) % n) * W, width * W, value, 0); }, value(slot, value, blur = 0) { const v = slots[slot].at.value as Vector4; v.z = value; v.w = blur; } },
     update() {
       const water = ctx.water?.() ?? null;

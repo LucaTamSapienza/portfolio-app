@@ -13,12 +13,14 @@ CUT = dict(deep=.075, off=0, tint=(*np.clip(np.array(TRAV) * 1.2, 0, .98), .15),
 ROSE, D_ = (.655, .56, .505), .30      # the marble between two windows, and how deep they stand in the wall
 WIDE = 12.0      # half of the top step: it goes past the frame on both sides, a hill and not a plinth
 SIDE = 1      # which wing has the sentence: the one on the left of whoever comes up the avenue
-SOOT = tuple(np.array(TRAV) * np.array([.47, .45, .42]))      # the coping: ninety years of rain have left their black there, and only there
+# the coping: slabs of the same travertine, a hand and a half tall and a hand out of the wall, with an edge that one could rule a line by. It was painted black and bitten as an old cornice is, and against
+# the sky the palace ended in torn paper. What rain has left on it is a shade of the stone, never its outline
+CAP = [(0, 0), (.10, .012), (.10, .28), (-.3, .30)]; WASHED = tuple(np.array(TRAV) * np.array([.90, .89, .87])); COPE = dict(mat="course", col=WASHED, mask=(.22, 0, .25, 0), dens=5)
 def rettorato(S, b):
     rng, paint = np.random.default_rng(1935), np.random.default_rng(1936); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); fl = max(float(S.plan.y(*p)) for p in poly) + .12; T, SHOULDER, TOP, P0 = fl + 16.6, fl + 18.5, fl + 21.7, fl + 2.1; slab = (*TRAV, .25)
     for i, a, U, w, N, kind, by in W:
         o = Wall(S, ch, a, U, w, N, TRAV, .25, rng.uniform(0, 40, 2), 5 if kind == "front" else 2)
-        if kind != "front": o.skin(fl - .6, T, "course", TRAV); o.band(T - .05, [(0, 0), (.10, .01), (.10, .32), (-.2, .34)], mat="course", col=TRAV, dens=3); continue
+        if kind != "front": o.skin(fl - .6, T, "course", TRAV); o.band(T - .05, CAP, **{**COPE, "dens": 3}, mitre=(True, True)); continue
         m = w / 2; hw, fw, ow = 13.4, 9.8, 7.6      # half widths of the shoulders, of the frame, of the opening
         for sg in (-1, 1):      # the wings: three rows of small windows low down, then nothing but stone
             for k in range(4):
@@ -32,12 +34,13 @@ def rettorato(S, b):
                 o.part("fr_tall", K.surround(ww, B_ + hw_ - A, "thin"), u, A, 0, "#%02x%02x%02x" % tuple(round(255 * q) for q in ROSE)); o.part("fr_r1.3", K.surround(ww, 1.3, "thin"), u, fl + 1.0, 0, "#cfc6b2"); [o.part("sill_r", K.sill(ww + .1), u, y, .03, "#b9b09c") for y in (fl + 1.0, A, B_)]
             # the building is so long that it was given room to stretch: open joints from the ground to the cornice, two in each wing, and nobody has ever cleaned them. Never through the words
             for u in (m + sg * (hw + .62), m + sg * (hw + 2.0 + 3 * 3.25 + 1.05)): .3 < u < w - .3 and o.box(u, (fl + T) / 2 - .1, .0, .035, T - fl - .2, .008, col=np.array(TRAV) * .13, age=1, bevel=0, faces="f", dens=3)
-        o.holes.append((m - hw, m + hw, fl - 2, T + 1, .01)); o.skin(fl - .6, T, "course", TRAV, cap=2.7); o.band(T - .05, [(0, 0), (.16, .015), (.17, .40), (-.3, .44)], mat="course", col=SOOT, mask=(.8, 0, .9, 0), dens=5, worn=True)
+        o.holes.append((m - hw, m + hw, fl - 2, T + 1, .01)); o.skin(fl - .6, T, "course", TRAV, cap=2.7); o.band(T - .05, CAP, **COPE, mitre=(True, True))
         q, B = S.bag.quad, S.bag.box
         def mass(x0, x1, out, y1, hole=None):      # a block that stands forward of the wall: face, two cheeks, a lid
             f = Wall(S, ch, a + (U[[0, 2]] * x0 + N[[0, 2]] * out), U, x1 - x0, N, TRAV, .25, o.uvo, 5)
             if hole: f.holes.append((hole[0] - x0, hole[1] - x0, hole[2], hole[3], .01))
-            f.skin(fl - .6, y1, "course", TRAV, cap=2.4); f.band(y1 - .05, [(0, 0), (.15, .015), (.16, .38), (-.3, .42)], mat="course", col=SOOT, mask=(.8, 0, .9, 0), dens=5, worn=True)
+            f.skin(fl - .6, y1, "course", TRAV, cap=2.4); f.band(y1 - .05, CAP, **COPE, mitre=(True, True))
+            for x, e in ((x0, -1), (x1, 1)): S.bag.sweep(ch, "course", [o.at(x, y1 - .05, -.4), o.at(x, y1 - .05, out)], CAP, side=U * e, tint=(*WASHED, .6), mask=COPE["mask"], dens=5, uv0=o.uvo, mitre=(False, True))      # and it turns the corner
             q(ch, "course", o.at(x0, fl - .6, -1), N, UP, out + 1, y1 + .6 - fl, tint=slab, dens=4); q(ch, "course", o.at(x1, fl - .6, out), -N, UP, out + 1, y1 + .6 - fl, tint=slab, dens=4); q(ch, "course", o.at(x0, y1, out), U, -N, x1 - x0, out + 6, tint=slab, dens=2); return f
         mass(m - hw, m - fw, 1.1, SHOULDER); mass(m + fw, m + hw, 1.1, SHOULDER); D, OUT, H1 = 6.2, 2.3, fl + 18.3; front = mass(m - fw, m + fw, OUT, TOP, (m - ow, m + ow, fl - 2, H1))
         # the recess: dark glass as tall as a house, doors with the light on, two pillars left standing in front
