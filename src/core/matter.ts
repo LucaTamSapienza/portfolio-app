@@ -135,7 +135,7 @@ function age(base: N, rough: N, up: N) {
     const wheel = length(vec2(P.z.abs().sub(wear.w).add(P.z.sign().mul(0.13)), P.y.sub(0.3))), low = smoothstep(0.62, 0.17, P.y.add(big.r.sub(0.5).mul(0.28))), spray = smoothstep(0.62, 0.33, wheel.add(fine.g.sub(0.5).mul(0.22))).mul(0.7), spots = smoothstep(0.62, 0.78, fine.g).mul(smoothstep(0.95, 0.2, P.y)).mul(0.35);
     const dirt = clamp(max(low.mul(fine.r.mul(0.5).add(0.4)), spray.mul(side)).add(spots.mul(low.add(0.25))).add(smoothstep(0.52, 0.8, run).mul(side).mul(0.15)).add(top.mul(big.g.mul(0.36).add(0.04))).mul(wear.y).mul(wet.mul(0.82).oneMinus()), 0, 0.72).toVar();
     // the sun eats lacquer from above, in patches
-    const eaten = clamp(top.mul(wear.x).mul(smoothstep(0.1, 0.95, big.r.add(fine.r.mul(0.2))).mul(0.14).add(0.64)), 0, 1).mul(wet.mul(0.85).oneMinus()).toVar(), l = luminance(base).toVar();
+    const eaten = clamp(top.mul(wear.x).mul(smoothstep(0.1, 0.95, big.r.add(fine.r.mul(0.2))).mul(0.14).add(0.36)), 0, 1).mul(wet.mul(0.85).oneMinus()).toVar(), l = luminance(base).toVar();
     base.assign(mix(base, mix(base, vec3(l), 0.35).mul(0.9).add(0.055), eaten)); base.mulAssign(mix(float(1), 0.8, wet)); base.assign(mix(base, vec3(0.215, 0.205, 0.19).mul(fine.r.mul(0.5).add(0.75)).mul(mix(float(1), 0.5, wet)), dirt));
     // sheet steel is never flat: what it mirrors bends a little, more where somebody has leaned on it
     const wave = big.ba.sub(0.5).mul(0.02).add(fine.ba.sub(0.5).mul(0.008)).toVar(), dull = max(eaten.mul(0.34), dirt.mul(0.14)).mul(wet.mul(0.8).oneMinus());
