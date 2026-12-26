@@ -50,7 +50,7 @@ def block(S, cx, cz, U, W, w, d, y, floors, col, seed, eye):
     for A, l, D, k in ((U, w, W, d), (-W, d, U, w), (-U, w, -W, d), (W, d, -U, w)):
         a = (c + D * k / 2 - A * l / 2)[[0, 2]]; N = D
         if np.cross(A, UP) @ N < 0: a = (c + D * k / 2 + A * l / 2)[[0, 2]]; A = -A
-        n = max(2, round(l / 3)); see = any((v3(eye[0], 0, eye[1] - back) - (c + D * k / 2)) @ D > 0 for back in (0, 80))      # from the point of the road next to it, and from the stretch before, where one looks at it for ten seconds
+        n = max(2, round(l / 3)); see = any((v3(eye[0], 0, eye[1] - back) - (c + D * k / 2)) @ D > 0 for back in ((0, 80) if S.plan.name == "martes" else (0,)))      # from the point of the road next to it, and from the stretch before, where one looks at it for ten seconds
         if see: T = side(S, ch, a, A, l, N, tint, rng, floors, y, columns(n, int(rng.integers(4))), shut, iron, solid, False, front, np.hypot(cx - eye[0], cz - eye[1]) > 52)      # a geranium sixty metres away is a thousand triangles in one pixel
         else: S.bag.box("far", "far", c + UP * (y + (floors * H + 1) / 2) , U, UP, np.cross(U, UP), (w, floors * H + 1, d), tint=(*tint, float(seed)), mask=(0, .3, 0, 0), faces={(1, 1): "f", (1, 0): "b", (0, 1): "r", (0, 0): "l"}[(int(abs(D @ W) > .5), int(D @ (W if abs(D @ W) > .5 else U) > 0))], lm=False)
     top = y + .9 + FOOT + (floors - 1) * H + .42; S.bag.box(ch, "cement", v3(cx, top - .2, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.52, .48, .43, .8), dens=1, faces="u")

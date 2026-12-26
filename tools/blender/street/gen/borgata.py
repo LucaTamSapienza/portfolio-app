@@ -79,8 +79,8 @@ def house(S, b):
         # cement skirting, broken where the doors are
         xs = sorted([(h[0] - .03, h[1] + .03) if h[1] - h[0] < 2.4 else (h[0] + .015, h[1] - .015) for h in holes if h[2] < fl + dado]); x = 0.0  # around a garage it runs up to the frame
         for x0, x1 in xs + [(w, w)]:
-            if x0 - x > .05 and full: skin.plinth(full, x, min(x0, w), y0, fl + dado, dcol, np.random.default_rng(int(b["seed"]) * 17 + i * 5 + int(x * 10)))
-            if x0 - x > .05: bag.sweep("lite_" + ch if full else ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
+            if x0 - x > .05 and full and front: skin.plinth(full, x, min(x0, w), y0, fl + dado, dcol, np.random.default_rng(int(b["seed"]) * 17 + i * 5 + int(x * 10)))
+            if x0 - x > .05: bag.sweep("lite_" + ch if full and front else ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
             x = x1
         for h in holes:      # under doors the skirting carries on
             if h[2] < fl + dado and h[2] - y0 > .1: bag.quad(ch, "cement", at(h[0] - .03, y0, .012), U, UP, h[1] - h[0] + .06, h[2] - y0, tint=(*dcol, age), dens=6)
@@ -117,7 +117,7 @@ def aerials(S, poly, top, par, tiled, n, rng):
     """One for each family, and nobody ever took the old ones down."""
     c = poly.mean(0)
     for _ in range(int(rng.integers(1, 3)) if tiled else int(rng.integers(3, 7)) if n > 1 else 2):
-        q = c + (poly[rng.integers(4)] - c) * rng.uniform(.1, .45 if tiled else .82); S.parts.place("antenna", K.antenna, v3(q[0], top + (.35 if tiled else 0), q[1]), rng.uniform(0, 6), float(rng.uniform(.75, 1.25)), "#ffffff", rng.random())
+        q = c + (poly[rng.integers(4)] - c) * rng.uniform(.1, .45 if tiled else .82); S.parts.place("antenna_far", K.aerial, v3(q[0], top + (.35 if tiled else 0), q[1]), rng.uniform(0, 6), float(rng.uniform(.75, 1.25)), "#ffffff", rng.random())
     if not tiled and n > 1:
         for _ in range(int(rng.integers(1, 3))): q = c + (poly[rng.integers(4)] - c) * rng.uniform(.6, .85); S.parts.place("dish", K.dish, v3(q[0], top + par * .6, q[1]), 2.4 + rng.normal(0, .1), 1, "#ffffff", rng.random())
 
