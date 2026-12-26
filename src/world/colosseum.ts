@@ -124,7 +124,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   const worn = (i: number, f: number) => 0.58 + 0.42 * ((i * 0.618034 + f * 0.37) % 1);
 
   // ---- shader
-  const base = uniform(1), lamp = uniform(0.55), warm = uniform(new Color(1, 0.4, 0.022)), cool = uniform(new Color(1, 0.76, 0.51)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), fans = uniform(2.2), veil = uniform(5), row = uniform(2.4), rakes = uniform(0.55), /** Those lamps come on with the rest of the wall. */ awake = uniform(0), /** What the pale floor under the arches gets from vaults and pillars, even where no lamp looks at it. */ bounce = uniform(0.018), black = pixel(0, 0, 0, 0);
+  const base = uniform(1), lamp = uniform(0.55), warm = uniform(new Color(1, 0.4, 0.022)), cool = uniform(new Color(1, 0.76, 0.51)), wash = uniform(new Color(1, 0.79, 0.54)), throws = uniform(6.5), fans = uniform(1.4), veil = uniform(5), row = uniform(2.4), rakes = uniform(0.55), /** Those lamps come on with the rest of the wall. */ awake = uniform(0), /** What the pale floor under the arches gets from vaults and pillars, even where no lamp looks at it. */ bounce = uniform(0.018), black = pixel(0, 0, 0, 0);
   const slots = NOTHING.map((nothing) => ({ tex: texture(nothing) as N, at: uniform(new Vector4(0, 1, 0, 0)) }));
   const lookup = (i: N, f: N) => textureLoad(lit, ivec2(int(mod(i.add(n * 2 + 0.5), n)), int(f.add(0.5)))).r, S = info.scale;
   const material = () => {
@@ -215,7 +215,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
         gx = p.x.sub(i).mul(W).mul(1.55).div(max(y.add(3.5), 1.6)), bars = cos(gx.mul((Math.PI * 2) / 0.145)).mul(smoothstep(6.2, 0.5, y)).mul(smoothstep(2.15, 1.9, abs(gx))).mul(low.oneMinus()).mul(0.3).add(1); const on = lookup(i, float(0)).mul(shut).toVar(), old = s.mul(s).mul(smoothstep(0.99, 0.8, v)).mul(step(0, u)).mul(step(u, 1)),
         // the arch cuts the light of its lamp like a window: a fan that opens as it goes, and between one and the next the shadow of the pillar, sharp at its foot and lost ten metres out
         x = abs(p.x.sub(i).mul(W)), q = y.max(0), side = q.add(BACK).div(BACK).mul(HALF), blur = q.mul(0.055).add(0.08).add(low.mul(q.mul(0.12).add(0.35))), fan_ = smoothstep(side.add(blur), side.sub(blur), x).mul(smoothstep(REACH, 6, length(vec2(x.mul(0.9), q))).pow(2.1)).mul(smoothstep(5.6, 7.6, y).mul(1.6).add(0.19)).mul(smoothstep(-1.2, 0.4, y)); // it is aimed at the cobbles, which are black and wet, and only brushes the pale slabs
-      sum.addAssign(old.mul(0.12).add(fan_.mul(fans)).mul(bars).mul(on).mul(/* where only the inner ring is left nothing stands between the lamps and the square, and they were turned down */ low.mul(-0.72).add(1))); }
+      sum.addAssign(old.mul(0.075).add(fan_.mul(fans)).mul(bars).mul(on).mul(/* where only the inner ring is left nothing stands between the lamps and the square, and they were turned down */ low.mul(-0.72).add(1))); }
     // and where it is strongest the stone is still to be seen: no film holds a lamp and the ground under it
     const e = sum.mul(G.scale).toVar(); return e.div(e.mul(0.13).add(1));
   });
