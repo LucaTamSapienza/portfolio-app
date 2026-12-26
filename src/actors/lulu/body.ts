@@ -30,7 +30,7 @@ const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector
 export class Lulu {
   readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
-  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private readonly under: ReturnType<typeof seat>; private collar: Collar | null = null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
+  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private readonly under: ReturnType<typeof seat>; /** The same on her four feet, for a table: a street has its own way. */ private readonly stood: ReturnType<typeof seat>; private collar: Collar | null = null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
   constructor(gltf: GLTF, light: ActorLight, private readonly shells: number, /** Another cat: his own two drawings of a coat, and eyes the colour of amber. */ private readonly coat?: { map: Texture; far: Texture }) {
     this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); if (coat) Collar.piece(this.cat)?.removeFromParent(); else { this.collar = Collar.on(this.cat, body); if (this.collar) Collar.press(body.geometry); } this.fur = growFur(body, { shells, ...coat }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map, !!coat);
@@ -42,11 +42,11 @@ export class Lulu {
     // lids that rest a little on the eye, more in the sun: wide open all the time is a frightened cat, or a stuffed one
     const c = gltf.animations.find((a) => a.name === "blink"); if (c) { this.lids = this.mixer.clipAction(AnimationUtils.makeClipAdditive(Object.assign(c.clone(), { name: "lids" }))); this.lids.play(); this.lids.paused = true; this.lids.time = 0.09; this.lids.weight = 0.25; }
     const hairs = this.cat.getObjectByName("whiskers"), at = new Vector3(), eye = new Vector3(); this.fur.coat.onBeforeRender = (_r: unknown, _s: unknown, cam: any) => { if (hairs && cam.isPerspectiveCamera) this.far = at.setFromMatrixPosition(hairs.matrixWorld).distanceTo(eye.setFromMatrixPosition(cam.matrixWorld)) * Math.tan((cam.fov ?? 50) * Math.PI / 360) / 0.4663; };
-    this.whiskers = hairs; this.pose("sit", true); this.mixer.update(0); this.cat.updateMatrixWorld(true); this.cat.add((this.under = seat(body, this.cat, coat ? SUNK : 0)));
+    this.whiskers = hairs; this.pose("sit", true); this.mixer.update(0); this.cat.updateMatrixWorld(true); this.cat.add((this.under = seat(body, this.cat, coat ? SUNK : 0))); this.pose("idle", true); this.mixer.update(0); this.cat.updateMatrixWorld(true); this.cat.add((this.stood = seat(body, this.cat)));
     this.pose("backpack", true);
   }
   /** The pictures nobody else wears. Shapes and bones go with whatever scene the cat is in. */
-  dispose() { this.under.dispose(); this.coat?.map.dispose(); this.coat?.far.dispose(); this.eye.dispose(); }
+  dispose() { this.under.dispose(); this.stood.dispose(); this.coat?.map.dispose(); this.coat?.far.dispose(); this.eye.dispose(); }
   /** What she does while she is not walking. */
   pose(name: "backpack" | "sit" | "idle" | "lick" | "look", now = false) { if (!this.clips.has(name)) return; this.still = name; if (now) this.clips.forEach((a, n) => { if (!/^(blink|ear_|meow)/.test(n)) a.weight = n === name ? 1 : 0; }); }
   once(name: "meow" | "blink" | "ear_l" | "ear_r") { const a = this.clips.get(name); if (!a) return; a.reset(); a.setLoop(LoopOnce, 1); a.play(); }
@@ -69,7 +69,7 @@ export class Lulu {
   private tread(dt: number) {
     const g = this.ground; if (!g) { this.soles.fill(NaN); return; } const base = this.root.getWorldPosition(WAS).y, sn = Math.sin(this.root.rotation.y) * 0.05, cs = Math.cos(this.root.rotation.y) * 0.05;
     for (const [i, [a, b, c, d, high, sole]] of LEGS.entries()) {
-      const [upper, lower, end, toes] = [a, b, c, d].map((n) => this.cat.getObjectByName(n)!); toes.updateWorldMatrix(true, false); const t = TIP.setFromMatrixPosition(toes.matrixWorld), lift = Math.max(0, t.y - base - high * SIZE), under = lift > 0.004 ? Math.max(g(t.x, t.z), g(t.x + sn, t.z + cs)) : g(t.x, t.z), was = this.soles[i];
+      const [upper, lower, end, toes] = [a, b, c, d].map((n) => this.cat.getObjectByName(n)!); toes.updateWorldMatrix(true, false); const t = TIP.setFromMatrixPosition(toes.matrixWorld), lift = Math.max(0, t.y - base - high * SIZE), /* a paw is four centimetres long: on the edge of something it stands on the higher side */ under = lift > 0.004 ? Math.max(g(t.x, t.z), g(t.x + sn, t.z + cs)) : Math.max(g(t.x, t.z), g(t.x + sn * 0.36, t.z + cs * 0.36), g(t.x - sn * 0.36, t.z - cs * 0.36)), was = this.soles[i];
       const floor = (this.soles[i] = Number.isNaN(was) ? under : damp(was, under, 45, dt)); reach(upper, lower, end, WRIST.setFromMatrixPosition(end.matrixWorld).setY(end.matrixWorld.elements[13] + floor + sole * SIZE + lift - t.y), end.getWorldQuaternion(HELD));
     }
   }
@@ -82,10 +82,14 @@ export class Lulu {
   /** Somebody gave her the light of a room (`bathe`): she is inside one. */
   get housed() { return !!this.fur.coat.userData.soft; }
   /** 1 in the open, less in a room: how much of the sun goes through her coat, and how much of what surrounds the street she sees. */
-  through(k: number) { this.fur.uniforms.backlight.value = this.fur.uniforms.open.value = k; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); if (this.collar) ((this.collar.strap.material as any).userData.look as { specular: number }).specular = k < 1 ? 0 : 0.3; }
+  through(k: number, edge = 1) { this.fur.uniforms.open.value = k; this.fur.uniforms.backlight.value = k * edge; const s = this.fur.coat.userData.soft; if (k < 1 && s) calm(s); if (this.collar) ((this.collar.strap.material as any).userData.look as { specular: number }).specular = k < 1 ? 0 : 0.3; }
   /** An eye that knows her sees the same cat everywhere: it takes back most of what an orange sun does to her, and finds her in the shade,
-   *  where a black coat on a black piano is a hole. `sun`: its colour. `sky`: how much more of the light around her fur gets. */
-  known(sun: Color, sky: number) { const l = 0.2126 * sun.r + 0.7152 * sun.g + 0.0722 * sun.b || 1, u = this.fur.uniforms, k = (v: number) => Math.min(2.8, Math.max(0.45, (Math.max(v, 1e-3) / l) ** -0.78)), c = u.sun.value.setRGB(k(sun.r), k(sun.g), k(sun.b)); c.multiplyScalar(1 / (0.2126 * c.r * sun.r / l + 0.7152 * c.g * sun.g / l + 0.0722 * c.b * sun.b / l)); u.sky.value.setRGB(0.95 * sky, sky, 1.06 * sky); }
+   *  where a black coat on a black piano is a hole. `sun`: its colour. `sky`: how much more of the light around her fur gets.
+   *  `much`: how far the eye forgives the sun its colour. `gain`: hair gives back a tenth of what cloth does when the light comes from behind whoever looks. On a street nobody can tell; in a room with
+   *  stripes on every wall and on his back she was the one thing without them. */
+  known(sun: Color, sky: number, much = 0.78, gain = 1) { const l = 0.2126 * sun.r + 0.7152 * sun.g + 0.0722 * sun.b || 1, u = this.fur.uniforms, k = (v: number) => Math.min(2.8, Math.max(0.45, (Math.max(v, 1e-3) / l) ** -much)), c = u.sun.value.setRGB(k(sun.r), k(sun.g), k(sun.b)); c.multiplyScalar(gain / (0.2126 * c.r * sun.r / l + 0.7152 * c.g * sun.g / l + 0.0722 * c.b * sun.b / l)); u.sky.value.setRGB(1.1 * sky, sky, 0.86 * sky); }
+  /** The bulb of the room she is in, or none. */
+  bulb(at: Vector3 | null, colour?: Color, k = 1) { const u = this.fur.uniforms; if (at && colour) { u.lamp.value.copy(at); u.bulb.value.copy(colour).multiplyScalar(k); } else u.bulb.value.setRGB(0, 0, 0); }
   /** How much of the soft light a pale floor sends back up to her belly, and how brown her stripes are at the least. */
   floor(k: number, tan = 1, bold = 0) { const u = this.fur.uniforms; u.below.value = k; u.tan.value = tan; u.bold.value = bold; }
   /** 0 in full sun, 1 in the dark. */
@@ -119,7 +123,7 @@ export class Lulu {
     // a centimetre of coat is eight pixels from the saddle: more copies than that are painted on top of each other
     const coat = this.fur.coat, layers = clamp(Math.round(20 / this.far), Math.min(3, this.shells), this.shells); if (coat.count !== layers + 1) { coat.count = layers + 1; (coat.material as any).userData.look.layers = layers; }
     const held = bag > 0.6 ? smooth(0.6, 0.98, bag) : 0; if (held) this.lean(held); else this.tread(dt); this.skin.wear(held);
-    this.collar?.lay(); this.under.rest(this.root.parent && held === 0 ? (this.clips.get("sit")?.weight ?? 0) * (1 - bag) : 0);
+    this.collar?.lay(); this.stood.rest(this.housed ? (this.clips.get("idle")?.weight ?? 0) * (1 - bag) : 0); this.under.rest(this.root.parent && held === 0 ? (this.clips.get("sit")?.weight ?? 0) * (1 - bag) : 0);
   }
 }
 const PI = new Quaternion(), TMP = new Quaternion(), HELD = new Quaternion(), WAS = new Vector3(), TIP = new Vector3(), WRIST = new Vector3();

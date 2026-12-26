@@ -29,7 +29,7 @@ export class Room {
   private readonly bulbs = new Matrix3(); private readonly looks = new Map<string, Record<State, Material>>(); private readonly watched: { s: Soft; p: Vector3; o: Object3D | null; k: number }[] = []; private readonly fans: Object3D[] = []; private readonly spot = new Vector3();
   private readonly walls = new Box3(); private readonly here = new Vector3();
   private readonly indoors: Indoors = { heart: new Vector3(), holds: (eye) => { const r = this.root; if (!r.visible || !r.parent || !this.walls.containsPoint(r.worldToLocal(this.here.copy(eye)))) return false; r.localToWorld(this.indoors.heart.set(0, 1.45, 3.4)); return true; } };
-  constructor(readonly info: SetInfo, private readonly sheets: Texture[]) { this.root.name = info.name; }
+  constructor(readonly info: SetInfo, private readonly sheets: Texture[]) { this.root.name = info.name; this.root.userData.room = this; }
 
   /** Sets the three lamps to a moment, or between two of them. */
   moment(a: Moment, b: Moment = a, k = 0) { const m = this.info.moments; for (const l of LAMPS) this.lamps[l].setRGB(...this.info.lamps[l]).multiplyScalar(m[a][l] + (m[b][l] - m[a][l]) * k); this.relight(); return m[a].exposure + (m[b].exposure - m[a].exposure) * k; }
@@ -70,6 +70,9 @@ export async function loadSet(name: string, ctx: SetContext): Promise<Room> {
   const dir = `${ctx.base ?? "/assets/"}sets/${name}/`, info = (await (await fetch(`${dir}set.json`)).json()) as SetInfo, loader = ctx.gltf ?? new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const pic = (f: string, srgb = false) => (info.files.includes(f) ? ctx.ktx2.loadAsync(dir + f).then((t) => { t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace; t.anisotropy = /colour|normal|orm/.test(f) ? 8 : 1; return t as Texture; }) : Promise.resolve(null));
   const [gltf, rc, ro, rn, hc, ho, hn, still, all, alone, rest, shade] = await Promise.all([loader.loadAsync(dir + "set.glb"), pic("room_colour.ktx2", true), pic("room_orm.ktx2"), pic("room_normal.ktx2"), pic("hero_colour.ktx2", true), pic("hero_orm.ktx2"), pic("hero_normal.ktx2"), pic("light.ktx2"), pic("light_all.ktx2"), pic("light_alone.ktx2"), pic("light_rest.ktx2"), pic("shade.ktx2")]);
+  // The sun that comes through the blinds has its stripes (slats.ts). A probe that happened to stand in one took it for the light of the whole room, and whoever wears the stripes
+  // got the average of them again under each: pale blue stripes on a grey back. What the walls throw back is never more than this.
+  if (name === "office") for (const p of info.soft) for (const h of p.light) for (const f of h) f[2] = Math.min(f[2], 0.36);
   const room = new Room(info, [rc, ro, rn, hc, ho, hn, still, all, alone, rest, shade].filter((t): t is Texture => !!t)), lit = { map: null, rough: 1, metal: 1, ao: 1, bump: 1, set: 0, setN: 0 } as Look;
   const dress = (map: Texture | null, orm: Texture | null, normal: Texture | null, bake: Texture | null): Look => ({ ...lit, map, orm, normal, bake, bulbs: room.matrix });
   // which picture of light: what stands still has the big one, the pieces have theirs, whatever spins takes the soft light of the place

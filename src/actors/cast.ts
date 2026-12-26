@@ -4,6 +4,7 @@ import type { Game } from "../game.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { outfit } from "../core/matter.ts";
 import { pack } from "../core/pack.ts";
+import type { Room } from "../world/set.ts";
 import { asMoving } from "../world/sun.ts";
 import { ROWS, realScooter } from "./bodies.ts";
 import { Cloths } from "./cloths.ts";
@@ -12,6 +13,7 @@ import { shineOn, type Glow } from "./lit.ts";
 import { Luca } from "./luca/body.ts";
 import { loadFabrics, tailor } from "./luca/cloth.ts";
 import { Lulu } from "./lulu/body.ts";
+import { within } from "../world/slats.ts";
 
 /** Where the backpack stands on the wall, from him: to his left, in front of the arm he leans on, its bottom on the stone. */
 const BESIDE: Record<"sit" | "hoop", Record<"at" | "turn", [number, number, number]>> = { sit: { at: [0.47, 0.931, 0.1], turn: [-0.07, 0.22, 0.02] }, /* in a room it is on the floor, against the wood under the basket */ hoop: { at: [0.52, 0.441, 3.84], turn: [0.1, 0.32, -0.04] } };
@@ -21,11 +23,13 @@ const GLOWS: Record<string, Glow> = {
   minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [5.4, 3.2, 1.5], sky: [0.3, 0.38, 0.55] },
   colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [1.7, 0.92, 0.38], sky: [0.12, 0.16, 0.26] },
 };
-/** All that he looks at in the last picture is as wide as a hill, and some of it comes round to his back: a stop of it from the side of the longest row of arches, half of that on what one
+/** All that he looks at in the last picture is as wide as a hill, and some of it comes round to his back: two stops of it from the side of the longest row of arches, a third of that on what one
  *  sees of him, nothing from the other side, or his folds are gone again. */
-const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 1.5], [7, 1.5], [4, 0.15], [10, 0.2]] as const) { out[i].r += l * k * 1.5; out[i].g += l * k * 0.95; out[i].b += l * k * 0.6; }
+const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 3.6], [7, 3.6], [4, 1.1], [10, 1.5]] as const) { out[i].r += l * k * 1.4; out[i].g += l * k * 0.95; out[i].b += l * k * 0.65; }
   // orange stone on navy wool makes grey: what faces the monument is seen as a strip of cuff between his arm and his knee, and it looked cut from another cloth
   for (const [i, k] of [[5, 1], [11, 1], [3, 0.6], [9, 0.6]] as const) { out[i].r *= 1 - 0.62 * k; out[i].g *= 1 - 0.46 * k; out[i].b *= 1 + 0.15 * k; } return 0; };
+/** The bulb of the garage, as strong a metre away as it is on the bench under it. */
+const BULB = 1.35;
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
 /** The most soft light whoever rides takes from one side (lit.ts): only where street lamps stand two metres from him in the dark. */
@@ -56,13 +60,13 @@ export async function enrol(g: Game) {
     };
   }
   if (cat) {
-    const l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; if (pack) l.edge = rim(pack.scene, r.cast.nest); r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
+    const lamp = new Vector3(), l = new Lulu(cat, g.light, g.stage.tier.fur), before = r.cast.pose; if (pack) l.edge = rim(pack.scene, r.cast.nest); r.cast.lulu.removeFromParent(); r.cast.lulu = l.root; r.cast.lift = 0; r.cast.look = (y, p, t) => l.look(y, p, t);
     // streets lean, kerbs stick out: every paw finds what is under it. Not through the floor of a room, which the street knows nothing about
     let press = 0; const street = (x: number, z: number) => { const y = r.cat.y, h = g.journey.world.ground.height(x, z); return Math.abs(h - y) < 0.13 ? h : y; };
     r.cast.pose = (rider, dt) => {
       // a stroke is two people's work: she comes up under the hand, and the fingers go into the coat instead of resting on it
       press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground ?? street; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
-      const out = g.rig.camera.layers.isEnabled(0) && !l.housed; /* she can be in a room while he is still at the door */ l.through(out ? 1 : 0.012); { const home = g.journey.place.name, night = home === "colosseo"; l.floor(in_ || night ? 0 : rider.cat.ground && home === "borgata" ? 2 : 0.5, in_ ? 0.2 : night ? 0.4 : 1, in_ ? 1 : night ? 0 : l.housed ? 0.3 : 0.6 * rider.cat.sit); } /* white keys a hand under her belly */ l.known(g.air.sun.color, out ? (SHADE[g.journey.place.name] ?? 1.2) * (!in_ && g.journey.place.name === "borgata" ? 1.6 - 0.6 * rider.cat.sit : 1) /* on the white keys, in the shade of the pines */ : 1); g.light.most = MOST[g.journey.place.name] ?? Infinity; const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
+      const out = g.rig.camera.layers.isEnabled(0) && !l.housed; /* she can be in a room while he is still at the door */ l.through(out ? 1 : 0.012, !in_ && g.journey.place.name === "borgata" ? 2.6 : 1); /* on the piano the sun is behind her and right in front of the eye: every hair of that outline is lit */ { const home = g.journey.place.name, night = home === "colosseo"; l.floor(in_ || night ? 0 : rider.cat.ground && home === "borgata" ? 2 : 0.5, in_ ? 0.2 : night ? 0.4 : 1, in_ ? 1 : night ? 0 : l.housed ? 0.3 : 0.6 * rider.cat.sit); } /* white keys a hand under her belly */ l.known(g.air.sun.color, out ? (SHADE[g.journey.place.name] ?? 1.2) * (!in_ && g.journey.place.name === "borgata" ? 1.15 - 0.15 * rider.cat.sit : 1) /* on the white keys, in the shade of the pines */ : within.value ? 0.72 : 1, out ? 0.78 : 0.45, within.value ? 5 : 1); { const R = out ? null : (g.journey.place.root.children.find((o) => o.visible && o.userData.room)?.userData.room as Room | undefined), b = R?.nodes.bulb; if (R && b) l.bulb(lamp.setFromMatrixPosition(b.matrixWorld), R.lamps.bulb, BULB); else l.bulb(null); } g.light.most = MOST[g.journey.place.name] ?? Infinity; const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }
   r.seat();
