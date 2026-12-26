@@ -16,6 +16,8 @@ def wall(S, w, seed):
     if mural: mat, tint = "plaster", (.70, .665, .60)
     since = 9.0; bends = S.plan.name == "colosseo"
     if bends and w["style"] == "tuff": mat, tint = "roman", (.90, .91, .90)      # the hill is held by brick, thin and long as the Romans made it: a lantern that skims it finds every joint
+    old = bends and w.get("id") == "toe"      # it holds the foot of a bank in a meadow nobody lights: soot and moss, and no new coping. As clean as the walls of the ramps it was a ribbon of ochre with a light of its own
+    if old: tint, cope = (.44, .41, .375), "#5d564a"
     if bends and mat == "slab": tint, cope = (.60, .595, .565), "#b4b1a7"; wet = np.random.default_rng(1700 + seed)
     else: wet = np.random.default_rng(1700 + seed)
     if bends and mat == "slab" and H > .5:      # where two parapets meet there is a post, as in the real ones: walls of different thickness never join well
@@ -45,13 +47,14 @@ def wall(S, w, seed):
             dirt = 1 if bends else min(1, H / 1.6)      # what runs down three metres of wall makes a rim as high as a chair black from top to bottom
             def face(off, u_, n_, near):      # follows the slope of the ground
                 P, M, L2, q, NN = [], [], [], [], []
-                hs = [-.5] + vs; x0, x1 = ends(off); us = np.linspace(x0 * (i == 0), step + x1 * (i == k - 1), max(2, round(step / 3) + 1)); us = np.unique(np.r_[us, [q + d for q in spouts for d in (-.42, -.13, .13, .42)]]); below = lambda u: max([max(0, 1 - max(0, abs(u - q) - .1) / .3) for q in spouts] or [0])
+                hs = [-.5] + vs; x0, x1 = ends(off); us = np.linspace(x0 * (i == 0), step + x1 * (i == k - 1), max(2, round(step / (.9 if old else 3)) + 1)); us = np.unique(np.r_[us, [q + d for q in spouts for d in (-.42, -.13, .13, .42)]]); below = lambda u: max([max(0, 1 - max(0, abs(u - q) - .1) / .3) for q in spouts] or [0])
                 for h in hs:
                     for u in us: t_ = np.clip((step * i + u) / L, 0, 1); NN.append(unit(E0 * max(0, 1 - t_ * L / 4) + N3 * min(1, t_ * L / 4, (1 - t_) * L / 4) + E1 * max(0, 1 - (1 - t_) * L / 4)) * n_); P.append(O + U3 * u + UP * (g0 + slope * u + h) + N3 * off); M.append((max(.10, .95 * below(u) * max(0, 1 - max(0, H - .5 - h) / 2.4)) if bends and mat == "roman" else .8 * dirt * max(0, 1 - (H - h) / (1.6 * dirt)), dirt * np.clip(1 - h / (.8 * dirt), 0, 1), dirt * np.clip(1 - (H - h) / (.5 * dirt), 0, 1), 0)); L2.append((u + pad, h + .5)); q.append(drawn(u, h) if laid else (u + uv0[0], h + g0 + slope * u))
                 c = bag.atlas.chart(step + 2 * pad, H + .5, 8 if near else 3)
                 if near and w.get("id"): S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in (O + N3 * off)], u=[float(v) for v in U3], n=[float(v) for v in N3], width=float(step), height=float(H), ground=g0, slope=float(slope), chart=c))
                 n = len(us); F = [t for j in range(len(hs) - 1) for x in range(n - 1) for t in ((j * n + x, j * n + x + 1, (j + 1) * n + x + 1), (j * n + x, (j + 1) * n + x + 1, (j + 1) * n + x))]; F = F if n_ > 0 else [f[::-1] for f in F]
-                bag.add(ch, mat, P, NN if bends else N3 * n_, F, q, (*tint, age), M, L2, c)
+                if old: t_ = np.array([(p[0], p[2], p[1]) for p in P]); damp = 1 + .30 * np.sin(t_[:, 0] * .61 + 1.9 * np.sin(t_[:, 1] * .37)) + .16 * np.sin(t_[:, 1] * 1.9 + t_[:, 0] * 1.3 + t_[:, 2] * 2.2); hue = np.c_[np.array(tint) * damp[:, None], np.full(len(P), age)]
+                bag.add(ch, mat, P, NN if bends else N3 * n_, F, q, hue if old else (*tint, age), M, L2, c)
             def ashlar(off, n_):
                 """What a parapet in Rome is made of: blocks of travertine two or three feet long, laid in two courses. Joints a
                 finger deep, edges that prams and scooters have been breaking for a century, the dirt of the road on the lower one."""

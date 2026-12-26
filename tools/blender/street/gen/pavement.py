@@ -152,26 +152,14 @@ def leavings(S, spot_, on, top, frame, near):
     for (c, _), parts in S.bag.items.items():      # 14 bits from end to end is what `pack.mjs` keeps: the brush lies seven millimetres over its patch, and has to stay there
         P = np.vstack([x[0] for x in parts]); step = float(np.ptp(P, axis=0).max()) / 2 ** 14
         if c.startswith("rich_") and c.endswith("patch") and step > .0045: raise SystemExit(f"pavement: {c} is {step * 2 ** 14:.0f} m long, packed it moves by {step * 1000:.0f} mm and its layers become one")
-def drain(v):
-    """A metre of the iron grating that keeps the rain of the hill out of the tunnel. Nobody has cleaned it: the iron is rust and tyre dust, and half of its slots are full of earth.
-    As clean metal it gave back the sky, nine metres of pale line drawn across the road."""
-    def b(p):
-        rng = np.random.default_rng(70 + v); p.quad((-.5, .000, .17), v3(1, 0, 0), v3(0, 0, -1), 1, .34, tint=(.02, .02, .022), own=0, rough=1)
-        for z in (-.17, .17): p.box((0, .002, z), (1, .03, .035), tint=tuple(np.array((.098, .083, .070)) * rng.uniform(.8, 1.15)), own=0, rough=.95, metal=0, faces="ufb")
-        full = np.interp(np.arange(14), np.arange(0, 18, 3), rng.uniform(0, 1, 6))
-        for k in range(14):
-            x = -.5 + (k + .5) / 14; p.box((x, .001, 0), (.034, .022, .32), tint=tuple(np.array((.090, .074, .062)) * rng.uniform(.75, 1.2)), own=0, rough=.95, metal=0, faces="ulr")
-            if full[k] > .42: l = .32 * min(1, .3 + full[k] * .8); p.quad((x + 1 / 28 - .02, .006, rng.uniform(-.5, .5) * (.32 - l) + l / 2), v3(1, 0, 0), v3(0, 0, -1), .04, l, tint=tuple(np.array((.120, .098, .070)) * rng.uniform(.8, 1.25)), own=0, rough=1)
-    return b
 def drains(S):
-    """The grating, and the concrete it was set in: poured by hand between two roads that were there before, it ends where it ends. That is what covers the line between the street and the tunnel."""
+    """The concrete round the iron grating of a tunnel (the grating is the game's, src/world/grates.ts: a second one here made two rows): poured by hand between two roads that were there before, it ends where it ends."""
     from .ground import earclip
     for B in S.plan.bores:
-        n = 9; rng = np.random.default_rng(int(abs(B.p0[0] * 5 + B.p0[1] * 11)) + 3)
-        for k in range(n): q, a = B.at(-.42, (k - (n - 1) / 2) * 1.0); S.parts.place(f"drain{k * 2 % 3}", drain(k * 2 % 3), v3(q[0], float(S.plan.y(*q)) + .006, q[1]), a, 1, "#ffffff", .5)
+        rng = np.random.default_rng(int(abs(B.p0[0] * 5 + B.p0[1] * 11)) + 3)
         ch, X = f"mouth_{B.id}", np.arange(-4.30, 4.301, .10); m = len(X); wave = lambda c, k: np.interp(np.arange(m), np.arange(0, m + k, k), rng.normal(0, 1, len(np.arange(0, m + k, k)))) * c
-        for near, far, tone, lift in ((-.245, .17 + wave(.07, 9) + wave(.035, 3) + rng.normal(0, .012, m), (.150, .138, .122), .009), (-.595, -.90 + wave(.10, 10) + wave(.045, 3) + rng.normal(0, .012, m), (.165, .155, .140), .008)):
-            far = np.clip(far, .05, .42) if near > -.4 else np.clip(far, -1.25, -.70); P, L, T = [], [], []
+        for near, far, tone, lift in ((.06, .26 + wave(.05, 9) + wave(.03, 3) + rng.normal(0, .012, m), (.205, .190, .168), .004), (-.27, -.56 + wave(.08, 10) + wave(.045, 3) + rng.normal(0, .012, m), (.225, .212, .190), .004)):
+            far = np.clip(far, .15, .42) if near > 0 else np.clip(far, -.95, -.38); P, L, T = [], [], []
             for r in (0, .5, 1):
                 for i, x in enumerate(X): d = near + (far[i] - near) * r; q, _ = B.at(d, x); y = max(float(S.plan.y(*q)), B.y) if d < 0 else B.y; P.append(v3(q[0], y + (lift if r < 1 else .001), q[1])); L.append((x + 4.4, abs(d - near))); T.append((*np.array(tone) * (.86 + .22 * rng.random()) * (.8 if r == 0 else 1), .9))
             P, L = np.array(P), np.array(L); F = np.array([t for r in range(2) for i in range(m - 1) for k in [r * m + i] for t in ((k, k + 1, k + m + 1), (k, k + m + 1, k + m))]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F); S.bag.add(ch, "cement", P, UP, F, P[:, [0, 2]], np.array(T), (0, .6, 0, 0), L, S.bag.atlas.chart(8.7, .7, 8))

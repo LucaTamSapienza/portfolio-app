@@ -116,9 +116,9 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       // and where no blade holds on there is earth, paler than the grass round it, with the small stones that rain has uncovered
       const heap = macro(G.mul(0.9)); col.assign(mix(col, vec3(1.3, 1.02, 0.74).mul(col.dot(vec3(0.2126, 0.7152, 0.0722)).mul(0.35).add(0.042)).mul(heap.r.sub(0.5).mul(0.9).add(1)), smoothstep(0.15, 0.7, clay.add(heap.g.sub(0.5).mul(0.7).mul(clay.mul(4).min(1))))).mul(paint));
       // a bank is not a blanket: grass that has dried in tongues as long as a car, darker hollows, and clods at the size of a hand
-      const tongue = macro(G.mul(0.071).add(0.37)).toVar(), clod = macro(G.mul(0.57)).toVar(); col.mulAssign(mix(vec3(1), mix(vec3(0.62, 0.66, 0.6), vec3(1.72, 1.5, 1.08), smoothstep(0.36, 0.66, tongue.g.mul(0.7).add(clod.r.mul(0.3)))).mul(clod.b.sub(0.5).mul(1.1).add(1)), bank));
+      const tongue = macro(G.mul(0.071).add(0.37)).toVar(), clod = macro(G.mul(0.57)).toVar(); col.mulAssign(mix(vec3(1), mix(vec3(0.62, 0.66, 0.6), vec3(1.6, 1.52, 1.06), smoothstep(0.36, 0.66, tongue.g.mul(0.7).add(clod.r.mul(0.3)))).mul(clod.b.sub(0.5).mul(1.1).add(1)), bank));
       // the scans are of red earth, and a sun at the horizon paints it once more: here it is dust
-      col.assign(mix(vec3(col.dot(vec3(0.2126, 0.7152, 0.0722))), col, 0.6).mul(mix(vec3(1.38, 0.97, 0.82), vec3(1.06, 0.98, 0.86), bank)));
+      col.assign(mix(vec3(col.dot(vec3(0.2126, 0.7152, 0.0722))), col, 0.6).mul(mix(vec3(1.27, 0.985, 0.85), vec3(0.99, 1.02, 0.86), bank)));
       // in the shade the sky paints everything blue, and grey earth under it is shallow water: it has to stay warmer than the road beside it. Small stones, the pale ones on top
       const pebble = smoothstep(0.62, 0.78, macro(G.mul(6.3)).r.mul(0.55).add(d.h.mul(0.45))).mul(bank.oneMinus()).toVar(); col.mulAssign(pebble.mul(0.55).add(0.94));
       // between the clods and the blades the glare is lost: a bank seen along its slope would mirror the sky and pass for snow
