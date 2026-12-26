@@ -20,6 +20,8 @@ const OVER = 0.5;
 const GLOW = 512;
 /** Looks taken on the way to the sun, and metres after which two thirds of that light has gathered: there is little air in front of what is near. */
 const RAYS = 26, GATHER = 60;
+/** Seconds that the glare of the sun takes to come and to go. */
+const GLARE = 0.4;
 /** Small halos, as copies of that picture, and how much each one counts. */
 const HALOS = [[0, 0.42], [2, 0.51]] as const;
 /** The wide ones: how wide, for a picture of width 1, and how much they count. The copies are too coarse for these: a lamp would have its glow a hand away from itself. */
@@ -80,10 +82,14 @@ export class Stage {
   renderer!: WebGPURenderer; tier!: Tier; camera!: PerspectiveCamera;
   readonly governor = new Governor(); readonly meter = new Meter();
   /** Set by the places: how bright, how much veil, how dark the black between two scenes. */
-  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), /** Share of a frame the shutter stays open. */ shutter: uniform(0.5), vignette: uniform(0.2), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), paper: uniform(1), /** The most contrast that shadows get. */ toe: uniform(1.25), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
+  readonly look = { exposure: uniform(1), fade: uniform(0), bloom: uniform(0.12), grain: uniform(0.028), /** Share of a frame the shutter stays open. */ shutter: uniform(0.5), vignette: uniform(0.2), /** The grey glass a photographer slides in front of the lens to hold back a bright sky. It also keeps the words at the top readable. */ graded: uniform(1), contrast: uniform(1), colour: uniform(1), paper: uniform(1), /** The most contrast that shadows get. */ toe: uniform(1.25), /** The colour that shadows keep. */ deep: uniform(0.68), /** What the photographer calls white: under a low sun nobody shoots with the film of midday. */ white: uniform(new Vector3(1, 1, 1)) as N, fadeColor: uniform(vec3(0)) as N, /** Where the sun is on the picture, and how much it pours between the things in front of it. */ rays: uniform(new Vector4()), /** The colour of the light that pours. */ pour: uniform(new Vector3(1.7, 0.92, 0.5)) };
   /** Towards the sun, and how thick the air it shines through is. */
   readonly sunward = new Vector3(); shafts = 0; /** How bright something has to be to count as sun. */ blaze = 3; private spot = new Vector3();
   private pipeline!: RenderPipeline; private scenePass: N; private glow: N = null; private veil: N = null; private streaks: N = null; private beams: N = null; private sheetSize = uniform(new Vector2(GLOW, GLOW)) as N; private factor = 1; private size = new Vector2();
+  /** What the glare was a moment ago, for the wide veil and for the beams. A trunk that passes in front of a low sun takes the glare away in half a second: from one frame to the next it is a lamp somebody switches. */
+  private was: [N, RenderTarget][] = []; private anew = uniform(1) as N; private anewWide = uniform(1) as N;
+  /** `cut`: what was there a moment ago belongs to another picture. */
+  linger(dt: number, cut: boolean) { const k = cut || !this.was.length ? 1 : 1 - Math.exp(-dt / GLARE); this.anew.value = k; this.anewWide.value = this.shafts > 0 ? k : 1; /* by night the veil is that of the lamps, and it goes with them */ }
   /** Called when the machine asks for less, 1 to 3: whoever can do with less does, and no shader changes. */
   onThrift: ((level: number) => void) | null = null;
   constructor(readonly canvas: HTMLCanvasElement) {}
@@ -107,12 +113,13 @@ export class Stage {
       const bright = Fn(() => { const step = float(0.25).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const c = clamp(beauty.sample(uv().add(vec2(i - 1.5, j - 1.5).mul(step))).rgb, 0, 60).toVar(); sum = sum.add(c.mul(smoothstep(1, 1.12, luminance(c)))); } return vec4(sum.div(16), 1); });
       this.glow = rtt(bright(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
     }
+    const past = t.bloom && this.webgpu ? [GLOW / 2, GLOW].map((n) => new RenderTarget(n, n, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })) : [], kept = (i: number, now: N, k: N): N => (past[i] ? mix((texture(past[i].texture) as N).sample(uv()).level(float(0)).rgb, now, k) : now);
     if (t.bloom) {
       // a spiral of looks around every point, wider and wider: near ones at the sharp copies, far ones at the soft ones
       const round = Fn(() => {
         const wide = float(this.sheetSize.x), flat = vec2(1, wide.div(this.sheetSize.y)), taps: [number, number, number][] = []; let all = 0, sum: N = vec3(0);
-        for (let i = 0; i < LOOKS; i++) { const r = OUT * ((i + 0.5) / LOOKS) ** 1.45, dr = OUT * (((i + 1) / LOOKS) ** 1.45 - (i / LOOKS) ** 1.45), k = VEILS.reduce((a, [s, c]) => a + (c / (2 * Math.PI * s * s)) * Math.exp((-r * r) / (2 * s * s)), 0) * 2 * Math.PI * r * dr; all += k; taps.push([r, k, Math.max(0, Math.log2(Math.sqrt(2 * Math.PI * r * dr) * GLOW) + 0.2)]); }
-        const total = VEILS.reduce((a, [, c]) => a + c, 0); taps.forEach(([r, k, level], i) => { const a = i * 2.39996; sum = sum.add(this.glow.sample(uv().add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(flat))).level(float(level)).rgb.mul((k * total) / all)); }); return vec4(sum, 1);
+        for (let i = 0; i < LOOKS; i++) { const r = OUT * ((i + 0.5) / LOOKS) ** 1.45, dr = OUT * (((i + 1) / LOOKS) ** 1.45 - (i / LOOKS) ** 1.45), k = VEILS.reduce((a, [s, c]) => a + (c / (2 * Math.PI * s * s)) * Math.exp((-r * r) / (2 * s * s)), 0) * 2 * Math.PI * r * dr; all += k; taps.push([r, k, Math.max(0, Math.log2(Math.sqrt(2 * Math.PI * r * dr) * GLOW) + /* each look as wide as its neighbours: narrower, and a street lamp by night has a cloud of smoke on one side */ 1.1)]); }
+        const total = VEILS.reduce((a, [, c]) => a + c, 0); taps.forEach(([r, k, level], i) => { const a = i * 2.39996; sum = sum.add(this.glow.sample(uv().add(vec2(Math.cos(a) * r, Math.sin(a) * r).mul(flat))).level(float(level)).rgb.mul((k * total) / all)); }); return vec4(kept(0, sum, this.anewWide), 1);
       });
       this.veil = rtt(round(), GLOW / 2, GLOW / 2, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     }
@@ -127,9 +134,10 @@ export class Stage {
       });
       this.streaks = rtt(smear(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
       // every point started its looks from a different place, and any nine neighbours together from all of them: averaged, the grain is gone. Left there it was a printer's screen over the pines
-      const even = Fn(() => { const px = float(1).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) sum = sum.add(this.streaks.sample(uv().add(vec2(i, j).mul(px))).rgb); return vec4(sum.div(9), 1); });
+      const even = Fn(() => { const px = float(1).div(this.sheetSize).toVar(); let sum: N = vec3(0); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) sum = sum.add(this.streaks.sample(uv().add(vec2(i, j).mul(px))).rgb); return vec4(kept(1, sum.div(9), this.anew), 1); });
       this.beams = rtt(even(), GLOW, GLOW, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     }
+    this.was = past.map((r, i) => [i ? this.beams : this.veil, r]); past.forEach((r) => this.renderer.initRenderTarget(r));
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
       const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, moved = t.temporal ? going(speed, L.shutter, canvas) : null, way = moved?.[0];
@@ -143,7 +151,7 @@ export class Stage {
         col = col.add(beams);
       }
       col = col.mul(mix(1, smoothstep(0.95, 0.12, r2), L.vignette)).mul(mix(1, smoothstep(-0.12, 0.4, screenUV.y).mul(0.72).add(0.28), L.graded)); col = mix(col, vec3(L.fadeColor), L.fade);
-      col = renderOutput(vec4(film(col.mul(L.white), L.contrast, L.colour, L.paper, L.toe), 1), NoToneMapping, SRGBColorSpace).rgb;
+      col = renderOutput(vec4(film(col.mul(L.white), L.contrast, L.colour, L.paper, L.toe, L.deep), 1), NoToneMapping, SRGBColorSpace).rgb;
       // and a last touch that every place shares
       const l = luminance(col).toVar(); col = mix(vec3(l), col, 1.16); col = col.mul(col.mul(-0.24).add(1.16)).sub(0.006).add(smoothstep(0.86, 1, col).mul(0.087)); // paper stays paper, only what burns is white
       const g = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1920)).add(time.fract().mul(4096))).sub(0.5);
@@ -192,7 +200,7 @@ export class Stage {
     const out = t.temporal ? dpr : Math.min(dpr, t.scale * this.factor * Math.max(1, dpr * 0.8));
     this.renderer.setPixelRatio(out); this.renderer.setSize(w, h, false);
     this.scenePass.setResolutionScale(t.temporal ? Math.min(1, (t.scale * this.factor) / dpr) : 1);
-    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const [g, k] of [[this.glow, 1], [this.veil, 2], [this.streaks, 1], [this.beams, 1]]) { g.width = a / k; g.height = b / k; g.setSize(a / k, b / k); } this.sheetSize.value.set(a, b); }
+    if (this.glow) { const side = (a: number, b: number) => Math.max(64, Math.round((GLOW * Math.min(1, a / b)) / 64) * 64); const a = side(w, h), b = side(h, w); for (const [g, k] of [[this.glow, 1], [this.veil, 2], [this.streaks, 1], [this.beams, 1]]) { g.width = a / k; g.height = b / k; g.setSize(a / k, b / k); } this.was.forEach(([, r], i) => { r.setSize(i ? a : a / 2, i ? b : b / 2); this.renderer.initRenderTarget(r); }); this.anew.value = this.anewWide.value = 1; this.sheetSize.value.set(a, b); }
   }
   /** Feed with the time a frame took: sharpness follows, then the extras. The shaders never change under somebody's wheels. */
   govern(ms: number, dt: number) {
@@ -218,7 +226,7 @@ export class Stage {
   private fell = true;
   /** Whoever has to know where the camera is before the picture is drawn. */
   readonly before = new Set<(c: PerspectiveCamera) => void>();
-  render() { this.before.forEach((f) => f(this.camera)); const [, lines, k] = this.resolution; setGrain(this.camera.fov, lines * k); this.pour(); this.renderer.info.reset(); this.pipeline.render(); this.meter.read(this.renderer, this.camera); }
+  render() { this.before.forEach((f) => f(this.camera)); const [, lines, k] = this.resolution; setGrain(this.camera.fov, lines * k); this.pour(); this.renderer.info.reset(); this.pipeline.render(); for (const [now, was] of this.was) this.renderer.copyTextureToTexture(now.renderTarget.texture, was.texture); this.meter.read(this.renderer, this.camera); }
   get resolution() { this.renderer.getDrawingBufferSize(this.size); return [this.size.x, this.size.y, this.scenePass.getResolutionScale?.() ?? 1]; }
 }
 /** Work that three spreads over many frames, done without waiting for them. */

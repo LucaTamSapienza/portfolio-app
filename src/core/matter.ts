@@ -21,6 +21,7 @@ export interface Look {
   /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3; /** How much the light of the second lamp, and its own shine, dances as light does when moving water throws it back. */ ripple?: number;
   /** Paint that has a life: how many times stronger the street comes back from it than from new lacquer in a showroom, and the brightest its glint of the sun may be. Where it is worn, `userData.wear` says. */ gloss?: number; peak?: number;
   /** More soft light than its due, for somebody small and dark who has to be seen. */ card?: number;
+  /** The least of the light that comes back, 0 to 1. The blackest plastic in a shop gives back three parts in a hundred: painted blacker than that a thing is a hole cut in the picture. */ least?: number;
 }
 /** Six colours of light at two heights above `y`: [+x -x +y], [-y +z -z] below, the same above. */
 export interface Soft { y: number; at: [Matrix3, Matrix3, Matrix3, Matrix3]; low: number; high: number }
@@ -101,7 +102,7 @@ function nodes() {
   const a = varying(uv()) as N, b = varying(attribute("uv1", "vec2")) as N, colour = varying(attribute("color", "vec4")) as N, dance = property("float", "MatterDance") as N;
   const paint = (old: boolean) => Fn(() => { // `userData.fast`: how many times the pictures of a thing are halved because it turns too quickly to be read
     const at = mix(a, b, number("set", 0)).toVar(), atN = mix(a, b, number("setN", 0)).toVar(), fast = knob(0, (_, q) => q.userData.fast), c = texture(map, at).bias(fast).toVar(), o = texture(orm, at).bias(fast).toVar(), lay = a.mul(number("weaves", 1)).toVar(), w = texture(weave, lay).toVar(), thread = number("thread", 0), relief = number("relief", 0), far = knob(0, (_, q) => q.userData.mist), k = number("bump", 1).mul(far.oneMinus()), n = texture(normal, atN).bias(fast).xyz.mul(2).sub(1).toVar(), d = w.xy.sub(0.5).mul(relief.mul(2)).toVar();
-    const base = c.rgb.mul(tint).mul(colour.rgb).mul(w.b.mul(thread.mul(2)).add(thread.oneMinus())).toVar(), up = negateOnBackSide(normalViewGeometry).toVar(), [T, S] = frame(atN, up), [t, s] = frame(a, up); // painted with v going up, glTF counts it down
+    const base = c.rgb.mul(tint).mul(colour.rgb).mul(w.b.mul(thread.mul(2)).add(thread.oneMinus())).max(number("least", 0)).toVar(), up = negateOnBackSide(normalViewGeometry).toVar(), [T, S] = frame(atN, up), [t, s] = frame(a, up); // painted with v going up, glTF counts it down
     bump.assign(up.mul(max(n.z, 0.05)).add(T.mul(n.x.mul(k))).sub(S.mul(n.y.mul(k))).add(t.mul(d.x)).sub(s.mul(d.y)).normalize());
     rough.assign(clamp(o.g.mul(number("rough", 1)).add(far.mul(0.3)), 0.02, 1)); metal.assign(o.b.mul(number("metal", 0))); shade.assign(mix(float(1), o.r, number("ao", 0))); // `userData.mist`, 0 to 1: wet glass too far away to count the drops only mirrors softly
     if (old) age(base, rough, up); kept.assign(1);

@@ -1,5 +1,5 @@
 // The scooter's body. The physics only knows how to pose it.
-import { Box3, BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, Object3D, Quaternion, Raycaster, RepeatWrapping, RGBAFormat, Vector3, type Material } from "three/webgpu";
+import { Box3, BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, Object3D, Quaternion, Raycaster, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector3, type Material } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { arrange, clear, outfit, solid, type Look } from "../core/matter.ts";
@@ -51,15 +51,20 @@ function row(root: Object3D, [n, half, y, drop]: Row): Look | null {
 const HUB = 0.046, RIM = 0.2, TYRE = 0.218;
 /** How far a spoke travels while the shutter is open, and how fast a wheel seems to turn when it goes too fast to be seen: radians, and radians a second. */
 const OPEN = 0.44, SEEMS = 2.4;
-/** What a photograph shows between the hub and the rim of a wheel that turns: each spoke as a fan, as dense as the spoke is wide on that ring. */
+/** What a photograph shows between the hub and the rim of a wheel that turns: a grey veil, closer where the spokes meet, with the rings drawn by whatever sticks out of them, a valve, a bolt, the weights;
+ *  and in it each spoke as a fan, as dense as the spoke is wide on that ring. With the fans alone one looked through an empty hoop. */
 function fans(p: BufferAttribute, tris: number[]) {
-  const W = 180, H = 12, hit = new Float32Array(W * H), px = new Uint8Array(W * H * 4), n = Math.round((OPEN / (Math.PI * 4)) * W);
+  const W = 180, H = 24, hit = new Float32Array(W * H), px = new Uint8Array(W * H * 4), n = Math.round((OPEN / (Math.PI * 4)) * W), RINGS = [0.9, 1.06, 0.97, 1.12, 0.92, 1, 1.09, 0.94, 0.88, 1.04, 0.98, 1.14, 1, 0.91, 1.05, 0.96, 1.1, 0.93, 1.02, 0.9, 1.07, 1.2, 1.32, 1.4];
   for (let t = 0; t < tris.length; t += 3) {
     const [a, b, c] = [tris[t], tris[t + 1], tris[t + 2]], ay = p.getY(a), az = p.getZ(a), by = p.getY(b) - ay, bz = p.getZ(b) - az, cy = p.getY(c) - ay, cz = p.getZ(c) - az, k = Math.min(40, Math.ceil(Math.max(Math.hypot(by, bz), Math.hypot(cy, cz)) / 0.0018));
     for (let i = 0; i <= k; i++) for (let j = 0; j <= k - i; j++) { const y = ay + (by * i + cy * j) / k, z = az + (bz * i + cz * j) / k, v = (Math.hypot(y, z) - HUB) / (RIM - HUB); if (v >= 0 && v < 1) hit[Math.floor(v * H) * W + (Math.floor((Math.atan2(y, z) / (Math.PI * 2) + 1) * W) % W)] = 1; }
   }
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let q = 0, w = 0; for (let k = -n; k <= n; k++) { const f = smooth(1, 0.5, Math.abs(k) / n); q += f * hit[j * W + ((i + k + W) % W)]; w += f; } const o = (j * W + i) * 4; px[o] = px[o + 1] = px[o + 2] = 5 + 3 * smooth(0.55, 1, j / H); /* black satin: at a tenth of grey the sun made them brown wedges on the black of the mudguard */ px[o + 3] = 255 * Math.min(0.9, (q / w) * 1.1); }
-  const m = new DataTexture(px, W, H, RGBAFormat); m.minFilter = m.magFilter = LinearFilter; m.wrapS = RepeatWrapping; m.needsUpdate = true; return m;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    let q = 0, w = 0; for (let k = -n; k <= n; k++) { const f = smooth(1, 0.5, Math.abs(k) / n); q += f * hit[j * W + ((i + k + W) % W)]; w += f; }
+    // satin black that the light of the street washes: grey, or against the tarmac nobody sees it; not lighter than this, or the sun makes brown wedges of it on the black of the mudguard
+    const v = j / (H - 1), veil = Math.min(0.72, (0.6 - 0.24 * smooth(0, 0.75, v)) * RINGS[j]), o = (j * W + i) * 4, tone = 50 + 14 * smooth(0.6, 1, v); px[o] = tone; px[o + 1] = tone * 1.01; px[o + 2] = tone * 1.04; px[o + 3] = 255 * (1 - (1 - veil) * (1 - Math.min(0.7, (q / w) * 0.8)));
+  }
+  const m = new DataTexture(px, W, H, RGBAFormat); m.minFilter = m.magFilter = LinearFilter; m.wrapS = RepeatWrapping; m.colorSpace = SRGBColorSpace; m.needsUpdate = true; return m;
 }
 /** The tyre without its cuts: on the road they run into each other, and all that a picture keeps of them is a comb of white dashes. */
 function bald(p: BufferAttribute, tris: number[]) {
@@ -121,7 +126,7 @@ export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ
   const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.004, 0.0001, 0] : [5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[0.42, 0.36, 0.27], "tail"] /* five watts: at night it is a lamp, at noon the plate it lights is brighter */, light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
   const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
   // black plastic between two floodlit walls gives back a haze of their colour from every grain, and the whole scooter turns to bronze: the shine stays in the lacquer
-  outfit(root, (l, n) => { l.card = CARD; l.specular = n === "paint" ? 0.3 : n === "atlas" ? 0.45 : 1; if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } if (/^glass_(clear|red)/.test(n)) { l.rough = 0.17; l.specular = 0.55; } /* a lens is moulded and scratched: polished, its rim is a neon tube under every lamp */ const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
+  outfit(root, (l, n) => { l.card = CARD; l.specular = n === "paint" ? 0.3 : n === "atlas" ? 0.6 : 1; if (n === "atlas") l.least = 0.034; if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } if (/^glass_(clear|red)/.test(n)) { l.rough = 0.17; l.specular = 0.55; } /* a lens is moulded and scratched: polished, its rim is a neon tube under every lamp */ const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
   // the far lamp shines with its own colours, brightest where its lights are: the brake adds the same red all over
   const far = plain && row(root, plain), stop = new Vector3(1.3, 0.016, 0.006);
   const wheels = [front, rear].filter((w) => (w as Mesh).isMesh).map((w) => whirl(w as Mesh));
