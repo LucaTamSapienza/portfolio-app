@@ -116,11 +116,11 @@ export class Spouts {
     // whatever a drop did when it left the pipe it goes on doing while it falls: bends and gaps travel down with the water, and stretch
     const when = time.add(20).add(k.mul(50)).sub(down.mul(2 / 9.81).sqrt()).toVar(); let dry: N = float(1);
     for (const [j, [a, b, c, share]] of [[9, 23, 13, 1], [7.3, 19, 27, 0.6], [11.7, 29, 41, 0.45]].entries()) {
-      const at = slow(when.mul(a).add(j * 31)).sub(0.5).mul(f.mul(0.055).add(0.008)).add(slow(when.mul(b).add(j * 7)).sub(0.5).mul(f.mul(0.035).add(0.004))), thick = mix(0.0055, 0.0028, f).mul(slow(when.mul(c).add(j * 13)).mul(1.3).add(0.35)).toVar(), w = max(thick, px.mul(0.75)), whole = smoothstep(f.mul(0.42).add(0.12), f.mul(0.42).add(0.5), slow(when.mul(c * 2.3).add(j * 97)));
+      const at = slow(when.mul(a).add(j * 31)).sub(0.5).mul(f.mul(0.055).add(0.008)).add(slow(when.mul(b).add(j * 7)).sub(0.5).mul(f.mul(0.035).add(0.004))), thick = mix(0.0055, 0.0028, f).mul(slow(when.mul(c).add(j * 13)).mul(1.3).add(0.35)).toVar(), w = max(thick, px.mul(0.75)), whole = smoothstep(f.mul(f).mul(0.62).add(0.12), f.mul(f).mul(0.5).add(0.5), slow(when.mul(c * 2.3).add(j * 97)));
       dry = dry.mul(exp(X.sub(at).div(w).pow(2).negate()).mul(thick.div(w).sqrt()).mul(whole).mul(share).mul(0.62).oneMinus());
     }
     const along = f.mul(2).sub(1), line = exp(across.mul(across).mul(-3.2)).mul(along.mul(along).oneMinus()).mul(faint).mul(0.42);
-    m.colorNode = varying((R.air as N).mul(0.95).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), line, dry.oneMinus().mul(smoothstep(0, 0.05, f)).mul(0.36)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
+    m.colorNode = varying((R.air as N).mul(0.6).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), line, dry.oneMinus().mul(smoothstep(0, 0.05, f)).mul(0.19)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
     this.mesh = new Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.renderOrder = 4; (wall ? stage.over : place.root).add(this.mesh); if (this.some) void stage.prepare(this.mesh).catch(() => {});
     if (feet.length && stage.tier.lod !== 1) { this.tongue = run(feet, place); this.tongue.visible = false; if (g.soft) this.tongue.userData.soft = softAt(g.soft, 75, 1, 182); place.root.add(this.tongue); }
   }
