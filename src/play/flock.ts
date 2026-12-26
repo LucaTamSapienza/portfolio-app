@@ -1,5 +1,5 @@
 // A murmuration of books. Each one follows its seven nearest neighbours, as starlings do, and all of them circle a roost
-// that never stops moving. They flap their covers: a few beats, then a glide. Ten of them are close enough to be books, the others stay
+// that never stops moving. They flap their covers: a few beats, then a glide. Six of them are close enough to be books, the others stay
 // over the roofs, where they are a flock, and a few fell into the fountain long ago. When somebody asks, two come down to sit. One mesh with
 // a skeleton of eight bones a book: it is drawn by the shader people already wear, and it knows where every page was a frame ago, or the picture
 // rebuilt over time would eat them against the sky.
@@ -9,6 +9,8 @@ import { clamp, damp, lerp, smooth } from "../core/math.ts";
 import { COVERS, coverAt, sheet, type Patch } from "./bindery.ts";
 
 /** Half a book, open: width of a cover, half its height, half its spine, the paper on one side, how thick a board is. Metres. */
+/** The covers of the ones that come close: red, ochre, green, blue, sea, brown. And how each of them leans. */
+const SEEN = [2, 6, 1, 4, 12, 10], ROLL = [0.25, 1.35, -0.7, 2.5, -1.75, 0.9];
 const W = 0.235, L = 0.165, HINGE = 0.013, BLOCK = 0.026, BOARD = 0.0045;
 /** Of every book, left and right: the board, the paper that follows it late, two pages that follow even later. */
 const BONES = 8;
@@ -34,9 +36,9 @@ export class Flock {
     let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646, shape = new Shape();
     for (let i = 0; i < n; i++) {
       const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 9; this.p.set([Math.cos(a) * r, 20 + (rnd() - 0.5) * 6, 100 + Math.sin(a) * r], i * 3); this.v.set([-Math.sin(a) * 6, 0, Math.cos(a) * 6], i * 3); this.up[i * 3 + 1] = 1;
-      this.size[i] = this.far(i) ? lerp(0.8, 1.5, rnd() ** 1.6) : this.wet(i) ? lerp(1.15, 1.45, rnd()) : lerp(1.15, 1.6, rnd()); this.phase[i] = rnd() * 6.283; this.rate[i] = lerp(5.4, 3.1, (this.size[i] - 0.8) / 0.7); this.kind[i] = Math.floor(rnd() * COVERS); this.own[i] = [0.04, 0.16, 0.3, 0.46][Math.floor(rnd() * 4)] + (rnd() - 0.5) * 0.1; /* wide open, as a book falls, a third shut */ for (let k = 0; k < 7; k++) this.near[i * 7 + k] = this.far(i) ? close + floats + Math.floor(rnd() * far) : Math.floor(rnd() * close); if (this.far(i)) { this.p[i * 3 + 1] += 14; this.p[i * 3 + 2] += 60; } shape.book(i * BONES, coverAt(this.kind[i]), this.wet(i) ? lerp(1.15, 1.5, rnd()) : lerp(0.75, 1.25, rnd()), this.far(i) ? 2 : this.wet(i) ? 1 : 0, rnd, lean);
+      this.size[i] = this.far(i) ? lerp(0.8, 1.5, rnd() ** 1.6) : this.wet(i) ? lerp(1.15, 1.45, rnd()) : lerp(1.15, 1.6, rnd()); this.phase[i] = rnd() * 6.283; this.rate[i] = lerp(5.4, 3.1, (this.size[i] - 0.8) / 0.7); this.kind[i] = this.close > i ? SEEN[i % SEEN.length] : Math.floor(rnd() * COVERS); this.own[i] = (i < close ? [0.03, 0.98, 0.46][i % 3] : [0.04, 0.16, 0.3, 0.46][Math.floor(rnd() * 4)]) + (rnd() - 0.5) * 0.1; /* flat, nearly shut, half way: three ways of being open, and no two of the same next to each other */ for (let k = 0; k < 7; k++) this.near[i * 7 + k] = this.far(i) ? close + floats + Math.floor(rnd() * far) : Math.floor(rnd() * close); if (this.far(i)) { this.p[i * 3 + 1] += 14; this.p[i * 3 + 2] += 60; } shape.book(i * BONES, coverAt(this.kind[i]), this.wet(i) ? lerp(1.15, 1.5, rnd()) : lerp(0.75, 1.25, rnd()), this.far(i) ? 2 : this.wet(i) ? 1 : 0, rnd, lean);
     }
-    const bones = new Wings(n * BONES), o = (this.mesh = new SkinnedMesh(shape.done(), solid({ map, rough: 0.78, specular: 0.5, card: 0.7 }, "books"))); bones.write = (m) => this.write(m); o.bindMode = "detached"; o.bind(bones, new Matrix4()); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.userData.soft = soft; o.name = "flock"; o.userData.tint = new Color(1, 1, 1); for (let i = 0; i < 90; i++) this.step(1 / 30);
+    const bones = new Wings(n * BONES), o = (this.mesh = new SkinnedMesh(shape.done(), solid({ map, rough: 0.78, specular: 0.5, card: 0.7 }, "books"))); bones.write = (m) => this.write(m); o.bindMode = "detached"; o.bind(bones, new Matrix4()); o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.userData.soft = soft; o.name = "flock"; o.userData.shutter = 0.3; o.userData.fast = 0.4; /* thin things that turn quickly: a long shutter drew them as stairs */ o.userData.tint = new Color(1, 1, 1); for (let i = 0; i < 90; i++) this.step(1 / 30);
   }
   private far(i: number) { return i >= this.close + this.floats; } private wet(i: number) { return i >= this.close && !this.far(i); }
   /** Lays the ones that fell in where they have been floating since. Asked once, when the places on the water are known. */
@@ -70,7 +72,7 @@ export class Flock {
       const hx = this.heart.x - x, hy = this.heart.y - y, hz = this.heart.z - z, hd = Math.hypot(hx / W, (hy / H) * 1.1, hz / W), pull = smooth(0.35, 1.5, hd) * lerp(1.1, 1.8, tight) + 0.14;
       let fx = cx * 0.16 + (ax / 7 - v[o]) * 1.25 + sx * 1.25 + hx * pull * 0.62, fy = cy * 0.13 + (ay / 7 - v[o + 1]) * 1.1 + sy * 1.1 + hy * pull * 0.9, fz = cz * 0.16 + (az / 7 - v[o + 2]) * 1.25 + sz * 1.25 + hz * pull * 0.62;
       // round and round the point of the spear, as jackdaws go round a tower
-      { const rx = x - R.at.x, rz = z - R.at.z, q = Math.hypot(rx, rz) + 0.4, k = swirl * smooth(0, 1.5, q); fx += ((-rz / q) * pace - v[o]) * k; fz += ((rx / q) * pace - v[o + 2]) * k; const past = x - this.fence; if (past > 0 && R === this.roost) fx -= Math.min(past, 4) * 14; }
+      { const rx = x - R.at.x, rz = z - R.at.z, q = Math.hypot(rx, rz) + 0.4, k = swirl * smooth(0, 1.5, q); fx += ((-rz / q) * pace - v[o]) * k; fz += ((rx / q) * pace - v[o + 2]) * k; const past = this.bank - x; if (past > 0 && R === this.roost) fx += Math.min(past, 4) * 14; }
       if (this.scare > 0.03) { const dx = x - this.flee.x, dy = y - this.flee.y, dz = z - this.flee.z, d = Math.hypot(dx, dy, dz) + 0.3, k = (this.scare * 34) / (d * (1 + d * 0.32)); fx += dx / d * k; fy += dy / d * k * 0.6; fz += dz / d * k; }
       if (this.burst > 0.05) { const dx = x - this.heart.x, dz = z - this.heart.z, d = Math.hypot(dx, dz) + 0.5; fx += (dx / d) * this.burst * 26; fz += (dz / d) * this.burst * 26; fy += this.burst * 11; }
       { const dx = x - this.shun.x, dy = y - this.shun.y, dz = z - this.shun.z, d = Math.hypot(dx, dy * 0.85, dz), k = 3.6 - d; if (k > 0) { fx += (dx / d) * k * 24; fy += (dy / d) * k * 14; fz += (dz / d) * k * 24; } }
@@ -83,7 +85,7 @@ export class Flock {
       const work = clamp(0.35 + dy * 1.6 + f * 0.022 + 0.45 * Math.sin(t * 0.8 + this.phase[i] * 5), 0.06, 1); this.beat[i] += (work - this.beat[i]) * (1 - Math.exp(-5 * dt)); this.phase[i] += this.rate[i] * (0.55 + 0.6 * this.beat[i]) * 2 * Math.PI * 0.5 * dt * (0.6 + this.beat[i]);
     }
   }
-  /** How strongly they turn around the roost. */ swirl = 0.5; /** They do not go past this line, on her side of the spear: there is something to read there. */ fence = 99;
+  /** How strongly they turn around the roost. */ swirl = 0.5; /** They do not come past this line, towards the middle: there is something to read there. */ bank = -99;
   /** One at a time, the nearest book is called down to the next free place; when it is over they all go. */
   private invite(dt: number) {
     if ((this.call -= dt) > 0) return; this.call = 0.28; const { p, v, seat } = this;
@@ -110,11 +112,11 @@ export class Flock {
   }
   /** Every book as it beats: the boards row, the paper follows a moment later and opens like a fan. */
   private write(M: Float32Array) {
-    const { p, v, up } = this, shade = lerp(1, 0.42, this.bird); this.mesh.userData.tint.setRGB(shade, shade, shade * 1.1);
+    const { p, v, up } = this, shade = lerp(1, 0.6, this.bird); this.mesh.userData.tint.setRGB(shade, shade, shade * 1.1);
     for (let i = 0; i < this.count; i++) {
       const wet = this.wet(i), far = this.far(i), B = wet ? 0 : far ? 0.8 : this.bird, long = lerp(1, 1.5, B), chord = lerp(1, 0.86, B);
-      const q = i * 3, s = this.gone[i] ? 0 : this.size[i] * (wet ? 1 : far ? 2.3 : lerp(this.grown, 0.8, this.fit[i])), ph = this.phase[i], b = this.beat[i], a = Math.sin(ph), rest = this.sat[i] > 0 ? smooth(0, 0.35, this.sat[i]) : 0, root = clamp(lerp(lerp(this.own[i], 0.2, B), wet ? 0 : 0.045, rest) + a * lerp(0.74, 0.98, B) * b, -0.75, 1.2), sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
-      const fx = v[q] * sl, fy = v[q + 1] * sl, fz = v[q + 2] * sl; let rx = up[q + 1] * fz - up[q + 2] * fy, ry = up[q + 2] * fx - up[q] * fz, rz = up[q] * fy - up[q + 1] * fx; const rl = 1 / (Math.hypot(rx, ry, rz) || 1); rx *= rl; ry *= rl; rz *= rl; const ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx, px = p[q], py = p[q + 1] - a * b * 0.05 * s, pz = p[q + 2];
+      const q = i * 3, s = this.gone[i] ? 0 : this.size[i] * (wet ? 1 : far ? 2.3 : lerp(this.grown, 0.8, this.fit[i])), ph = this.phase[i], b = this.beat[i], a = Math.sin(ph), rest = this.sat[i] > 0 ? smooth(0, 0.35, this.sat[i]) : 0, root = clamp(lerp(lerp(this.own[i], 0.2, B), wet ? 0 : 0.045, rest) + a * lerp(0.74, 0.98, B) * b * (wet || far ? 1 : lerp(0.72, 0.3, this.own[i])), -0.6, 1.3), sl = 1 / (Math.hypot(v[q], v[q + 1], v[q + 2]) || 1);
+      const fx = v[q] * sl, fy = v[q + 1] * sl, fz = v[q + 2] * sl; /* a book is not a bird: each one rolls round its own back, at its own pace, some show the cover and one is seen from the edge */ const tip = wet || far ? 0 : (1 - rest) * (1 - this.fit[i]) * (ROLL[i % ROLL.length] + 0.5 * Math.sin(this.t * (0.31 + 0.07 * (i % 5)) + i * 2.4)); let rx = up[q + 1] * fz - up[q + 2] * fy, ry = up[q + 2] * fx - up[q] * fz, rz = up[q] * fy - up[q + 1] * fx; const rl = 1 / (Math.hypot(rx, ry, rz) || 1); rx *= rl; ry *= rl; rz *= rl; let ux = fy * rz - fz * ry, uy = fz * rx - fx * rz, uz = fx * ry - fy * rx; if (tip) { const c = Math.cos(tip), k = Math.sin(tip), [a, b, e] = [rx, ry, rz]; rx = a * c + ux * k; ry = b * c + uy * k; rz = e * c + uz * k; ux = ux * c - a * k; uy = uy * c - b * k; uz = uz * c - e * k; } const px = p[q], py = p[q + 1] - a * b * 0.05 * s, pz = p[q + 2];
       // everything turns around one line, the gutter: that is what keeps a book in one piece
       let o = i * BONES * 16; const put = (ang: number) => {
         const c = Math.cos(ang) * s, k = Math.sin(ang) * s; M[o] = (rx * c + ux * k) * long; M[o + 1] = (ry * c + uy * k) * long; M[o + 2] = (rz * c + uz * k) * long; M[o + 3] = 0; M[o + 4] = ux * c - rx * k; M[o + 5] = uy * c - ry * k; M[o + 6] = uz * c - rz * k; M[o + 7] = 0; M[o + 8] = fx * s * chord; M[o + 9] = fy * s * chord; M[o + 10] = fz * s * chord; M[o + 11] = 0; M[o + 12] = px; M[o + 13] = py; M[o + 14] = pz; M[o + 15] = 1; o += 16;
