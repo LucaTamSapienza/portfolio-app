@@ -42,7 +42,25 @@ export function pulled(m: SkinnedMesh, frame: Object3D, f: Falls, p: Pull) {
   }
   return { to, turn, ink };
 }
-/** The suits of the throw, once: `pose` puts him where the ball is held (0) and where it has just gone (1). */
-export function strain(falls: Falls[], frame: Object3D, pose: (k: 0 | 1) => void) {
-  for (const f of falls) { const m = f.mesh as SkinnedMesh; if (!/^knit/.test((m.material as Material).name) || !m.isSkinnedMesh) continue; f.set([0, 0, 0]); pose(0); const a = pulled(m, frame, f, AIM); f.set([0, 1, 0]); pose(1); const b = pulled(m, frame, f, UP); f.pull(a, b); }
+/** How far from the bones a sleeve can be, from the shoulder (0) to the elbow (1) and to the wrist (2). */
+const SLEEVE = [[0.4, 0.13], [0.6, 0.088], [0.8, 0.07], [1, 0.056], [1.5, 0.05], [2, 0.044]] as const;
+/** The arm that kept the ball company opens when the ball has gone, but the cloth had fallen on it bent: two ends of sleeve stood in the air like torn paper. Whatever is further
+ *  from the bones than a sleeve can be comes back to it, and looks away from the arm. `arm`: shoulder, elbow and wrist, in the world. */
+function tucked(m: SkinnedMesh, frame: Object3D, f: Falls, arm: readonly Vector3[]) {
+  const { skinIndex: J, skinWeight: W } = m.geometry.attributes as Record<string, BufferAttribute>, { bones, boneInverses } = m.skeleton, n = J.count, to = new Float32Array(n * 3), turn = new Float32Array(n * 3), how = new Float32Array(n), sum = new Matrix4(), into = new Matrix4().copy(frame.matrixWorld).invert(), v = new Vector3(), q = new Vector3(), was = new Vector3(), near = new Vector3(), best = new Vector3(), d = new Vector3();
+  const each = bones.map((b, i) => new Matrix4().multiplyMatrices(b.matrixWorld, boneInverses[i]).premultiply(into).elements), limb = bones.map((b) => /^(upperarm|lowerarm|hand|clavicle).*_l$/.test(b.name)), [a, b, c] = arm.map((p) => p.clone().applyMatrix4(into));
+  for (let i = 0; i < n; i++) {
+    sum.elements.fill(0); let all = 0, on = 0; for (let k = 0; k < 4; k++) { const w = W.getComponent(i, k); if (!w) continue; all += w; const j = J.getComponent(i, k); if (limb[j]) on += w; const e = each[j]; for (let c = 0; c < 16; c++) sum.elements[c] += e[c] * w; } if (on < 0.5 * all) continue; for (let c = 0; c < 16; c++) sum.elements[c] /= all || 1;
+    f.point(i, was, q); v.copy(was).applyMatrix4(sum); let t = 0, r = 9; for (const [s, [p, e]] of [[a, b], [b, c]].entries()) { d.subVectors(e, p); const k = clamp(near.subVectors(v, p).dot(d) / d.lengthSq(), 0, 1); near.copy(p).addScaledVector(d, k); const l = near.distanceTo(v); if (l < r) { r = l; t = s + k; best.copy(near); } }
+    if (t < 0.4) continue; const j = Math.max(1, SLEEVE.findIndex(([k]) => k >= t)), [t0, r0] = SLEEVE[j - 1], [t1, r1] = SLEEVE[j], wide = r0 + ((r1 - r0) * (t - t0)) / (t1 - t0); if (r <= wide) continue;
+    const back = (wide + (r - wide) * 0.1) / r; q.subVectors(v, best).normalize(); v.sub(best).multiplyScalar(back).add(best); sum.invert(); v.applyMatrix4(sum).sub(was); to.set([v.x, v.y, v.z], i * 3); q.transformDirection(sum); turn.set([q.x, q.y, q.z], i * 3); how[i] = smooth(0, 0.02, r - wide);
+  }
+  return { to, turn, how };
+}
+/** The suits of the throw, once: `pose` puts him where the ball is held (0) and where it has just gone (1), `open` does what he does then with the other arm, and says where it is. */
+export function strain(falls: Falls[], frame: Object3D, pose: (k: 0 | 1) => void, open: () => readonly Vector3[]) {
+  for (const f of falls) {
+    const m = f.mesh as SkinnedMesh; if (!/^knit/.test((m.material as Material).name) || !m.isSkinnedMesh) continue; f.set([0, 0, 0]); pose(0); const a = pulled(m, frame, f, AIM); f.set([0, 1, 0]); pose(1); const b = pulled(m, frame, f, UP); f.pull(a, b);
+    f.set([0, 1, 0]); const arm = open(); f.tuck(1, tucked(m, frame, f, arm));
+  }
 }

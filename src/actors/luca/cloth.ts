@@ -209,6 +209,11 @@ export class Falls {
     }
     this.now = by.map(() => 0); this.write();
   }
+  /** Moves the points of one of the falls. `how`: how much each of them now looks the way `turn` says. */
+  tuck(s: number, { to, turn, how }: { to: Float32Array; turn: Float32Array; how: Float32Array }) {
+    const { n, by, nby } = this; if (!by[s]) return; for (let i = 0; i < how.length; i++) { const long = Math.hypot(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]) || 1; for (let o = i * 3; o < i * 3 + 3; o++) { by[s][o] += to[o]; if (nby[s]) nby[s][o] += (turn[o] * long - n[o] - nby[s][o]) * how[i]; } }
+    this.now = by.map(() => 0); this.write();
+  }
   /** How much of each other shape; what is left is the one in the file. */
   set(k: number[]) { if (k.every((v, i) => Math.abs(v - this.now[i]) < 0.004)) return; k.forEach((v, i) => (this.now[i] = v)); this.write(); }
   private write() {

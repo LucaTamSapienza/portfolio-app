@@ -66,7 +66,7 @@ export class Luca {
     const own = new Map<string, Bone>(); this.root.traverse((o) => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && !own.size && q.skeleton.bones.some((b) => b === this.bone("pelvis"))) for (const b of q.skeleton.bones) own.set(b.name, b); });
     let same: Skeleton | null = null; on.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });
     if (sat) { round(on, 2, /^(denim|knit)_sit/); this.sink(on); }
-    const falls = sat ? [] : Falls.take(on); if (falls.length) { const back = this.posed("hoop_aim", 0); strain(falls, this.root, (k) => void (k ? this.posed("hoop_throw", 1.1) : 0)); back(); }
+    const falls = sat ? [] : Falls.take(on); if (falls.length) { const back = this.posed("hoop_aim", 0); strain(falls, this.root, (k) => void (k ? this.posed("hoop_throw", 1.1) : this.posed("hoop_aim", 0)), () => { this.open(); this.root.updateMatrixWorld(true); return ["upperarm_l", "lowerarm_l", "hand_l"].map((n) => new Vector3().setFromMatrixPosition(this.bone(n).matrixWorld)); }); back(); }
     on.visible = false; this.suits.set(kind, { on, turns: sat ? Fold.take(on) : [], falls }); this.bone("walk").parent!.add(on); return on;
   }
   /** Puts him in one moment of one clip, for whoever has to look at it before the first picture. Calling what comes back undoes it. */
