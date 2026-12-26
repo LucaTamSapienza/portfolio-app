@@ -23,7 +23,9 @@ const GLOWS: Record<string, Glow> = {
 };
 /** All that he looks at in the last picture is as wide as a hill, and some of it comes round to his back: a stop of it from the side of the longest row of arches, half of that on what one
  *  sees of him, nothing from the other side, or his folds are gone again. */
-const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 1.5], [7, 1.5], [4, 0.15], [10, 0.2]] as const) { out[i].r += l * k * 1.5; out[i].g += l * k * 0.95; out[i].b += l * k * 0.6; } return 0; };
+const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 1.5], [7, 1.5], [4, 0.15], [10, 0.2]] as const) { out[i].r += l * k * 1.5; out[i].g += l * k * 0.95; out[i].b += l * k * 0.6; }
+  // orange stone on navy wool makes grey: what faces the monument is seen as a strip of cuff between his arm and his knee, and it looked cut from another cloth
+  for (const [i, k] of [[5, 1], [11, 1], [3, 0.6], [9, 0.6]] as const) { out[i].r *= 1 - 0.62 * k; out[i].g *= 1 - 0.46 * k; out[i].b *= 1 + 0.15 * k; } return 0; };
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
 /** The most soft light whoever rides takes from one side (lit.ts): only where street lamps stand two metres from him in the dark. */
