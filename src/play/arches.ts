@@ -43,8 +43,9 @@ const mood = (f: number, i: number) => { const h = Math.abs(Math.sin(i * 12.9898
 /** Somebody is always at work in there: these are on before you arrive, and tell from far away what the rest will be like. */
 const AWAKE = [[20, 30, 35], [13, 15, 16, 18, 21, 23, 24, 28, 29, 31, 34, 36, 39], [14, 15, 16, 20, 21, 22, 27, 28, 33, 34, 37, 39], [17, 18, 24, 25, 30, 33, 38]];
 
-/** Height of the wall on the terrace, measured on the stone where he sits (it goes down a centimetre for every metre to his right), and of the one his clips were made for. */
-const WALL = 0.84, SEAT = 0.48;
+/** Height of the wall on the terrace, measured on the stone where he sits (it goes down six millimetres for every metre to his right), and of the one his clips were
+ *  made for. Built in cut stone it is 2.3 cm over what the plan says: with the old number whoever sat on it sat in it, and every shade was under the stone. */
+const WALL = 0.863, SEAT = 0.48;
 /** From how many bays away a name lights up: from further it is seen along the wall, and its letters are sticks. */
 const SEEN = 4.6;
 /** How far from him Lulù sits: his arm is made for this. */
@@ -85,7 +86,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   // the moon has just come up where the wall is broken, and nobody has mentioned it
   let silver = 0; const luna = C ? moon(11, 17, 0.6) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
 
-  const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0095 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.34, 0.1, 0.15, 0.12), shade(-0.6, -0.09, 0.27, 0.21), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
+  const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0062 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.47, -0.1, 0.27, 0.2), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
 
   const lamps = (dt: number, here: number) => {
     if (inYard > 0.15) {

@@ -1,5 +1,5 @@
 // Who is in the picture. Real bodies replace the stand-ins as soon as they are on disk.
-import { Box3, Group, ImageLoader, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
+import { Box3, type Color, Group, ImageLoader, NoColorSpace, Raycaster, TextureLoader, Vector3, type Object3D } from "three/webgpu";
 import type { Game } from "../game.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { outfit } from "../core/matter.ts";
@@ -13,14 +13,17 @@ import { Luca } from "./luca/body.ts";
 import { loadFabrics, tailor } from "./luca/cloth.ts";
 import { Lulu } from "./lulu/body.ts";
 
-/** Where the backpack stands on the wall, from him: to his left, its bottom on the stone. */
-const BESIDE: Record<"sit" | "hoop", Record<"at" | "turn", [number, number, number]>> = { sit: { at: [0.7, 0.931, -0.09], turn: [-0.07, 0.3, 0.02] }, /* in a room it is on the floor, against the wood under the basket */ hoop: { at: [0.52, 0.441, 3.84], turn: [0.1, 0.32, -0.04] } };
+/** Where the backpack stands on the wall, from him: to his left, in front of the arm he leans on, its bottom on the stone. */
+const BESIDE: Record<"sit" | "hoop", Record<"at" | "turn", [number, number, number]>> = { sit: { at: [0.47, 0.931, 0.1], turn: [-0.07, 0.22, 0.02] }, /* in a room it is on the floor, against the wood under the basket */ hoop: { at: [0.52, 0.441, 3.84], turn: [0.1, 0.32, -0.04] } };
 /** Where whoever stops has something bright in front of him that no lamp of the level knows about, from his right: the goddess under her
  *  floodlights, the arches from the wall. Without it he is a shape cut out of the picture he looks at. */
 const GLOWS: Record<string, Glow> = {
   minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [5.4, 3.2, 1.5], sky: [0.3, 0.38, 0.55] },
   colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [1.7, 0.92, 0.38], sky: [0.12, 0.16, 0.26] },
 };
+/** All that he looks at in the last picture is as wide as a hill, and some of it comes round to his back: a stop of it from the side of the longest row of arches, half of that on what one
+ *  sees of him, nothing from the other side, or his folds are gone again. */
+const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 1.5], [7, 1.5], [4, 0.15], [10, 0.2]] as const) { out[i].r += l * k * 1.5; out[i].g += l * k * 0.95; out[i].b += l * k * 0.6; } return 0; };
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
 /** The most soft light whoever rides takes from one side (lit.ts): only where street lamps stand two metres from him in the dark. */
@@ -30,14 +33,14 @@ let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */
 export async function enrol(g: Game) {
   new TextureLoader().loadAsync(`${g.assets.base}vehicles/contact.png`).then((t) => { t.colorSpace = NoColorSpace; g.contact.picture = t; }, () => {});
-  g.light.mood = (x, z, out) => { const p = g.journey.place, a = GLOWS[p.name]; if (!a) return 0; const m = p.name === "colosseo" ? p.plan.markers.muretto : null; if (!m) return shineOn(a, x, z, out); const far = Math.hypot(m.x - x, m.z - z); g.light.hem = clamp((far - 9) / 12, 0, 1); return far < 9 ? shineOn({ ...a, x: x - 5, z: z - 5 }, x, z, out) : 0; };
+  g.light.mood = (x, z, out) => { const p = g.journey.place, a = GLOWS[p.name]; if (!a) return 0; const m = p.name === "colosseo" ? p.plan.markers.muretto : null; if (!m) return shineOn(a, x, z, out); const far = Math.hypot(m.x - x, m.z - z); g.light.hem = clamp((far - 9) / 12, 0, 1); return far < 9 ? shineOn({ ...a, x: x - 5, z: z - 5 }, x, z, out) + shoulder(out) : 0; };
   const r = g.rider, far = g.stage.tier.lod === 1, best = async (n: string) => (far ? await g.assets.model(`${n}_lod1.glb`) : null) ?? (await g.assets.model(`${n}.glb`));
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony, far ? ROWS.symphony : null); r.ride(); }
   if (man && pack) {
     const l = new Luca(man, cloth, far ? 7 : 14), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off: "sit" | "hoop" | null = null; const sight = new Vector3();
     // on a wall nobody keeps a backpack on: it stands next to him, open, the way she left it
-    const drop = () => { if (l.wearing === off) return; off = l.wearing; hold(!off); if (off) { l.root.add(bag); bag.position.set(...BESIDE[off].at); bag.rotation.set(...BESIDE[off].turn); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); const hold = wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const drop = () => { if (l.wearing === off) return; off = l.wearing; hold(!off); if (off) { l.root.add(bag); bag.position.set(...BESIDE[off].at); bag.rotation.set(...BESIDE[off].turn); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); const hold = wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); l.street = (x, z) => g.journey.world.ground.height(x, z); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     /** Clothes for one thing he does, and how he does it. */
     const suit = async (f: string) => { const m = (far ? await g.assets.model(f.replace(".glb", "_lod1.glb")) : null) ?? (await g.assets.model(f)), on = m && l.tailored(m); if (!on) return; wears.add([on], true); asMoving(on); await g.stage.prepare(on); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } };
     let ridden: unknown = null; r.cast = {
@@ -57,7 +60,7 @@ export async function enrol(g: Game) {
     r.cast.pose = (rider, dt) => {
       // a stroke is two people's work: she comes up under the hand, and the fingers go into the coat instead of resting on it
       press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground ?? street; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
-      const out = g.rig.camera.layers.isEnabled(0) && !l.housed; /* she can be in a room while he is still at the door */ l.through(out ? 1 : 0.012); l.known(g.air.sun.color, out ? SHADE[g.journey.place.name] ?? 1.2 : 1); g.light.most = MOST[g.journey.place.name] ?? Infinity; const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
+      const out = g.rig.camera.layers.isEnabled(0) && !l.housed; /* she can be in a room while he is still at the door */ l.through(out ? 1 : 0.012); { const home = g.journey.place.name, night = home === "colosseo"; l.floor(in_ || night ? 0 : rider.cat.ground && home === "borgata" ? 2 : 0.5, night ? 0.4 : 1); } /* white keys a hand under her belly */ l.known(g.air.sun.color, out ? SHADE[g.journey.place.name] ?? 1.2 : 1); g.light.most = MOST[g.journey.place.name] ?? Infinity; const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }
   r.seat();

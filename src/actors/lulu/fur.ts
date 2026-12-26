@@ -187,7 +187,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   // small pictures of a drawing lose its thin lines first, and in full sun she turned into a beige statuette: the black comes back after them
   const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), 1.2), 0.32, 1.14), hairy));
   // Her stripes are dark brown, never black: in the darkest photograph of her they are still fur. A coat that the shade closes is a hole in the shape of a cat
-  const brown = (c: any): any => c.add((vec3 as any)(0.034, 0.024, 0.0165).mul(o.uniforms.tan as any).mul(float(1).sub(smoothstep(0.0, 0.085, dot(c, vec3(0.2126, 0.7152, 0.0722))))).mul(hairy));
+  const brown = (c: any): any => c.add((vec3 as any)(0.024, 0.0168, 0.0112).mul(o.uniforms.tan as any).mul(float(1).sub(smoothstep(0.0, 0.085, dot(c, vec3(0.2126, 0.7152, 0.0722))))).mul(hairy));
   m.colorNode = vec4(o.far ? mix(close, warm(deepen((texture(o.far, uv()) as any).rgb)).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), drawn) : close, 1) as any; m.colorNode = vec4(brown((m.colorNode as any).rgb), 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads

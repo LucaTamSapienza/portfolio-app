@@ -75,3 +75,18 @@ export function ribs(o: Object3D, him: Object3D) {
     P.needsUpdate = true; more.done();
   });
 }
+
+/** From three metres a hand is a mitten: what tells four fingers apart is the dark between them, and the knuckles, which are redder. Written on the points of his skin. */
+export function knuckles(o: Object3D) {
+  const m = skinOf(o); if (!m) return; const { position: P, normal: N, color: C, skinIndex: J, skinWeight: W } = m.geometry.attributes as Record<string, BufferAttribute>; if (!C) return; const bones = m.skeleton.bones.map((b) => b.name), rest = (n: string) => new Vector3().setFromMatrixPosition(M.copy(m.skeleton.boneInverses[bones.indexOf(n)]).invert());
+  for (const s of ["l", "r"]) {
+    if (!bones.includes(`index_01_${s}`)) continue; const across = rest(`pinky_01_${s}`).sub(rest(`index_01_${s}`)).normalize(), roots = ["index", "middle", "ring", "pinky"].map((f) => rest(`${f}_01_${s}`)), joints = ["index", "middle", "ring", "pinky"].flatMap((f) => [1, 2, 3].map((k) => rest(`${f}_0${k}_${s}`))), last = ["index", "pinky"], back = new Vector3().crossVectors(across, rest(`middle_01_${s}`).sub(rest(`hand_${s}`)).normalize()), n = new Vector3();
+    for (let i = 0; i < P.count; i++) {
+      let best = 0, bone = ""; for (let k = 0; k < 4; k++) if (W.getComponent(i, k) > best) { best = W.getComponent(i, k); bone = bones[J.getComponent(i, k)]; } const f = /^(index|middle|ring|pinky|hand|thumb)(?:_0(\d))?_([lr])$/.exec(bone); if (!f || f[3] !== s) continue;
+      V.fromBufferAttribute(P, i); n.fromBufferAttribute(N, i).normalize(); const side = n.dot(across), open = (f[1] === last[0] && side < 0) || (f[1] === last[1] && side > 0), palm = Math.abs(n.dot(back)), web = f[1] === "hand" ? 0 : Math.min(...roots.map((r) => r.distanceTo(V))), near = Math.min(...joints.map((r) => r.distanceTo(V)));
+      const between = f[1] === "hand" || f[1] === "thumb" || open ? 0 : smooth(0.35, 0.85, Math.abs(side)), dark = 1 - 0.62 * between * (1 - 0.3 * smooth(0.03, 0.07, web)), red = 0.55 * smooth(0.019, 0.008, near) * smooth(0.3, 0.8, palm) + 0.35 * smooth(0.014, 0.004, near);
+      C.setXYZ(i, C.getX(i) * dark, C.getY(i) * dark * (1 - 0.2 * red) * (1 - 0.12 * between), C.getZ(i) * dark * (1 - 0.22 * red) * (1 - 0.18 * between));
+    }
+  }
+  C.needsUpdate = true;
+}
