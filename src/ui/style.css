@@ -126,6 +126,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 #ask form { display: flex; align-items: center; background: rgb(18 16 20 / .58); border: 1px solid rgb(255 247 234 / .26); border-radius: 999px; padding: 3px 5px 3px 18px; }
 #ask form:focus-within { border-color: rgb(255 217 160 / .75); }
 #ask input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; outline: 0; padding: 7px 0; }
+#ask input::placeholder { color: rgb(255 247 234 / .78); opacity: 1; }
 #ask form button { background: none; border: 0; border-radius: 999px; padding: 8px 13px; cursor: pointer; font-weight: 600; }
 #ask form button:hover { background: rgb(255 247 234 / .14); }
 #ask form .leave { font-weight: 400; color: var(--dim); }

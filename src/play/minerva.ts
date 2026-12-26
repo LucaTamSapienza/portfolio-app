@@ -18,7 +18,7 @@ import { find } from "./library.ts";
 import { view, words } from "./kit.ts";
 
 /** Once it has arrived the eye does not stop: for a quarter of a minute it goes on towards her, slower than anybody notices, by this much of the way. The books come along. */
-const NEARER = 0.036, creep = (t: number) => { const k = Math.min(1, t / 16); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
+const NEARER = 0.07, creep = (t: number) => { const k = Math.min(1, t / 12); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
 /** What to ask first: the work, the cat, and the one she will not answer. The rest comes after the first answer. */
 const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
