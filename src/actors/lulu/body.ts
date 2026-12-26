@@ -123,6 +123,7 @@ export class Lulu {
     // a centimetre of coat is eight pixels from the saddle: more copies than that are painted on top of each other
     const coat = this.fur.coat, layers = clamp(Math.round(20 / this.far), Math.min(3, this.shells), this.shells); if (coat.count !== layers + 1) { coat.count = layers + 1; (coat.material as any).userData.look.layers = layers; }
     const held = bag > 0.6 ? smooth(0.6, 0.98, bag) : 0; if (held) this.lean(held); else this.tread(dt); this.skin.wear(held);
+    this.fur.uniforms.stone.value = this.housed && bag < 0.5 ? this.root.getWorldPosition(WAS).y : -1e3;
     this.collar?.lay(); this.stood.rest(this.housed ? (this.clips.get("idle")?.weight ?? 0) * (1 - bag) : 0); this.under.rest(this.root.parent && held === 0 ? (this.clips.get("sit")?.weight ?? 0) * (1 - bag) : 0);
   }
 }

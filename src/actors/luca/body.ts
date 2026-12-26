@@ -181,7 +181,7 @@ export class Luca {
     this.root.updateWorldMatrix(true, true); this.root.getWorldQuaternion(this.f); const about = (r: number, axis: Vector3) => this.w.setFromAxisAngle(this.v.copy(axis).applyQuaternion(this.f), r);
     turn(up, about(-0.16 * k, Z)); up.updateWorldMatrix(false, true);
     const lift = this.bone("hand_r"), top = new Vector3().setFromMatrixPosition(this.bone("upperarm_r").matrixWorld), at = new Vector3().setFromMatrixPosition(lift.matrixWorld), q = lift.getWorldQuaternion(new Quaternion()); at.add(at.clone().sub(top).setLength(0.016 * k)); reach(this.bone("upperarm_r"), this.bone("lowerarm_r"), lift, at, q);
-    const hand = this.bone("hand_l"), side = this.root.localToWorld(new Vector3(0.43, 1.2, 0.37)); at.setFromMatrixPosition(hand.matrixWorld).lerp(side, k); hand.getWorldQuaternion(q); q.premultiply(about(0.85 * k, Y)); reach(this.bone("upperarm_l"), this.bone("lowerarm_l"), hand, at, q); hand.updateWorldMatrix(false, true);
+    const hand = this.bone("hand_l"), side = this.root.localToWorld(new Vector3(0.5, 1.1, 0.12)); at.setFromMatrixPosition(hand.matrixWorld).lerp(side, k); /* the hand goes with its forearm: turned on its own it wrung the cuff */ reach(this.bone("upperarm_l"), this.bone("lowerarm_l"), hand, at); hand.updateWorldMatrix(false, true);
   }
   /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
   private slack() {

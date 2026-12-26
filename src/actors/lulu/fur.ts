@@ -45,6 +45,9 @@ export interface FurUniforms {
   root: Node & { value: Color };
   /** what a pale floor throws back up at her belly, in parts of the soft light that is there: piano keys, a stone wall under a lamp */
   below: Node & { value: number };
+  /** Height in the world of what she sits on, or far below: hair that lies on a table has the table on one side, and no lamp reaches it from there. Without this a bright thread ran all
+   *  around the bottom of her, and she hovered. */
+  stone: Node & { value: number };
   /** The least brown a dark stripe has: all of it by day, half between floodlights, where black next to orange stone is what the eye expects. */
   tan: Node & { value: number };
   /** How much of the old ink is left in her coat. On the road she is sixty pixels tall behind his helmet, and brown on brown her face had no marks. */
@@ -54,7 +57,7 @@ export interface FurUniforms {
 export function furUniforms(): FurUniforms {
   return {
     length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
-    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), lamp: uniform(new Vector3(0, 1e3, 0)), bulb: uniform(new Color(0, 0, 0)), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), tan: uniform(1), bold: uniform(0),
+    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), lamp: uniform(new Vector3(0, 1e3, 0)), bulb: uniform(new Color(0, 0, 0)), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), stone: uniform(-1e3), tan: uniform(1), bold: uniform(0),
   } as unknown as FurUniforms;
 }
 
@@ -65,7 +68,8 @@ export class FurLighting extends LightingModel {
   /** The sun of the street stops at the door of a room. A room with a sun of its own (world/slats.ts) has it on her too, with the stripes of its blinds. */
   direct({ lightDirection, lightColor, reflectedLight }: any) { const on = max(this.u.open, within as any); this.hit(lightDirection, lightColor.mul(on), this.u.sun, max(this.u.backlight, within as any), reflectedLight); }
   /** `known`: what the eye takes back of its colour. Only from what the coat sends back: the light that comes through the hairs on her outline is the colour of the lamp behind her, or the edge of a cat against a sunrise is grey. */
-  private hit(L: any, full: any, known: any, against: any, reflectedLight: any) {
+  private hit(L: any, whole: any, known: any, against: any, reflectedLight: any) {
+    const full = whole.mul(smoothstep(0.003, 0.03, (positionWorld as any).y.sub(this.u.stone)).mul(0.9).add(0.1));
     const lightColor = full.mul(known), raw = full.mul(mix(known, vec3(1), 0.8));
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
     const sL = dot(T, L).clamp(-1, 1), sV = dot(T, V).clamp(-1, 1);
