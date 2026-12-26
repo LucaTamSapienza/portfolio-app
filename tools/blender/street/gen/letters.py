@@ -31,11 +31,12 @@ def write(bag, chunk, text, at, U, N, h, deep=.07, off=.03, tint=(.17, .125, .07
             to = lambda v, o: np.asarray(at) + np.outer((v[:, 0] + x) * h, U) + np.outer((v[:, 1] - .5) * h, UP) + np.asarray(N) * o; chart = bag.atlas.chart(w * h + .3, h + .3, dens) if lend is None else lend[0] + LENT; L = (lambda v: np.asarray(v) * h + .15) if lend is None else (lambda v, x=x: (np.asarray(v, float) + (x, -.5)) * h + lend[1])
             bag.add(chunk, "prop", to(q, off + deep), N, F, q * h, tint, mask, L(q), chart)
             if shadow is not None: bag.add("rich_" + chunk, "prop", to(q, .004) + UP * deep * 1.15, N, F, q * h, shadow, mask, L(q), chart + LENT if lend is None else chart)      # light from below: finer than the lightmap can hold, and than a phone needs
-            for ring in [p.exterior, *p.interiors]:
-                r = np.array(ring.coords); sign = 1 if ring.is_ccw else -1
+            for i, ring in enumerate([p.exterior, *p.interiors]):
+                r = np.array(ring.coords); sign = (1 if ring.is_ccw else -1) * (1 if i == 0 else -1)      # asked by position: shapely makes a new object every time, and `is` was never true
                 for s, e in zip(r[:-1], r[1:]):
-                    d = e - s; l = np.linalg.norm(d); n = np.array([d[1], -d[0]]) / l * sign * (1 if ring is p.exterior else -1) if l > 1e-6 else None
+                    d = e - s; l = np.linalg.norm(d); n = np.array([d[1], -d[0]]) / l * sign if l > 1e-6 else None
                     if n is None: continue
                     P = np.concatenate([to(np.array([s, e]), off + deep), to(np.array([e, s]), off)]); out = U * n[0] + UP * n[1]; f = [(0, 1, 2), (0, 2, 3)]; f = f if np.dot(np.cross(P[1] - P[0], P[2] - P[0]), out) > 0 else [t[::-1] for t in f]
-                    bag.add(chunk, "prop", P, out, f, [(0, 0), (l * h, 0), (l * h, deep), (0, deep)], tint, mask, L(np.array([s, e, e, s])), chart)
+                    k = 1 - .45 * n[1] if shadow is not None else 1 + .3 * n[1]      # they read the light of the face in front, which cannot know that one side looks at the lamps and the other away from them
+                    bag.add(chunk, "prop", P, out, f, [(0, 0), (l * h, 0), (l * h, deep), (0, deep)], (*(np.array(tint[:3]) * k), *tint[3:]), mask, L(np.array([s, e, e, s])), chart)
         x += w + gap
