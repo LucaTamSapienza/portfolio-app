@@ -34,6 +34,9 @@ const BULB = 1.35;
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
 /** The most soft light whoever rides takes from one side (lit.ts): only where street lamps stand two metres from him in the dark. */
 const MOST: Record<string, number> = { colosseo: 0.17 };
+/** His bare neck beside the wool. Wool holds its colour against the floodlights (cloths.ts) and skin did not: at two hands from a dark jumper the nape was lit up pink, as if it had a lamp of its own.
+ *  How much of the soft light it takes, and what is taken out of its red, place by place. */
+const SKIN: Record<string, { card: number; tone: [number, number, number] }> = { minerva: { card: 0.5, tone: [0.8, 0.98, 1.1] } };
 /** The cloth of what he wears, in tiles. */
 let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */
@@ -49,12 +52,14 @@ export async function enrol(g: Game) {
     const drop = () => { if (l.wearing === off) return; off = l.wearing; hold(!off); if (off) { l.root.add(bag); bag.position.set(...BESIDE[off].at); bag.rotation.set(...BESIDE[off].turn); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); const hold = wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); l.street = (x, z) => g.journey.world.ground.height(x, z); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     /** Clothes for one thing he does, and how he does it. */
     const suit = async (f: string) => { const m = (far ? await g.assets.model(f.replace(".glb", "_lod1.glb")) : null) ?? (await g.assets.model(f)), on = m && l.tailored(m); if (!on) return; wears.add([on], true); asMoving(on); await g.stage.prepare(on); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } };
+    const bare: { m: { color: Color; userData: { look?: { card?: number } } }; own: Color }[] = []; l.root.traverse((o) => { for (const m of [(o as any).material].flat()) if (m?.name === "skin" && !bare.some((b) => b.m === m)) bare.push({ m, own: m.color.clone() }); });
     let ridden: unknown = null; r.cast = {
       ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), practise: (f) => suit(f), drips: (a, b) => l.drips(a, b), sole: (i, a) => l.sole(i, a),
       lounge: () => suit("actors/luca_sit.glb"),
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.regard(rider.cat.out ? sight.set(rider.cat.x, rider.cat.y + 0.2, rider.cat.z) : null); l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
         const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0), g.light.halo, g.light.hem);
+        { const q = g.journey.open > 0.5 ? SKIN[g.journey.place.name] : undefined; for (const b of bare) { if (b.m.userData.look) b.m.userData.look.card = q?.card ?? 1; b.m.color.copy(b.own); if (q) { b.m.color.r *= q.tone[0]; b.m.color.g *= q.tone[1]; b.m.color.b *= q.tone[2]; } } }
         if (rider.body.root !== ridden) wears.add([(ridden = rider.body.root)]);
       },
     };
