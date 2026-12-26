@@ -37,7 +37,7 @@ a, button { touch-action: manipulation; }
 #me:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 3px; }
 #who p { margin: 3px 0 9px; font-size: 16px; font-weight: 500; }
 #who nav { display: flex; gap: 14px; }
-@media (pointer: fine) and (min-width: 641px) { #who nav { width: fit-content; margin: 0 0 0 -13px; padding: 3px 13px 4px 12px; border: 1px solid rgb(255 247 234 / .3); border-radius: 999px; background: rgb(18 16 20 / .7); } }
+@media (pointer: fine) and (min-width: 641px) { #who nav { width: fit-content; margin: 0 0 0 -13px; padding: 3px 13px 4px 12px; border: 1px solid rgb(255 247 234 / .3); border-radius: 999px; background: rgb(18 16 20 / .78); } }
 a, button { color: inherit; font: inherit; }
 #who a, #ways a { text-decoration: none; border-bottom: 1px solid rgb(255 247 234 / .45); }
 #who a:hover, #ways a:hover { border-color: currentColor; }
@@ -46,9 +46,7 @@ a, button { color: inherit; font: inherit; }
 #ways #to-colosseum { font-weight: 600; margin: -8px -5px 3px 0; padding: 7px 12px 7px 17px; border: 1px solid rgb(255 247 234 / .42); border-radius: 999px; background: rgb(18 16 20 / .8); transition: background .2s; }
 #ways #to-colosseum:hover { background: rgb(18 16 20 / .94); }
 /* there may be anything behind them: a sky, a pine, forty books */
-@media (pointer: fine) { #ways #to-text, #ways #to-sound { border: 1px solid rgb(255 247 234 / .22); border-radius: 999px; padding: 4px 12px; margin-right: -5px; font-size: 14px; background: rgb(18 16 20 / .66); transition: background .2s; } #ways #to-text:hover, #ways #to-sound:hover { background: rgb(18 16 20 / .86); } }
-/* inside a place the story has the word: these two take a step back until somebody looks for them */
-@media (pointer: fine) { body:has(#leave.on) #ways :is(#to-text, #to-sound:not(.listen)):not(:hover, :focus-visible) { opacity: .9; } }
+@media (pointer: fine) { #ways #to-text, #ways #to-sound { border: 1px solid rgb(255 247 234 / .22); border-radius: 999px; padding: 4px 12px; margin-right: -5px; font-size: 14px; background: rgb(18 16 20 / .76); transition: background .2s; } #ways #to-text:hover, #ways #to-sound:hover { background: rgb(18 16 20 / .86); } }
 #to-sound { display: inline-flex; align-items: center; gap: 6px; }
 /* a cat is playing Scarlatti, and nobody can hear her */
 #ways #to-sound, #ways #to-text { transition: background .35s, color .35s, opacity .5s; } #ways #to-sound.listen[aria-pressed="false"] { background: rgb(18 16 20 / .84); border-color: rgb(255 247 234 / .85); border-radius: 999px; }
@@ -111,7 +109,7 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } }
 #ask .answer:empty { display: none; }
 #ask .answer { text-align: center; }
-#ask .answer p { margin: 0 0 4px; font: 500 clamp(19px, 2vw, 25px)/1.25 var(--serif); }
+#ask .answer p { display: inline-block; margin: 0 0 4px; padding: .26em .95em .34em; border-radius: 1.05em; background: rgb(18 16 20 / .72); text-shadow: none; font: 500 clamp(19px, 2vw, 25px)/1.25 var(--serif); }
 #ask ol { list-style: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 0 20px; margin: 0 auto; width: fit-content; max-width: 100%; padding: 6px 20px 7px; border-radius: 22px; background: rgb(14 12 16 / .84); font-size: 15px; }
 #ask ol:empty { display: none; }
 #ask li { display: flex; align-items: baseline; gap: 7px; opacity: .86; transition: opacity .25s; }
@@ -123,15 +121,15 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
 #ask a.source:hover { border-color: currentColor; }
 #ask .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #ask .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; font-size: 14px; }
-#ask .chips button { background: rgb(18 16 20 / .6); border: 1px solid rgb(255 247 234 / .18); border-radius: 999px; padding: 5px 13px; cursor: pointer; color: var(--ink); text-shadow: none; transition: background .2s; }
+#ask .chips button { background: rgb(18 16 20 / .74); border: 1px solid rgb(255 247 234 / .28); border-radius: 999px; padding: 5px 13px; cursor: pointer; color: var(--ink); text-shadow: none; transition: background .2s; }
 #ask .chips button:hover { background: rgb(18 16 20 / .88); }
-#ask form { display: flex; align-items: center; background: rgb(18 16 20 / .58); border: 1px solid rgb(255 247 234 / .26); border-radius: 999px; padding: 3px 5px 3px 18px; }
+#ask form { display: flex; align-items: center; background: rgb(18 16 20 / .72); border: 1px solid rgb(255 247 234 / .26); border-radius: 999px; padding: 3px 5px 3px 18px; }
 #ask form:focus-within { border-color: rgb(255 217 160 / .75); }
 #ask input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: inherit; background: none; border: 0; outline: 0; padding: 7px 0; }
 #ask input::placeholder { color: rgb(255 247 234 / .78); opacity: 1; }
 #ask form button { background: none; border: 0; border-radius: 999px; padding: 8px 13px; cursor: pointer; font-weight: 600; }
 #ask form button:hover { background: rgb(255 247 234 / .14); }
-#ask form .leave { font-weight: 400; color: var(--dim); }
+#ask form .leave { font-weight: 500; }
 @media (max-width: 640px) { #ask .chips { gap: 5px 7px; } #ask .chips button { padding: 9px 12px; } }
 /* the last frame: "Come say hi." stays, and the ways to do it leave their corner and stand right under it */
 @media (min-height: 481px) {
