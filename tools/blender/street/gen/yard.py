@@ -100,9 +100,6 @@ class Yard:
         low = s.edge.buffer(-.02); climb = sbox(s.gate[0] - .5, -.2, s.gate[1] + .5, .9)
         for q, cell in ((low.difference(climb), 1.0), (low.intersection(climb), .17)): s.sheet(q, (.17, .145, .115, .8), -.019, mask=(0, 1, 0, 0), cell=cell)      # what has collected at the bottom of every crack: cut as small as the concrete where this climbs, or it comes out of it
         plain = s.edge.simplify(.12); s.sheet(max(polys(plain), key=lambda q: q.area), (*tone, .75), 0, chunk=s.name.replace("rich_", "lite_"), cell=2.0)
-        # what has bitten off lies next to it
-        for p, k in (((6.35, 4.35), .13), ((6.62, 4.12), .08), ((9.2, 4.32), .10), ((.62, 3.75), .15), ((.95, 4.05), .09), ((12.3, 3.55), .14), ((12.05, 3.75), .07), ((3.3, 7.62), .09), ((1.9, 4.38), .08)):
-            a = np.sort(r.uniform(0, 2 * np.pi, 6)); a = np.linspace(0, 2 * np.pi, 7)[:-1] + r.normal(0, .2, 6); q = Polygon([(p[0] + np.cos(t) * k * z, p[1] + np.sin(t) * k * z) for t, z in zip(a, r.uniform(.6, 1.2, 6))]); t = tone * r.uniform(.9, 1.05); tilt = r.normal(0, .12, 2); s.sheet(q, (*t, .8), .016, mask=(0, .3, 0, 0), tilt=tilt); s.skirt(q, (*(t * .8), .9), .016, tilt, .07)
         s.stains()
     def stains(s):
         """Oil: four small patches that the concrete drank, each with an edge of its own, the drops around them, the last ones still wet. And the square mended last summer."""
