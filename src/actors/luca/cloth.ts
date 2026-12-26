@@ -40,6 +40,8 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color
   // The oven made every fold as sharp as a crease, and each crease caught its own thread of light: from behind, two metres of satin.
   if (kind === "knit") { l.specular = 0.26; l.rough = 1.1; l.bump = 0.62; } if (kind === "denim") { l.specular = 0.07; l.rough = 1.3; l.bump = 0.3; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
+  // moulded, not woven: with the grain of the cloth on it and as black as the bag, a buckle was a square hole
+  if (kind === "plastic") { l.bump = 0; l.rough = 0.42; l.specular = 1; m?.color.multiplyScalar(2.3); }
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 

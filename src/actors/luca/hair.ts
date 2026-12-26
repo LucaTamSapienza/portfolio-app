@@ -44,7 +44,19 @@ export function shaved(body: SkinnedMesh, cards: Mesh) {
     const spot = (x: number, y: number, z: number, r: number) => smooth(r, r * 0.25, Math.hypot(Math.abs(v.x) - x, v.y - y, v.z - z)), red = Math.max(0.75 * spot(0, 1.66, 0.174, 0.03), 0.6 * spot(0.046, 1.656, 0.122, 0.042), 0.8 * smooth(0.074, 0.084, Math.abs(v.x)) * smooth(0.09, 0.07, v.z));
     col[i * 3] = 1 - k * 0.74; col[i * 3 + 1] = (1 - k * 0.7) * (1 - 0.36 * red); col[i * 3 + 2] = (1 - k * 0.62) * (1 - 0.38 * red);
   }
-  g.setAttribute("color", new BufferAttribute(col, 3));
+  g.setAttribute("color", new BufferAttribute(col, 3)); settled(body);
+}
+/** Hair hangs from the head alone, while the skin of the nape also follows the neck: whenever he looked down the skin, painted dark for what grows on it, came
+ *  out through the short hair as a black patch. Where hair grows the skin goes with the head, and the neck bends below it. */
+function settled(body: SkinnedMesh) {
+  const g = body.geometry, P = g.attributes.position, J = g.attributes.skinIndex, W = g.attributes.skinWeight, head = body.skeleton.bones.findIndex((b) => /head$/i.test(b.name)); if (head < 0 || !J || !W) return;
+  const w = new Float32Array(P.count * 4), id = new Uint16Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) {
+    const own: [number, number][] = [0, 1, 2, 3].map((c) => [J.getComponent(i, c), W.getComponent(i, c)]), y = P.getY(i), low = 1.592 + 0.018 * smooth(0.028, 0.062, Math.abs(P.getX(i))), k = smooth(low, low + 0.034, y) * smooth(0.05, 0.02, P.getZ(i));
+    if (k > 0) { for (const o of own) o[1] *= 1 - k; const at = own.find((o) => o[0] === head) ?? own.reduce((a, b) => (b[1] < a[1] ? b : a)); at[1] = at[0] === head ? at[1] + k : k; at[0] = head; const sum = own.reduce((a, o) => a + o[1], 0) || 1; for (const o of own) o[1] /= sum; }
+    own.forEach(([j, v], c) => { id[i * 4 + c] = j; w[i * 4 + c] = v; });
+  }
+  g.setAttribute("skinIndex", new BufferAttribute(id, 4)); g.setAttribute("skinWeight", new BufferAttribute(w, 4));
 }
 /** How long it is, metres. */
 const long = (p: Vector3) => (0.0055 + 0.0305 * smooth(1.69, 1.785, p.y) + 0.005 * smooth(0.08, 0.14, p.z)) * (0.3 + 0.7 * clipped(p) ** 1.2);
