@@ -177,6 +177,9 @@ def cellar(p):
     p.quad((-.35, 0, -.16), X, Y, .7, .36, tint=(.05, .05, .05, .5), rough=.95, own=0)
     for x in np.arange(-.28, .33, .11): p.box((x, .18, -.04), (.016, .36, .016), faces="lrf", grime=.9)
     p.box((0, .18, -.035), (.7, .02, .01), faces="fud", grime=.9)
+def cellar_back(o, u, y):
+    """The dark behind the grate belongs to the house, not to the grate: seventy metres away the grate is no longer drawn, and a hole without a back is a white dot at the foot of the wall."""
+    o.S.bag.quad(o.ch, "plaster", o.at(u - .37, y - .02, -.20), o.U, UP, .74, .40, tint=(.17, .165, .16, .6), dens=3)
 def modillion(p): p.box((0, -.05, .22), (.17, .16, .42), rough=.85, grime=.6, faces="lrfd", mat="stone"); p.box((0, .05, .27), (.22, .05, .5), rough=.85, grime=.6, faces="lrfd", mat="stone")
 def bracket(p): p.box((0, -.07, .30), (.15, .14, .6), rough=.85, grime=.7, faces="lrfd", mat="stone"); p.box((0, -.21, .17), (.13, .16, .34), rough=.85, grime=.7, faces="lrfd", mat="stone"); p.box((0, -.34, .08), (.11, .12, .16), rough=.85, grime=.7, faces="lrfd", mat="stone")
 def awning(p):

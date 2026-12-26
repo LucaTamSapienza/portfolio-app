@@ -216,7 +216,7 @@ def palace(S, b):
                     S.decal(cell, o.at(u + float(np.clip(off, -room, room)), fl + q, -.235), o.U, UP, broad, broad * .8)
                 continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g2", grille(1.0, 1.65), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
-            if rng.random() < .7 and pl > fl + .75: o.hole(u, fl + .20, .7, .36, .2); o.part("cellar2", cellar if close else K.cellar, u, fl + .20, .05, stone)
+            if rng.random() < .7 and pl > fl + .75: o.hole(u, fl + .20, .7, .36, .2); o.part("cellar2", cellar if close else K.cellar, u, fl + .20, .05, stone); K.cellar_back(o, u, fl + .20)
         low = [h for h in o.holes if h[2] < fl + 2.6]; D = skin.Damp(int(rng.integers(1e4)), rng.uniform(.9, 1.5), rng.uniform(.35, .8), cut=True, slow=.46, dark=.44) if close else None; close and wept(D, o, fl, y1); off = {"render": .045, "paint": .022, "trav": .05}[foot]; ptint = {"render": np.array(hexrgb(rng.choice(["#776f62", "#7d7466", "#6d665c"]))), "paint": np.array(base) * rng.uniform(.52, .68), "trav": np.array(hexrgb("#968b78"))}[foot]; ptint = plinth(ptint, base); o.foot = light(ptint) / light(base); pmat = {"render": "cement", "paint": "plaster", "trav": "slab"}[foot]
         A = skin.wall(o, y0, pl, pmat, ptint, damp=D, fine=pl, off=off, foot=.15); _, x, past, *_ = o.skirts[-1]
         for x0, x1 in sorted((h[0], h[1]) for h in o.holes if h[2] < pl < h[3]) + [(past, past)]:

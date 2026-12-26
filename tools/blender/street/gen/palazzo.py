@@ -137,7 +137,7 @@ def umbertino(S, b):
             if k in shops:
                 sw = 2.35; st = "shut" if rng.random() < .55 else "half" if rng.random() < .3 else "open"; o.hole(u, fl - .1, sw, 3.0, .34); o.part(f"shop_{st}", K.shop(sw, 3.0, st), u, fl - .1, 0, rng.choice(["#8a8d8a", "#6d7a72", "#7a6a58", "#5f6d78", "#8f8a80"])); o.part("shopframe", K.surround(sw, 3.0, "shop"), u, fl - .1, 0, stone); o.box(u, fl - .33, -.10, sw + .06, .5, .42, col="#9c9482", mask=(.1, .5, 0, 0), faces="ulrf"); S.shop(o, u, fl - .1, sw, 3.0, st, rng, bool(b.get("pharmacy")) and k == min(shops)); continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_gd" if night else "win_g", K.window(1.0, 1.65, "bars:1" if night else "bars"), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
-            if rng.random() < .7: o.hole(u, fl + .16, .7, .36, .2); o.part("cellar", K.cellar, u, fl + .16, 0, iron)
+            if rng.random() < .7: o.hole(u, fl + .16, .7, .36, .2); o.part("cellar", K.cellar, u, fl + .16, 0, iron); K.cellar_back(o, u, fl + .16)
         c = (.44, .026); dcol = np.array(hexrgb(stone)) * .8; pl = fl + .92; xs = sorted((h[0] - .2, h[1] + .2) for h in o.holes if h[2] < fl); x = 0.0      # plinth between the doors
         o.skin(y0, y1 - .12, "plaster", base, c)
         for x0, x1 in xs + [(w, w)]:

@@ -49,6 +49,8 @@ def sheet(bag, ch, P, want, uv, tint, mask, L, chart):
     n, F = shade(P); V = P.reshape(-1, 3); f = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); W = np.broadcast_to(want, P.shape).reshape(-1, 3)
     if (f * W[F[:, 0]]).sum() < 0: F = F[:, ::-1]
     N = n.reshape(-1, 3); N = N * np.where((N * W).sum(1) < 0, -1, 1)[:, None]
+    # a headlight skims this wall, and the worn edge of every block looked straight at it: a white bar at each joint, ruled from coping to ground. What turns along the wall turns a quarter of the way
+    t = np.cross(UP, W); t /= np.maximum(1e-9, np.linalg.norm(t, axis=1))[:, None]; N = N - .75 * (N * t).sum(1)[:, None] * t; N /= np.maximum(1e-9, np.linalg.norm(N, axis=1))[:, None]
     bag.add(ch, "ashlar", V, N, F, uv.reshape(-1, 2), np.clip(tint, 0, 1).reshape(-1, 4), mask.reshape(-1, 4), L.reshape(-1, 2), chart)
 
 def ticks(a, b, cell, edge):

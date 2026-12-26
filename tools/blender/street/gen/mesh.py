@@ -3,6 +3,7 @@
 Per vertex: position, normal, uv in metres, tint (sRGB + age), mask (see each material), chart coordinates in metres."""
 import re
 import numpy as np
+from shapely.geometry import Polygon
 
 ROWS = 7      # of the sheet of decals, four cells wide (sheets.py)
 UP = np.array([0.0, 1.0, 0.0])
@@ -121,9 +122,13 @@ class Bag:
             for i, t in ((0, -d[0]), (n - 1, d[-1])):
                 if mitre[0 if i == 0 else 1]: continue
                 o = seg[0] if i == 0 else seg[-1]; P = path[i] + prof[:, :1] * o + prof[:, 1:] * UP; c = P.mean(0); Q = np.vstack([P, c]); F = [(q, (q + 1) % k, k) for q in range(k)]
-                g = np.cross(Q[F[0][1]] - Q[F[0][0]], Q[k] - Q[F[0][0]])
+                g = np.cross(Q[F[0][1]] - Q[F[0][0]], Q[k] - Q[F[0][0]]); L = np.vstack([prof, prof.mean(0)])
                 if g @ t < 0: F = [f[::-1] for f in F]
-                lo = prof.min(0); L = np.vstack([prof, prof.mean(0)]) - lo; ch = s.atlas.chart(*(prof.max(0) - lo), dens) if s.atlas and lm else -1
+                area = Polygon(prof)
+                if area.is_valid and area.area > 1e-7:      # the profile of a cornice is hollow: a fan from its middle turns some of its slices inside out
+                    from .ground import earclip
+                    L, F = earclip(area); L = np.asarray(L, float); Q = path[i] + L[:, :1] * o + L[:, 1:] * UP; F = [f if np.cross(Q[f[1]] - Q[f[0]], Q[f[2]] - Q[f[0]]) @ t > 0 else f[::-1] for f in F]
+                lo = prof.min(0); L = L - lo; ch = s.atlas.chart(*(prof.max(0) - lo), dens) if s.atlas and lm else -1
                 s.add(chunk, mat, Q, t, F, L, tint, M[0], L, ch)
 
     def tube(s, chunk, mat, path, r, n=6, tint=(1, 1, 1), mask=(0, 0, 0, 0)):
