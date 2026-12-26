@@ -108,7 +108,8 @@ def post(S, q, N, H, y, seed):
         c = bag.atlas.chart(2 * w, H, FINE)
         for j, (lo, hi) in enumerate(((0, H * .5), (H * .5, H))):
             k = int(rng.integers(1 << 14)); tone = float(np.clip(rng.normal(1, .06), .86, 1.12)); xs, ys = ticks(-w, w, .10, .03), ticks(lo + .003 * j, hi - .003 * (1 - j), .09, .026); ys = ys if j else np.r_[-.35, ys]; U, V = np.meshgrid(xs, ys); z, new, e = relief(U, V, -w, w, lo - .2 * (1 - j), hi, rng, k); P = O + U[..., None] * u_ + V[..., None] * UP + (w + z)[..., None] * n_; col = stained(U + 9 * m + q[0], V, H, seed, tone, new, np.minimum(e + .006, np.minimum(V - lo, hi - V) + 1.0 * (1 - j) * (V < .05)))
-            sheet(bag, ch, P, n_, np.stack([U + rng.uniform(0, 1.6), V + rng.uniform(0, 1.6)], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U + w, np.maximum(V, 0)], -1), c)
+            sheet(bag, carved(0, 100 + seed, H), P, n_, np.stack([U + rng.uniform(0, 1.6), V + rng.uniform(0, 1.6)], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U + w, np.maximum(V, 0)], -1), c)
+    bag.box(ch, "ashlar", O + UP * (H / 2 - .17), U_, UP, N, (2 * w - .04, H + .34, 2 * w - .04), bevel=0, tint=(*(STONE * .85), .2), mask=(0, .3, 0, 0), dens=4, faces="lrfb")      # the same pillar, plain: for a phone, and for whoever is far away
     bag.box(ch, "ashlar", O + UP * (H + .07), U_, UP, N, (.70, .15, .70), bevel=.022, tint=(*(STONE * 1.02), .2), mask=(.3, 0, .3, 0), dens=FINE, faces="ulrfbd", uv0=tuple(rng.uniform(0, 1.6, 2)))
 
 def build(S, w, seed):
