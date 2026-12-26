@@ -6,6 +6,8 @@ const around = (d, a, h, at = 0.75, fov = 30) => `{ const b = g.rider.bike, V = 
 const thing = (type, skip, d, a, h, at = 0.7, fov = 32) => `{ const q = g.journey.place.plan.props.filter((p) => p.type.startsWith("${type}"))[${skip}], V = g.rig.camera.position, y = q.yaw + ${a}, r = g.journey.place.route.project(q.x, q.z).s - g.journey.place.open[0]; g.stand(r - 7); g.rig.play({ pos: V.clone().set(q.x + Math.sin(y) * ${d}, q.y + ${h}, q.z + Math.cos(y) * ${d}), look: V.clone().set(q.x, q.y + ${at}, q.z), fov: ${fov} }, 0.01); await sim(0.3); }`;
 /** Waits for a room that loads while the ride has already started. */
 const there = (room) => `while (!g.journey.place.root.children.some((c) => c.name === "${room}")) await new Promise((r) => setTimeout(r, 80));`;
+/** Until the game itself asks for a throw: how long the way up takes is its business. */
+const asked = `for (let i = 0; i < 90 && !(document.querySelector("#hint").dataset.id || "").includes("Hold to aim"); i++) await sim(0.1); await sim(0.4);`;
 /** The ginger cat where he waits, from so far and so many radians away from his nose. */
 const ginger = (d, a, h = 0.35) => `{ let him = null; for (let i = 0; i < 220 && !him; i++) { g.journey.place.root.traverse((o) => { if (/_coat$/.test(o.name) && o.parent) him = o; }); if (!him) await new Promise((r) => setTimeout(r, 80)); } if (!him) return "no cat"; const V = g.rig.camera.position, r = him.parent; let top = r; while (top.parent !== g.journey.place.root) top = top.parent; const p = V.clone().setFromMatrixPosition(top.matrixWorld), y = top.rotation.y + ${a}; if (${d} < 2) g.stand(Math.max(0, g.journey.place.route.project(p.x, p.z).s - g.journey.place.open[0] - 6)); await sim(1.5); g.rig.play({ pos: V.clone().set(p.x + Math.sin(y) * ${d}, p.y + ${h}, p.z + Math.cos(y) * ${d}), look: p.setY(p.y + 0.2), fov: 32 }, 0.01); await sim(0.9); }`;
 /** A bone of Luca's (or a socket of what he rides) from close by: angle from behind him, height above it. */
@@ -65,13 +67,13 @@ export const SCENES = [
   // what you see when the line about the window comes out, without having touched anything
   { name: "office-line", place: "martes", fresh: true, js: `${there("office")} g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(3.2);` },
   { name: "office-window", place: "martes", js: `g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); await sim(2.9);` },
-  { name: "office-aim", place: "martes", js: `await sim(5.2);` },
-  { name: "office-hold", place: "martes", js: `g.input.pointer.down = true; await sim(1.02);` },
-  { name: "office-fly", place: "martes", js: `g.input.pointer.down = false; await sim(0.4);` },
-  { name: "office-net", place: "martes", js: `await sim(0.28);` },
-  { name: "office-lamps", place: "martes", js: `await sim(3.9);` },
-  { name: "office-out", place: "martes", js: `await sim(3.6);` },
-  { name: "hoop-three", place: "martes", fresh: true, js: `${there("office")} g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); await sim(8.1); for (let i = 0; i < 3; i++) { g.input.pointer.down = true; await sim(1.06); g.input.pointer.down = false; await sim(i < 2 ? 2.9 : 2.75); }` },
+  { name: "office-aim", place: "martes", js: asked },
+  { name: "office-hold", place: "martes", js: `g.input.pointer.down = true; await sim(0.82);` /* the picture itself takes a quarter of a second, and the hand goes on winding up */ },
+  { name: "office-fly", place: "martes", js: `g.input.pointer.down = false; await sim(0.36);` },
+  { name: "office-net", place: "martes", js: `await sim(0.12);` },
+  { name: "office-lamps", place: "martes", js: `await sim(3.2);` },
+  { name: "office-out", place: "martes", js: `await sim(4.4);` },
+  { name: "hoop-three", place: "martes", fresh: true, js: `${there("office")} g.stand(g.playing[0].spots[0].s - g.journey.place.open[0]); await sim(0.5); key("act"); ${asked} for (let i = 0; i < 3; i++) { g.input.pointer.down = true; await sim(1.06); g.input.pointer.down = false; await sim(i < 2 ? 2.9 : 2.75); }` },
   { name: "street-martes", place: "martes", js: `${go(60)} await sim(2);` },
   { name: "street-minerva", place: "minerva", js: `${go(20)} await sim(2);` },
   { name: "minerva-square", place: "minerva", js: `g.stand(72); await sim(6);` },
