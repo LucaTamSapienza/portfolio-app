@@ -19,7 +19,7 @@ export interface Look {
   /** How much it shines by itself with its own colours, and how much it answers to light. */ shine?: number; lit?: number; /** Light of a lamp, read at every frame. */ glow?: Vector3; opacity?: number;
   specular?: number; /** Lacquer over the paint. */ coat?: number; coatRough?: number; /** Metres above the surface where shadows are read: hides the grid of coarse cloth. */ lift?: number;
   /** Light of three lamps baked in the three channels, second UV set, and the colour of each lamp now. */ bake?: Texture | null; bulbs?: Matrix3; /** How much the light of the second lamp, and its own shine, dances as light does when moving water throws it back. */ ripple?: number;
-  /** Paint that has a life: how many times stronger the street comes back from it than from new lacquer in a showroom, and the brightest its glint of the sun may be. Where it is worn, `userData.wear` says. */ gloss?: number; peak?: number;
+  /** Paint that has a life: how many times stronger the street comes back from it than from new lacquer in a showroom, and the brightest its glint of the sun may be. Where it is worn, `userData.wear` says. */ gloss?: number; peak?: number; /** How blurred the street is in it, however smooth it is to the sun: 0.35 a car that sleeps outside, 0.5 one that works. */ aged?: number;
   /** More soft light than its due, for somebody small and dark who has to be seen. */ card?: number;
   /** The least of the light that comes back, 0 to 1. The blackest plastic in a shop gives back three parts in a hundred: painted blacker than that a thing is a hole cut in the picture. */ least?: number;
   /** 1 for the shadow of somebody that is drawn and not thrown: where a wall already hides the sun there is nothing left to take away, and it goes. */ drawn?: number;
@@ -46,11 +46,14 @@ const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]), kept = 
 export const weather = { wet: uniform(0) as N, rain: uniform(0) as N };
 /** What years and rain do to the lacquer of one point: how the ray that bounces off it leans, how much lacquer is left. */
 const lean = property("vec3", "MatterLean") as N, coatLeft = property("float", "MatterCoat") as N, coatDull = property("float", "MatterDull") as N;
-/** The street in the side of a car. Sky above, the ground below, and between them a line that runs along the whole body: that line is what tells steel from cardboard, and a small cube alone blurs it. */
+/** The street in the side of a car. Sky above, the road below, and between them a line that runs along the whole body: that line is what tells steel from cardboard, and a small cube alone blurs it.
+ *  Lacquer of fifteen years mirrors no trees and no windows: broad soft light, half as strong as new, with the colour of the paint in front of it. Mirrored sharp, a door was a sheet of watercolours. */
 class AroundCar extends Around {
   protected coated(dir: N, r: N): N {
-    const gloss = number("gloss", 1), d = dir.add(lean).normalize().toVar(), c = this.look(d, r).toVar(), on = clamp(gloss.sub(1).mul(4), 0, 1), edge = clearcoatNormalView.dot(positionViewDirection).clamp().oneMinus().pow(4);
-    c.mulAssign(mix(float(1), mix(float(0.28), 1.15, smoothstep(float(-0.03).sub(r), float(0.035).add(r), d.y)), on)); c.mulAssign(mix(gloss, mix(float(1), 0.36, on), edge)); const l = luminance(c), cap = float(2.2); return mix(c, c.mul(cap.div(max(l, cap))), on);
+    const gloss = number("gloss", 1), on = clamp(gloss.sub(1).mul(4), 0, 1).toVar(), old = number("aged", 0.36), d = dir.add(lean).normalize().toVar(), c = this.look(d, mix(r, max(r, old), on)).toVar(), edge = clearcoatNormalView.dot(positionViewDirection).clamp().oneMinus().pow(4);
+    // the line stays narrower than the blur: the eye forgives a soft sky, not a car with no road under it. Right above it the sky is pale, below it the tarmac is the darkest where it is nearest
+    const w = r.mul(0.35).add(0.05), sky = smoothstep(w.negate(), w, d.y), road = mix(float(0.34), 0.12, clamp(d.y.negate().mul(1.6), 0, 1)); c.assign(mix(c, vec3(luminance(c)), on.mul(0.4)));
+    c.mulAssign(mix(float(1), mix(road, mix(float(1.3), 0.95, clamp(d.y.mul(2), 0, 1)), sky), on)); c.mulAssign(mix(gloss, mix(float(1), 0.36, on), edge)); const l = luminance(c), cap = float(1.5); return mix(c, c.mul(cap.div(max(l, cap))), on);
   }
 }
 const scratched = property("float", "MatterScratched") as N, swirl = slot((l: Look) => l.weave, GREY);
@@ -132,12 +135,12 @@ function age(base: N, rough: N, up: N) {
     const wheel = length(vec2(P.z.abs().sub(wear.w).add(P.z.sign().mul(0.13)), P.y.sub(0.3))), low = smoothstep(0.62, 0.17, P.y.add(big.r.sub(0.5).mul(0.28))), spray = smoothstep(0.62, 0.33, wheel.add(fine.g.sub(0.5).mul(0.22))).mul(0.7), spots = smoothstep(0.62, 0.78, fine.g).mul(smoothstep(0.95, 0.2, P.y)).mul(0.35);
     const dirt = clamp(max(low.mul(fine.r.mul(0.5).add(0.4)), spray.mul(side)).add(spots.mul(low.add(0.25))).add(smoothstep(0.52, 0.8, run).mul(side).mul(0.15)).add(top.mul(big.g.mul(0.36).add(0.04))).mul(wear.y).mul(wet.mul(0.82).oneMinus()), 0, 0.72).toVar();
     // the sun eats lacquer from above, in patches
-    const eaten = clamp(top.mul(wear.x).mul(smoothstep(0.25, 0.65, big.r.add(fine.r.mul(0.2))).mul(0.6).add(0.4)), 0, 1).mul(wet.mul(0.85).oneMinus()).toVar(), l = luminance(base).toVar();
+    const eaten = clamp(top.mul(wear.x).mul(smoothstep(0.1, 0.95, big.r.add(fine.r.mul(0.2))).mul(0.14).add(0.36)), 0, 1).mul(wet.mul(0.85).oneMinus()).toVar(), l = luminance(base).toVar();
     base.assign(mix(base, mix(base, vec3(l), 0.35).mul(0.9).add(0.055), eaten)); base.mulAssign(mix(float(1), 0.8, wet)); base.assign(mix(base, vec3(0.215, 0.205, 0.19).mul(fine.r.mul(0.5).add(0.75)).mul(mix(float(1), 0.5, wet)), dirt));
     // sheet steel is never flat: what it mirrors bends a little, more where somebody has leaned on it
-    const wave = big.ba.sub(0.5).mul(0.045).add(fine.ba.sub(0.5).mul(0.02)).toVar(), dull = max(eaten.mul(0.34), dirt.mul(0.14)).mul(wet.mul(0.8).oneMinus());
+    const wave = big.ba.sub(0.5).mul(0.02).add(fine.ba.sub(0.5).mul(0.008)).toVar(), dull = max(eaten.mul(0.34), dirt.mul(0.14)).mul(wet.mul(0.8).oneMinus());
     // two dents of a car park on each car, never at the same height, and one bumper in three that came from another car
-    const s0 = P.x.sign().mul(0.37).add(wear.z).toVar(), dent = (k: number, size: number) => { const c = vec2(sin(s0.mul(41 + k * 17)).mul(wear.w), sin(s0.mul(23 + k * 29)).mul(0.17).add(0.62)), e = vec2(P.z, P.y).sub(c).div(vec2(size * 1.5, size)); return e.mul(e.dot(e).negate().exp()).mul(side); }, hit = dent(0, 0.11).mul(0.34).add(dent(1, 0.07).mul(0.42)).toVar();
+    const s0 = P.x.sign().mul(0.37).add(wear.z).toVar(), dent = (k: number, size: number) => { const c = vec2(sin(s0.mul(41 + k * 17)).mul(wear.w), sin(s0.mul(23 + k * 29)).mul(0.17).add(0.62)), e = vec2(P.z, P.y).sub(c).div(vec2(size * 1.5, size)); return e.mul(e.dot(e).negate().exp()).mul(side); }, hit = dent(0, 0.05).mul(0.12).add(dent(1, 0.035).mul(0.15)).toVar() /* a coin, not a football: as wide as they were, the whole horizon hung in them like a rope */;
     base.mulAssign(mix(vec3(1), vec3(1.16, 1.13, 1.08), smoothstep(0, 0.02, P.z.abs().sub(wear.w).sub(0.36)).mul(smoothstep(0.575, 0.565, P.y)).mul(wear.z.greaterThan(0.66).select(1, 0))));
     // the flap of the tank, on the right behind the door: a joint has a dark inside and an edge that has been touched many times
     const flap = vec2(P.z.add(wear.w).sub(0.02), P.y.sub(0.8)).abs().sub(0.055).toVar(), joint = length(max(flap, 0)).add(min(max(flap.x, flap.y), 0)).sub(0.016).toVar(), there = side.mul(P.x.lessThan(-0.4).select(1, 0)).mul(wear.w.greaterThan(1).select(1, 0)); base.mulAssign(smoothstep(0.0045, 0.0015, joint.abs()).mul(0.86).mul(there).oneMinus()); hit.addAssign(vec2(smoothstep(0.012, 0.003, joint.abs()).mul(there).mul(0.12)));

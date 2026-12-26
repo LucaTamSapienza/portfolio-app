@@ -1,6 +1,6 @@
 // Somebody else is awake. A three-wheeler full of oranges at dawn, people driving home at sunset: they keep to their side,
 // brake if you are in the way, and answer the horn.
-import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type Material, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Matrix4, Mesh, PlaneGeometry, Quaternion, SphereGeometry, Vector3, type Material, type Object3D } from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { Folk, Person, type Look } from "../actors/folk.ts";
 import { softAt } from "../actors/lit.ts";
@@ -13,7 +13,7 @@ import { Vapour } from "../fx/vapour.ts";
 import type { Passer as Voice } from "../sound/passer.ts";
 import type { Route } from "../world/layout.ts";
 import { otherLane } from "../world/oncoming.ts";
-import { undercoat, worn } from "../world/kerbside.ts";
+import { dusty, undercoat, worn } from "../world/kerbside.ts";
 import type { Place } from "../world/place.ts";
 import { plateOn } from "../world/plates.ts";
 import { stains } from "../world/stains.ts";
@@ -21,16 +21,16 @@ import { asMoving } from "../world/sun.ts";
 
 interface Kind { file: string; voice: "ape" | "car"; /** Half width, half length, between the axles, wheel. */ w: number; l: number; axle: number; r: number; /** Who sits in it: where from the middle of the van, and how he holds what he steers with. */ seat: [number, number, number]; drives: "drive" | "drive_ape" }
 const KINDS = {
-  ape: { file: "ape", voice: "ape", w: 0.64, l: 1.4, axle: 1.66, r: 0.22, seat: [0, 0.045, 0.36], drives: "drive_ape" },
+  ape: { file: "ape", voice: "ape", w: 0.64, l: 1.4, axle: 1.66, r: 0.22, seat: [0, -0.02, 0.36], drives: "drive_ape" }, // lower than the seat looks: with his head in the roof he was a pair of shoulders
   five: { file: "car_five", voice: "car", w: 0.79, l: 1.8, axle: 2.45, r: 0.271, seat: [0.33, -0.06, 0.06], drives: "drive" },
   box: { file: "car_box", voice: "car", w: 0.78, l: 1.82, axle: 2.38, r: 0.272, seat: [0.33, -0.01, 0.06], drives: "drive" },
 } satisfies Record<string, Kind>;
 interface Passing { kind: keyof typeof KINDS; paint: [number, number, number, number?, number?]; /** Distance of the rider that calls him, and how far ahead he turns up. */ at: number; ahead: number; speed: number; who: Look; oranges?: boolean }
 const DAY: Partial<Record<Place["name"], Passing[]>> = {
-  borgata: [{ kind: "ape", paint: [0.094, 0.194, 0.137], at: 13, ahead: 122, speed: 8.4, who: { cast: "elder", tall: 0.94, wear: { skin: [0.35, 0.2, 0.14], hair: [0.3, 0.29, 0.27], top: [0.16, 0.05, 0.03], second: [0.1, 0.1, 0.09] } }, oranges: true }],
+  borgata: [{ kind: "ape", paint: [0.094, 0.194, 0.137], at: 13, ahead: 122, speed: 8.4, who: { cast: "elder", tall: 0.9, wear: { skin: [0.35, 0.2, 0.14], hair: [0.3, 0.29, 0.27], top: [0.16, 0.05, 0.03], second: [0.1, 0.1, 0.09] } }, oranges: true }],
   martes: [{ kind: "box", paint: [0.3, 0.31, 0.32, 1, 1], at: 6, ahead: 150, speed: 11.5, who: { cast: "suit", tall: 0.92, wear: { hair: [0.02, 0.018, 0.016], top: [0.05, 0.055, 0.07], second: [0.5, 0.48, 0.44] } } }, { kind: "five", paint: [0.54, 0.52, 0.455], at: 128, ahead: 150, speed: 10.5, who: { cast: "woman", tall: 0.97, wear: { skin: [0.42, 0.265, 0.2], hair: [0.07, 0.034, 0.018], top: [0.24, 0.05, 0.05] } } }],
 };
-const LIT = new Color(1, 0.8, 0.56);
+const LIT = new Color(1, 0.8, 0.56), DUSTY = new Color(0.6, 0.565, 0.52);
 /** Where the headlights of a model really are: the middle of each reflector. */
 export function lampsOf(model: Object3D): Vector3[] {
   const lo = [new Vector3(9, 9, 9), new Vector3(9, 9, 9)], hi = [new Vector3(-9, -9, -9), new Vector3(-9, -9, -9)], v = new Vector3(), back = new Matrix4(); model.updateMatrixWorld(true); back.copy(model.matrixWorld).invert();
@@ -38,12 +38,24 @@ export function lampsOf(model: Object3D): Vector3[] {
   const both = [0, 1].filter((k) => hi[k].x > -9).map((k) => lo[k].clone().add(hi[k]).multiplyScalar(0.5)); return both.length === 2 && Math.abs(both[0].x - both[1].x) < 0.3 ? [both[0].add(both[1]).multiplyScalar(0.5)] : both;
 }
 
+/** A lump of a colour, or a stick. */
+const lump = (rgb: readonly number[], x: number, y: number, z: number, a: number, b: number, c: number, tilt = 0) => dyed(new SphereGeometry(1, 12, 8).scale(a, b, c).rotateX(tilt).translate(x, y, z), rgb);
+const stick = (rgb: readonly number[], p: Vector3, q: Vector3, r0: number, r1: number) => { const d = q.clone().sub(p), l = d.length(); return dyed(new CylinderGeometry(r1, r0, l, 8).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), d.divideScalar(l))).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2), rgb); };
+const dyed = (g: BufferGeometry, rgb: readonly number[]) => g.setAttribute("color", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => rgb[i % 3]), 3));
+/** Behind a dirty windscreen, against the sun, a man is his outline: he brings the flat cap himself, these are two ears and two fists on a bar that stands higher than the dashboard. */
+function outline(skin: readonly number[], sleeve: readonly number[]): [Mesh, Mesh] {
+  const IRON = [0.03, 0.03, 0.032], m = solid({ rough: 0.9, specular: 0.3 }, "outline"), V = (x: number, y: number, z: number) => new Vector3(x, y, z), put = (l: BufferGeometry[], name: string) => { const o = new Mesh(arrange(mergeGeometries(l)!), m); o.name = name; o.receiveShadow = true; return o; };
+  const head = put([...[-1, 1].map((s) => lump(skin, s * 0.077, 0.074, -0.01, 0.013, 0.032, 0.019, -0.2))], "ears");
+  const bar = put([stick(IRON, V(0, 0.95, 0.7), V(0, 1.02, 0.69), 0.02, 0.017), ...[-1, 1].flatMap((s) => [stick(IRON, V(0, 1.02, 0.69), V(s * 0.2, 1.05, 0.68), 0.013, 0.013), stick(IRON, V(s * 0.19, 1.05, 0.68), V(s * 0.35, 1.062, 0.655), 0.017, 0.018), lump(skin, s * 0.285, 1.066, 0.664, 0.043, 0.03, 0.034), lump(skin, s * 0.24, 1.068, 0.65, 0.014, 0.014, 0.03, 0.3), stick(sleeve, V(s * 0.37, 0.92, 0.42), V(s * 0.291, 1.055, 0.635), 0.048, 0.03)])], "hands");
+  return [head, bar];
+}
+
 class Vehicle implements Oncoming {
-  readonly root = new Group(); x = 0; z = 0; vx = 0; vz = 0; r = 1.5; s = 0; v = 0; gone = false; private yaw = 0; private y = 0; private pull = 0.4; private wait = 0; private wheels: Object3D[] = []; private body: Object3D | null = null; private lamps: Mesh[] = []; private glow = new Vector3(); private shade: Mesh; private skins: Mesh[] = []; private voice: Voice | null = null; private wide = 0.0125; private lightAge = 9; private flash = 0; private pitch = 0; private roll = 0; private was = 0; private rims: Mesh[] = []; private smoke: Vapour | null = null; private puff = 0; private breath = new Vector3(); private t = 0; private horned = 0; private eyes: Vector3[] = []; private to = new Vector3(); readonly driver: Person | null; onBump: (() => void) | null = null;
+  readonly root = new Group(); x = 0; z = 0; vx = 0; vz = 0; r = 1.5; s = 0; v = 0; gone = false; private yaw = 0; private y = 0; private pull = 0.4; private wait = 0; private wheels: Object3D[] = []; private body: Object3D | null = null; private lamps: Mesh[] = []; private glow = new Vector3(); private shade: Mesh; private skins: Mesh[] = []; private voice: Voice | null = null; private wide = 0.0125; private lightAge = 9; private flash = 0; private pitch = 0; private roll = 0; private was = 0; private rims: Mesh[] = []; private smoke: Vapour | null = null; private puff = 0; private breath = new Vector3(); private t = 0; private horned = 0; private cap: Mesh | null = null; private eyes: Vector3[] = []; private to = new Vector3(); readonly driver: Person | null; onBump: (() => void) | null = null;
   constructor(readonly g: Game, readonly place: Place, readonly lane: Route, readonly what: Passing, model: Object3D, start: number, crew: Folk | null) {
     const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
-    outfit(shape, (l, n, m) => { if (n === "paint") undercoat(l, m, what.paint[3], what.paint[4]); if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
-    const wear = worn(what.at + 3.3, k.axle, 0.8), tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) { this.wheels.push(o); o.traverse((q) => { if ((q as Mesh).isMesh) this.rims.push(q as Mesh); }); } if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") { m.userData.tint = tint; m.userData.wear = wear; } } });
+    outfit(shape, (l, n, m) => { if (n === "paint") undercoat(l, m, what.paint[3], what.paint[4], what.kind === "ape"); if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
+    const wear = worn(what.at + 3.3, k.axle, what.kind === "ape" ? 1.7 : 0.9), tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) { this.wheels.push(o); o.traverse((q) => { if ((q as Mesh).isMesh) { this.rims.push(q as Mesh); q.userData.tint = DUSTY; if (what.kind !== "ape") dusty((q as Mesh).geometry); } /* brake dust: a hub cap as white as the door is a car in a shop window */ }); } if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") { m.userData.tint = tint; m.userData.wear = wear; } } });
     plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "five" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye
     this.wide = place.plan.sky.sunElevation > 3 ? 0.006 : 0.0125; const flare = clear({ map: glare(), lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 1.5 : 16) }, "flare"); this.eyes = lampsOf(shape); for (const e of this.eyes) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.copy(e); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
@@ -52,7 +64,7 @@ class Vehicle implements Oncoming {
     // a low sun throws the shadow of a van across the whole road: drawn once, by hand
     const g2 = new PlaneGeometry(1, 1, 1, 6); g2.rotateX(Math.PI / 2); g2.translate(0, 0, 0.5); this.shade = new Mesh(arrange(g2), clear({ map: smear(), lit: 0, specular: 0, drawn: 1 }, "stain")); this.shade.matrixAutoUpdate = false; this.shade.renderOrder = 1; this.shade.receiveShadow = true; this.shade.userData.unseen = true; this.shade.visible = place.plan.sky.sunElevation > 0;
     // nobody has invented the van that goes to the market by itself
-    this.driver = crew ? new Person(crew, what.who, k.drives, start % 1) : null; if (this.driver) { const d = this.driver.mesh; d.position.set(k.seat[0], k.seat[1], k.seat[2]); d.userData.unseen = false; (this.body ?? this.root).add(d); }
+    this.driver = crew ? new Person(crew, what.who, k.drives, start % 1) : null; if (this.driver) { const d = this.driver.mesh; d.position.set(k.seat[0], k.seat[1], k.seat[2]); d.userData.unseen = false; (this.body ?? this.root).add(d); if (what.kind === "ape" && g.stage.tier.lod !== 1) { const [cap, hands] = outline(what.who.wear?.skin ?? [0.35, 0.2, 0.14], what.who.wear?.top ?? [0.1, 0.1, 0.1]); cap.scale.setScalar(what.who.tall ?? 1); this.cap = cap; this.skins.push(cap, hands); (this.body ?? this.root).add(cap, hands); } }
     // two strokes, forty years: it announces itself, and leaves a blue thread behind
     if (what.kind === "ape") { this.smoke = new Vapour(g.stage.tier.lod === 1 ? 10 : 26); place.root.add(this.smoke.mesh); }
     this.move(0); this.voice = null;
@@ -69,7 +81,7 @@ class Vehicle implements Oncoming {
     this.voice ??= g.sound.passer(k.voice); this.voice?.at(this.x, this.y + 0.7, this.z, this.v, this.pull, g.rain, dt);
     const cam = g.rig.camera; this.flash = Math.max(0, this.flash - dt); const on = this.flash > 0 ? (Math.sin(this.flash * 26) > 0 ? 2.2 : 0.5) : 1; this.glow.set(30, 27, 21).multiplyScalar(on); const d = cam.position.distanceTo(this.root.position), front = smooth(0.04, 0.6, (Math.sin(this.yaw) * (cam.position.x - this.x) + Math.cos(this.yaw) * (cam.position.z - this.z)) / Math.max(d, 1));
     const inv = this.root.quaternion.clone().invert().multiply(cam.quaternion); this.lamps.forEach((m, i) => { m.visible = front > 0.01; m.quaternion.copy(inv); this.to.copy(cam.position); this.root.worldToLocal(this.to); m.position.copy(this.eyes[i]).add(this.to.sub(this.eyes[i]).setLength(Math.min(0.12, this.to.length() * 0.3))); /* in front of its own glass, along the line of sight and never aside */ m.scale.setScalar((0.24 + d * this.wide) * (0.4 + 0.6 * front) * (0.7 + 0.3 * on)); });
-    if (this.driver) { const p = this.driver; p.x = this.x; p.z = this.z; p.yaw = this.yaw; if (d < 20) p.glance(b.x, b.z, 0.75); else p.want = 0; p.detail(d, g.stage.tier.lod === 1 ? 4 : 14); p.step(dt); p.mesh.visible = d < 90; }
+    if (this.driver) { const p = this.driver; p.x = this.x; p.z = this.z; p.yaw = this.yaw; if (d < 20) p.glance(b.x, b.z, 0.75); else p.want = 0; p.detail(d, g.stage.tier.lod === 1 ? 4 : 14); p.step(dt); p.mesh.visible = d < 90; if (this.cap) { /* it goes where his head goes */ const h = p.joint(5, this.to), u = h.x - p.x, w = h.z - p.z, c = Math.cos(this.yaw), s = Math.sin(this.yaw), at = p.mesh.position; this.cap.position.set(at.x + c * u - s * w, at.y + h.y - p.y, at.z + s * u + c * w); this.cap.rotation.y = p.head; } }
     if ((this.lightAge += dt) > 0.12) { this.lightAge = 0; if (g.soft) { const soft: Soft = softAt(g.soft, this.x, this.y, this.z); for (const m of this.skins) m.userData.soft = soft; if (this.driver) { const s = softAt(g.soft, this.x, this.y, this.z); for (const q of s.at) q.multiplyScalar(0.7); this.driver.soft = s; } /* a roof takes its share of the sky */ } }
   }
   private move(dt: number) {

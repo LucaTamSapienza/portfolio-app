@@ -7,15 +7,15 @@ import { arrange, clear, matter, type Soft } from "../core/matter.ts";
 import { flares } from "../fx/flares.ts";
 import { star } from "../fx/patches.ts";
 import type { Place } from "./place.ts";
-import type { Foot } from "./stains.ts";
+import type { Foot, Pad } from "./stains.ts";
 
 /** Light of each kind of lamp one metre away, as it was baked (`HEAD` in tools/blender/street/bake.py), and the radius of its glass. */
 const LAMPS: Record<string, { light: Color; r: number }> = { lamp: { light: new Color(85, 56, 31), r: 0.13 }, lamp_low: { light: new Color(25, 14.2, 4.6), r: 0.11 }, lamp_roman: { light: new Color(95, 46.5, 14.2), r: 0.13 }, lamp_wall: { light: new Color(7.5, 4.2, 1.65), r: 0.1 } };
-interface Kind { /** Half width and half length of what hides the ground. */ foot: [number, number]; /** Metres within which it is drawn in full, and beyond which nobody would see it. */ near: number; far: number }
+interface Kind { /** Half width and half length of what hides the ground. */ foot: [number, number]; /** What touches the ground, when it is not all of that. */ press?: Pad[]; /** Metres within which it is drawn in full, and beyond which nobody would see it. */ near: number; far: number }
 const KINDS: Record<string, Kind> = {
   lamp: { foot: [0.16, 0.16], near: 20, far: 300 }, pole: { foot: [0.16, 0.16], near: 16, far: 300 }, lamp_roman: { foot: [0.2, 0.2], near: 16, far: 300 }, lamp_low: { foot: [0.09, 0.09], near: 14, far: 200 }, lamp_wall: { foot: [0, 0], near: 18, far: 200 },
-  bollard: { foot: [0.08, 0.08], near: 8, far: 70 }, dumpster: { foot: [0.9, 0.55], near: 13, far: 160 }, nasone: { foot: [0.2, 0.2], near: 12, far: 90 }, traffic_light: { foot: [0.1, 0.1], near: 16, far: 160 }, bin: { foot: [0.2, 0.2], near: 11, far: 90 },
-  sign_no: { foot: [0.05, 0.05], near: 12, far: 120 }, scooter_cover: { foot: [0.3, 0.9], near: 12, far: 120 }, chair: { foot: [0.2, 0.2], near: 22, far: 60 } /* the plain one has arms that nothing holds */, crate: { foot: [0.27, 0.18], near: 9, far: 60 }, bag: { foot: [0.24, 0.24], near: 9, far: 60 },
+  bollard: { foot: [0.055, 0.055], near: 8, far: 70 }, dumpster: { foot: [0.75, 0.5], press: [[0, 0, 0.64, 0.42]], near: 13, far: 160 }, nasone: { foot: [0.2, 0.2], near: 12, far: 90 }, traffic_light: { foot: [0.1, 0.1], near: 16, far: 160 }, bin: { foot: [0.2, 0.2], near: 11, far: 90 },
+  sign_no: { foot: [0.05, 0.05], near: 12, far: 120 }, scooter_cover: { foot: [0.3, 0.9], press: [[0, -0.07, 0.16, 0.8]], near: 12, far: 120 }, chair: { foot: [0.2, 0.2], press: [[-0.22, -0.22, 0.02, 0.02], [0.22, -0.22, 0.02, 0.02], [-0.22, 0.22, 0.02, 0.02], [0.22, 0.22, 0.02, 0.02]], near: 22, far: 60 } /* the plain one has arms that nothing holds */, crate: { foot: [0.27, 0.18], near: 9, far: 60 }, bag: { foot: [0.24, 0.24], press: [[0, 0, 0.29, 0.25]], near: 9, far: 60 },
 };
 /** Two containers in a row are never the same: glass goes in the green one, everything else in the grey one. */
 const PLASTIC = [new Color(0.046, 0.178, 0.084), new Color(0.075, 0.082, 0.088)];
@@ -45,7 +45,7 @@ export async function furniture(place: Place, assets: Assets, o: { /** Phones on
     const put = (name: string, rough: boolean) => shape(name).map(({ geo, src }) => { const o = new Mesh(geo, look(src)); o.name = name; o.matrixAutoUpdate = false; o.matrix.copy(m); o.matrixWorldNeedsUpdate = true; o.userData.soft = soft; if (tint && src.name === "tint") o.userData.tint = tint; o.receiveShadow = true; o.castShadow = !(o.material as Material).transparent; if (!rough) { o.userData.unseen = true; o.visible = false; } root.add(o); return o; });
     const simple = shape(`${p.type}_lod1`).length ? `${p.type}_lod1` : p.type; const t: Thing = { x: p.x, z: p.z, near: o.light ? 0 : kind.near, far: kind.far * (o.light ? 0.4 : 1), fine: o.light ? [] : put(p.type, false), rough: put(simple, true), shown: -1 }; things.push(t);
     if (LAMPS[p.type]) for (const { geo, src } of shape(simple)) if (src.name === "light_lamp") { geo.computeBoundingSphere(); const at = geo.boundingSphere!.center.clone().applyMatrix4(m); place.bulbs.push({ at, ...LAMPS[p.type], on: night ? 1 : 0 }); if (night && o.light) lit.push(at); break; }
-    if (kind.foot[0]) under.push({ m: m.clone(), w: kind.foot[0], l: kind.foot[1] });
+    if (kind.foot[0]) under.push({ m: m.clone(), w: kind.foot[0], l: kind.foot[1], press: o.light ? undefined : (kind.press ?? [[0, 0, kind.foot[0], kind.foot[1]]]) });
     if (p.type === "nasone") { const a = socket(gltf.scene, "socket_water"), b = socket(gltf.scene, "socket_drain"); if (a && b) for (const w of water(a, b, m, soft)) root.add(w); }
     if (p.type === "traffic_light") place.spots.set("lights", m.clone());
   }
