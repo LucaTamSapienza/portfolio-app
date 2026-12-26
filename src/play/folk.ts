@@ -23,10 +23,13 @@ const SITS = /^(step|seat|perch)/;
 /** By day somebody further than this is a crumb in the haze; at night they stand against the lamps. */
 const SEEN = [120, 34], BY_DAY = 80, NOSE = [16, 4.5], CROWD = [99, 7];
 
+/** Half a tree pit with the stones around it, and half of who walks past: nobody crosses one in his good shoes. */
+const PIT = 1;
 /** The way he would go with his eyes open: poles, trees and bins stand where they stand. */
 function round(place: Place, path: P2[], side: number): Route {
+  const pits = place.plan.props.filter((p) => p.type === "pine"), hit = (x: number, z: number) => place.walls.hit(x, z, 0.36) || pits.some((p) => Math.abs(p.x - x) < PIT && Math.abs(p.z - z) < PIT);
   const r = new Route(path), n = Math.max(2, Math.round(r.length / 0.4)), q = Array.from({ length: n + 1 }, (_, i) => { const a = r.at((i / n) * r.length); return [a.x, a.z, Math.cos(a.yaw), -Math.sin(a.yaw)]; }), off = q.map(() => 0);
-  for (let k = 0; k < 14; k++) { q.forEach(([x, z, cx, cz], i) => { const at = (o: number) => place.walls.hit(x + cx * (side + o), z + cz * (side + o), 0.36); if (!at(off[i])) return; for (let d = 0.06; d < 1.1; d += 0.06) { const s = off[i] < 0 ? -1 : 1; if (!at(off[i] + s * d)) { off[i] += s * d; return; } if (!at(off[i] - s * d)) { off[i] -= s * d; return; } } }); if (k < 13) for (let i = 1; i < n; i++) off[i] = off[i] * 0.4 + (off[i - 1] + off[i + 1]) * 0.3; }
+  for (let k = 0; k < 14; k++) { q.forEach(([x, z, cx, cz], i) => { const at = (o: number) => hit(x + cx * (side + o), z + cz * (side + o)); if (!at(off[i])) return; for (let d = 0.06; d < 1.4; d += 0.06) { const s = off[i] < 0 ? -1 : 1; if (!at(off[i] + s * d)) { off[i] += s * d; return; } if (!at(off[i] - s * d)) { off[i] -= s * d; return; } } }); if (k < 13) for (let i = 1; i < n; i++) off[i] = off[i] * 0.4 + (off[i - 1] + off[i + 1]) * 0.3; }
   return new Route(q.map(([x, z, cx, cz], i): P2 => [x + cx * off[i], z + cz * off[i]]));
 }
 /** A stranger is a figure at seven metres and a mannequin at three. Whoever would come into the picture closer than that does not
