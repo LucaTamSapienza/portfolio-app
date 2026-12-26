@@ -22,7 +22,7 @@ const ROOM = 1.25;
 /** Grams matter: how much the face and the edge are held by the air, per metre per second. */
 const FACE = 18, EDGE = 0.3, TURN = 15;
 
-/** Where each picture is on the sheet of pictures (tools/mural/papers.py): two pages, dry and soaked. The second one is printed behind the first: a blank sheet in the air is only a white shape. */
+/** Where each picture is on the sheet of pictures (tools/mural/papers.py): two pages, dry and soaked. The same one is on both faces: from behind, a CV in the air was only a white shape. */
 const cell = (page: number, soaked: boolean): [number, number, number, number] => [(page * 1024 + 5) / 2560, ((soaked ? 1448 : 0) + 5) / 2896, 1014 / 2560, 1438 / 2896];
 
 interface Sheet {
@@ -49,7 +49,7 @@ class Sheets {
   ink(i: number, tone: number, there: number) { const a = this.mesh.geometry.attributes.color.array as Uint8Array, r = 255 * Math.min(1, tone * 0.95), g = 255 * Math.min(1, tone * 0.98), b = 255 * Math.min(1, tone); for (let k = 0; k < V; k++) { const o = (i * V + k) * 4; a[o] = r; a[o + 1] = g; a[o + 2] = b; a[o + 3] = k < IN ? 255 * there : 0; } }
   /** Shows one side of the CV or the other. */
   turn(i: number, s: Sheet, back: boolean) {
-    const soaked = s.soak > 0.5, key = (back ? 1 : 0) + (soaked ? 2 : 0); if (s.face === key) return; s.face = key; const [u0, v0, w, h] = cell(back ? 1 - s.page : s.page, soaked);
+    const soaked = s.soak > 0.5, key = (back ? 1 : 0) + (soaked ? 2 : 0); if (s.face === key) return; s.face = key; const [u0, v0, w, h] = cell(s.page, soaked);
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) { const o = (i * V + y * VX + x) * 2, u = x / NX; this.uvs[o] = u0 + (back ? 1 - u : u) * w; this.uvs[o + 1] = v0 + (y / NY) * h; } RIM.forEach((q, k) => { const a = (i * V + q) * 2, b = (i * V + IN + k) * 2; this.uvs[b] = this.uvs[a]; this.uvs[b + 1] = this.uvs[a + 1]; }); this.mesh.geometry.attributes.uv.needsUpdate = true;
   }
   /** Bends a sheet and writes it where it is. Nothing goes under `floor`, which falls towards the gutter by `gx` and `gz` per metre: a wet sheet lies on the road, not over it. */
@@ -67,8 +67,9 @@ class Sheets {
     const wx = s.at.x - eye.x, wy = s.at.y - eye.y, wz = s.at.z - eye.z, w2 = wx * wx + wy * wy + wz * wz || 1; let mx = 0, my = 0, mz = 0;
     if (!s.down) { mx = (s.v.x - pan.x) * SMEAR; my = (s.v.y - pan.y) * SMEAR; mz = (s.v.z - pan.z) * SMEAR; const e = (mx * wx + my * wy + mz * wz) / w2; mx -= wx * e; my -= wy * e; mz -= wz * e; const l = Math.hypot(mx, my, mz), most = Math.sqrt(w2) * TRAIL; if (l > most) { mx *= most / l; my *= most / l; mz *= most / l; } }
     RIM.forEach((q, k) => {
-      const o = q * 3, x = q % VX, y = Math.floor(q / VX), c = ((y === 0 ? 1 : y === NY ? NY - 1 : y) * VX + (x === 0 ? 1 : x === NX ? NX - 1 : x)) * 3, vx = P[o] - eye.x, vy = P[o + 1] - eye.y, vz = P[o + 2] - eye.z, far = Math.hypot(vx, vy, vz) || 1;
-      let dx = P[o] - P[c], dy = P[o + 1] - P[c + 1], dz = P[o + 2] - P[c + 2]; const e = (dx * vx + dy * vy + dz * vz) / (far * far); dx -= vx * e; dy -= vy * e; dz -= vz * e; const d = Math.hypot(dx, dy, dz) || 1, l = (far * SOFT) / d, p = (IN + k) * 3, m = Math.max(-1, Math.min(1, ((dx * mx + dy * my + dz * mz) / (d * (Math.hypot(mx, my, mz) || 1))) * 2)); P[p] = P[o] + dx * l + mx * m; P[p + 1] = P[o + 1] + dy * l + my * m; P[p + 2] = P[o + 2] + dz * l + mz * m;
+      const o = q * 3, x = q % VX, y = Math.floor(q / VX), c = ((y === 0 ? 1 : y === NY ? NY - 1 : y) * VX + (x === 0 ? 1 : x === NX ? NX - 1 : x)) * 3, vx = P[o] - eye.x, vy = P[o + 1] - eye.y, vz = P[o + 2] - eye.z, far = Math.hypot(vx, vy, vz) || 1, a = RIM[(k + 1) % RIM.length] * 3, z = RIM[(k + RIM.length - 1) % RIM.length] * 3, ax = P[a] - P[z], ay = P[a + 1] - P[z + 1], az = P[a + 2] - P[z + 2];
+      // square to the edge as it is seen, not as it is on the sheet: on a sheet that tilts away the two are almost the same line, and the border had no width
+      let dx = ay * vz - az * vy, dy = az * vx - ax * vz, dz = ax * vy - ay * vx; if (dx * (P[o] - P[c]) + dy * (P[o + 1] - P[c + 1]) + dz * (P[o + 2] - P[c + 2]) < 0) { dx = -dx; dy = -dy; dz = -dz; } const d = Math.hypot(dx, dy, dz) || 1, l = (far * SOFT) / d, p = (IN + k) * 3, m = Math.max(-1, Math.min(1, ((dx * mx + dy * my + dz * mz) / (d * (Math.hypot(mx, my, mz) || 1))) * 2)); P[p] = P[o] + dx * l + mx * m; P[p + 1] = P[o + 1] + dy * l + my * m; P[p + 2] = P[o + 2] + dz * l + mz * m;
     });
     this.pos.set(P, i * V * 3); const sky = s.face & 1 ? -1.15 : 1.15; // paper lets the light through: whichever side is seen, most of what lights it is the sky
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) {
@@ -86,7 +87,7 @@ const still = new Vector3(), n = new Vector3(), air = new Vector3(), turn = new 
 /** Where the first two bolts fall, in radians from the way the scooter points: beside the cat's ear, and over the arch at the end. */
 const FIRST = -0.17, SECOND = -0.03;
 export const storm: PlayMaker = (g: Game, place: Place): Play => {
-  const r = rng(11), many = g.stage.tier.lod === 1 ? 36 : COUNT, paper = new Sheets(many), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, R0 = place.plan.roads.find((q) => q.id === "volsci")!.pts, middle = (x: number) => R0[clamp(Math.round(x - R0[0][0]), 0, R0.length - 1)][2], ASIDE = 4.7; let said = false, wet = 0, was = 1e9, t = 0, ready = false, rustle = 0, gone = false;
+  const r = rng(11), many = g.stage.tier.lod === 1 ? 36 : COUNT, paper = new Sheets(many), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, R0 = place.plan.roads.find((q) => q.id === "volsci")!.pts, middle = (x: number) => R0[clamp(Math.round(x - R0[0][0]), 0, R0.length - 1)][2], ASIDE = 4.7; let awed = false, said = false, wet = 0, was = 1e9, t = 0, ready = false, rustle = 0, gone = false;
   // when the sky closes somebody gets up and turns the light on: window after window, warm, each with its own bulb
   // `at` is how far along the darkness each of them is
   const L = place.level, d = rng(5), rooms = L ? [[-24, 84, 24, 215, 0.3], [24, 160, 152, 205, 0.42]].flatMap(([x0, z0, x1, z1, share]) => L.rooms(/^(w_|wF_|win_g|win_stair)/, x0, z0, x1, z1).filter(() => d() < share)).map((id) => { const k = 0.35 + d() * 0.7, w = d(); return { id, at: 0.4 + d() * 0.6, on: false, c: [1.1 * k, (0.68 - w * 0.14) * k, (0.36 - w * 0.15) * k] as const }; }) : [];
@@ -116,7 +117,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       const drag = Math.exp(-h * (4 + s.soak * 14)); s.v.x *= drag; s.v.z *= drag; s.v.y = 0; s.at.x += s.v.x * h; s.at.z += s.v.z * h; s.at.y = floor;
       // one corner is never quite stuck: it trembles, and slaps when a gust comes
       const free = s.k > 0.42 ? 1 : 0.18, beat = 0.55 + 0.45 * Math.sin(t * (17 + s.k * 14) + s.k * 60) * smooth(0.6, 2.4, blow), want = pressed ? 0 : free * (0.006 + 0.021 * smooth(0.5, 3.2, blow) * beat) * (1 - s.soak * 0.94); s.lift = damp(s.lift, want, 26, h);
-      const curl = (1.4 + s.k * 2.6) * (1 - 0.95 * s.soak); s.bend[0] = damp(s.bend[0], curl * (n.y > 0 ? 1 : -1), 6, h); s.bend[2] = damp(s.bend[2], (s.k * 13 % 1) - 0.5, 6, h); s.flap = damp(s.flap, 0, 9, h); s.worn = Math.max(s.worn, s.soak * 0.0026); s.soak = Math.min(1, s.soak + h * g.rain * (0.1 + s.k * 0.12)); return;
+      const curl = (0.5 + s.k * 1.3) * (1 - 0.95 * s.soak); s.bend[0] = damp(s.bend[0], curl * (n.y > 0 ? 1 : -1), 6, h); s.bend[2] = damp(s.bend[2], (s.k * 13 % 1) - 0.5, 6, h); s.flap = damp(s.flap, 0, 9, h); s.worn = Math.max(s.worn, s.soak * 0.0026); s.soak = Math.min(1, s.soak + h * g.rain * (0.3 + s.k * 0.25)); return;
     }
     // in the air: the face is held, the edge slips, and the pressure sits ahead of the middle, so the sheet keeps turning
     const vn = air.dot(n), held = (FACE * Math.abs(vn)) / heavy, slip = (EDGE * air.length()) / heavy + 0.08, kn = 1 - Math.exp(-held * h), kt = 1 - Math.exp(-slip * h); air.addScaledVector(n, -vn); s.v.addScaledVector(n, vn * kn).addScaledVector(air, kt); s.v.y -= 9.81 * h;
@@ -149,16 +150,16 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   let told = -1; const PASS = [[0.35, 2.5, 0.4], [2.9, 2.5, 2.1]];
 
   return {
-    spots: [], dispose() { gone = true; g.hud.listen(false); g.rig.bias.up = 0; g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 99); g.rider.bike.wet = 0; if (g.mirror) g.mirror.dusk.value = 1; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
+    spots: [], dispose() { gone = true; g.hud.listen(false); Object.assign(g.rig.bias, { up: 0, dist: 1, fov: 0 }); g.rain = 0; (g.rainfall.roof.value as Vector4).set(0, 0, 0, 99); g.rider.bike.wet = 0; if (g.mirror) g.mirror.dusk.value = 1; g.air.cloud = g.air.flash = g.air.murk = 0; g.air.front = null; g.air.haste = 1; g.air.mood = null; dusk.dispose(); spouts.dispose(); if (place.wind) place.wind.value = 1; for (const k of ["map", "orm"] as const) paper.look[k]?.dispose(); },
     update(dt) {
       // `s`: metres along the two streets. The lid closes while the rider still has the cat in front of him, the water waits for the corner
       t += dt; const b = g.rider.bike, s = b.z < 50 || b.z > 200 ? (b.x > 60 ? 400 : 0) : b.z + Math.max(0, b.x), dark = smooth(62, 166, s), here = smooth(140, 204, s), K = g.air.cloud;
       // who comes from the middle of nowhere finds it as it would be by now
-      if (Math.abs(s - was) > 25) { g.rain = here; wet = Math.max(wet, smooth(146, 192, s)); } was = s;
-      // whoever holds the bars gets a small lift of the chin: what is about to open its eyes is six storeys tall
+      if (Math.abs(s - was) > 25) { if (here > 0.02) g.hud.hush(); g.rain = here; wet = Math.max(wet, smooth(146, 192, s)); } was = s;
+      // whoever holds the bars gets a step back and a lift of the chin: what is about to open its eyes is six storeys tall, and has to be there whole
       // the cloud is over the roofs in front long before it is over the sun, and the eye knows what is coming
       g.air.front = damp(g.air.front ?? 0, clamp((s - 34) / 96, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
-      g.rig.bias.up = g.auto ? 0 : 0.1 * smooth(100, 122, s) * smooth(176, 158, s); g.air.cloud = damp(K, dark, 1.9, dt); const first = g.rain < 0.006; g.rain = damp(g.rain, here, 0.9, dt); if (first && g.rain >= 0.006) g.hud.hush(); /* the good years are over before the first drop */
+      const chin = g.auto ? 0 : smooth(98, 122, s) * smooth(178, 162, s); if (chin || awed) { awed = chin > 0; Object.assign(g.rig.bias, { up: 0.17 * chin, dist: 1 + 0.2 * chin, fov: 5 * chin }); } g.air.cloud = damp(K, dark, 1.9, dt); const first = g.rain < 0.006; g.rain = damp(g.rain, here, 0.9, dt); if (first && g.rain >= 0.006) g.hud.hush(); /* the good years are over before the first drop */
       // a stone needs six seconds and a half: spots, then dark, then it shines. Under four drops it never gets past the spots
       if (g.rain > 0.006) wet = Math.max(wet, Math.min(0.24 + 0.76 * smooth(0.02, 0.3, g.rain), wet + dt / 6.5)); b.wet = wet; if (g.mirror) g.mirror.dusk.value = 1 - g.rain; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
       gloom = Math.max(gloom, K); dusk.update(dt, K, smooth(0.35, 1, K), g.air.flash); for (const r of rooms) if (!r.on && gloom > r.at * 0.9) { r.on = true; L!.glow(r.id, ...r.c); }
@@ -185,9 +186,9 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
         const mid = middle(s.at.x); if (Math.abs(s.at.z - mid) > ASIDE) { s.v.z *= -0.3; s.at.z = clamp(s.at.z, mid - ASIDE, mid + ASIDE); }
         // whoever is left behind comes back from above, dry, further on: the street never runs out of them
         // Around the mouth of the tunnel one in three has gone already
-        const end = rain.to - (s.k < 0.34 ? 32 : 3); if (s.at.x > end || s.at.x < b.x - (b.speed > 3 ? 9 : 24)) { const x = clamp(b.x + 13 + s.k * 26 + r() * 9, rain.from + 4, end - 5); s.age = 0; s.at.set(x, y + 1.8 + r() * 4.6, middle(x) + (r() - 0.5) * 8.4); s.page = Math.abs(s.at.z - middle(x)) < 3.7 || i % 3 ? 1 : 0; if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0; s.worn = 0.0005; s.lift = 0; } }
+        const end = rain.to - (s.k < 0.34 ? 32 : 3); if (s.at.x > end || s.at.x < b.x - (b.speed > 3 ? 9 : 24)) { const x = clamp(b.x + 13 + s.k * 26 + r() * 9, rain.from + 4, end - 5); s.age = 0; s.at.set(x, y + 1.8 + r() * 4.6, middle(x) + (r() - 0.5) * 8.4); s.page = Math.abs(s.at.z - middle(x)) < 3.7 || i % 3 ? 1 : 0; if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0.35 * g.rain * s.k; s.worn = 0.0005; s.lift = 0; } }
         n.set(0, 0, 1).applyQuaternion(s.q); paper.turn(i, s, n.x * (eye.x - s.at.x) + n.y * (eye.y - s.at.y) + n.z * (eye.z - s.at.z) < 0); const lie = s.down > 0 ? 0.12 : 0, gx = lie && clamp((place.ground.height(s.at.x + lie, s.at.z) - y) / lie, -0.15, 0.15), gz = lie && clamp((place.ground.height(s.at.x, s.at.z + lie) - y) / lie, -0.15, 0.15); paper.write(i, s, floor, eye, t, gx, gz, pan);
-        const dx = s.at.x - eye.x, dy = s.at.y - eye.y, dz = s.at.z - eye.z, high = dy / (Math.hypot(dx, dz) + 0.1); paper.ink(i, (0.4 + 0.6 * smooth(0.02, 0.16, high) * smooth(14, 5, Math.abs(s.at.z - middle(s.at.x)) * 2.5)) * (1 - 0.25 * s.soak), smooth(0, 0.7, s.age));
+        const dx = s.at.x - eye.x, dy = s.at.y - eye.y, dz = s.at.z - eye.z, high = dy / (Math.hypot(dx, dz) + 0.1); paper.ink(i, (0.4 + 0.6 * smooth(0.02, 0.16, high) * smooth(14, 5, Math.abs(s.at.z - middle(s.at.x)) * 2.5)) * (1 - 0.3 * s.soak) * (s.down > 0 ? 0.8 : 1), smooth(0, 0.7, s.age));
       }); paper.flush(); rustle -= dt; if (thrown && rustle < 0) { g.sound.hit("paper", 0.5); rustle = 0.5; }
     },
   };

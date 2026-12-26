@@ -29,8 +29,8 @@ class Pigeon {
   constructor(readonly own: Flock, x: number, z: number, readonly r: () => number, i: number) {
     this.coat = COATS[i % COATS.length]; this.bird = new Bird("pigeon", 0.96 + r() * 0.12, COATS[i % COATS.length]); this.p.set(x, own.place.ground.height(x, z), z); this.yaw = this.to = r() * 6.28; this.off.set((r() - 0.5) * 4.4, (r() - 0.5) * 2.6, (r() - 0.5) * 4.4); this.left = r() * 2; own.place.root.add(this.bird.mesh); asMoving(this.bird.mesh); this.put();
   }
-  /** Against the sky a grey bird is a dark one, and more so from afar. */
-  dim(far: number) { (this.bird.mesh.userData.tint as Color).set(this.coat).multiplyScalar(lerp(1, 0.24, smooth(0.1, 0.8, this.t) * (0.72 + 0.28 * far))); }
+  /** Against the sky a grey bird is a dark one, from afar. Near by it is grey: too dark, it was the shape of a dolphin. */
+  dim(far: number) { (this.bird.mesh.userData.tint as Color).set(this.coat).multiplyScalar(lerp(1, 0.5, smooth(0.1, 0.8, this.t) * (0.4 + 0.6 * far))); }
   flee(wait: number) { if (this.mode === "ground" && (this.late < 0 || wait < this.late)) this.late = wait; }
   /** `threat`: how far and where from is whoever comes. */
   update(dt: number, d: number, tx: number, tz: number, haste: number) {
@@ -48,7 +48,7 @@ class Pigeon {
       const push = want.sub(this.v), most = (24 - 10 * smooth(0.4, 1.4, this.t)) * dt; if (push.length() > most) push.setLength(most); const s = Math.sin(this.yaw), c = Math.cos(this.yaw), aside = (push.x * c - push.z * s) / dt; this.v.add(push); const low = f.place.ground.height(this.p.x, this.p.z) + 0.5; if (this.p.y < low && this.t > 0.3) this.v.y = Math.max(this.v.y, 1.5);
       this.p.addScaledVector(this.v, dt); const flat = Math.hypot(this.v.x, this.v.z), up = smooth(0.9, 0.1, this.t); this.yaw = dampAngle(this.yaw, Math.atan2(this.v.x, this.v.z), 9, dt); this.pitch = damp(this.pitch, -0.55 * Math.atan2(this.v.y, flat) - 0.5 * up - 0.26, 9, dt); this.roll = damp(this.roll, clamp(-aside * 0.055, -1.1, 1.1), 6, dt);
       // wings that almost touch to get off the ground, then an easier beat, and a rest in the turns
-      const rest = smooth(0.6, 0.95, Math.sin(this.t * 1.9 + this.off.x * 4)) * smooth(1.6, 2.4, this.t) * smooth(1.5, -0.5, this.v.y); b.air = damp(b.air, 1, 9, dt); b.open = damp(b.open, 1, 24, dt); b.beat += dt * lerp(9.4, 6.2, smooth(0.5, 1.8, this.t)) * (1 - 0.75 * rest); b.reach = lerp(lerp(1.22, 0.78, smooth(0.4, 1.8, this.t)), 0.05, rest); b.held = lerp(0.14, 0.24, rest); b.fan = damp(b.fan, 0.3 + 0.6 * up + 0.35 * Math.abs(this.roll), 8, dt); b.bob = 0; b.peck = 0;
+      const rest = smooth(0.6, 0.95, Math.sin(this.t * 1.9 + this.off.x * 4)) * smooth(1.6, 2.4, this.t) * smooth(1.5, -0.5, this.v.y); b.air = damp(b.air, 1, 9, dt); b.open = damp(b.open, 1, 24, dt); b.beat += dt * lerp(9.4, 6.2, smooth(0.5, 1.8, this.t)) * (1 - 0.75 * rest); b.reach = lerp(lerp(1.22, 0.78, smooth(0.4, 1.8, this.t)), 0.05, rest); b.held = lerp(0.14, 0.24, rest); b.fan = damp(b.fan, 0.5 + 0.7 * up + 0.35 * Math.abs(this.roll), 8, dt); b.bob = 0; b.peck = 0;
       if (f.done > 1.5 + (this.off.y + 1.3) * 0.5) { this.mode = "gone"; b.mesh.visible = false; }
     }
     if ((this.lit += dt) > (this.mode === "air" ? 0.12 : 1.5) && f.g.soft) { this.lit = this.r() * 0.05; b.mesh.userData.soft = softAt(f.g.soft, this.p.x, Math.min(this.p.y, f.floor + 4), this.p.z); } b.shape(); this.put();

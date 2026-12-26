@@ -16,7 +16,7 @@ const n = PLAN.bays, SERIF = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'No
 const wrapBay = (i: number) => ((Math.round(i) % n) + n) % n, apart = (a: number, b: number) => { const d = (((a - b) % n) + n) % n; return d > n / 2 ? d - n : d; };
 
 /** Thrown under the name: one row, in letters as tall as an arm, or nobody reads it from a saddle. Cut from what the page says about that thing, never written anew. */
-const ROW: Record<string, string> = { bench: "Who spots a trap set for an AI?", injection: "Finds hidden instructions in files", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 of my pull requests", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
+const ROW: Record<string, string> = { bench: "Who spots a trap set for an AI?", injection: "Finds hidden instructions in files", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 pull requests in Intel's toolkit", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
 const under = (w: (typeof WORK)[number]) => { const r = ROW[w.id]; return r && w.line.includes(r) ? r[0].toUpperCase() + r.slice(1) : ""; };
 
 /** Cut as the Romans did: capitals, and a dot where we would leave a space. `width` is in bays. */
@@ -45,6 +45,8 @@ const AWAKE = [[20, 30, 35], [13, 15, 16, 18, 21, 23, 24, 28, 29, 31, 34, 36, 39
 
 /** Height of the wall on the terrace, measured on the stone where he sits (it goes down a centimetre for every metre to his right), and of the one his clips were made for. */
 const WALL = 0.84, SEAT = 0.48;
+/** From how many bays away a name lights up: from further it is seen along the wall, and its letters are sticks. */
+const SEEN = 4.6;
 /** How far from him Lulù sits: his arm is made for this. */
 const HER = 0.56;
 
@@ -56,6 +58,8 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
     const t = ((place.plan.zones.arches as { projects: number[] }).projects[k] * Math.PI) / 180, x = oval.a * Math.cos(t), z = oval.b * Math.sin(t), b = bayNear(x, z), bay = b.i + ((x - b.x) * -b.nz + (z - b.z) * b.nx) / ring().W, s = place.route.project(b.x + b.nx * 15, b.z + b.nz * 15).s - 11, q = place.route.at(s); // the name is read while it is still ahead
     return { w, b, bay, x, z, nx: b.nx, nz: b.nz, q, s, sheet: C ? inscription(w.name, under(w), 0, innerWidth > innerHeight) : null, on: 0, leaving: false, under: false, shown: false, seen: false };
   });
+  /** Where the last of them is read, in metres of the ride. */
+  const LAST = Math.max(...works.map((k) => k.s + 11));
   /** Seconds since each lamp was switched on: storeys follow one another. */
   const since = new Float32Array(n * 3).fill(-1), force = Float32Array.from({ length: n * 4 }, (_, j) => mood(Math.floor(j / n), j % n)), early = new Float32Array(n * 4); AWAKE.forEach((l, f) => l.forEach((i, k) => { early[f * n + i] = (0.5 + 0.4 * ((k * 0.618) % 1)) * FORCE[f]; })); let lo = 0, hi = -1, all = false, inYard = 0, onTerrace = 0, onSlope = 0, told = false, rest = -1;
   const light = (i: number) => { const b = wrapBay(i); if (since[b] >= 0) return; for (let f = 0; f < 3; f++) since[f * n + b] = 0; if (Math.abs(i - (lo + hi) / 2) < 40) g.sound.hit("switch", 0.16); };
@@ -79,7 +83,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
 
   if (C) void g.rider.later.then(() => pack.later(change));
   // the moon has just come up where the wall is broken, and nobody has mentioned it
-  let silver = 0; const luna = C ? moon(11, 17, 0.36) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
+  let silver = 0; const luna = C ? moon(11, 17, 0.6) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
 
   const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0095 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.34, 0.1, 0.15, 0.12), shade(-0.6, -0.09, 0.27, 0.21), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
 
@@ -100,8 +104,8 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
     for (const [u, y] of [[-1, BAND.from], [-1, BAND.to], [1, BAND.from], [1, BAND.to]]) { corner.set(k.x - k.nz * u * half, y, k.z + k.nx * u * half).project(cam); if (corner.z > 1) return true; const px = (corner.x * 0.5 + 0.5) * innerWidth, py = (0.5 - corner.y * 0.5) * innerHeight; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
     return x0 < desk.right + 40 && x1 > desk.left && y0 < desk.bottom + 24 && y1 > desk.top; };
   // one name at a time: the next one waits until this has gone by, and lights up as it goes out
-  let read = -1; const names = (dt: number, x: number, z: number, here: number, way: number) => { let next = -1, best = 1e9; works.forEach((k, i) => { const a = apart(k.bay, here) * way; if (a > 1.2 && a < 6.4 && a < best && !k.under) { best = a; next = i; } }); if (next !== read && (read < 0 || works[read].on < 0.3 || next < 0)) read = next; if ((measured += dt) > 1) { measured = 0; desk = document.getElementById("who")?.getBoundingClientRect() ?? null; } works.forEach((k, i) => {
-    const ahead = apart(k.bay, here) * way, d = Math.hypot(k.q.x - x, k.q.z - z), lit = since[k.b.i] > 1.1, near = ahead > -1.4 && ahead < 6.4; if (!near) k.under = false; else if (k.on > 0 && hides(k)) k.under = true; const want = lit && inYard > 0.2 && near && !k.under && i === read && i === next; k.leaving = !want; k.on = clamp(k.on + (want ? dt / 0.42 : -dt / 0.55), 0, 1); spots[i].r = k.on > 0.5 ? 28 : 0; /* the button speaks of the name one is reading, for as long as it can be read, or it is not there */
+  let read = -1; const names = (dt: number, x: number, z: number, here: number, way: number) => { let next = -1, best = 1e9; works.forEach((k, i) => { const a = apart(k.bay, here) * way; if (a > 1.2 && a < SEEN && a < best && !k.under) { best = a; next = i; } }); if (next !== read && (read < 0 || works[read].on < 0.3 || next < 0)) read = next; if ((measured += dt) > 1) { measured = 0; desk = document.getElementById("who")?.getBoundingClientRect() ?? null; } works.forEach((k, i) => {
+    const ahead = apart(k.bay, here) * way, d = Math.hypot(k.q.x - x, k.q.z - z), lit = since[k.b.i] > 1.1, near = ahead > -1.4 && ahead < SEEN; if (!near) k.under = false; else if (k.on > 0 && hides(k)) k.under = true; const want = lit && inYard > 0.2 && near && !k.under && i === read && i === next; k.leaving = !want; k.on = clamp(k.on + (want ? dt / 0.42 : -dt / 0.55), 0, 1); spots[i].r = k.on > 0.5 ? 28 : 0; /* the button speaks of the name one is reading, for as long as it can be read, or it is not there */
     if (want && !k.shown) { k.shown = true; g.sound.note([57, 60, 64, 67, 69, 72, 76, 81][i], 0.42); } if (!k.seen && k.on > 0.6 && d < 24) { k.seen = true; if (works.every((q) => q.seen) && !told) { told = all = true; g.hud.say("That's the lot, for now."); } }
   });
     // two projectors for eight names: each serves whoever is nearest among its own. The last night belongs to the signature
@@ -126,8 +130,10 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       const look = g.scene || r.mode !== "ride" ? 0 : 1, calm = g.auto ? 1 : 0.6, aside = clamp(wrap(Math.atan2(-x, -z) - yaw), -1.6, 1.6); onTerrace = damp(onTerrace, z > 145 && g.journey.open > 0.9 ? 1 : 0, 1.4, dt);
       const up = place.ground.height(x, z); onSlope = damp(onSlope, up > 0.6 && up < 7.9 && z < 158 && g.journey.open > 0.9 ? 1 : 0, 1.1, dt);
       // upright there is room for one name at a time, so the eye goes to the one that is lit
+      // after the last name there is nothing more to read: he goes quicker, the eye comes down to his wheels and holds on to the monument until the road turns away from it
+      const past = smooth(4, 22, g.ride.s - LAST) * inYard, hold = past * calm * clamp(Math.abs(aside) - 1.66, 0, 0.45) * smooth(0, 0.5, Math.abs(left)) * Math.sign(left);
       const tall = smooth(1.25, 0.55, g.rig.camera.aspect), lit = works.reduce((a, q) => (q.on > a.on ? q : a)), there = clamp(wrap(Math.atan2(lit.x - x, lit.z - z) - yaw), -1.35, 1.35), along = 0.66 * left + (there - 0.66 * left) * tall * smooth(0, 0.6, lit.on);
-      Object.assign(g.rig.bias, { yaw: look * (along * inYard + aside * calm * ((0.62 + 0.3 * tall) * onTerrace + (0.42 + 0.3 * tall) * onSlope)), up: 0.29 * inYard + look * (0.1 * onTerrace + 0.08 * onSlope), dist: 1 + (0.3 + 0.2 * tall) * look * inYard, fov: look * ((6 + 7 * tall) * inYard + 6 * onTerrace) }); g.hands.stroll = inYard > 0.4 ? 7 : Infinity; g.pilot.cruise = inYard > 0.4 ? 4.1 : onTerrace > 0.4 ? 7.5 : 11.5;
+      Object.assign(g.rig.bias, { yaw: look * (along * inYard + hold + aside * calm * ((0.62 + 0.3 * tall) * onTerrace + (0.42 + 0.3 * tall) * onSlope)), up: 0.29 * inYard - 0.17 * past + look * (0.1 * onTerrace + 0.08 * onSlope), dist: 1 + (0.3 + 0.2 * tall) * look * inYard, fov: look * ((6 + 7 * tall) * inYard + 6 * onTerrace) }); g.hands.stroll = inYard > 0.4 ? 7 : Infinity; g.pilot.cruise = inYard > 0.4 ? 4.1 + 4 * past : onTerrace > 0.4 ? 7.5 : 11.5;
       // on the wall he looks, and now and then strokes her
       if (rest >= 0) { rest += dt; const k = rest % 15; r.doing = k > 5 && k < 10.5 ? "pet" : "sit_wall"; }
     },

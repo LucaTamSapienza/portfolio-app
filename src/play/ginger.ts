@@ -32,7 +32,7 @@ const SUNK = 0.01, CHAIR = 0.452, SUNNED = new Color(1.4, 1.4, 1.4);
 
 export const ginger: PlayMaker = (g: Game, place: Place): Play => {
   const at = SEATS[place.name]?.(place); if (!at) return { spots: [] };
-  let him: Lulu | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi to the cat", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
+  let him: Lulu | null = null, gone = false, heed = 0, yaw = 0, pitch = 0, base = 0, t = 0, seen = 0, far = false; const p = new Vector3(), v = new Vector3(), spot: Spot = { id: "ginger", x: 1e6, z: 1e6, r: 4.4, s: 0, label: "Say hi to the ginger cat", quiet: true, on: () => ({ x: p.x, y: p.y + 0.52, z: p.z }), act: async () => { if (!him) return; g.sound.meow(p); him.once("blink"); await g.clock.wait(1.4); g.hud.say("He's not much of a talker."); await g.clock.wait(1); } };
   void g.rider.later.then(async () => {
     const draw = async (n: string) => { const t = await new TextureLoader().loadAsync(`${g.assets.base}actors/${n}.webp`); t.flipY = false; t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; return t; };
     const [file, map, distant] = await Promise.all([g.assets.again("actors/lulu_lod1.glb"), draw("ginger"), draw("ginger_far")]); if (!file || gone) return; const y = place.ground.height(at.x, at.z); let s: Vector3 | null = at.y === undefined ? null : new Vector3(at.x, at.chair === undefined ? at.y : y + at.y, at.z);

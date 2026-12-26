@@ -1,5 +1,5 @@
 // A full moon, twice as wide as it really is: as wide as everybody remembers it. It hangs where the outer wall of the Colosseum is broken, and the
-// puddles have it too. Its seas are the real ones, roughly: from here they are four grey smudges. No brighter than the film can hold, or it is a hole in the sky.
+// puddles have it too. Its seas are the real ones, roughly, and hardly there: a film that sees lit stone at night burns the moon almost white. With its face drawn on it, it was a medal.
 import { Color, DataTexture, LinearFilter, Mesh, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3, type Camera } from "three/webgpu";
 import { uniform } from "three/tsl";
 import { arrange, clear } from "../core/matter.ts";
@@ -18,7 +18,7 @@ function picture() {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n - 0.5) * 2 * ROOM, y = ((j + 0.5) / n - 0.5) * 2 * ROOM, d = Math.hypot(x, y), o = (j * n + i) * 4;
     const near = d < 1.1; let sea = 0; if (near) for (const [a, b, r] of SEAS) sea = Math.max(sea, smooth(r * 1.35, r * 0.4, Math.hypot(x - a, y - b) + (noise2(x * 5 + 3, y * 5 + 8) - 0.5) * 0.3));
-    const face = !near ? 0 : (0.93 - sea * 0.3 + (noise2(x * 11, y * 11 + 4) - 0.5) * 0.09) * (1 + 0.07 * smooth(0.55, 0.97, d)) /* flat to the very edge, as a ball of dust is when the light comes from behind one's back */, disc = smooth(1.05, 0.95, d), air = (0.115 / (0.5 + d * d) + 0.03 / (1 + d * 0.5)) * Math.max(0, 1 - d / ROOM) ** 2;
+    const face = !near ? 0 : (0.98 - sea * 0.13 + (noise2(x * 11, y * 11 + 4) - 0.5) * 0.04) /* flat to the very edge, as a ball of dust is when the light comes from behind one's back */, disc = smooth(1.08, 0.9, d), air = (0.2 / (0.45 + d * d) + 0.03 / (1 + d * 0.5)) * Math.max(0, 1 - d / ROOM) ** 2;
     px[o] = px[o + 1] = px[o + 2] = 255 * Math.min(1, disc ? face : 0.9); px[o + 3] = Math.min(255, 255 * (disc + (1 - disc) * air) + Math.random()); // rounded at random: in steps the glow would be a ring
   }
   const t = new DataTexture(px, n, n, RGBAFormat); t.colorSpace = SRGBColorSpace; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t;

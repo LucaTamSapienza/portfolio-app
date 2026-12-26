@@ -13,7 +13,7 @@ export const WORK: Work[] = [
   { id: "glance", name: "glance", line: "Memory for agents, and a Markdown reader for people. Written in C.", url: "https://github.com/LucaTamSapienza/glance" },
   { id: "wrapped", name: "my-agents-wrapped", line: "Your year with coding agents, from the logs already on your computer.", url: "https://github.com/LucaTamSapienza/my-agents-wrapped" },
   { id: "adapter", name: "torch_adapter", line: "Google Summer of Code 2024. PyTorch code on OpenVINO, by changing one import.", url: "https://github.com/LucaTamSapienza/torch_adapter" },
-  { id: "openvino", name: "OpenVINO", line: "An open source toolkit that makes AI models run faster. 11 of my pull requests are in it.", url: "https://github.com/openvinotoolkit/openvino/pulls?q=is%3Apr+author%3ALucaTamSapienza+is%3Amerged" },
+  { id: "openvino", name: "OpenVINO", line: "11 pull requests in Intel's toolkit for running AI models faster. Open source.", url: "https://github.com/openvinotoolkit/openvino/pulls?q=is%3Apr+author%3ALucaTamSapienza+is%3Amerged" },
   { id: "faqbuddy", name: "FAQBuddy", line: "My thesis. Ask it about courses and professors, it looks up the answer.", url: "https://github.com/prollyyes/faqbuddy" },
   { id: "prisma", name: "PRISMA", line: "Every exam question, tested from three sides before the exam. Built in one day.", url: "https://github.com/LucaTamSapienza/ai-on-campus" },
 ];
@@ -32,7 +32,7 @@ export const DAY: Stop[] = [
     "Third year, layoffs everywhere. My CVs went nowhere.",
     "I sold my car, a light blue Fiat Panda, and went back to two wheels." ] },
   { hour: "Sunset", place: "The office", lines: [
-    "I joined Martes AI in June 2025. It wasn't even a company yet. Now Martes has an office. And a hoop.",
+    "I joined Martes AI in June 2025. We build AI agents for companies, and back then it wasn't even one. Now Martes has an office. And a hoop.",
     "I build AI agents for work and measure what they really cost." ] },
   { hour: "Dusk", place: "Minerva, at the university", lines: [
     "I worked on Minerva, the Italian language model, as an intern at Babelscape. My part was finding the sources.",
@@ -47,7 +47,7 @@ export interface Fact { title: string; text: string; source: string; url?: strin
 export const FACTS: Fact[] = [
   { title: "Who", text: "Luca Tam, 22, AI Engineer. Born in Rome.", source: "My GitHub page, first lines", url: "https://github.com/LucaTamSapienza", keys: "who are you name luca tam age old born rome live where from yourself introduce about" },
   { title: "Work", text: "I build AI agents for work and measure what they really cost.", source: "No public link for this one. Ask me, I'll show you.", url: "mailto:luca.tam04@gmail.com", keys: "what do you do work job agents ai engineer cost measure tokens daily profession" },
-  { title: "Martes AI", text: "AI Engineer at Martes AI since June 2025. When I joined, it wasn't even a company yet.", source: "LinkedIn", url: "https://www.linkedin.com/in/luca-tam", keys: "martes company startup job work office joined since when employer currently" },
+  { title: "Martes AI", text: "AI Engineer at Martes AI since June 2025. We build AI agents for companies. When I joined, it wasn't even one yet.", source: "LinkedIn", url: "https://www.linkedin.com/in/luca-tam", keys: "martes company startup job work office joined since when employer currently" },
   { title: "Minerva", text: "I was an NLP Engineer Intern at Babelscape, October 2025 to July 2026. I worked on the retrieval behind Minerva, the Italian language model: finding the right sources.", source: "My GitHub page, under work: Babelscape", url: "https://github.com/LucaTamSapienza", keys: "minerva babelscape internship intern nlp retrieval rag sources italian llm language model search" },
   { title: "Leonardo", text: "I trained and evaluated models on Leonardo, CINECA's supercomputer.", source: "My GitHub page, under work: infrastructure", url: "https://github.com/LucaTamSapienza", keys: "leonardo cineca supercomputer hpc gpu training train models fine tuning distillation" },
   { title: "Google Summer of Code", text: "2024, with OpenVINO. I wrote a PyTorch adapter: you change one import.", source: "torch_adapter", url: "https://github.com/LucaTamSapienza/torch_adapter", keys: "google summer code gsoc openvino pytorch torch adapter import 2024 open source" },

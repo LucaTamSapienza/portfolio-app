@@ -26,14 +26,14 @@ function plumage(kind: Species): DataTexture {
     if (i < N / 2) { // u runs out along the wing, v from its front edge to the back
       const u = i / (N / 2 - 1), v = j / (N - 1), quill = Math.abs(((u * 22 + v * 1.6) % 1) - 0.5) * 2, lines = 1 - 0.28 * smooth(0.72, 1, quill) * smooth(0.35, 0.7, v), soft = 0.9 + 0.2 * noise2(u * 14, v * 11);
       if (kind === "pigeon") { // two dark bars cross the wing when it is folded: that is how people see it
-        const lean = 0.13 * (0.5 - v), at = smooth(0.02, 0.14, v) * smooth(1, 0.93, v), bar = Math.max(smooth(0.042, 0.02, Math.abs(u - 0.47 - lean)), smooth(0.05, 0.025, Math.abs(u - 0.65 - lean))) * at, tip = smooth(0.78, 0.86, u + v * 0.03); c = [0.31, 0.33, 0.37].map((x, k) => lerp(lerp(x, [0.045, 0.045, 0.055][k], bar * 0.95), [0.085, 0.09, 0.105][k], tip) * lines * soft); }
+        const lean = 0.13 * (0.5 - v), at = smooth(0.02, 0.14, v) * smooth(1, 0.93, v), bar = Math.max(smooth(0.042, 0.02, Math.abs(u - 0.47 - lean)), smooth(0.05, 0.025, Math.abs(u - 0.65 - lean))) * at, tip = smooth(0.78, 0.86, u + v * 0.03); c = [0.46, 0.465, 0.48].map((x, k) => lerp(lerp(x, [0.04, 0.04, 0.045][k], bar * 0.95), [0.1, 0.102, 0.11][k], tip) * lines * soft); }
       else { const tip = smooth(0.84, 0.9, u), rim = smooth(0.9, 0.96, v) * (1 - tip); c = [0.36, 0.38, 0.42].map((x, k) => lerp(lerp(x, 0.7, rim), [0.03, 0.03, 0.035][k], tip) * lines * soft); }
     } else { // u runs around the body, v from tail to bill
       const u = (i - N / 2) / (N / 2 - 1), v = j / (N - 1), top = Math.sin(u * Math.PI * 2), soft = 0.88 + 0.24 * noise2(u * 17, v * 26);
       if (kind === "pigeon") {
         const tail = smooth(0.075, 0.03, v), rump = smooth(0.12, 0.17, v) * smooth(0.27, 0.21, v) * smooth(-0.2, 0.5, top), neck = smooth(0.44, 0.54, v) * smooth(0.76, 0.68, v), head = smooth(0.7, 0.76, v), bill = smooth(0.87, 0.9, v), sheen = 0.5 + 0.5 * Math.sin(v * 46 + top * 2.2);
-        c = [0.27, 0.29, 0.33]; const put = (k: number, q: number[]) => { c = c.map((x, n) => lerp(x, q[n], k)); };
-        put(tail * 0.9, [0.055, 0.058, 0.068]); put(rump * 0.8, [0.4, 0.41, 0.43]); put(neck, [lerp(0.045, 0.13, sheen), lerp(0.13, 0.055, sheen), lerp(0.085, 0.13, sheen)]); put(head, [0.115, 0.125, 0.155]); put(bill, [0.06, 0.055, 0.05]);
+        c = [0.35, 0.355, 0.37].map((x) => lerp(x * 1.45, x, smooth(-0.55, 0.25, top))); /* pale underneath, and white over the tail: it is what one sees of them as they leave */ const put = (k: number, q: number[]) => { c = c.map((x, n) => lerp(x, q[n], k)); };
+        put(tail * 0.9, [0.055, 0.058, 0.064]); put(rump * 0.9, [0.66, 0.665, 0.67]); put(neck, [lerp(0.045, 0.13, sheen), lerp(0.13, 0.055, sheen), lerp(0.085, 0.13, sheen)]); put(head, [0.115, 0.125, 0.155]); put(bill, [0.06, 0.055, 0.05]);
         const eye = smooth(0.024, 0.012, Math.hypot((((u + 0.5) % 0.5) - 0.44) * 0.8, v - 0.82)); put(eye, [0.5, 0.14, 0.03]);
       } else { const back = smooth(0.0, 0.5, top) * smooth(0.16, 0.24, v) * smooth(0.55, 0.45, v), bill = smooth(0.87, 0.9, v); c = [0.72, 0.72, 0.7]; c = c.map((x, k) => lerp(x, [0.36, 0.38, 0.42][k], back)); c = c.map((x, k) => lerp(x, [0.62, 0.36, 0.05][k], bill)); }
       c = c.map((x) => x * soft * (0.96 + 0.08 * grain[(i * 7 + j * 13) % 64]));

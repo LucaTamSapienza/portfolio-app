@@ -72,7 +72,7 @@ export const mural: PlayMaker = (g: Game, place: Place): Play => {
     if (x > z.x - 1 && x < 6 && at > z.from - lead() - 4 && at < z.to + 12) {
       const want = clamp(at + lead(), far, z.to + SPAN + 2);
       if (want > far) { far = want; hiss -= dt; if (hiss < 0 && r.bike.speed > 1 && far < z.to + SPAN) { g.sound.hit("spray"); hiss = 0.34; } }
-      if (!said && at > z.from - 4) { said = true; /* it has to be gone before the first drop */ if (at < z.from + 40) g.hud.say("My first two years at Sapienza."); }
+      if (!said && at > z.from - 4) { said = true; /* it has to be gone before the first drop */ if (at < z.from + 40) g.hud.say("My first two years at Sapienza University."); }
       // the big letters of 2024 are the one thing here somebody may want to look up
       if (!credit && at > z.from + 66) { credit = true; if (at < z.from + 84) g.hud.say("Google Summer of Code 2024, with OpenVINO. I wrote a PyTorch adapter."); }
     }

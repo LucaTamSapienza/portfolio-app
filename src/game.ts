@@ -148,7 +148,7 @@ export class Game {
     i.on("back", () => { if (this.scene && this.scene !== "jump" && this.scene !== "lost" && !this.listens) this.haste = true; });
   }
   async perform(s: Spot) {
-    this.near = null; this.hud.hint(null); this.scene = s.id; this.haste = false; this.bound = null; const was = this.alone; this.auto = false; if (!was) void this.clock.wait(1.4).then(() => { if (this.scene === s.id && !this.listens) this.hud.leave(this.quit); });
+    this.near = null; this.hud.hint(null); this.scene = s.id; this.haste = false; this.bound = null; const was = this.alone; this.auto = false; if (!was) void this.clock.wait(1.4).then(() => { if (this.scene === s.id && !this.listens && !s.last) /* on the last wall the way out is one more ride */ this.hud.leave(this.quit); });
     try { await s.act(); } finally { this.scene = null; this.haste = false; this.hud.leave(null); s.done = true; this.rig.play(null, 1.4); if (was) this.auto = true; }
   }
   /** Somebody asked for the way out before the scene could hear it: the rest of it runs three times as fast, and waits for him no more. */
