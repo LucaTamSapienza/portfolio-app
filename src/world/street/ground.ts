@@ -117,12 +117,19 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const heap = macro(G.mul(0.9)); col.assign(mix(col, vec3(1.3, 1.02, 0.74).mul(col.dot(vec3(0.2126, 0.7152, 0.0722)).mul(0.35).add(0.042)).mul(heap.r.sub(0.5).mul(0.9).add(1)), smoothstep(0.15, 0.7, clay.add(heap.g.sub(0.5).mul(0.7).mul(clay.mul(4).min(1))))).mul(paint));
       // a bank is not a blanket: grass that has dried in tongues as long as a car, darker hollows, and clods at the size of a hand
       const tongue = macro(G.mul(0.071).add(0.37)).toVar(), clod = macro(G.mul(0.57)).toVar(); col.mulAssign(mix(vec3(1), mix(vec3(0.62, 0.66, 0.6), vec3(1.6, 1.52, 1.06), smoothstep(0.36, 0.66, tongue.g.mul(0.7).add(clod.r.mul(0.3)))).mul(clod.b.sub(0.5).mul(1.1).add(1)), bank));
+      // one picture a metre wide, again and again along a hundred metres, is a net thrown over the hill. The same grass once more, turned and three times as large, and a third of the bank where nothing grows
+      If(bank.greaterThan(0.01), () => {
+        const T = vec2(G.x.mul(0.819).sub(G.y.mul(0.574)), G.x.mul(0.574).add(G.y.mul(0.819))).toVar(), wide = lay(other, T.mul(0.31), macro), m = macro(T.mul(0.043).add(0.61)).toVar(), n = macro(T.mul(0.19).add(0.23)).toVar(), l = (c: N): N => dot(c, vec3(0.2126, 0.7152, 0.0722));
+        // what the small copy says is taken back by half and said again by the large one
+        const flat_ = mix(float(1), float(0.24).div(l(e.col).max(0.05)).clamp(0.5, 1.9), smoothstep(0.006, 0.05, span).mul(0.4).add(0.5)), big = l(wide.col).div(0.24).clamp(0.45, 1.8); col.mulAssign(mix(float(1), flat_.mul(big), bank));
+        const bare = smoothstep(0.47, 0.56, m.r.mul(0.7).add(n.g.mul(0.3)).add(wide.h.sub(0.5).mul(0.12))).mul(bank); col.assign(mix(col, vec3(1.18, 1, 0.8).mul(l(col).mul(0.3).add(0.034)).mul(n.b.mul(0.5).add(0.75)), bare.mul(0.85)));
+      });
       // the scans are of red earth, and a sun at the horizon paints it once more: here it is dust
       col.assign(mix(vec3(col.dot(vec3(0.2126, 0.7152, 0.0722))), col, 0.6).mul(mix(vec3(1.27, 0.985, 0.85), vec3(0.99, 1.02, 0.86), bank)));
       // in the shade the sky paints everything blue, and grey earth under it is shallow water: it has to stay warmer than the road beside it. Small stones, the pale ones on top
       const pebble = smoothstep(0.62, 0.78, macro(G.mul(6.3)).r.mul(0.55).add(d.h.mul(0.45))).mul(bank.oneMinus()).toVar(); col.mulAssign(pebble.mul(0.55).add(0.94));
       // between the clods and the blades the glare is lost: a bank seen along its slope would mirror the sky and pass for snow
-      shy.assign(0.92); rough.assign(d.rough); normal.assign(bump(mix(d.n, e.n, k), G, 1.1)); low.assign(a.r.mul(0.62)); gloss.mulAssign(wild.oneMinus()); // earth drinks: puddles here and there, never a lake. And a lawn is a million blades: soaked as it is, no film of water lies on it
+      shy.assign(0.92); rough.assign(d.rough); /* and its blades are millimetres: from across the valley their relief was the same net once more, lit by every lamp */ normal.assign(bump(mix(d.n, e.n, k).mul(bank.mul(smoothstep(0.006, 0.04, span)).mul(-0.85).add(1)), G, 1.1)); low.assign(a.r.mul(0.62)); gloss.mulAssign(wild.oneMinus()); // earth drinks: puddles here and there, never a lake. And a lawn is a million blades: soaked as it is, no film of water lies on it
     }).ElseIf(kind.lessThan(PAVING + 0.5), () => {
       // the square as they drew them in 1935: fields of lava stone between bands of travertine that run on from the edges of the avenue. Bands from far away, slabs from close by, and every slab lies its own way
       const from = vec2(g.x.abs().sub(4.5), g.y.sub(75.3)).toVar(), u = mod(from, 6).toVar(), n = floor(from.div(6)).toVar(), near = min(u, u.sub(6).negate()).toVar(), foot = pixels(g).max(0.0008).toVar();
