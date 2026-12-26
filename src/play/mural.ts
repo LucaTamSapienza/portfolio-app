@@ -15,7 +15,7 @@ import { giantWall } from "./giant.ts";
 const { Fn, float, fwidth, mix, positionWorld, property, smoothstep, texture, uniform, uv, vec2, vec3, vec4, clamp: within, dot } = TSL as any;
 type N = any;
 /** Metres between the first roller and the last drip, how far ahead of the rider the first roller is, height of the paint above the ground. */
-const SPAN = 15, LEAD = 28, FOOT = 0.64, TALL = 4.52;
+const SPAN = 15, LEAD = 32, FOOT = 0.64, TALL = 4.52;
 
 /** One wall of paint, for the graph below. Every wall in the street is the same shader. */
 export interface Paint { art: Texture; under: Texture; order: Texture; /** Direction of growing u, on the ground. */ way?: Vector2; /** Foot and height of the paint, seconds of head start in metres (a wall that was there before the ride), number of the wall among the names given to `wallLight`. */ wall?: Vector4 }
@@ -41,13 +41,15 @@ export async function hang(g: Game, place: Place) {
   const colour = Fn(() => {
     const at = vec2(uv().x, uv().y.oneMinus()), p = vec2(dot((positionWorld as N).xz, way), (positionWorld as N).y).toVar(), z_ = p.x.add(wall_.z).negate(), when = texture(order, at).rgb.toVar(), a = macro(p.mul(0.37)).toVar(), b = macro(p.mul(2.1)).toVar(), wall = g.kit.surface("plaster_old", p), skin = texture(paint.relief, p.mul(2)).ra.mul(2).sub(1).toVar();
     // a loaded brush does not arrive everywhere at once
-    const now = (brush as N).sub(z_).div(SPAN).add(b.b.sub(0.5).mul(0.035)).toVar(), set = (dry as N).sub(z_).div(SPAN), ground = smoothstep(0, 0.018, now.sub(when.r)), last = smoothstep(0, 0.014, now.sub(when.g)).toVar();
+    const now = (brush as N).sub(z_).div(SPAN).add(b.b.sub(0.5).mul(0.035)).toVar(), set = (dry as N).sub(z_).div(SPAN), ground = smoothstep(0, 0.018, now.sub(when.r)),
+      // letters and figures come out of a can: a breath of dots runs a hand ahead of them, thicker and thicker
+      last = smoothstep(0, 0.014, now.sub(when.g).add(macro(p.mul(17)).r.sub(0.5).mul(0.075)).add(b.r.sub(0.5).mul(0.03))).toVar(), /** How whole the coat is here. A letter that nobody has painted yet has no outline either. */ whole = (x: N) => mix(smoothstep(0.02, 0.5, x), x, last), coat_ = whole(when.b).toVar();
     // the high grains of the plaster wear first, and more where there is only one coat: figures and letters have two or three
-    const thin = mix(0.17, 0.46, smoothstep(0.02, 0.1, when.g.sub(when.r)).oneMinus()), crisp = when.b.mul(when.b.oneMinus()).mul(4).toVar(), chips = macro(p.mul(vec2(7.3, 6.1))).toVar(),
+    const thin = mix(0.17, 0.46, smoothstep(0.02, 0.1, when.g.sub(when.r)).oneMinus()), crisp = coat_.mul(coat_.oneMinus()).mul(4).toVar(), chips = macro(p.mul(vec2(7.3, 6.1))).toVar(),
       // it lets go in flakes: how much of it there is falls slowly towards the edge, the noise says where it broke, and the break is as wide as a pixel or two at any distance
-      flake = when.b.add(b.b.sub(0.5).mul(0.26)).add(chips.b.sub(0.5).mul(0.55).add(chips.g.sub(0.5).mul(0.3)).add(wall.h.sub(0.5).mul(0.35)).mul(crisp)).sub(smoothstep(0.84, 1.06, wall.h.mul(0.66).add(a.b.mul(0.46))).mul(thin)).sub(0.5).toVar(), soft = within(fwidth(flake).mul(0.85), 0.035, 0.5).toVar(), cover = smoothstep(soft.negate(), soft, flake).toVar(),
+      flake = coat_.add(b.b.sub(0.5).mul(0.26)).add(chips.b.sub(0.5).mul(0.55).add(chips.g.sub(0.5).mul(0.3)).add(wall.h.sub(0.5).mul(0.35)).mul(crisp)).sub(smoothstep(0.84, 1.06, wall.h.mul(0.66).add(a.b.mul(0.46))).mul(thin)).sub(0.5).toVar(), soft = within(fwidth(flake).mul(0.85), 0.035, 0.5).toVar(), cover = smoothstep(soft.negate(), soft, flake).toVar(),
       // three coats are a millimetre thick: under an edge that hangs there is a thread of shade, the one that looks up catches the sun
-      over = texture(order, at.sub(vec2(0, 0.0032))).b.sub(when.b).toVar(), close = smoothstep(0.0035, 0.012, fwidth(p.y)).oneMinus().toVar(), hangs = smoothstep(0.06, 0.4, over).mul(cover.oneMinus()).mul(close).mul(0.42).toVar(), col = mix(texture(under, at).rgb, texture(art, at).rgb, last).toVar();
+      over = whole(texture(order, at.sub(vec2(0, 0.0032))).b).sub(coat_).toVar(), close = smoothstep(0.0035, 0.012, fwidth(p.y)).oneMinus().toVar(), hangs = smoothstep(0.06, 0.4, over).mul(cover.oneMinus()).mul(close).mul(0.42).toVar(), col = mix(texture(under, at).rgb, texture(art, at).rgb, last).toVar();
     // two years of sun and rain: chalky in places, streaks under the coping, dust at the foot
     const run = macro(p.mul(vec2(0.52, 0.05))).g, high = p.y.sub(wall_.x).div(wall_.y), streak = smoothstep(0.45, 0.8, run.add(high.mul(0.3)).add(a.r.mul(0.1))).mul(smoothstep(0.45, 1, high)), foot = smoothstep(0.35, 0.9, a.r.mul(0.5).add(float(1).sub(high.mul(5)).max(0).mul(0.6)));
     col.mulAssign(smoothstep(0.08, 0.45, over.negate()).mul(close).mul(0.22).add(1)); const old = within(set.sub(when.g).mul(1.4), 0, 1).toVar(), tone = a.r.sub(0.5).mul(0.2).add(1).mul(wall.h.sub(0.5).mul(0.28).add(1)); col.mulAssign(tone); col.assign(mix(col, mix(col, vec3(0.42, 0.39, 0.34), 0.13), smoothstep(0.35, 0.75, a.g).mul(old))); col.mulAssign(mix(vec3(1), vec3(0.62, 0.6, 0.56), streak.mul(0.45))); col.assign(mix(col, vec3(0.3, 0.27, 0.22), foot.mul(0.32)));
