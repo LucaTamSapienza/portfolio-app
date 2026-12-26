@@ -127,7 +127,7 @@ class Fleet {
   }
   private weigh() {
     this.spots.forEach((s, i) => {
-      const d = Math.hypot(s.x - this.x, s.z - this.z), far = this.at.filter(([at]) => d > at).length; if (far === this.thinned.get(i)) return; this.thinned.set(i, far); const one = far && this.at[far - 1][0] > FOLD ? this.fold(i, far - 1) : null;
+      const d = Math.hypot(s.x - this.x, s.z - this.z), far = Math.max(this.at.filter(([at]) => d > at).length, this.fine.some((f) => f.at === i) ? 1 : 0); /* who has its detail on is only a shadow and a reflection here */ if (far === this.thinned.get(i)) return; this.thinned.set(i, far); const one = far && this.at[far - 1][0] > FOLD ? this.fold(i, far - 1) : null;
       this.rough[i].forEach((m, k) => { const n = (m.material as Material).name; m.geometry = one && n === "atlas" ? one : ((far && this.slim?.[far - 1]) || this.full)[k]; m.visible = !(one && n === "paint"); });
     });
   }
