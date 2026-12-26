@@ -65,6 +65,13 @@ export function seams(paint: BufferGeometry, uv: [number, number], gap: number, 
   }
   if (!idx.length) return null; const g = new BufferGeometry(), m = pos.length / 3; g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("color", new Float32BufferAttribute(ink, 3)); for (const k of ["uv", "uv1"]) g.setAttribute(k, new Float32BufferAttribute(Array.from({ length: m * 2 }, (_, i) => uv[i % 2]), 2)); g.setIndex(idx); return arrange(g);
 }
+/** From across a square a car is a mass on four dark wheels, and with twenty centimetres of light under it it stands on its toes. Seen small it sits a little lower on wheels a little larger, and between the axles there is what there is under any car: dark. */
+export function stance(all: BufferGeometry[], atlas: BufferGeometry, at: [number, number, number, number], R: number, uv: [number, number] | null): BufferGeometry {
+  for (const g of all) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), c = z > 0 ? at[1] : at[2]; if (g === atlas && Math.hypot(z - c, y - R) <= R + 0.016 && Math.abs(x) >= at[0] - 0.115) P.setXYZ(i, x + Math.sign(x) * 0.014, y * 1.17, c + (z - c) * 1.17); else P.setY(i, y - 0.04);
+  } g.computeBoundingSphere(); }
+  if (!uv) return atlas; const { bar, done } = bars(uv), w = at[0] - 0.1; bar([0, 0.34, at[2] - 0.34], [0, 0.34, at[1] + 0.32], w, 0.2, [0.02, 0.02, 0.021]); const g = mergeGeometries([atlas, done()])!; g.userData.arranged = true; g.computeBoundingSphere(); return g;
+}
 /** The strip of rubber along the doors that takes the blows of other people's doors, and under them the sill that nobody has ever washed. It follows the steel: at every hand the widest point of the body is asked for. */
 export function strips(paint: BufferGeometry, uv: [number, number]): BufferGeometry {
   const P = paint.attributes.position, I = paint.index!, pos: number[] = [], nor: number[] = [], ink: number[] = [], idx: number[] = [], A = new Vector3(), B = new Vector3(), C = new Vector3();

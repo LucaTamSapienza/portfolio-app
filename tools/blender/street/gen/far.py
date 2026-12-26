@@ -128,7 +128,9 @@ def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
                     S.bag.quad("farb", "far", top - V, U, V, 2.6, k, tint=clip(dye), mask=lambda *_: (1, 0, 0, 1), N=n, **F); S.bag.quad("farb", "far", top - V - UP * .22, U, UP, 2.6, .22, tint=clip(dye * .9), mask=lambda *_: (1, 0, 0, 1), **F)
 def tree(S, q, base, k, rng):
     from .field import tree as crown
-    v = int(rng.integers(2)); S.parts.place(f"fartree{v}", crown(v), (q[0], ground_y(S, *q, base) - .3 * k, q[1]), rng.uniform(0, 6), (k * rng.uniform(.8, 1.3), k * rng.uniform(.75, 1.2), k * rng.uniform(.8, 1.3)), "#ffffff", rng.random())
+    v = int(rng.integers(2)); y = ground_y(S, *q, base) - .3 * k; q = np.asarray(q, float); near = min((r.at(float(r.project(q[None])[0][0]), 0)[0] for r in S.plan.roads.values()), key=lambda c: np.hypot(*(c - q))); d = (near - q) / max(1, np.hypot(*(near - q)))
+    # its light is read outside the crown, on the side of whoever passes: in the middle of its own leaves it is always night, and it was a blue shape cut out of paper
+    S.parts.place(f"fartree{v}", crown(v), (q[0], y, q[1]), rng.uniform(0, 6), (k * rng.uniform(.8, 1.3), k * rng.uniform(.75, 1.2), k * rng.uniform(.8, 1.3)), "#ffffff", rng.random(), probe=(q[0] + d[0] * 2.7 * k, y + 2.3 * k, q[1] + d[1] * 2.7 * k))
 def edge(S, base):
     """Between the fields and the blocks: hedgerows where one strip ends, a few low houses that were here before everybody."""
     rng = np.random.default_rng(911); x0, z0, x1, z1 = S.plan.d["bounds"]; keep = unary_union([landmarks.room(S.plan, 9)] + [r.ribbon(-r.width / 2 - 16, r.width / 2 + 16) for r in S.plan.roads.values()])

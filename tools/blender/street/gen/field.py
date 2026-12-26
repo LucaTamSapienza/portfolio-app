@@ -50,9 +50,9 @@ class Field:
             for z in np.arange(150, 262, .92):
                 q = np.array([x, z]) + dice.uniform(-.4, .4, 2); t, off = main.project(q[None]); off = abs(float(off[0])); luck = dice.random(4)
                 if not 6 < off < 46: continue
-                rise = s.y(*q) - s.y(*main.at(float(t[0]), 0)[0]); thick = np.clip((rise - .35) / .45, 0, 1) * (.72 + .28 * np.tanh(2 * lump(q[0] * 1.7 + 4, q[1] * 1.7)))
+                rise = s.y(*q) - s.y(*main.at(float(t[0]), 0)[0]); thick = np.clip((rise - .12) / .3, 0, 1) * (.86 + .22 * np.tanh(2 * lump(q[0] * 1.7 + 4, q[1] * 1.7)))
                 if luck[0] > thick or not s.free(q, .3): continue
-                v = int(luck[1] * 3); k = .85 + .5 * luck[2]; n += 1; place(f"tallheath{v}", heath(v), s.at(q), luck[3] * 6.28, (k, k * (.75 + .4 * luck[1]), k), "#ffffff", luck[2])
+                v = int(luck[1] * 3); k = 1.05 + .55 * luck[2]; n += 1; place(f"tallheath{v}", heath(v), s.at(q), luck[3] * 6.28, (k, k * (.55 + .4 * luck[1]), k), "#ffffff", luck[2])
         print(f"   field: {n} paces of grass on the humps")
         s.reeds(rng); s.fence(rng); s.garden(rng); s.rubbish(rng)
         for lying, path, r in s.posts:      # a post that is down lies on the earth all along: nothing hangs from its own wires

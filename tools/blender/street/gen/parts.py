@@ -72,6 +72,8 @@ def window(w, h, state, d=.2):
         if kind == "bars":
             for x in np.arange(-w / 2 + .06, w / 2 - .03, .115): p.box((x, h / 2, -.05), (.014, h, .014), rough=.6, metal=.0, faces="lrf")
             for y in (h * .12, h * .5, h * .88): p.box((0, y, -.045), (w, .03, .008), rough=.6)
+            if v:      # whoever lives at the height of the street lets the roller down at dusk: laths of wood, a chink of light between two of them where the cord has given way
+                for k in range(int(h / .048)): slip = .006 * (k % 9 == 4); p.quad((-w / 2 + .01, h - (k + 1) * .048 - slip, -d + .10), X, v3(0, .048, .013), w - .02, .046, tint=np.array(col("#6d5a41")) * (.86 + .14 * ((k * 7) % 5) / 4), own=0, rough=.62, grime=.25 + .3 * (k % 2))
     l, r = (float(q) if q else 0 for q in (state.partition(":")[2] + ",0").split(",")[:2]) if state.startswith("shut") else (0, 0); return reach(-w / 2 - (w / 2 + .06 if l > 1.2 else .06), w / 2 + (w / 2 + .06 if r > 1.2 else .06), 0, h, "trim")(b)      # an open leaf lies on the wall beside the window
 def surround(w, h, kind):
     """Stucco and stone around an opening. The instance colour is the colour of the stone."""
