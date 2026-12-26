@@ -12,7 +12,7 @@ import { kerbside } from "./kerbside.ts";
 import { loadLevel, type Behind } from "./level.ts";
 import { monument } from "./monument.ts";
 import { lampOf, type Place } from "./place.ts";
-import { stains } from "./stains.ts";
+import { stains, standing } from "./stains.ts";
 import { Sweep } from "./sweep.ts";
 import { Thrift } from "./thrift.ts";
 import { loadTrees } from "./trees.ts";
@@ -26,7 +26,7 @@ export async function dress(g: Game, p: Place) {
   }
   if (!grey && p.plan.colosseum && (await monument(g, p))) skip.add("colosseum");
   if (!grey) {
-    const all = await Promise.all([kerbside(p, g.assets, { light: tier.lod === 1 }), furniture(p, g.assets, { light: tier.lod === 1 })]), under = all.flatMap((k) => k?.under ?? []); if (under.length) p.root.add(stains(under));
+    const all = await Promise.all([kerbside(p, g.assets, { light: tier.lod === 1 }), furniture(p, g.assets, { light: tier.lod === 1 })]), under = [...all.flatMap((k) => k?.under ?? []), ...(p.level && tier.lod !== 1 ? standing(p.level, (HOURS[p.name].damp ?? 0) > 0.3) : [])]; if (under.length) p.root.add(stains(under, (x, z) => p.ground.height(x, z)));
     for (const k of all) if (k) { k.kinds.forEach((n) => skip.add(n)); p.root.add(k.root); p.watch.push((x, z) => k.update(x, z)); }
   }
   if (finished) p.root.add(grates(p, tier.aniso));

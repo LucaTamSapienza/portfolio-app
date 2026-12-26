@@ -39,13 +39,13 @@ function rolling(g: BufferGeometry, at: [number, number, number, number], R: num
   for (let i = 0; i < P.count; i++) if (!inside(i)) out[top(i)] = 1; const all = out.slice(); for (let i = 0; i < P.count; i++) out[i] = 1 - all[top(i)]; return out;
 }
 /** Turned front wheels, and tyres of the grey that tyres are: `at` is half the track and the two axles, `R` the wheel. `slot`: closer to the middle of the car than this, what lies between the spokes of a hub cap is a hole. */
-export function wheels(g: BufferGeometry, at: [number, number, number, number], R: number, turn: number, slot = 0, /** From across a square under floodlights a grey tyre is the colour of the stones, and the car floats: seen small it is as dark as one remembers it. */ dark = 1) {
+export function wheels(g: BufferGeometry, at: [number, number, number, number], R: number, turn: number, slot = 0, /** A spot of the sheet that is neither smooth nor metal: with a low sun along the street, clean silver rims burn like lamps. */ matt?: [number, number], /** From across a square under floodlights a grey tyre is the colour of the stones, and the car floats: seen small it is as dark as one remembers it. */ dark = 1) {
   const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, c = Math.cos(turn), s = Math.sin(turn), mine = rolling(g, at, R);
   for (let i = 0; i < P.count; i++) {
     if (!mine[i]) continue;
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), side = Math.sign(x), front = z > 0, d = Math.hypot(z - (front ? at[1] : at[2]), y - R);
     if (y < 0.06 && d > R * 0.7) P.setX(i, x + side * Math.sign(Math.abs(x) - at[0]) * 0.009 * (1 - y / 0.06)); /* what the weight takes from the foot of a tyre comes out at its sides */
-    if (slot && d > 0.05 && d < 0.178 && Math.abs(x) < slot) { P.setX(i, x - side * 0.036); C.setXYZ(i, 0.02, 0.02, 0.021); } else if (d > R * 0.7) C.setXYZ(i, C.getX(i) * dark * 0.8, C.getY(i) * dark * 0.86, C.getZ(i) * dark * 0.94); else if (dark < 1) C.setXYZ(i, C.getX(i) * 0.62, C.getY(i) * 0.62, C.getZ(i) * 0.64); /* and a pale hub on a pale car on pale stones is no wheel either */ if (!front || !turn) continue;
+    if (slot && d > 0.05 && d < 0.178 && Math.abs(x) < slot) { P.setX(i, x - side * 0.036); C.setXYZ(i, 0.02, 0.02, 0.021); } else if (d > R * 0.7) C.setXYZ(i, C.getX(i) * dark * 0.8, C.getY(i) * dark * 0.86, C.getZ(i) * dark * 0.94); else { /* two years of brake dust: brown, thicker where the holes are, and a pale hub on a pale car on pale stones is no wheel either */ if (matt) for (const u of [g.attributes.uv, g.attributes.uv1]) u.setXY(i, ...matt); const k = 0.38 * (dark < 1 ? 0.62 : 1) * (1 - 0.3 * Math.min(1, d / (R * 0.6)) * (0.7 + 0.3 * Math.sin(Math.atan2(y - R, z) * 3 + x * 40))); C.setXYZ(i, C.getX(i) * k, C.getY(i) * k * 0.95, C.getZ(i) * k * 0.88); } if (!front || !turn) continue;
     const X = P.getX(i) - side * at[0], Z = z - at[1]; P.setXYZ(i, side * at[0] + X * c + Z * s, y, at[1] + Z * c - X * s); const a = N.getX(i), b = N.getZ(i); N.setXYZ(i, a * c + b * s, N.getY(i), b * c - a * s);
   }
 }
