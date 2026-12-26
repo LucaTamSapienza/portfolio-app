@@ -91,6 +91,8 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   // when the sky closes somebody gets up and turns the light on: window after window, warm, each with its own bulb
   // `at` is how far along the darkness each of them is
   const L = place.level, d = rng(5), rooms = L ? [[-24, 84, 24, 215, 0.3], [24, 160, 152, 205, 0.42]].flatMap(([x0, z0, x1, z1, share]) => L.rooms(/^(w_|wF_|win_g|win_stair)/, x0, z0, x1, z1).filter(() => d() < share)).map((id) => { const k = 0.35 + d() * 0.7, w = d(); return { id, at: 0.4 + d() * 0.6, on: false, c: [1.1 * k, (0.68 - w * 0.14) * k, (0.36 - w * 0.15) * k] as const }; }) : [];
+  // the office block beside the cat came with eight panes lit as white as paper: a bulb behind a curtain is warm, and no two are as strong
+  L?.info.lit?.forEach(([id]) => { const k = 0.2 + ((id * 0.618) % 1) * 0.22; L.glow(id, k, 0.6 * k, 0.29 * k); });
   L?.rooms(/^shop_(open|half)/, -999, -999, 999, 999).forEach((id) => { const k = 0.55 + d() * 0.4; L.glow(id, 1.05 * k, 0.8 * k, 0.52 * k); });
   // their light is that of the middle of the street, not that of the lamp the rider happens to pass under
   if (g.soft) mesh.userData.soft = paper.under.userData.soft = softAt(g.soft, 75, 2, middle(75)); mesh.visible = paper.under.visible = false; place.root.add(mesh, paper.under); asMoving(mesh);
