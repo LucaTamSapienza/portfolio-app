@@ -119,6 +119,8 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
   const lit = (x: number, y: number, z: number) => { const s = softAt(g.soft!, x, y, z), n = light?.shade; if (plan.rain && clear_ && n) for (const m of s.at) { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= i % 3 === 0 ? n.r / clear_.r : i % 3 === 1 ? n.g / clear_.g : n.b / clear_.b; }
     // at night who stands in front of floodlit stone has one warm side and one that is nearly lost. The grid of the light is two metres wide and evens them out
     if (sun <= 0) { const L = (m: number, c: number) => { const e = s.at[m].elements; return 0.3 * e[c * 3] + 0.6 * e[c * 3 + 1] + 0.1 * e[c * 3 + 2]; }; let mean = 0; for (let m = 0; m < 4; m++) for (let c = 0; c < 3; c++) mean += L(m, c) / 12; for (let m = 0; m < 4; m++) for (let c = 0; c < 3; c++) { const k = Math.min(1.9, Math.max(0.55, (L(m, c) / (mean || 1)) ** 0.75)), e = s.at[m].elements; e[c * 3] *= k * (k > 1 ? 1.06 : 1); e[c * 3 + 1] *= k; e[c * 3 + 2] *= k * (k > 1 ? 0.92 : 1); } }
+    // and away from the lamps he is a stop darker: he was as bright in the middle of the square as under a post
+    if (place.colosseum) { let near = 99; for (const l of place.bulbs) near = Math.min(near, Math.hypot(l.at.x - x, l.at.z - z)); const k = 1 - 0.45 * smooth(4, 11, near); for (const m of s.at) m.multiplyScalar(k); }
     return s; };
   const seen = !grey ? Math.min(BY_DAY, SEEN[small]) : plan.rain ? Math.min(BY_DAY, SEEN[small]) : SEEN[small], things: Object3D[] = [];
   void g.rider.later.then(async () => {
@@ -154,9 +156,9 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
         const jump = c.eyes.map((e, i) => { const p = c.g.who[i], was = e.away; e.see(g.rig.camera, cut, p.x, p.y, p.z); if (e.away !== was) c.g.sew(i, e.away); return e.away !== was; }); if (jump.includes(true)) for (const k of ["position", "normal"]) { const a = c.g.mesh.geometry.attributes[k] as BufferAttribute; a.clearUpdateRanges(); a.needsUpdate = true; } else c.g.step(dt, (i) => c.eyes[i].away);
         c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = SITS.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam, p); traces!.shoes(p); if (sit) traces!.seat(p); });
       }
+      for (const p of posts) if (Math.hypot(p.x - cam.x, p.z - cam.z) < 45) traces.post(p.x, p.y, p.z, p.half, p.tall, cam);
       screens!.end(); traces.end(); for (const d of dogs) { const both = d.him.mesh.visible && d.man.him.mesh.visible; d.him.mesh.visible = d.man.him.mesh.visible = d.leash.mesh.visible = both; if (d.leash.mesh.visible) d.tie(); }
     }, dispose() { off = true; },
-      for (const p of posts) if (Math.hypot(p.x - cam.x, p.z - cam.z) < 45) traces.post(p.x, p.y, p.z, p.half, p.tall, cam);
   };
 };
 

@@ -29,7 +29,7 @@ const SPINE = 3, L_HAND = 9, R_HAND = 17, FEET = [13, 21], NECK = 4, HEAD = 5;
 const U_L = 7, F_L = 8, U_R = 15, F_R = 16, ARMS: Record<string, [bone: number, x: number, y: number, z: number][]> = {
   umbrella: [[U_R, -0.3, -0.88, 0.36], [F_R, 0.2, 0.78, 0.59], [R_HAND, 0.45, 0.3, 0.84]],
   /** A bunch rests on a forearm, at the height of a belt: held up to the chin it was a mask. */
-  bunch: [[U_L, 0.16, -0.97, 0.12], [F_L, -0.22, 0.06, 0.97], [L_HAND, -0.3, 0.12, 0.95]],
+  bunch: [[U_L, 0.16, -0.97, 0.12], [F_L, -0.22, 0.06, 0.97], [L_HAND, -0.3, 0.12, 0.95], [U_R, -0.3, -0.93, -0.22], [F_R, 0.2, -0.9, 0.38], [R_HAND, 0.3, -0.92, 0.22]],
   pocket: [[U_R, -0.3, -0.93, -0.22], [F_R, 0.2, -0.9, 0.38], [R_HAND, 0.3, -0.92, 0.22]],
   hip: [[U_L, 0.66, -0.7, -0.28], [F_L, -0.74, -0.56, 0.36], [L_HAND, -0.72, -0.62, 0.3]],
   shade: [[U_R, -0.72, 0.12, 0.68], [F_R, 0.72, 0.66, 0.02], [R_HAND, 0.95, 0.22, 0.12]],
@@ -86,7 +86,11 @@ export const KITS = {
   cup: (t) => { const c = from(t.r, 0.02, 0.01, 0.02); t.rod(from(c, 0, -0.022, 0), from(c, 0, 0.035, 0), 0.018, 0.03, [0.62, 0.6, 0.56], R_HAND, 8); },
   bags: (t, w) => { bag(t, t.l, w.second, L_HAND); bag(t, t.r, PAPER, R_HAND, 0.8); },
   shopper: (t, w) => { bag(t, t.l, w.second, L_HAND, 0.7); },
-  roses: (t) => { const c = from(t.l, -0.05, 0.03, 0.02); let k = 0; for (let j = 0; j < 14; j++) { const a = j * 2.4, r = 0.028 * Math.sqrt(j), top = from(c, 0.06 + Math.cos(a) * r * 1.5, 0.15 + ((k = (k * 7 + 3) % 10) - 5) * 0.004, 0.1 + Math.sin(a) * r * 1.5); if (j % 2) t.rod(from(c, 0, -0.16, 0), top, 0.004, 0.004, [0.03, 0.08, 0.025], L_HAND, 3); t.lump(top, 0.021, 0.026, 0.021, j % 5 === 4 ? [0.5, 0.42, 0.36] : [0.33, 0.008, 0.012], L_HAND, 1, 5); } t.rod(from(c, 0, -0.17, -0.03), from(c, 0.05, 0.09, 0.085), 0.02, 0.085, [0.42, 0.42, 0.4], L_HAND, 7); const q = from(t.r, 0, 0.02, 0.01); t.rod(from(q, 0, -0.16, -0.02), from(q, 0, 0.2, 0.05), 0.003, 0.003, [0.03, 0.08, 0.025], R_HAND, 3); t.lump(from(q, 0, 0.22, 0.055), 0.022, 0.028, 0.022, [0.33, 0.008, 0.012], R_HAND, 1, 6); },
+  /** Eleven buds in the mouth of a paper cone, the middle ones higher, with green between them and round them. */
+  roses: (t) => {
+    const c = from(t.l, -0.05, 0.03, 0.02), a = from(c, 0, -0.17, -0.03), b = from(c, 0.05, 0.09, 0.085), d = b.clone().sub(a).normalize(), u = v3(1, 0, 0).addScaledVector(d, -d.x).normalize(), v = d.clone().cross(u), at = (e: number, r: number, up: number) => b.clone().addScaledVector(u, Math.cos(e) * r).addScaledVector(v, Math.sin(e) * r).addScaledVector(d, up), RED: RGB[] = [[0.2, 0.006, 0.01], [0.28, 0.008, 0.012], [0.14, 0.005, 0.009]], GREEN: RGB = [0.025, 0.055, 0.02];
+    t.rod(a, b, 0.02, 0.078, [0.3, 0.29, 0.26], L_HAND, 9); t.lump(at(0, 0, 0.002), 0.066, 0.022, 0.066, GREEN, L_HAND, 1, 8); for (let j = 0; j < 11; j++) { const r = 0.02 * Math.sqrt(j); t.lump(at(j * 2.4, r, 0.05 - 5 * r * r + 0.008 * Math.sin(j * 5)), 0.019, 0.023, 0.019, RED[j % 3], L_HAND, 1, 6); } for (let j = 0; j < 7; j++) t.lump(at(j * 0.9 + 0.3, 0.072, 0.012 + 0.008 * Math.sin(j * 3)), 0.02, 0.014, 0.018, GREEN, L_HAND, 1, 5);
+  },
   broom: (t) => { const a = from(t.r, 0, 0, 0), b = from(t.l, 0, 0, 0), d = b.clone().sub(a).normalize(), foot = b.clone().addScaledVector(d, Math.max(0.1, (b.y - 0.13) / Math.max(-d.y, 0.3))); t.rod(a.clone().addScaledVector(d, -0.28), foot, 0.012, 0.012, WOOD, L_HAND, 5); t.rod(foot, from(foot, d.x * 0.05, -0.12, d.z * 0.05), 0.03, 0.085, [0.3, 0.24, 0.1], L_HAND, 7); },
   beater: (t) => { const a = from(t.r, 0, 0, 0), d = v3(0.05, -0.12, 1).normalize(), e = a.clone().addScaledVector(d, 0.42); t.rod(a.clone().addScaledVector(d, -0.08), e, 0.009, 0.008, WOOD, R_HAND, 5); t.lump(e.clone().addScaledVector(d, 0.11), 0.09, 0.012, 0.12, [0.36, 0.22, 0.1], R_HAND, 1, 9); },
 } satisfies Record<string, Kit>;
