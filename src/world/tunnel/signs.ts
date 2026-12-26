@@ -3,8 +3,8 @@ import { BoxGeometry, CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace,
 import { arrange, solid } from "../../core/matter.ts";
 import { HALF } from "../bore.ts";
 
-/** They stand out from the wall like the ones that lead to an exit: far enough to clear it, high enough to ride under. */
-export const SIGN_SIDE = HALF - 1.06, SIGN_HEIGHT = 2.78;
+/** They stand out from the wall like the ones that lead to an exit: far enough to clear it where the vault leans in and the road bends (at one metre the wall cut a slice off the 21), high enough to ride under. */
+export const SIGN_SIDE = HALF - 1.56, SIGN_HEIGHT = 2.78;
 const W = 1.62, H = 0.81, made = new Map<number, Material>(); let shell: Material | null = null;
 
 /** Somebody running to the left, drawn with a thick pen. `k` is how tall they are. */
@@ -26,6 +26,6 @@ export function ageSign(n: number) {
   }
   if (!shell) { shell = solid({ color: 0x0b0a09, lit: 0, specular: 0, shine: 1 }, "sign_box"); shell.userData.shared = true; }
   // the box has no front of its own: a millimetre behind the sheet it would fight with it from far away
-  const box = new BoxGeometry(W, H, 0.16), o = new Group(), bar = (y: number) => new BoxGeometry(1.0, 0.045, 0.045).translate(0.62, y, -0.1); box.setIndex([...box.index!.array].filter((_, i) => i < 24 || i > 29));
+  const box = new BoxGeometry(W, H, 0.16), o = new Group(), bar = (y: number) => new BoxGeometry(1.5, 0.045, 0.045).translate(0.87, y, -0.1); box.setIndex([...box.index!.array].filter((_, i) => i < 24 || i > 29));
   o.add(new Mesh(arrange(new PlaneGeometry(W, H).translate(0, 0, 0.08)), m), new Mesh(arrange(box), shell), new Mesh(arrange(bar(0.24)), shell), new Mesh(arrange(bar(-0.24)), shell)); o.children.forEach((c) => (c.receiveShadow = true)); return o;
 }
