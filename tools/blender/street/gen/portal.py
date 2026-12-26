@@ -148,10 +148,10 @@ def weather(S, ch, mat, tint, O, U, N, face, prof, chart, corner, reach):
     from .ground import earclip, polys
     from .walls import story
     x0, x1 = corner[0], reach[1]; ground = lambda u: float(S.plan.y(*(O + U * (x0 + u))[[0, 2]])) - float(O[1])
-    for sg, tone, wide in ((-1, 1.22, 1.5), (1, .74, 2.1)):
-        x = sg * (8.25 + 4.35 / 2 + rng.uniform(-.3, .3)); y = min(3.3, float(prof(x)) - 1.6); w = wide * rng.uniform(.9, 1.1); h = w * rng.uniform(.5, .7); a = np.linspace(0, 2 * np.pi, 23)[:-1]
+    for sg, tone, wide in ((-1, 1.06, 1.5), (1, .80, 2.1)):
+        x = sg * (8.25 + 4.35 / 2 + rng.uniform(-.3, .3)); y = min(3.3, float(prof(x)) - 1.6); w = wide * rng.uniform(.9, 1.1); h = w * rng.uniform(.5, .7); a = np.linspace(0, 2 * np.pi, 41)[:-1]      # the edge of a trowel, straight where the arm went straight: round and pale it was a pillow hung on the wall
         if y < 1.2 or abs(x) + w / 2 > reach[sg]: continue
-        Q = np.stack([x + np.sign(np.cos(a)) * abs(np.cos(a)) ** .5 * w / 2, y + np.sign(np.sin(a)) * abs(np.sin(a)) ** .5 * h / 2], 1) + rng.normal(0, .035, (22, 2)); g = Polygon(Q).buffer(0)
+        Q = np.stack([x + np.sign(np.cos(a)) * abs(np.cos(a)) ** .22 * w / 2, y + np.sign(np.sin(a)) * abs(np.sin(a)) ** .30 * h / 2 + .10 * h * np.cos(a * 1.0 + sg), ], 1) + rng.normal(0, .022, (40, 2)) + np.repeat(rng.normal(0, .045, (10, 2)), 4, 0); g = Polygon(Q).buffer(0)
         for shape, k, out in ((g, tone * .82, .0078), (g.buffer(-.035), tone, .0092)):
             for q in polys(shape):
                 V, F = earclip(q); V, F = np.asarray(V, float), np.asarray(F); c = np.cross(U * 1.0, UP) @ N; d = (V[F[:, 1]] - V[F[:, 0]]), (V[F[:, 2]] - V[F[:, 0]]); F = np.where(((d[0][:, 0] * d[1][:, 1] - d[0][:, 1] * d[1][:, 0]) * c < 0)[:, None], F[:, ::-1], F)

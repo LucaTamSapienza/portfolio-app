@@ -155,7 +155,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
-    const tree = /^far(pine|holm)/.exec(g.name); if (ctx.pines && tree) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ kind: tree[1], x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.62), 1.4) }); continue; }
+    const tree = /^far(pine|holm)/.exec(g.name); if (ctx.pines && tree) { for (let i = g.from; i < g.from + g.count; i += ctx.light && tree[1] === "holm" ? 2 : 1) farPines.push({ kind: tree[1], x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.62), 1.4) }); continue; }
     if (ctx.light && BARE.test(g.name)) continue; // the second half of the leaves of a hedge too
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const mat = matOf(src), far = g.name.startsWith("far");
