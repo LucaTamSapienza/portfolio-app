@@ -222,7 +222,7 @@ def palace(S, b):
         for x0, x1 in sorted((h[0], h[1]) for h in o.holes if h[2] < pl < h[3]) + [(past, past)]:
             if x0 - x > .08: S.bag.sweep(ch, pmat, [o.at(x, pl), o.at(x0, pl)], [(off, 0), (off - .012, .022), (-.002, .04)], side=N, tint=(*np.clip(ptint * .88, 0, 1), age), dens=6, uv0=o.uvo)
             x = x1
-        B = skin.wall(o, pl, y1 - .12, "plaster", base, damp=D, fine=fl + 2.5, courses=(.46, .024) if rustic else None, foot=.12, step=None if rustic else .55)
+        B = skin.wall(o, pl, y1 - .12, "plaster", base, damp=D, fine=fl + 2.5, courses=(.46, .024) if rustic else None, foot=.12, step=None if rustic else .8)
         o.levels = [fl + H0 + (f - 1) * H for f in range(1, n)]
         # above
         for f in range(1, n):

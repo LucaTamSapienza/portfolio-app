@@ -165,7 +165,7 @@ def cabinet(k):
 def nights(S, w):
     """What the painters did not do. The mural is two years old and the first metre and a half of it belongs to everybody: signatures one over the other, plaster
     that the damp pushed off with the paint on it, black from the coping, grass where the wall meets the pavement. The words that tell something stay clean.
-    Here are the things with a thickness; names and streaks are in the painting (tools/mural/wall.py, whose LOST is the same list of holes), because the painting lies over the wall and would hide them."""
+    Here are the things with a thickness; names and streaks are in the painting (tools/mural/wall.py, whose LOST is the same list of holes), because the painting lies over the wall and would hide them. A phone sees the holes without what is in them."""
     z = S.plan.d["zones"].get("mural"); faces = S.faces.get(w.get("id")) or []
     if not z or not faces: return
     rng = np.random.default_rng(4100); words = z.get("words", []); clear = lambda a, b: a > z["from"] and b < z["to"] and not any(a < q + WORDS and b > p - WORDS for p, q in words)
@@ -176,7 +176,7 @@ def nights(S, w):
             u = (v - f["o"][2]) / f["u"][2]
             if 0 <= u < f["width"]: return f, u
     def lay(f):
-        N = np.array(f["n"]); return At(S, S.chunk([np.array(f["o"])[[0, 2]] + np.array(f["u"])[[0, 2]] * f["width"] / 2], 40), np.array(f["o"]) * v3(1, 0, 1), np.array(f["u"]), f["width"], N, f["ground"], f["ground"] + f["slope"] * f["width"], (.70, .665, .60), .8, 7, (0, 0))
+        N = np.array(f["n"]); return At(S, "rich_" + S.chunk([np.array(f["o"])[[0, 2]] + np.array(f["u"])[[0, 2]] * f["width"] / 2], 40), np.array(f["o"]) * v3(1, 0, 1), np.array(f["u"]), f["width"], N, f["ground"], f["ground"] + f["slope"] * f["width"], (.70, .665, .60), .8, 7, (0, 0))
     lost = 0
     for v, wide, tall in ((79.5, 3.6, 1.05), (109.0, 4.4, .85), (136.2, 3.4, 1.15), (87.6, 1.5, .6), (164.5, 2.4, .8)):
         got = on(v)

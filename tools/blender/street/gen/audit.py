@@ -9,7 +9,7 @@ SIDE, FLUSH = .28, .10      # how far a slab goes past its door on each side, an
 class Front:
     """One side of a building in its own metres: `u` along the wall, `y` the height. Whoever builds it writes down what it is made of."""
     def open(s, S, name, w, ground):
-        s.name, s.w, s.ground = name, w, ground; s.levels, s.slabs, s.trims, s.pipes, s.hung, s.queue, s.voids = [], [], [], [], [], [], []; s.bands, s.feet, s.rises, s.skirts = [], [], [], []; S.fronts.append(s); return s
+        s.name, s.w, s.ground = name, w, ground; s.levels, s.slabs, s.trims, s.pipes, s.hung, s.queue, s.voids = [], [], [], [], [], [], []; s.bands, s.feet, s.rises, s.skirts, s.inlets = [], [], [], [], []; S.fronts.append(s); return s
     def note(s, build, u, y, scale=1.0, name=""):
         """Pieces that take room on a wall carry it with them: `reach` = (left, right, foot, head), `role` = trim, pipe or box."""
         r = getattr(build, "reach", None)
@@ -54,9 +54,9 @@ def faults(fronts):
             if not any(a - .1 <= u <= b + .1 and c - .06 < hi < d + .3 for a, b, c, d in f.bands): out.append(f"{f.name}: the {name} at u {u:.2f} ends in the middle of the wall, height {hi:.2f}")
         run = {}
         for q in f.pipes: u = (q[0] + q[1]) / 2; run.setdefault(next((k for k in run if abs(k - u) < .15), u), []).append(q)
-        for u, l in run.items():      # pipes come in lengths: one after the other they reach the ground, and the gutter or a cornice
+        for u, l in run.items():      # pipes come in lengths: one after the other they reach the ground, or the collar where they go into the wall (`inlets`), and the gutter or a cornice
             l = sorted(l, key=lambda q: q[2]); lo, hi = l[0][2], max(q[3] for q in l)
-            if lo > f.ground + .45: out.append(f"{f.name}: the pipe at u {u:.2f} stops {lo - f.ground:.2f} m over the pavement")
+            if lo > f.ground + .45 and not any(abs(a - u) < .1 and abs(b - lo) < .1 for a, b in f.inlets): out.append(f"{f.name}: the pipe at u {u:.2f} stops {lo - f.ground:.2f} m over the pavement")
             for a, b in zip(l, l[1:]):
                 if b[2] > a[3] + .12: out.append(f"{f.name}: the pipe at u {u:.2f} is broken between {a[3]:.2f} and {b[2]:.2f}")
             if f.bands and not any(c - 1.2 < hi for a, b, c, d in f.bands if c > f.ground + 3 and c == max(q[2] for q in f.bands)): out.append(f"{f.name}: the pipe at u {u:.2f} ends in the middle of the wall, height {hi:.2f}")
