@@ -23,7 +23,7 @@ export interface LevelInfo {
   /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
-export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[]; /** Metres of old cobbles left bare along the kerbs of its asphalt. */ setts?: number }
+export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ stone?: [number, number, number]; shade?: readonly number[]; /** Metres of old cobbles left bare along the kerbs of its asphalt. */ setts?: number }
 /** A pine beyond the edge of the plan. */
 export interface FarPine { x: number; y: number; z: number; yaw: number; scale: number }
 
@@ -124,7 +124,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = e5(r, g, b);
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 
-  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb), low: horizon(info.sun?.toward), bare: info.bare && new Color(...info.bare) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
+  const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb), stone: ctx.stone, low: horizon(info.sun?.toward), bare: info.bare && new Color(...info.bare) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
   const meshes = (g: Object3D) => { const l: Mesh[] = []; g.updateMatrixWorld(true); g.traverse((o) => { if ((o as Mesh).isMesh) l.push(o as Mesh); }); return l; };
   const S = meshes(still.scene), P = meshes(parts.scene), split = (m: Mesh) => (m.userData.name ?? m.name).split("|") as [string, string]; const matOf = (m: Mesh) => (m.material as any).name as string;
   await ctx.kit.prepare(new Set([...S, ...P].map(matOf).concat("net", ctx.setts ? "sampietrini" : [])));

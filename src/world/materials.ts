@@ -47,7 +47,7 @@ export class StreetKit {
   /** Fetches what a list of materials needs. */
   async prepare(names: Iterable<string>) {
     const files = new Set<string>(["macro"]), sets = new Set<string>(["plaster_old", "concrete"]);
-    for (const n of names) { const s = MATERIALS[n]?.set; if (s) sets.add(s); if (n === "land") sets.add("dirt"); if (n === "leaf") files.add("leaves"); if (n === "decal" || n === "net") files.add("signs_c").add("signs_n"); if (n === "prop") sets.add("paint"); }
+    for (const n of names) { const s = MATERIALS[n]?.set; if (s) sets.add(s); if (n === "land") sets.add("dirt"); if (n === "sampietrini") sets.add("asphalt"); if (n === "leaf") files.add("leaves"); if (n === "decal" || n === "net") files.add("signs_c").add("signs_n"); if (n === "prop") sets.add("paint"); }
     await Promise.all([...[...files].map((f) => this.load(f, f === "leaves" || f === "signs_c")), ...[...sets].flatMap((s) => [this.load(s + "_c", true), this.load(s + "_n")])]);
   }
   /** The same for surfaces that are not in the register of a level. */
@@ -72,7 +72,7 @@ export class StreetKit {
   build(name: string, light: Light, road: RoadSheet | null = null, setts = 0): StreetMaterial | LeafMaterial {
     const make = (family: "wall" | "ground" | "veil" | "leaf", look: object) => { const m = this.graph(family)(); m.name = name; m.userData.look = { light, ...look }; return m; }, info = MATERIALS[name];
     if (name === "asphalt") return make("ground", { kind: ASPHALT, a: this.pair("asphalt"), b: setts ? this.pair("sampietrini") : undefined, road, setts });
-    if (name === "sampietrini") return make("ground", { kind: COBBLES, a: this.pair("sampietrini"), /* basalt under the sun is a dark stone: the scan was taken in the shade */ gain: new Vector3(1, 1, 1).multiplyScalar(light.night ? 1 : 0.66) });
+    if (name === "sampietrini") return make("ground", { kind: COBBLES, a: this.pair("sampietrini"), b: this.pair("asphalt"), /* basalt under the sun is a dark stone: the scan was taken in the shade */ gain: new Vector3(...(light.stone ?? [1, 1, 1])).multiplyScalar(light.night ? 1 : 0.66), /* streets that people live in are dug up; around a monument somebody drew a line of travertine */ wild: light.night ? 0 : 0.3, setts: light.night ? 0.28 : 0 });
     if (name === "sidewalk" || name === "flags") return make("ground", { kind: SIDEWALK, setts: name === "flags" ? 1 : 0, a: this.pair("asphalt_new"), gain: new Vector3(1, 1, 1).multiplyScalar(info.gain!) });
     if (name === "dirt" || name === "land" || name === "grass") return make("ground", { kind: SOIL, a: this.pair(name === "grass" ? "grass" : "dirt"), b: this.pair(name === "dirt" ? "dirt" : "grass"), wild: name === "dirt" ? 0 : 1 });
     if (name === "water") return make("ground", { kind: BASIN });
