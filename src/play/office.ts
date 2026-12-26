@@ -537,7 +537,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     /* closer and closer while he tells it, as one looks at a window one knows */ void c.wait(2.1).then(() => {
       if (!on) g.rig.play(window_(12.5), 5);
     });
-    await Promise.all([c.wait(5.4), ready]);
+    await Promise.all([c.wait(5.4), c.of(ready)]);
     /* he finishes his sentence, then one goes in: read over a ball in the air, nobody reads it */ if (!room) {
       g.rider.mount();
       return;

@@ -341,7 +341,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
       c = g.clock;
     if (!room) {
       g.hud.hint(null);
-      await ready;
+      await c.of(ready);
       if (!room) return;
     }
     const R = room as Room,

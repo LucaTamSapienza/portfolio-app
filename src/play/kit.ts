@@ -162,46 +162,41 @@ export function prowl(
   if (!c.out) r.drop(true);
   r.leap = null;
   if (o.from) [c.x, c.y, c.z] = o.from;
-  return new Promise<void>((done) => {
-    const step = (dt: number) => {
-      o.each?.(c.x, c.y, c.z);
-      if (r.leap) return;
-      if (there) {
-        c.pace = damp(c.pace, 0, 12, dt);
-        c.sit = Math.min(1, c.sit + dt * 2.2);
-        c.yaw = dampAngle(c.yaw, o.yaw, 5, dt);
-        if (c.sit >= 1) {
-          g.ticks.delete(step);
-          done();
-        }
-        return;
+  // on the clock of the scenes: if the ride goes somewhere else half way, she stops running with the rest of it
+  return g.clock.run((dt) => {
+    o.each?.(c.x, c.y, c.z);
+    if (r.leap) return false;
+    if (there) {
+      c.pace = damp(c.pace, 0, 12, dt);
+      c.sit = Math.min(1, c.sit + dt * 2.2);
+      c.yaw = dampAngle(c.yaw, o.yaw, 5, dt);
+      return c.sit >= 1;
+    }
+    const [x, y, z] = way[0],
+      dx = x - c.x,
+      dz = z - c.z,
+      d = Math.hypot(dx, dz);
+    if (d < 0.14) {
+      way.shift();
+      if (way.length) return false;
+      there = true;
+      if (o.top) {
+        const from = new Vector3(c.x, c.y + r.cast.lift, c.z);
+        [c.x, c.y, c.z] = o.top;
+        c.pace = 0;
+        r.leap = { t: 0, up: false, from, yaw: c.yaw };
+        g.sound.bell(0.5);
       }
-      const [x, y, z] = way[0],
-        dx = x - c.x,
-        dz = z - c.z,
-        d = Math.hypot(dx, dz);
-      if (d < 0.14) {
-        way.shift();
-        if (way.length) return;
-        there = true;
-        if (o.top) {
-          const from = new Vector3(c.x, c.y + r.cast.lift, c.z);
-          [c.x, c.y, c.z] = o.top;
-          c.pace = 0;
-          r.leap = { t: 0, up: false, from, yaw: c.yaw };
-          g.sound.bell(0.5);
-        }
-        return;
-      }
-      c.sit = Math.max(0, c.sit - dt * 4);
-      c.pace = damp(c.pace, way.length > 1 ? 2.9 : clamp(d * 2.4, 0.7, 2.9), 7, dt);
-      c.yaw = dampAngle(c.yaw, Math.atan2(dx, dz), 10, dt);
-      const s = Math.min(d, c.pace * dt);
-      c.x += (dx / d) * s;
-      c.z += (dz / d) * s;
-      c.y = damp(c.y, y, 10, dt);
-      c.step += s;
-    };
-    g.ticks.add(step);
+      return false;
+    }
+    c.sit = Math.max(0, c.sit - dt * 4);
+    c.pace = damp(c.pace, way.length > 1 ? 2.9 : clamp(d * 2.4, 0.7, 2.9), 7, dt);
+    c.yaw = dampAngle(c.yaw, Math.atan2(dx, dz), 10, dt);
+    const s = Math.min(d, c.pace * dt);
+    c.x += (dx / d) * s;
+    c.z += (dz / d) * s;
+    c.y = damp(c.y, y, 10, dt);
+    c.step += s;
+    return false;
   });
 }

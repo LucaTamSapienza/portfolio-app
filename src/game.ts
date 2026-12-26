@@ -139,7 +139,6 @@ export class Game {
   /** Frames are asked for one by one: films. */
   manual = false;
   readonly times: number[] = [];
-  readonly ticks = new Set<(dt: number) => void>();
   /** For the test driver: what was asked for, and when. */
   readonly pack = pack;
   /** Whoever comes the other way right now. */
@@ -527,7 +526,9 @@ export class Game {
     this.rider.mount();
     this.auto = false;
     await this.journey.cut(name, marker, this.rider.bike);
+    this.rider.seat();
     this.rider.bike.engineOn = true;
+    this.rig.play(null, 0.01);
     this.rig.snap(this.rider.subject());
     this.pose(1 / 60);
     this.reflect(true);
@@ -639,7 +640,6 @@ export class Game {
     this.clock.update(dt);
     this.hud.update(dt);
     this.page(dt);
-    for (const f of this.ticks) f(dt);
     this.rainfall.set(this.rain * this.journey.open);
     const b = this.rider.bike;
     this.kit.wet.value = Math.max(b.wet, this.air.hour.damp ?? 0);

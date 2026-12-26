@@ -319,21 +319,28 @@ if (does("back"))
 if (does("cut"))
   for (const [place, id, wait] of [
     ["borgata", "home", 1],
+    ["borgata", "home", 7],
     ["borgata", "home", 13],
     ["borgata", "piano", 3],
+    ["borgata", "tweet", 0.1],
+    ["sanlorenzo", "panda", 1.6],
     ["martes", "office", 3],
     ["martes", "office", 12],
+    ["martes", "office", 20],
     ["minerva", "ask", 8],
   ]) {
     const p = await open(place);
+    /* the other scooter comes after everything that is needed to leave */ if (id === "tweet")
+      await p.waitForFunction(() => window.roma.rider.garage.tweet);
     await p.evaluate((id) => {
       const g = window.roma,
         s = g.playing.flatMap((q) => q.spots).find((q) => q.id === id);
       for (const q of g.playing) for (const o of q.spots) if (o !== s) o.done = true;
-      g.stand(Math.max(2, s.s - (g.journey.place.open?.[0] ?? 0) - 24));
-      g.auto = g.alone = true;
+      g.stand(Math.max(2, s.s - (g.journey.place.open?.[0] ?? 0) - (s.quiet ? 6 : 24)));
+      g.auto = g.alone = !s.quiet;
+      /* the autopilot goes past what is only for who looks around */ if (s.quiet) void g.perform(s);
     }, id);
-    const at = await until(p, (r) => r.scene === id, 40);
+    const at = await until(p, (r) => r.scene === id, 40, 0.1);
     await live(p, wait);
     const was = await p.evaluate(() => window.roma.scene);
     await p.evaluate(() => document.activeElement?.blur?.());

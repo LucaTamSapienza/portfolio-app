@@ -19,6 +19,19 @@ export class Clock {
   until(f: () => boolean, atMost = Infinity) {
     return this.job((dt) => f() || (atMost -= dt) <= 0);
   }
+  /** Runs `f` at every step until it says that it is over. */
+  run(f: (dt: number) => boolean) {
+    return this.job(f);
+  }
+  /** Waits for what takes its own time: a file, a shader. If the ride goes somewhere else meanwhile, what comes after this line never happens. */
+  of(p: Promise<unknown>) {
+    let over = false;
+    const end = () => {
+      over = true;
+    };
+    p.then(end, end);
+    return this.until(() => over);
+  }
   /** Runs `f` with an eased 0 to 1 for `s` seconds. */
   tween(s: number, f: (k: number, raw: number) => void) {
     let t = 0;
