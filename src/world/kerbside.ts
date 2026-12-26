@@ -99,10 +99,10 @@ function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piec
   if (kind.whole && close && spot) { atlas.geo = mergeGeometries([atlas.geo, freshener(spot, MIRROR[k])])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); }
   const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
 }
-/** A floodlight in the pavement lights a wall, not the belly of the car that stands on it: next to one, black bumpers and tyres were made of brass. Nothing comes from below that is stronger than most of the sky, and from no side more than twice and a half. */
-function grounded(s: Soft): Soft {
+/** A floodlight in the pavement lights a wall, not the belly of the car that stands on it: next to one, black bumpers and tyres were made of brass. Nothing comes from below that is stronger than most of the sky, and from no side more than twice and a half; by night much less, and what is cut loses half of its amber. */
+function grounded(s: Soft, night: boolean): Soft {
   for (const o of [0, 6]) { const at = (i: number) => [s.at[Math.floor((o + i) / 3)].elements, (i % 3) * 3] as const, bright = (i: number) => { const [e, k] = at(i); return 0.2126 * e[k] + 0.7152 * e[k + 1] + 0.0722 * e[k + 2]; }, sky = bright(2);
-    for (let i = 0; i < 6; i++) if (i !== 2) { const most = sky * (i === 3 ? 0.7 : 2.5), l = bright(i), [e, k] = at(i); if (l > most) for (let c = 0; c < 3; c++) e[k + c] *= most / l; } }
+    for (let i = 0; i < 6; i++) if (i !== 2) { const most = sky * (i === 3 ? (night ? 0.25 : 0.7) : night ? 1.4 : 2.5), l = bright(i), [e, k] = at(i); if (l > most) for (let c = 0; c < 3; c++) e[k + c] = (night ? (e[k + c] + l) / 2 : e[k + c]) * (most / l); } }
   return s;
 }
 /** One mesh per material, wheels and doors where the model has them. */
@@ -177,7 +177,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
       q.setFromEuler(new Euler(pitch, yaw, tilt, "YXZ")); pos.set(x, y - 0.012, z); /* tyres give under the weight */ if (!rare(far)) under.push({ m: new Matrix4().compose(pos, q, one), w, l, tyres: k in TWO || k === "cover" ? undefined : TYRES[k], press: o.light || !(k in TWO) ? undefined : [[0, axle / 2, 0.045, 0.1], [0, -axle / 2, 0.045, 0.1]] }); if (roll) q.multiply(turn.setFromAxisAngle(ahead, roll));
       // tired springs, a boot nobody empties: up to two centimetres lower behind, one on the side of whoever drives. No two cars in a row have the same line under the windows
       else if (!(k in TWO) && k !== "cover") { const sag = rnd(x * 5.3 + z * 0.7) ** 2 * 0.022, side = rnd(x * 2.1 + z * 6.1) ** 2 * 0.01; pos.y -= (sag + side) / 2; q.multiply(turn.setFromEuler(new Euler(-sag / axle, 0, side / w / 1.6, "YXZ"))); }
-      list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle, k in TWO ? 0.4 : k === "ape" ? 1.7 : 1.15), seed: rnd(x * 1.9 + z * 2.3), soft: light ? grounded(softAt(light, x, y, z)) : undefined, x, z, far });
+      list.push({ m: new Matrix4().compose(pos, q, one), paint, tint: new Color(paint[0], paint[1], paint[2]), wear: worn(x * 3.7 + z * 1.3, axle, k in TWO ? 0.4 : k === "ape" ? 1.7 : 1.15), seed: rnd(x * 1.9 + z * 2.3), soft: light ? grounded(softAt(light, x, y, z), !!place.level?.info.night) : undefined, x, z, far });
     };
     for (const p of props) {
       const r = (i: number) => rnd(p.seed * 7.31 + i * 3.17), far = o.light && p.extra ? (p.extra === true ? 100 : p.extra) : undefined, tone = p.type.split("_").pop()!, list = kind.paints[tone] ?? kind.paints.any, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
