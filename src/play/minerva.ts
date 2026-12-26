@@ -23,7 +23,7 @@ const NEARER = 0.085,
   /** And it rises, as somebody does who stands on tiptoe to see her whole, metres. */ RISE = 0.4,
   LONG = 26,
   /** Seconds on the wall with the words. */ READ = 5.4,
-  /** Somebody asked, read and went for a coffee: after this long without a touch the day goes on. */ STAY = 38,
+  /** Somebody asked, read and went for a coffee: after this long without a touch the day goes on. Reading and thinking of another question take their time. */ STAY = 90,
   creep = (t: number) => {
     const k = Math.min(1, t / LONG);
     return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65;
@@ -388,7 +388,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const wait = (dt: number) => {
     if (film < 0) {
       if (!asked && g.input.quiet > 8) film = 0;
-      else if (asked && g.input.quiet > (field.value ? 55 : STAY)) leave?.();
+      else if (asked && g.input.quiet > (field.value ? 150 : STAY)) leave?.();
       return;
     }
     if (g.input.quiet < 1) {

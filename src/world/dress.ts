@@ -80,7 +80,7 @@ export async function dress(g: Game, p: Place) {
     p.watch.push((x, z) => woods.update(x, z, grove));
   }
   if (tier.lod === 1) {
-    const t = new Thrift(p.root);
+    const t = new Thrift(p.root, g.rig.camera.position);
     p.watch.push((x, z) => t.update(x, z));
   }
   if (!grey) await raise(g, p);
