@@ -269,16 +269,38 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     g.drawImage(b, 0, 0);
     const d = g.getImageData(0, 0, b.width, b.height);
     b.close();
+    c.width = 0;
     return d;
   };
-  const [packed, stoneC, stoneN, stains, sheetGround, ...sheets] = (await Promise.all([
+  /** Eight sheets of light, four to a picture. Opened all together, and kept, they were three hundred megabytes: a phone closes the page for less.
+   *  Two at a time, and nothing of them stays. */
+  const layers = async (t: string) => {
+    const d = new Uint8Array(px * px * 4 * L);
+    for (let k = 0; k < 4; k++) {
+      const s = await grey(`light_${t}${k}.webp`),
+        W = s.width;
+      for (let l = 0; l < L; l++) {
+        const x0 = (l % info.cols) * px,
+          y0 = Math.floor(l / info.cols) * px;
+        for (let y = 0; y < px; y++)
+          for (let x = 0, i = ((y0 + y) * W + x0) * 4, j = (l * px + y) * px * 4 + k; x < px; x++, i += 4, j += 4) d[j] = s.data[i];
+      }
+    }
+    const o = new DataArrayTexture(d, px, px, L);
+    o.format = RGBAFormat;
+    o.minFilter = o.magFilter = LinearFilter;
+    o.needsUpdate = true;
+    return o;
+  };
+  const [packed, stoneC, stoneN, stains, sheetGround, lightA, lightB] = (await Promise.all([
     new FileLoader().setResponseType("arraybuffer").loadAsync(dir + "pieces.bin"),
     ctx.ktx2.loadAsync(dir + "stone_c.ktx2"),
     ctx.ktx2.loadAsync(dir + "stone_n.ktx2"),
     ctx.ktx2.loadAsync(dir + "stains.ktx2"),
     grey(info.ground.file),
-    ...["a", "b"].flatMap((t) => [0, 1, 2, 3].map((k) => grey(`light_${t}${k}.webp`))),
-  ])) as [ArrayBuffer, Texture, Texture, Texture, ImageData, ...ImageData[]];
+    layers("a"),
+    layers("b"),
+  ])) as [ArrayBuffer, Texture, Texture, Texture, ImageData, DataArrayTexture, DataArrayTexture];
   await MeshoptDecoder.ready;
   stoneC.colorSpace = stains.colorSpace = SRGBColorSpace;
   stains.wrapS = MirroredRepeatWrapping;
@@ -288,27 +310,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     t.wrapS = t.wrapT = ClampToEdgeWrapping;
     t.anisotropy = 8;
   }
-  const layers = (o: number) => {
-    const d = new Uint8Array(px * px * 4 * L);
-    for (let k = 0; k < 4; k++) {
-      const s = sheets[o + k],
-        W = s.width;
-      for (let l = 0; l < L; l++) {
-        const x0 = (l % info.cols) * px,
-          y0 = Math.floor(l / info.cols) * px;
-        for (let y = 0; y < px; y++)
-          for (let x = 0, i = ((y0 + y) * W + x0) * 4, j = (l * px + y) * px * 4 + k; x < px; x++, i += 4, j += 4) d[j] = s.data[i];
-      }
-    }
-    const t = new DataArrayTexture(d, px, px, L);
-    t.format = RGBAFormat;
-    t.minFilter = t.magFilter = LinearFilter;
-    t.needsUpdate = true;
-    return t;
-  };
-  const lightA = layers(0),
-    lightB = layers(4),
-    g1 = new Uint8Array(sheetGround.width * sheetGround.height);
+  const g1 = new Uint8Array(sheetGround.width * sheetGround.height);
   for (let i = 0; i < g1.length; i++) g1[i] = sheetGround.data[i * 4];
   const fan = new DataTexture(g1, sheetGround.width, sheetGround.height, RedFormat);
   fan.minFilter = fan.magFilter = LinearFilter;

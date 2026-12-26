@@ -304,16 +304,18 @@ function settle(m: Mesh, worn = false) {
       spot[i * 2] = a.uv1.getX(i);
       spot[i * 2 + 1] = a.uv1.getY(i);
     }
-    for (const [to, from] of [
-      [col, a.color],
-      [msk, a._mask],
-    ] as const) {
+  }
+  // no small lists made and thrown away for every vertex, here and further down: a street has half a million, and Safari sweeps late
+  for (const [to, from] of [
+    [col, a.color],
+    [msk, a._mask],
+  ] as const)
+    for (let i = 0; i < n; i++) {
       to[i * 4] = from.getX(i) * 255 + 0.5;
       to[i * 4 + 1] = from.getY(i) * 255 + 0.5;
       to[i * 4 + 2] = from.getZ(i) * 255 + 0.5;
       to[i * 4 + 3] = from.getW(i) * 255 + 0.5;
     }
-  }
   // and the round edge of its top would draw an orange line around every stone
   if (worn)
     for (let i = 0; i < n * 4; i += 4) {
@@ -606,15 +608,25 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
         K = new Uint8Array(n * 4);
       for (let i = 0; i < n; i++) {
         // parts are stored without rotation: only the scale and offset of the quantizer
-        P.set([a.position.getX(i) * m[0] + m[12], a.position.getY(i) * m[5] + m[13], a.position.getZ(i) * m[10] + m[14]], i * 3);
-        N.set([a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)], i * 3);
-        T.set([a.uv.getX(i), a.uv.getY(i)], i * 2);
-        for (const [to, from] of [
-          [C, a.color],
-          [K, a._mask],
-        ] as const)
-          to.set([from.getX(i) * 255, from.getY(i) * 255, from.getZ(i) * 255, from.getW(i) * 255].map(Math.round), i * 4);
+        P[i * 3] = a.position.getX(i) * m[0] + m[12];
+        P[i * 3 + 1] = a.position.getY(i) * m[5] + m[13];
+        P[i * 3 + 2] = a.position.getZ(i) * m[10] + m[14];
+        N[i * 3] = a.normal.getX(i);
+        N[i * 3 + 1] = a.normal.getY(i);
+        N[i * 3 + 2] = a.normal.getZ(i);
+        T[i * 2] = a.uv.getX(i);
+        T[i * 2 + 1] = a.uv.getY(i);
       }
+      for (const [to, from] of [
+        [C, a.color],
+        [K, a._mask],
+      ] as const)
+        for (let i = 0; i < n; i++) {
+          to[i * 4] = Math.round(from.getX(i) * 255);
+          to[i * 4 + 1] = Math.round(from.getY(i) * 255);
+          to[i * 4 + 2] = Math.round(from.getZ(i) * 255);
+          to[i * 4 + 3] = Math.round(from.getW(i) * 255);
+        }
       const found = far || src.geometry.index!.count > 60_000 || list[0].mat !== "prop" ? null : bars(P, N, I),
         thin = found?.slim,
         tint = (r: Paling) => {
