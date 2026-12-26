@@ -133,13 +133,17 @@ export class Luca {
     if (this.down > 0.01) {
       const foot = this.bone("foot_l"), k = this.down * this.down * (3 - 2 * this.down), lift = Math.sin(this.down * Math.PI) * 0.05; foot.updateWorldMatrix(true, false); this.v.setFromMatrixPosition(foot.matrixWorld); foot.getWorldQuaternion(this.q);
       const from = this.v.clone(), s = Math.sin(b.yaw), c = Math.cos(b.yaw), to = new Vector3(b.x + c * 0.335 + s * 0.12, 0, b.z - s * 0.335 + c * 0.12), ball = this.bone("ball_l"), h = this.street?.(to.x, to.z) ?? b.y; to.y = (Math.abs(h - b.y) < 0.13 ? h : b.y) + SOLE;
-      from.lerp(to, k); from.y += lift; /* flat, as it was made, toes a little out: a sole that keeps the slant it had on the footboard touches the road in one point */ const [flat, toes] = this.level(); reach(this.bone("thigh_l"), this.bone("calf_l"), foot, from, this.q.slerp(this.w.setFromAxisAngle(Y, b.yaw + 0.14).multiply(flat), k)); ball.quaternion.slerp(toes, k);
+      from.lerp(to, k); from.y += lift; /* flat, as it was made, toes a little out: a sole that keeps the slant it had on the footboard touches the road in one point */ const [flat, toes] = this.level();
+      // and roads lean: along the shoe, across it. A kerb under its edge is not a slope
+      const g = b.yaw + 0.14, fs = Math.sin(g), fc = Math.cos(g), rise = (dx: number, dz: number) => { const d = (this.street?.(to.x + dx, to.z + dz) ?? h) - (this.street?.(to.x - dx, to.z - dz) ?? h); return Math.abs(d) > 0.05 ? 0 : d; }, along = rise(fs * 0.1, fc * 0.1) / 0.2, aside = rise(fc * 0.04, -fs * 0.04) / 0.08;
+      this.tilt.setFromUnitVectors(Y, this.v.set(-along * fs - aside * fc, 1, -along * fc + aside * fs).normalize());
+      reach(this.bone("thigh_l"), this.bone("calf_l"), foot, from, this.q.slerp(this.w.setFromAxisAngle(Y, g).premultiply(this.tilt).multiply(flat), k)); ball.quaternion.slerp(toes, k);
     }
     this.slack();
     void orient; void this.once;
   }
   /** Where the road is, for the foot that goes down to it. */
-  street: ((x: number, z: number) => number) | null = null; private rest: [Quaternion, Quaternion] | null = null;
+  street: ((x: number, z: number) => number) | null = null; private readonly tilt = new Quaternion(); private rest: [Quaternion, Quaternion] | null = null;
   /** The left foot as it was modelled, standing on a floor: how it is turned, and how its toes are on it. */
   private level() {
     if (this.rest) return this.rest; let worn: SkinnedMesh | null = null; this.root.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh && /^sneaker/.test(((o as Mesh).material as any).name)) worn ??= o as SkinnedMesh; });

@@ -44,7 +44,7 @@ export interface FurUniforms {
   below: Node & { value: number };
   /** The least brown a dark stripe has: all of it by day, half between floodlights, where black next to orange stone is what the eye expects. */
   tan: Node & { value: number };
-  /** How much of the old ink is left in her far drawing. On the road she is sixty pixels tall behind his helmet, and brown on brown her face had no marks. */
+  /** How much of the old ink is left in her coat. On the road she is sixty pixels tall behind his helmet, and brown on brown her face had no marks. */
   bold: Node & { value: number };
 }
 
@@ -179,12 +179,12 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
   // a tabby hair is dark at the root and straw near the end, and one in three is black all the way: salt and pepper, not beige
   const band = mix(u.root, vec3(mix(float(1.3), float(1.02), smoothstep(0.16, 0.36, bright))), smoothstep(0.15, 0.85, h)); // pale tips are pale already: lifted once more they are cotton wool
-  const pepper = mix(mix(0.62, 1.2, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
+  const pepper = mix(mix(mix(0.62, 0.38, o.uniforms.bold as any), 1.2, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
   // shells blur the drawing a little, the stripes get their black back here
-  const ink = clamp(pow(bright.div(0.19), 1), 0.32, 1.22);
+  const ink = clamp(pow(bright.div(0.19), 1), mix(0.32, 0.1, o.uniforms.bold as any), 1.22);
   // The film has blacks of its own now, and with all of these at full strength she was a black cat with white stripes. She is brown with black ones, warm down to her paws:
   // the palest hair is held back, or it takes the blue of the sky and looks like snow
-  const warm = (c: any): any => c.mul(vec3(1.15, 0.965, 0.85)).mul(float(1).sub(smoothstep(0.2, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.5)));
+  const warm = (c: any): any => c.mul(vec3(1.13, 0.985, 0.85)).mul(float(1).sub(smoothstep(0.2, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.5)));
   const close = warm(tipColour).mul(mix(vec3(1), mix(vec3(1), band, 0.6).mul(mix(1, pepper, 0.5)).mul(mix(1, ink, 0.45)), hairy));
   // small pictures of a drawing lose its thin lines first, and in full sun she turned into a beige statuette: the black comes back after them
   const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), mix(1.2, 1.6, o.uniforms.bold as any)), mix(0.32, 0.1, o.uniforms.bold as any), 1.14), hairy));
