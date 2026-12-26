@@ -5,6 +5,8 @@ import numpy as np
 from .mesh import UP, hexrgb
 from . import parts as K
 
+GAS = "#a18c58"      # yellow once
+
 EYES, WIDE, HIGH = ((5.95, 14.0), (11.85, 14.0)), 2.7, 1.8      # the same numbers as in giant.py
 
 def side(S, o, T, rng):
@@ -19,5 +21,9 @@ def side(S, o, T, rng):
     # what the tenants added: a flue in steel that passes the roof, the gas in yellow, a drain
     P = lambda pts, r, col, n=8, **k: S.bag.tube(o.ch, "prop", [o.at(*p) for p in pts], r, n, tint=(*hexrgb(col), .5), mask=(.55, k.get("metal", 0), 0, .5))
     P([(18.45, g + 2.6, .02), (18.45, g + 2.6, .2), (18.45, T + 1.7, .2)], .13, "#a9a69d", 9, metal=.5); [o.box(18.45, y, .12, .34, .05, .24, "sill", "#7d7a72", bevel=0) for y in np.arange(g + 4, T, 3.3)]
-    P([(.42, g + .3, .05), (.42, g + 19.6, .05), (.9, g + 19.9, .05)], .022, "#b9a23e", 5); P([(.75, g, .06), (.75, T - .4, .06)], .055, "#8d7f6c", 6)
+    # the gas: out of its box at the height of a knee, up the wall in brackets, round an elbow and in
+    P([(.42, g + .95, .06), (.42, g + 19.45, .06), (.45, g + 19.56, .06), (.54, g + 19.60, .06), (1.05, g + 19.60, .06), (1.12, g + 19.60, .04), (1.14, g + 19.60, -.05)], .015, GAS, 8)
+    for y in np.arange(g + 1.35, g + 19, 2.2): o.box(.42, y, .032, .075, .028, .07, "sill", "#77736a", bevel=0, faces="udlrf")
+    o.box(.42, g + .70, .085, .36, .52, .17, "sill", "#8b887c", bevel=.008); o.box(.42, g + .70, .173, .31, .46, .012, "sill", "#7f7c71", bevel=0, faces="udlrf"); [o.box(.42, g + .80 + .035 * k, .181, .20, .010, .004, "sill", "#3a3935", bevel=0, faces="uf") for k in range(3)]
+    P([(.75, g, .06), (.75, T - .4, .06)], .055, "#8d7f6c", 6)
     S.tags(o, g + .1, o.w, [], rng, 1.6)
