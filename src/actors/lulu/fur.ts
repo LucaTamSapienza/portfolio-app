@@ -40,12 +40,16 @@ export interface FurUniforms {
   shine: Node & { value: number };
   /** colour of the undercoat over the colour of the tip */
   root: Node & { value: Color };
+  /** what a pale floor throws back up at her belly, in parts of the soft light that is there: piano keys, a stone wall under a lamp */
+  below: Node & { value: number };
+  /** The least brown a dark stripe has: all of it by day, half between floodlights, where black next to orange stone is what the eye expects. */
+  tan: Node & { value: number };
 }
 
 export function furUniforms(): FurUniforms {
   return {
     length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
-    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.3, 0.26, 0.24)),
+    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), tan: uniform(1),
   } as unknown as FurUniforms;
 }
 
@@ -78,17 +82,19 @@ export class FurLighting extends LightingModel {
     // backlight: strong only looking into the light, and only through the last millimetres of coat
     const thin = pow(float(1).sub(saturate(dot(N, V))), 3.2).mul(mix(0.2, 1, this.high)).mul(this.alone);
     const through = smoothstep(-0.75, 0.15, nl);
-    const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(3.2);
+    const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(1.5);
 
     const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine).mul(this.calm)).mul(this.occ).add(TT);
     const lit = saturate(nl).mul(lightColor);
     const wet = BRDF_GGX({ lightDirection: L, f0: vec3(0.04), f90: float(1), roughness: float(0.38) } as any);
-    reflectedLight.directDiffuse.addAssign(mix(fur.mul(lightColor), C.div(Math.PI).mul(lit), this.bare));
+    // the last hairs of an outline that has the sun behind it take a part of it, or each of them is a white dot next to the shade of her own body
+    const rim = float(1).sub(pow(float(1).sub(saturate(dot(N, V))), 2).mul(0.62)).mul(mix(0.55, 1, this.alone));
+    reflectedLight.directDiffuse.addAssign(mix(fur.mul(rim).mul(lightColor), C.div(Math.PI).mul(lit), this.bare));
     reflectedLight.directSpecular.addAssign((wet as any).mul(lit).mul(this.bare));
   }
 
   indirect(builder: any) {
-    const { irradiance: all, radiance, ambientOcclusion, reflectedLight } = builder.context, irradiance = all.mul(this.u.sky);
+    const { irradiance: all, radiance, ambientOcclusion, reflectedLight } = builder.context, irradiance = all.mul(this.u.sky).mul(saturate(normalWorld.y.negate().mul(0.9).add(0.12)).mul(this.u.below).add(1));
     const C = diffuseColor.rgb;
     const nv = saturate(dot(normalView, positionViewDirection));
     const occ = this.occ.mul(ambientOcclusion);
@@ -137,7 +143,7 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
     wind.mulAssign(gust.mul(u.flutter).add(1).mul(free.mul(0.75).add(0.25)));
     // wind that comes from behind the hair lifts it, wind along the hair only presses it down
     const bend = h.mul(h);
-    const lift = u.lift.mul(mix(0.45, 1.05, free));
+    const lift = u.lift.mul(mix(0.6, 1.05, free));
     const tip = normalize(n.mul(lift).add(comb.mul(float(1).sub(lift.mul(0.6))).mul(bend.mul(0.55).add(0.6))).add(wind.mul(bend).mul(0.8))).toVar() as any;
     tip.addAssign(n.mul(max(float(0.12).sub(dot(tip, n)), 0))); // never into the skin
     const thick = length.mul(lift);
@@ -171,22 +177,24 @@ export function furMaterial(o: FurOptions): MeshStandardNodeMaterial {
   const bright = dot(tipColour, vec3(0.2126, 0.7152, 0.0722)).toVar() as any;
   // a tabby hair is dark at the root and straw near the end, and one in three is black all the way: salt and pepper, not beige
   const band = mix(u.root, vec3(mix(float(1.3), float(1.02), smoothstep(0.16, 0.36, bright))), smoothstep(0.15, 0.85, h)); // pale tips are pale already: lifted once more they are cotton wool
-  const pepper = mix(mix(0.38, 1.22, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
+  const pepper = mix(mix(0.62, 1.2, smoothstep(0.2, 0.5, tone)), float(1), smoothstep(0.42, 0.7, bright));
   // shells blur the drawing a little, the stripes get their black back here
-  const ink = clamp(pow(bright.div(0.19), 1), 0.1, 1.15);
+  const ink = clamp(pow(bright.div(0.19), 1), 0.32, 1.22);
   // The film has blacks of its own now, and with all of these at full strength she was a black cat with white stripes. She is brown with black ones, warm down to her paws:
   // the palest hair is held back, or it takes the blue of the sky and looks like snow
   const warm = (c: any): any => c.mul(vec3(1.12, 1, 0.84)).mul(float(1).sub(smoothstep(0.2, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722))).mul(0.5)));
   const close = warm(tipColour).mul(mix(vec3(1), mix(vec3(1), band, 0.6).mul(mix(1, pepper, 0.5)).mul(mix(1, ink, 0.45)), hairy));
   // small pictures of a drawing lose its thin lines first, and in full sun she turned into a beige statuette: the black comes back after them
-  const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), 1.6), 0.08, 1.05), hairy));
-  m.colorNode = vec4(o.far ? mix(close, warm(deepen((texture(o.far, uv()) as any).rgb)).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), drawn) : close, 1) as any;
+  const deepen = (c: any): any => c.mul(mix(float(1), clamp(pow(dot(c, vec3(0.2126, 0.7152, 0.0722)).div(0.15), 1.2), 0.32, 1.14), hairy));
+  // Her stripes are dark brown, never black: in the darkest photograph of her they are still fur. A coat that the shade closes is a hole in the shape of a cat
+  const brown = (c: any): any => c.add((vec3 as any)(0.034, 0.024, 0.0165).mul(o.uniforms.tan as any).mul(float(1).sub(smoothstep(0.0, 0.085, dot(c, vec3(0.2126, 0.7152, 0.0722))))).mul(hairy));
+  m.colorNode = vec4(o.far ? mix(close, warm(deepen((texture(o.far, uv()) as any).rgb)).mul(mix(float(1), mix(0.86, 1.08, h).mul(mix(0.94, 1.05, tone)), hairy)), drawn) : close, 1) as any; m.colorNode = vec4(brown((m.colorNode as any).rgb), 1) as any;
 
   // each hair leans its own way: this is what breaks the highlight into threads
   const jitter = vec3(tone.sub(0.5), fract(tone.mul(7.3)).sub(0.5), fract(tone.mul(13.7)).sub(0.5)).mul(mix(0.45, 0.15, away));
   const strand = normalize(normalize(hairDir).add(jitter));
   // deep in the coat little light arrives; the tips keep all of it
-  const occ = skin.select(mix(mix(0.42, 0.8, away), float(1), bare), mix(mix(0.3, 0.74, away), 1.06, pow(h, 0.8)));
+  const occ = skin.select(mix(mix(0.55, 0.8, away), float(1), bare), mix(mix(0.46, 0.76, away), 1.06, pow(h, 0.8)));
   // the two highlights belong to single hairs: spread over a tuft they lay a white veil on the black stripes
   const sheen = mix(float(1), float(0.22), away);
   // against the light the outline glows where the coat is thick. A hair about to end stands by itself, and lit as much they were a string of beads
