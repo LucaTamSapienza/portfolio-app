@@ -85,7 +85,7 @@ class Sheets {
 const DARK = 0.3, FILM = [1.56, 1.04, 1.34] as const;
 const still = new Vector3(), n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
 /** Where the first two bolts fall, in radians from the way the scooter points: beside the cat's ear, and over the arch at the end. */
-const FIRST = -0.17, SECOND = -0.03;
+const FIRST = -0.245, SECOND = -0.03;
 export const storm: PlayMaker = (g: Game, place: Place): Play => {
   const r = rng(11), many = g.stage.tier.lod === 1 ? 36 : COUNT, paper = new Sheets(many), mesh = paper.mesh, rain = place.plan.zones.rain as { from: number; to: number }, R0 = place.plan.roads.find((q) => q.id === "volsci")!.pts, middle = (x: number) => R0[clamp(Math.round(x - R0[0][0]), 0, R0.length - 1)][2], ASIDE = 4.7; let awed = false, said = false, wet = 0, was = 1e9, t = 0, ready = false, rustle = 0, gone = false;
   // when the sky closes somebody gets up and turns the light on: window after window, warm, each with its own bulb
