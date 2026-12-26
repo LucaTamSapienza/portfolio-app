@@ -4,12 +4,14 @@ import numpy as np
 from shapely.geometry import Polygon, box as sbox, LineString, Point
 from shapely.ops import unary_union
 from .mesh import UP, LENT, v3, unit, hexrgb
-from . import parts as K, green
+from . import parts as K, green, scrub
 from .borgata import IRON
 
 HALF, JAMB, RISE, MODULE, RADIUS = 4.4, 2.6, 2.9, 12, 90      # as in src/world/bore.ts and tunnel.ts
 APPROACH = [0, 0] + [1] * 11
 FRONT = .7            # the wall stands this far before the first piece of the bore
+# no hill comes down alike on both sides. For who looks at the mouth from outside, left and right: up to where the wall is as high as over the arch, and where it is down to the knee
+SIDES = {"borgata": ((10.8, 19.4), (7.2, 15.2)), "sanlorenzo": ((7.2, 18), (7.2, 18)), "martes": ((7.2, 14.8), (11.4, 19.6)), "minerva": ((11.0, 19.4), (7.2, 15.0)), "colosseo": ((7.2, 18), (9.0, 18.4))}
 LOOK = {"borgata": ("plaster", (.60, .565, .50), "#b5ad9b"), "sanlorenzo": ("brick", (.86, .80, .74), "#bcb29c"), "martes": ("cement", (.62, .59, .54), "#aaa497"), "minerva": ("slab", (.78, .73, .635), "#cfc6b2"), "colosseo": ("tuff", (1.0, .95, .9), "#bdb29a")}
 
 class Bore:
@@ -40,10 +42,10 @@ def build(S):
         rng = np.random.default_rng(int(abs(B.p0[0] * 7 + B.p0[1] * 3)) + 5); mat, tint, stone = LOOK[S.plan.name]; f = v3(np.sin(B.yaw0), 0, np.cos(B.yaw0)); U = np.cross(UP, -f); N = -f; O = v3(B.p0[0], B.y, B.p0[1]) + N * FRONT; ch = f"mouth_{B.id}"; H = 7.7; reach = {}
         # U runs right for who looks at the mouth from outside
         for sg in (-1, 1):
-            l = 17.0
+            l = SIDES[S.plan.name][sg > 0][1] - 1
             while l > 7 and LineString([(O + U * sg * 5)[[0, 2]], (O + U * sg * l)[[0, 2]]]).buffer(.6).intersects(solid): l -= .5
             reach[sg] = l
-        xs = np.linspace(-reach[-1], reach[1], 41); prof = lambda x: slope(x, 7.2, 18, H, 1.0); face = Polygon([(xs[0], -.6)] + [(x, float(prof(x))) for x in xs] + [(xs[-1], -.6)]).difference(Polygon(arch()))
+        xs = np.linspace(-reach[-1], reach[1], 41); left, right = SIDES[S.plan.name]; prof = lambda x: np.where(np.asarray(x) < 0, slope(x, *left, H, 1.0), slope(x, *right, H, 1.0)); face = Polygon([(xs[0], -.6)] + [(x, float(prof(x))) for x in xs] + [(xs[-1], -.6)]).difference(Polygon(arch()))
         ga = lambda x: float(S.plan.y(*(O + U * x)[[0, 2]])) - B.y; V, F, n = [], [], 0; x0, y0, x1, y1 = face.bounds
         for i in np.arange(np.floor(x0), x1, 1.6):
             for j in (-.6, .5, 1.5, 3, 4.5, 6, 7): 
@@ -93,7 +95,7 @@ def build(S):
         def air(sg): return [(k * .4, k * .4 + .4, -99 if max(abs(q) for q in e) > reach[sg] - .1 else B.y + min(float(prof(q)) for q in e) + .25, 999) for k in range(12) for e in [(sg * 9.6 - 2.4 + k * .4, sg * 9.6 - 2 + k * .4)]]
         for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, air(sg), rng, 1.4)
         # an iron railing where somebody could fall on the road, the green that comes over the wall, and the hill the road goes under
-        for a in np.arange(-7.2, 7.1, 2.4): S.parts.place("mouthrail", K.rail(2.4, 1.05, .13), O + U * (a if U @ np.cross(UP, N) > 0 else a + 2.4) + UP * (float(prof(a + 1.2)) + .13) - N * .22, float(np.arctan2(N[0], N[2])), 1, IRON[1], rng.random())
+        for a in np.arange(-7.2 - 2.4 * int((left[0] - 7.2) / 2.4), right[0] - 2.3, 2.4): S.parts.place("mouthrail", K.rail(2.4, 1.05, .13), O + U * (a if U @ np.cross(UP, N) > 0 else a + 2.4) + UP * (float(prof(a + 1.2)) + .13) - N * .22, float(np.arctan2(N[0], N[2])), 1, IRON[1], rng.random())
         for a in np.arange(-reach[-1] + .5, reach[1] - .6, 2.4):
             y, y2 = float(prof(a)), float(prof(min(a + 2.4, reach[1])))
             if rng.random() < .75: S.over(O + U * a + UP * 0, U, N, 2.2, (y + y2) / 2 + .12, rng, .85)
@@ -115,26 +117,26 @@ def weather(S, ch, mat, tint, O, U, N, face, prof, chart, corner, reach):
         run(x, top, rng.uniform(.8, min(4.2, top)), rng.uniform(.12, .42), rng.uniform(.25, .55))
     for sg in (-1, 1):
         for x in np.arange(7.7, reach[sg] - .6, 2.1):
-            if float(prof(x)) < 2.2: continue
+            if float(prof(sg * x)) < 2.2: continue
             y = 1.35 + .05 * rng.normal(); S.bag.box(ch, "sill", O + U * sg * x + UP * y + N * .02, U, UP, N, (.11, .11, .05), tint=(.055, .05, .045, .9), dens=4, faces="f"); run(sg * x, y - .05, rng.uniform(.7, 1.3), rng.uniform(.10, .2), rng.uniform(.0, .35), rng.uniform(.1, .5))
     if mat != "cement": return
     dark = dict(tint=(*(own * .52), .9), dens=3); lift = [q for q in (1.95, 3.9, 5.85)]
     for y in lift:
         for sg in (-1, 1):
-            e = max([x for x in np.linspace(6.9, reach[sg], 60) if prof(x) > y + .25], default=0)
+            e = max([x for x in np.linspace(6.9, reach[sg], 60) if prof(sg * x) > y + .25], default=0)
             if e > 7.2: a, b = sorted((sg * 6.8, sg * e)); S.bag.quad(ch, mat, O + U * a + UP * (y - .011) + N * .004, U, UP, b - a, .022, **dark)
             for x in np.arange(6.8 + 1.45, reach[sg], 2.9):
-                hi = min(y, float(prof(x)) - .1); lo = y - 1.95
+                hi = min(y, float(prof(sg * x)) - .1); lo = y - 1.95
                 if hi - lo > .4: S.bag.quad(ch, mat, O + U * (sg * x - .008) + UP * lo + N * .004, U, UP, .016, hi - lo, **dark)
                 for dx, dy in ((.5, .5), (.5, 1.45), (-.5, .5), (-.5, 1.45)):      # where the ties of the boards came out
-                    if float(prof(x + dx)) > lo + dy + .3: S.bag.quad(ch, mat, O + U * (sg * (x + dx) - .02) + UP * (lo + dy) + N * .004, U, UP, .04, .04, **dark)
+                    if float(prof(sg * (x + dx))) > lo + dy + .3: S.bag.quad(ch, mat, O + U * (sg * (x + dx) - .02) + UP * (lo + dy) + N * .004, U, UP, .04, .04, **dark)
     for sg in (-1, 1):      # two ribs a side: a hill is not held by a sheet
         for x in (8.25, 12.6):
-            h = float(min(prof(x - .3), prof(x + .3))) - .5
+            h = float(min(prof(sg * (x - .3)), prof(sg * (x + .3)))) - .5
             if x + .5 < reach[sg] and h > 1.5: S.bag.box(ch, mat, O + U * sg * x + UP * (h / 2 - .3) + N * .16, U, UP, N, (.55, h + .6, .34), bevel=.02, tint=(*(own * .97), .8), mask=(.5, .2, .2, 0), dens=7, faces="flr", uv0=(x, 0)); S.bag.box(ch, "sill", O + U * sg * x + UP * (h + .07) + N * .13, U, unit(UP * .8 + N * .6), unit(N * .8 - UP * .6), (.62, .07, .52), bevel=.012, tint=(.50, .48, .43, .85), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
     for _ in range(4):
         x, y, a, b = rng.choice([-1, 1]) * rng.uniform(9, max(9.1, min(reach.values()) - 2)), rng.uniform(.8, 2.6), rng.uniform(.5, 1.3), rng.uniform(.4, .9)
-        if float(prof(abs(x) + a)) > y + b + .3: k = rng.uniform(.80, 1.16); lay(np.array([x, x + a * .5, x + a]), np.array([y, y + b]), lambda a_, b_: np.full((len(a_), 1), k), .0045)
+        if min(float(prof(x)), float(prof(x + a))) > y + b + .3: k = rng.uniform(.80, 1.16); lay(np.array([x, x + a * .5, x + a]), np.array([y, y + b]), lambda a_, b_: np.full((len(a_), 1), k), .0045)
 
 # what the road goes under. Metres of earth over the wall, and what stands on it
 OVER = {"borgata": (4.6, "road"), "sanlorenzo": (2.4, "railway"), "martes": (3.6, "street"), "minerva": (3.4, "park"), "colosseo": (4.8, "park")}
@@ -148,7 +150,7 @@ def bank(S, B, reach, prof, ch, rng):
     R, kind = OVER[S.plan.name]; D = np.array([-FRONT + .3, 1.2, 3, 5, 7.5, 10, 13, 16, 20, *np.arange(24, B.length + 26, 5.0)]); E = np.linspace(-1, 1, 25)
     def hill(d, e):
         """A point of it, `d` metres in and `e` from one side to the other. It climbs behind the wall as a cutting does, goes down again at the sides and at the far end."""
-        fade = 1 - np.clip((d - B.length + 4) / 28, 0, 1) ** 2 if d > B.length - 4 else 1; wide = 1 + min(1, max(0, d) / 25) * .35; lat = e * (reach[1] if e < 0 else reach[-1]) * wide; p, _ = B.at(min(d, B.length - .01), lat); f = B.at(B.length - .01)[1]; p = p + np.array([np.sin(f), np.cos(f)]) * max(0, d - B.length + .01); g = float(S.plan.y(*p)) if S.plan_inside(p) else B.y; h = float(prof(np.clip(abs(lat) / wide, 0, 17.99)))
+        fade = 1 - np.clip((d - B.length + 4) / 28, 0, 1) ** 2 if d > B.length - 4 else 1; wide = 1 + min(1, max(0, d) / 25) * .35; lat = e * (reach[1] if e < 0 else reach[-1]) * wide; p, _ = B.at(min(d, B.length - .01), lat); f = B.at(B.length - .01)[1]; p = p + np.array([np.sin(f), np.cos(f)]) * max(0, d - B.length + .01); g = float(S.plan.y(*p)) if S.plan_inside(p) else B.y; h = float(prof(np.clip(-lat / wide, -19.3, 19.3)))
         up = np.clip((d - .4) / 10, 0, 1); up = R * up * up * (3 - 2 * up) * np.clip((1 - abs(e)) / .42, 0, 1) ** 1.2 * (1 - .55 * np.clip((d - 26) / 40, 0, 1)); top = B.y + h - .12 + up + (np.sin(p[0] * .31 + p[1] * .17) * .35 + np.sin(p[0] * .9 - p[1] * .7) * .12) * min(1, max(0, d) / 6); edge = min(1, (1 - abs(e)) / .12); return v3(p[0], g - .5 + (max(top, g + .1) - g + .5) * fade * edge if abs(e) > .88 or fade < 1 else top, p[1])
     P, L = [], []
     for d in D:
@@ -178,7 +180,11 @@ def bank(S, B, reach, prof, ch, rng):
             foot = float(np.interp(l, L, Y)); S.bag.tube(ch, "prop", [at(l, foot - .25), at(l, top(l) + .01)], .034, 5, **T)
             if not .8 < top(l) - foot < 1.3: raise SystemExit(f"portal: a handrail {top(l) - foot:.2f} m over the hill")
     tree = lambda d, l, v, w=1.0: stand(d, l, f"farpine{v}", pine(v), (w, w, w), sink=.25, turn=rng.uniform(0, 6))
-    if kind == "road": railing(12.5, "#6f7472"); tree(16, -7.5, 0, 1.26); tree(23, 1.5, 1, .84); tree(18, 6.5, 1, .98)
+    if kind == "road": railing(12.5, "#6f7472")
     elif kind == "railway": [stand(9, l, "mast", mast, turn=np.pi * (l > 0), sink=.3) for l in (-7.5, 7.5)]; railing(6.0, "#5d625f")
-    elif kind == "street": railing(9.5, "#6f7472"); [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, 1.08); tree(21, 9.0, 0, .78)
-    else: tree(12, -7.6, 0, 1.18); tree(18, -3.4, 1, .72); tree(14, 8.2, 0, .92)      # two that grew up together and one on its own: evenly spaced they are three umbrellas
+    elif kind == "street": railing(9.5, "#6f7472"); [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]
+    for q in scrub.PINES.get(S.plan.name, []): tree(*q)
+    def plant(d, l, name, build, sc, light):
+        q = B.p0 + f * d + side * l; y = lie(*q)
+        if y is not None: S.parts.place(name, build, v3(q[0], y - .10, q[1]), rng.uniform(0, 6.28), sc, "#ffffff", rng.random(), probe=light)
+    scrub.clothe(S, plant, S.plan.name, reach, rng)
