@@ -19,7 +19,7 @@ import { find } from "./library.ts";
 import { view, words } from "./kit.ts";
 
 /** Once it has arrived the eye does not stop: for almost half a minute it goes on towards her, slower than anybody notices, by this much of the way. The books come along. */
-const NEARER = 0.085, /** And it rises, as somebody does who stands on tiptoe to see her whole, metres. */ RISE = 0.4, LONG = 26, /** Seconds on the wall with the words. */ READ = 5.4, creep = (t: number) => { const k = Math.min(1, t / LONG); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
+const NEARER = 0.085, /** And it rises, as somebody does who stands on tiptoe to see her whole, metres. */ RISE = 0.4, LONG = 26, /** Seconds on the wall with the words. */ READ = 5.4, /** Somebody asked, read and went for a coffee: after this long without a touch the day goes on. */ STAY = 38, creep = (t: number) => { const k = Math.min(1, t / LONG); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
 /** What to ask first: the work, the cat, and the one she will not answer. The rest comes after the first answer. */
 const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
@@ -47,7 +47,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     });
   };
   const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; books[i].hurry(); g.sound.hit("paper", 0.5); mark(); };
-  const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
+  /** The open book says its own title: next to where its words come from stands what that line is, or it reads like something the goddess has just said. The shut ones keep their names. */
+  const mark = () => answer.querySelectorAll("li").forEach((l, i) => { const on = given[i] === books[front], b = l.querySelector("button")!; l.classList.toggle("on", on); b.textContent = on ? "Source" : b.dataset.title!; });
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
     q = q.trim(); if (!q) return; asked++; g.hud.hush(); field.value = ""; last = q; offer(); shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length); g.hud.asked(q); dismiss(); /* also when there is no answer: "no source" to what? */ if (f.length) read(false);
@@ -55,7 +56,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
       g.sound.note([64, 67, 71][i], 0.35, i * 0.3 + 1.4); const li = document.createElement("li"), p = document.createElement("span"), a = document.createElement(x.url ? "a" : "span"); p.className = "sr"; p.textContent = `${x.title}. ${x.text} Source: `; a.textContent = x.source; a.className = "source"; if (a instanceof HTMLAnchorElement) { a.href = x.url!; if (!x.url!.startsWith("mailto")) a.target = "_blank"; a.rel = "noopener"; }
-      const b = document.createElement("button"); b.type = "button"; b.textContent = x.title; b.setAttribute("aria-label", `Bring forward: ${x.title}`); b.onclick = () => choose(books.indexOf(given[i])); li.append(b, p, a); ul.append(li);
+      const b = document.createElement("button"); b.type = "button"; b.textContent = b.dataset.title = x.title; b.setAttribute("aria-label", `Bring forward: ${x.title}`); b.onclick = () => choose(books.indexOf(given[i])); li.append(b, p, a); ul.append(li);
     }); answer.append(ul); mark();
   };
   /** The answer first. The other two go round overhead until it has been written, then they come and wait with their covers shut. */
@@ -81,7 +82,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   /** Nobody asks anything: he does, letter by letter, and turns the pages. Seconds after the silence began to weigh. The last question is the one she has no source for. */
   const FILM: [number, () => void][] = [[0, () => { typed = { q: ASK[1], t: 0 }; }], [11.5, () => turn(1)], [17.5, () => { if (given.length > 2) turn(1); }], [23.5, () => { typed = { q: ASK[4], t: 0 }; }], [31, () => leave?.()]];
   const wait = (dt: number) => {
-    if (film < 0) { if (!asked && g.input.quiet > 8) film = 0; return; } if (g.input.quiet < 1) { film = -1; asked++; if (typed) field.value = ""; typed = null; return; } // somebody is there after all
+    if (film < 0) { if (!asked && g.input.quiet > 8) film = 0; else if (asked && g.input.quiet > (field.value ? 55 : STAY)) leave?.(); return; } if (g.input.quiet < 1) { film = -1; asked++; if (typed) field.value = ""; typed = null; return; } // somebody is there after all
     film += dt; if (cue < FILM.length && film > FILM[cue][0]) FILM[cue++][1](); if (!typed) return; typed.t += dt; field.value = typed.q.slice(0, Math.floor(typed.t * 19)); if (typed.t * 19 > typed.q.length + 9) { const q = typed.q; typed = null; ask(q); }
   };
   const turn = (s: number) => { const l = books.map((_, i) => i).filter((i) => !books[i].away); if (l.length > 1) choose(l[(l.indexOf(front) + s + l.length) % l.length]); };
