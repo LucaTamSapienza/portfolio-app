@@ -68,7 +68,7 @@ def cuts(a, b, lo, hi, rng):
     return list(zip(q, [*q[1:], b]))
 
 def carved(at, seed, H):
-    """Chunk for what is cut in the stone: a piece of wall as long as two buses, that a computer draws only when it is within fifty metres (`farbrail`, see level.ts). From farther away two centimetres of relief are nothing, and the plain wall behind has the same colours."""
+    """Chunk for what is cut in the stone: a piece of wall as long as two buses, that a computer draws only when its near end is within thirty-five metres (`farbrail`, see level.ts). From farther away two centimetres of relief are nothing, and the plain wall behind has the same colours."""
     return f"farbrail{int(at // (24 if H > .6 else 80))}_{int(seed)}"
 def face(S, l, side, half, H, u0, u1, rows, rng, seed, fine, cell=.13):
     """One side of the wall between two metres of it. Behind the joints there is mortar, and a phone draws only that, as a wall."""
