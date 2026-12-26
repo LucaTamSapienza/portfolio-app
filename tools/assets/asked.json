@@ -6,6 +6,14 @@
   "actors/backpack_lod1.glb": [
    "phone"
   ],
+  "actors/ginger.webp": [
+   "desk",
+   "phone"
+  ],
+  "actors/ginger_far.webp": [
+   "desk",
+   "phone"
+  ],
   "actors/luca.glb": [
    "desk"
   ],
@@ -267,6 +275,9 @@
    "desk",
    "phone"
   ],
+  "minerva/colossus_bronze_color_fine.webp": [
+   "desk"
+  ],
   "minerva/colossus_bronze_fine.ktx2": [
    "desk"
   ],
@@ -280,6 +291,9 @@
   "minerva/colossus_bronze_orm.ktx2": [
    "desk",
    "phone"
+  ],
+  "minerva/colossus_bronze_orm_fine.webp": [
+   "desk"
   ],
   "minerva/colossus_color.ktx2": [
    "desk",
@@ -1310,6 +1324,7 @@
    "vehicles/scooter_lod2.glb",
    "vehicles/car_round_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/van_lod1.glb",
    "props/street.glb",
    "minerva/colossus.glb",
    "minerva/colossus_far.glb",
