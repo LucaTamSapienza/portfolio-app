@@ -30,6 +30,8 @@ const BODIES: { file: string; paint: [number, number, number]; metal: number; wh
   { file: "car_box", paint: [0.3, 0.31, 0.32], metal: 1, seat: [0.33, -0.01, 0.06], who: { cast: "man", tall: 0.95, wear: { top: [0.12, 0.13, 0.16] } } },
   { file: "car_five", paint: [0.5, 0.48, 0.42], metal: 0, seat: [0.33, -0.06, 0.06], who: { cast: "woman", tall: 0.95, wear: { top: [0.05, 0.09, 0.1] } } },
 ];
+/** Half the track, front axle, rear axle, half the width of a tyre: the same cars that are parked in kerbside.ts. */
+const TREAD: Record<string, [number, number, number, number]> = { car_five: [0.658, 1.225, -1.225, 0.085], car_box: [0.681, 1.191, -1.191, 0.078], van: [0.74, 1.32, -1.36, 0.1] };
 /** What is lit on the ground floor when the evening is long: a bar, a shop that will not close, a door left open; and a bus with nobody in a hurry on it, waiting at its stop. Two drawings for all of it: what gives light, and what stands in front of it. */
 function open(place: Place, z: Corso): Mesh[] {
   const P: number[] = [], C: number[] = [], I: number[] = [], D: number[] = [], DC: number[] = [], DI: number[] = [], luck = (n: number) => { const v = Math.sin(n * 57.3 + 2.9) * 43758.5453; return v - Math.floor(v); };
@@ -68,7 +70,7 @@ export async function gather(g: Game, place: Place) {
     const m = await g.assets.model(`vehicles/${b.file}_lod1.glb`); if (!m || bodies.get(place) !== list) return; const root = m.scene.clone(true), out: Body = { root, wheels: [], driver: null, lit: 9, skins: [] }, tint = new Color(...b.paint);
     outfit(root, (l, n, m) => { if (n === "paint") undercoat(l, m, b.metal); }, new Map<Material, any>()); root.traverse((o) => { const q = o as Mesh; if (/^wheel/.test(o.name)) out.wheels.push(o); if (!q.isMesh) return; out.skins.push(q); q.castShadow = false; q.receiveShadow = true; if ((q.material as Material).name === "paint") { q.userData.tint = tint; q.userData.wear = worn(b.seat[2] * 7 + b.paint[0], 2.4, 0.8); } });
     if (b.hire) { const s = new Mesh(arrange(new BoxGeometry(0.42, 0.11, 0.13)), solid({ color: 0xffffff, lit: 0.2, glow: new Vector3(1.5, 1.25, 0.8) }, "taxi")); s.name = "taxi_sign"; s.position.set(0, 1.45, 0.05); root.add(s); }
-    root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: 0.82, l: 1.85 }])); if (crew) { out.driver = new Person(crew, b.who, "drive", i * 0.3); out.driver.mesh.position.set(...b.seat); root.add(out.driver.mesh); }
+    root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: 0.82, l: 1.85, tyres: TREAD[b.file] }])); if (crew) { out.driver = new Person(crew, b.who, "drive", i * 0.3); out.driver.mesh.position.set(...b.seat); root.add(out.driver.mesh); }
     await g.stage.compile(root); root.visible = false; root.name = "passing"; place.root.add(root); list[i] = out;
   }
 }

@@ -5,7 +5,7 @@ import { Bone, BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Skele
 import { arrange, clear, solid, type Look as MatterLook, type Soft } from "../core/matter.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
-import { figure, stand, wake } from "../fx/patches.ts";
+import { blot, figure, stand, wake } from "../fx/patches.ts";
 import type { Ground } from "../world/layout.ts";
 
 type RGB = readonly [number, number, number];
@@ -29,7 +29,7 @@ const SPINE = 3, L_HAND = 9, R_HAND = 17, FEET = [13, 21], NECK = 4, HEAD = 5;
 const U_L = 7, F_L = 8, U_R = 15, F_R = 16, ARMS: Record<string, [bone: number, x: number, y: number, z: number][]> = {
   umbrella: [[U_R, -0.3, -0.88, 0.36], [F_R, 0.2, 0.78, 0.59], [R_HAND, 0.45, 0.3, 0.84]],
   /** A bunch rests on a forearm, at the height of a belt: held up to the chin it was a mask. */
-  bunch: [[U_L, 0.16, -0.97, 0.12], [F_L, -0.22, 0.06, 0.97], [L_HAND, -0.3, 0.12, 0.95]],
+  bunch: [[U_L, 0.16, -0.97, 0.12], [F_L, -0.22, 0.06, 0.97], [L_HAND, -0.3, 0.12, 0.95], [U_R, -0.3, -0.93, -0.22], [F_R, 0.2, -0.9, 0.38], [R_HAND, 0.3, -0.92, 0.22]],
   pocket: [[U_R, -0.3, -0.93, -0.22], [F_R, 0.2, -0.9, 0.38], [R_HAND, 0.3, -0.92, 0.22]],
   hip: [[U_L, 0.66, -0.7, -0.28], [F_L, -0.74, -0.56, 0.36], [L_HAND, -0.72, -0.62, 0.3]],
   shade: [[U_R, -0.72, 0.12, 0.68], [F_R, 0.72, 0.66, 0.02], [R_HAND, 0.95, 0.22, 0.12]],
@@ -86,7 +86,11 @@ export const KITS = {
   cup: (t) => { const c = from(t.r, 0.02, 0.01, 0.02); t.rod(from(c, 0, -0.022, 0), from(c, 0, 0.035, 0), 0.018, 0.03, [0.62, 0.6, 0.56], R_HAND, 8); },
   bags: (t, w) => { bag(t, t.l, w.second, L_HAND); bag(t, t.r, PAPER, R_HAND, 0.8); },
   shopper: (t, w) => { bag(t, t.l, w.second, L_HAND, 0.7); },
-  roses: (t) => { const c = from(t.l, -0.05, 0.03, 0.02); let k = 0; for (let j = 0; j < 14; j++) { const a = j * 2.4, r = 0.028 * Math.sqrt(j), top = from(c, 0.06 + Math.cos(a) * r * 1.5, 0.15 + ((k = (k * 7 + 3) % 10) - 5) * 0.004, 0.1 + Math.sin(a) * r * 1.5); if (j % 2) t.rod(from(c, 0, -0.16, 0), top, 0.004, 0.004, [0.03, 0.08, 0.025], L_HAND, 3); t.lump(top, 0.021, 0.026, 0.021, j % 5 === 4 ? [0.5, 0.42, 0.36] : [0.33, 0.008, 0.012], L_HAND, 1, 5); } t.rod(from(c, 0, -0.17, -0.03), from(c, 0.05, 0.09, 0.085), 0.02, 0.085, [0.42, 0.42, 0.4], L_HAND, 7); const q = from(t.r, 0, 0.02, 0.01); t.rod(from(q, 0, -0.16, -0.02), from(q, 0, 0.2, 0.05), 0.003, 0.003, [0.03, 0.08, 0.025], R_HAND, 3); t.lump(from(q, 0, 0.22, 0.055), 0.022, 0.028, 0.022, [0.33, 0.008, 0.012], R_HAND, 1, 6); },
+  /** Eleven buds in the mouth of a paper cone, the middle ones higher, with green between them and round them. */
+  roses: (t) => {
+    const c = from(t.l, -0.05, 0.03, 0.02), a = from(c, 0, -0.17, -0.03), b = from(c, 0.05, 0.09, 0.085), d = b.clone().sub(a).normalize(), u = v3(1, 0, 0).addScaledVector(d, -d.x).normalize(), v = d.clone().cross(u), at = (e: number, r: number, up: number) => b.clone().addScaledVector(u, Math.cos(e) * r).addScaledVector(v, Math.sin(e) * r).addScaledVector(d, up), RED: RGB[] = [[0.2, 0.006, 0.01], [0.28, 0.008, 0.012], [0.14, 0.005, 0.009]], GREEN: RGB = [0.025, 0.055, 0.02];
+    t.rod(a, b, 0.02, 0.078, [0.3, 0.29, 0.26], L_HAND, 9); t.lump(at(0, 0, 0.002), 0.066, 0.022, 0.066, GREEN, L_HAND, 1, 8); for (let j = 0; j < 11; j++) { const r = 0.02 * Math.sqrt(j); t.lump(at(j * 2.4, r, 0.05 - 5 * r * r + 0.008 * Math.sin(j * 5)), 0.019, 0.023, 0.019, RED[j % 3], L_HAND, 1, 6); } for (let j = 0; j < 7; j++) t.lump(at(j * 0.9 + 0.3, 0.072, 0.012 + 0.008 * Math.sin(j * 3)), 0.02, 0.014, 0.018, GREEN, L_HAND, 1, 5);
+  },
   broom: (t) => { const a = from(t.r, 0, 0, 0), b = from(t.l, 0, 0, 0), d = b.clone().sub(a).normalize(), foot = b.clone().addScaledVector(d, Math.max(0.1, (b.y - 0.13) / Math.max(-d.y, 0.3))); t.rod(a.clone().addScaledVector(d, -0.28), foot, 0.012, 0.012, WOOD, L_HAND, 5); t.rod(foot, from(foot, d.x * 0.05, -0.12, d.z * 0.05), 0.03, 0.085, [0.3, 0.24, 0.1], L_HAND, 7); },
   beater: (t) => { const a = from(t.r, 0, 0, 0), d = v3(0.05, -0.12, 1).normalize(), e = a.clone().addScaledVector(d, 0.42); t.rod(a.clone().addScaledVector(d, -0.08), e, 0.009, 0.008, WOOD, R_HAND, 5); t.lump(e.clone().addScaledVector(d, 0.11), 0.09, 0.012, 0.12, [0.36, 0.22, 0.1], R_HAND, 1, 9); },
 } satisfies Record<string, Kit>;
@@ -226,17 +230,17 @@ export class Person {
 const NONE = new Float32Array(0);
 
 /** The bones a shadow follows: toes, ankle, knee, hip. And the trunk: bone, metres above it, half width from the front and from the side, how high it is for the edge. */
-const LIMBS = [[13, 12, 11, 10], [21, 20, 19, 18]], PAWS = [[8, 8, 7, 6], [14, 14, 13, 12]], THICK = [0.075, 0.07, 0.085, 0.12], PAW = [0.04, 0.04, 0.05, 0.07], SPOTS = 5, LEG = 7, BUST = 11, ROWS = LEG * 2 + BUST, ENDS = [LEG - 1, LEG * 2 - 1];
+const LIMBS = [[13, 12, 11, 10], [21, 20, 19, 18]], PAWS = [[8, 8, 7, 6], [14, 14, 13, 12]], THICK = [0.075, 0.07, 0.085, 0.12], PAW = [0.04, 0.04, 0.05, 0.07], SPOTS = 5, LEG = 7, BUST = 11, ROWS = LEG * 2 + BUST, ENDS = [LEG - 1, LEG * 2 - 1], /** Rows of what a wet square shows of him: enough to follow the ground. */ WAKE = 9;
 const TRUNK: [bone: number, up: number, broad: number, deep: number, at: number][] = [[0, -0.07, 0.19, 0.14, 0.44], [0, 0.03, 0.2, 0.15, 0.5], [3, 0, 0.23, 0.15, 0.7], [4, -0.02, 0.17, 0.11, 0.8], [5, 0.06, 0.115, 0.125, 0.92], [5, 0.22, 0.08, 0.09, 1]];
 
 /** What they leave on the ground, all of them in two calls: the dark under the shoes, and the long shadow of a low sun. */
 export class Traces {
   readonly group: Object3D[] = []; private feet: Mesh; private long: Mesh; private sun: [number, number, number]; private n = 0;
-  /** `wet`: at night the road is a bad mirror, and whoever stands on it leaves a dark streak towards the eye. */
-  constructor(readonly ground: Ground, readonly most: number, sun: readonly [number, number], elevation: number, readonly wet = 0) {
+  /** `wet`: at night the road is a bad mirror, and whoever stands on it leaves a dark streak towards the eye. 2: among lamps, where he is all the darker. `posts`: how many things that are not people leave one too. */
+  constructor(readonly ground: Ground, readonly most: number, sun: readonly [number, number], elevation: number, readonly wet = 0, readonly posts = 0) {
     const l = Math.hypot(sun[0], sun[1]) || 1; this.sun = [-sun[0] / l, -sun[1] / l, elevation > 0.5 ? Math.min(9, 1.68 / Math.tan((elevation * Math.PI) / 180)) : 0];
     const sheet = (rows: number, map: ReturnType<typeof stand>, name: string, most: number) => { const g = new BufferGeometry(), n = most * rows * 2, uv = new Float32Array(n * 2), i: number[] = []; for (let k = 0; k < most; k++) for (let r = 0; r < rows; r++) { const o = (k * rows + r) * 2; uv.set([0, r / (rows - 1), 1, r / (rows - 1)], o * 2); if (r + 1 < rows && !(rows === ROWS && ENDS.includes(r))) i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setAttribute("position", new BufferAttribute(new Float32Array(n * 3).fill(-50), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n * 3).map((_, q) => (q % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setIndex(i); const m = new Mesh(arrange(g), clear({ map, lit: 0, specular: 0, drawn: rows === ROWS ? 1 : 0 }, "stain")); m.frustumCulled = false; m.renderOrder = 1; m.receiveShadow = true; m.castShadow = false; m.userData.unseen = true; m.name = name; this.group.push(m); return m; };
-    this.feet = sheet(2, stand(), "folk_feet", most * SPOTS); this.long = sheet(wet ? 5 : ROWS, wet ? wake() : figure(), "folk_shade", most); this.long.visible = this.sun[2] > 0 || wet > 0;
+    this.feet = sheet(2, stand(), "folk_feet", most * SPOTS); this.long = sheet(wet ? WAKE : ROWS, wet > 1 ? blot() : wet ? wake() : figure(), "folk_shade", most + posts); this.long.visible = this.sun[2] > 0 || wet > 0;
   }
   begin() { this.n = this.f = 0; }
   private f = 0;
@@ -251,7 +255,14 @@ export class Traces {
   mark(x: number, y: number, z: number, yaw: number, w: number, l: number, tall = 1, own = false, one = true, eye?: Vector3, p?: Person) {
     const k = this.n++; if (k >= this.most) return; const s = Math.sin(yaw), c = Math.cos(yaw); if (one || eye) this.patch(x, y, z, s, c, one ? w * 1.1 : (this.wet ? 0.54 : 0.4) * tall, one ? l * 1.1 : (this.wet ? 0.58 : 0.44) * tall, 1) /* seen from a saddle twenty metres away half a metre of ground is three pixels, and on a wet square there is no long shadow to help */;
     if (!this.long.visible) return; if (!this.wet) { if (p && !own) this.cast(k, p); else this.n--; return; }
-    const q = this.long.geometry.attributes.position as BufferAttribute; let [dx, dz] = this.sun, far = 0; if (eye) { dx = eye.x - x; dz = eye.z - z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; far = Math.min(2.6, d * 0.34); } const wide = Math.max(0.23, Math.abs(c * dz - s * dx) > 0.7 ? w : l) * 0.5; let o = k * 10; for (let r = 0; r < 5; r++) { const t = (r / 4) * far * tall, u = x + dx * t, v = z + dz * t, h = Math.max(this.ground.height(u, v), r ? -99 : y) + 0.017, W = wide * (1 + 0.25 * (r / 4)); q.setXYZ(o++, u - dz * W, h, v + dx * W); q.setXYZ(o++, u + dz * W, h, v - dx * W); }
+    if (eye) this.streak(k, x, y, z, Math.max(0.23, Math.abs(c * (eye.z - z) - s * (eye.x - x)) > 0.7 * Math.hypot(eye.x - x, eye.z - z) ? w : l) * (this.wet > 1 ? 0.8 : 0.5), tall, eye); else this.n--;
+  }
+  /** A post, a bin: `half` as wide, `tall` metres. */
+  post(x: number, y: number, z: number, half: number, tall: number, eye: Vector3) { if (this.wet > 1 && this.n < this.most + this.posts) this.streak(this.n++, x, y, z, half, tall, eye); }
+  /** Half of him upside down in the stones. How long that is on the ground the eye decides: the lower it is and the further away, the longer; and what comes towards the eye gets narrower, or in the picture it would open like a fan. */
+  private streak(k: number, x: number, y: number, z: number, half: number, tall: number, eye: Vector3) {
+    const q = this.long.geometry.attributes.position as BufferAttribute, d = Math.hypot(eye.x - x, eye.z - z) || 1, dx = (eye.x - x) / d, dz = (eye.z - z) / d, up = Math.max(0.5, eye.y - y), lamps = this.wet > 1, h = 0.8 * tall, far = lamps ? Math.min(16, (d * h) / (up + h)) : Math.min(2.6, d * 0.34) * tall; let o = k * WAKE * 2;
+    for (let r = 0; r < WAKE; r++) { const e = r / (WAKE - 1), t = e * far, u = x + dx * t, v = z + dz * t, h = Math.max(this.ground.height(u, v), r ? -99 : y) + 0.017, W = half * (1 + (lamps ? 0.4 : 0.25) * e) * (lamps ? 1 - t / d : 1); q.setXYZ(o++, u - dz * W, h, v + dx * W); q.setXYZ(o++, u + dz * W, h, v - dx * W); }
   }
   private joint = Array.from({ length: 8 }, () => v3(0, 0, 0));
   /** The shadow of a body and not of a box: two legs that open and close, a trunk, a neck, a head, each point thrown on the road from
@@ -272,7 +283,7 @@ export class Traces {
     for (let r = 0; r < BUST; r++) { const k = r >> 1; v.copy(B[k]); if (r % 2) v.add(B[k + 1]).multiplyScalar(0.5); const w = half(r, (i) => this.wide[i], even); row(v, -w, w, 0, 1, half(r, (i) => TRUNK[i][4], even)); }
   }
   private w = v3(0, 0, 0); private bust = Array.from({ length: 6 }, () => v3(0, 0, 0)); private wide = [0, 0, 0, 0, 0, 0];
-  end() { const a = this.feet.geometry.attributes.position as BufferAttribute, b = this.long.geometry.attributes.position as BufferAttribute; for (let i = this.f * 4; i < this.most * SPOTS * 4; i++) a.setY(i, -50); const rows = this.wet ? 10 : ROWS * 2; for (let i = this.n * rows; i < this.most * rows; i++) b.setY(i, -50); a.needsUpdate = this.feet.geometry.attributes.uv.needsUpdate = true; if (this.long.visible) { b.needsUpdate = true; if (!this.wet) this.long.geometry.attributes.uv.needsUpdate = true; } }
+  end() { const a = this.feet.geometry.attributes.position as BufferAttribute, b = this.long.geometry.attributes.position as BufferAttribute; for (let i = this.f * 4; i < this.most * SPOTS * 4; i++) a.setY(i, -50); const rows = this.wet ? WAKE * 2 : ROWS * 2; for (let i = this.n * rows; i < (this.most + this.posts) * rows; i++) b.setY(i, -50); a.needsUpdate = this.feet.geometry.attributes.uv.needsUpdate = true; if (this.long.visible) { b.needsUpdate = true; if (!this.wet) this.long.geometry.attributes.uv.needsUpdate = true; } }
 }
 
 /** People one never gets close to, all in one mesh: the plain body, sewn by hand here instead of by the graphics card, one person per

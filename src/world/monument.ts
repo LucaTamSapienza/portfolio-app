@@ -1,5 +1,5 @@
 // The Colosseum set in its place: its light falls on the street and on whoever rides by, it lies in the puddles and slides over the paint.
-import { Color, Vector3, type Matrix3, type Mesh } from "three/webgpu";
+import { Color, Vector3, type BufferAttribute, type Matrix3, type Mesh } from "three/webgpu";
 import { tintOf, type Look, type Soft } from "../core/matter.ts";
 import type { Game } from "../game.ts";
 import { loadColosseum } from "./colosseum.ts";
@@ -15,8 +15,34 @@ const YARD: [number, number, number, number] = [-150, -30, 150, 180];
 /** How high the light of an arch seems to hang for whoever stands on the road, how much of it he stops (the arches at its sides give the rest), and how wide it is a metre away. */
 const HANGS = 5.4, STOPS = 0.88, WIDE = 0.05;
 
+/** Two corners of each parapet are broken off (gen/parapet.py), and the light in there was baked inside the plain slab behind: black. The coping is made whole
+ *  again, every point of the gap from the same line of the stone at its two sides, with their light. */
+function mend(p: Place) {
+  const level = p.level; if (!level) return;
+  for (const w of p.plan.walls) {
+    if (w.style !== "travertine" || w.h < 0.6) continue; const P = w.pts, S = [0]; for (let i = 1; i < P.length; i++) S.push(S[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const all = S[S.length - 1], half = (w.thick ?? 0.45) / 2;
+    for (const at of [all * 0.31 + 1.7, all * 0.74 + 0.6]) {
+      let i = 0; while (i < S.length - 2 && S[i + 1] <= at) i++; const l = S[i + 1] - S[i], tx = (P[i + 1][0] - P[i][0]) / l, tz = (P[i + 1][1] - P[i][1]) / l, cx = P[i][0] + tx * (at - S[i]), cz = P[i][1] + tz * (at - S[i]);
+      level.root.traverse((o) => {
+        const m = o as Mesh; if (!m.isMesh || !/^farbrail/.test(m.name)) return; const g = m.geometry, q = g.attributes.position as BufferAttribute, n = g.attributes.normal as BufferAttribute, u = g.attributes.spot as BufferAttribute, near: { k: number; s: number; y: number }[] = []; let top = -99;
+        for (let k = 0; k < q.count; k++) { const x = q.getX(k) - cx, z = q.getZ(k) - cz, s = x * tx + z * tz; if (Math.abs(s) > 1.7 || Math.abs(x * tz - z * tx) > half + 0.25) continue; const y = q.getY(k); near.push({ k, s, y }); if (Math.abs(s) < 0.2) top = Math.max(top, y); }
+        // the lid is the last hand of it; along the lid the light runs one way on its sheet, across it the other
+        const lid = near.filter((v) => v.y > top - 0.24); if (lid.length < 20) return; let a = 0, b = 0; for (const v of lid) for (const e of lid.slice(0, 40)) { const d = Math.abs(v.s - e.s); if (d < 0.5) continue; a += Math.abs(u.getX(v.k) - u.getX(e.k)); b += Math.abs(u.getY(v.k) - u.getY(e.k)); } const line = (k: number) => (a > b ? u.getY(k) : u.getX(k));
+        const left = lid.filter((v) => v.s < -0.95), right = lid.filter((v) => v.s > 0.95), pick = (l: typeof lid, k: number) => { let best = -1, d = 0.0012; for (const e of l) { const c = Math.abs(line(e.k) - line(k)); if (c < d) { d = c; best = e.k; } } return best; };
+        for (const v of lid) {
+          if (Math.abs(v.s) > 0.9) continue; const A = pick(left, v.k), B = pick(right, v.k); if (A < 0 || B < 0) continue; const along = (k: number) => (q.getX(k) - cx) * tx + (q.getZ(k) - cz) * tz, t = (v.s - along(A)) / (along(B) - along(A)), mix = (x: number, y: number) => x + (y - x) * t, from = t < 0.5 ? A : B;
+          const x = mix(q.getX(A), q.getX(B)), y = mix(q.getY(A), q.getY(B)), z = mix(q.getZ(A), q.getZ(B)); if (Math.hypot(x - q.getX(v.k), y - q.getY(v.k), z - q.getZ(v.k)) < 0.028) continue;
+          q.setXYZ(v.k, x, y, z); n.setXYZ(v.k, n.getX(from), n.getY(from), n.getZ(from)); u.setXY(v.k, u.getX(from), u.getY(from));
+        }
+        q.needsUpdate = n.needsUpdate = u.needsUpdate = true;
+      });
+    }
+  }
+}
+
 export async function monument(g: Game, p: Place): Promise<boolean> {
   if (!(await g.assets.has("colosseum/colosseum.json"))) return false;
+  mend(p);
   const water = () => (g.mirror && (g.mirror.on.value as number) > 0 ? g.mirror.y : null), C = await loadColosseum({ ktx2: g.assets.ktx2, kit: g.kit, camera: g.rig.camera, light: g.stage.tier.lod === 1, water });
   C.lamp.value = 1.25; const fine = g.stage.tier.lod !== 1, halo = new HaloSheet(g.stage.renderer, C.pool, YARD, C.cool.value, fine ? 1280 : 640, fine ? 896 : 448, C.facade); if (p.level) p.level.light.halo = halo;
   const K = C.knobs, was = new Float32Array(C.levels.length).fill(-1), v = new Vector3(); let rest = 0, force = 0;

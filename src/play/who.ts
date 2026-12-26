@@ -145,14 +145,14 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "tourist", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: SAND, shoe: WHITE }, move: "seat_b", ...round(88.0, BENCH, -0.1), nosy: 0.6, still: true },
       { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: GREY, second: WHITE, shoe: BLACK }, move: ["chat", "listen+hip"], each: 8, at: [10.6, 89.4], yaw: 1.2, nosy: 0.4 },
       { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: ["listen+clasp", "chat"], each: 8, at: [11.8, 89.85], yaw: -1.9, nosy: 0.5 },
-      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BLACK }, kit: "roses", move: "sell+bunch", at: [16.4, 92.4], yaw: -1.2, nosy: 1 },
+      { cast: "jacket", wear: { skin: TAWNY, hair: BLACK, top: [0.03, 0.03, 0.036], legs: BLACK, second: GREY, shoe: BLACK }, kit: "roses", move: "sell+bunch", at: [16.4, 92.4], yaw: -1.2, nosy: 1 },
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: SKY, legs: BLACK, shoe: WHITE, second: RUST }, kit: "camera", move: "photo", at: [4.2, 89.6], yaw: 2.9, nosy: 0.3 },
       { cast: "tourist", wear: { hair: CHESTNUT, top: RUST, legs: SAND, shoe: WHITE }, move: ["lookup+pocket", "point"], each: 9, at: [5.5, 88.9], yaw: 3.1, nosy: 0.5 },
-      // round the corner, where the wall is broken: a whole family of cousins
-      { cast: "tourist", wear: { hair: BLACK, top: WHITE, legs: DENIM, shoe: BROWN }, kit: "camera", move: "photo", at: [92.6, 50.2], yaw: -2.2, nosy: 0.4 },
-      { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "point", at: [94.1, 51.4], yaw: -2.05, nosy: 0.5 },
-      { cast: "big", wear: { skin: PALE, hair: FAIR, top: DENIM, legs: DENIM, second: WHITE, shoe: BROWN }, move: "lookup+pocket", at: [95.3, 50.4], yaw: -2.0, nosy: 0.5 },
-      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.09, 0.14, 0.12], shoe: BLACK }, move: "wait+pocket", at: [95.7, 51.6], yaw: -1.6, nosy: 0.9 },
+      // round the corner, where the wall is broken: a family that has stopped being a row. Two of them shoulder to shoulder, one with the camera, and she has turned her back on the arches to tell them it is late
+      { cast: "tourist", wear: { hair: BLACK, top: WHITE, legs: DENIM, shoe: BROWN }, kit: "camera", move: "photo", at: [92.3, 51.1], yaw: -2.2, nosy: 0.4 },
+      { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "point", at: [94.5, 51.5], yaw: -2.35, nosy: 0.5 },
+      { cast: "big", wear: { skin: PALE, hair: FAIR, top: DENIM, legs: DENIM, second: WHITE, shoe: BROWN }, move: "lookup+pocket", at: [94.85, 50.85], yaw: -1.75, nosy: 0.5 },
+      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.09, 0.14, 0.12], shoe: BLACK }, move: "wait+pocket", at: [96.7, 49.9], yaw: -0.95, nosy: 0.9 },
       { cast: "suit", wear: { hair: BLACK, top: NAVY, legs: NAVY, second: WHITE, shoe: BLACK }, kit: "phone", move: "phone", at: [101.8, 59.4], yaw: -2.6, nosy: 0.3 },
       { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: [0.34, 0.24, 0.04], legs: BLACK, shoe: WHITE, second: BLACK }, move: ["chat", "listen"], each: 8, at: [103.0, 60.4], yaw: -2.3, nosy: 0.5 },
       // the terrace: elbows, a last picture

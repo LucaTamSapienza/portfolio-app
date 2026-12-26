@@ -21,7 +21,7 @@ type RGB = readonly [number, number, number];
 const SITS = /^(step|seat|perch)/;
 /** Metres beyond which nobody is drawn, and within which one sees a nose: on a computer, on a phone. */
 /** By day somebody further than this is a crumb in the haze; at night they stand against the lamps. */
-const SEEN = [120, 34], BY_DAY = 80, NOSE = [16, 4.5], CROWD = [99, 7];
+const SEEN = [120, 34], BY_DAY = 80, NOSE = [16, 4.5], CROWD = [99, 7], /** Posts and bins that a wet square shows at once. */ POSTS = 40;
 
 /** Half a tree pit with the stones around it, and half of who walks past: nobody crosses one in his good shoes. */
 const PIT = 1;
@@ -112,11 +112,15 @@ const throws = (m: Mesh) => { m.castShadow = true; m.layers.enable(STATIC); };
 export const folk: PlayMaker = (g: Game, place: Place): Play => {
   const plan = WHO[place.name]?.(place); let off = false; if (!plan) return { spots: [] };
   const small = g.stage.tier.lod === 1 ? 1 : 0, sun = place.plan.sky.sunElevation, soft = () => g.soft, stays: { p: Person; w: Stay; t: number; k: number; hop: number; hx: number; hz: number }[] = [], walks: Walker[] = [], dogs: Dog[] = [], all: { p: Person; nosy: number; lit: number; lx: number; lz: number; own: boolean; sit: boolean; /** Not out of the door yet: he comes out when nobody is looking. */ late: boolean; eye: Discretion; walk?: Walker }[] = []; const gangs: { g: Gang; eyes: Discretion[]; moves: { list: string[]; t: number; each: number; k: number }[] }[] = []; let traces: Traces | null = null, screens: Screens | null = null, thump = 0; const last = new Vector3(1e6, 0, 0);
+  /** What else stands on the wet square and is dark. */
+  const posts = place.colosseum && !small ? [...(place.level?.rooms(/^porch_bollard$/, -1e4, -1e4, 1e4, 1e4) ?? []).map((i) => ({ ...place.level!.where(i), half: 0.13, tall: 0.95 })), ...place.plan.props.filter((p) => p.type === "bin").map((p) => ({ x: p.x, y: place.ground.height(p.x, p.z), z: p.z, half: 0.26, tall: 1 }))] : [];
   /** Under a lid of cloud there is no sun, whatever the hour: no long shadows, and the road gives everybody back. */
   const grey = sun <= 0 || !!plan.rain, wet = () => !plan.rain || g.rain > 0.02 || g.rider.bike.z > 160, light = place.level?.light, clear_ = light?.shade?.clone(); let dry = !!plan.rain;
   const lit = (x: number, y: number, z: number) => { const s = softAt(g.soft!, x, y, z), n = light?.shade; if (plan.rain && clear_ && n) for (const m of s.at) { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= i % 3 === 0 ? n.r / clear_.r : i % 3 === 1 ? n.g / clear_.g : n.b / clear_.b; }
     // at night who stands in front of floodlit stone has one warm side and one that is nearly lost. The grid of the light is two metres wide and evens them out
     if (sun <= 0) { const L = (m: number, c: number) => { const e = s.at[m].elements; return 0.3 * e[c * 3] + 0.6 * e[c * 3 + 1] + 0.1 * e[c * 3 + 2]; }; let mean = 0; for (let m = 0; m < 4; m++) for (let c = 0; c < 3; c++) mean += L(m, c) / 12; for (let m = 0; m < 4; m++) for (let c = 0; c < 3; c++) { const k = Math.min(1.9, Math.max(0.55, (L(m, c) / (mean || 1)) ** 0.75)), e = s.at[m].elements; e[c * 3] *= k * (k > 1 ? 1.06 : 1); e[c * 3 + 1] *= k; e[c * 3 + 2] *= k * (k > 1 ? 0.92 : 1); } }
+    // and away from the lamps he is a stop darker: he was as bright in the middle of the square as under a post
+    if (place.colosseum) { let near = 99; for (const l of place.bulbs) near = Math.min(near, Math.hypot(l.at.x - x, l.at.z - z)); const k = 1 - 0.45 * smooth(4, 11, near); for (const m of s.at) m.multiplyScalar(k); }
     return s; };
   const seen = !grey ? Math.min(BY_DAY, SEEN[small]) : plan.rain ? Math.min(BY_DAY, SEEN[small]) : SEEN[small], things: Object3D[] = [];
   void g.rider.later.then(async () => {
@@ -128,7 +132,7 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
     if (plan.stop) { const m = busStop(), [x, z] = plan.stop; m.position.set(x, place.ground.height(x, z), z); m.rotation.y = 2.95; if (g.soft) m.userData.soft = softAt(g.soft, x, m.position.y, z); asStatic(m); place.root.add(m); things.push(m); }
     const far = small ? [] : (plan.crowd ?? []).map((w, i) => { const p = new Person(F, w, [w.move].flat()[0], i * 2.3 + 1); [p.x, p.z] = w.at; p.y = w.y ?? place.ground.height(p.x, p.z); p.yaw = w.yaw; return p; });
     /* few in each bunch: they are sewn one a frame, and in a long queue everybody would move by jerks */ const bunch = (w: Stay) => `${!!w.still}${Math.round(w.at[1] / 34)}`; for (const b of new Set((plan.crowd ?? []).map(bunch))) { const some = far.filter((_, i) => bunch(plan.crowd![i]) === b); if (!some.length) continue; const one = new Gang(F, some), c = one.mesh.geometry.boundingSphere!.center; if (g.soft) one.mesh.userData.soft = softAt(g.soft, c.x, c.y, c.z); if (sun <= 0) one.mesh.layers.enable(MIRRORED); if (place.colosseum) throws(one.mesh); place.root.add(one.mesh); gangs.push({ g: one, eyes: some.map(() => new Discretion()), moves: some.map((p, i) => { const w = plan.crowd![far.indexOf(p)]; return { list: [w.move].flat(), t: 3 + ((i * 2.6) % 5), each: w.each ?? 8, k: 0 }; }) }); }
-    const marks = new Traces(place.ground, all.length + far.length, place.plan.sky.sunToward as [number, number], grey ? 0 : sun, grey ? 1 : 0); for (const p of here) { if (g.soft) p.soft = lit(p.x, p.y, p.z); if (plan.rain) p.mesh.visible = false; if (grey) p.mesh.layers.enable(MIRRORED); if (place.colosseum) throws(p.mesh); await g.stage.compile(p.mesh); if (off) return; place.root.add(p.mesh); } for (const m of marks.group) place.root.add(m); screens = new Screens(all.length); if (grey) place.root.add(screens.mesh); for (const d of dogs) place.root.add(d.leash.mesh); traces = marks; // nobody takes a step until the last one is here
+    const marks = new Traces(place.ground, all.length + far.length, place.plan.sky.sunToward as [number, number], grey ? 0 : sun, place.colosseum && grey ? 2 : grey ? 1 : 0, small ? 0 : POSTS); for (const p of here) { if (g.soft) p.soft = lit(p.x, p.y, p.z); if (plan.rain) p.mesh.visible = false; if (grey) p.mesh.layers.enable(MIRRORED); if (place.colosseum) throws(p.mesh); await g.stage.compile(p.mesh); if (off) return; place.root.add(p.mesh); } for (const m of marks.group) place.root.add(m); screens = new Screens(all.length); if (grey) place.root.add(screens.mesh); for (const d of dogs) place.root.add(d.leash.mesh); traces = marks; // nobody takes a step until the last one is here
   });
   return {
     spots: [], update(dt) {
@@ -152,6 +156,7 @@ export const folk: PlayMaker = (g: Game, place: Place): Play => {
         const jump = c.eyes.map((e, i) => { const p = c.g.who[i], was = e.away; e.see(g.rig.camera, cut, p.x, p.y, p.z); if (e.away !== was) c.g.sew(i, e.away); return e.away !== was; }); if (jump.includes(true)) for (const k of ["position", "normal"]) { const a = c.g.mesh.geometry.attributes[k] as BufferAttribute; a.clearUpdateRanges(); a.needsUpdate = true; } else c.g.step(dt, (i) => c.eyes[i].away);
         c.g.who.forEach((p, i) => { if (c.eyes[i].away) return; const sit = SITS.test(p.move); traces!.mark(p.x, p.y, p.z, p.yaw, 0.32, 0.28, p.size, false, false, sit ? undefined : cam, p); traces!.shoes(p); if (sit) traces!.seat(p); });
       }
+      for (const p of posts) if (Math.hypot(p.x - cam.x, p.z - cam.z) < 45) traces.post(p.x, p.y, p.z, p.half, p.tall, cam);
       screens!.end(); traces.end(); for (const d of dogs) { const both = d.him.mesh.visible && d.man.him.mesh.visible; d.him.mesh.visible = d.man.him.mesh.visible = d.leash.mesh.visible = both; if (d.leash.mesh.visible) d.tie(); }
     }, dispose() { off = true; },
   };
