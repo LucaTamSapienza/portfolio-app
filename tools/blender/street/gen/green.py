@@ -453,8 +453,11 @@ class Green:
             a = yaw + (i * .785 if out is None else (0, .6, -.6, 1.1, -1.1)[i]); w = q + v3(np.sin(a), 0, np.cos(a)) * (.5 if i < 8 else 0); e = stones.near(w, .3, .5); room = -1 if stones.crosses(q + (0 if out is None else out * .01), w) else e[0] if e else .3
             if best is None or room > best[0] + .02: best = room, w
             if room >= .3: break
-        if best[0] < .1: return None
+        if best[0] < .1 or s.blind(stones, q, best[1]): return None
         return name, q, yaw, np.asarray(sc) * k, col, seed, (q + UP * (.95 * sc[1] + .3) if kind == "bramble" else best[1] + UP * .5)
+    def blind(s, stones, q, probe):
+        """Is there a wall between a plant and where it asks for its light? One question for who plants and for who checks: asked in two ways, a tuft in the corner of two walls passed the first and stopped the build at the second."""
+        return stones.crosses(q + (probe - q) * v3(.05, 0, .05), probe * v3(1, 0, 1) + UP * q[1])
     def prune(s, solid):
         """Horizon pines sown on paving or in the way, and creepers that hold on to nothing."""
         S, out = s.S, 0
@@ -511,7 +514,7 @@ class Green:
         for n, v in S.parts.items.items():
             small = bool(re.match(r"(weed|grass|dry|tall|straw)", n))
             for q in v:
-                if small and s.stones.crosses(q[0] + (q[5] - q[0]) * v3(.05, 0, .05), q[5] * v3(1, 0, 1) + UP * q[0][1]): bad.append(f"a plant that reads its light through a wall: {n} at {q[0].round(2)}")
+                if small and s.blind(s.stones, q[0], q[5]): bad.append(f"a plant that reads its light through a wall: {n} at {q[0].round(2)}")
                 if small and n[-2] != "j" and s.stones.near(q[0], .45 * s.WIDE[next(k for k in s.WIDE if n.startswith(k))] * q[2][0]): bad.append(f"a plant that grows through a stone: {n} at {q[0].round(2)}")
                 if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush", n) else print("green:", say)
                 if n.startswith("fartree") and np.hypot(*(q[5] - q[0])[[0, 2]]) < 1.6 * float(q[2][0]): bad.append(f"a tree that reads its light among its own leaves, where it is always night: {n} at {q[0].round(2)}")
