@@ -52,18 +52,21 @@ for p in POCKETS:
 # ---- the cloth: 0 deep indigo, 1 white with wear. Two years old, washed at thirty degrees: no light painted on it
 t = .43 * np.ones((h, w))
 fronts = np.min([np.abs(X - m) for m in (205, 905)], axis=0); t += .055 * np.exp(-(fronts / 120) ** 2) * np.exp(-((Y - 330) / 330) ** 2)   # thigh to knee, as wide as the leg
-t += .030 * noise(60) + .020 * noise(9)
+t += .070 * np.exp(-(fronts / 95) ** 2) * np.exp(-((Y - 500) / 95) ** 2)               # and the knee, where he kneels next to cats
+t += .010 * noise(60) + .014 * noise(9)                                  # clouds as wide as a hand were read as stains
 t += .045 * np.sin((X + Y) * 2 * np.pi / 5.2) + .030 * noise(.7)         # the diagonal, and the thread itself
 slub = blur(rng.standard_normal((1, w)), (0, 1.1)); t += .022 * slub / slub.std()
 t += .05 * inside; t -= .20 * np.exp(-(fold / 3.2) ** 2); t += .13 * np.exp(-((fold - 7) / 3.5) ** 2) * (.6 + .4 * np.sin(A * 2 * np.pi / 21))   # a valley, and next to it the ridge that rubs, puckered
 t += .16 * np.exp(-((h - 3 - Y) / 5) ** 2)                               # the hem is worn at its edge
 t = np.clip(t, 0, 1)[..., None]
-deep, worn = np.array([.027, .039, .071]), np.array([.156, .205, .286])
+deep, worn = np.array([.030, .0405, .066]), np.array([.150, .2025, .330])    # one hue from the seam to the knee: what changes is how much of it is left
 out = deep * (worn / deep) ** t
 dirt = (np.clip(Y - 800, 0, 110) / 110) ** 2 * .16; out = out * (1 - dirt[..., None]) + np.array([.030, .026, .020]) * dirt[..., None]
 out = out * (1 - .30 * np.exp(-((D - 1.8) / 1.1) ** 2)[..., None])      # the thread sinks a little
 out = out * (1 - .85 * thread[..., None]) + np.array([.235, .140, .058]) * .85 * thread[..., None]
 lin[y0:y1, x0:x1] = out
+# the sweater keeps its light and dark, and loses the violet and the green that a small format had put in it
+wool = np.ones((n, n), bool); wool[y0:y1, x0:x1] = False; L = (lin @ np.array([.2126, .7152, .0722]))[wool]; lin[wool] = np.array([.0145, .0196, .0345]) / .01958 * L[:, None]
 s = np.where(lin <= .0031308, lin * 12.92, 1.055 * np.maximum(lin, 0) ** (1 / 2.4) - .055)
 Image.fromarray((np.clip(s, 0, 1) * 255 + .5).astype(np.uint8)).save(sys.argv[2])
 print('jeans', [round(float(v), 3) for v in out.mean((0, 1))])

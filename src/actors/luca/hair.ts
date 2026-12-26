@@ -39,10 +39,10 @@ const ink = uniform(1);
 export function shaved(body: SkinnedMesh, cards: Mesh) {
   const g = body.geometry, P = g.attributes.position, C = cards.geometry.attributes.position, col = new Float32Array(P.count * 3).fill(1), v = new Vector3(), near = new Vector3(), roots: Vector3[] = []; for (let i = 0; i < C.count; i += 3) { near.fromBufferAttribute(C, i); if (near.z < 0.1 || near.y > 1.757) roots.push(near.clone()); }
   for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i); if (v.y < 1.56) continue; let d = 1; for (const q of roots) d = Math.min(d, q.distanceTo(v)); const low = 1.583 + 0.032 * smooth(0.028, 0.062, Math.abs(v.x)), behind = smooth(0.03, 0.005, v.z), k = 0.86 * Math.max(behind * smooth(low - 0.03, low + 0.014, v.y) * smooth(0.055, 0.03, d), smooth(0.016, 0.003, d) * smooth(low - 0.012, low + 0.02, v.y));
+    v.fromBufferAttribute(P, i); if (v.y < 1.56) continue; let d = 1; for (const q of roots) d = Math.min(d, q.distanceTo(v)); const low = 1.583 + 0.032 * smooth(0.028, 0.062, Math.abs(v.x)), behind = smooth(0.03, 0.005, v.z), k = 0.62 * Math.max(behind * smooth(low - 0.03, low + 0.014, v.y) * smooth(0.055, 0.03, d), smooth(0.016, 0.003, d) * smooth(low - 0.012, low + 0.02, v.y));
     // blood is near the skin on the nose, the cheeks and the ears: a face of one colour is wax
     const spot = (x: number, y: number, z: number, r: number) => smooth(r, r * 0.25, Math.hypot(Math.abs(v.x) - x, v.y - y, v.z - z)), red = Math.max(0.75 * spot(0, 1.66, 0.174, 0.03), 0.6 * spot(0.046, 1.656, 0.122, 0.042), 0.8 * smooth(0.074, 0.084, Math.abs(v.x)) * smooth(0.09, 0.07, v.z));
-    col[i * 3] = 1 - k * 0.74; col[i * 3 + 1] = (1 - k * 0.7) * (1 - 0.36 * red); col[i * 3 + 2] = (1 - k * 0.62) * (1 - 0.38 * red);
+    /* brown on skin, not lead: a shadow that keeps more blue than red was a plaster on his neck as soon as the sky was all the light there was */ col[i * 3] = 1 - k * 0.62; col[i * 3 + 1] = (1 - k * 0.66) * (1 - 0.36 * red); col[i * 3 + 2] = (1 - k * 0.68) * (1 - 0.38 * red);
   }
   g.setAttribute("color", new BufferAttribute(col, 3)); settled(body);
 }
