@@ -24,7 +24,7 @@ export const tweet: PlayMaker = (g: Game, place: Place): Play => {
 };
 
 export const panda: PlayMaker = (g: Game, place: Place): Play => {
-  const m = place.plan.markers.panda; let sold = false;
+  const m = place.plan.markers.panda, card = new Vector3(); let sold = false;
   const act = async () => {
     if (!sold) {
       sold = true; g.sound.hit("paper"); const car = place.spots.get("sale"), model = await g.assets.model("vehicles/panda.glb"), card = model?.scene.getObjectByName("sign_for_sale");
@@ -38,5 +38,5 @@ export const panda: PlayMaker = (g: Game, place: Place): Play => {
     }
     g.hud.say("I sold it to buy the scooter I'm on."); await g.clock.wait(1.2);
   };
-  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at my old car", act, quiet: true, on: () => { const at = place.spots.get("sale")?.elements, x = at?.[12] ?? m.x, z = at?.[14] ?? m.z; return { x, y: place.ground.height(x, z) + 1.55, z }; } /* on the car, and not on the piece of road where he stops to look at it */ }] };
+  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at my old car", act, quiet: true, on: () => { const car = place.spots.get("sale"); return car ? card.set(0.18, 1.55, -1.1).applyMatrix4(car) : card.set(m.x, place.ground.height(m.x, m.z) + 1.55, m.z); } /* over the card on the rear window, and not on the piece of road where he stops to read it */ }] };
 };
