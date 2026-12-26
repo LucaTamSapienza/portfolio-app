@@ -2,7 +2,7 @@
 // stretched out to where the road turns. Her eyelids are the roller shutters of two real windows: when the storm comes
 // somebody is home, the shutters go up, the light goes on, and Lulù looks at whoever is riding under her.
 // The painting comes from tools/mural/giant.py, the wall from tools/blender/street/gen/blind.py: same numbers in all three.
-import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector2, Vector4, type Material, type Texture } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RGBAFormat, RepeatWrapping, SRGBColorSpace, Shape, ShapeGeometry, Vector2, Vector4, type Material, type Texture } from "three/webgpu";
 import { softAt } from "../actors/lit.ts";
 import { smooth } from "../core/math.ts";
 import { arrange, clear, solid, type Look, type Soft } from "../core/matter.ts";
@@ -27,6 +27,10 @@ function card(w: number, h: number, [u0, v0, uw, vh]: number[], m: Material, row
   const g = new PlaneGeometry(w, h), a = g.attributes.uv as BufferAttribute, two = new Float32Array(8); for (let i = 0; i < 4; i++) { const u = a.getX(i), v = a.getY(i); two[i * 2] = u * 4; two[i * 2 + 1] = (1 - v) * rows; a.setXY(i, u0 + u * uw, v0 + (1 - v) * vh); }
   g.setAttribute("uv1", new BufferAttribute(two, 2)); g.rotateY(Math.PI); const o = new Mesh(arrange(g), m); o.receiveShadow = true; return o;
 }
+/** A cat's pupil: two arcs that meet in a point above and in one below. */
+function lens(w: number, h: number, m: Material) {
+  const side = Array.from({ length: 25 }, (_, i) => { const a = (i / 24 - 0.5) * Math.PI; return new Vector2((Math.max(0, Math.cos(a)) ** 1.35 * w) / 2, (Math.sin(a) * h) / 2); }), g = new ShapeGeometry(new Shape([...side, ...side.slice(1, -1).reverse().map((p) => new Vector2(-p.x, p.y))])); g.rotateY(Math.PI); return new Mesh(arrange(g), m);
+}
 /** One slat of a roller shutter: a round back and a dark joint. */
 function slat() {
   const n = 32, px = new Uint8Array(n * 4 * 4); for (let y = 0; y < n; y++) { const t = (y + 0.5) / n, s = t > 0.88 ? 0.75 : (t / 0.88 - 0.5) * -0.62; for (let x = 0; x < 4; x++) px.set([128, 128 + s * 127, 255 * Math.sqrt(1 - s * s) * 0.5 + 127, 255], (y * 4 + x) * 4); }
@@ -47,7 +51,7 @@ export async function giantWall(g: Game, place: Place, coat: (look: Paint) => Ma
   const soft: Soft = softAt({ info: level.info.probes, data: level.probes.map.image.data as Uint32Array }, x - W / 2, y, z - 1.5), ribs = slat();
   const dark = solid({ color: 0x020203, rough: 0.9, specular: 0 }, "pupil"), lids: Mesh[] = [], irises: Look[] = [], slits: Mesh[] = [];
   EYES.forEach(([u, v], i) => {
-    const lid = card(WIDE + 0.06, HIGH + 0.06, [(u - WIDE / 2) / W, 1 - (v + HIGH / 2) / H, WIDE / W, HIGH / H], solid({ map: art, normal: ribs, setN: 1, bump: 0.9, rough: 0.7 }, "lid"), 34), iris = solid({ map: eye, lit: 0.02, specular: 0, shine: 0 }, "iris"), room = card(WIDE * 1.75, HIGH * 1.9, [0.004, 0.004, 0.492, 0.992], iris), slit = card(0.62, HIGH * 1.3, [0, 0, 1, 1], dark), glass = card(WIDE, HIGH, [0.5, i / 2, 0.5, 0.5], clear({ map: eye, rough: 0.12, specular: 1 }, "glass"));
+    const lid = card(WIDE + 0.06, HIGH + 0.06, [(u - WIDE / 2) / W, 1 - (v + HIGH / 2) / H, WIDE / W, HIGH / H], solid({ map: art, normal: ribs, setN: 1, bump: 0.9, rough: 0.7 }, "lid"), 34), iris = solid({ map: eye, lit: 0.02, specular: 0, shine: 0 }, "iris"), room = card(WIDE * 1.75, HIGH * 1.9, [0.004, 0.004, 0.492, 0.992], iris), slit = lens(0.74, HIGH * 1.12, dark), glass = card(WIDE, HIGH, [0.5, i / 2, 0.5, 0.5], clear({ map: eye, rough: 0.12, specular: 1 }, "glass"));
     [lid, room, slit, glass].forEach((o, k) => { o.position.set(-u, v, [LID, IRIS, SLIT, PANE][k]); o.userData.soft = soft; root.add(o); }); lid.castShadow = false; lids.push(lid); irises.push(iris.userData.look); slits.push(slit);
   });
   place.root.add(root); place.leave.push(() => { [art, order, eye, ribs].forEach((t) => t.dispose()); });

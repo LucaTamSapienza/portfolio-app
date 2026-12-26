@@ -1,15 +1,16 @@
-# The pages of closer.json, painted on the sheets of the room:   python closer.py <folder with room_colour.png, room_orm.png, room_normal.png> <plywood folder> <out folder>
+# The pages of closer.json, painted on the sheets of the room (pack.mjs does it):   python closer.py <folder with out_room_*.png and closer.json, where they were> <plywood folder>
 # What the light and the dirt had written on the old, small pages is kept (blurred: it had only a quarter of a pixel every millimetre) and the grain comes back sharp.
 import json, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-D, PLY, OUT = map(Path, sys.argv[1:4]); PAGES = {g["name"]: g for g in json.load(open(Path(__file__).with_name("closer.json")))}
-OLD = {"tool_board": (.1025, .9229, .2517, .9983), "bag_antistatic": (.9199, .9631, .9629, .9983)}          # where they were, both upside down
-sheet = {k: np.asarray(Image.open(D / f"room_{k}.png").convert("RGB")).astype("f4") / 255 for k in ("colour", "orm", "normal")}; sheet = {k: v.copy() for k, v in sheet.items()}
+D, PLY = map(Path, sys.argv[1:3]); PAGES = {g["name"]: g for g in json.load(open(Path(__file__).with_name("closer.json")))}; WAS = {g["name"]: np.array(g["was"]) for g in json.load(open(D / "closer.json"))}
+sheet = {k: np.asarray(Image.open(D / f"out_room_{k}.png").convert("RGB")).astype("f4") / 255 for k in ("colour", "orm", "normal")}; sheet = {k: v.copy() for k, v in sheet.items()}
 def was(k, name, w, h, blur):
-    a = sheet[k]; n = a.shape[0]; x0, y0, x1, y1 = (np.array(OLD[name]) * n).round().astype(int); c = np.clip(a[y0 + 2:y1 - 2, x0 + 2:x1 - 2], 0, 1)[::-1]; c = nd.gaussian_filter(c, (blur, blur, 0), mode="nearest"); return np.asarray(Image.fromarray((c * 255 + .5).astype("u1")).resize((w, h), Image.BICUBIC)).astype("f4") / 255
+    """The same thing on its old page, whichever way it lay there, two pixels away from its neighbours."""
+    a = sheet[k]; n = a.shape[0]; T = WAS[name]; sw, sh = [max(4, int(round(np.hypot(*T[:, i]) * n))) for i in (0, 1)]; v, u = np.mgrid[:sh, :sw]; u = np.clip((u + .5) / sw, 2.5 / sw, 1 - 2.5 / sw); v = np.clip((v + .5) / sh, 2.5 / sh, 1 - 2.5 / sh); x, y = [(t[0] * u + t[1] * v + t[2]) * n - .5 for t in T]
+    c = np.stack([nd.map_coordinates(a[..., i], (y, x), order=1, mode="nearest") for i in range(3)], -1); c = nd.gaussian_filter(c, (blur, blur, 0), mode="nearest"); return np.asarray(Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype("u1")).resize((w, h), Image.BICUBIC)).astype("f4") / 255
 def lay(k, g, img, pad=24):
     a = sheet[k]; f = a.shape[0] / g["sheet"]; x, y, w, h = [int(round(v * f)) for v in g["page"]]; p = int(pad * f); im = np.asarray(Image.fromarray((np.clip(img, 0, 1) * 255 + .5).astype("u1")).resize((w, h), Image.LANCZOS)).astype("f4") / 255; a[y - p:y + h + p, x - p:x + w + p] = np.pad(im, ((p, p), (p, p), (0, 0)), mode="edge")
 def slope(h, px, k=1.0): gy, gx = np.gradient(h, px); n = np.stack([-gx * k, gy * k, np.ones_like(h)], -1); return n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5
@@ -41,4 +42,4 @@ c = film * (1 - .24 * grid[..., None]); c[seam] = c[seam] * .72 + .05; inside = 
 for k in range(4): c[inside & (np.abs(p - .085 - .011) < .016 - .003 * (k % 2)) & (np.abs(q - .062 + .012 - k * .008) < .0013)] = .08
 o = np.zeros((h, w, 3), "f4"); o[..., 0] = np.clip(1 - .35 * np.clip(-crease, 0, 1), 0, 1); o[..., 1] = np.clip(.27 + .05 * soft(h, w, 25, 12) + .12 * np.abs(crease), .16, .7); o[..., 2] = .55; o[inside, 1], o[inside, 2] = .6, 0
 lay("colour", g, c); lay("orm", g, o); lay("normal", g, slope(high * 1.0 + crease * .0009, W / w))
-for k, v in sheet.items(): Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype("u1")).save(OUT / f"room_{k}.png")
+for k, v in sheet.items(): Image.fromarray((np.clip(v, 0, 1) * 255 + .5).astype("u1")).save(D / f"out_room_{k}.png", compress_level=1)

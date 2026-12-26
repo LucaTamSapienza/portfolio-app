@@ -8,6 +8,7 @@ import { Document, NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
 import { reorder, quantize } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
+import { closer } from "./closer.mjs";
 const name = process.argv[2], what = process.argv[3] ?? "all", root = new URL("../../../", import.meta.url).pathname, DIR = join(root, process.env.ROOM_WORK ?? ".lavoro/tmp/interni", name), OUT = join(root, process.env.ROOM_OUT ?? ".lavoro/assets/sets", name); mkdirSync(OUT, { recursive: true });
 const meta = JSON.parse(readFileSync(join(DIR, "geometry.json"))), raw = readFileSync(join(DIR, "geometry.bin")), T = { "<f4": Float32Array, "<u4": Uint32Array }, get = (k) => { const [at, shape, t] = meta.arrays[k], n = shape.reduce((a, b) => a * b, 1); return new T[t](Uint8Array.from(raw.subarray(at, at + n * 4)).buffer); };
 const read = (f, d) => (existsSync(join(DIR, f)) ? JSON.parse(readFileSync(join(DIR, f))) : d), pads = read("pad.json", {}), soft = read("soft_all.json", { points: [] }), looks = JSON.parse(readFileSync(new URL("./moments.json", import.meta.url)))[name];
@@ -35,12 +36,14 @@ Object.entries(pads).forEach(([k, [x, y, z, r]], i) => {      // the shade a pie
 });
 const eyes = {}; for (const n of meta.nodes) { node(n.name).setTranslation(n.t).setRotation(n.r); if (n.fov) eyes[n.name] = { look: n.look.map((v) => +v.toFixed(4)), fov: n.fov }; }
 for (const n of meta.nodes) if (n.parent) node(n.parent).addChild(node(n.name)); else scene.addChild(node(n.name)); for (const n of ["room", "desk"]) if (nodes.has(n)) scene.addChild(node(n));
+if (name === "garage") writeFileSync(join(DIR, "closer.json"), JSON.stringify(closer(doc)));
 await doc.transform(reorder({ encoder: MeshoptEncoder, target: "size" }), quantize({ quantizePosition: +(process.env.PB ?? 14), quantizeNormal: +(process.env.NB ?? 8), quantizationVolume: "mesh", pattern: /^(POSITION|NORMAL)$/ })); doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); await io.write(join(OUT, "set.glb"), doc);
 
 const run = promisify(execFile), basis = (src, out, ...a) => (existsSync(join(DIR, src)) ? run("nice", ["basisu", "-file", join(DIR, src), ...a, "-ktx2", "-output_file", join(OUT, out)], { maxBuffer: 1e8 }) : null);
 const small = ["-etc1s", "-comp_level", "2", "-mipmap"], fine = ["-uastc", "-uastc_level", "1", "-mipmap", "-linear"], hdr = ["-hdr", "-uastc_level", "2"], jobs = [];
 if (what === "all" || what === "maps") jobs.push(() => basis("out_room_colour.png", "room_colour.ktx2", ...small, "-q", "40"), () => Promise.all([basis("out_room_orm.png", "room_orm.ktx2", ...small, "-linear", "-q", "64"), basis("out_room_normal.png", "room_normal.ktx2", ...small, "-linear", "-q", "100")]), () => Promise.all([basis("out_hero_colour.png", "hero_colour.ktx2", ...small, "-q", "128"), basis("out_hero_orm.png", "hero_orm.ktx2", ...small, "-linear", "-q", "66"), basis("out_hero_normal.png", "hero_normal.ktx2", ...small, "-linear", "-q", "230")]));
 if (what === "all" || what === "light" || what === "still") jobs.push(() => Promise.all([basis("light_still.exr", "light.ktx2", ...hdr), basis("light_all.exr", "light_all.ktx2", ...hdr), basis("light_alone.exr", "light_alone.ktx2", ...hdr), basis("light_rest.exr", "light_rest.ktx2", ...hdr), basis("out_shade.png", "shade.ktx2", ...fine)]));
+if (name === "garage" && /^(all|maps)$/.test(what)) await run(join(root, "tools/blender/street/uvrun.sh"), [join(root, "tools/blender/sets/closer.py"), DIR, join(root, ".lavoro/scarichi/interni-ph/tex/plywood")]);
 for (const j of jobs) await j();
 const files = readdirSync(OUT).filter((f) => /\.(glb|ktx2)$/.test(f)).sort(), bytes = Object.fromEntries(files.map((f) => [f, statSync(join(OUT, f)).size])), round = (a) => a.map((v) => +v.toFixed(4));
 writeFileSync(join(OUT, "set.json"), JSON.stringify({ name, version: 1, files, bytes, triangles, eyes, ...looks, /** name, where, the two heights; then for each height six sides (+x -x +y -y +z -z), and for each side bulb, screen, day */ soft: soft.points.map(([n, at, y, e]) => ({ name: n, at: round(at), y: round(y), light: e })) }));

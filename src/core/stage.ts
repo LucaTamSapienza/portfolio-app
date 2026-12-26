@@ -62,14 +62,37 @@ function going(velocity: N, shutter: N, size: N): [N, N] {
   return [way, share];
 }
 const across = (v: N, shutter: N): N => v.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(v.w.abs());
-function trail(sharp: N, t: N, velocity: N, [way, share]: [N, N], size: N, shutter: N, exposure: N): N {
-  const col = sharp.toVar();
+/** The same, never longer than a trail may get, and in z how many pixels that is. */
+function within(v: N, shutter: N, size: N): N { const w = across(v, shutter).toVar(), px = length(w.mul(size)).toVar(), k = min(size.y.mul(mix(NEAR, FAR, smoothstep(HERE, THERE, v.z.negate()))).div(px.max(1e-3)), 1).toVar(); return vec3(w.mul(k), px.mul(k)); }
+/** What goes by in front smears over what is behind it, beyond its own outline: a car by the kerb had an edge cut with scissors. The picture is divided in squares, as tall as half
+ *  the longest trail, and each of them says which way its quickest thing goes (x, y), how far from the eye it is (z), and by how many pixels it goes (w). */
+const SQUARES = [48, 30] as const, SPOTS = 8, OVERS = 13;
+const quickest = (velocity: N, shutter: N, size: N) => Fn(() => {
+  const all = vec2(...SQUARES), grid = vec2(textureSize(textureLoad(velocity))).toVar(), at = floor(uv().mul(all)).toVar(), best = vec4(0).toVar();
+  Loop(SPOTS, SPOTS, ({ i, j }: N) => { const v = velocity.load(ivec2(min(at.add(vec2(float(i), float(j)).add(0.5).div(SPOTS)).div(all).mul(grid), grid.sub(1)))).toVar(), w = within(v, shutter, size).toVar(); If(w.z.greaterThan(best.w).and(v.z.lessThan(-0.001)), () => { best.assign(vec4(w.xy, v.z.negate(), w.z)); }); });
+  return best;
+})();
+/** And the quickest of a square and of the eight around it, because a trail reaches that far. */
+const around = (squares: N) => Fn(() => {
+  const at = floor(uv().mul(vec2(...SQUARES))).toVar(), best = vec4(0).toVar();
+  for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) { const q = squares.load(ivec2(clamp(at.add(vec2(x, y)), vec2(0), vec2(SQUARES[0] - 1, SQUARES[1] - 1)))).toVar(); If(q.w.greaterThan(best.w), () => { best.assign(q); }); } return best;
+})();
+function trail(sharp: N, t: N, velocity: N, [way, share]: [N, N], size: N, shutter: N, exposure: N, squares: N): N {
+  // every point starts from a place of its own along the step, nine neighbours from all of them: whoever looks sees one smear, not copies side by side
+  const col = sharp.toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar(), top = float(FLASH).div(exposure).toVar(), look = (at: N) => { const c = t.sample(at).level(float(0)).rgb.toVar(); return c.mul(min(top.div(max(c.r, max(c.g, c.b)).max(1e-4)), 1)); };
+  const away = (z: N) => z.lessThan(-0.001).select(z.negate(), 1e4), me = away(velocity.load(ivec2(uv().mul(vec2(textureSize(textureLoad(velocity)))))).z).toVar();
   If(share.greaterThan(0.004), () => {
-    // every point starts from a place of its own along the step, nine neighbours from all of them: whoever looks sees one smear, not copies side by side
-    const n = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar(), top = float(FLASH).div(exposure).toVar();
-    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), as = length(across(velocity.sample(at), shutter)).div(own), w = smoothstep(0.25, 0.7, as).add(1e-3).toVar(), c = t.sample(at).level(float(0)).rgb.toVar(); sum.addAssign(vec4(c.mul(min(top.div(max(c.r, max(c.g, c.b)).max(1e-4)), 1)), 1).mul(w)); });
+    // what goes as I go is me; what is behind me shows while I am not there yet, or not any more. Whoever stands in front of me and is still has nothing to do with my trail
+    const sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar();
+    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = max(smoothstep(0.25, 0.7, length(across(v, shutter)).div(own)), smoothstep(1.1, 1.25, away(v.z).div(me))).add(1e-3).toVar(); sum.addAssign(vec4(look(at), 1).mul(w)); });
     If(own.mul(size.y).lessThan(STEP), () => gather(PATH)).Else(() => gather(LONG));
     col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), share));
+  });
+  const all = vec2(...SQUARES), q = squares.load(ivec2(clamp(floor(uv().mul(all).add(vec2(n, fract(n.mul(7.31))).sub(0.5).mul(0.6))), vec2(0), all.sub(1)))).toVar();
+  If(q.w.greaterThan(2.5).and(q.z.lessThan(me.mul(0.8))), () => {
+    const sum = vec4(0).toVar(), step = q.xy.mul(size).toVar();
+    Loop(OVERS, ({ i }: N) => { const at = uv().add(q.xy.mul(float(i).add(n).div(OVERS).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = smoothstep(0.3, 0.7, across(v, shutter).mul(size).dot(step).div(q.w.mul(q.w))).mul(smoothstep(0.8, 0.9, away(v.z).div(me)).oneMinus()).toVar(); sum.addAssign(vec4(look(at), 1).mul(w)); });
+    col.assign(mix(col, sum.rgb.div(sum.a.max(1e-3)).mul(exposure), sum.a.div(OVERS)));
   }); return col;
 }
 
@@ -140,8 +163,9 @@ export class Stage {
     this.was = past.map((r, i) => [i ? this.beams : this.veil, r]); past.forEach((r) => this.renderer.initRenderTarget(r));
     const graded = Fn(() => {
       const uvc = screenUV.sub(0.5), r2 = uvc.dot(uvc), sheet = this.sheetSize;
-      const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, moved = t.temporal ? going(speed, L.shutter, canvas) : null, way = moved?.[0];
-      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, moved!, canvas, L.shutter, L.exposure) : along(beauty, L.exposure).toVar();
+      const speed = t.temporal ? p.getTextureNode("velocity") : null, canvas = t.temporal ? vec2(textureSize(textureLoad(beauty))).toVar() : null, moved = t.temporal ? going(speed, L.shutter, canvas) : null, way = moved?.[0], small = { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter };
+      const squares = t.temporal ? rtt(around(rtt(quickest(speed, L.shutter, vec2(textureSize(textureLoad(beauty)))), ...SQUARES, small)), ...SQUARES, small) : null;
+      let col: N = t.temporal ? trail(crisp(beauty, L.exposure, 0.78), beauty, speed, moved!, canvas, L.shutter, L.exposure, squares) : along(beauty, L.exposure).toVar();
       if (this.overPass) { const drops = this.overPass.getTextureNode("output").sample(uv()).toVar(); col = col.mul(drops.a.oneMinus()).add(drops.rgb.mul(L.exposure)); }
       if (t.bloom) { let halo: N = vec3(0); for (const [level, k] of HALOS) halo = halo.add(smoothly(this.glow, uv(), sheet, level).mul(k)); halo = halo.add(smoothly(this.veil, uv(), sheet.div(2), 0)); col = col.add(halo.mul(L.bloom).mul(L.exposure)); }
       if (t.bloom) {
