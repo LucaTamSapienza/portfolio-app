@@ -5,6 +5,7 @@ import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from common import *
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 import fk, shot, act
 from parts import append, material, dress, clean, thin, on_rig, flat, follow, beside, undo
 
@@ -58,6 +59,40 @@ def normals(x, tri):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
+def belted(o, x, moved, w):
+    """The four falls are right where they were made. Between them, and while he breathes, the hem went with the chest and the trousers with the hips, and
+    they came through each other. Round the waist the shirt goes with the trousers, and in every fall there is a finger of air."""
+    up = np.array([any(q in b for q in ('arm', 'hand', 'clavicle', 'index', 'middle', 'ring', 'pinky', 'thumb')) for b in names])
+    mid = J['x'][J['x'][:, 2] > J['x'][:, 2].max() - .03].mean(0)
+    turn = lambda p: ((np.arctan2(p[:, 0] - mid[0], p[:, 1] - mid[1]) + np.pi) / (2 * np.pi) * 36).astype(int) % 36
+    band = np.array([J['x'][turn(J['x']) == i][:, 2].max() for i in range(36)])
+    over = x[:, 2] - band[turn(x)]
+    t = np.clip(1 - (over - .01) / .15, 0, 1); t = t * t * (3 - 2 * t) * (w[:, up].sum(1) < .2)
+    kd = KDTree(len(J['x']))
+    for i, p in enumerate(J['x']):
+        kd.insert(p, i)
+    kd.balance()
+    for v in np.where(t > 0)[0]:
+        near = kd.find_n(x[v], 10); k = np.array([1 / (d + .004) for _, _, d in near])
+        w[v] = w[v] * (1 - t[v]) + (J['w'][[i for _, i, _ in near]] * k[:, None]).sum(0) / k.sum() * t[v]
+    write_weights(o, names, w); w = weights_array(o, names); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    e = np.empty(len(o.data.edges) * 2, int); o.data.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); many = np.maximum(np.bincount(e.ravel(), minlength=len(x)), 1)[:, None]
+    def clear(p, q, name):
+        p = p.copy(); wall = BVHTree.FromPolygons([tuple(a) for a in q], [tuple(int(i) for i in f) for f in J['tri']]); was = 0
+        for r in range(6):
+            mv = np.zeros_like(p)
+            for v in np.where(t > .02)[0]:
+                co, no, _, d = wall.find_nearest(Vector(p[v]), .06)
+                if co is not None:
+                    k = (Vector(p[v]) - co).dot(no); gap = .010 * min(1, t[v] * 2)
+                    if k < gap:
+                        mv[v] = np.array(no) * (gap - k); was += r == 0 and k < 0
+            m = np.zeros_like(p); np.add.at(m, e[:, 0], mv[e[:, 1]]); np.add.at(m, e[:, 1], mv[e[:, 0]]); m /= many
+            p += np.where(np.linalg.norm(mv, axis=1, keepdims=True) > 0, mv, m)
+        print('BELT', name, 'was inside', int(was), 'moved at most', round(float(np.linalg.norm(mv, axis=1).max()) * 1000, 1)); return p
+    return clear(x, J['x'], 'aim'), {k: clear(q, J['moved'][k], k) for k, q in moved.items()}, w
+
+
 for o in [*HIGH.values(), *(OTHER(k, n) for k in KEYS for n in HIGH), *(D[n] for n in HIGH)]:
     flat(o)
 trees = {'aim': tree(HIGH.values()), **{k: tree([OTHER(k, n) for n in HIGH]) for k in KEYS}}
@@ -89,6 +124,10 @@ for n in ('jeans', 'polo', 'collar', 'buttons'):
     o.data.calc_loop_triangles()
     tri = np.array([t.vertices for t in o.data.loop_triangles])
     w = weights_array(o, names); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    if n == 'jeans':
+        J = dict(x=x, w=w, tri=tri, moved=moved)
+    if n == 'polo':
+        x, moved, w = belted(o, x, moved, w)
     x0, n0 = undo(x, nr, w, here)
     dark = [sky(x, nr, trees['aim'])]
     shapes = {}

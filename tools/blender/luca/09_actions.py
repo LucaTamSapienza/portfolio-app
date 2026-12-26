@@ -66,7 +66,7 @@ if want('idle'):
             c.bend('clavicle_' + sd, roll=-sg * .8 * b)
         c.hand('l', by=[.006 * w, .006 * math.sin(W * t + 1), .003 * b])
         at = strap(c)
-        c.hand('r', pos=[at.x - .060, at.y - .004, at.z - .056], fingers=[.72, -.22, .66], palm=[.35, .93, -.10], elbow=[-.62, .30, -1]).fingers('r', .84, .75)
+        c.hand('r', pos=[at.x - .060, at.y - .016, at.z - .100], fingers=[.72, -.22, .66], palm=[.35, .93, -.10], elbow=[-.62, .30, -1]).fingers('r', .84, .75)
         return c.pose()
     record(rig, 'idle', N, f, 3)
 

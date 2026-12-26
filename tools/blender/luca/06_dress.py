@@ -125,14 +125,15 @@ if throws:
     # A raised sleeve is squeezed along its length, and what the simulation makes of that is a rope: beads as wide as two points of the cloth. The big folds are
     # right. So the beads go, the folds come back half as deep again, and there is a finger of air in the sleeve.
     x = coords(polo)
-    low, mid_ = average(polo, x, 46), average(polo, x, 7)
+    bent = which in ('hoop_aim', 'hoop_rest')
+    low, mid_ = average(polo, x, 46), average(polo, x, 7 if bent else 15)
     slv = np.zeros(len(x))
     for s in 'lr':
         n_ = len(info['polo']['sleeves'][s])
         for i, r in enumerate(info['polo']['sleeves'][s]):
             slv[r] = np.interp(i, [0, 5, n_ - info['polo']['cuff'] - 5, n_ - info['polo']['cuff'] - 1], [0, 1, 1, 0])
     slv = average(polo, np.repeat(slv[:, None], 3, 1), 6)[:, :1]
-    x = low + (mid_ - low) * (1.35 + (.9 if which in ('hoop_aim', 'hoop_rest') else .35) * slv)          # bent, an arm gathers wool; straight, it draws it out
+    x = low + (mid_ - low) * (1.35 + (.75 if bent else -.1) * slv)          # bent, an arm gathers wool; straight, it draws it out
     set_coords(polo, x); polo.data.update()
     nr = np.empty(len(x) * 3); polo.data.vertices.foreach_get('normal', nr)
     set_coords(polo, x + average(polo, nr.reshape(-1, 3), 5) * .0055 * slv)
@@ -214,6 +215,10 @@ for s in 'lr':
     for i, r in enumerate(rr[-m - 1:]):
         x[r] += line[i] - c[i]
     x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
+    if throws:                                                    # ribs hold on to a wrist, also when the arm points at the ceiling
+        for r in rr[-m - 1:]:
+            c_ = x[r].mean(0); wide = np.linalg.norm(x[r] - c_, axis=1).mean()
+            x[r] = c_ + (x[r] - c_) * min(1, .0335 / wide)
 for i, r in enumerate(info['polo']['rings'][:6]):                     # and so does the band at the bottom
     ring_fit(x, r, 22, .75 - .08 * i)
     if i < 2:
