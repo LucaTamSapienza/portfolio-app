@@ -7,6 +7,7 @@ import { pack } from "../core/pack.ts";
 import { asMoving } from "../world/sun.ts";
 import { ROWS, realScooter } from "./bodies.ts";
 import { Cloths } from "./cloths.ts";
+import { flap, wings } from "./flap.ts";
 import { shineOn, type Glow } from "./lit.ts";
 import { Luca } from "./luca/body.ts";
 import { loadFabrics, tailor } from "./luca/cloth.ts";
@@ -34,7 +35,7 @@ export async function enrol(g: Game) {
   if (man && pack) {
     const l = new Luca(man, cloth, far ? 7 : 14), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off = false; const sight = new Vector3();
     // on a wall nobody keeps a backpack on: it stands next to him, open, the way she left it
-    const drop = () => { if (l.sitting === off) return; off = l.sitting; if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; outfit(pack.scene, tailor(cloth)); l.socket.add(pack.scene); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const drop = () => { if (l.sitting === off) return; off = l.sitting; hold(!off); if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); const hold = wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
     let ridden: unknown = null; r.cast = {
       ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), practise: async (f) => { const m = await g.assets.model(f); if (m) l.lessons(m.animations); }, drips: (a, b) => l.drips(a, b), sole: (i, a) => l.sole(i, a),
       async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },
@@ -57,10 +58,12 @@ export async function enrol(g: Game) {
   }
   r.seat();
 }
+/** She leans to one side, and her paws go with her: under straight shoulders, not both in the middle. */
+const PAWS = [0.1, -0.035];
 /** Where the edge of the bag is on the side of whoever follows, a paw's width left and right of the middle. */
 function rim(bag: Object3D, nest: Object3D): [Vector3, Vector3] {
   const ray = new Raycaster(), down = new Vector3(0, -1, 0); nest.updateWorldMatrix(true, false); bag.updateMatrixWorld(true); down.transformDirection(nest.matrixWorld);
-  return [0.068, -0.068].map((x) => { let best = new Vector3(x, -0.02, 0.08); for (let z = 0.05; z < 0.14; z += 0.006) { ray.set(new Vector3(x, 0.12, z).applyMatrix4(nest.matrixWorld), down); const h = ray.intersectObject(bag, true)[0]; if (h && h.distance < 0.24 && 0.12 - h.distance > best.y) best = new Vector3(x, 0.12 - h.distance, z); } return best.add(new Vector3(0, 0.011, 0.004)); }) as [Vector3, Vector3];
+  return PAWS.map((x) => { let best = new Vector3(x, -0.02, 0.08); for (let z = 0.05; z < 0.14; z += 0.006) { ray.set(new Vector3(x, 0.12, z).applyMatrix4(nest.matrixWorld), down); const h = ray.intersectObject(bag, true)[0]; if (h && h.distance < 0.24 && 0.12 - h.distance > best.y) best = new Vector3(x, 0.12 - h.distance, z); } return best.add(new Vector3(0, 0.011, 0.004)); }) as [Vector3, Vector3];
 }
 /** A copy of the helmet that sits on its own rim, for the seat. */
 function resting(helmet: Object3D) { const c = helmet.clone(true), out = new Group(), box = new Box3(); c.position.set(0, 0, 0); c.quaternion.identity(); c.visible = true; c.updateMatrixWorld(true); box.setFromObject(c); const m = box.getCenter(new Vector3()); c.position.set(-m.x, -box.min.y, -m.z); out.add(c); return out; }

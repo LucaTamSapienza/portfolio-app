@@ -27,7 +27,8 @@ const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
 const LINES = ["", "Didn't we just see that cat?", "That cat again.", "He never takes the tunnel. I checked.", "Of course he got here first."];
 const met = new Set<PlaceName>();
 /** Height of the seat of a plastic chair. */
-const CHAIR = 0.452, SUNNED = new Color(1.4, 1.4, 1.4);
+/** He has weight: the hair he sits on is pressed flat. */
+const SUNK = 0.01, CHAIR = 0.452, SUNNED = new Color(1.4, 1.4, 1.4);
 
 export const ginger: PlayMaker = (g: Game, place: Place): Play => {
   const at = SEATS[place.name]?.(place); if (!at) return { spots: [] };
@@ -38,8 +39,8 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
     if (at.chair !== undefined) { const m = (await g.assets.model("props/chair.glb"))?.scene; if (!m || gone) return; outfit(m); m.position.set(at.x, y, at.z); m.rotation.y = at.chair; const soft = g.soft ? softAt(g.soft, at.x, y, at.z) : null; m.traverse((o) => { o.userData.tint = SUNNED; if (soft) o.userData.soft = soft; }); place.walls.box(at.x, at.z, 0.3, 0.3, at.chair); await g.stage.compile(m); if (gone) return; place.root.add(m); asStatic(m); }
     // a car can still be on its way: he waits for something to sit on
     for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
-    const c = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6, { map, far: distant }); p.copy(s); c.root.position.copy(p); const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
-    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; }); c.tint(0.7, 0.56, 0.46); c.update(1 / 60, 0);
+    const c = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6, { map, far: distant }); p.copy(s); c.root.position.copy(p).y -= SUNK; const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
+    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; }); c.tint(0.7, 0.56, 0.46); /* a whole Colosseum lit behind him, through few layers of hair, is a row of white flakes along his back */ if (place.name === "colosseo") c.glow(0.22); c.update(1 / 60, 0);
     await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); him = c; /* not before: who is told to go away before he has his layers comes back with the wrong ones, and his shadow walks into the picture */ g.air.shadow.refresh(); g.contact.guest.set(p.x, p.y, p.z, base); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
   });
   return {

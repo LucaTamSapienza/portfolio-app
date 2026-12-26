@@ -17,9 +17,13 @@ interface Move { n: number; b: number; fps: number; stride: number; q: number; p
 /** A move on one body: for every moment, three rows of four numbers for every bone. */
 export interface Dance { m: Float32Array; n: number; b: number; seconds: number; /** Metres that one turn of the loop covers. */ stride: number }
 export type CastName = "man" | "jacket" | "big" | "elder" | "youth" | "suit" | "runner" | "woman" | "lady" | "girl" | "tourist" | "dog";
+/** What years of washing leave of a colour: a third of it goes, and what goes most is what was loudest. A pure colour at ten metres is a toy. */
+const worn = (c: RGB): RGB => { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = 0.36; return [c[0] + (l - c[0]) * k, c[1] + (l - c[1]) * k, c[2] + (l - c[2]) * k]; };
+/** Moves of somebody who stands and has nothing to carry him along: nobody stands on two legs at once. */
+const STANDS = /^(wait|lookup|point|photo|phone|listen|chat|arms|sell|cup)$/;
 /** In the shade skin loses blue and green first: light has been through it. */
 const BLOOD = [0.86, 1.03, 1.08], HIP = 0.995, SKIN: RGB = [0.37, 0.2, 0.132], PLAIN: Required<Wear> = { skin: SKIN, hair: [0.03, 0.022, 0.017], top: [0.1, 0.12, 0.16], legs: [0.05, 0.06, 0.085], shoe: [0.05, 0.04, 0.032], second: [0.3, 0.28, 0.24], tights: [0.022, 0.022, 0.026] }, EYE: RGB = [0.5, 0.47, 0.44];
-const L_HAND = 9, R_HAND = 17, FEET = [13, 21], NECK = 4, HEAD = 5;
+const SPINE = 3, L_HAND = 9, R_HAND = 17, FEET = [13, 21], NECK = 4, HEAD = 5;
 
 /** What the arms do on top of another move, "walk+umbrella": each bone looks where it is told, in the frame of the body, and the legs never know. */
 const U_L = 7, F_L = 8, U_R = 15, F_R = 16, ARMS: Record<string, [bone: number, x: number, y: number, z: number][]> = {
@@ -86,20 +90,33 @@ export class Folk {
 
   /** The folds of the clothes, one picture for all of them (tools/blender/folk/folds.py). */
   private async press() {
-    const h = this.folds; if (!h) return; const t = new Texture(await createImageBitmap(new Blob([new Uint8Array(this.raw, this.base + h.at, h.size)], { type: "image/webp" }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })); t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; t.userData.shared = true; Object.assign(this.skin.userData.look as MatterLook, { weave: t, weaves: 1, relief: 1.15, thread: 0.9 });
+    const h = this.folds; if (!h) return; const t = new Texture(await createImageBitmap(new Blob([new Uint8Array(this.raw, this.base + h.at, h.size)], { type: "image/webp" }), { colorSpaceConversion: "none", premultiplyAlpha: "none" })); t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; t.userData.shared = true; Object.assign(this.skin.userData.look as MatterLook, { weave: t, weaves: 1, relief: 1.9, thread: 1.35 });
   }
   private folds?: { at: number; size: number };
   /** The bones of a body through a move. */
   dance(cast: CastName, move: string): Dance {
     const key = `${cast}|${move}`, had = this.dances.get(key); if (had) return had; const [base, over] = move.split("+"), c = this.casts[cast], v = this.moves[base], aim = this.aim(c, over), P = c.parent ?? this.parent, H = c.H, q = new Int16Array(this.raw, this.base + v.q, v.n * v.b * 4), o = new Int16Array(this.raw, this.base + v.p, v.n * 3), m = new Float32Array(v.n * v.b * 12), k = c.parent ? 1 : H[1] / HIP, at = new Float32Array(v.b * 3);
-    for (let f = 0; f < v.n; f++) for (let b = 0; b < v.b; b++) {
-      const i = (f * v.b + b) * 4, o_ = aim.get(b), x = o_ ? o_.x : q[i] / 32767, y = o_ ? o_.y : q[i + 1] / 32767, z = o_ ? o_.z : q[i + 2] / 32767, w = o_ ? o_.w : q[i + 3] / 32767, d = (f * v.b + b) * 12, p = P[b], hx = H[b * 3], hy = H[b * 3 + 1], hz = H[b * 3 + 2];
+    const turned = new Quaternion(), pass = (rests: ReturnType<Folk["rest"]> | null, frames: number) => { for (let f = 0; f < frames; f++) for (let b = 0; b < v.b; b++) {
+      const i = (f * v.b + b) * 4, o_ = aim.get(b); if (o_) turned.copy(o_); else turned.set(q[i] / 32767, q[i + 1] / 32767, q[i + 2] / 32767, q[i + 3] / 32767); const more = rests?.turn.get(b); if (more) turned.premultiply(more); const { x, y, z, w } = turned, d = (f * v.b + b) * 12, p = P[b], hx = H[b * 3], hy = H[b * 3 + 1], hz = H[b * 3 + 2];
       m[d] = 1 - 2 * (y * y + z * z); m[d + 1] = 2 * (x * y - z * w); m[d + 2] = 2 * (x * z + y * w); m[d + 4] = 2 * (x * y + z * w); m[d + 5] = 1 - 2 * (x * x + z * z); m[d + 6] = 2 * (y * z - x * w); m[d + 8] = 2 * (x * z - y * w); m[d + 9] = 2 * (y * z + x * w); m[d + 10] = 1 - 2 * (x * x + y * y);
-      if (p < 0) { at[0] = hx + (o[f * 3] / 1e4) * k; at[1] = hy + (o[f * 3 + 1] / 1e4) * k; at[2] = hz + (o[f * 3 + 2] / 1e4) * k; }
+      if (p < 0) { at[0] = hx + (o[f * 3] / 1e4) * k + (rests?.side ?? 0); at[1] = hy + (o[f * 3 + 1] / 1e4) * k - (rests?.down ?? 0); at[2] = hz + (o[f * 3 + 2] / 1e4) * k; }
       else { const e = (f * v.b + p) * 12; for (let r = 0; r < 3; r++) at[b * 3 + r] = m[e + r * 4] * hx + m[e + r * 4 + 1] * hy + m[e + r * 4 + 2] * hz + m[e + r * 4 + 3]; }
       for (let r = 0; r < 3; r++) m[d + r * 4 + 3] = at[b * 3 + r] - (m[d + r * 4] * hx + m[d + r * 4 + 1] * hy + m[d + r * 4 + 2] * hz);
-    }
+    } };
+    // both shoes stay as high as the move had them: the hips come down on the leg that carries, then the other knee takes up what is left. Asked of the bones, because no two people stand with their feet equally apart
+    const stands = !c.parent && STANDS.test(base), ankle = (b: number) => m[b * 12 + 4] * H[b * 3] + m[b * 12 + 5] * H[b * 3 + 1] + m[b * 12 + 6] * H[b * 3 + 2] + m[b * 12 + 7]; let rests: ReturnType<Folk["rest"]> | null = null;
+    if (stands) { pass(null, 1); const was = [12, 20].map(ankle); const behind = over ? [] : /^(wait|lookup)$/.test(base) ? [U_L, U_R] : base === "phone" ? [U_L] : []; let down: number | undefined, low = 0, high = 0.05; for (let i = 0; i < 10; i++) { const sink = (low + high) / 2; rests = this.rest(cast, behind, down, sink); pass(rests, 1); const e = [12, 20].map((b, k) => ankle(b) - was[k]), on = rests.on === 10 ? 0 : 1; down = rests.down + e[on]; if (e[1 - on] > e[on]) high = sink; else low = sink; } }
+    pass(rests, v.n);
     const out = { m, n: v.n, b: v.b, seconds: v.n / v.fps, stride: v.stride * k }; this.dances.set(key, out); return out;
+  }
+  /** All the weight on one leg: the hips go over it and drop on the other side, that knee bends, the shoulders lean back the other way. */
+  private rest(cast: CastName, behind: readonly number[], down?: number, sink?: number) {
+    const names = Object.keys(this.casts), k = names.indexOf(cast), H = this.casts[cast].H, S = (k % 2 ? 1 : -1) * Math.sign(H[10 * 3]), much = 0.85 + 0.12 * (k % 4), out = new Map<number, Quaternion>(), about = (x: number, y: number, z: number, a: number) => new Quaternion().setFromAxisAngle(v3(x, y, z), a);
+    const half = Math.abs(H[10 * 3]), leg = H[10 * 3 + 1] - H[12 * 3 + 1], thigh = H[10 * 3 + 1] - H[11 * 3 + 1], side = 0.034 * much, roll = 0.085 * much, on = S * H[10 * 3] > 0 ? 10 : 18, off = on === 10 ? 18 : 10, lean = -S * Math.asin(side / leg), h = half * Math.sin(roll) + leg * (Math.cos(lean) - 1), drop = Math.max(0, sink ?? 2 * half * Math.sin(roll)), bend = Math.acos(1 - Math.min(0.1, drop / thigh));
+    out.set(0, about(0, 0, 1, S * roll)); out.set(1, about(0, 0, 1, S * roll * 0.45)); out.set(2, about(0, 0, 1, -S * roll * 0.1)); out.set(3, about(0, 0, 1, -S * roll * 0.55)); for (const b of [on, on + 1, off, off + 1]) out.set(b, about(0, 0, 1, lean)); out.set(off, about(1, 0, 0, -bend).multiply(out.get(off)!)); out.set(off + 1, about(1, 0, 0, bend * 0.12).multiply(out.get(off + 1)!)); for (const b of [off + 2, off + 3]) out.set(b, about(0, 1, 0, -S * 0.24));
+    // hands joined behind the back hung so low that they showed between the thighs
+    for (const [u, f, e] of [[U_L, F_L, L_HAND], [U_R, F_R, R_HAND]]) if (behind.includes(u)) { out.set(u, about(1, 0, 0, 0.1)); out.set(f, about(1, 0, 0, 0.5)); out.set(e, about(1, 0, 0, 0.35)); }
+    return { turn: out, side: S * side, down: down ?? h, on };
   }
   private aim(c: Cast, over?: string) {
     const out = new Map<number, Quaternion>(); if (!over) return out; const H = c.H;
@@ -109,11 +126,25 @@ export class Folk {
   /** Where the hollow of a hand is, in the pose the body is born in. */
   palm(cast: CastName, s: 0 | 1) { const h = this.casts[cast].hand![s]; return v3(h[0] + (h[12] - h[0]) * 0.85 + h[9] * 0.035, h[1] + (h[13] - h[1]) * 0.85 + h[10] * 0.035, h[2] + (h[14] - h[2]) * 0.85 + h[11] * 0.035); }
   shape(cast: CastName, lod: 0 | 1, wear: Wear, kit?: keyof typeof KITS, hold?: string): BufferGeometry {
-    const w = { ...PLAIN, ...wear }, key = JSON.stringify([cast, lod, w, kit]), had = this.shapes.get(key); if (had) return had; const c = this.casts[cast], l = c.lod[lod], R = this.raw, B = this.base, dog = cast === "dog";
+    const w = { ...PLAIN, ...wear }; if (cast !== "dog") for (const k of ["top", "legs", "second"] as const) w[k] = worn(w[k]); /* the black of a jacket on a head is a woollen cap: black hair is a very dark brown */ if (cast !== "dog" && Math.max(...w.hair) < 0.03) w.hair = [0.043, 0.03, 0.022]; const key = JSON.stringify([cast, lod, w, kit]), had = this.shapes.get(key); if (had) return had; const c = this.casts[cast], l = c.lod[lod], R = this.raw, B = this.base, dog = cast === "dog";
     const p = new Int16Array(R, B + l.p, l.n * 3), nor = new Int8Array(R, B + l.nor, l.n * 3), s = new Uint8Array(R, B + l.s, l.n * 3), r = new Uint8Array(R, B + l.r, l.n), j = new Uint8Array(R, B + l.j, l.n * 4), k = new Uint8Array(R, B + l.w, l.n * 4), i = new Uint16Array(R, B + l.i, l.f), t = new Things(v3(0, 0, 0), v3(0, 0, 0)), back: Matrix4[] = [];
     if (kit && hold && c.hand) { const d = this.dance(cast, hold); for (const [b, s, q] of [[L_HAND, 0, t.l], [R_HAND, 1, t.r]] as const) { const e = d.m, o = b * 12, M = new Matrix4().set(e[o], e[o + 1], e[o + 2], e[o + 3], e[o + 4], e[o + 5], e[o + 6], e[o + 7], e[o + 8], e[o + 9], e[o + 10], e[o + 11], 0, 0, 0, 1); q.copy(this.palm(cast, s)).applyMatrix4(M); back[b] = M.invert(); } (KITS[kit] as Kit)(t, w); }
+    // her bag has a pocket, a lid, a handle and two straps that keep it shut: without them it was a bar of soap
+    if (cast === "girl") { back[SPINE] = new Matrix4(); const c = w.second, d = (k: number): RGB => [c[0] * k, c[1] * k, c[2] * k]; t.lump(v3(0, 0.945, -0.178), 0.098, 0.075, 0.034, d(0.82), SPINE, 0.45, lod ? 6 : 12); if (!lod) { t.lump(v3(0, 1.006, -0.192), 0.09, 0.006, 0.021, d(0.3), SPINE, 0.45, 10); t.lump(v3(0, 1.165, -0.128), 0.118, 0.052, 0.062, d(0.9), SPINE, 0.5, 12); t.lump(v3(0, 1.112, -0.15), 0.122, 0.005, 0.044, d(0.32), SPINE, 0.5, 12); for (const x of [-0.062, 0.062]) { t.rod(v3(x, 1.12, -0.194), v3(x, 0.9, -0.21), 0.007, 0.007, d(0.34), SPINE, 4); t.lump(v3(x, 1.06, -0.2), 0.012, 0.012, 0.006, DARK, SPINE, 0.3, 6); } t.tube(Array.from({ length: 6 }, (_, i) => { const a = (i / 5) * Math.PI, m = v3(Math.cos(a) * 0.035, 1.213 + Math.sin(a) * 0.032, -0.1); return Array.from({ length: 4 }, (_, j) => m.clone().add(v3(Math.cos(a) * Math.cos(j * 1.571) * 0.006, Math.sin(a) * Math.cos(j * 1.571) * 0.006, Math.sin(j * 1.571) * 0.006))); }), (p) => v3(p.x, p.y - 1.213, (p.z + 0.1) * 6), DARK, SPINE); } }
     const n = l.n + t.p.length / 3, pos = new Float32Array(n * 3), no = new Float32Array(n * 3), uv = new Float32Array(n * 2).fill(0.97), col = new Float32Array(n * 3), idx = new Uint8Array(n * 4), wt = new Uint8Array(n * 4), paint: RGB[] = dog ? [w.top, w.second, [0.02, 0.018, 0.016]] : [w.skin, w.hair, w.top, w.legs, w.shoe, w.second, EYE, w.tights];
-    for (let a = 0; a < l.n * 3; a++) { pos[a] = p[a] / 1e4; no[a] = nor[a] / 127; const g = r[(a / 3) | 0], d = s[a] / 128; col[a] = clamp(paint[g][a % 3] * (g === 0 && !dog && d < 1 ? d ** BLOOD[a % 3] : d), 0.012, 0.8); } if (l.u !== undefined) { const u = new Uint16Array(R, B + l.u, l.n * 2); for (let a = 0; a < l.n * 2; a++) uv[a] = u[a] / 65535; } idx.set(j); wt.set(k); const q = v3(0, 0, 0), m = v3(0, 0, 0);
+    for (let a = 0; a < l.n * 3; a++) { pos[a] = p[a] / 1e4; no[a] = nor[a] / 127; const g = r[(a / 3) | 0], d = s[a] / 128; col[a] = clamp(paint[g][a % 3] * (g === 0 && !dog && d < 1 ? d ** BLOOD[a % 3] : d), 0.012, 0.8); } if (!dog) {
+      // hair is not a helmet: it stands out here and lies flat there, and no two locks are the same brown. And the hem of a shirt comes down over the belt, with nothing to see between the two
+      let hem = 9; for (let a = 0; a < l.n; a++) if (r[a] === 2 && j[a * 4] === 0) hem = Math.min(hem, pos[a * 3 + 1]);
+      // its edge is one line: where the points of the far body end is where they happened to be, and lowered as they were they made the teeth of a saw
+      const edge = new Set<string>(), key = (a: number) => `${p[a * 3]},${p[a * 3 + 1]},${p[a * 3 + 2]}`; if (hem < 9) { const once = new Map<string, number>(), ends = new Map<string, [string, string]>(); for (let f = 0; f < l.f; f += 3) if (r[i[f]] === 2) for (let e = 0; e < 3; e++) { const x = key(i[f + e]), y = key(i[f + ((e + 1) % 3)]), z = x < y ? `${x}|${y}` : `${y}|${x}`; once.set(z, (once.get(z) ?? 0) + 1); ends.set(z, [x, y]); } for (const [z, n] of once) if (n === 1) for (const e of ends.get(z)!) edge.add(e); }
+      for (let a = 0; a < l.n; a++) {
+        const o = a * 3; if (r[a] === 1) { const x = pos[o], y = pos[o + 1], z = pos[o + 2], lock = Math.sin(x * 118 + z * 71 + Math.sin(y * 64) * 1.7) * Math.sin(z * 133 - y * 47 + x * 29), fine = Math.sin(x * 331 + y * 173 + z * 251), up = 0.0052 * lock + 0.0026 * fine + 0.001; for (let c = 0; c < 3; c++) { pos[o + c] += no[o + c] * up; col[o + c] = clamp(col[o + c] * (1 + 0.42 * lock + 0.22 * fine), 0.008, 0.8); } }
+        else if (r[a] === 2 && hem < 9 && Math.abs(pos[o]) < 0.23) {
+          const y = pos[o + 1], ends = y < hem + 0.07 && edge.has(key(a)); if (!ends && j[a * 4] !== 0) continue; const low = ends ? 1 : smooth(hem + 0.075, hem + 0.01, y), d = Math.hypot(pos[o], pos[o + 2]) || 1;
+          pos[o + 1] = ends ? hem - 0.028 : Math.max(hem - 0.02, y - 0.034 * low); /* over the trousers, not into them */ pos[o] *= 1 + (0.011 * low) / d; pos[o + 2] *= 1 + (0.011 * low) / d;
+        }
+      }
+    } if (l.u !== undefined) { const u = new Uint16Array(R, B + l.u, l.n * 2); for (let a = 0; a < l.n * 2; a++) uv[a] = u[a] / 65535; } idx.set(j); wt.set(k); const q = v3(0, 0, 0), m = v3(0, 0, 0);
     for (let a = l.n; a < n; a++) { const e = a - l.n, b = t.b[e], M = back[b]; q.set(t.p[e * 3], t.p[e * 3 + 1], t.p[e * 3 + 2]).applyMatrix4(M).toArray(pos, a * 3); m.set(t.n[e * 3], t.n[e * 3 + 1], t.n[e * 3 + 2]).transformDirection(M).toArray(no, a * 3); col.set([t.c[e * 3], t.c[e * 3 + 1], t.c[e * 3 + 2]], a * 3); idx[a * 4] = b; wt[a * 4] = 255; }
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(no, 3)); g.setAttribute("color", new BufferAttribute(col, 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setAttribute("skinIndex", new BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new BufferAttribute(wt, 4, true)); g.setIndex(new BufferAttribute(Uint16Array.from([...i, ...t.i.map((x) => x + l.n)]), 1)); arrange(g); g.userData.thin = true; g.boundingSphere = new Sphere(v3(0, 0.9, 0), 1.3); this.shapes.set(key, g); return g;
   }
@@ -193,7 +224,7 @@ export class Traces {
   /** A patch on the ground: `w` and `l` are half of what it covers. */
   private patch(x: number, y: number, z: number, s: number, c: number, w: number, l: number) { const k = this.f++; if (k >= this.most * SPOTS) return; const p = this.feet.geometry.attributes.position as BufferAttribute; let o = k * 4; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.setXYZ(o++, x + c * a * w + s * b * l, y + 0.013, z - s * a * w + c * b * l); }
   /** The dark under each shoe, as wide as a shoe and a hand: it shrinks as the foot leaves the ground, and that is what makes a step a step. */
-  shoes(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = this.v; for (const i of [0, 1] as const) { p.foot(i, v); const k = 1 - 0.75 * smooth(0.01, 0.16, v.y); this.patch(v.x, p.y, v.z, s, c, 0.135 * k * p.size, 0.225 * k * p.size); } }
+  shoes(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = this.v; for (const i of [0, 1] as const) { p.foot(i, v); const k = 1 - 0.75 * smooth(0.01, 0.16, v.y); this.patch(v.x, p.y, v.z, s, c, 0.135 * k * p.size, 0.225 * k * p.size); this.patch(v.x, p.y + 0.001, v.z, s, c, 0.075 * k * p.size, 0.165 * k * p.size); } }
   private v = v3(0, 0, 0);
   /** Somebody who sits: no light gets under his thighs, and little behind his calves. */
   seat(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = p.joint(0, this.v), k = p.size; this.patch(v.x + s * 0.1, v.y - 0.092 * k, v.z + c * 0.1, s, c, 0.27 * k, 0.27 * k); p.foot(0, v); const x = v.x, z = v.z; p.foot(1, v); this.patch((x + v.x) / 2 - s * 0.1, p.y - 0.004, (z + v.z) / 2 - c * 0.1, s, c, 0.3 * k, 0.32 * k); }

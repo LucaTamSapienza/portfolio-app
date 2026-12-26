@@ -1,8 +1,8 @@
 // The scooter's body. The physics only knows how to pose it.
-import { BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, Object3D, Quaternion, Raycaster, RepeatWrapping, RGBAFormat, Vector3, type Material } from "three/webgpu";
+import { Box3, BufferAttribute, BufferGeometry, DataTexture, Group, LinearFilter, Mesh, Object3D, Quaternion, Raycaster, RepeatWrapping, RGBAFormat, Vector3, type Material } from "three/webgpu";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, smooth } from "../core/math.ts";
-import { arrange, clear, outfit, solid } from "../core/matter.ts";
+import { arrange, clear, outfit, solid, type Look } from "../core/matter.ts";
 import { plateOn } from "../world/plates.ts";
 import type { Scooter } from "./scooter.ts";
 
@@ -18,7 +18,7 @@ export const noBody = (): ScooterBody => ({ root: new Group(), pose() {} });
 
 /** How far the side stand swings to touch the ground, and how far the scooter leans on it. */
 const STAND = -1.99; export const RESTING = 0.122;
-const RAKE = Math.cos((26.5 * Math.PI) / 180), SWING = 0.452, Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0);
+const RAKE = Math.cos((26.5 * Math.PI) / 180), SWING = 0.452, Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), V = new Vector3();
 /** `stand` goes from 0 to 1 in a third of a second: the leg swings first, the weight follows and settles. */
 export const legOut = (k: number) => clamp(k / 0.42, 0, 1);
 export function leaning(k: number) { const t = clamp((k - 0.42) / 0.58, 0, 1); return t < 1 ? 1 - Math.exp(-5.2 * t) * Math.cos(t * 8.5) : 1; }
@@ -26,15 +26,25 @@ export function leaning(k: number) { const t = clamp((k - 0.42) / 0.58, 0, 1); r
 /** The row of small lights in a tail lamp: how many, half its width, its height in the middle, how much it drops to the sides. */
 type Row = readonly [number, number, number, number];
 export const ROWS = { symphony: [9, 0.066, 0.803, 0.1], tweet: [7, 0.05, 0.806, 0] } as const;
-/** The same row laid on the flat lens of the far model: without it the lamp is a red square, and on a phone it is the middle of the picture. */
-function row(root: Object3D, [n, half, y, drop]: Row, glow: Vector3) {
-  const ray = new Raycaster(), P: number[] = [], I: number[] = []; root.updateMatrixWorld(true);
-  for (let i = 0; i < n; i++) {
-    const x = half * ((2 * i) / (n - 1) - 1), h = y - drop * Math.abs(x); ray.set(new Vector3(x, h, -1.6), new Vector3(0, 0, 1)); const z = (ray.intersectObject(root, true)[0]?.point.z ?? -0.88) - 0.0015, o = P.length / 3; P.push(x, h, z);
-    for (let k = 0; k < 6; k++) { P.push(x + Math.cos((k * Math.PI) / 3) * 0.0042, h + Math.sin((k * Math.PI) / 3) * 0.0042, z); I.push(o, o + 1 + ((k + 1) % 6), o + 1 + k); }
-  }
-  const g = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("normal", new BufferAttribute(new Float32Array(P.map((_, i) => (i % 3 === 2 ? -1 : 0))), 3)); g.setIndex(I);
-  const m = new Mesh(arrange(g), solid({ glow, lit: 0, specular: 0 }, "light_row")); m.name = "light_row"; root.add(m);
+/** The same lamp for the far model, whose lens is one flat face: without this it is a red square, and on a phone it is the middle of the picture. A cushion
+ *  of moulded plastic, dark where it meets the frame, lit from inside around each of its lights and cut in small prisms below them. */
+function row(root: Object3D, [n, half, y, drop]: Row): Look | null {
+  const lens = root.getObjectsByProperty("isMesh", true).find((o) => ((o as Mesh).material as Material).name === "light_tail") as Mesh | undefined; if (!lens) return null;
+  root.updateMatrixWorld(true); const ray = new Raycaster(), P: number[] = [], C: number[] = [], I: number[] = [], box = new Box3().setFromObject(lens), W = 28, H = 12, back = new Vector3(0, 0, 1), at = (x: number, h: number) => { ray.set(V.set(x, h, -1.6), back); return ray.intersectObject(lens, false)[0]?.point.z ?? null; };
+  const lamps = Array.from({ length: n }, (_, i) => { const x = half * ((2 * i) / (n - 1) - 1); return [x, y - drop * Math.abs(x)]; }), put = (x: number, h: number, z: number, k: number) => { P.push(x, h, z); C.push(k, k * 0.03, k * 0.012); return P.length / 3 - 1; };
+  // how far the lens goes to each side at every height, asked of the lens
+  const ids = Array.from({ length: H + 1 }, (_, j) => {
+    const v = j / H, h = box.min.y + 0.0025 + (box.max.y - box.min.y - 0.005) * v; let w = box.max.x; while (w > 0.01 && at(w, h) === null) w -= 0.001;
+    return Array.from({ length: W + 1 }, (_, i) => {
+      const u = (i / W) * 2 - 1, x = u * w; let hot = 0; for (const [a, b] of lamps) hot += Math.exp(-((x - a) ** 2 + (h - b) ** 2) / 0.00009);
+      const rim = smooth(0, 0.16, 1 - Math.abs(u)) * smooth(0, 0.14, v) * smooth(0, 0.08, 1 - v), prism = 0.72 + 0.28 * ((i + j) % 2), seam = i === W / 2 ? 0.35 : 1, z = at(x * 0.995, h) ?? -0.87;
+      return put(x, h, z - 0.0012, 0.006 + rim * (0.02 * prism * (0.35 + 0.65 * v) + 0.12 * Math.min(1, hot)) * seam);
+    });
+  });
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = ids[j][i], b = ids[j][i + 1], c = ids[j + 1][i], d = ids[j + 1][i + 1]; I.push(a, c, b, b, c, d); }
+  for (const [x, h] of lamps) { const z = (at(x, h) ?? -0.88) - 0.0024, o = put(x, h, z, 1); for (let k = 0; k < 8; k++) { put(x + Math.cos((k * Math.PI) / 4) * 0.0044, h + Math.sin((k * Math.PI) / 4) * 0.0044, z, 0.75); I.push(o, o + 1 + ((k + 1) % 8), o + 1 + k); } }
+  const g = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(P), 3)).setAttribute("color", new BufferAttribute(new Float32Array(C), 3)); g.setIndex(I); g.computeVertexNormals();
+  const m = new Mesh(arrange(g), solid({ glow: new Vector3(), shine: LAMP, rough: 0.2, specular: 0.5 }, "light_row")); m.name = "light_row"; root.add(m); return m.material.userData.look;
 }
 
 /** Where a wheel is mostly air, in metres from its axis: from the hub to the rim. The tyre begins a little further out. */
@@ -102,15 +112,18 @@ function shy(root: Object3D) {
   });
 }
 
+/** How strong the lights of the far lamp are. */
+const LAMP = 5.5;
 /** `plain`: the far model, whose tail lamp is one flat lens. It wears its row of lights outside. */
 export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ™"): ScooterBody {
   const root = gltf.scene.clone(true), get = (n: string) => root.getObjectByName(n)!, steer = get("steer"), front = get("wheel_front"), rear = get("wheel_rear"), swing = get("swing"), side = get("stand_side"), q = new Quaternion(), qs = steer.quaternion.clone(), qf = front.quaternion.clone(), pf = front.position.clone(), qw = swing.quaternion.clone(), qk = side?.quaternion.clone();
   // every lamp has its own switch
-  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.045, 0.0006, 0.0003] : [5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[0.42, 0.36, 0.27], "tail"] /* five watts: at night it is a lamp, at noon the plate it lights is brighter */, light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
+  const LAMPS: Record<string, [number[], "tail" | "brake" | "head" | "dash"]> = { light_tail: [plain ? [0.004, 0.0001, 0] : [5.5, 0.12, 0.04], "tail"], light_brake: [[26, 0.7, 0.25], "brake"], light_plate: [[0.42, 0.36, 0.27], "tail"] /* five watts: at night it is a lamp, at noon the plate it lights is brighter */, light_head: [[30, 28, 22], "head"], light_high: [[1.6, 1.5, 1.2], "head"], light_position: [[5, 5, 5], "head"], emissive_dash: [[0.35, 0.5, 0.42], "dash"] };
   const level = { tail: 1, brake: 0, head: 1, dash: 1 }, wired: [Vector3, Vector3, keyof typeof level][] = [];
   // black plastic between two floodlit walls gives back a haze of their colour from every grain, and the whole scooter turns to bronze: the shine stays in the lacquer
   outfit(root, (l, n) => { l.card = CARD; l.specular = n === "paint" ? 0.3 : n === "atlas" ? 0.45 : 1; if (n === "paint") { l.coat = 1; l.coatRough = 0.035; } if (/^glass_(clear|red)/.test(n)) { l.rough = 0.17; l.specular = 0.55; } /* a lens is moulded and scratched: polished, its rim is a neon tube under every lamp */ const w = LAMPS[n]; if (w) { l.glow = new Vector3(); wired.push([l.glow, new Vector3(...w[0]), w[1]]); } });
-  const lens = plain && wired.find(([, , k]) => k === "tail"), stop = new Vector3(1.3, 0.016, 0.006); if (plain) { const g = new Vector3(); row(root, plain, g); wired.push([g, new Vector3(5.5, 0.12, 0.04), "tail"]); }
+  // the far lamp shines with its own colours, brightest where its lights are: the brake adds the same red all over
+  const far = plain && row(root, plain), stop = new Vector3(1.3, 0.016, 0.006);
   const wheels = [front, rear].filter((w) => (w as Mesh).isMesh).map((w) => whirl(w as Mesh));
   if (!plain) shy(root); const holder = root.getObjectByName("socket_plate"); if (holder) plateOn(root, holder, "scooters", plate);
   return {
@@ -119,7 +132,7 @@ export function realScooter(gltf: GLTF, plain: Row | null = null, plate = "LU|LÃ
     pose(b, dt) {
       steer.quaternion.copy(qs).multiply(q.setFromAxisAngle(Y, b.steerAngle)); front.position.copy(pf); front.position.y += b.fork / RAKE; front.quaternion.copy(qf).multiply(q.setFromAxisAngle(X, b.wheelF));
       swing.quaternion.copy(qw).multiply(q.setFromAxisAngle(X, b.shock / SWING)); rear.rotation.x = b.wheelR; const quick = smooth(1.7, 4.1, Math.abs(b.speed)); wheels.forEach((w, i) => w(quick, i ? b.wheelR : b.wheelF, dt)); if (side) side.quaternion.copy(qk).multiply(q.setFromAxisAngle(X, STAND * legOut(b.stand)));
-      const on = b.engineOn ? 1 : 0; level.brake = damp(level.brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); for (const k of ["tail", "head", "dash"] as const) level[k] = damp(level[k], on, 12, dt); for (const [g, c, k] of wired) g.copy(c).multiplyScalar(level[k]); if (lens) lens[0].addScaledVector(stop, level.brake);
+      const on = b.engineOn ? 1 : 0; level.brake = damp(level.brake, b.braking > 0.05 && on ? 1 : 0, 26, dt); for (const k of ["tail", "head", "dash"] as const) level[k] = damp(level[k], on, 12, dt); for (const [g, c, k] of wired) g.copy(c).multiplyScalar(level[k]); if (far) { far.shine = LAMP * level.tail; far.glow!.copy(stop).multiplyScalar(level.brake); }
     },
   };
 }

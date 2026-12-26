@@ -22,8 +22,14 @@ function comb(p: Vector3, out: Vector3) {
   // a whorl: at its middle hair goes round before it goes down. Straight out of the crown it stood on end there, and from behind, under lamps, a man of twenty was going bald
   const r = Math.hypot(x, z) || 1e-4, round = 1.15 * smooth(0.075, 0.012, r), cr = Math.cos(round), sr = Math.sin(round), ux = x / r, uz = z / r, away = 0.9; out.set((ux * cr - uz * sr) * away, -0.5 * smooth(0.01, 0.08, r), (uz * cr + ux * sr) * away); const down = new Vector3(x * 1.2, -0.12, z * 0.4 - 0.03); down.normalize(); out.normalize().lerp(down, 1 - top); if (ahead * top > 0) out.lerp(new Vector3(0.35 + x * 2, 0.12, 1).normalize(), ahead * top); return out.normalize();
 }
+/** What the clippers did to the nape and behind the ears: 0 bare skin, 1 where the scissors begin. The line is lower in the middle of the neck than at its
+ *  sides, and nobody has ever had it straight: a cap ends with an edge, hair ends one by one. */
+function clipped(p: Vector3) {
+  if (p.z > 0.03) return 1; const w = 0.0035 * Math.sin(p.x * 210 + 0.6) + 0.0025 * Math.sin(p.x * 470 + 2), low = 1.617 + 0.018 * smooth(0.028, 0.062, Math.abs(p.x)) + w;
+  return smooth(low, low + 0.074, p.y) * (1 - smooth(0.012, 0.03, p.z)) + smooth(0.012, 0.03, p.z);
+}
 /** How long it is, metres. */
-const long = (p: Vector3) => 0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 * smooth(0.08, 0.14, p.z);
+const long = (p: Vector3) => (0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 * smooth(0.08, 0.14, p.z)) * (0.3 + 0.7 * clipped(p) ** 1.2);
 
 let coat: { m: MeshStandardNodeMaterial; layers: { value: number } } | null = null;
 function material(layers: number) {
@@ -36,7 +42,7 @@ function material(layers: number) {
   // hairs hold together in locks a finger wide, and every lock leans its own way. Thinner than a pixel they only flicker: from further away they come in thicker bunches
   const s512 = strandTexture(), st = uv().div(TILE).toVar(), lock = texture(s512, st.mul(0.085)).toVar(), lock2 = texture(s512, st.mul(0.19).add(0.31)).toVar(), lean = vec2(fract(lock.g.mul(5.7)).sub(0.5), fract(lock.g.mul(11.3)).sub(0.5)).mul(h.mul(h)).mul(0.045);
   const at0 = st.add(lean), wide = max(fwidth(st.x), fwidth(st.y)).mul(512 / 4), step = clamp(log2(max(wide, 1e-4)).add(0.35), 0, 4).toVar(), k = floor(step), f = smoothstep(0.25, 0.75, fract(step)), at = (e: N) => texture(s512, at0.div(pow(2, e)).add(e.mul(0.37))).level(float(0.5)), s = mix(at(k), at(k.add(1)), f).toVar();
-  const here = varying(grow.g) as N, reach = varying(grow.r) as N, tall = s.r.mul(mix(0.62, 1.2, lock.b)).mul(mix(0.8, 1.15, lock2.b)), left = tall.sub(h.mul(0.86)).toVar();
+  const here = varying(grow.g) as N, reach = varying(grow.r) as N, tall = s.r.mul(mix(0.44, 1.26, lock.b)).mul(mix(0.68, 1.18, lock2.b)) /* locks end where they like, and the outline of a head is made of them */, left = tall.sub(h.mul(0.86)).toVar();
   // near the edge fewer hairs, not shorter ones: the skin shows between them
   m.maskNode = left.greaterThan(0.02).and(fract(s.g.mul(3.7).add(0.13)).lessThan(here.mul(1.25).sub(0.12))).and(here.greaterThan(0.03));
   const tone = mix(0.62, 1.5, s.g).mul(mix(0.62, 1.3, fract(lock.g.mul(3.1)))).mul(mix(0.8, 1.15, fract(lock2.g.mul(4.3)))), root = mix(0.42, 1.12, pow(h, 0.7));
@@ -58,7 +64,7 @@ function scalp(body: SkinnedMesh, cards: Mesh, nape: boolean) {
     const k = `${Math.round(p.x * 2e4)},${Math.round(p.y * 2e4)},${Math.round(p.z * 2e4)}`, had = made.get(k); if (had !== undefined) { for (let c = 0; c < 3; c++) nor[had * 3 + c] += n.getComponent(c); return had; } const o = pos.length / 3; made.set(k, o); pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); comb(p, way); tan.push(way.x, way.y, way.z, 1);
     // laid out from the crown like a map from the pole: nothing pinches where anybody looks
     v.subVectors(p, SKULL); const r = v.length(), a = Math.acos(Math.min(1, Math.max(-1, v.y / r))), l = Math.hypot(v.x, v.z) || 1; uvs.push((v.x / l) * a * 0.095, (v.z / l) * a * 0.095);
-    const hides = nape ? smooth(1.672, 1.655, p.y) * smooth(0.05, 0.035, p.z) : 1, on = grows(p) * hides * (p.z < 0.03 ? 0.12 + 0.88 * smooth(1.622, 1.668, p.y) : 1); col.push((long(p) / LONGEST) * (0.45 + 0.55 * on), on, 0, 1); return o;
+    const hides = nape ? smooth(1.672, 1.655, p.y) * smooth(0.05, 0.035, p.z) : 1, on = grows(p) * hides * (0.04 + 0.96 * clipped(p) ** 0.85); col.push((long(p) / LONGEST) * (0.45 + 0.55 * on), on, 0, 1); return o;
   };
   const corner = (i: number): [Vector3, Vector3] => [new Vector3().fromBufferAttribute(P, i), new Vector3().fromBufferAttribute(Q, i).normalize()];
   const middle = ([a, m]: [Vector3, Vector3], [b, n]: [Vector3, Vector3]): [Vector3, Vector3] => { const p = a.clone().lerp(b, 0.5), q = p.clone().addScaledVector(m, -p.clone().sub(a).dot(m) * 0.5).addScaledVector(n, -p.clone().sub(b).dot(n) * 0.5); return [q, m.clone().add(n).normalize()]; };

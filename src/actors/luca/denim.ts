@@ -1,0 +1,64 @@
+// What makes a tube of blue a pair of jeans: the cloth that is too much when a leg bends, and the seam down its side. The folds that fell on him were ironed on
+// their way to so few points; the big ones are put back here, where denim on a scooter always has them: a fan from the hip, and another from behind the knee.
+import { BufferAttribute, Vector3, type Material, type Object3D, type SkinnedMesh } from "three/webgpu";
+import { clamp, smooth } from "../../core/math.ts";
+import { More } from "./wrist.ts";
+
+/** From and to: how far down the leg (0 hip, 1 knee, 1.5 half a calf) and where around it in degrees (0 in front, 90 outside, 180 behind); then how high and how wide, millimetres. */
+const FOLDS = [[0.05, -8, 0.2, 118, 12, 13], [0.15, -28, 0.36, 104, 11, 13], [0.29, -34, 0.53, 76, 7, 12], [1.0, 158, 0.6, 62, 11, 13], [0.9, 178, 0.44, 108, 8, 14], [1.07, 142, 0.81, 34, 6, 11], [1.1, 160, 1.26, 52, 5, 11], [1.2, 184, 1.42, 78, 4.5, 12]] as const;
+const HIP = [0.111, 0.988, -0.005] as const, KNEE = [0.152, 0.542, 0.03] as const, FOOT = [0.198, 0.1, 0.016] as const, THIGH = HIP[1] - KNEE[1];
+/** The middle of the leg at a height, in the pose the clothes hang in when nobody wears them. */
+const core = (y: number, c: 0 | 2) => { const [a, b] = y > KNEE[1] ? [KNEE, HIP] : [FOOT, KNEE], k = clamp((y - a[1]) / (b[1] - a[1]), 0, 1); return a[c] + (b[c] - a[c]) * k; };
+
+/** Metres out, at a place on the leg. `m` keeps the folds of one leg from being those of the other. */
+function high(s: number, a: number, m: number) {
+  let h = 0; for (const [i, [s0, a0, s1, a1, up, wide]] of FOLDS.entries()) {
+    const sway = m * 0.035 * Math.sin(i * 2.4 + 1), R = 0.095, ax = (a0 * Math.PI) / 180 * R, ay = (s0 + sway) * THIGH, bx = (a1 * Math.PI) / 180 * R, by = (s1 + sway) * THIGH, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, x = a * R, y = s * THIGH, t = ((x - ax) * dx + (y - ay) * dy) / l2; if (t < -0.12 || t > 1.12) continue;
+    // a fold bows a little, is tall where it is pinched and dies out at the other end; next to it the cloth sinks
+    const l = Math.sqrt(l2), off = ((x - ax) * dy - (y - ay) * dx) / l + 0.009 * Math.sin(Math.PI * clamp(t, 0, 1)) * (i % 2 ? 1 : -1), w = (wide / 1000) * (0.8 + 0.5 * clamp(t, 0, 1)), q = off / w; h += (up / 1000) * smooth(-0.1, 0.12, t) * smooth(1.1, 0.4, t) * (Math.exp(-q * q) - 0.55 * Math.exp(-((q - 1.75) ** 2)) - 0.3 * Math.exp(-((q + 1.8) ** 2)));
+  }
+  return h;
+}
+
+const jeans = (o: Object3D, f: (m: SkinnedMesh) => void) => o.traverse((c) => { const m = c as SkinnedMesh; if (m.isSkinnedMesh && /^denim/.test((m.material as Material).name)) f(m); });
+
+/** `k`: how much of the folds: all of them in the saddle. */
+export function creases(o: Object3D, k = 1) {
+  jeans(o, (m) => {
+    if (!/^denim$/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal as BufferAttribute, tone = g.attributes.color as BufferAttribute, v = new Vector3(), at = new Vector3(), out = new Vector3(), e = 0.004;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i); if (y > 1.0 || y < 0.2) continue; const side = p.getX(i) > 0 ? 1 : -1, x = p.getX(i) * side - core(y, 0), z = p.getZ(i) - core(y, 2), r = Math.hypot(x, z); if (r < 0.02) continue;
+      const here = (dy: number, da: number) => { const a = Math.atan2(x, z) + da; return high((HIP[1] - y - dy) / THIGH, a < -Math.PI * 0.6 ? a + 2 * Math.PI : a, side); }, h = here(0, 0) * k, fade = smooth(1.0, 0.95, y) * smooth(0.2, 0.28, y) * smooth(-0.35, 0.1, x / r); if (!fade) continue;
+      const along = (here(e, 0) - here(-e, 0)) / (2 * e) * k * fade, round = (here(0, e / r) - here(0, -e / r)) / (2 * e) * k * fade; out.set((x / r) * side, 0, z / r); at.set((z / r) * side, 0, -x / r); p.setXYZ(i, p.getX(i) + out.x * h * fade, y, p.getZ(i) + out.z * h * fade);
+      v.set(n.getX(i), n.getY(i), n.getZ(i)); v.y -= along; v.addScaledVector(at, -round).normalize(); n.setXYZ(i, v.x, v.y, v.z);
+      const d = 0.9 * clamp(1 + h * fade * 62, 0.45, 1.16); /* in the shade of a street nothing but this tells a fold from a tube */ for (let c = 0; c < 3; c++) tone.setComponent(i, c, Math.min(1, tone.getComponent(i, c) * d));
+    }
+    p.needsUpdate = n.needsUpdate = tone.needsUpdate = true;
+  });
+}
+
+/** Two edges of cloth folded into each other from the pocket to the hem: a welt eight millimetres wide, along the outside of each leg. */
+export function welts(o: Object3D) {
+  jeans(o, (m) => {
+    const g = m.geometry, P = g.attributes.position as BufferAttribute, Q = g.attributes.normal as BufferAttribute, I = g.index!.array, T = g.morphAttributes.position?.[0] as BufferAttribute | undefined, more = new More(g), first = P.count, rows = P.count > 2500 ? 56 : 14, A = (94 * Math.PI) / 180, from = 0.93, to = 0.115; if (g.boundingBox === null) g.computeBoundingBox(); if (g.boundingBox!.max.y > 1.3) return;
+    for (const side of [1, -1]) {
+      const c = new Vector3(), d = new Vector3(Math.sin(A) * side, 0, Math.cos(A)), hits: ({ r: number; n: Vector3; like: number } | null)[] = Array.from({ length: rows + 1 }, () => null), a = new Vector3(), b = new Vector3(), e = new Vector3(), f = new Vector3();
+      for (let t = 0; t < I.length; t += 3) {
+        a.fromBufferAttribute(P, I[t]); if (a.x * side < 0.05) continue; b.fromBufferAttribute(P, I[t + 1]); e.fromBufferAttribute(P, I[t + 2]); const lo = Math.min(a.y, b.y, e.y), hi = Math.max(a.y, b.y, e.y);
+        for (let j = Math.max(0, Math.ceil(((from - hi) / (from - to)) * rows)); j <= Math.min(rows, Math.floor(((from - lo) / (from - to)) * rows)); j++) {
+          const y = from + (to - from) * (j / rows); c.set(core(y, 0) * side, y, core(y, 2)); const u = b.clone().sub(a), v = e.clone().sub(a), q = d.clone().cross(v), det = u.dot(q); if (Math.abs(det) < 1e-12) continue; f.subVectors(c, a); const s = f.dot(q) / det; if (s < -1e-3 || s > 1.001) continue; const w = f.cross(u), t2 = d.dot(w) / det; if (t2 < -1e-3 || s + t2 > 1.001) continue; const r = v.dot(w) / det;
+          if (r > 0.02 && r > (hits[j]?.r ?? 0)) { const k = [1 - s - t2, s, t2], like = I[t + k.indexOf(Math.max(...k))], n = new Vector3(); for (let z = 0; z < 3; z++) n.addScaledVector(new Vector3().fromBufferAttribute(Q, I[t + z]), k[z]); hits[j] = { r, n: n.normalize(), like }; }
+        }
+      }
+      const spine = hits.map((h, j) => { const y = from + (to - from) * (j / rows); return h && { at: new Vector3(core(y, 0) * side, y, core(y, 2)).addScaledVector(d, h.r), n: h.n, like: h.like }; }), W = [[-0.0056, -0.0012, 0.42], [-0.0036, 0.0011, 0.92], [0.0002, 0.0017, 1], [0.0032, 0.0011, 0.92], [0.0044, -0.0012, 0.3]] as const; let was: number[] | null = null, had: Vector3 | null = null;
+      spine.forEach((q, j) => {
+        if (!q || (had && had.distanceTo(q.at) > 0.035)) { was = null; had = q?.at ?? null; return; } const next = spine[j + 1]?.at ?? q.at, prev = spine[j - 1]?.at ?? q.at, long = next.clone().sub(prev).normalize(), over = new Vector3().crossVectors(long, q.n).normalize();
+        const row = W.map(([x, h, s], i) => { const up = q.n.clone().addScaledVector(over, i === 0 ? -0.8 : i === 4 ? 0.8 : (i - 2) * 0.35).normalize(), t = T ? new Vector3().fromBufferAttribute(T, q.like) : null; return more.add(q.like, q.at.clone().addScaledVector(over, x).addScaledVector(q.n, h), up, s, null, null, t); });
+        if (was) for (let i = 0; i < W.length - 1; i++) more.idx.push(was[i], row[i], was[i + 1], was[i + 1], row[i], row[i + 1]); was = row; had = q.at;
+      });
+    }
+    // which way round: asked of the first face
+    if (more.idx.length) { const at = (i: number) => more.at[i - first], [i, j, k] = more.idx, n = at(j).clone().sub(at(i)).cross(at(k).clone().sub(at(i))); if (n.dot(more.out[i - first]) < 0) for (let t = 0; t < more.idx.length; t += 3) [more.idx[t + 1], more.idx[t + 2]] = [more.idx[t + 2], more.idx[t + 1]]; }
+    g.userData.sewn = { first, like: more.like.slice() }; more.done();
+  });
+}

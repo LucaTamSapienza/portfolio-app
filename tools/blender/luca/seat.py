@@ -28,7 +28,7 @@ def rest(sk):
     for s, sg in (('l', 1), ('r', -1)):
         # legs hang over the edge, one shoe a little further in
         c.foot(s, pos=[sg * (.165 if s == 'l' else .150), -.452 + (.045 if s == 'l' else -.02), .092], yaw=sg * 11, pitch=12, toe=0, knee=[sg * .26, -1, .5])
-    c.hand('l', pos=[.285, .055, WALL + .040], fingers=[.74, .60, -.10], palm=[.05, 0, -1], elbow=[.70, .80, 0]).fingers('l', .02, .1)
+    c.hand('l', pos=[.250, .020, WALL + .052], fingers=[.74, .60, .09], palm=[.09, -.05, -1], elbow=[.70, .80, 0]).fingers('l', -.03, -.5)
     c.hand('r', pos=[-.125, -.330, WALL + .185], fingers=[.42, -.80, -.42], palm=[.25, -.30, -.92], elbow=[-.62, .55, -.55]).fingers('r', .30, .35)
     return c
 
@@ -71,8 +71,12 @@ def petting(c0, t):
     fing = np.array([-.80, 0, 0]) - away * .55 - n * .22
     at = np.array([CAT[0], CAT[1] + p[0], WALL + p[1]])
     f = fing / np.linalg.norm(fing)
-    c.hand('r', pos=at - f * .085 + n * (.034 + lift), fingers=f, palm=-n, elbow=[-.10, .50, -.86])
-    c.fingers('r', .16 + .05 * math.sin(W * k), .10)
+    # the palm rests on her and the fingers close on what is under them, one after the other: held straight they were a rake over a cat
+    c.hand('r', pos=at - f * .098 + n * (.022 + lift), fingers=f, palm=-n, elbow=[-.10, .50, -.86])
+    soft = .05 * math.sin(W * k) - .12 * lift / .055
+    c.fingers('r', .27 + soft, .16)
+    for i, (name, side, more) in enumerate((('index', -6, 5), ('middle', -2, 1), ('ring', 3, -2), ('pinky', 8, -5))):
+        j = f'{name}_01_r'; c.r[j] = act.q(Quaternion(c.r[j]).to_matrix() @ rot(X, more) @ rot(Z, side))
     return c
 
 

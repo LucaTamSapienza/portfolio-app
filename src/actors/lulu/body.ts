@@ -8,6 +8,7 @@ import { calm, type ActorLight } from "../lit.ts";
 import { Collar } from "./collar.ts";
 import { Eye, bulge } from "./eye.ts";
 import { growFur } from "./fur.ts";
+import { seat } from "./seat.ts";
 import { Skin, loose } from "./skin.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
@@ -16,7 +17,7 @@ const GAITS = { walk: 0.34, trot: 0.6, run: 1.53 } as const;
 const SIZE = 1.13;
 /** In the bag she stands up and leans out of one corner, so that her face has the street behind it and not the helmet:
  *  metres to the side and up, metres towards whoever follows, radians of lean shared along the back. */
-const PEEK = { side: 0.052, up: 0.07, back: 0.012, lean: 0.62 };
+const PEEK = { side: 0.03, up: 0.085, back: 0.012, lean: 0.42 };
 /** Beyond this distance a whisker is thinner than a tenth of a pixel, and all it can do is sparkle. */
 const WHISKERS = 1.7;
 const BACKBONE = ["spine_02", "spine_03", "chest", "neck_01"] as const;
@@ -27,7 +28,7 @@ const UP = new Vector3(0, 1, 0), SIDE = new Vector3(1, 0, 0), AHEAD = new Vector
 export class Lulu {
   readonly root = new Group(); readonly cat: Object3D; private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private fur: ReturnType<typeof growFur>; private eye: Eye; private chain: [Bone, number, Quaternion][];
   private trunk: [Object3D, Quaternion][]; private out = 1; private you = 1; private heed = 1.2; private z = new Vector3();
-  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private collar: Collar | null = null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
+  private lids: AnimationAction | null = null; private whiskers: Object3D | undefined; private readonly under = seat(SIZE); private collar: Collar | null = null; private skin: Skin; /** Metres from the eye, as through a lens of fifty degrees. */ private far = 1;
   private yaw = 0; private pitch = 0; private roll = 0; private still = "backpack"; private blink = 2; private twitch = 3; private q = new Quaternion(); private p = new Quaternion(); private r = new Quaternion(); private wind = new Vector3();
   constructor(gltf: GLTF, light: ActorLight, private readonly shells: number, /** Another cat: his own two drawings of a coat, and eyes the colour of amber. */ private readonly coat?: { map: Texture; far: Texture }) {
     this.cat = gltf.scene; this.root.add(this.cat); const get = (n: string) => this.cat.getObjectByName(n) as SkinnedMesh, body = get("body"); body.geometry = loose(body.geometry); if (coat) Collar.piece(this.cat)?.removeFromParent(); else { this.collar = Collar.on(this.cat, body); if (this.collar) Collar.press(body.geometry); } this.fur = growFur(body, { shells, ...coat }); this.skin = new Skin(this.fur.coat, body.geometry); this.eye = new Eye((get("eyeball_l").material as any).map, !!coat);
@@ -39,7 +40,7 @@ export class Lulu {
     // lids that rest a little on the eye, more in the sun: wide open all the time is a frightened cat, or a stuffed one
     const c = gltf.animations.find((a) => a.name === "blink"); if (c) { this.lids = this.mixer.clipAction(AnimationUtils.makeClipAdditive(Object.assign(c.clone(), { name: "lids" }))); this.lids.play(); this.lids.paused = true; this.lids.time = 0.09; this.lids.weight = 0.25; }
     const hairs = this.cat.getObjectByName("whiskers"), at = new Vector3(), eye = new Vector3(); this.fur.coat.onBeforeRender = (_r: unknown, _s: unknown, cam: any) => { if (hairs && cam.isPerspectiveCamera) this.far = at.setFromMatrixPosition(hairs.matrixWorld).distanceTo(eye.setFromMatrixPosition(cam.matrixWorld)) * Math.tan((cam.fov ?? 50) * Math.PI / 360) / 0.4663; };
-    this.whiskers = hairs;
+    this.whiskers = hairs; this.root.add(this.under);
     this.pose("backpack", true);
   }
   /** The pictures nobody else wears. Shapes and bones go with whatever scene the cat is in. */
@@ -74,6 +75,8 @@ export class Lulu {
   look(yaw: number, pitch: number, roll: number) { this.yaw = yaw; this.pitch = pitch; this.roll = roll; }
   /** Colour of the undercoat, for a cat with another coat. */
   tint(r: number, g: number, b: number) { (this.fur.uniforms.root.value as any).setRGB(r, g, b); }
+  /** How much of the lamps he gets, and of what comes through the tips when they are behind him. */
+  glow(k: number) { this.fur.uniforms.backlight.value = k; this.fur.uniforms.sun.value.setScalar(k); }
   /** Somebody gave her the light of a room (`bathe`): she is inside one. */
   get housed() { return !!this.fur.coat.userData.soft; }
   /** 1 in the open, less in a room: how much of the sun goes through her coat, and how much of what surrounds the street she sees. */
@@ -112,7 +115,7 @@ export class Lulu {
     // a centimetre of coat is eight pixels from the saddle: more copies than that are painted on top of each other
     const coat = this.fur.coat, layers = clamp(Math.round(20 / this.far), Math.min(3, this.shells), this.shells); if (coat.count !== layers + 1) { coat.count = layers + 1; (coat.material as any).userData.look.layers = layers; }
     const held = bag > 0.6 ? smooth(0.6, 0.98, bag) : 0; if (held) this.lean(held); else this.tread(dt); this.skin.wear(held);
-    this.collar?.lay();
+    this.collar?.lay(); this.under.rest(this.root.parent && held === 0 ? (this.clips.get("sit")?.weight ?? 0) * (1 - bag) : 0);
   }
 }
 const PI = new Quaternion(), TMP = new Quaternion(), HELD = new Quaternion(), WAS = new Vector3(), TIP = new Vector3(), WRIST = new Vector3();

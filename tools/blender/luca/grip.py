@@ -3,9 +3,8 @@ finger is, it stayed a centimetre away all around: an eagle's claw over a stick.
 from common import *
 import fk
 
-RUBBER, LEVER_R = .0176, .0060
+RUBBER = .0176
 PRESS = .0012                    # skin gives a little
-LEVER = (-.0655, -.0185)         # its middle, from the middle of the grip: forward and down
 
 
 class Flesh:
@@ -71,23 +70,6 @@ def close(pose, flesh, s, name, bar, r, most=(88, 100, 70), together=0.):
     return out
 
 
-def drape(pose, flesh, s, name, bar, r, shape):
-    """A finger that keeps its bend and comes down on a bar as a whole: two of them wait on the brake like that."""
-    names = [f'{name}_0{j}_{s}' for j in (1, 2, 3)]
-    f, _, n = fk.hand_axes(pose.sk, s)
-    axis = pose.solve()[0]['hand_' + s].transposed() @ fk.X
-    if axis.dot(f.cross(n)) < 0:
-        axis = -axis
-    for j in (1, 2):
-        pose.local[names[j]] = Matrix.Rotation(math.radians(shape[j - 1]), 3, axis)
-    for deg in np.arange(-25, 70, 1.):
-        pose.local[names[0]] = Matrix.Rotation(math.radians(deg), 3, axis)
-        g = flesh.gap(pose, names[1:], bar, r)
-        if g < -PRESS:
-            break
-    return deg, round(g * 1000, 1)
-
-
 def thumb(pose, flesh, s, bar, r):
     """Behind the rubber and then under it, pointing ahead, with the last bone lying on it. Found by trying."""
     sg = 1 if s == 'l' else -1
@@ -123,12 +105,11 @@ def thumb(pose, flesh, s, bar, r):
 
 
 def grasp(pose, s, grip):
-    """The whole hand on a grip whose middle is `grip`: two fingers on the lever, two around the rubber, the thumb under it."""
+    """The whole hand on a grip whose middle is `grip`: four fingers around the rubber, the thumb under it. Two of them used to wait on the lever, a
+    hand's breadth ahead: from across the street that is a claw with the wall behind it showing through."""
     fl = Flesh(pose.sk, s)
-    bar, lever = (grip.y, grip.z), (grip.y + LEVER[0], grip.z + LEVER[1])
+    bar = (grip.y, grip.z)
     print('PALM', s, round(fl.gap(pose, ['hand_' + s], bar, RUBBER) * 1000, 1), 'mm')
-    for n, k in (('ring', 5), ('pinky', 12)):
-        print('GRIP', s, n, close(pose, fl, s, n, bar, RUBBER, together=k))
-    for n, shape in (('index', (34, 30)), ('middle', (46, 34))):
-        print('LEVER', s, n, drape(pose, fl, s, n, lever, LEVER_R, shape))
+    for n, k in (('index', -4), ('middle', 0), ('ring', 5), ('pinky', 12)):
+        print('GRIP', s, n, close(pose, fl, s, n, bar, RUBBER, most=(66 if n == 'middle' else 88, 100, 70), together=k))
     print('THUMB', s, thumb(pose, fl, s, bar, RUBBER))
