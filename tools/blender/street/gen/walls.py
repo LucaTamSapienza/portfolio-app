@@ -63,8 +63,11 @@ def garden(S, w, seed):
             vs = sorted({y0, max(ga, gb) + .02, top - .35, top} | ({max(ga, gb) + .7} if h > 1.1 else set())); us = np.linspace(0, l, 3)
             bag.panel(ch, mat, O + N * th / 2, U, UP, us, vs, None, (*tint, age), mask, 10, uv0=uvo); front_ = len(bag.atlas.w) - 1; bag.panel(ch, mat, O + U * l - N * th / 2, -U, UP, [0, l], [y0, top], None, (*tint, age), None, 3, uv0=uvo + 5)
             end = top - y0 if x0 < a + .01 or x1 > b - .01 else .5      # where the owner changes too: two walls never meet well enough to hide the light between them
-            for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - end) + N * th / 2 * sg, -N * sg, UP, th, end, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
-            bag.box(ch, "sill", O + U * l / 2 + UP * (top + .025 + sag[0]), U, unit(UP + N * .05), N, (l + .02, .055, th + rng.uniform(.06, .12)), bevel=.012, tint=(*hexrgb(rng.choice(["#b3ab9b", "#a9a296", "#beb29a"])), .8), mask=(0, 0, 0, 1), dens=8)
+            for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - end) + N * th / 2 * sg, -N * sg, UP, th, end, tint=(*(np.array(tint) * (.25 if kind == 'net' else 1)), age), dens=6)      # shows where the wall steps down the hill
+            cap = dict(O=O + U * l / 2 + UP * (top + .025 + sag[0]), U=U, V=unit(UP + N * .05), W=N, size=(l + .02, .055, th + rng.uniform(.06, .12)), bevel=.012, mask=(0, 0, 0, 1), dens=8); stone = hexrgb(rng.choice(["#b3ab9b", "#a9a296", "#beb29a"]))
+            # where a low wall steps down the hill the end of its stone catches a sun that nothing else there has: from afar every post of the net stood on a white foot. Those ends are black with the water that runs off them
+            if kind == "net": bag.box(ch, "sill", tint=(*stone, .8), faces="udfb", **cap); bag.box(ch, "sill", tint=(*(np.array(stone) * .16), .9), faces="lr", **cap)
+            else: bag.box(ch, "sill", tint=(*stone, .8), **cap)
             # where a wall is warm there is something that warms it: an iron lantern every twenty metres, once on this side and once on that
             lamp += x1 - x0
             if S.night and plan.name == "minerva" and long_wall(L) and kind in ("plaster", "block") and l > 2 and h > 2.4 and lamp > 17:
