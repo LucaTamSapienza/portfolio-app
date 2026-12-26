@@ -14,7 +14,7 @@ import { loadFabrics, tailor } from "./luca/cloth.ts";
 import { Lulu } from "./lulu/body.ts";
 
 /** Where the backpack stands on the wall, from him: to his left, its bottom on the stone. */
-const BESIDE = [0.6, 0.931, -0.09] as const;
+const BESIDE: Record<"sit" | "hoop", Record<"at" | "turn", [number, number, number]>> = { sit: { at: [0.7, 0.931, -0.09], turn: [-0.07, 0.3, 0.02] }, /* in a room it is on the floor, against the wood under the basket */ hoop: { at: [0.52, 0.441, 3.84], turn: [0.1, 0.32, -0.04] } };
 /** Where whoever stops has something bright in front of him that no lamp of the level knows about, from his right: the goddess under her
  *  floodlights, the arches from the wall. Without it he is a shape cut out of the picture he looks at. */
 const GLOWS: Record<string, Glow> = {
@@ -33,12 +33,14 @@ export async function enrol(g: Game) {
   const [symphony, cat, man, pack, cloth] = await Promise.all([best("vehicles/scooter"), best("actors/lulu"), best("actors/luca"), best("actors/backpack"), loadFabrics(`${g.assets.base}tex/fabric/`, g.stage.tier.aniso).catch(() => null)]);
   cloths = cloth; if (symphony) { r.garage.symphony = () => realScooter(symphony, far ? ROWS.symphony : null); r.ride(); }
   if (man && pack) {
-    const l = new Luca(man, cloth, far ? 7 : 14), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off = false; const sight = new Vector3();
+    const l = new Luca(man, cloth, far ? 7 : 14), lid = resting(l.helmet), bag = pack.scene; let was: string | null = null, off: "sit" | "hoop" | null = null; const sight = new Vector3();
     // on a wall nobody keeps a backpack on: it stands next to him, open, the way she left it
-    const drop = () => { if (l.sitting === off) return; off = l.sitting; hold(!off); if (off) { l.root.add(bag); bag.position.set(...BESIDE); bag.rotation.set(-0.07, 0.3, 0.02); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); const hold = wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    const drop = () => { if (l.wearing === off) return; off = l.wearing; hold(!off); if (off) { l.root.add(bag); bag.position.set(...BESIDE[off].at); bag.rotation.set(...BESIDE[off].turn); } else { l.socket.add(bag); bag.position.set(0, 0, 0); bag.rotation.set(0, 0, 0); } }; l.socket.add(pack.scene); flap(pack.scene, pack.scene.getObjectByName("socket_lulu") ?? pack.scene, !far); const hold = wings(pack.scene, !far); outfit(pack.scene, tailor(cloth)); const wears = new Cloths([l.root, pack.scene]); r.cast.luca.removeFromParent(); lid.position.set(0, 0.8, -0.16); lid.rotation.set(0.05, 0.5, 0); r.lean.add(lid); asMoving(lid);
+    /** Clothes for one thing he does, and how he does it. */
+    const suit = async (f: string) => { const m = (far ? await g.assets.model(f.replace(".glb", "_lod1.glb")) : null) ?? (await g.assets.model(f)), on = m && l.tailored(m); if (!on) return; wears.add([on], true); asMoving(on); await g.stage.prepare(on); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } };
     let ridden: unknown = null; r.cast = {
-      ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), practise: async (f) => { const m = await g.assets.model(f); if (m) l.lessons(m.animations); }, drips: (a, b) => l.drips(a, b), sole: (i, a) => l.sole(i, a),
-      async lounge() { const f = (far ? await g.assets.model("actors/luca_sit_lod1.glb") : null) ?? (await g.assets.model("actors/luca_sit.glb")), lap = f && l.tailored(f); if (lap) { wears.add([lap], true); asMoving(lap); await g.stage.prepare(lap); if (r.doing) { l.play(r.doing as "idle", { cut: true }); drop(); } } },
+      ...r.cast, luca: l.root, nest: pack.scene.getObjectByName("socket_lulu") ?? pack.scene, tuck: new Vector3(), dress: (on) => { l.dress(on); drop(); }, step: (k) => l.play(k, { speed: 1.3 }), act: (n, o) => l.play(n as "idle", o), palms: (v) => l.palms(v), practise: (f) => suit(f), drips: (a, b) => l.drips(a, b), sole: (i, a) => l.sole(i, a),
+      lounge: () => suit("actors/luca_sit.glb"),
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.regard(rider.cat.out ? sight.set(rider.cat.x, rider.cat.y + 0.2, rider.cat.z) : null); l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
         const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; l.rim.see(Math.hypot(eye.x - me.x, eye.y - me.y - 0.8, eye.z - me.z)); const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0), g.light.halo, g.light.hem);

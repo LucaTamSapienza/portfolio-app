@@ -3,7 +3,7 @@ import { BufferAttribute, Color, Matrix4, RepeatWrapping, TextureLoader, type Ma
 import { grain } from "../../core/grain.ts";
 import { clamp, smooth } from "../../core/math.ts";
 import type { Look } from "../../core/matter.ts";
-import { crop } from "./hair.ts";
+import { crop, shaved } from "./hair.ts";
 
 /** One tile of cloth: normal in red and green, brightness of the thread in blue. */
 export type FabricName = "knit" | "denim" | "ballistic" | "webbing" | "leather";
@@ -31,7 +31,7 @@ const WEAVES: Record<string, Weave> = {
 
 /** Finishes one material. The names come from the model: walk versions of a cloth only differ in their baked folds. */
 export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color: Color }) => {
-  const kind = name.replace(/_(walk|ride|sit)$/, ""), w = WEAVES[kind];
+  const kind = name.replace(/_(walk|ride|sit|hoop)$/, ""), w = WEAVES[kind];
   if (w && f) { l.weave = f[w.cloth]; l.weaves = METRES / w.size; l.relief = w.relief; l.thread = w.thread; if (w.fuzz) l.fuzz = new Color(w.fuzz).multiplyScalar(0.6); }
   // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
   // shadow. Asking for the shadow a finger above the cloth hides them.
@@ -39,14 +39,14 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color
   if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
   // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
   // The oven made every fold as sharp as a crease, and each crease caught its own thread of light: from behind, two metres of satin.
-  if (kind === "knit") { l.specular = 0.26; l.rough = 1.1; l.bump = 0.62; } if (kind === "denim") { l.specular = 0.14; l.rough = 1.16; l.bump = 0.3; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
+  if (kind === "knit") { l.specular = 0.26; l.rough = 1.1; l.bump = 0.62; } if (kind === "denim") { l.specular = 0.07; l.rough = 1.3; l.bump = 0.3; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
-  if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.2; l.rough = 0.04; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
+  if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.44; l.rough = 0.05; l.fuzz = new Color(0.5, 0.5, 0.5); } if (kind === "acrylic") { l.rough = 0.22; l.specular = 1; l.fuzz = new Color(0.35, 0.35, 0.35); m?.color.setRGB(0.21, 0.22, 0.23); } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
 /** Hair follows the head and nothing else, so it hangs from it instead of being bent bone by bone. What it is made of is in hair.ts. */
 export function hairdresser(o: Object3D, layers: number) {
-  const locks: SkinnedMesh[] = []; o.traverse((c) => { const q = c as SkinnedMesh; if (q.isSkinnedMesh && /^hair/.test((q.material as any)?.name)) locks.push(q); }); const body = o.getObjectByName("body") as SkinnedMesh, all = locks.find((q) => q.name === "hair")!;
+  const locks: SkinnedMesh[] = []; o.traverse((c) => { const q = c as SkinnedMesh; if (q.isSkinnedMesh && /^hair/.test((q.material as any)?.name)) locks.push(q); }); const body = o.getObjectByName("body") as SkinnedMesh, all = locks.find((q) => q.name === "hair")!; shaved(body, all);
   const grown = locks.map((q) => { const g = q.geometry, w = g.attributes.skinWeight, k = [w.getX(0), w.getY(0), w.getZ(0), w.getW(0)], j = g.attributes.skinIndex, i = [j.getX(0), j.getY(0), j.getZ(0), j.getW(0)][k.indexOf(Math.max(...k))]; return [q, q.skeleton.bones[i], crop(body, q, all, new Matrix4().multiplyMatrices(q.skeleton.boneInverses[i], q.bindMatrix), layers)] as const; });
   for (const [q, bone, h] of grown) { q.removeFromParent(); q.geometry.dispose(); bone.add(h); }
 }
@@ -92,20 +92,28 @@ export function heels(o: Object3D) {
 
 /** The straps of the helmet share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
 export function leather(o: Object3D) {
+  o.getObjectByName("visor")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && /^helmet_rubber/.test(was.name)) { m.material = was.clone(); (m.material as Material).name = "acrylic"; } }); // and the border of a visor is the visor itself, cut and polished: see Rim
   o.getObjectByName("helmet")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && was.name === "strap") { m.material = was.clone(); (m.material as Material).name = "tan"; } });
 }
 
-/** The rubber around the visor is three millimetres wide. From behind the scooter that is half a pixel, and it came out as a row of dashes over his head: it gets as
- *  wide as a pixel has to be, and no wider. */
+/** The visor from behind: two millimetres and a half of clear plastic, not a loop of black wire. Its edge is the colour of the glass seen lengthwise and catches the
+ *  sky; the sheet is clearer in the middle and has a long reflection across it. Far away the edge gets as wide as a pixel has to be, and no wider: half a pixel came out as a row of dashes. */
 export class Rim {
   private parts: { m: Mesh; at: Float32Array; out: Float32Array }[] = []; private now = 0;
   constructor(o: Object3D) {
-    o.getObjectByName("visor")?.traverse((c) => { const m = c as Mesh; if (!m.isMesh || !/^helmet_rubber/.test((m.material as Material).name)) return; const p = m.geometry.attributes.position, n = m.geometry.attributes.normal, at = new Float32Array(p.count * 3), out = new Float32Array(p.count * 3), v = new Vector3();
-      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).toArray(at, i * 3); v.fromBufferAttribute(n as BufferAttribute, i).normalize().toArray(out, i * 3); } m.geometry = m.geometry.clone(); m.geometry.setAttribute("position", new BufferAttribute(at.slice(), 3)); this.parts.push({ m, at, out }); });
+    o.getObjectByName("visor")?.traverse((c) => {
+      const m = c as Mesh; if (!m.isMesh) return; const g = m.geometry, p = g.attributes.position, v = new Vector3(), n = g.attributes.normal as BufferAttribute;
+      if (/^visor/.test((m.material as Material).name)) {
+        g.computeBoundingBox(); const { min, max } = g.boundingBox!, col = new Uint8Array(p.count * 4), high = max.y - min.y, wide = max.x - min.x; for (let i = 0; i < p.count; i++) { const y = (p.getY(i) - min.y) / high, x = (p.getX(i) - min.x) / wide - 0.5, side = Math.max(smooth(0.9, 1, y), smooth(0.12, 0, y), smooth(0.4, 0.5, Math.abs(x))), long = Math.exp(-(((y - 0.62 - 0.35 * x) / 0.09) ** 2)) + 0.5 * Math.exp(-(((y - 0.4 - 0.35 * x) / 0.05) ** 2)), k = Math.min(1, 0.34 + 0.6 * side + 0.42 * long); col.set([255, 255, 255, k * 255], i * 4); }
+        m.geometry = g.clone(); m.geometry.setAttribute("color", new BufferAttribute(col, 4, true)); return;
+      }
+      if (!/^acrylic/.test((m.material as Material).name)) return;
+      const at = new Float32Array(p.count * 3), out = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).toArray(at, i * 3); v.fromBufferAttribute(n, i).normalize().toArray(out, i * 3); } m.geometry = g.clone(); m.geometry.setAttribute("position", new BufferAttribute(at.slice(), 3)); this.parts.push({ m, at, out });
+    });
   }
   /** `d`: metres from the eye. */
   see(d: number) {
-    const k = Math.round(clamp(0.95 * grain.value * d - 0.0012, 0.0004, 0.0062) * 4000) / 4000; if (k === this.now) return; this.now = k;
+    const k = Math.round(clamp(0.95 * grain.value * d - 0.0014, -0.0006, 0.0034) * 4000) / 4000; if (k === this.now) return; this.now = k;
     for (const { m, at, out } of this.parts) { const p = m.geometry.attributes.position as BufferAttribute, a = p.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] = at[i] + out[i] * k; p.needsUpdate = true; }
   }
 }
@@ -178,5 +186,29 @@ export class Fold {
     if (Math.abs(k - this.now) < 0.004) return; this.now = k; const p = this.pos.array as Float32Array, { at, by, n, nby } = this; for (let i = 0; i < p.length; i++) p[i] = at[i] + by[i] * k; this.pos.needsUpdate = true;
     const h = this.hold; if (h) { h.list.forEach((i, l) => { for (let c = 0; c < 4; c++) h.at.setComponent(i, c, h.bent[l * 4 + c] + (h.straight[l * 4 + c] - h.bent[l * 4 + c]) * k); }); h.at.needsUpdate = true; }
     if (nby) { const q = this.nor.array as Int16Array; for (let i = 0, j = 0; j < nby.length; i += 4, j += 3) for (let c = 0; c < 3; c++) q[i + c] = Math.max(-32767, Math.min(32767, n[i + c] + nby[j + c] * k * 32767)); this.nor.needsUpdate = true; }
+  }
+}
+
+/** Clothes with several falls in them, one for each moment of a gesture: a sleeve that climbs up an arm does not go from here to there on a straight line of
+ *  bones. The first three channels of the colour are how dark the folds are: as the file has it, as the ball leaves, with the arm up. With the hands down it is the first again. */
+export class Falls {
+  private now: number[]; private constructor(private pos: BufferAttribute, private nor: BufferAttribute, private ink: BufferAttribute, private at: Float32Array, private n: Float32Array, private shade: Float32Array, private by: Float32Array[], private nby: Float32Array[]) { this.now = by.map(() => 0); this.write(); }
+  static take(o: Object3D) {
+    const out: Falls[] = [], list = (a: BufferAttribute, z = 3) => { const l = new Float32Array(a.count * z); for (let i = 0; i < a.count; i++) for (let c = 0; c < z; c++) l[i * z + c] = a.getComponent(i, c); return l; };
+    o.traverse((c) => {
+      const m = c as Mesh, g = m.geometry; if (!m.isMesh || !g.morphAttributes.position?.length) return; const { position: P, normal: N, color: C } = g.attributes as Record<string, BufferAttribute>, by = g.morphAttributes.position.map((a) => list(a as BufferAttribute)), nby = (g.morphAttributes.normal ?? []).map((a) => list(a as BufferAttribute));
+      const shade = C.itemSize === 4 ? list(C, 4) : new Float32Array(P.count * 4).fill(1), pos = new BufferAttribute(new Float32Array(P.count * 3), 3), nor = new BufferAttribute(new Int16Array(P.count * 4), 4, true), ink = new BufferAttribute(new Uint8Array(P.count * 4).fill(255), 4, true);
+      out.push(new Falls(pos, nor, ink, list(P), list(N), shade, by, nby)); g.setAttribute("position", pos); g.setAttribute("normal", nor); g.setAttribute("color", ink); g.morphAttributes = {}; m.updateMorphTargets();
+    }); return out;
+  }
+  /** How much of each other shape; what is left is the one in the file. */
+  set(k: number[]) { if (k.every((v, i) => Math.abs(v - this.now[i]) < 0.004)) return; k.forEach((v, i) => (this.now[i] = v)); this.write(); }
+  private write() {
+    const { at, n, by, nby, now, shade } = this, p = this.pos.array as Float32Array, q = this.nor.array as Int16Array, c = this.ink.array as Uint8Array, on = now.map((_, i) => i).filter((i) => now[i] > 0), own = 1 - on.reduce((s, i) => s + now[i], 0);
+    for (let i = 0, a = 0, b = 0; a < p.length; i++, a += 3, b += 4) {
+      let x = at[a], y = at[a + 1], z = at[a + 2], u = n[a], v = n[a + 1], w = n[a + 2], d = shade[b] * own; for (const s of on) { const k = now[s], t = by[s], r = nby[s]; x += t[a] * k; y += t[a + 1] * k; z += t[a + 2] * k; if (r) { u += r[a] * k; v += r[a + 1] * k; w += r[a + 2] * k; } d += shade[b + ((s + 1) % 3)] * k; }
+      p[a] = x; p[a + 1] = y; p[a + 2] = z; const l = 32767 / (Math.hypot(u, v, w) || 1); q[b] = u * l; q[b + 1] = v * l; q[b + 2] = w * l; c[b] = c[b + 1] = c[b + 2] = d * 255;
+    }
+    this.pos.needsUpdate = this.nor.needsUpdate = this.ink.needsUpdate = true;
   }
 }

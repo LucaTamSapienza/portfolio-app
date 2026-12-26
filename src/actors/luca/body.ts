@@ -5,25 +5,31 @@ import { clamp, damp, lerp, noise1, smooth } from "../../core/math.ts";
 import { outfit } from "../../core/matter.ts";
 import type { ScooterBody } from "../bodies.ts";
 import { creases, welts } from "./denim.ts";
+import { against } from "./hair.ts";
 import { forearms, ribs } from "./wrist.ts";
 import { Grip, orient, reach, turn } from "../ik.ts";
 import type { Scooter } from "../scooter.ts";
-import { cuffs, Fold, hairdresser, heels, lap as inLap, leather, legs, Rim, round, tailor, type Fabrics, wool } from "./cloth.ts";
+import { cuffs, Falls, Fold, hairdresser, heels, lap as inLap, leather, legs, Rim, round, tailor, type Fabrics, wool } from "./cloth.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.155, jog: 2.95 } as const;
-/** Under warm lamps a navy shirt keeps some of its blue only if there is some to keep. */
-const NAVY = new Color(1.1, 1.38, 1.95);
+/** Under warm lamps a navy shirt keeps some of its blue only if there is some to keep: some, not the blue of a neon. */
+const NAVY = new Color(1.22, 1.32, 1.52);
 /** The seat of the jeans is their palest part, and on the wall it is all one sees of them: washed as they are they look white. */
 const DENIM = new Color(0.56, 0.6, 0.7);
 type Clip = "ride" | "idle" | "walk" | "jog" | "mount" | "dismount" | "sit_wall" | "pet" | "hoop_aim" | "hoop_throw" | "reach";
+type Suit = "sit" | "hoop";
+/** What he wears for it, if it has come. */
+const WORN: Partial<Record<Clip, Suit>> = { sit_wall: "sit", pet: "sit", hoop_aim: "hoop", hoop_throw: "hoop" };
+/** The shirt while he throws, at so many frames of the clip: how much of the fall as the ball leaves, of the one with the arm up, of the one with the hands down. tools/blender/luca/shot.py has the same moments. */
+const SHOT: [number, [number, number, number]][] = [[0, [0, 0, 0]], [9, [0, 0, 0]], [17, [1, 0, 0]], [22, [0, 1, 0]], [52, [0, 1, 0]], [74, [0, 0, 1]]];
 const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 
 export class Luca {
   readonly root: Group; readonly socket: Object3D; /** The edge of the visor, as wide as the distance asks. */ readonly rim: Rim; private bones = new Map<string, Object3D>(); private mixer: AnimationMixer; private clips = new Map<string, AnimationAction>(); private goal = new Map<string, number>();
   private folds: Fold[] = [];
-  /** Clothes for sitting on a wall, once they are here, and how far they are from the first of their two shapes to the second. */
-  private lap: Object3D | null = null; private turns: Fold[] = []; private seated = false;
+  /** Clothes that fell on him while he was doing one thing, sitting on a wall or throwing a ball, once they are here; and the ones he has on. */
+  private suits = new Map<Suit, { on: Object3D; turns: Fold[]; falls: Falls[] }>(); private suit: Suit | null = null;
   private hands: [Grip, Grip] | null = null; private held: ScooterBody | null = null; private touched: [Object3D, Quaternion][] = [];
   private t = 0; private down = 0; private once: { name: string; left: number } | null = null; private q = new Quaternion(); private w = new Quaternion(); private v = new Vector3(); private f = new Quaternion();
   private dome = new Vector3();
@@ -44,22 +50,22 @@ export class Luca {
   private learn(c: AnimationClip) { this.clips.get(c.name)?.stop(); const a = this.mixer.clipAction(c); this.seconds[c.name] = c.duration; this.clips.set(c.name, a); return a; }
   /** More clips for the same bones, or better ones under the same name: they can come later, in a file of their own. */
   lessons(clips: AnimationClip[]) { for (const c of clips) { const a = this.learn(c); if (/^(mount|dismount|hoop_throw|reach)$/.test(c.name)) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; } else a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; } }
-  /** Clothes that fell on somebody sitting on a wall. They come in a file of their own with the two clips they were made for, and
+  /** Clothes that fell on somebody sitting on a wall, or with a ball over his head. They come in a file of their own with the two clips they were made for, and
    *  hang on the bones he already has. What has no folds of its own, the colour, is that of the ones he walks in. */
   tailored(gltf: GLTF) {
-    const lap = gltf.scene.getObjectByName("sit"); if (!lap || this.lap) return null; const worn = new Map<string, any>(); this.bone("walk").traverse((o) => { const m = (o as Mesh).material as any; if (m) worn.set(m.name.replace(/_walk$/, ""), m); });
-    wool(lap); cuffs(lap); outfit(lap, (l, n, m) => { const w = worn.get(n.replace(/_sit$/, "")); if (w?.userData.look.map) { l.map = w.userData.look.map; m.color.copy(w.userData.dry ?? w.color); m.color.multiply(/knit/.test(n) ? NAVY : DENIM); } tailor(this.cloth)(l, n); /* from two metres one sees how it is knitted */ if (/knit/.test(n)) { l.relief = 1.5; l.thread = 0.75; } });
-    ribs(lap, this.root);
+    this.lessons(gltf.animations); const kind = (["sit", "hoop"] as const).find((n) => gltf.scene.getObjectByName(n)); if (!kind || this.suits.has(kind)) return null; const on = gltf.scene.getObjectByName(kind)!, sat = kind === "sit", worn = new Map<string, any>(); this.bone("walk").traverse((o) => { const m = (o as Mesh).material as any; if (m) worn.set(m.name.replace(/_walk$/, ""), m); });
+    wool(on); cuffs(on); outfit(on, (l, n, m) => { const w = worn.get(n.replace(/_(sit|hoop)$/, "")); if (w?.userData.look.map) { l.map = w.userData.look.map; l.set = w.userData.look.set; m.color.copy(w.userData.dry ?? w.color); if (sat) m.color.multiply(/knit/.test(n) ? NAVY : DENIM); } tailor(this.cloth)(l, n); /* from two metres one sees how it is knitted */ if (/knit/.test(n)) { l.relief = 1.5; l.thread = 0.75; } });
+    ribs(on, this.root);
     // his own bones, taken from what he wears: Lulù sits in his backpack, and she has a thigh_l too
     const own = new Map<string, Bone>(); this.root.traverse((o) => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && !own.size && q.skeleton.bones.some((b) => b === this.bone("pelvis"))) for (const b of q.skeleton.bones) own.set(b.name, b); });
-    let same: Skeleton | null = null; lap.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });
-    this.turns = Fold.take(lap); lap.visible = false; this.bone("walk").parent!.add(lap); this.lap = lap; for (const c of gltf.animations) { const a = this.learn(c); a.setLoop(LoopRepeat, Infinity); a.play(); a.weight = 0; } return lap;
+    let same: Skeleton | null = null; on.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });
+    on.visible = false; this.suits.set(kind, { on, turns: sat ? Fold.take(on) : [], falls: sat ? [] : Falls.take(on) }); this.bone("walk").parent!.add(on); return on;
   }
-  /** True while he sits on a wall in the clothes for it: the backpack is off then. */
-  get sitting() { return this.seated; }
-  private settle(on: boolean) { if (!this.lap || on === this.seated) return; this.seated = on; this.lap.visible = on; this.bone("walk").visible = !on; }
+  /** What he has on in place of the clothes he walks in: the backpack is off then. */
+  get wearing() { return this.suit; }
+  private settle(on: Suit | null) { if (on && !this.suits.has(on)) on = null; if (on === this.suit) return; if (this.suit) this.suits.get(this.suit)!.on.visible = false; if (on) this.suits.get(on)!.on.visible = true; this.suit = on; this.bone("walk").visible = !on; /* on the wall the brightest thing in Rome is in front of him: it draws a thread around his neck and through the ends of his hair */ const skin = (this.root.getObjectByName("body") as Mesh | undefined)?.material as any; if (skin?.userData.look) skin.userData.look.hem = on === "sit" ? 0.16 : 0; against(on === "sit" ? 1.5 : 0.35); }
   /** In the saddle or on foot: another fall of the same clothes, and the helmet on or off. */
-  dress(riding: boolean) { this.settle(false); for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
+  dress(riding: boolean) { this.settle(null); for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
   /** The middle of a small ball held on the fingers of the right hand: so far along them, so far out of the palm. tools/blender/luca/12_shot.py has the same two numbers. */
   palms(out: Vector3) {
     const at = (n: string, v: Vector3) => { const b = this.root.getObjectByName(`${n}_r`)!; b.updateWorldMatrix(true, false); return v.setFromMatrixPosition(b.matrixWorld); }, [wrist, along, across, palm] = this.held3; at("hand", wrist); at("middle_01", along).sub(wrist).normalize(); at("index_01", across).sub(at("pinky_01", palm));
@@ -75,7 +81,7 @@ export class Luca {
   private now(name: Clip) { this.goal.clear(); this.goal.set(name, 1); this.clips.forEach((a, n) => (a.weight = n === name ? 1 : 0)); }
   /** Changes what he does. `cut` skips the blend. */
   play(name: Clip, o: { cut?: boolean; speed?: number; from?: number } = {}) {
-    this.settle(name === "sit_wall" || name === "pet"); const a = this.clips.get(name); if (!a) return 0; if (this.goal.get(name) !== 1 || a.loop === LoopOnce) { if (a.loop === LoopOnce || o.from !== undefined) { a.reset(); a.play(); a.time = o.from ?? 0; } if (o.cut) this.now(name); else { this.goal.clear(); this.goal.set(name, 1); } } a.timeScale = o.speed ?? 1; return (this.seconds[name] - (o.from ?? 0)) / (o.speed ?? 1);
+    this.settle(WORN[name] ?? null); const a = this.clips.get(name); if (!a) return 0; if (this.goal.get(name) !== 1 || a.loop === LoopOnce) { if (a.loop === LoopOnce || o.from !== undefined) { a.reset(); a.play(); a.time = o.from ?? 0; } if (o.cut) this.now(name); else { this.goal.clear(); this.goal.set(name, 1); } } a.timeScale = o.speed ?? 1; return (this.seconds[name] - (o.from ?? 0)) / (o.speed ?? 1);
   }
   /** On foot: idle, walk and jog share the weight by speed. */
   private gait(pace: number) { const w = smooth(0.08, 0.7, pace), j = smooth(2, 3, pace); this.goal.clear(); this.goal.set("idle", 1 - w); this.goal.set("walk", w * (1 - j)); this.goal.set("jog", w * j); this.clips.get("walk")!.timeScale = Math.max(0.5, pace / GAITS.walk); this.clips.get("jog")!.timeScale = Math.max(0.6, pace / GAITS.jog); }
@@ -129,10 +135,14 @@ export class Luca {
   }
   /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
   private slack() {
-    if (this.seated) for (const f of this.turns) f.set(this.clips.get("pet")!.getEffectiveWeight());
+    const s = this.suit && this.suits.get(this.suit); if (s) { for (const f of s.turns) f.set(this.clips.get("pet")!.getEffectiveWeight()); if (s.falls.length) { const k = this.shot(); for (const f of s.falls) f.set(k); } }
     if (!this.folds.length || !this.bone("ride").visible) return;
     const bend = 2 * Math.acos(Math.min(1, Math.abs(this.bone("calf_l").quaternion.w))), k = smooth(1.35, 0.7, bend);
     for (const f of this.folds) f.set(k);
+  }
+  /** Where the shirt is in the throw, as much as he is throwing. */
+  private shot() {
+    const a = this.clips.get("hoop_throw")!, f = a.time * 30, on = a.weight / (a.weight + (this.clips.get("hoop_aim")?.weight ?? 0) || 1), i = SHOT.findIndex(([t], j) => j > 0 && (f < t || j === SHOT.length - 1)), [[t0, k0], [t1, k1]] = [SHOT[i - 1], SHOT[i]], k = smooth(t0, t1, f); return k0.map((v, c) => lerp(v, k1[c], k) * on);
   }
   /** How far the foot is on its way to the ground: the scooter leans on it. */
   get foot() { return this.down; }

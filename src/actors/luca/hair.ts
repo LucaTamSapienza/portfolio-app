@@ -26,14 +26,29 @@ function comb(p: Vector3, out: Vector3) {
  *  sides, and nobody has ever had it straight: a cap ends with an edge, hair ends one by one. */
 function clipped(p: Vector3) {
   if (p.z > 0.03) return 1; const w = 0.0035 * Math.sin(p.x * 210 + 0.6) + 0.0025 * Math.sin(p.x * 470 + 2), low = 1.617 + 0.018 * smooth(0.028, 0.062, Math.abs(p.x)) + w;
-  return smooth(low, low + 0.074, p.y) * (1 - smooth(0.012, 0.03, p.z)) + smooth(0.012, 0.03, p.z);
+  return smooth(low, low + 0.084, p.y) * (1 - smooth(0.012, 0.03, p.z)) + smooth(0.012, 0.03, p.z);
+}
+/** How much light comes through the ends of his hair from behind: a floodlit wall in front of him wants more of it. */
+export const against = (k: number) => { if (lamp) lamp.value = k; };
+let lamp: { value: number } | null = null;
+/** Skin under short hair is not bare: the clippers leave a shadow on it, dark where the scissors begin and gone two fingers below the last hair. Written on the
+ *  points of the body, which were white until now. Without it the hair was a lid put down on a neck. */
+export function shaved(body: SkinnedMesh, cards: Mesh) {
+  const g = body.geometry, P = g.attributes.position, C = cards.geometry.attributes.position, col = new Float32Array(P.count * 3).fill(1), v = new Vector3(), near = new Vector3(), roots: Vector3[] = []; for (let i = 0; i < C.count; i += 3) { near.fromBufferAttribute(C, i); if (near.z < 0.1 || near.y > 1.757) roots.push(near.clone()); }
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i); if (v.y < 1.56) continue; let d = 1; for (const q of roots) d = Math.min(d, q.distanceTo(v)); const low = 1.617 + 0.018 * smooth(0.028, 0.062, Math.abs(v.x)), behind = smooth(0.03, 0.005, v.z), k = 0.86 * Math.max(behind * smooth(low - 0.03, low + 0.014, v.y) * smooth(0.055, 0.03, d), smooth(0.016, 0.003, d) * smooth(low - 0.012, low + 0.02, v.y));
+    // blood is near the skin on the nose, the cheeks and the ears: a face of one colour is wax
+    const spot = (x: number, y: number, z: number, r: number) => smooth(r, r * 0.25, Math.hypot(Math.abs(v.x) - x, v.y - y, v.z - z)), red = Math.max(0.75 * spot(0, 1.66, 0.174, 0.03), 0.6 * spot(0.046, 1.656, 0.122, 0.042), 0.8 * smooth(0.074, 0.084, Math.abs(v.x)) * smooth(0.09, 0.07, v.z));
+    col[i * 3] = 1 - k * 0.74; col[i * 3 + 1] = (1 - k * 0.7) * (1 - 0.24 * red); col[i * 3 + 2] = (1 - k * 0.62) * (1 - 0.2 * red);
+  }
+  g.setAttribute("color", new BufferAttribute(col, 3));
 }
 /** How long it is, metres. */
 const long = (p: Vector3) => (0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 * smooth(0.08, 0.14, p.z)) * (0.3 + 0.7 * clipped(p) ** 1.2);
 
 let coat: { m: MeshStandardNodeMaterial; layers: { value: number } } | null = null;
 function material(layers: number) {
-  if (coat) return coat; const m = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 }), count = uniform(layers), u = furUniforms(); m.name = "hair"; (u.backlight as any).value = 0.35; (u.shine as any).value = 0.12;
+  if (coat) return coat; const m = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 }), count = uniform(layers), u = furUniforms(); m.name = "hair"; lamp = u.backlight as any; against(0.35); (u.shine as any).value = 0.12;
   const grow = attribute("color", "vec4") as N, length = grow.r.mul(LONGEST), h = varying(max(float(1).sub(float(instanceIndex).add(throwOf).div(count)), 0), "v_hairHigh") as N, dir = varying(vec3(0), "v_hairWay") as N;
   m.positionNode = Fn((_: any, builder: any) => {
     const n = normalize(normalLocal).toVar(), t = tangentLocal as N, way = normalize(t.sub(n.mul(dot(t, n))).add(vec3(1e-5))).toVar(), stands = mix(0.42, 0.62, grow.r), tip = normalize(n.mul(stands).add(way.mul(h.mul(0.5).add(0.62)))).toVar(), off = tip.mul(length.mul(h)).toVar();

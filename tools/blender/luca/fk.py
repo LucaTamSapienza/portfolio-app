@@ -269,4 +269,7 @@ def outfit_pose(sk, which):
     if which in ('sit', 'pet'):
         import seat
         return seat.poses(sk)[which]
+    if which.startswith('hoop'):
+        import shot
+        return getattr(shot.poses(sk), which.split('_')[1]).pose()
     return ride_pose(sk) if which == 'ride' else stand_pose(sk)

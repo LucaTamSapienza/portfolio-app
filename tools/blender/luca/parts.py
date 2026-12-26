@@ -1,5 +1,6 @@
 """What every file of Luca is put together with: pieces from other files, materials the exporter understands, fewer triangles."""
 from common import *
+from mathutils.bvhtree import BVHTree
 
 TEX = os.path.join(TMP, 'tex')
 
@@ -93,3 +94,62 @@ def on_rig(o, rig):
         o.modifiers.remove(m)
     m = o.modifiers.new('rig', 'ARMATURE')
     m.object = rig
+
+
+def flat(o):
+    """Coordinates and normals in the world, without modifiers."""
+    o.modifiers.clear()
+    o.parent = None
+    o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4); o.data.update()
+    n = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get('normal', n)
+    return coords(o), n.reshape(-1, 3)
+
+
+def fan(o):
+    """Triangles, and where their corners are on the paper pattern."""
+    uv = np.zeros(len(o.data.loops) * 2, np.float32)
+    if 'atlas' in o.data.uv_layers:
+        o.data.uv_layers['atlas'].data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 2)
+    t = [(p.vertices[0], p.vertices[j], p.vertices[j + 1], p.loop_indices[0], p.loop_indices[j], p.loop_indices[j + 1]) for p in o.data.polygons for j in range(1, p.loop_total - 1)]
+    t = np.array(t)
+    return t[:, :3], uv[t[:, 3:]]
+
+
+def follow(low, high, moves):
+    """Values given on the vertices of `high`, read at the vertices of its thinner copy: they share the paper pattern."""
+    tri, uv = fan(high)
+    flat3 = np.concatenate([uv, np.zeros((len(uv), 3, 1))], 2)
+    tree = BVHTree.FromPolygons([tuple(p) for p in flat3.reshape(-1, 3)], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(uv))])
+    lt = np.empty(len(low.data.loops), int); low.data.loops.foreach_get('vertex_index', lt)
+    lu = np.empty(len(lt) * 2, np.float32); low.data.uv_layers['atlas'].data.foreach_get('uv', lu); lu = lu.reshape(-1, 2)
+    out, seen = [np.zeros((len(low.data.vertices), m.shape[1])) for m in moves], np.zeros(len(low.data.vertices))
+    for v, q in zip(lt, lu):
+        co, _, i, _ = tree.find_nearest(Vector((q[0], q[1], 0)))
+        a, b, c = uv[i]
+        k = np.linalg.lstsq(np.array([[a[0], b[0], c[0]], [a[1], b[1], c[1]], [1, 1, 1]]), np.array([co.x, co.y, 1]), rcond=None)[0]
+        for o_, m in zip(out, moves):
+            o_[v] += k @ m[tri[i]]
+        seen[v] += 1
+    return [o_ / np.maximum(seen, 1)[:, None] for o_ in out]
+
+
+def beside(low, high, move):
+    """The same through the shortest way in space: for the collar, whose pattern is folded on itself."""
+    tri, _ = fan(high)
+    h = coords(high)
+    tree = BVHTree.FromPolygons([tuple(p) for p in h], [tuple(int(i) for i in t) for t in tri])
+    out = np.zeros((len(low), 3))
+    for v, p in enumerate(low):
+        co, _, i, _ = tree.find_nearest(Vector(p))
+        a, b, c = h[tri[i]]
+        k = np.linalg.lstsq(np.array([a, b, c]).T, np.array(co), rcond=None)[0]
+        out[v] = (k / max(k.sum(), 1e-9)) @ move[tri[i]]
+    return out
+
+
+def undo(x, n, w, mats):
+    """Back to the skeleton at rest. three.js skins normals with the plain matrix: undo exactly that."""
+    m = np.linalg.inv(np.einsum('vb,bij->vij', w, mats))
+    n = np.einsum('vij,vj->vi', m[:, :3, :3], n)
+    return np.einsum('vij,vj->vi', m[:, :3, :3], x) + m[:, :3, 3], n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)

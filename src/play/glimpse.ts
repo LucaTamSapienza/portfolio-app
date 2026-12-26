@@ -21,7 +21,7 @@ export class Glimpse {
     void assets.model("props/window.glb").then((f) => { const q = f?.scene.getObjectByProperty("isMesh", true) as Mesh | undefined; if (q) this.open(q); });
   }
   /** The sill stops a finger short of its frame, and the last sun drew a bright tooth under it: this closes the gap, for the sun alone. */
-  readonly shade = (() => { const o = new Mesh(arrange(new BoxGeometry(2 * W + 0.62, 0.1, 0.32)), solid({ color: 0 }, "shade")); o.name = "sill_shade"; o.castShadow = true; o.userData.shadeOnly = true; o.position.set(0, -H - 0.055, -0.02); asStatic(o); return o; })();
+  readonly shade = (() => { const o = new Mesh(arrange(new BoxGeometry(2 * W + 0.62, 0.42, 0.32)), solid({ color: 0 }, "shade")); o.name = "sill_shade"; o.castShadow = true; o.userData.shadeOnly = true; o.position.set(0, -H - 0.215, -0.02); asStatic(o); return o; })();
   private open(photo: Mesh) {
     const g = photo.geometry, A = g.attributes.position, U = g.attributes.uv, p: number[] = [], u: number[] = [], c: number[] = [], ix = Array.from(g.index!.array); for (let i = 0; i < A.count; i++) { p.push(A.getX(i), A.getY(i), A.getZ(i)); u.push(U.getX(i), U.getY(i)); c.push(1, 1, 1); }
     // the thickness of the wall takes the light, less and less towards the street. Sunset does the rest: here it ends in the colour of plaster in shade

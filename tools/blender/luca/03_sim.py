@@ -1,5 +1,5 @@
 """Let the clothes fall. The body moves from the fitting pose to the real one, the cloth follows and settles.
-   --pose ride|walk|sit|pet  --end frames  --only jeans|polo
+   --pose ride|walk|sit|pet|hoop  --end frames  --only jeans|polo
    Run the jeans first: every frame is kept, and the polo then falls over them. CPU only, no queue needed."""
 import sys, os, json, time
 sys.path.insert(0, os.path.dirname(__file__))
@@ -18,6 +18,14 @@ info = json.load(open(os.path.join(BLEND, 'patterns.json')))
 start = fk.fitting_pose(sk)
 seated = which in ('ride', 'sit', 'pet')
 final = fk.outfit_pose(sk, 'sit' if which == 'pet' else which)
+HOOP = ()
+if which == 'hoop':
+    # One fall for the whole throw, slower than he is: the cloth of one pose is still the cloth of the one before, pulled somewhere else. Frame he gets there, frame its picture is taken.
+    import shot
+    SH = shot.poses(sk)
+    HOOP = (('aim', SH.aim, 46, 66), ('low', SH.low, 76, 0), ('free', SH.free, 86, 98), ('end', SH.end, 104, 122), ('rest', SH.rest, 140, 152))
+    final, END = SH.aim.pose(), 152
+    S.frame_end = END
 
 ARRIVE = 46
 start.apply(1)
@@ -35,7 +43,10 @@ if which == 'pet':                                    # he was sitting already: 
     final.apply(ARRIVE + 6)
     final = fk.outfit_pose(sk, 'pet')
     final.apply(ARRIVE + 26)
-final.apply(END)
+final.apply(END) if not HOOP else None
+for n_, c_, f0, f1 in HOOP:
+    c_.pose().apply(f0)
+    c_.pose().apply(max(f0 + 4, f1))
 if which in ('ride', 'sit') and opt('only') == 'polo':
     # Nobody sits like a statue. He turns a little, reaches, settles: the folds find their place and the two sides stop matching.
     for f, yaw, roll, y, z in ((ARRIVE + 10, 5, 2, .02, .02), (ARRIVE + 20, -4, -2.5, -.015, -.012), (ARRIVE + 28, 1.5, .6, .004, .004)):
@@ -61,7 +72,7 @@ def collider(o, outer=0.004, friction=8.0, damp=0.6):
 
 
 only = opt('only', 'jeans')
-END = END
+
 S.frame_set(1)
 # Only the part of the body the garment can touch: fewer triangles, faster nights.
 import bmesh
@@ -101,7 +112,7 @@ if which == 'ride':                                  # the saddle holds up the t
 if which in ('sit', 'pet'):
     collider(scene.box('wall', (-1.2, seat.STONE[0], 0), (1.2, seat.STONE[1], seat.WALL), scene.material('m_wall', (.5, .5, .5)), .012), .003, 14)
 # The backpack goes on last: its back panel and the straps come down on the polo and press it.
-if not opt('nopack') and only == 'polo' and which not in ('sit', 'pet'):
+if not opt('nopack') and only == 'polo' and which not in ('sit', 'pet', 'hoop'):
     names = deform_bones(rig)
     S.frame_set(END)
     w = weights_array(body, names)
@@ -208,6 +219,12 @@ for name, k in CLOTH.items():
         for s in 'lr':
             pin.add(info['polo']['sleeves'][s][-2], 0.6, 'REPLACE')
     st.vertex_group_mass = 'pin'
+    if name == 'polo' and which == 'hoop':
+        # the band at the hem is elastic: it holds on to the hips, and when an arm goes up it climbs on that side
+        band = o.vertex_groups.new(name='band')
+        for r in range(7):
+            band.add(info['polo']['rings'][r], 1.0 if r < 5 else .5, 'REPLACE')
+        st.vertex_group_shrink, st.shrink_min, st.shrink_max = 'band', 0, float(opt('band', .16))
     st.pin_stiffness = 1.0
     # Pinned vertices must travel with the body: skin the garment, the cloth starts from there.
     names = deform_bones(rig)
@@ -250,6 +267,11 @@ for f in range(1, END + 1):
     S.frame_set(f)
     if only == 'jeans':
         kept_frames.append(coords(obj('jeans'), evaluated=True).astype(np.float32))
+    for n_, _, _, f1 in HOOP:
+        if f == f1:
+            np.save(os.path.join(BLEND, f'sim_hoop_{n_}_{only}.npy'), coords(obj(only), evaluated=True))
+            import draft
+            draft.sheet(obj(only), os.path.join(PICS, f'sim_hoop_{n_}_{only}.png'), extra=[obj('jeans')] if only == 'polo' else [])
     if f % int(opt('every', 20)) == 0:
         dg = bpy.context.evaluated_depsgraph_get()
         r = []
