@@ -104,6 +104,10 @@ def foot(S, O, U3, N3, step, g0, g1, uv0, seed):
     """Under the painted wall: a skirt of cement, laid and relaid, dark at the bottom."""
     rng = np.random.default_rng(3300 + seed); ch = S.chunk([(O + U3 * step / 2)[[0, 2]]]); o = Flat(S, ch, O, U3, step, N3, g0, g1, (.50, .475, .43), .4, 7, uv0); D = skin.Damp(seed + 50, .55, .5, .8); y0, y1 = min(g0, g1) - .4, max(g0, g1) + .56; A = skin.wall(o, y0, y1, "cement", o.tint, damp=D, fine=y1, off=.07, foot=.1)
     S.bag.sweep(ch, "cement", [o.at(0, y1), o.at(step, y1)], [(.07, 0), (.055, .03), (0, .075)], side=N3, tint=(.44, .42, .38, .5), dens=6, uv0=uv0)
+    # nobody touches the picture, out of respect or fear. The cement under it is everybody's
+    own = np.random.default_rng(9100 + seed)
+    for u in np.arange(.9, step - .8, 1.5):
+        if own.random() < .62: q = own.uniform(.62, .98); A.tag(int(own.choice([8, 9, 10, 11])), float(u + own.uniform(-.3, .3)), g0 + (g1 - g0) * u / step + .30 + own.uniform(-.03, .05), q, q / 2)
 
 def poured(S, ch, O, U, N, w, h, g, tint, damp, rng, dens=8, plank=.25):
     """A face of concrete with the boards of its mould still on it: every plank a little in or out, a fin of cement where two met."""
