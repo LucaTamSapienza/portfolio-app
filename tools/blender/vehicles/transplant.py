@@ -146,6 +146,15 @@ def bulbs(body):
     return out
 
 
+def backs(body):
+    """Behind a red glass there is a red body, not the sheet steel: without it a tail lamp under the sky goes pink."""
+    out = []
+    for p in body:
+        if p[4] in ("glass_red", "glass_orange"):
+            N = np.zeros_like(p[1]); np.add.at(N, p[2].ravel(), p[3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); out.append(["back", p[1] - N * .004, p[2], p[3], "lens_red" if p[4] == "glass_red" else "lens_orange"])
+    return out
+
+
 GLASS = ("glass_clear", "glass_side", "glass_red", "glass_orange")
 def shade(parts, solid, samples=32):
     """How much sky reaches each point. The paint is asked a hand off the surface, or every joint would leave a stain as large as a door; for the rest Cycles does it, point by point, on the processor."""
@@ -182,7 +191,7 @@ def dye(p, ao):
         return np.ones((n, 3))
     C = np.repeat(col[None], n, 0)
     if p[4] in ("plastic_black", "plastic_grey", "rubber", "rim_silver", "rim_white", "trim_dark"):
-        z = p[1][:, 2] + (.3 if p[0] in ("tyre",) or "tire" in p[0] else 0); d = np.clip((.42 - z) / .34, 0, 1) * .16; C = C * (1 - d[:, None]) + DUST * d[:, None]
+        z = p[1][:, 2] + (.3 if p[0] in ("tyre",) or "tire" in p[0] else 0); d = np.clip((.42 - z) / .34, 0, 1) * .08; C = C * (1 - d[:, None]) + DUST * d[:, None]
     return C * (.18 + .82 * ao[:, None])
 
 
@@ -259,7 +268,7 @@ def export(path, objects):
 def main():
     t0 = time.time()
     a = sys.argv[sys.argv.index("--") + 1:]; name = a[0]; opt = lambda k: a[a.index(k) + 1]; out = os.path.abspath(opt("--out")); os.makedirs(out, exist_ok=True)
-    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); under = tidy(body, at, R, axle, track); lamps = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
+    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); under = tidy(body, at, R, axle, track) + backs(body); lamps = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
     mirrored = lambda x: 0 if x > 0 else math.pi
     def placed(p, x, y):
         s = 1 if x > 0 else -1; return [p[0], p[1] * [s, s, 1] + [x, y, R], p[2], p[3] * [s, s, 1], p[4]]
@@ -279,7 +288,7 @@ def main():
     # from across the road there is no cabin: glass is a dark mirror there. Lenses are painted plastic
     light = dark; far, fc = [], []; swap = {"glass_red": "light_tail", "glass_orange": "lens_orange", "glass_clear": "lamp_white", "light_head": None, "reflector": None, "mirror": "chrome", "seat": None, "cloth": None, "trim_light": None}
     for p, k in list(zip(parts, colours)) + [(q, None) for q in set_]:
-        inside = p[4] in ("seat", "cloth", "trim_dark", "trim_light") or p[0] == "bulb"
+        inside = p[4] in ("seat", "cloth", "trim_dark", "trim_light") or p[0] in ("bulb", "back")
         if inside:
             continue
         w = "glass_side" if p[0] == "screen" else swap.get(p[4], p[4])

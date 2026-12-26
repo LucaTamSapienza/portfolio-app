@@ -20,7 +20,7 @@ export function shades(at: number[][]) {
 }
 /** The street behind the square (`corso` in the plan), where the evening traffic goes: two bends that go out of sight behind the monument. The first few are whole cars with somebody inside, one of them for hire; further on two lamps are enough. */
 interface Corso { lines: [number, number][][]; half: number; walk: number; houses: [number, number, number, number, number, number, number, number, number, string][]; bus: [number, number, number][] }
-const corsoOf = (place: Place) => (place.plan.zones as unknown as { corso?: Corso }).corso, CARS = 12, /** The street lies a hand over the bare ground (gen/corso.py). */ RISE = 0.09;
+const corsoOf = (place: Place) => (place.plan.zones as unknown as { corso?: Corso }).corso, CARS = 16, /** The street lies a hand over the bare ground (gen/corso.py). */ RISE = 0.09;
 interface Body { root: Group; wheels: Object3D[]; driver: Person | null; lit: number; skins: Mesh[] }
 const BODIES: { file: string; paint: [number, number, number]; metal: number; who: Look; hire?: boolean; seat: [number, number, number] }[] = [
   { file: "car_box", paint: [0.62, 0.62, 0.6], metal: 0, hire: true, seat: [0.33, -0.01, 0.06], who: { cast: "jacket", tall: 0.92, wear: { hair: [0.2, 0.19, 0.18], top: [0.05, 0.05, 0.06] } } },
@@ -86,7 +86,7 @@ export function traffic(place: Place) {
   return (dt: number, eye: Vector3) => {
     t += dt;
     // a lamp shines ahead: whoever stands behind the car sees the red ones, and never a white disc on its boot
-    if (one) { const s = Math.sin(one.yaw), c = Math.cos(one.yaw), ahead = (eye.x - one.x) * s + (eye.z - one.z) * c > 0; for (let q = 0; q < 2; q++) { const w = q ? 0.52 : -0.52; for (const [list, long, on] of [[white, 1.68, ahead], [red, -1.68, !ahead]] as const) list[CARS * 2 + q].set(one.x + s * long + c * w, on ? front + (long < 0 ? 0.12 : 0) : -999, one.z + c * long - s * w); } }
+    if (one) { const s = Math.sin(one.yaw), c = Math.cos(one.yaw), ahead = (eye.x - one.x) * s + (eye.z - one.z) * c > 0; for (let q = 0; q < 2; q++) { const w = q ? 0.52 : -0.52; for (const [list, long, on] of [[white, 1.8, ahead], [red, -1.68, !ahead]] as const) list[CARS * 2 + q].set(one.x + s * long + c * w, on ? front + (long < 0 ? 0.12 : 0) : -999, one.z + c * long - s * w); } }
     for (let i = 0; i < CARS; i++) {
       // each at its own pace, half of them on the other side of the road
       const { at: ROAD, len, all } = ways[i % ways.length], j = Math.floor(i / ways.length), back = j % 2 === 1, v = 8.5 + ((i * 0.618) % 1) * 3; let s = (t * v + (j * all * ways.length) / CARS + ((i * i * 13) % 17)) % all; if (back) s = all - s; const near = Math.min(s, all - s); let k = 0; while (k < len.length - 1 && s > len[k]) s -= len[k++];

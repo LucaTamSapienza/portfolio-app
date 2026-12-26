@@ -154,6 +154,12 @@ for (const [x, z] of [[134.5, 78], [135, 85]]) p.prop("cypress", x, z);
   p.zone("corso", { lines: [...lines], half: HALF, walk: WALK, houses, bus: lines.bus });
 }
 
+// what keeps cars off a square at night, and what a square is left with when the last bus of visitors is gone: two rows of iron posts, bins, four oleanders in their tubs
+{ const arcs = [[7, 33, 17, 2.7], [57, 93, 31, 2.7], [131, 152, 31, 2.7]], w = 94, h = 78, posts = p.out.zones.posts; let n = 0;
+  for (const [a, b, off, every] of arcs) for (let d = a, last = null; d <= b; d += 0.1) { const q = E(d, off); if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < every) continue; last = q; if (++n % 9 === 0) continue; /* one that a van has taken away */ posts.push(q.map((v) => Math.round(v * 100) / 100)); p.out.colliders.circles.push([Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100, 0.14]); }
+  for (const [d, off] of [[24, 14.6], [47, 32.4], [69, 32.6], [84, 32.4], [108, 32.2], [139, 32.4]]) { const [x, z] = E(d, off); p.prop("bin", x, z, Math.atan2(-x / (w * w), -z / (h * h)), { r: 0.3 }); }
+  for (const [d, off] of [[114.2, 33.6], [119.6, 33.6], [60.5, 34], [63, 34]]) { const [x, z] = E(d, off); p.prop("oleander", x, z, d, { r: 0.6 }); } }
+
 const bays = Array.from({ length: 8 }, (_, k) => 30.5 - k * 2.41);
 p.zone("arches", { projects: bays.map((b) => Math.round(angle(b) * 100) / 100) });
 p.marker("muretto", SEAT, 160.4, Math.PI, { look: [0, 40] });
