@@ -3,6 +3,7 @@
 The sphynx gives anatomy and pose, blurred until no wrinkle is left and padded where Lulù is stout.
 The paws come from the other source: closed, round, a cat's.
 """
+
 import sys
 import numpy as np, igl
 from scipy import ndimage as nd
@@ -44,7 +45,7 @@ class Body:
         h = 0.0025
         self.axes = [np.arange(a, b, h) for a, b in ((-0.10, 0.10), (-0.32, 0.17), (-0.02, 0.38))]
         s = grid_sdf(v, f, self.axes, 2, 5)
-        s = 0.5 * (s + s[::-1])                      # both sides averaged
+        s = 0.5 * (s + s[::-1])  # both sides averaged
         # wrinkles go away with a wide blur on the trunk and a gentle one on the legs, which are thin
         wide, slim = nd.gaussian_filter(s, 3.2), nd.gaussian_filter(s, 1.4)
         z = self.axes[2][None, None, :]
@@ -59,15 +60,24 @@ class Body:
             g = f[m[f].any(1)]
             ax = [np.arange(a, b, 0.006) for a, b in zip(lo, hi)]
             p = grid_sdf(v, f, ax, 3, 4)
-            self.paws.append((RegularGridInterpolator(ax, p * sh.H * scale, bounds_error=False, fill_value=None), lo, hi, np.array(dst), np.radians(yaw), scale))
+            self.paws.append(
+                (
+                    RegularGridInterpolator(ax, p * sh.H * scale, bounds_error=False, fill_value=None),
+                    lo,
+                    hi,
+                    np.array(dst),
+                    np.radians(yaw),
+                    scale,
+                )
+            )
 
     def pad(self, p):
         """How much meat to add, in metres."""
         q = p
         a = 0.0035
-        a = a + 0.013 * bump(q, (0, -0.05, 0.150), (0.09, 0.10, 0.05))    # belly and ribs
-        a += 0.006 * bump(q, (0, -0.16, 0.18), (0.09, 0.05, 0.06))     # chest
-        a += 0.004 * bump(q, (0.03, 0.07, 0.17), (0.05, 0.05, 0.06))   # thighs
+        a = a + 0.013 * bump(q, (0, -0.05, 0.150), (0.09, 0.10, 0.05))  # belly and ribs
+        a += 0.006 * bump(q, (0, -0.16, 0.18), (0.09, 0.05, 0.06))  # chest
+        a += 0.004 * bump(q, (0.03, 0.07, 0.17), (0.05, 0.05, 0.06))  # thighs
         return a
 
     def __call__(self, p):
@@ -85,7 +95,9 @@ class Body:
             s = sh.smin(s, capsule(p, a, b, ra, rb), 0.012)
         for I, lo, hi, dst, yaw, scale in self.paws:
             q = p - dst
-            q = np.stack([q[..., 0] * np.cos(yaw) + q[..., 1] * np.sin(yaw), -q[..., 0] * np.sin(yaw) + q[..., 1] * np.cos(yaw), q[..., 2]], -1) / (sh.H * scale)
+            q = np.stack(
+                [q[..., 0] * np.cos(yaw) + q[..., 1] * np.sin(yaw), -q[..., 0] * np.sin(yaw) + q[..., 1] * np.cos(yaw), q[..., 2]], -1
+            ) / (sh.H * scale)
             q = q + np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, -0.548])
             lo_, hi_ = np.array(lo) + 0.004, np.array(hi) - 0.004
             e = np.linalg.norm(np.maximum(np.maximum(lo_ - q, q - hi_), 0), axis=-1) * sh.H * scale

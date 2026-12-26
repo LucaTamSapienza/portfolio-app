@@ -30,7 +30,12 @@ export const TEXTURES = [
 /** Models made of a part to leave with and a part for close up, which comes later under another name. */
 export const SPLIT = [
   { on: /^props\/trees\.glb$/, near: /_lod0$/, name: "props/trees_near.glb" },
-  { on: /^props\/street\.glb$/, near: (name, all) => all.includes(`${name}_lod1`), name: "props/street_near.glb", /** All its shapes sit in one block of points. */ shared: true },
+  {
+    on: /^props\/street\.glb$/,
+    near: (name, all) => all.includes(`${name}_lod1`),
+    name: "props/street_near.glb",
+    /** All its shapes sit in one block of points. */ shared: true,
+  },
 ];
 /** Models that arrive straight from Blender. */
 export const RAW = /^vehicles\//;
@@ -47,6 +52,8 @@ export const LONE = /^tex\/fabric\/|\.png$/;
 /** The light of the air, a colour every metre: one part in a hundred is enough. */
 export const AIR = /^levels\/.*\/probes\.bin$/;
 /** Tables of numbers, one row per thing. What a phone does not draw is sent to it as empty rows. Places of windows, pipes and lamps: x y z yaw and three sizes as floats, a colour, six colours of light. */
-export const TABLES = [{ on: /^levels\/.*\/instances\.bin$/, row: 56, floats: [2048, 2048, 2048, 8192, 4096, 4096, 4096], lights: [8, 14], drop: BARE }];
+export const TABLES = [
+  { on: /^levels\/.*\/instances\.bin$/, row: 56, floats: [2048, 2048, 2048, 8192, 4096, 4096, 4096], lights: [8, 14], drop: BARE },
+];
 /** Pictures that a computer too leaves with at a quarter of the side: the back of a cat, seen from a metre and a half. */
 export const FUR = /^actors\/lulu\//;

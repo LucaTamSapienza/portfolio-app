@@ -1,4 +1,5 @@
 """Small parts shared by the backpack: piping, webbing, zips, sliders, buckles. All in metres, all generic."""
+
 from common import *
 from shoes import grid_faces
 from patterns import resample_open
@@ -11,7 +12,7 @@ class Parts:
         self.v, self.f, self.uv, self.m, self.names = [], [], [], [], []
 
     def add(self, v, f, uv, mat=None):
-        if isinstance(uv, str):            # pieces without UVs of their own
+        if isinstance(uv, str):  # pieces without UVs of their own
             uv, mat = None, uv
         n = sum(len(x) for x in self.v)
         v = np.asarray(v, float)
@@ -25,11 +26,11 @@ class Parts:
 
     def build(self, name):
         o = new_mesh(name, np.vstack(self.v), self.f)
-        u = o.data.uv_layers.new(name='metric')
-        u.data.foreach_set('uv', np.asarray(self.uv, np.float32).ravel())
+        u = o.data.uv_layers.new(name="metric")
+        u.data.foreach_set("uv", np.asarray(self.uv, np.float32).ravel())
         for n in self.names:
             o.data.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
-        o.data.polygons.foreach_set('material_index', self.m)
+        o.data.polygons.foreach_set("material_index", self.m)
         o.data.set_sharp_from_angle(angle=math.radians(48))
         return o
 
@@ -72,9 +73,9 @@ def tube(p, r, up=(0, 0, 1), k=8, closed=False):
     return sweep(p, np.array(up, float), [(math.cos(t) * r, math.sin(t) * r) for t in a], closed)
 
 
-def webbing(p, up, width=.02, thick=.0016, closed=False):
+def webbing(p, up, width=0.02, thick=0.0016, closed=False):
     w, t = width / 2, thick / 2
-    return sweep(p, up, [(-w, -t), (w * .0, -t * 1.1), (w, -t), (w, t), (0, t * 1.2), (-w, t)], closed)
+    return sweep(p, up, [(-w, -t), (w * 0.0, -t * 1.1), (w, -t), (w, t), (0, t * 1.2), (-w, t)], closed)
 
 
 def smooth_path(p, n, rounds=6):
@@ -84,7 +85,7 @@ def smooth_path(p, n, rounds=6):
     return p
 
 
-def block(center, axes, size, bevel=.25):
+def block(center, axes, size, bevel=0.25):
     """A small moulded part: a box with soft edges, oriented by three axes."""
     c = np.asarray(center, float)
     A = np.asarray(axes, float)
@@ -94,7 +95,7 @@ def block(center, axes, size, bevel=.25):
     rings = []
     for z, inset in ((-s[2], b), (-s[2] + b, 0), (s[2] - b, 0), (s[2], b)):
         x, y = s[0] - inset, s[1] - inset
-        r = b if inset == 0 else b * .6
+        r = b if inset == 0 else b * 0.6
         pts = [(x - r, -y), (x, -y + r), (x, y - r), (x - r, y), (-x + r, y), (-x, y - r), (-x, -y + r), (-x + r, -y)]
         rings.append([c + A[0] * px + A[1] * py + A[2] * z for px, py in pts])
     v = np.array(rings).reshape(-1, 3)
@@ -103,7 +104,7 @@ def block(center, axes, size, bevel=.25):
     return v, f
 
 
-def slider(parts, pos, along, normal, cord=.030, sag=(0, 0, -1)):
+def slider(parts, pos, along, normal, cord=0.030, sag=(0, 0, -1)):
     """Zip slider with a little cord puller hanging from it."""
     a = np.asarray(along, float) / np.linalg.norm(along)
     n = np.asarray(normal, float)
@@ -111,18 +112,18 @@ def slider(parts, pos, along, normal, cord=.030, sag=(0, 0, -1)):
     n /= np.linalg.norm(n)
     s = np.cross(n, a)
     pos = np.asarray(pos, float)
-    parts.add(*block(pos + n * .0022, (s, a, n), (.0085, .0115, .0045)), 'zip')
-    parts.add(*block(pos + n * .0052, (s, a, n), (.0028, .0085, .0024)), 'zip')
+    parts.add(*block(pos + n * 0.0022, (s, a, n), (0.0085, 0.0115, 0.0045)), "zip")
+    parts.add(*block(pos + n * 0.0052, (s, a, n), (0.0028, 0.0085, 0.0024)), "zip")
     g = np.asarray(sag, float)
     t = np.linspace(0, 1, 9)[:, None]
-    p0 = pos + n * .0060 + a * .003
-    loop = p0 + n * .0045 * np.sin(np.pi * np.minimum(t * 1.4, 1)) + g * cord * t
-    parts.add(*tube(loop, .0011, up=s, k=6), 'strap')
-    parts.add(*tube(loop + s * .0022, .0011, up=s, k=6), 'strap')
-    parts.add(*block(loop[-1] + s * .0011 + g * .009, (s, g, np.cross(s, g)), (.0066, .021, .0042), .4), 'plastic')
+    p0 = pos + n * 0.0060 + a * 0.003
+    loop = p0 + n * 0.0045 * np.sin(np.pi * np.minimum(t * 1.4, 1)) + g * cord * t
+    parts.add(*tube(loop, 0.0011, up=s, k=6), "strap")
+    parts.add(*tube(loop + s * 0.0022, 0.0011, up=s, k=6), "strap")
+    parts.add(*block(loop[-1] + s * 0.0011 + g * 0.009, (s, g, np.cross(s, g)), (0.0066, 0.021, 0.0042), 0.4), "plastic")
 
 
-def buckle(parts, pos, along, normal, width=.022):
+def buckle(parts, pos, along, normal, width=0.022):
     """Ladder lock: a frame with two bars, webbing goes through."""
     a = np.asarray(along, float) / np.linalg.norm(along)
     n = np.asarray(normal, float)
@@ -130,8 +131,8 @@ def buckle(parts, pos, along, normal, width=.022):
     n /= np.linalg.norm(n)
     s = np.cross(n, a)
     pos = np.asarray(pos, float)
-    w = width + .008
+    w = width + 0.008
     for sg in (-1, 1):
-        parts.add(*block(pos + s * sg * (w / 2 - .002), (s, a, n), (.0044, .026, .0046), .35), 'plastic')
-    for k, h in ((-.0115, .0042), (-.002, .0030), (.0105, .0050)):
-        parts.add(*block(pos + a * k + n * .0006, (s, a, n), (w - .004, .0040, h), .35), 'plastic')
+        parts.add(*block(pos + s * sg * (w / 2 - 0.002), (s, a, n), (0.0044, 0.026, 0.0046), 0.35), "plastic")
+    for k, h in ((-0.0115, 0.0042), (-0.002, 0.0030), (0.0105, 0.0050)):
+        parts.add(*block(pos + a * k + n * 0.0006, (s, a, n), (w - 0.004, 0.0040, h), 0.35), "plastic")

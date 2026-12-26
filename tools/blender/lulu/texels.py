@@ -2,6 +2,7 @@
 
 python texels.py <uv.npz> <skin.npz> <out dir> [size]
 """
+
 import sys
 from os.path import join
 import numpy as np, igl, scipy.sparse as sp
@@ -28,6 +29,7 @@ P = sp.diags(1 / np.asarray(G.sum(1)).ravel()) @ G
 # the coat runs away from the nose, all the way to the tip of the tail and down the legs
 nose = int(np.argmin(np.linalg.norm(V - LM["nose_b"], axis=1)))
 from scipy.sparse.csgraph import dijkstra
+
 C = G.tocoo()
 Gl = sp.coo_matrix((np.linalg.norm(V[C.row] - V[C.col], axis=1), (C.row, C.col)), (n, n)).tocsr()
 D = dijkstra(Gl, indices=nose)
@@ -57,16 +59,16 @@ ax = np.abs(x)
 
 def bump(c, r):
     q = (np.c_[ax, y, z] - np.asarray(c)) / np.asarray(r)
-    return np.exp(-(q ** 2).sum(1))
+    return np.exp(-(q**2).sum(1))
 
 
 dn = np.linalg.norm(np.c_[ax, y, z] - LM["nose_b"], axis=1)
 belly = smooth(ramp(-N[:, 2], 0.25, 0.8)) * trunk
 L = np.full(n, 15.0)
 L += 9 * belly
-L += 4 * smooth(ramp(-y, 0.10, 0.16)) * trunk * smooth(ramp(-N[:, 1], 0.1, 0.7))        # chest
+L += 4 * smooth(ramp(-y, 0.10, 0.16)) * trunk * smooth(ramp(-N[:, 1], 0.1, 0.7))  # chest
 L = L * (1 - legs) + legs * (4.0 + 9 * smooth(ramp(z, 0.03, 0.13)))
-L = L * (1 - tail) + tail * (17 - 11 * smooth(ramp(y, y.max() - 0.035, y.max())))      # the tip closes like a brush
+L = L * (1 - tail) + tail * (17 - 11 * smooth(ramp(y, y.max() - 0.035, y.max())))  # the tip closes like a brush
 face = 2.4 + 4.6 * smooth(ramp(dn, 0.030, 0.062)) + 6.0 * smooth(ramp(dn, 0.062, 0.095))
 L = L * (1 - head) + head * face
 ear = w(*[b for b in B if b.startswith("ear")])
@@ -80,11 +82,16 @@ paws = smooth(ramp(0.030 - z, 0, 0.015))
 L = L * (1 - paws) + 3.4 * paws
 # bare skin: nose leather, pads, mouth, inside of the lids
 bare = np.zeros(n)
-vr = np.zeros((n, 6)); 
+vr = np.zeros((n, 6))
 for k in range(3):
     np.add.at(vr, (F[:, k], region), 1)
 bare = np.maximum(bare, vr[:, 3] / vr.sum(1))
-nose_ = (z < LM["nose"][2] - 0.0002 + 0.12 * (LM["nose"][0] - ax)) & (z > LM["nose_b"][2] + 0.0004 + 0.80 * ax) & (y < LM["nose"][1] + 0.0035) & (ax < LM["nose"][0] - 0.0002)
+nose_ = (
+    (z < LM["nose"][2] - 0.0002 + 0.12 * (LM["nose"][0] - ax))
+    & (z > LM["nose_b"][2] + 0.0004 + 0.80 * ax)
+    & (y < LM["nose"][1] + 0.0035)
+    & (ax < LM["nose"][0] - 0.0002)
+)
 bare = np.maximum(bare, nose_)
 L *= 1 - smooth(ramp(bare, 0.3, 0.9))
 inner = vr[:, 2] / vr.sum(1)
@@ -111,8 +118,15 @@ for i, t in enumerate(q):
     bc[Y[m], X[m]] = np.stack([w0[m], w1[m], w2[m]], -1)
 on = ids >= 0
 pull = lambda a: np.einsum("ij,ijk->ik", bc[on], a[F[ids[on]]].reshape(on.sum(), 3, -1)).astype(np.float32)
-out = dict(on=on, pos=pull(V), nor=pull(N), comb=pull(comb), length=pull(L[:, None])[:, 0], region=region[ids[on]].astype(np.int8),
-           weights=pull(np.c_[legs, tail, head, ear, inner]))
+out = dict(
+    on=on,
+    pos=pull(V),
+    nor=pull(N),
+    comb=pull(comb),
+    length=pull(L[:, None])[:, 0],
+    region=region[ids[on]].astype(np.int8),
+    weights=pull(np.c_[legs, tail, head, ear, inner]),
+)
 # bitangent frame: which way the hair lies in the texture
 e1, e2 = V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]
 a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
@@ -122,7 +136,8 @@ Tu = (e1 * b[:, 1:2] - e2 * a[:, 1:2]) / r[:, None]
 Tv = (e2 * a[:, 0:1] - e1 * b[:, 0:1]) / r[:, None]
 c = out["comb"]
 fu, fv = (c * Tu[ids[on]]).sum(1), (c * Tv[ids[on]]).sum(1)
-flow = np.c_[fu, fv]; flow /= np.linalg.norm(flow, axis=1)[:, None] + 1e-9
+flow = np.c_[fu, fv]
+flow /= np.linalg.norm(flow, axis=1)[:, None] + 1e-9
 out["flow"] = flow.astype(np.float32)
 np.savez(join(OUT, f"texels_{S}.npz"), **out)
 np.savez(join(OUT, "coat.npz"), comb=comb, length=L, nor=N, bare=bare)

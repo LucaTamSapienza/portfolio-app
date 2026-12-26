@@ -2,6 +2,7 @@
 
 python compose.py <work dir>   reads sphynx.npz, curious_parts.npz, head_sdf.npz, fit.npz; writes half.npz
 """
+
 import sys
 from os.path import join
 import numpy as np
@@ -23,7 +24,7 @@ d = np.load(join(W, "head_sdf.npz"))
 hs, hlo, hh = d["sdf"], d["lo"], float(d["h"])
 hax = [hlo[i] + np.arange(hs.shape[i]) * hh for i in range(3)]
 Head = RegularGridInterpolator(hax, hs, bounds_error=False, fill_value=0.2)
-n = np.array([0, -1, 0.25]) / np.hypot(1, 0.25)       # the cut passes behind the jaw and behind the ears
+n = np.array([0, -1, 0.25]) / np.hypot(1, 0.25)  # the cut passes behind the jaw and behind the ears
 O = np.array([0, -0.183, 0.285])
 front = ((g - O) @ n).astype(np.float32)
 head = (Head(sh.head_inv(g.reshape(-1, 3))) * sh.H).reshape(body.shape).astype(np.float32)
@@ -56,7 +57,7 @@ fine = (hs.reshape(-1) * sh.H * (1 - w) + c * w).reshape(hs.shape)
 ball = np.linalg.norm(q - sh.EYE_C, axis=-1) - (sh.EYE_R + 0.0012)
 fine = np.maximum(fine, -ball * sh.H)
 
-CUT = 0.004                                       # along the neck axis, just behind the skull
+CUT = 0.004  # along the neck axis, just behind the skull
 
 
 def surface(field, lo, step, space=None):

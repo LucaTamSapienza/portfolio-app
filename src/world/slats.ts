@@ -7,7 +7,17 @@ const { Fn, abs, float, fract, positionWorld, smoothstep, uniform, vec4 } = TSL 
 type N = any;
 /** The same numbers as in tools/blender/sets/office.py and lamps.py: the way the light travels, then middle, half width and half the height of
  *  a slat as the sun sees it, for each window; the sill and the top; metres between two slats, and from the top to the first one. */
-const WAY = [-0.33, -0.044, 1] as const, PANES = [[3, 1.25, 0.0176], [0, 1.25, 0.0162], [-3, 1.25, 0.0218]] as const, SILL = 0.42, HEAD = 2.7, PITCH = 0.0805, FIRST = 0.085, PLANE = -0.045;
+const WAY = [-0.33, -0.044, 1] as const,
+  PANES = [
+    [3, 1.25, 0.0176],
+    [0, 1.25, 0.0162],
+    [-3, 1.25, 0.0218],
+  ] as const,
+  SILL = 0.42,
+  HEAD = 2.7,
+  PITCH = 0.0805,
+  FIRST = 0.085,
+  PLANE = -0.045;
 /** The desk with its screen that stands between the middle window and whoever shoots: how far from the glass, from where to where, how high. Under it no stripes: on
  *  the folds of a pair of jeans they made a kilt. */
 const DESK = { z: 1.3, x: [-0.15, 1.6], top: 1.03 } as const;
@@ -19,22 +29,63 @@ export const within = uniform(0) as N;
 const into = uniform(new Matrix4()) as N;
 /** How much of the sun gets through the blinds and reaches this point, 0 to 1. */
 export const stripes = Fn(() => {
-  const p = into.mul(vec4(positionWorld, 1)).xyz.toVar(), k = p.z.sub(PLANE).toVar(), x = p.x.sub(k.mul(WAY[0])).toVar(), y = p.y.sub(k.mul(WAY[1])).toVar(), w = k.max(0).mul(SOFT).add(0.0012).toVar(), sum = float(0).toVar();
-  const gap = abs(fract(float(HEAD - FIRST).sub(y).div(PITCH).add(0.5)).sub(0.5)).mul(PITCH).toVar(), open = smoothstep(w.negate(), w, y.sub(SILL + 0.06)).mul(smoothstep(w.negate(), w, float(HEAD - 0.085).sub(y)));
+  const p = into.mul(vec4(positionWorld, 1)).xyz.toVar(),
+    k = p.z.sub(PLANE).toVar(),
+    x = p.x.sub(k.mul(WAY[0])).toVar(),
+    y = p.y.sub(k.mul(WAY[1])).toVar(),
+    w = k.max(0).mul(SOFT).add(0.0012).toVar(),
+    sum = float(0).toVar();
+  const gap = abs(
+      fract(
+        float(HEAD - FIRST)
+          .sub(y)
+          .div(PITCH)
+          .add(0.5),
+      ).sub(0.5),
+    )
+      .mul(PITCH)
+      .toVar(),
+    open = smoothstep(w.negate(), w, y.sub(SILL + 0.06)).mul(smoothstep(w.negate(), w, float(HEAD - 0.085).sub(y)));
   // a post in the middle of each window, a frame around it
-  for (const [c, half, slat] of PANES) { const d = abs(x.sub(c)); sum.addAssign(smoothstep(w.negate(), w, float(half - 0.06).sub(d)).mul(smoothstep(w.negate(), w, d.sub(0.04))).mul(smoothstep(w.negate(), w, gap.sub(slat)))); }
-  const past = p.z.sub(DESK.z).toVar(), dx = p.x.sub(past.mul(WAY[0])), dy = p.y.sub(past.mul(WAY[1])), hid = smoothstep(-0.01, 0.01, past).mul(smoothstep(-0.02, 0.02, dx.sub(DESK.x[0]))).mul(smoothstep(-0.02, 0.02, float(DESK.x[1]).sub(dx))).mul(smoothstep(-0.015, 0.015, float(DESK.top).sub(dy)));
-  return sum.mul(open).mul(smoothstep(0, 0.1, k)).mul(hid.oneMinus());
+  for (const [c, half, slat] of PANES) {
+    const d = abs(x.sub(c));
+    sum.addAssign(
+      smoothstep(w.negate(), w, float(half - 0.06).sub(d))
+        .mul(smoothstep(w.negate(), w, d.sub(0.04)))
+        .mul(smoothstep(w.negate(), w, gap.sub(slat))),
+    );
+  }
+  const past = p.z.sub(DESK.z).toVar(),
+    dx = p.x.sub(past.mul(WAY[0])),
+    dy = p.y.sub(past.mul(WAY[1])),
+    hid = smoothstep(-0.01, 0.01, past)
+      .mul(smoothstep(-0.02, 0.02, dx.sub(DESK.x[0])))
+      .mul(smoothstep(-0.02, 0.02, float(DESK.x[1]).sub(dx)))
+      .mul(smoothstep(-0.015, 0.015, float(DESK.top).sub(dy)));
+  return sum
+    .mul(open)
+    .mul(smoothstep(0, 0.1, k))
+    .mul(hid.oneMinus());
 });
 /** The one thing that flies in there: its middle in the world and its radius, 0 when there is none. */
 export const flying = uniform(new Vector4(0, -99, 0, 0)) as N;
 /** How much of the sun gets past the ball. A shadow map redraws it on another grid of points in every frame, and on a white board that was a screen of dots; the shadow of a
  *  sphere is a sum that one can do. `sun`: the way to it. */
 export const past = (sun: N): N => {
-  const from = positionWorld.sub(flying.xyz).toVar(), k = from.dot(sun).negate().toVar(), off = from.add(sun.mul(k)).length().toVar(), w = k.max(0).mul(0.004).add(0.003).toVar();
-  return smoothstep(flying.w.sub(w), flying.w.add(w), off).max(smoothstep(flying.w.mul(1.05), flying.w.mul(1.3), k).oneMinus()).max(flying.w.lessThan(0.01).select(1, 0));
+  const from = positionWorld.sub(flying.xyz).toVar(),
+    k = from.dot(sun).negate().toVar(),
+    off = from.add(sun.mul(k)).length().toVar(),
+    w = k.max(0).mul(0.004).add(0.003).toVar();
+  return smoothstep(flying.w.sub(w), flying.w.add(w), off)
+    .max(smoothstep(flying.w.mul(1.05), flying.w.mul(1.3), k).oneMinus())
+    .max(flying.w.lessThan(0.01).select(1, 0));
 };
 /** The room that has the sun in it now, as its place in the world, or null. Gives back where that sun stands. */
 export function letIn(room: Matrix4 | null, toward = new Vector3()): Vector3 {
-  within.value = room ? 1 : 0; if (room) { into.value.copy(room).invert(); toward.set(-WAY[0], -WAY[1], -WAY[2]).transformDirection(room); } return toward;
+  within.value = room ? 1 : 0;
+  if (room) {
+    into.value.copy(room).invert();
+    toward.set(-WAY[0], -WAY[1], -WAY[2]).transformDirection(room);
+  }
+  return toward;
 }

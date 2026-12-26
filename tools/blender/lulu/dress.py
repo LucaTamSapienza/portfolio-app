@@ -2,12 +2,13 @@
 
 blender -b -P dress.py -- <uv.blend> <skin.npz> <coat.npz> <coat dir> <out.blend>
 """
+
 import bpy, sys, math, numpy as np
 from os.path import join, abspath
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
-SRC, SKIN, COAT_NPZ, COAT, OUT = sys.argv[sys.argv.index("--") + 1:]
+SRC, SKIN, COAT_NPZ, COAT, OUT = sys.argv[sys.argv.index("--") + 1 :]
 bpy.ops.wm.open_mainfile(filepath=SRC)
 S = bpy.context.scene
 arm, body = bpy.data.objects["lulu"], bpy.data.objects["body"]
@@ -58,7 +59,8 @@ def ball(rings, seg, fn):
         for j in range(seg + 1):
             a, t = 2 * math.pi * j / seg, i / rings
             p, w = fn(t)
-            v.append((p * math.cos(a), p * math.sin(a), w)); uv.append((0.5 + 0.5 * t * math.cos(a), 0.5 + 0.5 * t * math.sin(a)))
+            v.append((p * math.cos(a), p * math.sin(a), w))
+            uv.append((0.5 + 0.5 * t * math.cos(a), 0.5 + 0.5 * t * math.sin(a)))
     for i in range(rings):
         for j in range(seg):
             a, b = i * (seg + 1) + j, (i + 1) * (seg + 1) + j
@@ -66,22 +68,22 @@ def ball(rings, seg, fn):
     return np.array(v), f, uv
 
 
-IRIS = 0.80                               # radius of the iris over the radius of the ball: cats show almost no white
+IRIS = 0.80  # radius of the iris over the radius of the ball: cats show almost no white
 REACH = math.radians(100)
 
 
 def globe(t):
     a = t * REACH
     r, w = math.sin(a), math.cos(a)
-    if r < IRIS and a < math.pi / 2:      # the iris is a shallow dish behind the cornea
-        w = math.sqrt(1 - IRIS ** 2) + 0.10 * (1 - (r / IRIS) ** 2) - 0.02
+    if r < IRIS and a < math.pi / 2:  # the iris is a shallow dish behind the cornea
+        w = math.sqrt(1 - IRIS**2) + 0.10 * (1 - (r / IRIS) ** 2) - 0.02
     return r * R, w * R
 
 
 def cornea(t):
     a = t * math.radians(62)
     k = max(0.0, 1 - (math.sin(a) / (IRIS + 0.04)) ** 2)
-    e = 1.004 + 0.085 * k ** 1.2
+    e = 1.004 + 0.085 * k**1.2
     return math.sin(a) * R * e, math.cos(a) * R * e
 
 
@@ -89,8 +91,12 @@ for sx, q in ((1, "l"), (-1, "r")):
     m = np.array([sx, 1, 1])
     c = eye * m
     look = np.array(d[f"lids_{q}"][2])
-    look = look * [0.72, 1, 0.5]; look /= np.linalg.norm(look)            # the gaze is straighter than the socket
-    up = np.array([0, 0, 1.0]); xv = np.cross(up, look); xv /= np.linalg.norm(xv); up = np.cross(look, xv)
+    look = look * [0.72, 1, 0.5]
+    look /= np.linalg.norm(look)  # the gaze is straighter than the socket
+    up = np.array([0, 0, 1.0])
+    xv = np.cross(up, look)
+    xv /= np.linalg.norm(xv)
+    up = np.cross(look, xv)
     M = np.stack([xv, up, look], 1)
     v, f, uv = ball(14, 28, globe)
     o = add(f"eyeball_{q}", v @ M.T + c, f, f"eye_{q}", uv)
@@ -105,14 +111,18 @@ def hair(root, way, length, r0, bend, bone, seg=6, tone=1.0, sides=3):
     root, way, bend = np.array(root, float), np.array(way, float), np.array(bend, float)
     way /= np.linalg.norm(way)
     base = len(hv)
-    side = np.cross(way, [0.3, 0.2, 1]); side /= np.linalg.norm(side); oth = np.cross(way, side)
+    side = np.cross(way, [0.3, 0.2, 1])
+    side /= np.linalg.norm(side)
+    oth = np.cross(way, side)
     for i in range(seg + 1):
         t = i / seg
         p = root + way * length * t + bend * length * t * t
         r = r0 * (1 - t) ** 0.75 + 0.00002
         for k in range(sides):
             a = 2 * math.pi * k / sides
-            hv.append(p + (side * math.cos(a) + oth * math.sin(a)) * r); hb.append(bone); hc.append((tone, t))
+            hv.append(p + (side * math.cos(a) + oth * math.sin(a)) * r)
+            hb.append(bone)
+            hc.append((tone, t))
     for i in range(seg):
         for k in range(sides):
             a, b = base + i * sides + k, base + i * sides + (k + 1) % sides
@@ -149,14 +159,24 @@ for sx in (1, -1):
         s = rng.uniform(0.02, 0.62) ** 1.2
         e = a + (t - a) * s + np.array([sx * 0.0025, 0.0005, -0.0008])
         way = (b - a) * rng.uniform(0.5, 1.0) + (t - a) * rng.uniform(0.15, 0.55) + np.array([0, -0.010, 0]) + rng.normal(0, 0.006, 3)
-        hair(e + rng.normal(0, 0.0006, 3), way, rng.uniform(0.007, 0.015) * (1 - 0.5 * s), 0.00008, [0, -0.05, 0.10], f"ear_01_{'l' if sx > 0 else 'r'}", 3, rng.uniform(0.75, 1.0))
+        hair(
+            e + rng.normal(0, 0.0006, 3),
+            way,
+            rng.uniform(0.007, 0.015) * (1 - 0.5 * s),
+            0.00008,
+            [0, -0.05, 0.10],
+            f"ear_01_{'l' if sx > 0 else 'r'}",
+            3,
+            rng.uniform(0.75, 1.0),
+        )
 hairs = add("whiskers", hv, hf, hb, hc)
 
 # ---- collar: a flat dark strap that follows the neck under the fur, with a small silver bell
-O, Nn = np.array([0, -0.176, 0.236]), np.array([0, -0.80, 0.60]); Nn /= np.linalg.norm(Nn)
+O, Nn = np.array([0, -0.176, 0.236]), np.array([0, -0.80, 0.60])
+Nn /= np.linalg.norm(Nn)
 ex, ey = np.array([1.0, 0, 0]), np.cross(Nn, [1.0, 0, 0])
 if ey[2] > 0:
-    ey = -ey                                                                # angle 0 to the left, 90 degrees at the throat
+    ey = -ey  # angle 0 to the left, 90 degrees at the throat
 seg, ring = 64, []
 for j in range(seg):
     a = 2 * math.pi * j / seg
@@ -164,7 +184,9 @@ for j in range(seg):
     hit = tree.ray_cast(Vector(O), Vector(u), 0.12)
     ring.append(np.linalg.norm(np.array(hit[0]) - O))
 ring = np.array(ring)
-F = np.fft.rfft(ring); F[6:] = 0; ring = np.fft.irfft(F, seg)
+F = np.fft.rfft(ring)
+F[6:] = 0
+ring = np.fft.irfft(F, seg)
 v, f, uv, wb = [], [], [], []
 wide, thick, lift = 0.0045, 0.0013, -0.0022
 prof = [(-wide, 0), (-wide, thick), (-wide * 0.8, thick * 1.35), (wide * 0.8, thick * 1.35), (wide, thick), (wide, 0)]
@@ -172,20 +194,24 @@ for j in range(seg + 1):
     a = 2 * math.pi * j / seg
     u = ex * math.cos(a) + ey * math.sin(a)
     for k, (w, h) in enumerate(prof):
-        v.append(O + u * (ring[j % seg] + lift + 0.0040 * max(0.0, math.sin(a)) ** 2 + h) + Nn * w); uv.append((j / seg * 12, k / 5))
+        v.append(O + u * (ring[j % seg] + lift + 0.0040 * max(0.0, math.sin(a)) ** 2 + h) + Nn * w)
+        uv.append((j / seg * 12, k / 5))
 for j in range(seg):
     for k in range(len(prof) - 1):
         a, b = j * 6 + k, (j + 1) * 6 + k
         f.append((a, a + 1, b + 1, b))
 collar = add("collar", v, f, "neck_02", uv)
 # the strap moves with the skin under it, or it cuts the nape when she sits
-W_ = d["weights"]; names_ = [str(x) for x in d["bones"]]
+W_ = d["weights"]
+names_ = [str(x) for x in d["bones"]]
 near_ring = [int(np.argmin(np.linalg.norm(d["v"] - v[j * 6], axis=1))) for j in range(seg)]
 CORE = ("chest", "neck_01", "neck_02", "head")
 wr = np.array([W_[i] for i in near_ring]) * np.array([n_ in CORE for n_ in names_]) + 1e-6 * np.array([n_ == "neck_01" for n_ in names_])
 wr /= wr.sum(1)[:, None]
-wr = (wr + wr[(seg // 2 - np.arange(seg)) % seg]) / 2                       # the same on both sides
-Fw = np.fft.rfft(wr, axis=0); Fw[4:] = 0; wr = np.clip(np.fft.irfft(Fw, seg, axis=0), 0, None)
+wr = (wr + wr[(seg // 2 - np.arange(seg)) % seg]) / 2  # the same on both sides
+Fw = np.fft.rfft(wr, axis=0)
+Fw[4:] = 0
+wr = np.clip(np.fft.irfft(Fw, seg, axis=0), 0, None)
 # at the throat it hangs from one bone, the same that carries the bell
 hang = np.clip(np.sin(2 * np.pi * np.arange(seg) / seg) * 1.6 - 0.5, 0, 1)[:, None]
 wr = wr * (1 - hang) + hang * np.array([n_ == "neck_01" for n_ in names_])
@@ -197,14 +223,14 @@ for b_ in np.where(wr.max(0) > 0.01)[0]:
         g.add([j * 6 + k for k in range(6)], float(wr[j % seg, b_]), "REPLACE")
 
 front = O + ey * (ring[seg // 4] + lift + 0.0040 + thick)
-bc = front + ey * 0.0015 + np.array([0, -0.0030, -0.0125])                 # centre of the bell
+bc = front + ey * 0.0015 + np.array([0, -0.0030, -0.0125])  # centre of the bell
 r = 0.0072
 v, f = [], []
 
 
 def lathe(rows, centre, seg=20):
     base = len(v)
-    for (rad, h) in rows:
+    for rad, h in rows:
         for j in range(seg):
             a = 2 * math.pi * j / seg
             v.append(centre + np.array([rad * math.cos(a), rad * math.sin(a), h]))
@@ -215,10 +241,13 @@ def lathe(rows, centre, seg=20):
 
 
 prof = [(r * math.sin(math.radians(t)), -r * math.cos(math.radians(t))) for t in np.linspace(2, 84, 9)]
-prof += [(r * 1.07, -r * 0.05), (r * 1.09, 0.0), (r * 1.07, r * 0.05)] + [(r * math.sin(math.radians(t)), -r * math.cos(math.radians(t))) for t in np.linspace(96, 172, 8)]
+prof += [(r * 1.07, -r * 0.05), (r * 1.09, 0.0), (r * 1.07, r * 0.05)] + [
+    (r * math.sin(math.radians(t)), -r * math.cos(math.radians(t))) for t in np.linspace(96, 172, 8)
+]
 lathe(prof, bc)
 # the little ring it hangs from
-base = len(v); a0 = bc + np.array([0, 0, r + 0.0022])
+base = len(v)
+a0 = bc + np.array([0, 0, r + 0.0022])
 for i in range(16):
     a = 2 * math.pi * i / 16
     c = a0 + np.array([0, 0.0030 * math.cos(a), 0.0030 * math.sin(a)])
@@ -235,14 +264,20 @@ bell = add("bell_silver", v, f, "bell")
 bpy.context.view_layer.objects.active = arm
 bpy.ops.object.mode_set(mode="EDIT")
 e = arm.data.edit_bones["bell"]
-e.head = a0 + np.array([0, 0, 0.0025]); e.tail = e.head + Vector((0, 0, -0.018)); e.roll = 0
+e.head = a0 + np.array([0, 0, 0.0025])
+e.tail = e.head + Vector((0, 0, -0.018))
+e.roll = 0
 e.parent = arm.data.edit_bones["neck_01"]
 bpy.ops.object.mode_set(mode="OBJECT")
 for o in (collar, bell, hairs, *[bpy.data.objects[f"{k}_{q}"] for k in ("eyeball", "cornea") for q in "lr"]):
     me = o.data
     bpy.context.view_layer.objects.active = o
-    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True)
-    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 # ---- the coat travels with the vertices: where the hair points (later the tangent) and how long it is
 coat = np.load(COAT_NPZ)
@@ -250,7 +285,7 @@ at = body.data.attributes.new("_comb", "FLOAT_VECTOR", "POINT")
 at.data.foreach_set("vector", coat["comb"].astype(np.float32).ravel())
 P = np.array([v.co for v in body.data.vertices])
 L = coat["length"].copy()
-press = np.abs((P - O) @ Nn) / 0.005                       # the strap flattens the fur it sits on
+press = np.abs((P - O) @ Nn) / 0.005  # the strap flattens the fur it sits on
 near_ = np.linalg.norm(P - O, axis=1) < 0.09
 L = np.where(near_, L * np.clip(0.18 + 0.82 * (press - 0.7) / 1.3, 0.18, 1), L)
 c = body.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
@@ -259,18 +294,24 @@ c.data.foreach_set("color", np.c_[L / 26.0, coat["bare"], np.zeros(len(L)), np.o
 # ---- materials
 fur = material("fur", (0.2, 0.17, 0.13), 0.85)
 t = fur.node_tree
-im = t.nodes.new("ShaderNodeTexImage"); im.image = bpy.data.images.load(abspath(join(COAT, "coat_tip.png")))
+im = t.nodes.new("ShaderNodeTexImage")
+im.image = bpy.data.images.load(abspath(join(COAT, "coat_tip.png")))
 t.links.new(im.outputs["Color"], t.nodes["Principled BSDF"].inputs["Base Color"])
 t.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.15
-body.data.materials.clear(); body.data.materials.append(fur)
+body.data.materials.clear()
+body.data.materials.append(fur)
 iris = material("eye", (0.3, 0.4, 0.2), 0.35)
 import os
+
 if os.path.exists(join(COAT, "iris.png")):
-    t = iris.node_tree; im = t.nodes.new("ShaderNodeTexImage"); im.image = bpy.data.images.load(abspath(join(COAT, "iris.png")))
+    t = iris.node_tree
+    im = t.nodes.new("ShaderNodeTexImage")
+    im.image = bpy.data.images.load(abspath(join(COAT, "iris.png")))
     t.links.new(im.outputs["Color"], t.nodes["Principled BSDF"].inputs["Base Color"])
 clear = material("cornea", (1, 1, 1), 0.02)
 b = clear.node_tree.nodes["Principled BSDF"]
-b.inputs["Alpha"].default_value = 0.08; b.inputs["IOR"].default_value = 1.376
+b.inputs["Alpha"].default_value = 0.08
+b.inputs["IOR"].default_value = 1.376
 clear.surface_render_method = "BLENDED"
 for q in "lr":
     bpy.data.objects[f"eyeball_{q}"].data.materials.append(iris)

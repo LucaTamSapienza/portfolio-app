@@ -8,7 +8,17 @@ import { smooth } from "../core/math.ts";
 
 /** Metres of the ride under the open sky, below zero in the tunnel that leads there. `yaw`: how far round it goes, positive to look at what is on his left. `low`: metres down, `up`: radians the
  *  picture looks higher, `side`: metres of road left in front of him, `lens`: degrees more or less. */
-interface Take { from: number; to: number; yaw: number; dist?: number; low?: number; up?: number; side?: number; lens?: number; /** Metres it needs to begin and to end, where one goes at walking pace. */ ease?: number }
+interface Take {
+  from: number;
+  to: number;
+  yaw: number;
+  dist?: number;
+  low?: number;
+  up?: number;
+  side?: number;
+  lens?: number;
+  /** Metres it needs to begin and to end, where one goes at walking pace. */ ease?: number;
+}
 export const TAKES: Record<PlaceName, Take[]> = {
   borgata: [
     // from the first metre on: straight from behind her head is in front of his helmet, and nobody sees that there is a cat in the bag
@@ -54,26 +64,80 @@ export const TAKES: Record<PlaceName, Take[]> = {
   ],
 };
 /** Metres a take needs to begin and to end: always slower than the eye notices. */
-const EASE = 20, AHEAD = [0, 6, 13] as const, BACK = 3.75;
+const EASE = 20,
+  AHEAD = [0, 6, 13] as const,
+  BACK = 3.75;
 
-export interface Look { yaw: number; side: number; dist: number; height: number; fov: number; up: number }
+export interface Look {
+  yaw: number;
+  side: number;
+  dist: number;
+  height: number;
+  fov: number;
+  up: number;
+}
 const REST: Look = { yaw: 0, side: 0, dist: 1, height: 0, fov: 0, up: 0 };
 /** What a film is shot with: a longer lens from further back, looking up a little. He stays as large as he was, the city behind him grows by a third, and half of the empty road
  *  is gone. Whoever rides keeps the wide one: it is what makes the speed. The Colosseum is too high for a long lens and has its own idea of what to look at. */
-export const LONG = { dist: 0.28, fov: -10, up: 0.05, much: { borgata: 1, sanlorenzo: 1, martes: 1, minerva: 1, colosseo: 0.5 } as Record<PlaceName, number>, tall: 0.4 };
+export const LONG = {
+  dist: 0.28,
+  fov: -10,
+  up: 0.05,
+  much: { borgata: 1, sanlorenzo: 1, martes: 1, minerva: 1, colosseo: 0.5 } as Record<PlaceName, number>,
+  tall: 0.4,
+};
 
 export class Director {
   /** What the camera should add to its own idea. */
-  readonly look: Look = { ...REST }; private alone = 0; /** Whether there is room for each of the takes that are on, and seconds before looking again: a car in the way of one says nothing of the next. */ private rooms = new Map<Take, { free: boolean; wait: number }>();
+  readonly look: Look = { ...REST };
+  private alone = 0;
+  /** Whether there is room for each of the takes that are on, and seconds before looking again: a car in the way of one says nothing of the next. */ private rooms =
+    new Map<Take, { free: boolean; wait: number }>();
   update(dt: number, place: PlaceName | undefined, s: number, on: boolean, route: Route, open: number, walls: Colliders, tall: boolean) {
-    this.alone = on ? this.alone + dt : 0; const L = this.look; Object.assign(L, REST); if (this.alone < 1.2 || !place) return;
-    const long = LONG.much[place] * (tall ? LONG.tall : 1); L.dist += LONG.dist * long; L.fov += LONG.fov * long; L.up += LONG.up * long;
-    const on_ = TAKES[place].filter((t) => s > t.from && s < t.to), much = (t: Take) => { const e = t.ease ?? EASE; return smooth(t.from, t.from + e, s) * smooth(t.to, t.to - e, s); };
+    this.alone = on ? this.alone + dt : 0;
+    const L = this.look;
+    Object.assign(L, REST);
+    if (this.alone < 1.2 || !place) return;
+    const long = LONG.much[place] * (tall ? LONG.tall : 1);
+    L.dist += LONG.dist * long;
+    L.fov += LONG.fov * long;
+    L.up += LONG.up * long;
+    const on_ = TAKES[place].filter((t) => s > t.from && s < t.to),
+      much = (t: Take) => {
+        const e = t.ease ?? EASE;
+        return smooth(t.from, t.from + e, s) * smooth(t.to, t.to - e, s);
+      };
     for (const t of this.rooms.keys()) if (!on_.includes(t)) this.rooms.delete(t);
     // what is parked round the corner of the frame is seen before the eye gets there, a take that is almost over is not begun,
     // and once it has given up it thinks about it for a while: a line of parked cars must not rock the picture
-    const free = (t: Take) => AHEAD.every((f) => { if (s + f > t.to) return true; const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * ((t.dist ?? 1) + LONG.dist * long) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; });
-    for (const t of on_) { let r = this.rooms.get(t); if (!r) this.rooms.set(t, (r = { free: true, wait: 0 })); if ((r.wait -= dt) < 0) { r.free = (r.free || s < t.to - (t.ease ?? EASE + 26)) && free(t); r.wait = r.free ? 0.2 : 2.6; } }
-    const k = tall ? 0.62 : 1; for (const t of on_) { const w = this.rooms.get(t)!.free ? much(t) : 0; L.yaw += t.yaw * w * k; L.side += (t.side ?? 0) * w * k * k; L.dist += ((t.dist ?? 1) - 1) * w; L.height -= (t.low ?? 0) * w * k; L.fov += (t.lens ?? 0) * w; L.up += (t.up ?? 0) * w; }
+    const free = (t: Take) =>
+      AHEAD.every((f) => {
+        if (s + f > t.to) return true;
+        const a = route.at(s + open + f),
+          y = a.yaw + t.yaw,
+          d = BACK * ((t.dist ?? 1) + LONG.dist * long) + 0.35,
+          q = t.side ?? 0,
+          x = Math.sin(y),
+          z = Math.cos(y);
+        return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1;
+      });
+    for (const t of on_) {
+      let r = this.rooms.get(t);
+      if (!r) this.rooms.set(t, (r = { free: true, wait: 0 }));
+      if ((r.wait -= dt) < 0) {
+        r.free = (r.free || s < t.to - (t.ease ?? EASE + 26)) && free(t);
+        r.wait = r.free ? 0.2 : 2.6;
+      }
+    }
+    const k = tall ? 0.62 : 1;
+    for (const t of on_) {
+      const w = this.rooms.get(t)!.free ? much(t) : 0;
+      L.yaw += t.yaw * w * k;
+      L.side += (t.side ?? 0) * w * k * k;
+      L.dist += ((t.dist ?? 1) - 1) * w;
+      L.height -= (t.low ?? 0) * w * k;
+      L.fov += (t.lens ?? 0) * w;
+      L.up += (t.up ?? 0) * w;
+    }
   }
 }

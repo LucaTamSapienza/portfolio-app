@@ -1,16 +1,17 @@
 """Shared numbers of the sculpt: how the two sources land in Lulù's own metres (front is -Y, up is Z, left is +X)."""
+
 import numpy as np
 
-S = 0.52                      # sphynx units to metres: a back 25 cm high
-STRETCH = 1.12                # her torso is longer than the sphynx's
-TAIL = 1.62                   # and so is her tail
+S = 0.52  # sphynx units to metres: a back 25 cm high
+STRETCH = 1.12  # her torso is longer than the sphynx's
+TAIL = 1.62  # and so is her tail
 Y_CHEST, Y_HIPS = -0.18, 0.07
 MID = -0.002
 
-H = 0.24                      # curious cat units to metres
-PITCH = np.radians(13)        # lift the face so that it looks ahead
+H = 0.24  # curious cat units to metres
+PITCH = np.radians(13)  # lift the face so that it looks ahead
 EYE_SRC = np.array([0.0, -0.857, 0.298])
-EYE_DST = np.array([0.0, -0.448, 0.562])   # sphynx units
+EYE_DST = np.array([0.0, -0.448, 0.562])  # sphynx units
 
 
 def body(p):

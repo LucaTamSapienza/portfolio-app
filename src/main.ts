@@ -18,12 +18,29 @@ import { neighbours } from "./play/volsci.ts";
 import { reading } from "./ui/reading.ts";
 import type { PlaceName } from "./world/place.ts";
 
-const q = new URLSearchParams(location.search), game = new Game(document.querySelector<HTMLCanvasElement>("#game")!);
-game.plays = { borgata: [home, piano, tweet, traffic, folk, ginger, pigeons, sleepers, cold, threshold], sanlorenzo: [mural, storm, panda, ginger, pigeons, neighbours, folk, threshold], martes: [office, traffic, folk, ginger, pigeons, threshold], minerva: [minerva, folk, ginger, cold, threshold], colosseo: [arches, folk, ginger, gulls, cold, threshold] };
+const q = new URLSearchParams(location.search),
+  game = new Game(document.querySelector<HTMLCanvasElement>("#game")!);
+game.plays = {
+  borgata: [home, piano, tweet, traffic, folk, ginger, pigeons, sleepers, cold, threshold],
+  sanlorenzo: [mural, storm, panda, ginger, pigeons, neighbours, folk, threshold],
+  martes: [office, traffic, folk, ginger, pigeons, threshold],
+  minerva: [minerva, folk, ginger, cold, threshold],
+  colosseo: [arches, folk, ginger, gulls, cold, threshold],
+};
 (window as any).roma = game;
 const page = reading(game);
-document.querySelector("#to-colosseum")!.addEventListener("click", game.toWork); game.onList = () => page.open(".night");
-void page.closed.then(() => game.start((q.get("at") as PlaceName) ?? "borgata")).catch((e) => { console.error(e); page.instead(); });
+document.querySelector("#to-colosseum")!.addEventListener("click", game.toWork);
+game.onList = () => page.open(".night");
+void page.closed
+  .then(() => game.start((q.get("at") as PlaceName) ?? "borgata"))
+  .catch((e) => {
+    console.error(e);
+    page.instead();
+  });
 
 // what counts is what can be heard: before the first touch the browser keeps everything quiet
-document.querySelector("#to-sound")!.addEventListener("click", () => { const off = game.sound.live; game.sound.mute(off); if (!off) void game.sound.start(); });
+document.querySelector("#to-sound")!.addEventListener("click", () => {
+  const off = game.sound.live;
+  game.sound.mute(off);
+  if (!off) void game.sound.start();
+});

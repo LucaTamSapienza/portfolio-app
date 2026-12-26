@@ -4,6 +4,7 @@ python paint.py <work dir> <photo dir> <out dir> [size]
 The photographs are private: they are read from a local folder and only the finished coat leaves this script.
 Out: coat_tip.png (colour of the hair tips), coat_data.png (R length, G root darkness, B stripe).
 """
+
 import sys, json
 from os.path import join
 import numpy as np, trimesh
@@ -33,7 +34,7 @@ rng = np.random.default_rng(7)
 mix = lambda a, b, t: a * (1 - t[:, None]) + b * t[:, None]
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
-hexa = lambda h: lin(np.array([int(h[i:i + 2], 16) for i in (0, 2, 4)]) / 255.0)
+hexa = lambda h: lin(np.array([int(h[i : i + 2], 16) for i in (0, 2, 4)]) / 255.0)
 
 
 def noise(p, size, seed=0):
@@ -66,7 +67,8 @@ def strands(seed, length, width):
         for k in range(length):
             i, j = np.clip(py.round().astype(int), 0, S - 1), np.clip(px.round().astype(int), 0, S - 1)
             acc += a[i, j]
-            px += sgn * F[i, j, 0]; py += sgn * F[i, j, 1]
+            px += sgn * F[i, j, 0]
+            py += sgn * F[i, j, 1]
     acc /= acc.std()
     return acc[on]
 
@@ -80,7 +82,10 @@ STRAW, GREY, BLACK = hexa("ad9b7c"), hexa("a0968a"), hexa("241d1a")
 ORANGE, CREAM, WHITE, BROWN = hexa("bd9464"), hexa("bda98a"), hexa("d8d0c5"), hexa("8a6440")
 UNDER = hexa("3f342b")
 
-wob = np.c_[noise(P, 0.035, 3), noise(P, 0.035, 4), noise(P, 0.035, 5)] * 0.0035 + np.c_[noise(P, 0.011, 6), noise(P, 0.011, 7), noise(P, 0.011, 8)] * 0.0012
+wob = (
+    np.c_[noise(P, 0.035, 3), noise(P, 0.035, 4), noise(P, 0.035, 5)] * 0.0035
+    + np.c_[noise(P, 0.011, 6), noise(P, 0.011, 7), noise(P, 0.011, 8)] * 0.0012
+)
 Q = P + wob
 qx, qy, qz = np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]
 # hair ends carry the colour of their root a few millimetres downstream: ragged edges
@@ -89,7 +94,7 @@ rag = 0.16 * fine + 0.12 * tuft
 
 def bars(t, period, duty, jitter=0.0):
     """Dark bars along t: 1 inside, soft ragged border."""
-    c = np.abs(((t / period + jitter) % 1) - 0.5) * 2          # 0 in the middle of a bar
+    c = np.abs(((t / period + jitter) % 1) - 0.5) * 2  # 0 in the middle of a bar
     return step(duty - c + rag, -0.10, 0.14)
 
 
@@ -108,7 +113,7 @@ tone = mix(tone, np.tile(mix(CREAM[None], ORANGE[None], np.array([0.55]))[0], (n
 dark = np.maximum(dark, belly * trunk * step(noise(P, 0.011, 16) + 0.5 * rag, 0.9, 1.5) * 0.85)
 # chest: two wide faint necklaces
 chest = step(-N[:, 1], 0.1, 0.6) * trunk
-dark = np.where(chest > 0, np.maximum(dark * (1 - chest), chest * 0.75 * bars(qz + 0.9 * qx ** 2 / 0.05, 0.030, 0.40, 0.25)), dark)
+dark = np.where(chest > 0, np.maximum(dark * (1 - chest), chest * 0.75 * bars(qz + 0.9 * qx**2 / 0.05, 0.030, 0.40, 0.25)), dark)
 
 # legs: bracelets, closed inside, broken in front
 h = qz + 0.35 * np.where(y < 0, (y + 0.15), -(y - 0.09)) + 0.004 * noise(P, 0.02, 17)
@@ -134,19 +139,30 @@ tone = mix(tone, np.tile(hexa("a58a63"), (n, 1)), tail * step(-N[:, 2], -0.1, 0.
 # ---- head by rule: a black cap, cream face; her photographs do the drawing
 nb, ei, eo, et = LM["nose_b"], LM["eye_in"], LM["eye_out"], LM["eye_top"]
 cap = step(z + 0.45 * (y + 0.19) + 0.004 * rag, 0.312, 0.328) * step(y, -0.234, -0.212)
-cap = np.maximum(cap, 0.85 * step(y, -0.205, -0.180) * step(N[:, 2], 0.2, 0.7) * step(0.020 + 0.004 * tuft - ax, -0.004, 0.006))        # and down the nape
+cap = np.maximum(
+    cap, 0.85 * step(y, -0.205, -0.180) * step(N[:, 2], 0.2, 0.7) * step(0.020 + 0.004 * tuft - ax, -0.004, 0.006)
+)  # and down the nape
 muzzle = np.exp(-(((np.c_[ax, y, z] - [0.012, nb[1] + 0.010, nb[2] - 0.004]) / [0.018, 0.018, 0.013]) ** 2).sum(1))
 htone = mix(tone, np.tile(CREAM, (n, 1)), np.clip(muzzle * 1.3, 0, 1))
 chin = step(nb[2] - 0.008 - z, 0, 0.007) * step(-y, 0.212, 0.226)
 htone = mix(htone, np.tile(WHITE, (n, 1)), chin)
-hdark = np.maximum(cap, bars(qy + 0.5 * qz, 0.026, 0.35) * step(-y, 0.17, 0.19) * step(0.235 - y * 0 + y, 0.02, 0.05) * step(ax, 0.02, 0.035) * 0.85)
+hdark = np.maximum(
+    cap, bars(qy + 0.5 * qz, 0.026, 0.35) * step(-y, 0.17, 0.19) * step(0.235 - y * 0 + y, 0.02, 0.05) * step(ax, 0.02, 0.035) * 0.85
+)
 hdark *= 1 - chin
 # black behind, light in front up to a thin golden rim, a black brush at the very tip
 et_ = LM["ear_tip"]
 inn_ = np.where(region == 2)[0][::7]
 to_inner, ii_ = cKDTree(P[inn_]).query(P)
-other_side = step(-(N * N[inn_[ii_]]).sum(1), -0.45, 0.05) * step(to_inner, 0.0008, 0.0022)      # the back of the ear looks away from the hollow
-earback = ear * (region != 2) * step(ear, 0.3, 0.7) * np.maximum(other_side, step(0.005 - np.linalg.norm(np.c_[ax, y, z] - et_, axis=1), 0, 0.003))
+other_side = step(-(N * N[inn_[ii_]]).sum(1), -0.45, 0.05) * step(
+    to_inner, 0.0008, 0.0022
+)  # the back of the ear looks away from the hollow
+earback = (
+    ear
+    * (region != 2)
+    * step(ear, 0.3, 0.7)
+    * np.maximum(other_side, step(0.005 - np.linalg.norm(np.c_[ax, y, z] - et_, axis=1), 0, 0.003))
+)
 gold = ear * (region != 2) * step(ear, 0.3, 0.7) * (1 - other_side)
 hdark = np.maximum(hdark, earback * 0.97)
 tone = mix(tone, htone, head)
@@ -156,7 +172,7 @@ tone = mix(tone, np.tile(hexa("b99c6c"), (n, 1)), gold)
 dark *= 1 - gold
 dark *= 1 - inner
 
-pale = step(0.85 * fine + 0.35 * tuft, -0.75, 0.95)          # share of pale tips over dark hair, texel by texel
+pale = step(0.85 * fine + 0.35 * tuft, -0.75, 0.95)  # share of pale tips over dark hair, texel by texel
 pale = np.maximum(pale, 0.85 * np.maximum(inner, gold))
 pale = np.maximum(pale, 0.55 * belly * trunk + 0.8 * chin * head + 0.35 * legs * step(0.05 - z, 0, 0.03))
 rule = mix(np.tile(UNDER, (n, 1)), tone * (1 + 0.12 * fine)[:, None], pale)
@@ -178,7 +194,8 @@ hs = sh.head_inv(P)
 def project(name):
     c = cams[name]
     q = np.array(c["q"])
-    th = np.linalg.norm(q[:3]); k_ = q[:3] / th
+    th = np.linalg.norm(q[:3])
+    k_ = q[:3] / th
     K = np.array([[0, -k_[2], k_[1]], [k_[2], 0, -k_[0]], [-k_[1], k_[0], 0]])
     R = np.eye(3) + np.sin(th) * K + (1 - np.cos(th)) * K @ K
     C = hs @ R.T + [q[3], q[4], np.exp(q[5])]
@@ -207,44 +224,73 @@ for name, file, gain, side, power in (("bed", "face_bed.jpg", 1.0, 0, 1.0), ("pa
     uvp, facing, vis = project(name)
     im = photo(file)
     c = sample(im, uvp, 1.1) * gain
-    w = step(facing, 0.16, 0.55) * vis * head * notball * front * power * step(z, LM["nose_b"][2] - 0.024, LM["nose_b"][2] - 0.016) * step(0.108 - np.linalg.norm(P - LM["nose_b"], axis=1), 0, 0.02)
+    w = (
+        step(facing, 0.16, 0.55)
+        * vis
+        * head
+        * notball
+        * front
+        * power
+        * step(z, LM["nose_b"][2] - 0.024, LM["nose_b"][2] - 0.016)
+        * step(0.108 - np.linalg.norm(P - LM["nose_b"], axis=1), 0, 0.02)
+    )
     m = 14
-    w *= ((uvp[:, 0] > m) & (uvp[:, 1] > m) & (uvp[:, 0] < im.shape[1] - m) & (uvp[:, 1] < im.shape[0] - m))
+    w *= (uvp[:, 0] > m) & (uvp[:, 1] > m) & (uvp[:, 0] < im.shape[1] - m) & (uvp[:, 1] < im.shape[0] - m)
     if side:
         w *= step(x, 0.018, 0.034)
-    if name == "bed":                       # past the outline of the head there is only the bedspread
+    if name == "bed":  # past the outline of the head there is only the bedspread
         blue = c[:, 2] > c[:, 0] * 1.05
         w *= 1 - nd.maximum_filter(unpack((blue & (w > 0)).astype(np.float32)), 5)[on]
-    acc += c * w[:, None]; wsum += w
+    acc += c * w[:, None]
+    wsum += w
     np.save(join(W, f"face_{name}.npy"), w.astype(np.float32))
 face = acc / np.maximum(wsum, 1e-6)[:, None]
-FACE_GAIN = 0.70                                 # lit photograph to albedo
+FACE_GAIN = 0.70  # lit photograph to albedo
 wf = np.clip(wsum * 1.6, 0, 1)
 # where the photograph fades out it hands its colour over: the rule is tuned on its border
 band = (wf > 0.15) & (wf < 0.9) & (dark < 0.3) & (inner < 0.5)
 print("face", (lum(face[band]) * FACE_GAIN).mean().round(3), "rule", lum(rule[band]).mean().round(3))
-wf = wf * (1 - np.clip(ear * 1.5, 0, 1)) * (1 - 0.75 * chin)                     # the bedspread shows between the ears
+wf = wf * (1 - np.clip(ear * 1.5, 0, 1)) * (1 - 0.75 * chin)  # the bedspread shows between the ears
 col = mix(rule, np.clip(face * FACE_GAIN, 0, 1), wf)
 
 # her left flank, spread on the body with hand picked correspondences: pixel <-> (side, y, z)
 body = trimesh.Trimesh(skin["v"], skin["f"], process=False)
-PAIRS = [((870, 380), "s", -0.112, 0.140), ((1130, 260), "s", -0.115, 0.238), ((1190, 620), "s", -0.045, 0.236), ((1190, 800), "s", -0.010, 0.238),
-         ((1130, 1000), "s", 0.030, 0.242), ((1050, 1200), "s", 0.065, 0.240), ((950, 1400), "s", 0.097, 0.225), ((800, 1505), "s", 0.110, 0.200),
-         ((900, 640), "s", -0.055, 0.178), ((880, 900), "s", -0.002, 0.180), ((760, 720), "s", -0.040, 0.152), ((760, 960), "s", 0.012, 0.158),
-         ((620, 650), "b", -0.062, 0.002), ((570, 900), "b", -0.005, 0.002), ((470, 1010), "b", 0.028, 0.010),
-         ((365, 1245), "s", 0.034, 0.143), ((700, 1300), "s", 0.075, 0.190), ((560, 1330), "s", 0.066, 0.168), ((430, 1420), "s", 0.074, 0.130),
-         ((640, 1470), "s", 0.104, 0.170), ((950, 1130), "s", 0.045, 0.212), ((1050, 450), "s", -0.080, 0.205)]
+PAIRS = [
+    ((870, 380), "s", -0.112, 0.140),
+    ((1130, 260), "s", -0.115, 0.238),
+    ((1190, 620), "s", -0.045, 0.236),
+    ((1190, 800), "s", -0.010, 0.238),
+    ((1130, 1000), "s", 0.030, 0.242),
+    ((1050, 1200), "s", 0.065, 0.240),
+    ((950, 1400), "s", 0.097, 0.225),
+    ((800, 1505), "s", 0.110, 0.200),
+    ((900, 640), "s", -0.055, 0.178),
+    ((880, 900), "s", -0.002, 0.180),
+    ((760, 720), "s", -0.040, 0.152),
+    ((760, 960), "s", 0.012, 0.158),
+    ((620, 650), "b", -0.062, 0.002),
+    ((570, 900), "b", -0.005, 0.002),
+    ((470, 1010), "b", 0.028, 0.010),
+    ((365, 1245), "s", 0.034, 0.143),
+    ((700, 1300), "s", 0.075, 0.190),
+    ((560, 1330), "s", 0.066, 0.168),
+    ((430, 1420), "s", 0.074, 0.130),
+    ((640, 1470), "s", 0.104, 0.170),
+    ((950, 1130), "s", 0.045, 0.212),
+    ((1050, 450), "s", -0.080, 0.205),
+]
 px, at = [], []
 for p, kind, a, b in PAIRS:
     o, u = ([0.3, a, b], [-1, 0, 0]) if kind == "s" else ([b, a, -0.2], [0, 0, 1])
     hit = body.ray.intersects_location([o], [u])[0]
     if len(hit):
         q = hit[np.argmin(np.linalg.norm(hit - o, axis=1))]
-    else:                                        # just past the outline: the closest skin will do
+    else:  # just past the outline: the closest skin will do
         v = skin["v"][skin["v"][:, 0] >= 0]
         q = v[np.argmin(np.linalg.norm(np.cross(v - o, u), axis=1))]
         print("missed", kind, a, b, "->", q.round(3))
-    at.append(q); px.append(p)
+    at.append(q)
+    px.append(p)
 at, px = np.array(at), np.array(px, float) / 1.5 + [180, 380]
 full = Image.open(join(PHOTOS, "letto-dall-alto.jpg"))
 px *= np.array(full.size) / [1200, 1600]
@@ -252,16 +298,27 @@ tps = RBFInterpolator(at, px, kernel="thin_plate_spline", smoothing=2e-7)
 hull = cKDTree(at)
 # the other flank is the same cat seen from the other side: same drawing, bent, never a mirror
 other = x < 0
-M = np.c_[ax, y, z] + other[:, None] * np.c_[noise(P, 0.06, 31), noise(P, 0.06, 32), noise(P, 0.06, 33)] * 0.006 + other[:, None] * [0, 0.007, 0]
-cand = (trunk + legs * step(z, 0.10, 0.13) * (y > 0) > 0.02)
-uvp = np.zeros((n, 2)); I = np.where(cand)[0]
+M = (
+    np.c_[ax, y, z]
+    + other[:, None] * np.c_[noise(P, 0.06, 31), noise(P, 0.06, 32), noise(P, 0.06, 33)] * 0.006
+    + other[:, None] * [0, 0.007, 0]
+)
+cand = trunk + legs * step(z, 0.10, 0.13) * (y > 0) > 0.02
+uvp = np.zeros((n, 2))
+I = np.where(cand)[0]
 for c in np.array_split(I, 24):
     uvp[c] = tps(M[c])
 fl = np.zeros((n, 3))
 fl[I] = sample(np.asarray(full, np.float32) / 255, uvp[I], 0.9)
-reach = np.zeros(n); reach[I] = 1 - step(hull.query(M[I])[0], 0.035, 0.055)
+reach = np.zeros(n)
+reach[I] = 1 - step(hull.query(M[I])[0], 0.035, 0.055)
 wb = np.clip(trunk + legs * step(y, 0.0, 0.02) * step(z, 0.115, 0.140), 0, 1) * reach
-wb *= step(y, -0.112, -0.095) * (1 - step(y, 0.103, 0.115)) * (1 - step(z, 0.236, 0.246)) * step(N[:, 0] * np.sign(x) + 0.9 * (-N[:, 2]) * (np.abs(N[:, 2]) > 0.3), -0.05, 0.3)
+wb *= (
+    step(y, -0.112, -0.095)
+    * (1 - step(y, 0.103, 0.115))
+    * (1 - step(z, 0.236, 0.246))
+    * step(N[:, 0] * np.sign(x) + 0.9 * (-N[:, 2]) * (np.abs(N[:, 2]) > 0.3), -0.05, 0.3)
+)
 wb *= np.where(z < 0.15, 1, 1)
 sheet = (lum(nd.gaussian_filter1d(fl, 1, axis=0)) > 0.27) & (fl[:, 2] > fl[:, 0] * 0.80)
 sheet = nd.maximum_filter(nd.uniform_filter(unpack((sheet & (wb > 0)).astype(np.float32)), 9) > 0.35, 25)[on]
@@ -274,7 +331,7 @@ slow = (nd.gaussian_filter(im, sg) / np.maximum(nd.gaussian_filter(ma, sg), 1e-3
 target = np.log(0.105)
 fl = fl * np.exp((target - slow) * 0.55)[:, None]
 FLANK_GAIN = 0.95
-band = (wb > 0.6)
+band = wb > 0.6
 print("flank", lum(fl[band]).mean().round(3), "rule", lum(rule[band]).mean().round(3))
 col = mix(col, np.clip(fl * FLANK_GAIN, 0, 1), wb)
 np.savez(join(W, "masks.npz"), wf=wf, wb=wb)
@@ -289,7 +346,7 @@ col = mix(col, np.tile(hexa("b0603c"), (n, 1)) * (1 + 0.10 * noise(P, 0.0012, 41
 edge = np.clip(4 * leather * (1 - leather), 0, 1)
 col = mix(col, np.tile(hexa("3a221b"), (n, 1)), edge * 0.7)
 mouth = (region == 3).astype(float)
-deep = step(y - nb[1], 0.010, 0.020)[:, None]                     # lips are dark, the pink starts behind the teeth
+deep = step(y - nb[1], 0.010, 0.020)[:, None]  # lips are dark, the pink starts behind the teeth
 col = mix(col, hexa("2c1d19") * (1 - deep) + hexa("a35a55") * deep, mouth)
 rim = step(eye_r + 0.0030 - r_eye + 0.0003 * noise(P, 0.004, 42), 0, 0.0012) * head
 col = mix(col, np.tile(hexa("17110f"), (n, 1)), rim)
