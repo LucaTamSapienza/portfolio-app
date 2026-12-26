@@ -121,7 +121,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const x = at(floats[i * W] - p.x0, p.nx), z = at(floats[i * W + 2] - p.z0, p.nz), o = Math.floor(i / 256) * 2048 + (i % 256) * 8, own = mean(px, o, 1); let c = z * p.nx + x, near = mean(air, c, p.nx * p.nz);
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = at((z + dz) * p.step, p.nz) * p.nx + at((x + dx) * p.step, p.nx), l = mean(air, n, p.nx * p.nz); if (l > near) { near = l; c = n; } } // the nearest corner of the grid can be inside the wall too
       if (own > near * 0.3) continue; for (let k = 0; k < 6; k++) { const [r, g, b] = one(air[c + k * p.nx * p.nz]); px[o + k] = e5(r * 0.7, g * 0.7, b * 0.7); } } }
-  const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = e5(r, g, b);
+  const slot = (i: number) => Math.floor(i / 256) * 2048 + (i % 256) * 8 + 7; for (const [i, r, g, b] of info.lit ?? []) px[slot(i)] = /* a blue room in a yellow wall is a sheet of paper stuck on it: somebody has drawn the curtain */ name === "minerva" && b > r ? e5(r * 0.55, r * 0.35, r * 0.17) : e5(r, g, b);
   const pieces = new DataTexture(px, 2048, rows, RGBFormat, UnsignedInt5999Type); pieces.minFilter = pieces.magFilter = NearestFilter; pieces.needsUpdate = true;
 
   const light: Light = { lightmap, pieces, sky: info.skyE ?? 1, dome: sky, night: !!info.night, shade: new Color(sr, sg, sb), stone: ctx.stone, low: horizon(info.sun?.toward), bare: info.bare && new Color(...info.bare) }, sheet: RoadSheet | null = road && marks && info.road ? { map: road, marks, cols: info.road.cols, rows: info.road.rows } : null;
