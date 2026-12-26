@@ -11,11 +11,11 @@ import { smooth } from "../core/math.ts";
 interface Take { from: number; to: number; yaw: number; dist?: number; low?: number; up?: number; side?: number; lens?: number; /** Metres it needs to begin and to end, where one goes at walking pace. */ ease?: number }
 export const TAKES: Record<PlaceName, Take[]> = {
   borgata: [
-    { from: 22, to: 62, yaw: -0.5, dist: 1.02, low: 0.22, side: 0.35, lens: -4 },
+    { from: 20, to: 62, yaw: -0.38, dist: 1, low: 0.26, side: 0.25, lens: -4, ease: 16 },
     // down by the wheel, with the sun coming along the road
     { from: 58, to: 104, yaw: -0.2, dist: 0.82, low: 0.6, up: 0.1, side: 0.3, lens: 3 },
-    { from: 132, to: 196, yaw: -0.78, dist: 1.06, low: 0.3, side: 0.6, lens: -6 },
-    { from: 232, to: 292, yaw: 0.52, dist: 1.04, low: 0.2, side: -0.3, lens: -4 },
+    { from: 148, to: 190, yaw: -0.68, dist: 1.02, low: 0.32, side: 0.45, lens: -6, ease: 14 },
+    { from: 236, to: 292, yaw: -0.52, dist: 1.02, low: 0.24, side: 0.3, lens: -4 },
     { from: 316, to: 362, yaw: -0.3, dist: 1.12, low: 0.52, up: 0.13, side: 0.3, lens: 3 },
   ],
   sanlorenzo: [
@@ -30,11 +30,11 @@ export const TAKES: Record<PlaceName, Take[]> = {
   ],
   martes: [
     { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },
-    { from: 14, to: 58, yaw: -0.44, dist: 1.02, low: 0.2, side: 0.3, lens: -4 },
-    // down by the wheel, with the dome and the sun on the side he leaves free
-    { from: 54, to: 96, yaw: -0.14, dist: 0.82, low: 0.6, up: 0.12, side: 0.3, lens: 3, ease: 15 },
+    { from: 12, to: 58, yaw: -0.74, dist: 0.98, low: 0.34, side: 0.5, lens: -5, ease: 15 },
+    // where the row of parked cars ends the eye goes round to his other side: him, the dome, the sun and the starlings in one picture
+    { from: 64, to: 105, yaw: 0.56, dist: 0.98, low: 0.5, up: 0.1, side: -0.3, lens: -1, ease: 14 },
     { from: 126, to: 168, yaw: -0.72, dist: 1.04, low: 0.24, side: 0.55, lens: -5 },
-    { from: 182, to: 236, yaw: 0.4, dist: 1.05, low: 0.34, side: -0.3, lens: -4 },
+    { from: 182, to: 236, yaw: -0.5, dist: 1.02, low: 0.4, side: 0.3, lens: -4 },
   ],
   minerva: [
     { from: -118, to: -52, yaw: 0.55, dist: 0.98, low: 0.25, side: -0.35, lens: -4 },
@@ -61,15 +61,16 @@ export const LONG = { dist: 0.28, fov: -10, up: 0.05, much: { borgata: 1, sanlor
 
 export class Director {
   /** What the camera should add to its own idea. */
-  readonly look: Look = { ...REST }; private alone = 0; private room = 1; private wait = 0;
+  readonly look: Look = { ...REST }; private alone = 0; /** Whether there is room for each of the takes that are on, and seconds before looking again: a car in the way of one says nothing of the next. */ private rooms = new Map<Take, { free: boolean; wait: number }>();
   update(dt: number, place: PlaceName | undefined, s: number, on: boolean, route: Route, open: number, walls: Colliders, tall: boolean) {
     this.alone = on ? this.alone + dt : 0; const L = this.look; Object.assign(L, REST); if (this.alone < 1.2 || !place) return;
     const long = LONG.much[place] * (tall ? LONG.tall : 1); L.dist += LONG.dist * long; L.fov += LONG.fov * long; L.up += LONG.up * long;
-    const on_ = TAKES[place].filter((t) => s > t.from && s < t.to), much = (t: Take) => { const e = t.ease ?? EASE; return smooth(t.from, t.from + e, s) * smooth(t.to, t.to - e, s); }; if (!on_.length) { this.room = 1; return; }
-    const t = on_.reduce((a, q) => (much(q) > much(a) ? q : a));
+    const on_ = TAKES[place].filter((t) => s > t.from && s < t.to), much = (t: Take) => { const e = t.ease ?? EASE; return smooth(t.from, t.from + e, s) * smooth(t.to, t.to - e, s); };
+    for (const t of this.rooms.keys()) if (!on_.includes(t)) this.rooms.delete(t);
     // what is parked round the corner of the frame is seen before the eye gets there, a take that is almost over is not begun,
     // and once it has given up it thinks about it for a while: a line of parked cars must not rock the picture
-    if ((this.wait -= dt) < 0) { this.room = (this.room || s < t.to - (t.ease ? t.ease : EASE + 26)) && AHEAD.every((f) => { const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * ((t.dist ?? 1) + LONG.dist * long) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; }) ? 1 : 0; this.wait = this.room ? 0.2 : 2.6; }
-    const k = tall ? 0.62 : 1; for (const t of on_) { const w = much(t) * this.room; L.yaw += t.yaw * w * k; L.side += (t.side ?? 0) * w * k * k; L.dist += ((t.dist ?? 1) - 1) * w; L.height -= (t.low ?? 0) * w * k; L.fov += (t.lens ?? 0) * w; L.up += (t.up ?? 0) * w; }
+    const free = (t: Take) => AHEAD.every((f) => { if (s + f > t.to) return true; const a = route.at(s + open + f), y = a.yaw + t.yaw, d = BACK * ((t.dist ?? 1) + LONG.dist * long) + 0.35, q = t.side ?? 0, x = Math.sin(y), z = Math.cos(y); return walls.clear(a.x, a.z, a.x + z * q - x * d, a.z - x * q - z * d) === 1; });
+    for (const t of on_) { let r = this.rooms.get(t); if (!r) this.rooms.set(t, (r = { free: true, wait: 0 })); if ((r.wait -= dt) < 0) { r.free = (r.free || s < t.to - (t.ease ?? EASE + 26)) && free(t); r.wait = r.free ? 0.2 : 2.6; } }
+    const k = tall ? 0.62 : 1; for (const t of on_) { const w = this.rooms.get(t)!.free ? much(t) : 0; L.yaw += t.yaw * w * k; L.side += (t.side ?? 0) * w * k * k; L.dist += ((t.dist ?? 1) - 1) * w; L.height -= (t.low ?? 0) * w * k; L.fov += (t.lens ?? 0) * w; L.up += (t.up ?? 0) * w; }
   }
 }

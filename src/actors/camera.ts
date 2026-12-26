@@ -33,7 +33,7 @@ export class CameraRig {
   /** The same, from whoever holds the camera while nobody rides: slower to begin and to end. */
   cine: { yaw: number; side: number; dist: number; height: number; fov: number; up: number } | null = null; private c1 = { yaw: 0, side: 0, dist: 0, height: 0, fov: 0, up: 0 }; private c2 = { ...this.c1 };
   /** Something beside the road that is worth the view, and how much: the eye goes round the rider until it stands in the picture too. */
-  toward: { x: number; z: number; k: number; /** How far it looks up once he has been standing there for a while, in radians. */ up?: number } | null = null; private turned = 0; private raised = 0;
+  toward: { x: number; z: number; k: number; /** How far it looks up once he has been standing there for a while, in radians. */ up?: number } | null = null; private turned = 0; private raised = 0; /** He waits beside something: how far the eye has already gone towards it. */ private drawn = 0; private pull = new Vector3();
   shake = 0;
   /** Which side of the rider the eye would rather stand on: -1 right, 1 left. Walls and parked cars have the last word. */
   side = -1; private at = -1; private want = -1; private since = 9; private fair = 9;
@@ -48,7 +48,7 @@ export class CameraRig {
   private a = new Vector3(); private qa = new Quaternion(); private p0 = new Vector3(); private q0 = new Quaternion(); private f0 = 50;
   private tgt = new Vector3(); private pos = new Vector3();
 
-  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.above = this.climb = this.turned = this.raised = this.rest = 0; this.reach = 1; if (!this.shot) this.mix = 1; }
+  snap(s: Subject) { this.yaw = s.yaw; this.y = s.y; this.yawOff = this.pitchOff = 0; this.lift.set(0); this.dist = 3.4; Object.assign(this.b, this.bias); for (const k in this.c1) this.c1[k as "yaw"] = this.c2[k as "yaw"] = 0; this.at = this.want = this.side; this.round = this.above = this.climb = this.turned = this.raised = this.rest = this.drawn = 0; this.pull.set(0, 0, 0); this.reach = 1; if (!this.shot) this.mix = 1; }
   /** Follows a sudden change of place without anybody noticing. */
   carry(dyaw: number, y: number) { this.yaw = wrap(this.yaw + dyaw); this.y += y - this.y; }
   play(shot: Shot | null, seconds = 1.6) {
@@ -94,7 +94,11 @@ export class CameraRig {
     const pivot = (s.walking ? 1.06 : lerp(1, 1.04, fast)) + lift + b.height;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = b.side + third * FRAME.side * (1 - Math.min(1, Math.abs(this.c2.yaw) * 1.4)); if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
-    const cp = Math.cos(pitch), d = far * nearer;
+    // while he waits in front of a door the picture is about the door: the eye walks towards it, a hand a second, and he is left standing on one side
+    const near_ = t && !s.walking && !this.shot ? t.k * smooth(1.2, 6.5, this.rest) * (1 - portrait * 0.6) : 0, L = t ? Math.hypot(t.x - s.x, t.z - s.z) || 1 : 1, step = Math.min(1.35, L * 0.3) * near_; this.drawn = damp(this.drawn, near_, 1.4, dt); const drawn = this.drawn;
+    let px = t ? ((t.x - s.x) / L) * step : 0, pz = t ? ((t.z - s.z) / L) * step : 0; if (walls && step > 0.01) { const f = walls.clear(this.tgt.x, this.tgt.z, this.tgt.x + px * 1.6, this.tgt.z + pz * 1.6); px *= f; pz *= f; }
+    this.pull.x = damp(this.pull.x, px, 1.4, dt); this.pull.z = damp(this.pull.z, pz, 1.4, dt); this.tgt.add(this.pull);
+    const cp = Math.cos(pitch), d = far * nearer * (1 - 0.1 * drawn);
     // `soon`: the same line where it will be in a moment, so that a corner never makes the eye jump
     const go = s.speed * SOON; let gx = Math.sin(s.yaw) * go, gz = Math.cos(s.yaw) * go; if (walls && walls.clear(this.tgt.x, this.tgt.z, this.tgt.x + gx * 1.4, this.tgt.z + gz * 1.4) < 1) gx = gz = 0; // he is about to turn, not to go through
     const from = (o: number) => {
@@ -122,7 +126,7 @@ export class CameraRig {
     this.tgt.y += 0.06; this.tgt.x += n(4, 0.35) * 0.012; this.tgt.y += n(5, 0.3) * 0.01;
 
     const cam = this.camera;
-    this.fov = damp(this.fov, lerp(lerp(46, 58, fast), lerp(TALL.slow, TALL.fast, fast), portrait) + b.fov, 2.8, dt);
+    this.fov = damp(this.fov, lerp(lerp(46, 58, fast), lerp(TALL.slow, TALL.fast, fast), portrait) + b.fov - 4 * drawn, 2.8, dt);
     this.roll = damp(this.roll, -s.lean * 0.13, 5, dt);
     cam.position.copy(this.pos); cam.up.set(0, 1, 0); cam.lookAt(this.tgt); cam.rotateX(b.up + this.raised - FRAME.up + TALL.drop * portrait); cam.rotateZ(-this.roll);
     cam.fov = this.fov;
