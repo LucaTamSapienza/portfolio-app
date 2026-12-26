@@ -41,6 +41,8 @@ for path in sys.argv[sys.argv.index("--") + 1:]:
     wheels = {k: soup(v) for k, v in by.items() if k != "body"}; V, F, who = soup(by["body"]); tree = BVHTree.FromPolygons(V.tolist(), F); said = [] if wheels else ["it has no wheel_* nodes: ask the near model"]
     for k, (W, _, _) in sorted(wheels.items()):
         lo, hi = W.min(0), W.max(0); mid = (lo + hi) / 2; R = (hi[2] - lo[2]) / 2; s = math.copysign(1, mid[0]); face = hi[0] if s > 0 else lo[0]; front, empty, asked = {}, 0, 0
+        if abs(mid[0]) < .2:  # three wheels: the one in the middle lives under the nose
+            continue
         if abs(lo[2]) > .015:
             said.append(f"{k} stops {lo[2]:.3f} m from the ground")
         for a in np.linspace(-.96, .96, 25):
