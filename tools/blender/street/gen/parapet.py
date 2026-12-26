@@ -67,17 +67,20 @@ def cuts(a, b, lo, hi, rng):
     while (left := b - q[-1]) > hi: q.append(q[-1] + (rng.uniform(lo, min(hi, left - lo)) if left > 2 * lo else left / 2))
     return list(zip(q, [*q[1:], b]))
 
+def carved(at, seed, H):
+    """Chunk for what is cut in the stone: a piece of wall as long as two buses, that a computer draws only when it is within fifty metres (`farbrail`, see level.ts). From farther away two centimetres of relief are nothing, and the plain wall behind has the same colours."""
+    return f"farbrail{int(at // (24 if H > .6 else 80))}_{int(seed)}"
 def face(S, l, side, half, H, u0, u1, rows, rng, seed, fine, cell=.13):
     """One side of the wall between two metres of it. Behind the joints there is mortar, and a phone draws only that, as a wall."""
     bag = S.bag; m = float((u0 + u1) / 2); ch = S.chunk([l.at(m)], 40); own = side * half; out = l.place(m, 0, side) - l.place(m, 0, 0); dens = FINE if fine else 8; cell = cell if fine else .30
     c = bag.atlas.chart(u1 - u0, H, dens); X = np.linspace(u0, u1, max(2, round((u1 - u0) / 1.5) + 1)); Y = np.array([-.4, 0, H * .5, H - .2, H]); U, V = np.meshgrid(X, Y)
-    back = stained(U, V, H, seed, .80, np.zeros_like(U), np.full_like(U, 1.)); sheet(bag, ch, l.place(U, V, own - side * DEEP), out, np.stack([U, V], -1), np.concatenate([back, np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U - u0, np.maximum(V, 0)], -1), c + LENT)
+    back = stained(U, V, H, seed, .88, np.zeros_like(U), np.full_like(U, 1.)); sheet(bag, ch, l.place(U, V, own - side * DEEP), out, np.stack([U, V], -1), np.concatenate([back, np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U - u0, np.maximum(V, 0)], -1), c + LENT)
     for j, (c0, c1) in enumerate(rows):
         for a, b in cuts(u0, u1, .60, 1.20, rng):
             g = rng.uniform(.0025, .006, 4); a, b, lo, hi = a + g[0], b - g[1], c0 + (g[2] if j else 0), c1 - g[3] * (c1 < H); k = int(rng.integers(1 << 14)); tone = float(np.clip(rng.normal(1, .075), .84, 1.15)) * np.array([1, rng.uniform(.985, 1.01), rng.uniform(.94, 1.03)])
             xs, ys = ticks(a, b, cell, .030), ticks(lo, hi, cell * .8, .026); ys = np.r_[-.35, ys] if j == 0 else ys; U, V = np.meshgrid(xs, ys); z, new, e = relief(U, V, a, b, lo - (.2 if j == 0 else 0), hi + (.03 if c1 >= H else 0), rng, k)
             col = stained(U, V, H, seed, tone, new, e); d = rng.uniform(0, 1.6, 2); up = (H - V); mask = np.stack([.55 * np.clip(1 - up / .45, 0, 1), .5 * np.clip(1 - V / .2, 0, 1), .5 * np.clip(1 - up / .2, 0, 1), np.zeros_like(U)], -1)
-            sheet(bag, "farb" + ch, l.place(U, V, own + side * z), out, np.stack([U + d[0], V + d[1]], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), mask, np.stack([U - u0, np.maximum(V, 0)], -1), c)
+            sheet(bag, carved(m, (seed + 1) // 7, H), l.place(U, V, own + side * z), out, np.stack([U + d[0], V + d[1]], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), mask, np.stack([U - u0, np.maximum(V, 0)], -1), c)
     return c
 
 def coping(S, l, half, H, u0, u1, high, over, rng, seed, broken=(), cell=.095):
@@ -86,7 +89,7 @@ def coping(S, l, half, H, u0, u1, high, over, rng, seed, broken=(), cell=.095):
     # round the slab from under one side to under the other: how far out, how high, and how much of it is an edge
     turn = np.array([(half - .012, 0, 0), (w - .012, 0, .6), (w, .010, 1), (w, high - r, .8), (w - r * .32, high - r * .32, 1), (w - r * 1.3, high, .7)]); turn = np.vstack([turn, (0, high + .003, 0), (turn * [-1, 1, 1])[::-1]]); run = np.r_[0, np.cumsum(np.hypot(*np.diff(turn[:, :2], axis=0).T))]
     c = bag.atlas.chart(u1 - u0, run[-1], FINE); X = np.array([u0, (u0 + u1) / 2, u1]); box = np.array([(half, .0), (w - .02, .012), (w - .02, high - .02), (0, high - .016), (-w + .02, high - .02), (-w + .02, .012), (-half, 0)]); R = np.interp(np.linspace(0, 1, 7), np.linspace(0, 1, len(run)), run)
-    U, K = np.meshgrid(X, np.arange(7)); P = lay(U, box[K, 1], box[K, 0]); mid = lay(U, high * .4, 0 * U); sheet(bag, ch, P, P - mid, np.stack([U, R[K]], -1), np.concatenate([np.broadcast_to(STONE * .55, (*U.shape, 3)), np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U - u0, R[K]], -1), c + LENT)
+    U, K = np.meshgrid(X, np.arange(7)); P = lay(U, box[K, 1], box[K, 0]); mid = lay(U, high * .4, 0 * U); sheet(bag, ch, P, P - mid, np.stack([U, R[K]], -1), np.concatenate([np.broadcast_to(STONE * .78, (*U.shape, 3)), np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U - u0, R[K]], -1), c + LENT)
     for a, b in cuts(u0, u1, .72, 1.18, rng):
         k = int(rng.integers(1 << 14)); g = rng.uniform(.002, .006, 2); a, b = a + g[0], b - g[1]; tone = float(np.clip(rng.normal(1.03, .06), .88, 1.16)) * np.array([1, rng.uniform(.985, 1.01), rng.uniform(.95, 1.02)]); xs = ticks(a, b, cell, .028); n = len(turn); U, K = np.meshgrid(xs, np.arange(n)); O, Y, E = (turn[K, i] for i in range(3)); side = np.sign(O); R = run[K]
         far = np.minimum(U - a, b - U); end = (1 - np.clip(far / .016, 0, 1)) ** 2 * .013; bite = E * (.0035 + .0050 * np.clip(many(U * 8, side * 3 + Y * 9, k), -.6, 1) + .0035 * many(U * 23, side * 5, k + 3)); new = np.zeros_like(U)
@@ -96,7 +99,7 @@ def coping(S, l, half, H, u0, u1, high, over, rng, seed, broken=(), cell=.095):
         # bites go towards the heart of the slab, wherever it is from there
         cy = high * .5; dx, dy = -side, np.sign(cy - Y) * .75; y = Y + dy * (bite + end) + .0022 * many(U * 4, O * 5, k + 11) + rng.normal(0, .0016); o = O + dx * bite * np.where(np.abs(O) > .05, 1, 0); P = lay(U, y, o); top = step(.6, 1, Y / high) * (E < .9); col = np.broadcast_to(STONE * tone, (*U.shape, 3)); col = mix(col, FRESH, new * .6)
         lichen = step(.22, .5, many(U * 5 + 3, O * 7, seed + 71) + .35 * many(U * 17, O * 17, seed + 73)) * top; col = mix(col, np.array((.33, .32, .25)), .55 * lichen); lip = np.clip(1 - Y / (high * .55), 0, 1) * (np.abs(O) > half) * (.55 + .45 * many(U * 6, side, seed + 79)); col = mix(col, SOOT, .72 * lip); col = col * (1 + .09 * many(U * 2.1, O * 3, seed + 83) + .05 * many(U * 25, O * 40, seed + 89))[..., None] * (1 - .6 * (1 - np.clip(far / .010, 0, 1)))[..., None]
-        d = rng.uniform(0, 1.6, 2); mask = np.stack([.45 * lip, 0 * U, .35 * lip, 0 * U], -1); sheet(bag, "farb" + ch, P, P - lay(U, cy, 0 * U), np.stack([U + d[0], R + d[1]], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), mask, np.stack([U - u0, R], -1), c)
+        d = rng.uniform(0, 1.6, 2); mask = np.stack([.45 * lip, 0 * U, .35 * lip, 0 * U], -1); sheet(bag, carved((u0 + u1) / 2, (seed + 1) // 7, H), P, P - lay(U, cy, 0 * U), np.stack([U + d[0], R + d[1]], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), mask, np.stack([U - u0, R], -1), c)
 
 def post(S, q, N, H, y, seed):
     """Where two parapets of different thickness meet there is a pillar: three blocks and a lid."""
