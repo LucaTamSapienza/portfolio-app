@@ -8,7 +8,7 @@ import { sunlit } from "../sun.ts";
 import { row } from "../tunnel/glow.ts";
 import { LUMA } from "./surface.ts";
 
-const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, ivec2, max, mix, normalView, positionViewDirection, positionWorld, property, round, roughness, smoothstep, specularF90, texture, textureLoad, varying, vec2, vec3 } = TSL as any;
+const { If, attribute, asin, atan, cameraWorldMatrix, clamp, dot, float, int, ivec2, max, mix, normalView, positionViewDirection, positionWorld, property, round, roughness, smoothstep, specularF90, texture, textureLoad, uniform, varying, vec2, vec3 } = TSL as any;
 type N = any;
 
 /** What a finished place gives to its materials. */
@@ -36,6 +36,8 @@ export const isPiece = spot.y.lessThan(-0.5).and(spot.x.greaterThan(-0.5)) as N;
 
 /** 0 to 1: how much sky this point sees, and the light that was baked here. Whoever writes the colour writes these too. */
 export const open = property("float", "StreetOpen") as N, soft = property("vec3", "StreetSoft") as N;
+/** Of the light that was baked here, what comes from floodlights near enough to throw shadows, and how much of it somebody who stands in the way takes: see `SunShadow.flood`. */
+export const flooded = property("vec3", "StreetFlood") as N, stopped = uniform(0) as N;
 /** How much of the glare at a grazing angle is lost between the stones: 0 for a smooth thing. */
 const matte = property("float", "StreetMatte") as N;
 /** How much of what this point mirrors is the low sky around the sun. */
@@ -51,6 +53,7 @@ export const settle = (n: N, thrown: N = halo, dull: N = float(0)) => {
   const alone = spot.x.lessThan(-0.5).select(vec3(dot(shade, LUMA).pow(2)).div(max(shade, 1e-3)).mul(bare), vec3(1));
   // the sheet says how much light falls on the ground here, and from that how far the lamp is: enough to light the wall behind it too
   const sheet = texture(thrown, positionWorld.xz.mul(haloAt.zw).add(haloAt.xy)).level(0).toVar(), h = sheet.r.toVar(), /* a lit wall far away, for whatever stands and faces it */ faced = w.x.mul(sheet.g).add(w.z.mul(sheet.b)).max(0), H = haloLamp.x, d2 = h.max(1e-4).div(haloLamp.y.mul(H).max(1e-4)).pow(-2 / 3).sub(H.mul(H)).clamp(0.4, 900), up = positionWorld.y.sub(H), wall = haloLamp.y.mul(0.6).mul(d2.sqrt()).div(d2.add(up.mul(up)).add(0.8).pow(1.5)).mul(w.y.abs().oneMinus()).mul(smoothstep(0, 0.01, h));
+  flooded.assign(vec3(haloTint).mul(mix(h, sheet.a, 0.25).mul(w.y.max(0))));
   // corners keep more darkness than a texel of ten centimetres can hold: what sees little sky gets a little less still
   const o = clamp(dot(e, LUMA).div(skyE), 0, 1).toVar(); open.assign(o); soft.assign(e.mul(shade).mul(alone).mul(mix(0.5, 1, clamp(o.div(0.3), 0, 1).pow(0.45))).add(vec3(haloTint).mul(h.mul(w.y.max(0)).add(wall).add(faced))).add(spill(gates[0]).add(spill(gates[1])).mul(w.y.max(0).mul(0.6).add(0.4))));
 };
@@ -71,11 +74,12 @@ class SkyReflection extends LightingNode {
 }
 /** What hides a low sun hides the sky around it too. A road in the shade of a hill has no sunrise to mirror: it mirrors the hill, which is as dark as itself. */
 class Skyline extends PhysicalLightingModel {
-  indirect(b: any) { const r = b.context.radiance; r.assign(mix(r, vec3(soft).mul(0.3 / Math.PI), sunward.mul((sunlit as N).oneMinus()))); (super.indirect as any)(b); }
+  constructor(private lamps: N) { super(); }
+  indirect(b: any) { if (this.lamps) b.context.irradiance.subAssign(this.lamps.mul((sunlit as N).oneMinus()).mul(stopped)); const r = b.context.radiance; r.assign(mix(r, vec3(soft).mul(0.3 / Math.PI), sunward.mul((sunlit as N).oneMinus()))); (super.indirect as any)(b); }
 }
 export class StreetMaterial extends MeshStandardNodeMaterial {
-  openNode: N = open;
-  setupLightingModel(): any { return new Skyline(); }
+  openNode: N = open; /** `flooded`, where somebody may stand in front of a floodlight. */ lampNode: N = null;
+  setupLightingModel(): any { return new Skyline(this.lampNode); }
   setupSpecular() { (super.setupSpecular as any)(); (specularF90 as N).assign(matte.oneMinus()); }
   setupEnvironment(): any { return new SkyReflection(this.openNode); }
 }

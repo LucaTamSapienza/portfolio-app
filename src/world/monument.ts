@@ -5,12 +5,15 @@ import type { Game } from "../game.ts";
 import { loadColosseum } from "./colosseum.ts";
 import { HaloSheet } from "./halo.ts";
 import type { Place } from "./place.ts";
+import { stopped } from "./street/light.ts";
 
 const MIX = new Color();
 /** How much of the light around an edge of the scooter gives back: warm, as from the arches. */
 const EDGE = new Color(0.11, 0.085, 0.06);
 /** The stretch of ground where its lamps are felt. */
 const YARD: [number, number, number, number] = [-150, -30, 150, 180];
+/** How high the light of an arch seems to hang for whoever stands on the road, how much of it he stops (the arches at its sides give the rest), and how wide it is a metre away. */
+const HANGS = 5.4, STOPS = 0.88, WIDE = 0.05;
 
 export async function monument(g: Game, p: Place): Promise<boolean> {
   if (!(await g.assets.has("colosseum/colosseum.json"))) return false;
@@ -18,6 +21,13 @@ export async function monument(g: Game, p: Place): Promise<boolean> {
   C.lamp.value = 1.25; const fine = g.stage.tier.lod !== 1, halo = new HaloSheet(g.stage.renderer, C.pool, YARD, C.cool.value, fine ? 1280 : 640, fine ? 896 : 448, C.facade); if (p.level) p.level.light.halo = halo;
   const K = C.knobs, was = new Float32Array(C.levels.length).fill(-1), v = new Vector3(); let rest = 0, force = 0;
   p.watch.push(() => { C.update(0); if (rest-- > 0) return; const now = C.lamp.value + K.fans.value + K.throws.value + K.veil.value; if (Math.abs(now - force) > 0.02) was.fill(-1), (force = now); for (let i = 0; i < was.length; i++) if (Math.abs(was[i] - C.levels[i]) > 2e-3) { was.set(C.levels); halo.draw(); rest = 1; return; } });
+  // Whoever stands in that light throws a shadow away from it: people, posts, barriers, whoever rides past. The wall is an ellipse, and the light comes straight out of it
+  const toward = new Vector3(), reach = fine ? 56 : 36; stopped.value = STOPS;
+  p.watch.push((x, z) => {
+    const b = C.bayNear(x, z), [q] = [C.bayAt(b.i + 1), C.bayAt(b.i - 1)].sort((a, c) => Math.hypot(a.x - x, a.z - z) - Math.hypot(c.x - x, c.z - z)), ex = q.x - b.x, ez = q.z - b.z, t = Math.min(0.5, Math.max(0, ((x - b.x) * ex + (z - b.z) * ez) / (ex * ex + ez * ez)));
+    const nx = b.nx + (q.nx - b.nx) * t, nz = b.nz + (q.nz - b.nz) * t, n = Math.hypot(nx, nz), away = ((x - b.x) * nx + (z - b.z) * nz) / n, e = Math.min(0.8, Math.max(0.3, Math.atan2(HANGS, away + 2)));
+    g.air.shadow.flood(toward.set((-nx / n) * Math.cos(e), Math.sin(e), (-nz / n) * Math.cos(e)), reach, WIDE);
+  });
   // whoever stands about by the arches is lit by them too, and keeps the light of the street underneath
   const base = new WeakMap<Soft, Matrix3[]>(), twelve = Array.from({ length: 12 }, () => new Color()), P = new Vector3(); let last = 0;
   const crowd = () => p.root.traverse((o) => {
@@ -41,5 +51,5 @@ export async function monument(g: Game, p: Place): Promise<boolean> {
     edge.copy(EDGE).multiplyScalar(0.06 + 0.94 * across ** 4); if (ridden === b) return; ridden = b; bare();
     b.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) { const l = m.userData.look as Look | undefined; if (l && !lined.has(l) && /^(atlas|paint)$/.test(m.name)) { lined.set(l, l.fuzz); l.fuzz = edge; } } });
   });
-  p.leave.push(() => { bare(); halo.dispose(); C.dispose(); }); p.colosseum = C; p.root.add(C.root); return true;
+  p.leave.push(() => { bare(); stopped.value = 0; halo.dispose(); C.dispose(); }); p.colosseum = C; p.root.add(C.root); return true;
 }

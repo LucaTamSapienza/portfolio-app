@@ -41,10 +41,10 @@ class Caster extends Object3D { sheet = new Sheet(); target = new Object3D(); ca
 export class SunShadow extends ShadowBaseNode {
   readonly casters: Caster[] = [];
   private maps: any[] = [];
-  private strength = uniform(1);
+  private strength = uniform(1); /** 1 by night: a floodlight has the maps of the sun, and nobody reads the one of the whole place. */ private lent = uniform(0); private own: number;
   private dir = new Vector3(0, -1, 0); private at = new Vector3(1e9, 0, 0); private r = new Vector3(); private u = new Vector3(); private c = new Vector3(); private m = new Vector3();
   constructor(readonly sun: DirectionalLight, o: { far: number; near: number; moving: number; nearSpan: number; movingSpan: number; /** Edges as soft as the distance asks. */ soft?: boolean }) {
-    super(sun);
+    super(sun); this.own = o.nearSpan;
     for (const [size, span, layer] of [[o.far, 400, STATIC], [o.near, o.nearSpan, STATIC], [o.moving, o.movingSpan, MOVING]] as const) {
       const c = new Caster(), s = sun.shadow.clone() as any; c.shadow = s; c.span.set(span, span); s.shadowNode = undefined;
       s.mapSize.set(size, size); s.camera.layers.set(layer); s.autoUpdate = false; s.needsUpdate = true; c.name = `sun-${span}`;
@@ -65,8 +65,14 @@ export class SunShadow extends ShadowBaseNode {
     for (const x of [x0, x1]) for (const y of [LOW, tall]) for (const z of [z0, z1]) { this.m.set(x, y, z); const a = this.m.dot(this.r), b = this.m.dot(this.u); lo.set(Math.min(lo.x, a), Math.min(lo.y, b)); hi.set(Math.max(hi.x, a), Math.max(hi.y, b)); }
     f.span.subVectors(hi, lo).addScalar(4); f.reach = reach; this.put(f, this.m.set((x0 + x1) / 2, 0, (z0 + z1) / 2).addScaledVector(this.r, (lo.x + hi.x) / 2 - this.m.dot(this.r)).addScaledVector(this.u, (lo.y + hi.y) / 2 - this.m.dot(this.u)));
     // the near one follows whoever rides: as wide as it was, as high as the street and its houses
-    const n = this.casters[1], up = Math.abs(this.u.y), flat = Math.sqrt(1 - up * up); n.span.y = Math.min(n.span.x, n.span.x * 0.8 * flat + (tall + 4) * up); n.reach = reach; this.lift = Math.max(0, (n.span.y - n.span.x * 0.8 * flat) / 2 - 4 * up);
+    const n = this.casters[1], up = Math.abs(this.u.y), flat = Math.sqrt(1 - up * up); this.lent.value = 0; n.span.x = this.own; n.span.y = Math.min(n.span.x, n.span.x * 0.8 * flat + (tall + 4) * up); n.reach = reach; this.lift = Math.max(0, (n.span.y - n.span.x * 0.8 * flat) / 2 - 4 * up);
     this.casters[2].reach = 26; this.at.set(1e9, 0, 0); f.shadow.needsUpdate = true;
+  }
+  /** By night the sun is not there and its maps would lie idle: a row of floodlights can have them. `toward`: where the one in front of the rider hangs. It turns
+   *  as he rides past, and whoever stands within `wide` metres throws a shadow away from it, sharp at the shoes and as soft at the end as a lamp `disc` metres wide a metre away makes it. */
+  flood(toward: Vector3, wide: number, disc: number) {
+    const n = this.casters[1]; this.lent.value = 1; this.dir.copy(toward).normalize().negate(); this.r.set(0, 1, 0).cross(this.dir).normalize(); this.u.copy(this.dir).cross(this.r).normalize();
+    const up = Math.abs(this.u.y), flat = Math.sqrt(1 - up * up); n.span.set(wide, wide * flat + 5 * up); n.reach = wide; this.lift = 0; this.disc = disc; this.at.set(1e9, 0, 0);
   }
   /** Metres that the near map looks above the head of the rider: under the road there is nothing to see. */
   private lift = 0;
@@ -102,7 +108,7 @@ export class SunShadow extends ShadowBaseNode {
     return Fn((b: any) => {
       this.setupShadowPosition(b);
       const [far, near, moving] = this.maps, o = this.casters[1].sheet, d = positionWorld.sub(this.centre), half = (o.span as any).mul(0.5);
-      const world = mix(float(near), float(far), smoothstep(0.76, 0.94, max(d.dot(o.right).abs().div(half.x), d.dot(o.up).abs().div(half.y))));
+      const world = mix(float(near), mix(float(far), float(1), this.lent), smoothstep(0.76, 0.94, max(d.dot(o.right).abs().div(half.x), d.dot(o.up).abs().div(half.y))));
       // In a room the maps of the street know nothing: the blinds decide, and whoever stands in between. What is painted already gets no second sun, only the shadow.
       const stood = float(moving).toVar(), seen = float(0).toVar(), bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any;
       If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); (kept as any).assign(float(1).sub(stood.oneMinus().mul(s).mul(PAINTED).mul(bare.oneMinus()))); seen.assign(s.min(stood).mul(bare)); }).Else(() => { seen.assign((world as any).min(stood)); });

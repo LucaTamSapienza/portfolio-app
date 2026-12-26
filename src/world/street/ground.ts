@@ -6,7 +6,7 @@ import { BLACK, GREY, knob, slot } from "../../core/family.ts";
 import { alone } from "../../core/grain.ts";
 import { behind, trail } from "../beam.ts";
 import { rings, type Mirror } from "../mirror.ts";
-import { StreetMaterial, haloMap, open, settle, soft } from "./light.ts";
+import { StreetMaterial, flooded, haloMap, open, settle, soft } from "./light.ts";
 import { bump, dice, lay, pixels, type Macro } from "./surface.ts";
 import { tileOf } from "./wall.ts";
 
@@ -63,13 +63,13 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const at = away.div(half), track = smoothstep(0.3, 0.05, at.sub(0.29).abs().mul(half)).max(smoothstep(0.3, 0.05, at.sub(0.71).abs().mul(half))).mul(slow.r.mul(0.8).add(0.4)).clamp(0, 1).toVar(), grit = smoothstep(0.75, 0.05, half.sub(away).add(slow.g.sub(0.5).mul(0.5))).toVar();
       // paint goes first where the wheels pass, and from the top of the stones: it fades by the metre and it breaks by the grain, never by the hand's breadth in between
       const age = macro(g.mul(0.17)).level(3).r.mul(0.6).add(macro(g.mul(0.71)).level(5).g.mul(0.4)), chalk = white.mul(smoothstep(-0.16, 0.12, age.sub(0.43).sub(track.mul(0.1)).sub(d.h.sub(0.5).mul(0.75)))).mul(0.9).toVar(), tyre = track.mul(chalk.oneMinus()).toVar(), t = tone.sub(0.5);
-      // engines drip where they stand and where they go slowly: between the two bands, never on them
-      const drip = macro(vec2(p.x.mul(0.9).add(p.y.mul(0.013)), p.y.mul(0.071))).toVar(), oil = smoothstep(0.42, 0.95, drip.b.mul(0.5).add(macro(g.mul(vec2(2.3, 2.1))).r.mul(0.5))).mul(exp_(at.sub(0.5).mul(half).add(drip.g.sub(0.5).mul(0.7)).div(0.34))).mul(chalk.oneMinus()).mul(paved).toVar();
+      // engines drip where they stand and where they go slowly: between the two bands, never on them. Blots of every size that run into each other. The sheet is read wide, and twice: read small it came back every half metre, and the oil was a row of dashes
+      const drip = macro(vec2(p.x.mul(0.23).add(p.y.mul(0.013)), p.y.mul(0.071))).toVar(), blot = macro(g.mul(0.31)).r.mul(0.55).add(macro(vec2(g.x.add(g.y), g.y.sub(g.x)).mul(0.093)).b.mul(0.45)), oil = smoothstep(0.5, 0.74, drip.b.mul(0.4).add(blot.mul(0.6))).mul(exp_(at.sub(0.5).mul(half).add(drip.g.sub(0.5).mul(0.7)).div(0.34))).mul(chalk.oneMinus()).mul(paved).toVar();
       // from the saddle the single stones melt into one dark grey: half of what the scan of a bright day shows. Old asphalt is bleached, new patches stay blue-black, and their grain is coarse
       const bare = mix(vec3(0.112, 0.113, 0.114), d.col, 0.5).mul(paint).mul(t.mul(2.2).add(0.76).clamp(0.3, 1.15)).mul(mix(vec3(0.95, 0.98, 1.04), vec3(1.03, 1.0, 0.94), smoothstep(0.38, 0.62, tone))).mul(far.r.sub(0.5).mul(0.45).add(1)).mul(tyre.mul(-0.19).add(1)).mul(mix(float(1), smoothstep(0.15, 0.85, d.h).mul(0.7).add(0.65), later.mul(0.8))); col.assign(mix(mix(bare, vec3(0.17, 0.155, 0.13).mul(d.h.mul(0.4).add(0.8)), grit.mul(0.4)), vec3(0.52, 0.51, 0.47).mul(d.h.mul(0.3).add(0.8)), chalk).mul(k.mul(-0.74).add(1)).mul(oil.mul(-0.34).add(1)));
       // crushed stone, pale heads and black gaps: without it a low sun makes wax of a road. And it is grey: the pink is all in the light
-      col.mulAssign(mix(vec3(1), vec3(0.93, 1.0, 1.07).mul(smoothstep(0.25, 0.8, d.h).mul(0.95).add(0.5)), near.mul(0.65).add(0.35).mul(dry).mul(chalk.mul(-0.7).add(1))));
-      rough.assign(clamp(d.rough.sub(t.mul(0.3)).add(k.mul(0.1)).sub(tyre.mul(mix(0.2, 0.13, dry))).sub(later.mul(0.05)).sub(oil.mul(0.2)), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(later.mul(0.12)).add(0.26).add(near.mul(dry).mul(tyre.mul(-0.3).add(0.62))))); low.assign(clamp(sunk.add(t.mul(-0.1)).add(d.h.sub(0.5).mul(-0.08)).add(grit.mul(0.07)).add(0.1).sub(pour.mul(grit.mul(-0.08).add(0.215))), 0, 1));
+      col.mulAssign(mix(vec3(1), vec3(0.97, 1.0, 1.03).mul(smoothstep(0.25, 0.8, d.h).mul(0.95).add(0.5)), near.mul(0.65).add(0.35).mul(dry).mul(chalk.mul(-0.7).add(1))));
+      rough.assign(clamp(d.rough.sub(t.mul(mix(0.3, 0.12, dry))).add(k.mul(0.1)).sub(tyre.mul(mix(0.2, 0.06, dry))).sub(later.mul(0.05)).sub(oil.mul(mix(0.2, 0.12, dry))), 0.35, 1)); normal.assign(bump(d.n.mul(k.oneMinus()), g, tyre.mul(-0.14).add(later.mul(0.12)).add(0.26).add(near.mul(dry).mul(tyre.mul(-0.3).add(0.62))))); low.assign(clamp(sunk.add(t.mul(-0.1)).add(d.h.sub(0.5).mul(-0.08)).add(grit.mul(0.07)).add(0.1).sub(pour.mul(grit.mul(-0.08).add(0.215))), 0, 1));
       // a rough floor hides most of itself from who skims it: without this a low sun turns all of it into orange sand. The bands still shine, towards the light
       shy.assign(tyre.mul(mix(-0.24, -0.14, dry)).add(mix(0.7, 0.78, dry)).mul(chalk.mul(-0.5).add(1)));
       // skimmed by the eye even old asphalt is a mirror, a poor one: towards a low sun the road turns to pale metal, most of all where the tyres pass
@@ -173,7 +173,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     }
     return vec4(col, 1);
   });
-  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: null, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact };
+  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: null, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact, lampNode: flooded };
   return () => { const m = new StreetMaterial(); Object.assign(m, nodes, { shadowSide: DoubleSide, vertexColors: false, metalness: 0 }); m.userData.wet = !!mirror; return m; };
 }
 const CELLS = new Vector2();

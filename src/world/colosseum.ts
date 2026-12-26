@@ -203,7 +203,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
   });
   const walled = puts.filter((p) => p.piece === "s1x").map((p) => wrap(p.bay));
   /** How far behind the gate the floodlight of the ground storey stands, how wide its arch is, and where on the pavement its light ends. */
-  const BACK = 18, HALF = 1.95, REACH = 13.5;
+  const BACK = 18, HALF = 1.95, REACH = 22;
   const G = info.ground, thrown = Fn(([w]: N[]) => {
     const p = toWall(w).toVar(), i0 = round(p.x), sum = float(0).toVar();
     for (let k = -3; k <= 3; k++) { // each lamp from where it stands: further in where only the inner ring is left, nowhere where the arch is bricked up
@@ -211,7 +211,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
         // the gate stands between the lamp and the street: its bars open like a fan, and go soft as they get far
         gx = p.x.sub(i).mul(W).mul(1.55).div(max(y.add(3.5), 1.6)), bars = cos(gx.mul((Math.PI * 2) / 0.145)).mul(smoothstep(6.2, 0.5, y)).mul(smoothstep(2.15, 1.9, abs(gx))).mul(low.oneMinus()).mul(0.3).add(1); const on = lookup(i, float(0)).mul(shut).toVar(), old = s.mul(s).mul(smoothstep(0.99, 0.8, v)).mul(step(0, u)).mul(step(u, 1)),
         // the arch cuts the light of its lamp like a window: a fan that opens as it goes, and between one and the next the shadow of the pillar, sharp at its foot and lost ten metres out
-        x = abs(p.x.sub(i).mul(W)), q = y.max(0), side = q.add(BACK).div(BACK).mul(HALF), blur = q.mul(0.055).add(0.08).add(low.mul(q.mul(0.12).add(0.35))), fan_ = smoothstep(side.add(blur), side.sub(blur), x).mul(smoothstep(REACH, 6, length(vec2(x.mul(0.9), q)))).mul(smoothstep(5.6, 7.6, y).mul(1.6).add(0.19)).mul(smoothstep(-1.2, 0.4, y)); // it is aimed at the cobbles, which are black and wet, and only brushes the pale slabs
+        x = abs(p.x.sub(i).mul(W)), q = y.max(0), side = q.add(BACK).div(BACK).mul(HALF), blur = q.mul(0.055).add(0.08).add(low.mul(q.mul(0.12).add(0.35))), fan_ = smoothstep(side.add(blur), side.sub(blur), x).mul(smoothstep(REACH, 6, length(vec2(x.mul(0.9), q))).pow(2.1)).mul(smoothstep(5.6, 7.6, y).mul(1.6).add(0.19)).mul(smoothstep(-1.2, 0.4, y)); // it is aimed at the cobbles, which are black and wet, and only brushes the pale slabs
       sum.addAssign(old.mul(0.45).add(fan_.mul(fans)).mul(bars).mul(on).mul(/* where only the inner ring is left nothing stands between the lamps and the square, and they were turned down */ low.mul(-0.72).add(1))); }
     // and where it is strongest the stone is still to be seen: no film holds a lamp and the ground under it
     const e = sum.mul(G.scale).toVar(); return e.div(e.mul(0.13).add(1));
@@ -238,7 +238,7 @@ export async function loadColosseum(ctx: ColosseumContext): Promise<Colosseum> {
     const c = texture(travC, vec2(sx, p.y).div(1.6).add(seed.mul(3))), nn = texture(travN, vec2(sx, p.y).div(1.6).add(seed.mul(3))).ra.mul(2).sub(1), a = texture(macro, w.xz.mul(0.07)), b = texture(macro, w.xz.mul(0.45)), edge = smoothstep(0.035, 0.006, joint.add(b.r.sub(0.5).mul(0.03))), dirt = smoothstep(0.3, 0.85, a.r.mul(0.7).add(b.r.mul(0.35)));
     m.colorNode = vec4(c.rgb.mul(vec3(0.52, 0.56, 0.66)).mul(seed.mul(0.34).add(0.78)).mul(dirt.mul(-0.5).add(1)).mul(edge.mul(-0.7).add(1)), 1);
     const damp = smoothstep(0.05, 0.85, (ctx.kit.wet as N).mul(1.3).sub(a.g.mul(0.5))); m.colorNode = vec4(m.colorNode.rgb.mul(mix(1, 0.55, damp)), 1); m.roughnessNode = mix(clamp(c.a.mul(-0.2).add(0.72).add(edge.mul(0.2)), 0.3, 1), float(0.16).add(b.r.mul(0.16)).add(edge.mul(0.3)), damp);
-    const nw = normalize(vec3(nn.x.mul(0.5).add(b.r.sub(0.5).mul(0.05)), 1, nn.y.mul(0.5).add(b.g.sub(0.5).mul(0.05)))); const lip = varying(normalGeometry as N), front = smoothstep(0.02, 0.6, lip.y.oneMinus()); m.normalNode = normalize(cameraViewMatrix.mul(vec4(mix(nw, normalize(lip.add(nn.x.mul(0.2))), front), 0)).xyz); m.lightMapNode = groundLight.mul(front.mul(-0.75).add(1)).add(vec3(0.074, 0.056, 0.047).mul(base).mul(smoothstep(-1, 4, p.y).mul(0.7).add(0.3)).add(vec3(cool).mul(bounce).mul(smoothstep(2.5, -4, p.y).mul(0.75).add(0.25))).mul(Math.PI)); m.openNode = smoothstep(-1.5, 5, p.y).mul(0.8).add(0.1);
+    const nw = normalize(vec3(nn.x.mul(0.5).add(b.r.sub(0.5).mul(0.05)), 1, nn.y.mul(0.5).add(b.g.sub(0.5).mul(0.05)))); const lip = varying(normalGeometry as N), front = smoothstep(0.02, 0.6, lip.y.oneMinus()); m.normalNode = normalize(cameraViewMatrix.mul(vec4(mix(nw, normalize(lip.add(nn.x.mul(0.2))), front), 0)).xyz); const lamps = groundLight.mul(front.mul(-0.75).add(1)).toVar(); m.lampNode = lamps; m.lightMapNode = lamps.add(vec3(0.074, 0.056, 0.047).mul(base).mul(smoothstep(-1, 4, p.y).mul(0.7).add(0.3)).add(vec3(cool).mul(bounce).mul(smoothstep(2.5, -4, p.y).mul(0.75).add(0.25))).mul(Math.PI)); m.openNode = smoothstep(-1.5, 5, p.y).mul(0.8).add(0.1);
     const o = new Mesh(g, m); o.name = "apron"; o.receiveShadow = true; return o;
   })();
   root.add(apron);
