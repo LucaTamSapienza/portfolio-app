@@ -94,11 +94,11 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     if (placed.size === ORDER.length) {
       /* it goes on for a while by itself: whoever has seen enough can still say so, and the rest of it hurries up */ g.hud.leave(() => { g.hud.leave(null); g.input.emit("back"); });
       await c.wait(0.3); if (R.nodes.cables) R.nodes.cables.visible = true; g.sound.hit("click", 0.5); await c.wait(0.55); g.sound.hit("switch"); booted = 0; const w = works(); if (w) g.rig.play(w, 1.8);
-      await c.tween(1.5, (k, t) => { R.moment("during", "end", k); glow(R, k); spin = 26 * t * t; screen.light = 2.1 * smooth(0.35, 0.6, t); dip = 1 - 0.75 * smooth(0.02, 0.06, t) + 0.55 * smooth(0.1, 0.3, t); }); await c.wait(1.1); g.hud.hush(); g.hud.say("It worked. Ten years later, same habit."); await c.wait(3.5);
+      await c.tween(1.5, (k, t) => { R.moment("during", "end", k); glow(R, k); spin = 26 * t * t; screen.light = 2.1 * smooth(0.35, 0.6, t); dip = 1 - 0.75 * smooth(0.02, 0.06, t) + 0.55 * smooth(0.1, 0.3, t); }); await c.wait(1.1); g.hud.hush(); g.hud.say("It worked.", 2.3); await c.wait(2.9);
     }
     // while nobody looks the scooter goes where it always slept, on its own stain of oil. Then one step back, out of the door: the warm room, him, and her already waiting
     bathe(lulu, null); hers = null; dark.removeFromParent(); const b = r.bike, [bx, , bz] = world(...PARKED), [cx, , cz] = world(...WAITS), G = place.ground; r.mount(); b.place(bx, bz, facing + 0.55, G); r.dismount(g.journey.world, false); r.yaw = Math.atan2(cx - r.x, cz - r.z);
-    Object.assign(r.cat, { x: cx, z: cz, y: G.height(cx, cz), yaw: Math.atan2(r.x - cx, r.z - cz) - 0.5, pace: 0, sit: 1 }); indoors(g, place, null); inside = 0; g.air.mood = null; g.rig.play(yard(), 2.4); await c.wait(4.6);
+    Object.assign(r.cat, { x: cx, z: cz, y: G.height(cx, cz), yaw: Math.atan2(r.x - cx, r.z - cz) - 0.5, pace: 0, sit: 1 }); indoors(g, place, null); inside = 0; g.air.mood = null; g.rig.play(yard(), 2.4); /* the second half of the sentence belongs to who stands in the yard today */ if (booted >= 0) void c.wait(1.1).then(() => { if (!gone) g.hud.say("Ten years later, same habit.", 4.4); }); await c.wait(5);
     await new Promise<void>((d) => { r.board(d); void c.wait(7).then(() => { r.mount(); d(); }); }); g.rig.snap(r.subject());
   };
   return {

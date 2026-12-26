@@ -1,6 +1,5 @@
 // What Luca wears, up close: the weave comes from small tiles laid in metres, the folds from the baked maps.
 import { BufferAttribute, Color, Matrix4, RepeatWrapping, TextureLoader, type Material, type Mesh, type Object3D, type SkinnedMesh, type Texture, Vector3 } from "three/webgpu";
-import { grain } from "../../core/grain.ts";
 import { clamp, smooth } from "../../core/math.ts";
 import type { Look } from "../../core/matter.ts";
 import { crop, shaved } from "./hair.ts";
@@ -41,7 +40,7 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color
   // The oven made every fold as sharp as a crease, and each crease caught its own thread of light: from behind, two metres of satin.
   if (kind === "knit") { l.specular = 0.26; l.rough = 1.1; l.bump = 0.62; } if (kind === "denim") { l.specular = 0.07; l.rough = 1.3; l.bump = 0.3; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
-  if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "visor") { l.opacity = 0.44; l.rough = 0.05; l.fuzz = new Color(0.5, 0.5, 0.5); } if (kind === "acrylic") { l.rough = 0.22; l.specular = 1; l.fuzz = new Color(0.35, 0.35, 0.35); m?.color.setRGB(0.21, 0.22, 0.23); } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
+  if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
 /** Hair follows the head and nothing else, so it hangs from it instead of being bent bone by bone. What it is made of is in hair.ts. */
@@ -105,32 +104,10 @@ export function soles(o: Object3D) {
   });
 }
 
-/** The straps of the helmet share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
+/** An open helmet, and nothing else on it. The straps share the black nylon of the backpack, and on an ivory shell the short one at the nape reads as a hole. On a helmet like this they are leather. */
 export function leather(o: Object3D) {
-  o.getObjectByName("visor")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && /^helmet_rubber/.test(was.name)) { m.material = was.clone(); (m.material as Material).name = "acrylic"; } }); // and the border of a visor is the visor itself, cut and polished: see Rim
+  o.getObjectByName("visor")?.removeFromParent(); // half of Rome rides without one, and pushed up over the forehead it was a smear of white on every picture
   o.getObjectByName("helmet")?.traverse((c) => { const m = c as Mesh, was = m.material as Material; if (m.isMesh && was.name === "strap") { m.material = was.clone(); (m.material as Material).name = "tan"; } });
-}
-
-/** The visor from behind: two millimetres and a half of clear plastic, not a loop of black wire. Its edge is the colour of the glass seen lengthwise and catches the
- *  sky; the sheet is clearer in the middle and has a long reflection across it. Far away the edge gets as wide as a pixel has to be, and no wider: half a pixel came out as a row of dashes. */
-export class Rim {
-  private parts: { m: Mesh; at: Float32Array; out: Float32Array }[] = []; private now = 0;
-  constructor(o: Object3D) {
-    o.getObjectByName("visor")?.traverse((c) => {
-      const m = c as Mesh; if (!m.isMesh) return; const g = m.geometry, p = g.attributes.position, v = new Vector3(), n = g.attributes.normal as BufferAttribute;
-      if (/^visor/.test((m.material as Material).name)) {
-        g.computeBoundingBox(); const { min, max } = g.boundingBox!, col = new Uint8Array(p.count * 4), high = max.y - min.y, wide = max.x - min.x; for (let i = 0; i < p.count; i++) { const y = (p.getY(i) - min.y) / high, x = (p.getX(i) - min.x) / wide - 0.5, side = Math.max(smooth(0.9, 1, y), smooth(0.12, 0, y), smooth(0.4, 0.5, Math.abs(x))), long = Math.exp(-(((y - 0.62 - 0.35 * x) / 0.09) ** 2)) + 0.5 * Math.exp(-(((y - 0.4 - 0.35 * x) / 0.05) ** 2)), k = Math.min(1, 0.34 + 0.6 * side + 0.42 * long); col.set([255, 255, 255, k * 255], i * 4); }
-        m.geometry = g.clone(); m.geometry.setAttribute("color", new BufferAttribute(col, 4, true)); return;
-      }
-      if (!/^acrylic/.test((m.material as Material).name)) return;
-      const at = new Float32Array(p.count * 3), out = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).toArray(at, i * 3); v.fromBufferAttribute(n, i).normalize().toArray(out, i * 3); } m.geometry = g.clone(); m.geometry.setAttribute("position", new BufferAttribute(at.slice(), 3)); this.parts.push({ m, at, out });
-    });
-  }
-  /** `d`: metres from the eye. */
-  see(d: number) {
-    const k = Math.round(clamp(0.95 * grain.value * d - 0.0014, -0.0006, 0.0034) * 4000) / 4000; if (k === this.now) return; this.now = k;
-    for (const { m, at, out } of this.parts) { const p = m.geometry.attributes.position as BufferAttribute, a = p.array as Float32Array; for (let i = 0; i < a.length; i++) a[i] = at[i] + out[i] * k; p.needsUpdate = true; }
-  }
 }
 
 /** A fold of denim is as round as a finger. The ones that fell on him are as thin as the points they are made of, and each caught the lamps along its ridge: satin with

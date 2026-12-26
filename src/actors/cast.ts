@@ -43,7 +43,7 @@ export async function enrol(g: Game) {
       lounge: () => suit("actors/luca_sit.glb"),
       pose(rider, dt) {
         const act = rider.getting === "off" || rider.getting === "on" || rider.doing; if (rider.doing !== was) { was = rider.doing; if (was) l.play(was as "idle"); drop(); } l.regard(rider.cat.out ? sight.set(rider.cat.x, rider.cat.y + 0.2, rider.cat.z) : null); l.update(dt, act ? "act" : rider.mode === "ride" ? "ride" : "walk", rider.pace, rider.bike, rider.body);
-        const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; l.rim.see(Math.hypot(eye.x - me.x, eye.y - me.y - 0.8, eye.z - me.z)); const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0), g.light.halo, g.light.hem);
+        const eye = g.rig.camera.position, me = rider.subject(); lid.visible = rider.mode !== "ride" && !rider.getting; const dark = Math.max(g.air.hour.power > 0 ? 0 : 1, g.air.cloud, 1 - g.journey.open); wears.set(rider.bike.wet, dark, smooth(0.2, 0.55, g.air.toSun.y), eye.x - me.x, eye.y - me.y, eye.z - me.z, !g.rig.camera.layers.isEnabled(0), g.light.halo, g.light.hem);
         if (rider.body.root !== ridden) wears.add([(ridden = rider.body.root)]);
       },
     };

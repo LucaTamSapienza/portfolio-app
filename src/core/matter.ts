@@ -172,7 +172,7 @@ export function samples() {
   for (const m of [lacquer(), solid(), clear()]) { const o = new Mesh(t, m); o.receiveShadow = true; g.add(o); } return g;
 }
 
-const LACQUERED = /^(paint|helmet_shell)$/, THROUGH = /^(glass|visor)/;
+const LACQUERED = /^(paint|helmet_shell)$/, THROUGH = /^glass/;
 /** A material that came with a model, as one of the three. */
 export function matter(src: Material, tweak?: (look: Look, m: MeshStandardNodeMaterial) => void): MeshStandardNodeMaterial {
   const s = src as any, maps = [s.map, s.roughnessMap ?? s.metalnessMap ?? s.aoMap, s.normalMap] as (Texture | null)[]; if (maps[0]) maps[0].colorSpace = SRGBColorSpace;

@@ -123,6 +123,8 @@ const SEAT = 40;
 // in the grass, three metres behind the kerb: any closer and the eye that follows the ride goes through every one of them
 p.line("lamp_roman", "anello", "R", 10, 240, 24, 6.2, { r: 0.18 });
 p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 });
+// and on the kerb under the high walls of the two ramps: with nothing but the lanterns behind them, going down was a third of a picture gone black
+p.line("lamp_roman", "salita_o", "L", 20, L0 - 38, 25, 0.42, { r: 0.18 }).line("lamp_roman", "salita_e", "L", 40, L1 - 16, 25, 0.42, { r: 0.18 });
 // this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
 p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });
 // and two behind the first house: without it the side that looks at the hill was a black hole cut in the evening
