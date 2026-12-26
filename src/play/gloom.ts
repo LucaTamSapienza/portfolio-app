@@ -10,6 +10,7 @@ import { clamp, noise1, rng, smooth } from "../core/math.ts";
 import type { Game } from "../game.ts";
 import { HaloSheet } from "../world/halo.ts";
 import type { Place } from "../world/place.ts";
+import { doors } from "./volsci.ts";
 
 const { attribute, cameraPosition, cameraProjectionMatrix, exp, float, floor, fract, hash, max, mix, positionGeometry, positionView, screenSize, select, smoothstep, time, uniform, uniformArray, varying, vec2, vec3 } = TSL as any;
 type N = any;
@@ -17,16 +18,20 @@ type N = any;
 const LEAD = [0.35, 0.405, 0.475] as const, WARM = new Color(1, 0.56, 0.22);
 /** Height of a wall lamp, and its light one metre away. */
 const HIGH = 4.55, POWER = 7.5;
+/** Half the height of a shop door, and what a lit room sends out of it. */
+const DOOR = 1.3, ROOM = 6.8;
 
 export class Gloom {
   /** 0 a clear day, 1 the belly of the storm. */
-  readonly shade = new Color(1, 1, 1); /** What the light of a clear day is worth here, and with the storm over it. */ private clear = new Color(1, 1, 1); private cast = new Color(); private at: Vector2[]; private on: Vector4[] = []; private halo: HaloSheet | null = null; private lens: MeshStandardNodeMaterial | null = null; private softs = new Map<Soft, Matrix3[]>(); private was = 0; private t = 0; private lit: number[]; private drawn = -1;
+  readonly shade = new Color(1, 1, 1); /** What the light of a clear day is worth here, and with the storm over it. */ private clear = new Color(1, 1, 1); private cast = new Color(); private at: Vector2[]; private on: Vector4[] = []; private halo: HaloSheet | null = null; private lens: MeshStandardNodeMaterial | null = null; private softs = new Map<Soft, Matrix3[]>(); private was = 0; private t = 0; private lit: number[]; private drawn = -1; /** The shops that are open, and how much their light counts by now: under the sun nobody sees it. */ private doors; private open = uniform(0);
   constructor(readonly g: Game, readonly place: Place) {
-    this.at = place.plan.props.filter((p) => p.type === "lamp_wall").map((p) => new Vector2(p.x, p.z)); this.lit = this.at.map(() => 0); if (place.level) { this.clear = place.level.light.shade?.clone() ?? this.clear; place.level.light.shade = this.cast; } this.cast.copy(this.clear);
+    this.doors = doors(place); this.at = place.plan.props.filter((p) => p.type === "lamp_wall").map((p) => new Vector2(p.x, p.z)); this.lit = this.at.map(() => 0); if (place.level) { this.clear = place.level.light.shade?.clone() ?? this.clear; place.level.light.shade = this.cast; } this.cast.copy(this.clear);
     if (this.at.length && place.level) {
       const xs = this.at.map((p) => p.x), zs = this.at.map((p) => p.y), box: [number, number, number, number] = [Math.min(...xs) - 16, Math.min(...zs) - 16, Math.max(...xs) + 16, Math.max(...zs) + 16]; this.on = this.at.map((p) => new Vector4(p.x, p.y, 0, 0)); const L = uniformArray(this.on);
       const pool = (xz: any) => { let sum: any = float(0); for (let i = 0; i < this.on.length; i++) { const l = L.element(i), d = vec2(xz).sub(l.xy), r2 = d.dot(d).add(HIGH * HIGH); sum = sum.add(l.z.mul(HIGH * POWER).div(r2.mul(r2.sqrt()))); } return sum; };
-      this.halo = new HaloSheet(g.stage.renderer, pool, box, WARM.clone(), 512, 512); this.halo.lamp = new Vector2(HIGH, POWER); place.level.light.halo = this.halo;
+      // a door is a sheet of light as tall as a man: straight ahead of it the pavement has the most, along the wall nothing, and the legs of the chairs in front of it have a lit side
+      const spill = (xz: N) => { let sum: N = vec3(0); for (const q of this.doors) { const d = vec2(xz).sub(vec2(q.x, q.z)), r2 = d.dot(d).add(DOOR * DOOR + 0.5), k = d.dot(vec2(q.dx, q.dz)).max(0).mul(ROOM * q.power).div(r2.mul(r2)); sum = sum.add(vec3(DOOR, d.x.negate(), d.y.negate()).mul(k)); } return sum.mul(this.open); };
+      this.halo = new HaloSheet(g.stage.renderer, pool, box, WARM.clone(), 512, 512, this.doors.length ? spill : undefined, true); this.halo.lamp = new Vector2(HIGH, POWER); place.level.light.halo = this.halo;
     }
     // everything that stands still was given its light once, for a clear day
     place.root.traverse((o: Object3D) => { const s = o.userData.soft as Soft | undefined; if (s && !this.softs.has(s)) this.softs.set(s, s.at.map((m) => m.clone())); for (const m of [(o as Mesh).material].flat() as any[]) if (m?.name === "light_lamp") this.lens = m; });
@@ -35,13 +40,14 @@ export class Gloom {
   /** Light of the lamps on six sides of something at a point. */
   private shine(x: number, y: number, z: number, put: (side: number, e: number) => void) {
     for (let i = 0; i < this.at.length; i++) { if (this.lit[i] < 0.01) continue; const dx = this.at[i].x - x, dy = HIGH - y, dz = this.at[i].y - z, r2 = dx * dx + dy * dy + dz * dz + 0.2; if (r2 > 600) continue; const k = (this.lit[i] * POWER) / (r2 * Math.sqrt(r2)); put(dx > 0 ? 0 : 1, Math.abs(dx) * k); put(2, Math.max(0, dy) * k); put(3, Math.max(0, dy) * k * 0.15); put(dz > 0 ? 4 : 5, Math.abs(dz) * k); }
+    for (const q of this.doors) { const dx = q.x - x, dz = q.z - z, out = -(dx * q.dx + dz * q.dz), r2 = dx * dx + dz * dz + 0.8; if (out <= 0 || r2 > 90) continue; const k = (out * ROOM * q.power * (this.open.value as number)) / (r2 * r2); put(dx > 0 ? 0 : 1, Math.abs(dx) * k); put(dz > 0 ? 4 : 5, Math.abs(dz) * k); put(3, k * 0.4); }
   }
   /** The nearest lamps that are on, one for each of `out`: rain is seen against them. */
   nearest(x: number, z: number, out: Vector4[]) { const near = this.at.map((p, i) => [(p.x - x) ** 2 + (p.y - z) ** 2, i]).filter(([, i]) => this.lit[i] > 0.05).sort((a, b) => a[0] - b[0]); out.forEach((o, k) => { const q = near[k]; if (q) o.set(this.at[q[1]].x, HIGH, this.at[q[1]].y, this.lit[q[1]] * POWER); else o.set(x, HIGH, z, 0); }); }
   /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. `flash`: a bolt lights the whole sky, so every shadow with it. */
   update(dt: number, dark: number, on: number, flash = 0) {
     this.t += dt; this.g.air.lift = 1 + 0.42 * dark; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; this.cast.copy(this.clear).multiply(s).multiplyScalar(1 - 0.33 * dark); /* the shade of a clear noon is full of blue sky: a storm has none of it */ daylight.now = (s.r * 0.25 + s.g * 0.65 + s.b * 0.1) * (1 - 0.33 * dark); let sum = 0;
-    this.at.forEach((_, i) => { const k = clamp(on * 2.2 - i * 0.13, 0, 1), cold = k > 0 && k < 1 ? (Math.sin(this.t * 41 + i * 9) * Math.sin(this.t * 13 + i) > 0.1 ? 1 : 0.15) : 1; this.lit[i] = smooth(0, 1, k) * cold; this.on[i].z = this.lit[i]; if (this.place.bulbs[i]) this.place.bulbs[i].on = this.lit[i]; sum += this.lit[i] * (i + 1); });
+    this.at.forEach((_, i) => { const k = clamp(on * 2.2 - i * 0.13, 0, 1), cold = k > 0 && k < 1 ? (Math.sin(this.t * 41 + i * 9) * Math.sin(this.t * 13 + i) > 0.1 ? 1 : 0.15) : 1; this.lit[i] = smooth(0, 1, k) * cold; this.on[i].z = this.lit[i]; if (this.place.bulbs[i]) this.place.bulbs[i].on = this.lit[i]; sum += this.lit[i] * (i + 1); }); this.open.value = smooth(0.1, 0.7, dark); sum += (this.open.value as number) * 0.31;
     if (this.lens) { const k = this.lit.reduce((a, b) => a + b, 0) / Math.max(1, this.lit.length); this.lens.emissive.copy(WARM); this.lens.emissiveIntensity = 26 * k; }
     if (this.halo && Math.abs(sum - this.drawn) > 1e-3) { this.drawn = sum; this.halo.draw(); }
     if (Math.abs(now - this.was) > 0.004) { this.was = now; for (const [q, first] of this.softs) first.forEach((m, k) => { const e = m.elements, o = q.at[k].elements; for (let i = 0; i < 9; i++) o[i] = e[i] * (i % 3 === 0 ? s.r : i % 3 === 1 ? s.g : s.b); }); }
