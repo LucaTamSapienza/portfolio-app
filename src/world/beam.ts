@@ -13,12 +13,13 @@ const tail = { at: uniform(new Vector3(0, -99, 0)), on: uniform(0) };
 /** Whether this point is near enough to see any of it: the rest of the street does not pay. */
 export const behind = (): any => tail.on.greaterThan(0).and(positionWorld.sub(tail.at).length().lessThan(4));
 /** The red that lies on wet ground under a tail lamp. In the picture of the street upside down the lens is four pixels wide, and lost: here it is worked out.
- *  Water that leans by half the angle between the eye and the lamp shows it; a road leans up and down all the time and hardly sideways, so it is a stripe towards the eye. `lean`: slope of this stone. */
-export const trail = (lean: any): any => {
+ *  Water that leans by half the angle between the eye and the lamp shows it; a road leans up and down all the time and hardly sideways, so it is a stripe towards the eye. `lean`: slope of this stone;
+ *  `rain` (0 to 1) feeds the stripe much more than the blush: a storm is still daylight, and in daylight a metre of red ground is a neon sign under a scooter. */
+export const trail = (lean: any, rain: any): any => {
   const w = positionWorld, e = normalize(cameraPosition.sub(w)).toVar(), l = tail.at.sub(w).toVar(), d = l.length().max(0.05).toVar(), h = e.add(l.div(d)).toVar(), s = h.xz.div(h.y.max(0.05)), a = normalize(e.xz.add(1e-5)).toVar(), up = dot(s, a).add(lean.y.mul(2.2)), side = s.x.mul(a.y).sub(s.y.mul(a.x)).add(lean.x);
   // and even where it is dry a metre of road blushes under the lens
   const stripe = exp(up.div(0.3).pow(2).negate()).mul(exp(side.div(0.05).pow(2).negate()).mul(0.75).add(exp(side.div(0.15).pow(2).negate()).mul(0.25))).mul(smoothstep(4, 1.5, d)), blush = exp(dot(l.xz, l.xz).div(-0.42)).mul(0.9);
-  return vec3(1, 0.035, 0.016).mul(stripe.add(blush)).mul(tail.on);
+  return vec3(1, 0.035, 0.016).mul(stripe.mul(rain.mul(0.06).add(0.012)).add(blush.mul(rain.mul(0.013).add(0.012)))).mul(tail.on);
 };
 
 export class Beam extends SpotLight {

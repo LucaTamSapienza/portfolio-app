@@ -289,7 +289,18 @@ def crate(p):
         for sg in (-1, 1): p.box((0, .05 + k * .1, sg * .17), (.5, .07, .012), tint=col("#8b6d45"), own=0, rough=.9, faces="fbud"); p.box((sg * .25, .05 + k * .1, 0), (.012, .07, .34), tint=col("#81643f"), own=0, rough=.9, faces="lrud")
     p.box((0, .01, 0), (.5, .015, .34), tint=col("#75593a"), own=0, rough=.9, faces="ud")
 def bottle(p):
-    p.tube([(-.12, .036, 0), (.06, .036, 0)], .035, 8, tint=col("#5f7f62"), own=0, rough=.15); p.tube([(.06, .036, 0), (.15, .036, 0)], .014, 6, tint=col("#5f7f62"), own=0, rough=.15)
+    """A beer somebody finished, lying where it rolled: shoulders, neck and lip, thick dark glass (the colour is the piece's own), what the rain has left of the label."""
+    L = [(0, -.138), (.024, -.145), (.033, -.142), (.0365, -.134), (.0365, .012), (.0352, .030), (.0296, .058), (.0212, .084), (.0163, .102), (.0140, .127), (.0137, .131), (.0166, .133), (.0166, .142), (.0128, .1455), (.0098, .1440), (.0088, .120)]
+    def turn(prof, a0, a1, n, **k):
+        prof = np.array(prof, float); d = np.gradient(prof, axis=0); m, Q, N, F = len(prof), [], [], []
+        for j in range(n + 1):
+            a = a0 + (a1 - a0) * j / n; o = v3(0, np.sin(a), np.cos(a))
+            for (r, x), (dr, dx) in zip(prof, d): Q.append(v3(x, .0365, 0) + o * r); N.append(unit(o * dx - X * dr))
+            if j: c = (j - 1) * m; F += [t for i in range(m - 1) for t in ((c + i, c + i + 1, c + m + i + 1), (c + i, c + m + i + 1, c + m + i))]
+        p.b.add(p.n, "prop", Q, N, F, (0, 0), (*k.get("tint", WHITE)[:3], .5), (k["rough"], 0, k["own"], k["grime"]))
+    turn(L, 0, 2 * np.pi, 12, rough=.09, own=1, grime=.25); turn([(.0368, -.098), (.0368, -.018)], .35, 4.1, 8, tint=col("#a39678"), rough=.85, own=0, grime=.7); turn([(.0370, -.070), (.0370, -.046)], .9, 3.3, 6, tint=col("#74302a"), rough=.85, own=0, grime=.7)
+GLASS = ("#2f5237", "#40291a")      # green or brown, by where it lies: no die is thrown, or everything placed after it would move
+def spent(q): return GLASS[int(abs(q[0] * 7.3 + q[1] * 3.1)) % 2]
 def flagpole(p):
     p.tube([(0, 0, 0), (0, .9, 1.5)], .022, 6, tint=col("#b9b5a8"), own=0, rough=.4); n = 7; Q, N = [], []
     for i in range(n): t = i / (n - 1); x = .05 * np.sin(t * 9); [(Q.append(v3(x * (1 - k * .3) + .04 * k * np.sin(t * 5), .9 - (1 - t) * .55 - k * .72, 1.5 - (1 - t) * .9)), N.append(unit(v3(1, 0, -np.cos(t * 9) * .5)))) for k in (0, 1)]

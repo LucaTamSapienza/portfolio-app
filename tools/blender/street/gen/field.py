@@ -123,7 +123,7 @@ class Field:
         for _ in range(46):
             d, sg = rng.uniform(130, s.main.length - 20), rng.choice([-1, 1]); q = s.main.at(d, sg * (s.main.width / 2 + 1.6 + rng.exponential(4)))[0]
             if not s.free(q): continue
-            k = rng.choice(["bag", "tyre", "crate", "bottle"], p=[.4, .15, .15, .3]); s.S.parts.place(k, getattr(K, k), s.at(q), rng.uniform(0, 6), rng.uniform(.85, 1.15), rng.choice(["#e6e3da", "#7fa3b8", "#c9b45a", "#d9d6cc"]) if k == "bag" else "#ffffff", rng.random())
+            k = rng.choice(["bag", "tyre", "crate", "bottle"], p=[.4, .15, .15, .3]); s.S.parts.place(k, getattr(K, k), s.at(q), rng.uniform(0, 6), rng.uniform(.85, 1.15), rng.choice(["#e6e3da", "#7fa3b8", "#c9b45a", "#d9d6cc"]) if k == "bag" else K.spent(q) if k == "bottle" else "#ffffff", rng.random())
 
 def heath(seed):
     """A square pace of dry grass, knee high: stalks from everywhere and not from one root, so that a hundred of these are a slope and not a hundred plants."""

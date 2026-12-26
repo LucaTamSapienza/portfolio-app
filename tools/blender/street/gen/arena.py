@@ -138,7 +138,7 @@ def verge(S, rng):
                     blades(S, q, y(*q) - .02 * steep, rng, .20 if off < r.width / 2 + 3 else .15)
         for d in np.arange(6, r.length - 4, 21.0):      # what falls out of a pocket
             q = r.at(d + rng.uniform(-3, 3), rng.choice([-1, 1]) * (r.width / 2 + max(r.walkL, r.walkR) + rng.uniform(.3, 1.6)))[0]
-            if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): rng.random(); S.parts.place("bottle", K.bottle, v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), "#bdb8ac", rng.random())
+            if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): rng.random(); S.parts.place("bottle", K.bottle, v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), K.spent(q), rng.random())
     path = LineString(P.d["route"]); near = sorted((path.distance(Point(float(o[0][0]), float(o[0][2]))), *np.round(o[0], 1).tolist()) for k, v in S.parts.items.items() if re.fullmatch(r"(tall|straw|grass|dry|weed)(wisp)?\d", k) for o in v if o[0][1] < 10)      # on top of the tunnels it may grow where it likes
     if near and near[0][0] < .8: raise SystemExit(f"verge: grass under the wheels: {near[:6]}")
     print(f"   verge: the nearest blade is {near[0][0]:.2f} m from the line of the ride")

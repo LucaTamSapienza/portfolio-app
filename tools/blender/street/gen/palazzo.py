@@ -185,7 +185,10 @@ def umbertino(S, b):
         S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2.6], rng, 1.0 if front else 1.4)
         if S.night:
             for u in np.arange(min(w / 2, 5.0), w - 2, 15.0):
-                u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6); q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
+                u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6)
+                free = lambda q: min([max(h[0] - q, q - h[1]) for h in o.holes if h[2] < fl + 4.6 and h[3] > fl + 2.6], default=9)      # nobody hangs a lantern in front of a window: it would burn the frame white
+                if free(u) < .5: u = min(np.arange(.6, w - .5, .1), key=lambda q: abs(q - u) + 20 * max(0, .5 - free(q)))
+                q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
     top(S, ch, poly, T + .3, rng)
 
 def yard(S, b, o, w, n, fl, H0, H, T, y0, shut, iron, stone, i, half=None):

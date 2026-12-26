@@ -1,6 +1,6 @@
 """What the railway, the city and the archaeologists built: long walls, a viaduct, site fences, low walls of stone."""
 import numpy as np
-from shapely.geometry import Polygon, box as sbox
+from shapely.geometry import Point, Polygon, box as sbox
 from .mesh import LENT, UP, v3, unit, hexrgb
 from . import parts as K, parapet, scalo, skin
 
@@ -105,7 +105,9 @@ def wall(S, w, seed):
             o.S, o.U, o.N = S, U3, N3; o.at = lambda u, y, q=0.0: O + U3 * u + UP * y + N3 * (th / 2 + q)
             clear = not bends or min(H - .55, 3.0) + g0 + slope * step / 2 - max(float(S.plan.y(*(O + U3 * step / 2 + N3 * e)[[0, 2]])) for e in (-1.6, -.8, .8, 1.6)) > .95      # not where the bank buries the wall up to its lamp: it would be a lantern planted in the earth
             if w["style"] == "tuff" and S.night and since > 15 and clear:      # the old walls are lit by a lantern here and there, with dark between them
-                since = 0.0; q = o.at(step / 2, g0 + slope * step / 2 + min(H - .55, 3.0)); S.parts.place("lantern", K.lantern(), q, float(np.arctan2(N3[0], N3[2])), 1, "#ffffff", rng.random()); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N3 * .72 - UP * .05), 0])
+                since = 0.0; q = o.at(step / 2, g0 + slope * step / 2 + min(H - .55, 3.0)); die = rng.random(); glass = Point(*(q + N3 * .7)[[0, 2]])
+                if not any(Polygon(b["poly"]).buffer(.7).contains(glass) for b in S.plan.d["buildings"]):      # not where a house stands in front of the wall: its arm would come out of somebody's window
+                    S.parts.place("lantern", K.lantern(), q, float(np.arctan2(N3[0], N3[2])), 1, "#ffffff", die); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N3 * .72 - UP * .05), 0])
             # the wall goes down the hill and its top with it: above the top there is an opening, and nobody writes on an opening
             if H > 3 and not mural: S.tags(o, (g0 + g1) / 2, step, ([(x - .5, x + .5, 0, 99, 0) for x in np.arange(butt / 2, step, butt)] if butt else []) + [(x, x + 1, min(g0 + slope * x, g0 + slope * (x + 1)) + H + .25, 999, 0) for x in range(int(step) + 1)], rng, 1.3)
             if H > 3 and rng.random() < .35: S.over(O, U3, N3, step * .6, g0 + H + .1, rng)

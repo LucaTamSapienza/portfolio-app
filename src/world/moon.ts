@@ -1,4 +1,4 @@
-// A full moon, twice as wide as it really is: as wide as everybody remembers it. It hangs where the outer wall of the Colosseum is broken, and the
+// A full moon, half again as wide as it really is: as wide as everybody remembers it. Wider than that, it was a lamp. It hangs where the outer wall of the Colosseum is broken, and the
 // puddles have it too. Its seas are the real ones, roughly, and hardly there: a film that sees lit stone at night burns the moon almost white. With its face drawn on it, it was a medal.
 import { Color, DataTexture, LinearFilter, Mesh, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3, type Camera } from "three/webgpu";
 import { uniform } from "three/tsl";
@@ -10,7 +10,7 @@ import { DRY, MIRRORED } from "./sun.ts";
 export const moonrise = { up: uniform(0), at: uniform(new Vector3(0, 0, -1)) };
 
 /** Side of the picture in diameters: there is room for the glow of the damp air. */
-const ROOM = 9, FAR = 420, SIZE = Math.tan((1.05 * Math.PI) / 180) * FAR;
+const ROOM = 9, FAR = 420, SIZE = Math.tan((0.84 * Math.PI) / 180) * FAR;
 const SEAS = [[-0.42, 0.3, 0.36], [0.2, 0.42, 0.24], [0.42, 0.14, 0.22], [-0.55, -0.1, 0.34], [-0.2, -0.42, 0.2], [0.62, -0.08, 0.14]];
 
 function picture() {
