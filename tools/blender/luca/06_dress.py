@@ -215,10 +215,31 @@ for s in 'lr':
     for i, r in enumerate(rr[-m - 1:]):
         x[r] += line[i] - c[i]
     x[rr[-1]] += (x[rr[-1]].mean(0) - x[rr[-1]]) * .10             # the edge turns in a little
-    if throws:                                                    # ribs hold on to a wrist, also when the arm points at the ceiling
-        for r in rr[-m - 1:]:
-            c_ = x[r].mean(0); wide = np.linalg.norm(x[r] - c_, axis=1).mean()
-            x[r] = c_ + (x[r] - c_) * min(1, .0335 / wide)
+if throws:
+    # The simulation let the sleeve slide off to one side of a raised arm. A sleeve has an arm in the middle of it: the rings below the elbow go back round
+    # the bone, never tighter than a forearm in a shirt, and the ribs sit square on the wrist.
+    for s in 'lr':
+        rr = info['polo']['sleeves'][s]; m = info['polo']['cuff']; low_ = np.zeros(len(x))
+        el, wr = (np.array(rig.pose.bones[n + s].matrix.translation) for n in ('lowerarm_', 'hand_'))
+        long_ = np.linalg.norm(wr - el); ax = (wr - el) / long_; e1 = np.cross(ax, (0, 1., .2)); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
+        first = len(rr) - m - 1; ends = ((x[rr[-1]] - el) @ ax).mean(); more = max(0, long_ - .028 - ends); print('CUFF', which, s, 'ends', round(float(long_ - ends) * 1000), 'mm before the wrist, goes on by', round(float(more) * 1000))
+        for i, r in enumerate(rr):
+            q = x[r] - el; t_ = q @ ax; at = t_.mean()
+            if at < .03 and i < first:
+                continue
+            on = 1. if i >= first else float(np.clip((at - .03) / .06, 0, 1))
+            p_ = q - np.outer(t_, ax); c_ = p_.mean(0); off_ = np.linalg.norm(c_); p_ = p_ - c_ * max(0, 1 - (.006 if i < first else 0) / max(off_, 1e-6))
+            rad = np.linalg.norm(p_, axis=1); lean = np.clip((i - first + 7) / 7, 0, 1)
+            if i >= first:
+                a_ = np.unwrap(np.arctan2(p_ @ e2, p_ @ e1)); way = np.sign(a_[-1] - a_[0]) or 1; go = way * 2 * np.pi * np.arange(len(r)) / len(r); a_ = go + (a_ - go).mean()
+                p_ = (np.outer(np.cos(a_), e1) + np.outer(np.sin(a_), e2)) * (.0335 if i < len(rr) - 1 else .0318)
+            else:
+                least = np.interp(at / long_, [.1, .5, 1], [.046, .041, .036])
+                p_ *= (np.clip(rad, least, least + .013) / np.maximum(rad, 1e-6))[:, None]
+                low_[r] = 1
+            new = el + np.outer(at + more * np.clip(at / ends, 0, 1) + (t_ - at) * (1 - lean), ax) + p_
+            x[r] += (new - x[r]) * on
+        x = average(polo, x, 3, .5, low_)
 for i, r in enumerate(info['polo']['rings'][:6]):                     # and so does the band at the bottom
     ring_fit(x, r, 22, .75 - .08 * i)
     if i < 2:

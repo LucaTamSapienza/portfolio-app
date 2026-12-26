@@ -90,6 +90,16 @@ def belted(o, x, moved, w):
             m = np.zeros_like(p); np.add.at(m, e[:, 0], mv[e[:, 1]]); np.add.at(m, e[:, 1], mv[e[:, 0]]); m /= many
             p += np.where(np.linalg.norm(mv, axis=1, keepdims=True) > 0, mv, m)
         print('BELT', name, 'was inside', int(was), 'moved at most', round(float(np.linalg.norm(mv, axis=1).max()) * 1000, 1)); return p
+    # and the band goes there all in one piece: what each point does is what the points a thumb around it do
+    zone = np.where((over < .24) & (w[:, up].sum(1) < .2))[0]; far = np.linalg.norm(x[zone][:, None] - x[zone][None], axis=2); near = np.exp(-(far / .014) ** 2); near[far > .04] = 0
+    soft = np.clip(1 - (over[zone] - .10) / .13, 0, 1)[:, None]; still = {}
+    for k, q in moved.items():
+        go = (q - x)[zone]
+        mid_ = np.array([np.median(go[f < .03], axis=0) for f in far]); lost = np.linalg.norm(go - mid_, axis=1) > .012; go[lost] = mid_[lost]
+        for _ in range(3):
+            go = near @ go / near.sum(1, keepdims=True)
+        still[k] = q.copy(); still[k][zone] = x[zone] + (q - x)[zone] * (1 - soft) + go * soft; print('BAND', k, 'strays', int(lost.sum()), 'of', len(zone))
+    moved = still
     return clear(x, J['x'], 'aim'), {k: clear(q, J['moved'][k], k) for k, q in moved.items()}, w
 
 
