@@ -233,7 +233,8 @@ def rationalist(S, b):
             for f in range(1, n): o.band(fl + f * H + .28, [(0, 0), (.05, .01), (.05, .16), (0, .18)], mat="slab", col=(.74, .71, .65), mask=(.35, 0, .2, 0), dens=5)
             pt = fl + .85 - (.10 if deep else .045); ph = pt - fl + .10      # the plinth stops right under the sills: they rest on it, and the frames rest on them
             for k in range(nb + 1): u = np.clip(k * w / nb, .3, w - .3); o.rise("pilaster", u, pt, T, .275); o.trims.append((u - .28, u + .28, pt, T, "pilaster")); o.box(u, (pt + T) / 2 - .02, .04, .55, T - pt - .04, .14, "slab", (.79, .76, .695), age=.5, bevel=.008, mask=(.25, 0, .25, 0), dens=5, faces="flr")
-            for x0, x1 in ((0, w),) if not front else ((0, us[mid] - 1.3), (us[mid] + 1.3, w)): o.plinth(x0, x1, pt); x0, x1 = x0 - .11 * (x0 == 0 and S.plan.name == "minerva"), x1 + .11 * (x1 == w and S.plan.name == "minerva");      # two plinths meet at the corner, or a finger of bright wall stands between them
+            for x0, x1 in ((0, w),) if not front else ((0, us[mid] - 1.3), (us[mid] + 1.3, w)):
+                o.plinth(x0, x1, pt); x0, x1 = x0 - .11 * (x0 == 0 and S.plan.name == "minerva"), x1 + .11 * (x1 == w and S.plan.name == "minerva");      # two plinths meet at the corner, or a finger of bright wall stands between them
                 o.box((x0 + x1) / 2, pt - ph / 2, .05, x1 - x0, ph, .12, "slab", (.70, .672, .62) if S.plan.name != "minerva" else (.36, .345, .315), age=.7, mask=(.1, .8, 0, 0), dens=6, faces="fulr" if front else "fu")
             if S.plan.name == "sanlorenzo": written(S, o, fl, pt, w, us, mid if front else None)
         if skin != "slab": o.skin(y0, low, "slab", trav, cap=False)
