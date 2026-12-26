@@ -17,6 +17,12 @@ def lathe(S, ch, prof, c, n=32, tint=(1, 1, 1), turn=0.0, squash=1.0):
         S.bag.add(ch, "far", P, np.concatenate([N, N]), F, np.stack([np.tile(a * max(r0, r1), 2), np.repeat([y0, y1], n + 1)], 1), (*tint, .4), PLAIN)
 def block(S, ch, c, size, yaw=0.0, tint=(1, 1, 1), mask=PLAIN, faces="lrfbu", uv0=(0, 0)):
     U, W = v3(np.cos(yaw), 0, -np.sin(yaw)), v3(np.sin(yaw), 0, np.cos(yaw)); S.bag.box(ch, "far", np.asarray(c, float), U, UP, W, size, tint=(*tint, .4) if len(tint) == 3 else tint, mask=mask, faces=faces, lm=False, uv0=uv0)
+def shrub(S, ch, c, r, h, turn, tint, fine=True):
+    """Oleander in a tub, a lemon, a jasmine gone wild: a lump, never the same from two sides. As a box it was the only thing in Rome with corners made by a ruler and leaves on it."""
+    n, rings = (6, ((.62, 0), (1, .48), (.60, .86))) if fine else (4, ((.75, 0), (1, .55))); a = turn + np.arange(n) / n * 2 * np.pi; m = len(rings); i = np.arange(n); j = (i + 1) % n
+    wide = lambda y: r * (1 + .24 * np.sin(a * 2 + turn * 7 + y * 2.1) + .13 * np.sin(a * 3 - turn * 11 + y)); P = np.vstack([*(np.stack([np.cos(a) * k * wide(y), np.full(n, y * h) + .07 * h * np.sin(a * 2 + turn * 5 + y * 9), np.sin(a) * k * wide(y)], 1) for k, y in rings), [[.12 * r, h, -.08 * r]]])
+    F = np.concatenate([*(np.concatenate([np.stack([i + b, i + b + n, j + b + n], 1), np.stack([i + b, j + b + n, j + b], 1)]) for b in range(0, (m - 1) * n, n)), np.stack([i + (m - 1) * n, np.full(n, m * n), j + (m - 1) * n], 1)])
+    N = P - [0, h * .35, 0]; N = N / np.linalg.norm(N, axis=1)[:, None]; S.bag.add(ch, "far", np.asarray(c, float) + P, N, F, P[:, [0, 1]], [(*(np.array(tint) * k), .4) for k in np.interp(P[:, 1], [0, h], [.45, 1.12])], PLAIN)
 def roof(S, ch, c, w, d, h, yaw, tint, hip=.5, over=.45):
     """Four slopes of tiles over a house `w` x `d`, ridge along the longer side."""
     if d > w: w, d, yaw = d, w, yaw + np.pi / 2
@@ -105,7 +111,7 @@ def panorama(S, w, base):
             else:
                 # a terrace: a parapet, the room of the stairs, the plants somebody carries water to
                 block(S, ch, c + UP * (h + .4), (wd, .8, dp), yaw, tuple(col * .96)); top = .8; block(S, ch, on(rng.uniform(-.5, .5), 2.0, rng.uniform(-.4, .4)), (wd * rng.uniform(.22, .4), 2.7, dp * rng.uniform(.3, .5)), yaw, tuple(col * .95))
-                for _ in range(rng.integers(2, 7) if near else 0): k = rng.uniform(.7, 1.6); block(S, ch, on(rng.uniform(-.9, .9), .8 + k * .4, rng.choice([-.86, .86])), (k * 1.3, k, k * 1.1), rng.uniform(0, 3), lin3(rng.choice(["#46522f", "#55603a", "#3a4629"])))
+                for _ in range(rng.integers(2, 7) if near else 0): k = rng.uniform(.7, 1.6); shrub(S, ch, on(rng.uniform(-.9, .9), .7, rng.choice([-.86, .86])), k * .62, k * 1.05, rng.uniform(0, 3), lin3(rng.choice(["#2f3a22", "#3a4429", "#29341f"])), r < 230)
             for _ in range(rng.integers(1, 4) if near else 0): k = rng.uniform(.9, 1.9); block(S, ch, on(rng.uniform(-.8, .8), top * .4 + k / 2, rng.uniform(-.7, .7)), (.62, k + top * .6, .62), yaw, lin3(rng.choice(["#a98469", "#c2a98c", "#8f7466"])))
             if r < 210 and rng.random() < .6: a = on(rng.uniform(-.7, .7), top, rng.uniform(-.5, .5)); block(S, ch, a + UP * 1.5, (.07, 3.4, .07), yaw, lin3("#4c4844")); block(S, ch, a + UP * 2.9, (1.5, .06, .06), yaw + .5, lin3("#4c4844")); block(S, ch, a + UP * 2.5, (1.0, .06, .06), yaw + .5, lin3("#4c4844"))
             n += 1

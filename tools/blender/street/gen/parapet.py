@@ -7,7 +7,8 @@ from .mesh import LENT, UP, v3, unit
 
 STONE = np.array((.640, .615, .560))      # travertine by a road is grey with a little cream left (sRGB)
 SOOT, MOSS, EARTH, FRESH = np.array((.150, .142, .130)), np.array((.215, .225, .120)), np.array((.250, .212, .160)), np.array((.735, .700, .625))
-FINE, DEEP = 26, .017      # texels in a metre of wall; how far down the mortar is
+FINE, DEEP = 26, .011      # texels in a metre of wall; how far down the mortar is
+EDGE = .013      # how far from a joint a block begins to turn. Three centimetres of it, and a headlight that skims the wall drew a white bar at every joint
 
 def hashed(i, j, seed):
     q = np.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return q - np.floor(q)
@@ -19,12 +20,21 @@ def many(x, y, seed, n=3): return sum(noise(x * 2 ** k, y * 2 ** k, seed + 13 * 
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 mix = lambda a, b, k: a + (b - a) * np.asarray(k)[..., None]
 
+def eased(pts, reach=2.4):
+    """Where the plan turns on a point, whoever lays stone turns in a few strides: at a sharp corner the coping and the blocks under it went two different ways."""
+    p = np.asarray(pts, float); out = [p[0]]
+    for a, b, c in zip(p, p[1:], p[2:]):
+        u, v = a - b, c - b; k, l = np.linalg.norm(u), np.linalg.norm(v)
+        if (u / k) @ (v / l) < -np.cos(np.radians(20)): out.append(b); continue
+        r = min(reach, k * .45, l * .45); A, C = b + u / k * r, b + v / l * r; out += [(1 - t) ** 2 * A + 2 * t * (1 - t) * b + t * t * C for t in np.linspace(0, 1, 9)]
+    return np.array([*out, p[-1]])
+
 class Line:
-    """The middle of a wall that bends, by metres: where it is, which way it looks, how high the ground is under it."""
-    def __init__(s, S, pts):
-        p = np.asarray(pts, float); d = np.linalg.norm(np.diff(p, axis=0), axis=1); s.s = np.r_[0, np.cumsum(d)]; s.length = s.s[-1]; s.p = p
+    """The middle of a wall that bends, by metres: where it is, which way it looks, how high the ground is under it. `level`: over how many metres its top forgets the hollows of the ground."""
+    def __init__(s, S, pts, level=2.0):
+        p = eased(pts); d = np.linalg.norm(np.diff(p, axis=0), axis=1); s.s = np.r_[0, np.cumsum(d)]; s.length = s.s[-1]; s.p = p
         n = max(2, int(s.length / .25)); s.t = np.linspace(0, s.length, n + 1); q = s.at(s.t); g = np.gradient(q, axis=0); g /= np.linalg.norm(g, axis=1)[:, None]; w = np.ones(9) / 9
-        smooth = lambda a: np.convolve(np.pad(a, 4, mode="edge"), w, "valid"); g = np.stack([smooth(g[:, k]) for k in (0, 1)], 1); g /= np.linalg.norm(g, axis=1)[:, None]; s.g = g; s.y = smooth(smooth(np.array([float(S.plan.y(*v)) for v in q])))      # nobody lays a coping that follows every hollow of the ground
+        smooth = lambda a: np.convolve(np.pad(a, 4, mode="edge"), w, "valid"); g = np.stack([smooth(g[:, k]) for k in (0, 1)], 1); g /= np.linalg.norm(g, axis=1)[:, None]; s.g = g; m = 2 * int(level / .5) + 1; calm = lambda a: np.convolve(np.pad(a, m // 2, mode="reflect", reflect_type="odd"), np.ones(m) / m, "valid"); s.y = calm(calm(np.array([float(S.plan.y(*v)) for v in q])))      # nobody lays a coping that follows every hollow of the ground
     def at(s, u): return np.stack([np.interp(u, s.s, s.p[:, k]) for k in (0, 1)], -1)
     def place(s, u, h, out):
         """Along, up from the ground, away from the middle (to the right of who walks it)."""
@@ -48,7 +58,7 @@ def ticks(a, b, cell, edge):
 
 def relief(U, V, a, b, c, d, rng, seed, rough=1.0):
     """How far the face of a block (a..b along, c..d up) stands out at each point of it, and how much of it is fresh fracture. Metres."""
-    e = np.minimum(np.minimum(U - a, b - U), np.minimum(V - c, d - V)); worn = .013 + .009 * many(U * 9, V * 9, seed); z = -DEEP * (1 - np.clip(e / np.maximum(worn, .004), 0, 1)) ** 2
+    e = np.minimum(np.minimum(U - a, b - U), np.minimum(V - c, d - V)); worn = .008 + .005 * many(U * 9, V * 9, seed); z = -DEEP * (1 - np.clip(e / np.maximum(worn, .004), 0, 1)) ** 2
     z = z + rough * (.0030 * many(U * 5, V * 7, seed + 3) + .0016 * many(U * 13, V * 22, seed + 5)) + rng.uniform(-.003, .004) + (U - (a + b) / 2) * rng.normal(0, .004) + (V - (c + d) / 2) * rng.normal(0, .006); new = np.zeros_like(z)
     for _ in range(int(rng.integers(1, 4))):      # what prams, mirrors and scooters have taken: always from an edge, more often from the top
         side = rng.random(); x, y = (rng.uniform(a, b), d if side < .55 else c) if side < .75 else (rng.choice([a, b]), rng.uniform(c, d)); r = np.array([rng.uniform(.03, .085), rng.uniform(.02, .055)]); q = np.hypot((U - x) / r[0], (V - y) / r[1]) + .28 * many(U * 21, V * 21, seed + 7); k = np.clip(1.15 - q, 0, 1); z -= k * rng.uniform(.010, .024); new = np.maximum(new, np.clip(k * 2.4, 0, 1) * rng.uniform(.2, 1))
@@ -78,7 +88,7 @@ def face(S, l, side, half, H, u0, u1, rows, rng, seed, fine, cell=.13):
     for j, (c0, c1) in enumerate(rows):
         for a, b in cuts(u0, u1, .60, 1.20, rng):
             g = rng.uniform(.0025, .006, 4); a, b, lo, hi = a + g[0], b - g[1], c0 + (g[2] if j else 0), c1 - g[3] * (c1 < H); k = int(rng.integers(1 << 14)); tone = float(np.clip(rng.normal(1, .075), .84, 1.15)) * np.array([1, rng.uniform(.985, 1.01), rng.uniform(.94, 1.03)])
-            xs, ys = ticks(a, b, cell, .030), ticks(lo, hi, cell * .8, .026); ys = np.r_[-.35, ys] if j == 0 else ys; U, V = np.meshgrid(xs, ys); z, new, e = relief(U, V, a, b, lo - (.2 if j == 0 else 0), hi + (.03 if c1 >= H else 0), rng, k)
+            xs, ys = ticks(a, b, cell, EDGE), ticks(lo, hi, cell * .8, EDGE); ys = np.r_[-.35, ys] if j == 0 else ys; U, V = np.meshgrid(xs, ys); z, new, e = relief(U, V, a, b, lo - (.2 if j == 0 else 0), hi + (.03 if c1 >= H else 0), rng, k)
             col = stained(U, V, H, seed, tone, new, e); d = rng.uniform(0, 1.6, 2); up = (H - V); mask = np.stack([.55 * np.clip(1 - up / .45, 0, 1), .5 * np.clip(1 - V / .2, 0, 1), .5 * np.clip(1 - up / .2, 0, 1), np.zeros_like(U)], -1)
             sheet(bag, carved(m, (seed + 1) // 7, H), l.place(U, V, own + side * z), out, np.stack([U + d[0], V + d[1]], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), mask, np.stack([U - u0, np.maximum(V, 0)], -1), c)
     return c
@@ -108,14 +118,14 @@ def post(S, q, N, H, y, seed):
     for m, (u_, n_) in enumerate(((U_, N), (N, -U_), (-U_, -N), (-N, U_))):
         c = bag.atlas.chart(2 * w, H, FINE)
         for j, (lo, hi) in enumerate(((0, H * .5), (H * .5, H))):
-            k = int(rng.integers(1 << 14)); tone = float(np.clip(rng.normal(1, .06), .86, 1.12)); xs, ys = ticks(-w, w, .10, .03), ticks(lo + .003 * j, hi - .003 * (1 - j), .09, .026); ys = ys if j else np.r_[-.35, ys]; U, V = np.meshgrid(xs, ys); z, new, e = relief(U, V, -w, w, lo - .2 * (1 - j), hi, rng, k); P = O + U[..., None] * u_ + V[..., None] * UP + (w + z)[..., None] * n_; col = stained(U + 9 * m + q[0], V, H, seed, tone, new, np.minimum(e + .006, np.minimum(V - lo, hi - V) + 1.0 * (1 - j) * (V < .05)))
+            k = int(rng.integers(1 << 14)); tone = float(np.clip(rng.normal(1, .06), .86, 1.12)); xs, ys = ticks(-w, w, .10, EDGE), ticks(lo + .003 * j, hi - .003 * (1 - j), .09, EDGE); ys = ys if j else np.r_[-.35, ys]; U, V = np.meshgrid(xs, ys); z, new, e = relief(U, V, -w, w, lo - .2 * (1 - j), hi, rng, k); P = O + U[..., None] * u_ + V[..., None] * UP + (w + z)[..., None] * n_; col = stained(U + 9 * m + q[0], V, H, seed, tone, new, np.minimum(e + .006, np.minimum(V - lo, hi - V) + 1.0 * (1 - j) * (V < .05)))
             sheet(bag, carved(0, 100 + seed, H), P, n_, np.stack([U + rng.uniform(0, 1.6), V + rng.uniform(0, 1.6)], -1), np.concatenate([col, np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U + w, np.maximum(V, 0)], -1), c)
     bag.box(ch, "ashlar", O + UP * (H / 2 - .17), U_, UP, N, (2 * w - .04, H + .34, 2 * w - .04), bevel=0, tint=(*(STONE * .85), .2), mask=(0, .3, 0, 0), dens=4, faces="lrfb")      # the same pillar, plain: for a phone, and for whoever is far away
     bag.box(ch, "ashlar", O + UP * (H + .07), U_, UP, N, (.70, .15, .70), bevel=.022, tint=(*(STONE * 1.02), .2), mask=(.3, 0, .3, 0), dens=FINE, faces="ulrfbd", uv0=tuple(rng.uniform(0, 1.6, 2)))
 
 def build(S, w, seed):
     """A wall of the plan with the style `travertine`, on both sides, with its lid. The low bench round the meadow is the same thing with one course."""
-    pts = np.array(w["pts"], float); l = Line(S, pts); rng = np.random.default_rng(3000 + seed); half = w["thick"] / 2; H = w["h"]; low = H < .6; rows = [(0, H)] if low else [(0, H * .53), (H * .53, H)]; n = max(1, round(l.length / 9)); breaks = np.linspace(0, l.length, n + 1); before = S.bag.triangles()
+    pts = np.array(w["pts"], float); H = w["h"]; low = H < .6; l = Line(S, pts, 9.0 if low else 2.0); rng = np.random.default_rng(3000 + seed); half = w["thick"] / 2; rows = [(0, H)] if low else [(0, H * .53), (H * .53, H)]; n = max(1, round(l.length / 9)); breaks = np.linspace(0, l.length, n + 1); before = S.bag.triangles()
     roads = list(S.plan.roads.values()); c = min((r.at(r.project(l.at(l.length / 2)[None])[0][0])[0] for r in roads), key=lambda q: np.linalg.norm(q - l.at(l.length / 2))); road = 1 if (l.place(l.length / 2, 0, 1) - l.place(l.length / 2, 0, 0))[[0, 2]] @ (c - l.at(l.length / 2)) > 0 else -1
     lost = [] if low else [(x, road) for x in (l.length * .31 + 1.7, l.length * .74 + .6)]; made = {1: [], -1: []}
     hush = bool(w.get("id"))      # by the terrace one goes slowly, stops and sits down; down the ramps the wall goes by

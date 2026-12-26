@@ -38,6 +38,9 @@ export class Mirror {
   /** Is this point low enough to be on the water, or a kerb above it? */
   get reach(): N { return this.on.greaterThan(0.5).and(positionWorld.y.sub(this.level).abs().lessThan(0.5)); }
 
+  /** From 0 to 1: how far this point is from the height at which the picture is true. */
+  get off(): N { return smoothstep(0.12, 0.5, positionWorld.y.sub(this.level).abs()); }
+
   /** Light that comes back from a wet surface: `slope` is how much the water leans in x and z, `rough` smears it towards the eye as real roads do. */
   see(slope: N, rough: N, /** Still water has no dust to take the colour out of what it shows. */ pure: N = float(0)): N {
     // no water in a street is a sheet of glass: the air moves it a little, and the corner of a house never comes back as a straight line

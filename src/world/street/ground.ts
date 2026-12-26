@@ -6,6 +6,7 @@ import { BLACK, GREY, knob, slot } from "../../core/family.ts";
 import { alone } from "../../core/grain.ts";
 import { behind, trail } from "../beam.ts";
 import { rings, type Mirror } from "../mirror.ts";
+import { streaks } from "../streaks.ts";
 import { StreetMaterial, flooded, haloMap, open, settle, soft } from "./light.ts";
 import { bump, dice, lay, pixels, type Macro } from "./surface.ts";
 import { tileOf } from "./wall.ts";
@@ -38,6 +39,7 @@ export interface GroundKit { macro: Macro; wet: N; rain: N; skim: N; contact: N 
 
 export function groundGraph(kit: GroundKit): () => StreetMaterial {
   /** Where one stops telling the thread of light on a single stone: in a picture that does not remember the last one they would twinkle. */ const NEAR = alone() ? [6, 20] : [18, 50];
+  /** The smoothest a wet stone gets, to the fourth. */ const MILD = alone() ? 0.02 : 0.004;
   const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild), setts = knob(0, (l) => l.setts);
   const sheet = slot((l) => l.road?.map ?? haloMap(l), GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
   const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
@@ -47,7 +49,7 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
     const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), /** Still water seen from afar: a thousand small waves in one pixel, and an edge in it is never an edge. */ melt = float(0).toVar(), facet = vec2(0).toVar(), /** How much of a mirror a damp floor becomes at the lowest angle: a street that is not under water is never white from end to end. */ grain = float(0.97).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
     // where the ground sinks, whatever it is made of: water runs from the asphalt to the stones without asking whose they are. The last two are the tongues it puts out at its rim
     // Ground sinks slowly, over a metre or more: read as fine as it is drawn, the noise would give a puddle the outline of a cloud
-    const span = min(dFdx(g).length(), dFdy(g).length()).toVar(), dip = (k: number, n: number) => { const res = 512 / 2 ** n, q = g.mul(k * res).add(0.5).toVar(), f = fract(q).toVar(); return macro(floor(q).add(f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10))).sub(0.5).div(res)).level(log2(span.mul(k * 512).max(1e-4)).max(n)); };
+    const span = min(dFdx(g).length(), dFdy(g).length()).toVar(), dip = (k: number, n: number, at: N = g) => { const res = 512 / 2 ** n, q = at.mul(k * res).add(0.5).toVar(), f = fract(q).toVar(); return macro(floor(q).add(f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10))).sub(0.5).div(res)).level(log2(span.mul(k * 512).max(1e-4)).max(n)); };
     const sunk = dip(0.033, 3).r.mul(0.52).add(dip(0.083, 3).r.mul(0.32)).add(dip(0.47, 4).r.sub(0.5).mul(0.1)).add(macro(g.mul(1.7)).b.sub(0.5).mul(0.03)).toVar(), pour = smoothstep(0.74, 0.97, kit.wet).toVar(), /** A pavement shines long before the street is under water. */ soon = smoothstep(0.3, 0.75, kit.wet).toVar(), drink = float(0.42).toVar(), /** The side of a stone that turns to the eye: under a white sky it is the brightest thing in a wet street. */ crown = float(0).toVar();
     If(kind.lessThan(ASPHALT + 0.5), () => {
       const d = lay(base, g, macro), /** From here to twelve metres one sees the single stones. */ near = smoothstep(14, 5, positionView.length()).toVar(), dry = kit.wet.mul(3).clamp(0, 1).oneMinus().toVar(), far = macro(g.mul(0.021)), slow = macro(vec2(p.x.mul(0.31), p.y.mul(0.045))).toVar(), tone = float(0.5).toVar(), k = float(0).toVar(), white = float(0).toVar(), away = float(0).toVar(), half = float(99).toVar(), later = float(0).toVar();
@@ -132,7 +134,8 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       low.assign(sunk.add(0.03).add(c.sub(0.5).mul(0.13)).add(joint.mul(0.06))); drink.assign(mix(0.62, 0.5, pale)); dull.assign(b.mul(0.5).add(0.25)); gloss.assign(b.mul(0.2).add(smoothstep(0.3, 0.7, macro(g.mul(0.17)).r).mul(0.36)).add(0.16).mul(joint.mul(-0.85).add(1))); facet.assign(vec2(a, c).sub(0.5).mul(vec2(0.014, 0.07)).add(d.n.mul(0.03)));
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
       // laid square to the street, in courses that wander a hand's breadth. The eye skims these stones, so the ray is walked down into the joints
-      const P = p.add(macro(p.mul(0.06)).rb.sub(0.5).mul(vec2(0.07, 0.17))).toVar(), k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
+      // The courses wander, the stones do not bend: read as fine as it is drawn, the noise pulled single stones like toffee
+      const P = p.add(dip(0.06, 5, p).rb.sub(0.5).mul(vec2(0.08, 0.2))).toVar(), k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
       // where the plane of the street runs, seen from the pixel: metres of uv per metre of world
       const dx = dFdx(P).toVar(), dy = dFdy(P).toVar(), wx = dFdx(w.xz), wy = dFdy(w.xz), det = wx.x.mul(wy.y).sub(wx.y.mul(wy.x)), inv = float(1).div(det.abs().max(1e-9).mul(det.lessThan(0).select(-1, 1))), v = w.sub(cameraPosition).normalize(), across = v.xz.div(max(v.y.negate(), 0.12));
       const ahead = dx.mul(across.x.mul(wy.y).sub(across.y.mul(wy.x))).add(dy.mul(across.y.mul(wx.x).sub(across.x.mul(wx.y)))).mul(inv).toVar(), run = ahead.mul(0.021).mul(near).toVar(), gx = dx.mul(k).toVar(), gy = dy.mul(k).toVar();
@@ -181,7 +184,9 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const v = normalize(cameraPosition.sub(w)), film = max(pool.add(damp.mul(gloss)).clamp(0, 1).mul(flat), pond).toVar(), clean = max(pool, pond), f = float(0.03).add(mix(mix(grain, mix(0.78, 0.66, step(kind, SIDEWALK + 0.5)), pour), 0.97, clean).mul(clamp(v.y, 0, 1).oneMinus().pow(5)));
       const above = vec3(0.92, 1, 1.12).mul(dot(soft, vec3(0.2126, 0.7152, 0.0722))).div(open.max(0.12)).div(Math.PI).mul(crown).mul(float(0.03).add(clamp(v.y.add(0.2), 0, 1).oneMinus().pow(5).mul(0.97))).mul(2.2).toVar(); open.mulAssign(film.mul(mirror.on).mul(/* no stone lies flat: some of them always look over the roofs */ pour.mul(-0.45).add(1)).oneMinus()); If(film.greaterThan(0.004), () => { // under the rain there is no mirror: rings, a chop that never rests, and every stone just under the water still lifts its own piece of the picture
         const chop = macro(g.mul(1.7).add(vec2(time.mul(0.31), time.mul(-0.23)))).rg.sub(0.5).mul(0.085).add(macro(g.mul(4.3).add(vec2(time.mul(-0.4), time.mul(0.37)))).gb.sub(0.5).mul(0.07)).mul(kit.rain).toVar();
-        glow.assign(mirror.see(rings(kit.rain).mul(2.2).add(chop).mul(pool).add(lean).add(facet.mul(mix(clean.oneMinus(), float(1), kit.rain.mul(0.45)))), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean).add(melt), pond).mul(f).mul(film).mul(still).add(above.mul(film).mul(pool.mul(-0.7).add(1)))); If(kind.lessThan(PAVING + 1.5).and(pond.lessThan(0.5)).and(behind()), () => { glow.addAssign(trail(facet.mul(clean.oneMinus())).mul(film).mul(kit.rain.mul(0.06).add(0.012))); }); });
+        glow.assign(mirror.see(rings(kit.rain).mul(2.2).add(chop).mul(pool).add(lean).add(facet.mul(mix(clean.oneMinus(), float(1), kit.rain.mul(0.45)))), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean).add(melt), pond).mul(f).mul(film).mul(still).add(above.mul(film).mul(pool.mul(-0.7).add(1)))); If(kind.lessThan(PAVING + 1.5).and(pond.lessThan(0.5)).and(behind()), () => { glow.addAssign(trail(facet.mul(clean.oneMinus())).mul(film).mul(kit.rain.mul(0.06).add(0.012))); }); 
+        // up a slope there is no picture: the lamps one by one. From afar a pixel holds many stones, and each of them leans its own way
+        const off = mirror.off.toVar(); If(off.greaterThan(0.004).and(pond.lessThan(0.5)), () => { glow.addAssign(streaks(normal, rough.pow(4).max(MILD).add(smoothstep(0.004, 0.09, span).mul(0.03)), soft).mul(film).mul(still).mul(off)); }); });
     }
     return vec4(col, 1);
   });

@@ -45,26 +45,10 @@ def drives(plan):
     return unary_union(out) if out else None
 
 def collar(p): p.lathe([(.27, -.02), (.255, .035), (.20, .07), (.115, .085)], 12, tint=K.col("#8d877c"), rough=.95, own=0, grime=.8)
-def needles(seed, lean=0.0):
-    """A drift of pine needles, brown and flat, combed one way by the water that left them there. `lean` is the hill under it: a part can turn but not tilt."""
-    def b(p):
-        rng = np.random.default_rng(seed); n = 13; a = np.linspace(0, 2 * np.pi, n + 1)[:-1]; r = .5 * rng.uniform(.6, 1.1, n); rim = np.stack([np.cos(a) * r, 0 * a - .004, np.sin(a) * r * .34], 1); mid = rim * [.62, 1, .62] + UP * .008; P = np.vstack([rim, mid, [[0, .007, 0]]]); P[:, 1] += lean * P[:, 0]; F = []
-        for i in range(n): j = (i + 1) % n; F += [(i, n + i, n + j), (i, n + j, j), (n + i, 2 * n, n + j)]
-        T = [(*(np.array((.33, .235, .165)) * rng.uniform(.7, 1.1)), .5) for _ in P]; p.b.add(p.n, "prop", P, UP, F, P[:, [0, 2]], T, (.97, 0, 0, .15))
-        for _ in range(74):
-            c = v3(rng.normal(0, .27), 0, rng.normal(0, .10)); c[1] = .005 + .006 * np.exp(-(c[0] ** 2 + 6 * c[2] ** 2) * 9); d = unit(v3(1, rng.normal(0, .06), rng.normal(0, .55))) * rng.uniform(.05, .085); w = np.cross(unit(d), UP) * .0028; k = rng.uniform(.6, 1.25); p.b.add(p.n, "prop", [q + UP * lean * q[0] for q in (c - d - w, c - d + w, c + d)], UP, [(0, 1, 2), (0, 2, 1)], (.3, .3), (.47 * k, .315 * k, .20 * k, .5), (.9, 0, 0, 0))
-    return b
-
 def lived(S):
     """Everything that stands or lies on the pavement and is nobody's furniture."""
     g, plan, bag, rng = S.g, S.plan, S.bag, np.random.default_rng(1962); walk = plan.areas["sidewalk"]; top = lambda q: float(plan.y(*q)) + .11 * float(g.fall(np.asarray(q)[None])[0]) + float(g.heave(*q)); on = lambda q, r=.3: walk.buffer(-r).contains(Point(*q)) and not plan.holes.buffer(1.5).contains(Point(*q))
     def frame(q): r = min(plan.roads.values(), key=lambda r: abs(r.project(q[None])[1][0]) - r.width / 2); (s,), (o,) = r.project(q[None]); t = unit(r.at(min(r.length, s + .5), o)[0] - r.at(max(0, s - .5), o)[0]); return r, s, o, t
-    def sheet(q, t, w, l, mat, tint, lift, mask=(0, 0, 0, 0), jag=0.0):
-        """A piece of ground laid over the ground, following it. For the bake it is a sheet of paper: six millimetres above, it would leave a black rim on what it covers."""
-        n = np.array([t[1], -t[0]]); m = max(2, round(l / .4)); P, L = [], []
-        for i in range(m + 1):
-            for e in (-1, 1): p = q + t * (i / m - .5) * l + n * e * (w / 2 + (rng.uniform(-jag, jag) if jag else 0)); P.append(v3(p[0], top(p) + lift, p[1])); L.append((i / m * l, (e + 1) / 2 * w))
-        F = [f for i in range(m) for a in [2 * i] for f in ((a, a + 1, a + 3), (a, a + 3, a + 2))]; P = np.array(P); c = np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]); F = F if c[1] > 0 else [f[::-1] for f in F]; bag.add("patch", mat, P, UP, F, P[:, [0, 2]], tint, mask, L, bag.atlas.chart(l + .01, w + 2 * jag + .01, 8))
     def mend(q, t, w, l, tone):
         """A trench filled again. The saw went straight, the asphalt around it broke away: no side is a line, no corner is square. Whoever closed it ran a brush of
         bitumen along the joint, and the joint is what one sees. A phone gets a plain sheet of four corners. They go block by block: a packed piece has 16 thousand steps
@@ -88,15 +72,24 @@ def lived(S):
             P.append(v3(p[0], top(p) + .001, p[1])); a += rng.normal(0, .33); p = p + np.array([np.sin(a), np.cos(a)]) * .11
             if not on(p, .02): break
         if len(P) > 2: bag.tube(S.chunk([q]), "prop", P, rng.uniform(.004, .0075), 3, tint=(.13, .12, .115), mask=(.98, 0, 0, 0))
-    def drift(v, a, y, t, floor, yaw, size, luck):
-        k = round((floor(a + t * size[0] / 2) - floor(a - t * size[0] / 2)) * 100); S.parts.place(f"drift{v}_{k + 50}", needles(v, k / 100), v3(a[0], y + .002, a[1]), yaw, size, "#ffffff", luck)
+    def earth(q, t):
+        """What a pavement leaves to a tree: earth that the roots have raised around the trunk, trodden at the rim, with the needles of last summer on it. It follows the swelling
+        of the pavement a hand at a time: laid flat, the asphalt came up through it."""
+        from .skin import noise
+        n = np.array([t[1], -t[0]]); m = 13; u = np.linspace(-1, 1, m) * PIT; B, A = np.meshgrid(u, u); r = np.hypot(A, B); X, Z = q[0] + A * t[0] + B * n[0], q[1] + A * t[1] + B * n[1]; rise = .030 + .085 * np.exp(-(np.maximum(r - .22, 0) / .17) ** 2) + .034 * (noise(X * 4.7, Z * 4.7, 7) - .5)
+        P = np.stack([X, np.vectorize(lambda a, b: top(np.array([a, b])))(X, Z) + rise, Z], -1); N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); N /= np.linalg.norm(N, axis=-1)[..., None]; N *= np.sign(N[m // 2, m // 2, 1]); i, j = (k.ravel() for k in np.meshgrid(range(m - 1), range(m - 1), indexing="ij")); k = i * m + j; F = np.concatenate([np.stack([k, k + m, k + m + 1], 1), np.stack([k, k + m + 1, k + 1], 1)]); V = P.reshape(-1, 3); F = F if np.cross(V[F[0, 1]] - V[F[0, 0]], V[F[0, 2]] - V[F[0, 0]])[1] > 0 else F[:, ::-1]
+        bag.add("patch", "dirt", V, N.reshape(-1, 3), F, V[:, [0, 2]], (.50, .41, .33, .95), (0, .9, 0, 0), np.stack([A, B], -1).reshape(-1, 2) + PIT, bag.atlas.chart(2 * PIT, 2 * PIT, 12))
+        for i in range(7): a = i * 2.4 + rng.normal(0, .3); d = .31 + .22 * (i / 6); p = q + np.array([np.sin(a), np.cos(a)]) * d; w = rng.uniform(.34, .5); S.lay(("needles", "pine", "drift")[i % 3], *p, rng.uniform(0, 6), w, w, lift=top(p) - float(plan.y(*p)) + .062 + .0015 * i)
+    def drift(a, y, yaw, w, l):
+        """Pine needles combed one way by the water that left them there: a picture of them, cut out. Modelled, they were sticks on a brown paper bag."""
+        S.lay(rng.choice(["needles", "drift", "pine"], p=[.55, .3, .15]), *a, yaw, w, l, lift=y - float(plan.y(*a)) + .008 + rng.random() * .003)
     for q in g.trees:      # a square of earth, four stones that the roots have pushed out of line
-        r, s, o, t = frame(q); n = np.array([t[1], -t[0]]); ch = S.chunk([q]); sheet(q, t, 2 * PIT, 2 * PIT, "cement", (.235, .19, .15, .95), .022, (0, .9, 0, 0))
+        r, s, o, t = frame(q); n = np.array([t[1], -t[0]]); ch = S.chunk([q]); earth(q, t)
         for d, e in ((t, n), (-t, n), (n, t), (-n, t)):
             c = q + d * (PIT + .05); a = v3(*(lambda p: (p[0], top(p), p[1]))(c - e * PIT)); b = v3(*(lambda p: (p[0], top(p), p[1]))(c + e * PIT)); U = unit(b - a); k = rng.uniform(.58, .74); bag.box(ch, "kerb", (a + b) / 2 + UP * rng.uniform(-.015, .022), U, unit(UP + U * rng.normal(0, .03)), np.cross(U, UP), (2 * PIT + (.2 if d @ t else -.0), .16, .10), bevel=.014, tint=(k, k * .97, k * .92, .8), mask=(0, .5, 0, .4), dens=7, faces="ulrfb")
         for _ in range(rng.integers(4, 7)): a = rng.uniform(0, 6.28); crack(q + np.array([np.sin(a), np.cos(a)]) * PIT * 1.25, a, rng.uniform(.7, 2.4))
         for _ in range(5): p = q + rng.uniform(-.5, .5, 2); k = int(rng.integers(2)); S.parts.place(f"{'dry' if k else 'grass'}{k}", __import__("gen.green", fromlist=["tuft"]).tuft("dry" if k else "grass", 60 + k, 4), v3(p[0], top(p), p[1]), rng.uniform(0, 6), rng.uniform(.35, .8), "#ffffff", rng.random())
-        for _ in range(9): u, sg = rng.normal(0, 2.6), np.sign(o); e = r.width / 2; f = rng.choice([e - .16, e + .30, e + (r.walkL if sg > 0 else r.walkR) - .22], p=[.5, .2, .3]); a = r.at(np.clip(s + u, 1, r.length - 1), sg * f)[0]; v = int(rng.integers(3)); y = top(a) if f > e else float(plan.y(*a)); plan.holes.buffer(1).contains(Point(*a)) or drift(v, a, y, t, top if f > e else lambda q: float(plan.y(*q)), float(np.arctan2(-t[1], t[0])) + rng.normal(0, .12), (rng.uniform(.8, 1.9), 1, rng.uniform(.7, 1.3)), rng.random())
+        for _ in range(9): u, sg = rng.normal(0, 2.6), np.sign(o); e = r.width / 2; f = rng.choice([e - .16, e + .30, e + (r.walkL if sg > 0 else r.walkR) - .22], p=[.5, .2, .3]); a = r.at(np.clip(s + u, 1, r.length - 1), sg * f)[0]; y = top(a) if f > e else float(plan.y(*a)); plan.holes.buffer(1).contains(Point(*a)) or drift(a, y, float(np.arctan2(*t)) + rng.normal(0, .12), rng.uniform(.26, .30) if f < e else rng.uniform(.4, .75), rng.uniform(.8, 1.7))
     for p in plan.d["props"]:
         if p["type"] in ("lamp", "sign_no"): q = np.array([p["x"], p["z"]]); k = 1 if p["type"] == "lamp" else .55; on(q, 0) and S.parts.place("collar", collar, v3(q[0], top(q), q[1]), rng.uniform(0, 3), (k, k, k), "#ffffff", rng.random())
     near = lambda q, d: any(np.linalg.norm(q - t) < d for t in g.trees)

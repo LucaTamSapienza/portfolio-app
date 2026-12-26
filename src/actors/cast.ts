@@ -23,6 +23,8 @@ const GLOWS: Record<string, Glow> = {
 };
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
+/** The most soft light whoever rides takes from one side (lit.ts): only where street lamps stand two metres from him in the dark. */
+const MOST: Record<string, number> = { colosseo: 0.3 };
 /** The cloth of what he wears, in tiles. */
 let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */
@@ -55,7 +57,7 @@ export async function enrol(g: Game) {
     r.cast.pose = (rider, dt) => {
       // a stroke is two people's work: she comes up under the hand, and the fingers go into the coat instead of resting on it
       press = damp(press, rider.doing === "pet" ? 0.013 : 0, 3, dt); r.cast.lift = press; before(rider, dt); const b = rider.bike, in_ = !rider.cat.out && !rider.leap; l.pose(in_ ? "backpack" : rider.cat.sit > 0.6 ? "sit" : "idle"); l.ground = in_ || rider.leap ? null : rider.cat.ground ?? street; l.update(dt, rider.leap ? 1.7 : in_ ? 0 : rider.cat.pace);
-      const out = g.rig.camera.layers.isEnabled(0) && !l.housed; /* she can be in a room while he is still at the door */ l.through(out ? 1 : 0.012); l.known(g.air.sun.color, out ? SHADE[g.journey.place.name] ?? 1.2 : 1); const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
+      const out = g.rig.camera.layers.isEnabled(0) && !l.housed; /* she can be in a room while he is still at the door */ l.through(out ? 1 : 0.012); l.known(g.air.sun.color, out ? SHADE[g.journey.place.name] ?? 1.2 : 1); g.light.most = MOST[g.journey.place.name] ?? Infinity; const on = rider.mode === "ride"; l.air(on ? -b.vx * 0.09 : 0, 0, on ? -b.vz * 0.09 : 0, dt); l.pupil(1 - Math.min(1, Math.max(0, (g.air.brightness - 0.05) * 1.1)));
     };
   }
   r.seat();

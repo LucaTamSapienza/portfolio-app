@@ -50,23 +50,26 @@ const PATH = 11, LONG = 31, STEP = 18;
 const NEAR = 0.065, FAR = 0.007, HERE = 14, THERE = 60;
 /** The most light one look can bring along, as the film sees it. A lamp is a thousand times brighter than what is around it: its trail was a bar of dots across the sky. */
 const FLASH = 9;
+/** Metres from the eye. The sky has none. */
+const away = (z: N): N => z.lessThan(-0.001).select(z.negate(), 1e4);
 /** What moves across the picture leaves a trace on it, as on film: the road under the wheels, the wall that goes by. Who rides along with the camera stays sharp,
- *  and what lies behind him does not drag him along. Gives back the way it goes at this point, and how much of the point goes that way. */
-function going(velocity: N, shutter: N, size: N): [N, N] {
+ *  and what lies behind him does not drag him along. Gives back the way it goes at this point, how much of the point goes that way, how far the farthest thing in it is,
+ *  and how much of the point is something in front of that. */
+function going(velocity: N, shutter: N, size: N): [N, N, N, N] {
   // the scene has fewer points than the picture: between one that moves and one that does not there is a slope, not a step, or whoever is sharp has an edge cut with scissors
-  const grid = vec2(textureSize(textureLoad(velocity))).toVar(), at = uv().mul(grid).sub(0.5).toVar(), i = floor(at).toVar(), f = fract(at).toVar(), way = vec2(0).toVar(), far = float(0).toVar(), share = float(0).toVar();
+  const grid = vec2(textureSize(textureLoad(velocity))).toVar(), at = uv().mul(grid).sub(0.5).toVar(), i = floor(at).toVar(), f = fract(at).toVar(), way = vec2(0).toVar(), far = float(0).toVar(), share = float(0).toVar(), four: [N, N][] = [];
   for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-    const v = velocity.load(ivec2(clamp(i.add(vec2(x, y)), vec2(0), grid.sub(1)))).toVar(), w = across(v, shutter).toVar(), px = length(w.mul(size)).toVar(), most = size.y.mul(mix(NEAR, FAR, smoothstep(HERE, THERE, v.z.negate()))), k = min(most.div(px.max(1e-3)), 1).toVar();
-    share.addAssign(smoothstep(1, 3, px.mul(k)).mul(x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus())); If(px.mul(k).greaterThan(far), () => { far.assign(px.mul(k)); way.assign(w.mul(k)); });
+    const v = velocity.load(ivec2(clamp(i.add(vec2(x, y)), vec2(0), grid.sub(1)))).toVar(), w = within(v, shutter, size).toVar(), part = (x ? f.x : f.x.oneMinus()).mul(y ? f.y : f.y.oneMinus()).toVar(); four.push([away(v.z).toVar(), part]);
+    share.addAssign(smoothstep(1, 3, w.z).mul(part)); If(w.z.greaterThan(far), () => { far.assign(w.z); way.assign(w.xy); });
   }
-  return [way, share];
+  const back = max(max(four[0][0], four[1][0]), max(four[2][0], four[3][0])).toVar(); return [way, share, back, four.reduce((sum: N, [z, part]) => sum.add(smoothstep(0.8, 0.9, z.div(back)).oneMinus().mul(part)), float(0)).toVar()];
 }
 const across = (v: N, shutter: N): N => v.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(v.w.abs());
 /** The same, never longer than a trail may get, and in z how many pixels that is. */
 function within(v: N, shutter: N, size: N): N { const w = across(v, shutter).toVar(), px = length(w.mul(size)).toVar(), k = min(size.y.mul(mix(NEAR, FAR, smoothstep(HERE, THERE, v.z.negate()))).div(px.max(1e-3)), 1).toVar(); return vec3(w.mul(k), px.mul(k)); }
 /** What goes by in front smears over what is behind it, beyond its own outline: a car by the kerb had an edge cut with scissors. The picture is divided in squares, as tall as half
  *  the longest trail, and each of them says which way its quickest thing goes (x, y), how far from the eye it is (z), and by how many pixels it goes (w). */
-const SQUARES = [48, 30] as const, SPOTS = 8, OVERS = 13;
+const SQUARES = [48, 30] as const, SPOTS = 8, OVERS = 19;
 const quickest = (velocity: N, shutter: N, size: N) => Fn(() => {
   const all = vec2(...SQUARES), grid = vec2(textureSize(textureLoad(velocity))).toVar(), at = floor(uv().mul(all)).toVar(), best = vec4(0).toVar();
   Loop(SPOTS, SPOTS, ({ i, j }: N) => { const v = velocity.load(ivec2(min(at.add(vec2(float(i), float(j)).add(0.5).div(SPOTS)).div(all).mul(grid), grid.sub(1)))).toVar(), w = within(v, shutter, size).toVar(); If(w.z.greaterThan(best.w).and(v.z.lessThan(-0.001)), () => { best.assign(vec4(w.xy, v.z.negate(), w.z)); }); });
@@ -77,22 +80,22 @@ const around = (squares: N) => Fn(() => {
   const at = floor(uv().mul(vec2(...SQUARES))).toVar(), best = vec4(0).toVar();
   for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) { const q = squares.load(ivec2(clamp(at.add(vec2(x, y)), vec2(0), vec2(SQUARES[0] - 1, SQUARES[1] - 1)))).toVar(); If(q.w.greaterThan(best.w), () => { best.assign(q); }); } return best;
 })();
-function trail(sharp: N, t: N, velocity: N, [way, share]: [N, N], size: N, shutter: N, exposure: N, squares: N): N {
+function trail(sharp: N, t: N, velocity: N, [way, share, back, front]: [N, N, N, N], size: N, shutter: N, exposure: N, squares: N): N {
   // every point starts from a place of its own along the step, nine neighbours from all of them: whoever looks sees one smear, not copies side by side
   const col = sharp.toVar(), n = interleavedGradientNoise(screenCoordinate.xy).toVar(), top = float(FLASH).div(exposure).toVar(), look = (at: N) => { const c = t.sample(at).level(float(0)).rgb.toVar(); return c.mul(min(top.div(max(c.r, max(c.g, c.b)).max(1e-4)), 1)); };
-  const away = (z: N) => z.lessThan(-0.001).select(z.negate(), 1e4), me = away(velocity.load(ivec2(uv().mul(vec2(textureSize(textureLoad(velocity)))))).z).toVar();
   If(share.greaterThan(0.004), () => {
     // what goes as I go is me; what is behind me shows while I am not there yet, or not any more. Whoever stands in front of me and is still has nothing to do with my trail
     const sum = vec4(0).toVar(), own = length(way).max(1e-6).toVar();
-    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = max(smoothstep(0.25, 0.7, length(across(v, shutter)).div(own)), smoothstep(1.1, 1.25, away(v.z).div(me))).add(1e-3).toVar(); sum.addAssign(vec4(look(at), 1).mul(w)); });
+    const gather = (looks: number) => Loop(looks, ({ i }: N) => { const at = uv().add(way.mul(float(i).add(n).div(looks).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = max(smoothstep(0.25, 0.7, length(across(v, shutter)).div(own)), smoothstep(1.1, 1.25, away(v.z).div(back))).add(1e-3).toVar(); sum.addAssign(vec4(look(at), 1).mul(w)); });
     If(own.mul(size.y).lessThan(STEP), () => gather(PATH)).Else(() => gather(LONG));
     col.assign(mix(col, sum.rgb.div(sum.a).mul(exposure), share));
   });
   const all = vec2(...SQUARES), q = squares.load(ivec2(clamp(floor(uv().mul(all).add(vec2(n, fract(n.mul(7.31))).sub(0.5).mul(0.6))), vec2(0), all.sub(1)))).toVar();
-  If(q.w.greaterThan(2.5).and(q.z.lessThan(me.mul(0.8))), () => {
-    const sum = vec4(0).toVar(), step = q.xy.mul(size).toVar();
-    Loop(OVERS, ({ i }: N) => { const at = uv().add(q.xy.mul(float(i).add(n).div(OVERS).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = smoothstep(0.3, 0.7, across(v, shutter).mul(size).dot(step).div(q.w.mul(q.w))).mul(smoothstep(0.8, 0.9, away(v.z).div(me)).oneMinus()).toVar(); sum.addAssign(vec4(look(at), 1).mul(w)); });
-    col.assign(mix(col, sum.rgb.div(sum.a.max(1e-3)).mul(exposure), sum.a.div(OVERS)));
+  If(q.w.greaterThan(2.5).and(q.z.lessThan(back.mul(0.8))), () => {
+    const sum = vec4(0).toVar(), rest = vec4(0).toVar(), step = q.xy.mul(size).toVar();
+    Loop(OVERS, ({ i }: N) => { const at = uv().add(q.xy.mul(float(i).add(n).div(OVERS).sub(0.5))).toVar(), v = velocity.sample(at).toVar(), w = smoothstep(0.3, 0.7, across(v, shutter).mul(size).dot(step).div(q.w.mul(q.w))).mul(smoothstep(0.8, 0.9, away(v.z).div(back)).oneMinus()).toVar(), c = look(at).toVar(); sum.addAssign(vec4(c, 1).mul(w)); rest.addAssign(vec4(c, 1).mul(w.oneMinus())); });
+    // a point on the outline itself is neither the one nor the other: what is behind it has to be asked of its neighbours, or the outline is a line drawn in ink
+    col.assign(mix(mix(col, rest.rgb.div(rest.a.max(1e-3)).mul(exposure), smoothstep(0, 0.2, front).mul(min(rest.a, 1))), sum.rgb.div(sum.a.max(1e-3)).mul(exposure), sum.a.div(OVERS)));
   }); return col;
 }
 

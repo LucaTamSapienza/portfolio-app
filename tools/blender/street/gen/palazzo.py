@@ -183,8 +183,10 @@ def slabs(S, o, ch, x0, x1, y0, top, col, seed):
     o.box((lo + hi) / 2, (y0 + top) / 2 - .02, .012, hi - lo - .02, top - y0 - .04, .05, col=col * .3, age=.95, bevel=0, mask=(0, .6, 0, 0), faces="f")
     for i, (a, b) in enumerate(zip(cut[:-1], cut[1:])):
         first, last = i == 0 and lo < x0, i == n - 1 and hi > x1; j0, j1 = (0 if first else .005), (0 if last else .005); f = "fu" + ("" if first else "l") + ("" if last else "r"); t = np.clip(col * rng.uniform(1.0, 1.45) * np.array([1, rng.uniform(.97, 1.0), rng.uniform(.90, .98)]), 0, 1)
-        o.box((a + j0 + b - j1) / 2, (y0 + top - C) / 2, 0, b - a - j0 - j1, top - C - y0, 2 * (D + rng.uniform(-.004, .003)), col=t, age=rng.uniform(.6, .9), bevel=.007, mask=(.1, .5, 0, 0), faces=f)
-        o.box((a + j0 + b - j1) / 2, top - C / 2 + .003, 0, b - a - j0 - j1, C, 2 * (D + .016), col=t * 1.08, age=rng.uniform(.6, .9), bevel=.01, mask=(.35, 0, .1, 0), faces=f + "d")
+        vein = tuple(np.random.default_rng([int(seed), i]).uniform(0, 1.6, 2))      # no two of them come from the same block: the stains of one were the stains of all
+        slab = lambda y, h, out, c, bevel, mask, f: S.bag.box(ch, "ashlar", o.at((a + j0 + b - j1) / 2, y, 0), o.U, UP, o.N, (b - a - j0 - j1, h, out), bevel=bevel, tint=(*np.clip(c, 0, 1), rng.uniform(.6, .9) * .4), mask=mask, dens=6, faces=f, uv0=vein)
+        slab((y0 + top - C) / 2, top - C - y0, 2 * (D + rng.uniform(-.004, .003)), t, .007, (.1, .5, 0, 0), f)
+        slab(top - C / 2 + .003, C, 2 * (D + .016), t * 1.08, .01, (.35, 0, .1, 0), f + "d")
 
 def balcony(o, u, y, w, rng, iron, stone, d=.95):
     o.slabs.append((u - w / 2, u + w / 2, y + .045)); o.box(u, y - .02, d / 2, w, .13, d, col=stone, mask=(.6, 0, 1, 0), dens=8)
