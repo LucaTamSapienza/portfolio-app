@@ -164,7 +164,8 @@ def cabinet(k):
     return b
 def nights(S, w):
     """What the painters did not do. The mural is two years old and the first metre and a half of it belongs to everybody: signatures one over the other, plaster
-    that the damp pushed off with the paint on it, black from the coping, grass where the wall meets the pavement. The words that tell something stay clean."""
+    that the damp pushed off with the paint on it, black from the coping, grass where the wall meets the pavement. The words that tell something stay clean.
+    Here are the things with a thickness; names and streaks are in the painting (tools/mural/wall.py, whose LOST is the same list of holes), because the painting lies over the wall and would hide them."""
     z = S.plan.d["zones"].get("mural"); faces = S.faces.get(w.get("id")) or []
     if not z or not faces: return
     rng = np.random.default_rng(4100); words = z.get("words", []); clear = lambda a, b: a > z["from"] and b < z["to"] and not any(a < q + WORDS and b > p - WORDS for p, q in words)
@@ -177,26 +178,11 @@ def nights(S, w):
     def lay(f):
         N = np.array(f["n"]); return At(S, S.chunk([np.array(f["o"])[[0, 2]] + np.array(f["u"])[[0, 2]] * f["width"] / 2], 40), np.array(f["o"]) * v3(1, 0, 1), np.array(f["u"]), f["width"], N, f["ground"], f["ground"] + f["slope"] * f["width"], (.70, .665, .60), .8, 7, (0, 0))
     lost = 0
-    for v, wide, tall in ((79.5, 2.9, 1.7), (109.0, 3.4, 1.35), (136.2, 2.6, 1.9), (87.6, 1.2, .8), (164.5, 1.7, 1.0)):
+    for v, wide, tall in ((79.5, 2.9, 1.4), (109.0, 3.4, 1.2), (136.2, 2.6, 1.6), (87.6, 1.2, .7), (164.5, 1.7, .9)):
         got = on(v)
         if not got or not clear(v - wide / 2, v + wide / 2): continue
         f, u = got; o = lay(f); u = float(np.clip(u, wide / 2 + .1, f["width"] - wide / 2 - .1)); g = f["ground"] + f["slope"] * u; A = skin.Sheet(o, .012, -.0, f["ground"] - .5, f["chart"], o.tint, [], skin.Damp(int(rng.integers(1e4)), 1.1, .7, .4))
         A.flake(skin.lost(u, g + .60, wide, tall, rng, 13).intersection(sbox(u - wide / 2, g + .60, u + wide / 2, g + 2.7)), rng, (("cement", (.47, .445, .40)), ("brick", (.60, .60, .58))), lip=.012); lost += 1
-    hands = rng.permutation(16); n = 0
-    for c, m in ((71.5, 2), (75.2, 2), (84.6, 3), (104.5, 3), (113.5, 2), (133.6, 1), (140.0, 3), (162.2, 2), (123.7, 1)):
-        for j in range(m):
-            q = float(rng.uniform(1.25, 2.2)) * (1 if j < 2 else .7); v = c + (j - (m - 1) / 2) * rng.uniform(.8, 1.15); got = on(v)
-            if not got or not clear(v - q / 2, v + q / 2): continue
-            f, u = got
-            if not q / 2 < u < f["width"] - q / 2: continue
-            o = lay(f); k = int(hands[n % 16]); g = f["ground"] + f["slope"] * u; S.decal((8 if k < 8 else 12) + k // 2, o.at(u, g + .66 + q / 4 + rng.uniform(0, .45), .013 + .003 * j), unit(o.U + UP * rng.normal(0, .05)), UP, q, q / 2, part=(0, (k % 2) / 2, 1, (k % 2 + 1) / 2)); n += 1
-    drops = 0
-    for v in np.arange(z["from"] + 1, z["to"], 1.7):      # the coping has joints, and each lets the rain through
-        v += rng.uniform(-.7, .7); q, l = rng.uniform(.35, .95), rng.uniform(.9, 2.6); got = on(v)
-        if rng.random() < .35 or not got or not clear(v - q / 2, v + q / 2): continue
-        f, u = got
-        if not q / 2 < u < f["width"] - q / 2: continue
-        o = lay(f); m = int(rng.integers(2)); S.decal(5, o.at(u, f["ground"] + f["slope"] * u + f["height"] - .03 - l / 2, .011), -o.U, -UP, q, l, part=(m / 2, .5, (1 - m) / 2, 1)); drops += 1
     for v, k in ((88.9, 0), (142.0, 1)):
         got = on(v)
         if got: f, u = got; o = lay(f); q = o.at(u, 0, .10); S.parts.place(f"power_box{k}", cabinet(k), v3(q[0], S.top(q[[0, 2]]) - .01, q[2]), o.yaw, 1, "#ffffff", rng.random())
@@ -204,4 +190,4 @@ def nights(S, w):
         if rng.random() < .45 + .35 * np.sin(v * .37) * np.sin(v * .11 + 1): continue
         got = on(v + rng.uniform(-.2, .2))
         if got: f, u = got; o = lay(f); q = o.at(u, 0, .085 + rng.uniform(0, .05)); t, dry = int(rng.integers(2)), rng.random() < .45; S.parts.place(f"{'straw' if dry else 'grass'}{t}", scalo.tufts(dry, t), v3(q[0], S.top(q[[0, 2]]) - .02, q[2]), rng.uniform(0, 6), float(np.clip(rng.lognormal(-.75, .4), .22, 1.0)), "#ffffff", rng.random())
-    print(f"  the foot of the mural: {n} signatures, {lost} losses of plaster, {drops} streaks, the words untouched")
+    print(f"  the foot of the mural: {lost} losses of plaster, the words untouched")

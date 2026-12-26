@@ -165,7 +165,7 @@ def skinline(pts, r):
 
 # Every owner has a colour of their own, and in the rain one still tells them apart: the paint, what the ground floor is made of, the leaves of the shutters, the door.
 # What is stone stays stone: colder than any paint, and twice as pale.
-COAT = {"ochre": ("#cd8f38", "#b0aa9e", "#2f5a44", "#23423a"), "red": ("#9a4230", "#b7b1a4", "#8a9186", "#3a2a1e"), "salmon": ("#cf8b78", "#a39d93", "#35604a", "#5a2620"), "cream": ("#cfc09c", "#a8a195", "#5e3f2a", "#28394a"), "grey": ("#93958f", "#7f817d", "#37564a", "#6e4a2c"), "yellow": ("#dab251", "#b9b3a5", "#54452f", "#4a2c1c"), "white": ("#c9c5b9", "#a5a198", "#3b5566", "#234338")}
+COAT = {"ochre": ("#c2935a", "#b0aa9e", "#2f5a44", "#23423a"), "red": ("#a1604c", "#b7b1a4", "#8a9186", "#3a2a1e"), "salmon": ("#c99a88", "#a39d93", "#35604a", "#5a2620"), "cream": ("#ccc0a2", "#a8a195", "#5e3f2a", "#28394a"), "grey": ("#9d9b93", "#7f817d", "#37564a", "#6e4a2c"), "yellow": ("#cbab6e", "#b9b3a5", "#54452f", "#4a2c1c"), "white": ("#d0c9ba", "#a5a198", "#3b5566", "#234338")}
 STONE = ["#cbc8bf", "#c4c2ba", "#d0ccc1", "#c0bdb3"]
 def coat(b):
     r = np.random.default_rng(600 + b["seed"]); paint, foot, leaf_, door = COAT[b["color"]]; mix = lambda c, k: np.clip(np.array(hexrgb(c)) * r.uniform(1 - k, 1 + k) + r.normal(0, .010, 3), .05, .92); t = mix(paint, .05); g = mix(foot, .05) if r.random() < .7 else t * .90
