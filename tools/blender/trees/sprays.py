@@ -24,7 +24,7 @@ def wood(cell, pts, w0, w1, col=(.105, .072, .05)):
     pts = np.asarray(pts, float); w = np.linspace(w0, w1, len(pts)); c = np.array(col) * rng.uniform(.8, 1.2, (len(pts) - 1, 1)); ribbon(cell, pts[:-1], pts[1:], (w[:-1] + w[1:]) / 2, w[1:], c, c, .0, np.tile([0, 0, 1.], (len(pts) - 1, 1)))
 def arc(a, b, lift, n=8):
     t = np.linspace(0, 1, n)[:, None]; a, b = np.array(a, float), np.array(b, float); return a + (b - a) * t + np.array(lift) * (t * (1 - t) * 4) * .5
-OLD, NEW = np.array([.040, .066, .026]), np.array([.092, .130, .050])
+OLD, NEW = np.array([.036, .054, .024]), np.array([.078, .104, .044])      # olive, and dark: a stone pine is never the green of a leaf
 def brush(cell, tip, axis, n, L, body, spread=(.35, 1.0), w=.0021, dry=.02):
     """The end of a shoot: needles in pairs all round the last centimetres, leaning forward, paler at the point."""
     axis = unit(np.array(axis, float)); e = unit(np.cross(axis, [.3, .2, 1.])); g = np.cross(axis, e); s = rng.random(n) ** .8; a = np.arange(n) * 2.399963; tilt = rng.uniform(*spread, n) * (1.12 - .62 * s); d = axis * np.cos(tilt)[:, None] + (e * np.cos(a)[:, None] + g * np.sin(a)[:, None]) * np.sin(tilt)[:, None]
@@ -36,13 +36,13 @@ def pine(name, n, tilt, seed):
         a = (i + .5) / n * 2 - 1 + rng.normal(0, .07); q = (rng.uniform(.8, 1), rng.uniform(.55, .85), rng.uniform(.25, .6))[i % 3]; x = np.sin(a * 1.25) * .41 * (.5 + .5 * q) + rng.normal(0, .02); y = .2 + .63 * q * np.cos(a * .95) + rng.normal(0, .02); tips.append((np.array([x + tilt * y * .1, y, rng.uniform(-.16, .16)]), a))
     main = arc((0, -.01, 0), (tilt * .1, .5, 0), (rng.normal(0, .06), 0, 0), 9); wood(c, main, .0085, .004)
     for t, a in sorted(tips, key=lambda q: q[0][2]):
-        s = main[int(np.clip((t[1] - .22) * 9, 1, 8))]; p = arc(s, t, (np.sin(a) * .06, -.05, 0), 7); wood(c, p, .0045, .0028); ax = unit(p[-1] - p[-2]) * .55 + np.array([0, .75, 0]) + rng.normal(0, .1, 3); brush(c, t, ax, 105, .098, .10, w=.0019)
-        if rng.random() < .55: q = p[4] + rng.normal(0, .02, 3); brush(c, q + [0, .03, 0], ax + rng.normal(0, .3, 3), 55, .085, .06, w=.0019)
+        s = main[int(np.clip((t[1] - .22) * 9, 1, 8))]; p = arc(s, t, (np.sin(a) * .06, -.05, 0), 7); wood(c, p, .0045, .0028); ax = unit(p[-1] - p[-2]) * .55 + np.array([0, .75, 0]) + rng.normal(0, .1, 3); brush(c, t, ax, 92, .112, .085, spread=(.45, 1.45), w=.0016)
+        if rng.random() < .55: q = p[4] + rng.normal(0, .02, 3); brush(c, q + [0, .03, 0], ax + rng.normal(0, .3, 3), 60, .100, .06, spread=(.5, 1.5), w=.0016)
 def pine_top():
     """The same tufts seen from the end of the shoot: stars of needles, big and small, with sky between them."""
     global rng; rng = np.random.default_rng(31); c = Cell("pine_top"); o = np.array([0, .5, 0]); pts = []
-    for i in range(46): q = np.sqrt((i + .4) / 46) * .405; a = i * 2.399963 + rng.normal(0, .2); pts.append(o + [np.cos(a) * q, np.sin(a) * q, rng.uniform(-.1, .1)])
-    for p in sorted(pts, key=lambda p: p[2]): wood(c, arc(o + [0, 0, -.2], p + [0, 0, -.12], (rng.normal(0, .05), rng.normal(0, .05), 0), 6), .0055, .003); out_ = (p - o) * [1.6, 1.6, 0] + [0, 0, .8]; brush(c, p, out_ + rng.normal(0, .12, 3), 95, .096, .05, spread=(.45, 1.45), w=.0019)
+    for i in range(74): q = np.sqrt((i + .4) / 74) * .405; a = i * 2.399963 + rng.normal(0, .2); pts.append(o + [np.cos(a) * q, np.sin(a) * q, rng.uniform(-.1, .1)])
+    for p in sorted(pts, key=lambda p: p[2]): wood(c, arc(o + [0, 0, -.2], p + [0, 0, -.12], (rng.normal(0, .05), rng.normal(0, .05), 0), 6), .0055, .003); out_ = (p - o) * [1.6, 1.6, 0] + [0, 0, .8]; brush(c, p, out_ + rng.normal(0, .12, 3), 88, .104, .05, spread=(.5, 1.5), w=.0016)
 def cypress(name, seed):
     """Flat plumes of scales that all point up, split again and again."""
     global rng; rng = np.random.default_rng(seed); c = Cell(name); dark, pale = np.array([.038, .060, .029]), np.array([.092, .122, .053])
@@ -90,7 +90,8 @@ def oleander(name, petal, eye, seed):
         f = unit(np.array([p[0] * 2.4, (p[1] - .76) * 2.2, .8]) + rng.normal(0, .2, 3)); e = unit(np.cross(f, [0, 1, .1])); g = np.cross(f, e); a0 = rng.uniform(0, 6); R = rng.uniform(.034, .046); petal_ = np.array(petal) * rng.uniform(.8, 1.04)
         for j in range(5): a = a0 + j * 1.2566; d = e * np.cos(a) + g * np.sin(a) + f * .18; blade(c, p, d, R, R * .47, f + (e * np.sin(a) - g * np.cos(a)) * .3, petal_, petal_ * .9, .85, lambda t: np.sin(np.pi * np.clip(t, .06, 1) ** 1.35 * .93 + .08) ** .6, -.12, -.1, 6)
         k = 9; a = np.linspace(0, 2 * np.pi, k + 1)[:-1]; put(c(np.concatenate([[p + f * .012], p + f * .01 + (e * np.cos(a)[:, None] + g * np.sin(a)[:, None]) * R * .2])), [[0, i + 1, (i + 1) % k + 1] for i in range(k)], eye, .4, f)
-pine("pine0", 30, 0, 1); pine("pine1", 34, .5, 2); pine("pine2", 26, -.5, 3); pine_top(); cypress("cypress0", 4); cypress("cypress1", 6)
+pine("pine0", 60, 0, 1); pine("pine1", 66, .5, 2); pine("pine2", 54, -.5, 3)      # tufts that touch: with sky round each of them, from thirty metres every one was a maple leaf
+pine_top(); cypress("cypress0", 4); cypress("cypress1", 6)
 leafy("plane", "palm", 190, 7, (.072, .104, .036), (.11, .135, .070), .135); leafy("lemon", "egg", 95, 8, (.050, .092, .024), (.105, .14, .055), .2, .25)
 oleander("pink", (.66, .155, .24), (.55, .08, .16), 9); oleander("white", (.74, .72, .66), (.62, .60, .34), 10)
 # lemon skin: a full swatch, pitted

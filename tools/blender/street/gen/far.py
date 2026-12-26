@@ -3,7 +3,7 @@ import numpy as np
 from shapely.geometry import box as sbox, LineString, Polygon, Point
 from shapely.ops import unary_union
 from .mesh import Bag, UP, v3, unit, hexrgb
-from . import block, parts as K, landmarks
+from . import block, corso, parts as K, landmarks
 
 # how the city around looks: distance where it starts, spacing, storeys, how many plots are built, trees per hundred metres
 AROUND = {
@@ -48,7 +48,7 @@ def garden(S, cx, cz, U, W, w, d, base, rng):
     """At its feet: a few trees nobody planted, never against a door."""
     for _ in range(6): sg = rng.choice([-1, 1]); q = v3(cx, 0, cz) + (U * rng.uniform(-.7, .7) * w + W * sg * (d / 2 + rng.uniform(5, 10)) if rng.random() < .6 else W * rng.uniform(-.7, .7) * d + U * sg * (w / 2 + rng.uniform(5, 10))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.7), rng)
 def city(S, A, base):
-    odd = np.random.default_rng(1961); green = np.random.default_rng(1962); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
+    odd = np.random.default_rng(1961); green = np.random.default_rng(1962); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + corso.room(S.plan) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
     turn = rng.uniform(-.2, .2); cs, sn = np.cos(turn), np.sin(turn); reach = 230; n = 0
     for gx in np.arange(x0 - reach, x1 + reach, st):
         for gz in np.arange(z0 - reach, z1 + reach, st):
@@ -134,7 +134,9 @@ def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
                     S.bag.quad("farb", "far", top - V, U, V, 2.6, k, tint=clip(dye), mask=lambda *_: (1, 0, 0, 1), N=n, **F); S.bag.quad("farb", "far", top - V - UP * .22, U, UP, 2.6, .22, tint=clip(dye * .9), mask=lambda *_: (1, 0, 0, 1), **F)
 def tree(S, q, base, k, rng):
     from .field import tree as crown
-    v = int(rng.integers(2)); S.parts.place(f"fartree{v}", crown(v), (q[0], ground_y(S, *q, base) - .3 * k, q[1]), rng.uniform(0, 6), (k * rng.uniform(.8, 1.3), k * rng.uniform(.75, 1.2), k * rng.uniform(.8, 1.3)), "#ffffff", rng.random())
+    v = int(rng.integers(2)); y = ground_y(S, *q, base) - .3 * k; q = np.asarray(q, float); near = min((r.at(float(r.project(q[None])[0][0]), 0)[0] for r in S.plan.roads.values()), key=lambda c: np.hypot(*(c - q))); d = (near - q) / max(1, np.hypot(*(near - q)))
+    # its light is read outside the crown, on the side of whoever passes: in the middle of its own leaves it is always night, and it was a blue shape cut out of paper
+    S.parts.place(f"fartree{v}", crown(v), (q[0], y, q[1]), rng.uniform(0, 6), (k * rng.uniform(.8, 1.3), k * rng.uniform(.75, 1.2), k * rng.uniform(.8, 1.3)), "#ffffff", rng.random(), probe=(q[0] + d[0] * 2.7 * k, y + 2.3 * k, q[1] + d[1] * 2.7 * k))
 def edge(S, base):
     """Between the fields and the blocks: hedgerows where one strip ends, a few low houses that were here before everybody."""
     rng = np.random.default_rng(911); x0, z0, x1, z1 = S.plan.d["bounds"]; keep = unary_union([landmarks.room(S.plan, 9)] + [r.ribbon(-r.width / 2 - 16, r.width / 2 + 16) for r in S.plan.roads.values()])
@@ -162,4 +164,4 @@ def pine(seed):
             g = rng.uniform(.75, 1.15); p.lathe([(.05, -.35), (r * .8, -.55), (r, -.05), (r * .86, .65), (r * .5, 1.15), (0.02, 1.35)], 6, c=c, tint=(G[0] * g, G[1] * g, G[2] * g, .5), own=0, rough=.95, grime=0)
     return b
 def build(S):
-    A = AROUND[S.plan.name]; base = ground(S, A); n = city(S, A, base); (A.get('open')) and edge(S, base); landmarks.build(S, base); return n
+    A = AROUND[S.plan.name]; base = ground(S, A); n = city(S, A, base); corso.build(S, A, base); (A.get('open')) and edge(S, base); landmarks.build(S, base); return n

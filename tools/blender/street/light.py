@@ -16,6 +16,14 @@ def mend(img, ok):
     from scipy.spatial import cKDTree
     f = np.load(D / "inside.npy").astype("f4")[..., 0]; P, N = np.load(D / "where.npy"), np.load(D / "facing.npy") * 2 - 1; N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-6); X = np.concatenate([P, N * .5], 2); good, bad = ok & (f < .1), ok & (f > .2)
     d, i = cKDTree(X[good]).query(X[bad], k=6, workers=-1); w = 1 / (d + .02) ** 2; new = (img[good][i] * w[..., None]).sum(1) / w.sum(1, keepdims=True); old = img[bad]; sure = (f[bad] > .5) | (new.sum(1) > old.sum(1)); img = img.copy(); img[bad] = np.where(sure[:, None], new, old); print("MENDED", round(float(bad.sum() / ok.sum()), 3), "of the texels, reach p50/p99", np.percentile(d[:, 0], [50, 99]).round(2)); return img
+def sane(img, ok):
+    """Once in a while a single sample comes back from a lamp a thousand times too bright, and one texel of a dark wall glows like a moth:
+    spread by what follows, it is a pale spot as large as a hand. Light has no such points: a texel four times brighter than all its
+    neighbours but one takes the middle value of theirs."""
+    L = img @ np.array([.2126, .7152, .0722], "f4"); own = label(ok)[0]; near = [(y, x) for y in (-1, 0, 1) for x in (-1, 0, 1) if y or x]
+    with np.errstate(all="ignore"): V = np.sort(np.stack([np.where(ok & (np.roll(own, q, (0, 1)) == own), np.roll(L, q, (0, 1)), -1) for q in near]), 0)
+    n = (V >= 0).sum(0); mad = ok & (n >= 4) & (L > 4 * np.maximum(V[-2], 0) + .01); y, x = np.nonzero(mad); mid = V[8 - n[y, x] + n[y, x] // 2, y, x]; out = img.copy(); out[y, x] = img[y, x] * (mid / L[y, x])[:, None]
+    print("SANE", int(mad.sum()), "texels", "of", int(ok.sum())); return out
 def nlm(img, ok, r=2, sig=.35):
     """Small bilateral in log space over valid texels only: takes the grain, leaves the edges of the light. Charts lie one or two texels
     apart, and the next one may be the back of a house: every texel listens to its own chart only, or a pavement ends in a black smear."""
@@ -35,5 +43,5 @@ def calm(img, ok, n=60, edge=.09):
     c = k[..., :3] / np.maximum(k[..., 3:], 1e-6); pass_ = [(np.exp(-((c - np.roll(c, *q)) ** 2).sum(2) / (2 * edge ** 2)) * (ok & np.roll(ok, *q)))[..., None] * .2 for q in four]; stay = 1 - sum(pass_)
     for _ in range(n): k = stay * k + sum(g * np.roll(k, *q) for g, q in zip(pass_, four))
     return np.where(ok[..., None], k[..., :3] / np.maximum(k[..., 3:], 1e-6) * L[..., None], 0)
-a = calm(nlm(mend(a, ok), ok), ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
+a = calm(nlm(sane(mend(a, ok), ok), ok), ok); i = distance_transform_edt(~ok, return_distances=False, return_indices=True); a = a[i[0], i[1]] * np.pi
 write_hdr(D / "lightmap.hdr", np.maximum(a, 0)); print("LIGHTMAP", a.shape, "irradiance p5/p50/p95", np.percentile(a.mean(2), [5, 50, 95]).round(2))

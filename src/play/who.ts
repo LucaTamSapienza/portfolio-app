@@ -179,6 +179,15 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "woman", wear: { skin: PALE, hair: BLACK, top: NAVY, shoe: BLACK }, move: "arms", ...round(56.6, 9.5, -0.2) },
       { cast: "man", wear: { skin: OLD, hair: SILVER, top: BROWN, legs: BLACK, shoe: BROWN }, move: ["wait", "lookup"], each: 10, ...round(122.5, 9.0, 0.2) },
       { cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "point", ...round(121.8, 9.4, 0.0) },
+      // on the other pavement, where the ramps come down: people who have had dinner and are in no hurry to go home
+      { cast: "man", wear: { hair: BLACK, top: NAVY, legs: SAND, shoe: BROWN }, move: ["chat", "listen"], each: 9, ...round(151.2, 35.0, 1.1) },
+      { cast: "woman", wear: { skin: PALE, hair: CHESTNUT, top: RUST, shoe: BLACK }, move: ["listen", "chat"], each: 9, ...round(150.7, 35.3, -1.6) },
+      { cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: GREY, legs: BLACK, shoe: WHITE }, move: ["lookup", "wait"], each: 8, ...round(150.3, 34.6, 0.1) },
+      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: CAMEL, shoe: BLACK }, move: "lookup", ...round(163.0, 34.2, -0.1) },
+      { cast: "elder", wear: { skin: PALE, hair: SILVER, top: OLIVE, legs: GREY, second: SAND, shoe: BROWN }, move: ["point", "lookup"], each: 10, ...round(162.5, 34.5, 0.3) },
+      { cast: "girl", wear: { skin: PALE, hair: FAIR, top: WHITE, legs: DENIM, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", ...round(31.4, 34.8, 2.2) },
+      { cast: "jacket", wear: { hair: CHESTNUT, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["arms", "wait"], each: 9, ...round(30.9, 35.1, -0.4) },
+      { cast: "tourist", wear: { hair: FAIR, top: SKY, legs: SAND, shoe: WHITE }, move: ["lookup", "point"], each: 8, ...round(30.3, 34.5, 0.0) },
     ],
     // two bicycles where the day arrives
     bikes: BIKES,

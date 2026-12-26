@@ -73,7 +73,7 @@ export class StreetKit {
     const make = (family: "wall" | "ground" | "veil" | "leaf", look: object) => { const m = this.graph(family)(); m.name = name; m.userData.look = { light, ...look }; return m; }, info = MATERIALS[name];
     if (name === "asphalt") return make("ground", { kind: ASPHALT, a: this.pair("asphalt"), b: setts ? this.pair("sampietrini") : undefined, road, setts });
     if (name === "sampietrini") return make("ground", { kind: COBBLES, a: this.pair("sampietrini"), /* basalt under the sun is a dark stone: the scan was taken in the shade */ gain: new Vector3(1, 1, 1).multiplyScalar(light.night ? 1 : 0.66) });
-    if (name === "sidewalk") return make("ground", { kind: SIDEWALK, a: this.pair("asphalt_new"), gain: new Vector3(1, 1, 1).multiplyScalar(info.gain!) });
+    if (name === "sidewalk" || name === "flags") return make("ground", { kind: SIDEWALK, setts: name === "flags" ? 1 : 0, a: this.pair("asphalt_new"), gain: new Vector3(1, 1, 1).multiplyScalar(info.gain!) });
     if (name === "dirt" || name === "land" || name === "grass") return make("ground", { kind: SOIL, a: this.pair(name === "grass" ? "grass" : "dirt"), b: this.pair(name === "dirt" ? "dirt" : "grass"), wild: name === "dirt" ? 0 : 1 });
     if (name === "water") return make("ground", { kind: BASIN });
     if (name === "leaf") return make("leaf", {});
@@ -83,7 +83,7 @@ export class StreetKit {
     if (name === "far") return make("wall", { kind: FAR });
     if (name === "prop" || name === "stone") return make("wall", { kind: PROP, a: this.pair(name === "stone" ? "concrete" : "paint"), cut: name === "stone" ? 1 : 0 });
     if (name === "coppi") return make("wall", { kind: ROOF, a: this.pair("coppi") });
-    const set = info?.set ?? "concrete", mineral: Mineral = { gain: info?.own ? new Vector3(1, 1, 1) : around(set), show: name === "plaster" ? 0.75 : name === "brick" ? 0.56 : 1, plaster: name === "plaster" ? 1 : 0, dim: name === "sill" || name === "kerb" ? 0.38 : 0, /* what does not show of a brick is the mean of all of them: burnt ones and pale ones side by side look like pixels */ rest: name === "brick" ? new Vector3(...(SETS[set].mean as [number, number, number])).multiplyScalar(0.44) : new Vector3().setScalar(name === "plaster" ? 0.25 : 0), cut: name === "brick" ? 1 : 0 };
+    const set = info?.set ?? "concrete", mineral: Mineral = { gain: info?.own ? new Vector3(1, 1, 1) : around(set), show: name === "plaster" ? 0.75 : name === "brick" ? 0.56 : 1, plaster: name === "plaster" ? 1 : 0, dim: name === "sill" || name === "kerb" ? 0.38 : 0, /* what does not show of a brick is the mean of all of them: burnt ones and pale ones side by side look like pixels */ rest: name === "brick" ? new Vector3(...(SETS[set].mean as [number, number, number])).multiplyScalar(0.44) : new Vector3().setScalar(name === "plaster" ? 0.25 : 0), cut: name === "brick" || name === "ashlar" ? 1 : 0 };
     if (name === "block") Object.assign(mineral, { joints: 1, size: new Vector2(0.4, 0.2) }); if (name === "slab") Object.assign(mineral, { joints: 2, size: new Vector2(2.3, 0.92) }); if (name === "course") Object.assign(mineral, { joints: 3, size: new Vector2(1.35, 0.36) });
     return name === "paving" ? make("ground", { kind: PAVING, a: this.pair(set), gain: around(set) }) : make("wall", { kind: MINERAL, a: this.pair(set), mineral });
   }

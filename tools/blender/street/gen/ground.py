@@ -169,6 +169,13 @@ class Ground:
     def steps(s, L, W):
         """Where feet have passed the grass gives up, first in the middle."""
         k = np.max([np.clip(1.25 - distance(l, points(W)) / (1.35 * h), 0, 1) for l, h in s.trod[0]], 0); return np.stack([k, 0 * k, 0 * k, 0 * k], 1)
+    def draped(s, L, W):
+        """The picture of the grass lies on the slope as it does on the level: thrown from above it came down the bank in stripes."""
+        c = W - np.array([0, 60.]); return W + c / np.maximum(np.linalg.norm(c, axis=1, keepdims=True), 1e-6) * (s.p.y(W[:, 0], W[:, 1]) * .32)[:, None]
+    def burnt(s, L, W): m = np.zeros((len(W), 4)); m[:, 0] = bare(W[:, 0], W[:, 1]); return m
+    def patchy(s, L, W):
+        """Two measures of difference, a pace and eight metres: where the water stops it is greener, where it runs off it is straw."""
+        a, b = lumps(W[:, 0] / 8, W[:, 1] / 8, 5), lumps(W[:, 0] / 1.3, W[:, 1] / 1.3, 9); c = 1 + .20 * a + .16 * b; return np.clip(np.stack([c * (1 + .05 * a), c, c * (1 - .08 * a), np.full(len(W), .5)], 1), .3, 1.25)
     def lawn(s, g, tile=24.0):
         """A lawn is large and its light is soft: tiles, with few texels each."""
         x0, z0, x1, z1 = g.bounds
@@ -177,7 +184,7 @@ class Ground:
             for z in np.arange(z0, z1, tile):
                 for q in polys(g.intersection(sbox(x, z, x + tile, z + tile))):
                     if q.area <= .02: continue
-                    ch = s.emit(f"land{int(x // 120)}_{int(z // 120)}", "grass", q, lambda L: L, lambda L, W: W, q.bounds, lift=-.004, dens=2.5, cell=1.5, big=(9, 9) if s.p.name == "colosseo" else None)
+                    ch = s.emit(f"land{int(x // 120)}_{int(z // 120)}", "grass", q, lambda L: L, s.draped if s.p.name == "colosseo" else lambda L, W: W, q.bounds, lift=-.004, dens=2.5, cell=1.5, **(dict(big=(3, 3), mask=s.burnt, tint=s.patchy) if s.p.name == "colosseo" else {}))
                     if ch is None: continue
                     lawn = s.b.items[(f"land{int(x // 120)}_{int(z // 120)}", "grass")][-1]; lawn = lawn[0], lawn[2]
                     # a trodden path is a sheet of its own on the lawn, with cells as small as a step and the light of what it lies on: a phone does without it (chunks called farb, see level.ts)
@@ -284,6 +291,12 @@ class Ground:
                     if q.area < 0.02: continue
                     s.emit(f"land{i // (6 if s.p.name == 'martes' else s.p.block // 16)}_{j // (6 if s.p.name == 'martes' else s.p.block // 16)}", "sidewalk" if s.p.name == "sanlorenzo" else "land", q, lambda L: L, lambda L, W: W, q.bounds, **{"dens": dens if d > 1 else 8, "cell": 2.0 if d > 1 or bank else 1.0, "lift": low[int(d > 1)], "big": (8, 8) if bank else (1, 1) if slope else None, **(s.worn(q) if s.worn else {})}); k += 1
 
+def lumps(x, z, seed):
+    """Smooth chance between -1 and 1, one lump in a unit."""
+    i, j = np.floor(x), np.floor(z); f, g = x - i, z - j; f, g = f * f * (3 - 2 * f), g * g * (3 - 2 * g); r = lambda a, b: (lambda v: v - np.floor(v))(np.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453); return ((r(i, j) * (1 - f) + r(i + 1, j) * f) * (1 - g) + (r(i, j + 1) * (1 - f) + r(i + 1, j + 1) * f) * g) * 2 - 1
+def bare(x, z):
+    """How much of the bank of the Colosseum is earth and no grass: a quarter of it, in patches as large as a room with the edges eaten."""
+    x, z = np.asarray(x, float), np.asarray(z, float); v = lumps(x / 7, z / 7, 3) + .55 * lumps(x / 2.6, z / 2.6, 4) + .25 * lumps(x / 1.1, z / 1.1, 6); return np.clip((v - .22) / .35, 0, 1)
 FINE, WIDE = .08, .22      # metres on the two sides of a line in which its distance is told: cracks and paint, edges of the patches
 def _paint_road(job):
     """One road, in road coordinates. Tone: repaving, wheel polish, drips. Everything with an edge is kept as a distance, so that the shader cuts it
@@ -352,8 +365,12 @@ def _paint_road(job):
         for e in (-.68, .68): (late.random() < .85) and np.subtract(T[:, i0:i1], late.uniform(.15, .25) * np.clip(t * 1.3, 0, 1) * np.clip((1 - t) * 9, 0, 1) * np.exp(-((y - c - e - k * X) / .075) ** 2), out=T[:, i0:i1], casting="unsafe")
     dust = np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10; T += dust; P += dust * .6      # along the edges
     T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .13; M = _marks(np.zeros_like(C), marks, px, hw, y)
-    for q in new:      # who digs through a zebra does not paint it again
-        if q and rng.random() < .6: M[q[0]] = np.minimum(M[q[0]], np.clip(.5 - q[1] / (2 * FINE), 0, 1))
+    zebra = [(a, b) for kind, a, b, *_ in marks if kind == "zebra"]; walk = [slice(max(0, int(a * px)), max(0, int(b * px))) for a, b in zebra]; whole = [float(M[:, q].sum()) for q in walk]
+    for q in new:      # who digs through a line does not paint it again; through a crossing he has to, and there the stripes go on over his patch
+        if q and rng.random() < .6:
+            gone = np.clip(.5 - q[1] / (2 * FINE), 0, 1); at = (np.arange(w)[None, q[0][1]] + .5) / px; gone = np.where(np.any([(at > a - .3) & (at < b + .3) for a, b in zebra], 0) if zebra else False, 1, gone); M[q[0]] = np.minimum(M[q[0]], gone)
+    for q, was in zip(walk, whole):
+        if float(M[:, q].sum()) < was * .995: raise SystemExit(f"a crossing with its stripes dug away, at {q.start / px:.1f} m of a road")
     return [np.clip(a, 0, 1) for a in (T + shade, .5 + F / (2 * WIDE), P + shade * .5, C, .5 + V / 2, M)]
 
 def _marks(M, marks, px, hw, y):
