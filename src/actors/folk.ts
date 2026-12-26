@@ -5,7 +5,7 @@ import { Bone, BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, Skele
 import { arrange, clear, solid, type Look as MatterLook, type Soft } from "../core/matter.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
-import { figure, under, wake } from "../fx/patches.ts";
+import { figure, stand, wake } from "../fx/patches.ts";
 import type { Ground } from "../world/layout.ts";
 
 type RGB = readonly [number, number, number];
@@ -17,8 +17,8 @@ interface Move { n: number; b: number; fps: number; stride: number; q: number; p
 /** A move on one body: for every moment, three rows of four numbers for every bone. */
 export interface Dance { m: Float32Array; n: number; b: number; seconds: number; /** Metres that one turn of the loop covers. */ stride: number }
 export type CastName = "man" | "jacket" | "big" | "elder" | "youth" | "suit" | "runner" | "woman" | "lady" | "girl" | "tourist" | "dog";
-/** What years of washing leave of a colour: a third of it goes, and what goes most is what was loudest. A pure colour at ten metres is a toy. */
-const worn = (c: RGB): RGB => { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = 0.36; return [c[0] + (l - c[0]) * k, c[1] + (l - c[1]) * k, c[2] + (l - c[2]) * k]; };
+/** What years of washing leave of a colour: more than half of it goes, and what goes most is what was loudest. A pure colour at ten metres is a toy, and a crowd of them is a toy shop. */
+const worn = (c: RGB): RGB => { const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = 0.57, d = 0.86; return [(c[0] + (l - c[0]) * k) * d, (c[1] + (l - c[1]) * k) * d, (c[2] + (l - c[2]) * k) * d]; };
 /** Moves of somebody who stands and has nothing to carry him along: nobody stands on two legs at once. */
 const STANDS = /^(wait|lookup|point|photo|phone|listen|chat|arms|sell|cup)$/;
 /** In the shade skin loses blue and green first: light has been through it. */
@@ -226,7 +226,7 @@ export class Person {
 const NONE = new Float32Array(0);
 
 /** The bones a shadow follows: toes, ankle, knee, hip. And the trunk: bone, metres above it, half width from the front and from the side, how high it is for the edge. */
-const LIMBS = [[13, 12, 11, 10], [21, 20, 19, 18]], PAWS = [[8, 8, 7, 6], [14, 14, 13, 12]], THICK = [0.075, 0.07, 0.085, 0.12], PAW = [0.04, 0.04, 0.05, 0.07], SPOTS = 4, LEG = 7, BUST = 11, ROWS = LEG * 2 + BUST, ENDS = [LEG - 1, LEG * 2 - 1];
+const LIMBS = [[13, 12, 11, 10], [21, 20, 19, 18]], PAWS = [[8, 8, 7, 6], [14, 14, 13, 12]], THICK = [0.075, 0.07, 0.085, 0.12], PAW = [0.04, 0.04, 0.05, 0.07], SPOTS = 5, LEG = 7, BUST = 11, ROWS = LEG * 2 + BUST, ENDS = [LEG - 1, LEG * 2 - 1];
 const TRUNK: [bone: number, up: number, broad: number, deep: number, at: number][] = [[0, -0.07, 0.19, 0.14, 0.44], [0, 0.03, 0.2, 0.15, 0.5], [3, 0, 0.23, 0.15, 0.7], [4, -0.02, 0.17, 0.11, 0.8], [5, 0.06, 0.115, 0.125, 0.92], [5, 0.22, 0.08, 0.09, 1]];
 
 /** What they leave on the ground, all of them in two calls: the dark under the shoes, and the long shadow of a low sun. */
@@ -235,21 +235,21 @@ export class Traces {
   /** `wet`: at night the road is a bad mirror, and whoever stands on it leaves a dark streak towards the eye. */
   constructor(readonly ground: Ground, readonly most: number, sun: readonly [number, number], elevation: number, readonly wet = 0) {
     const l = Math.hypot(sun[0], sun[1]) || 1; this.sun = [-sun[0] / l, -sun[1] / l, elevation > 0.5 ? Math.min(9, 1.68 / Math.tan((elevation * Math.PI) / 180)) : 0];
-    const sheet = (rows: number, map: ReturnType<typeof under>, name: string, most: number) => { const g = new BufferGeometry(), n = most * rows * 2, uv = new Float32Array(n * 2), i: number[] = []; for (let k = 0; k < most; k++) for (let r = 0; r < rows; r++) { const o = (k * rows + r) * 2; uv.set([0, r / (rows - 1), 1, r / (rows - 1)], o * 2); if (r + 1 < rows && !(rows === ROWS && ENDS.includes(r))) i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setAttribute("position", new BufferAttribute(new Float32Array(n * 3).fill(-50), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n * 3).map((_, q) => (q % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setIndex(i); const m = new Mesh(arrange(g), clear({ map, lit: 0, specular: 0, drawn: rows === ROWS ? 1 : 0 }, "stain")); m.frustumCulled = false; m.renderOrder = 1; m.receiveShadow = true; m.castShadow = false; m.userData.unseen = true; m.name = name; this.group.push(m); return m; };
-    this.feet = sheet(2, under(), "folk_feet", most * SPOTS); this.long = sheet(wet ? 5 : ROWS, wet ? wake() : figure(), "folk_shade", most); this.long.visible = this.sun[2] > 0 || wet > 0;
+    const sheet = (rows: number, map: ReturnType<typeof stand>, name: string, most: number) => { const g = new BufferGeometry(), n = most * rows * 2, uv = new Float32Array(n * 2), i: number[] = []; for (let k = 0; k < most; k++) for (let r = 0; r < rows; r++) { const o = (k * rows + r) * 2; uv.set([0, r / (rows - 1), 1, r / (rows - 1)], o * 2); if (r + 1 < rows && !(rows === ROWS && ENDS.includes(r))) i.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } g.setAttribute("position", new BufferAttribute(new Float32Array(n * 3).fill(-50), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(n * 3).map((_, q) => (q % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setIndex(i); const m = new Mesh(arrange(g), clear({ map, lit: 0, specular: 0, drawn: rows === ROWS ? 1 : 0 }, "stain")); m.frustumCulled = false; m.renderOrder = 1; m.receiveShadow = true; m.castShadow = false; m.userData.unseen = true; m.name = name; this.group.push(m); return m; };
+    this.feet = sheet(2, stand(), "folk_feet", most * SPOTS); this.long = sheet(wet ? 5 : ROWS, wet ? wake() : figure(), "folk_shade", most); this.long.visible = this.sun[2] > 0 || wet > 0;
   }
   begin() { this.n = this.f = 0; }
   private f = 0;
-  /** A patch on the ground: `w` and `l` are half of what it covers. */
-  private patch(x: number, y: number, z: number, s: number, c: number, w: number, l: number) { const k = this.f++; if (k >= this.most * SPOTS) return; const p = this.feet.geometry.attributes.position as BufferAttribute; let o = k * 4; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.setXYZ(o++, x + c * a * w + s * b * l, y + 0.013, z - s * a * w + c * b * l); }
-  /** The dark under each shoe, as wide as a shoe and a hand: it shrinks as the foot leaves the ground, and that is what makes a step a step. */
-  shoes(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = this.v; for (const i of [0, 1] as const) { p.foot(i, v); const k = 1 - 0.75 * smooth(0.01, 0.16, v.y); this.patch(v.x, p.y, v.z, s, c, 0.135 * k * p.size, 0.225 * k * p.size); this.patch(v.x, p.y + 0.001, v.z, s, c, 0.075 * k * p.size, 0.165 * k * p.size); } }
+  /** A patch on the ground: `w` and `l` are half of what it covers; `wide`: the dark of a body and not that of a shoe. */
+  private patch(x: number, y: number, z: number, s: number, c: number, w: number, l: number, wide = 0) { const k = this.f++; if (k >= this.most * SPOTS) return; const p = this.feet.geometry.attributes.position as BufferAttribute, U = this.feet.geometry.attributes.uv as BufferAttribute; let o = k * 4; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { U.setXY(o, wide * 0.5 + 0.25 + a * 0.242, 0.5 + b * 0.5); p.setXYZ(o++, x + c * a * w + s * b * l, y + 0.013, z - s * a * w + c * b * l); } }
+  /** The dark under each shoe, as wide as a shoe and two fingers: it shrinks as the foot leaves the ground, and that is what makes a step a step. */
+  shoes(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = this.v; for (const i of [0, 1] as const) { p.foot(i, v); const k = 1 - 0.75 * smooth(0.01, 0.16, v.y); this.patch(v.x, p.y + 0.001, v.z, s, c, 0.14 * k * p.size, 0.265 * k * p.size); } }
   private v = v3(0, 0, 0);
   /** Somebody who sits: no light gets under his thighs, and little behind his calves. */
   seat(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = p.joint(0, this.v), k = p.size; this.patch(v.x + s * 0.1, v.y - 0.092 * k, v.z + c * 0.1, s, c, 0.27 * k, 0.27 * k); p.foot(0, v); const x = v.x, z = v.z; p.foot(1, v); this.patch((x + v.x) / 2 - s * 0.1, p.y - 0.004, (z + v.z) / 2 - c * 0.1, s, c, 0.3 * k, 0.32 * k); }
   /** `w` and `l`: half of what he covers; `own`: his shadow is already in the map of whatever stands still. */
   mark(x: number, y: number, z: number, yaw: number, w: number, l: number, tall = 1, own = false, one = true, eye?: Vector3, p?: Person) {
-    const k = this.n++; if (k >= this.most) return; const s = Math.sin(yaw), c = Math.cos(yaw); if (one) this.patch(x, y, z, s, c, w, l);
+    const k = this.n++; if (k >= this.most) return; const s = Math.sin(yaw), c = Math.cos(yaw); if (one || eye) this.patch(x, y, z, s, c, one ? w * 1.1 : (this.wet ? 0.54 : 0.4) * tall, one ? l * 1.1 : (this.wet ? 0.58 : 0.44) * tall, 1) /* seen from a saddle twenty metres away half a metre of ground is three pixels, and on a wet square there is no long shadow to help */;
     if (!this.long.visible) return; if (!this.wet) { if (p && !own) this.cast(k, p); else this.n--; return; }
     const q = this.long.geometry.attributes.position as BufferAttribute; let [dx, dz] = this.sun, far = 0; if (eye) { dx = eye.x - x; dz = eye.z - z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; far = Math.min(2.6, d * 0.34); } const wide = Math.max(0.23, Math.abs(c * dz - s * dx) > 0.7 ? w : l) * 0.5; let o = k * 10; for (let r = 0; r < 5; r++) { const t = (r / 4) * far * tall, u = x + dx * t, v = z + dz * t, h = Math.max(this.ground.height(u, v), r ? -99 : y) + 0.017, W = wide * (1 + 0.25 * (r / 4)); q.setXYZ(o++, u - dz * W, h, v + dx * W); q.setXYZ(o++, u + dz * W, h, v - dx * W); }
   }
@@ -272,7 +272,7 @@ export class Traces {
     for (let r = 0; r < BUST; r++) { const k = r >> 1; v.copy(B[k]); if (r % 2) v.add(B[k + 1]).multiplyScalar(0.5); const w = half(r, (i) => this.wide[i], even); row(v, -w, w, 0, 1, half(r, (i) => TRUNK[i][4], even)); }
   }
   private w = v3(0, 0, 0); private bust = Array.from({ length: 6 }, () => v3(0, 0, 0)); private wide = [0, 0, 0, 0, 0, 0];
-  end() { const a = this.feet.geometry.attributes.position as BufferAttribute, b = this.long.geometry.attributes.position as BufferAttribute; for (let i = this.f * 4; i < this.most * SPOTS * 4; i++) a.setY(i, -50); const rows = this.wet ? 10 : ROWS * 2; for (let i = this.n * rows; i < this.most * rows; i++) b.setY(i, -50); a.needsUpdate = true; if (this.long.visible) { b.needsUpdate = true; if (!this.wet) this.long.geometry.attributes.uv.needsUpdate = true; } }
+  end() { const a = this.feet.geometry.attributes.position as BufferAttribute, b = this.long.geometry.attributes.position as BufferAttribute; for (let i = this.f * 4; i < this.most * SPOTS * 4; i++) a.setY(i, -50); const rows = this.wet ? 10 : ROWS * 2; for (let i = this.n * rows; i < this.most * rows; i++) b.setY(i, -50); a.needsUpdate = this.feet.geometry.attributes.uv.needsUpdate = true; if (this.long.visible) { b.needsUpdate = true; if (!this.wet) this.long.geometry.attributes.uv.needsUpdate = true; } }
 }
 
 /** People one never gets close to, all in one mesh: the plain body, sewn by hand here instead of by the graphics card, one person per

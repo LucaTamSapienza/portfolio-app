@@ -45,11 +45,11 @@ export class Luca {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
     hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); soles(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); hems(this.root); creases(this.root); welts(this.root); knuckles(this.root); forearms(this.root); ribs(this.root, this.root);
     this.root.traverse((o) => { o.frustumCulled = false; });
-    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
+    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride"), true); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
     this.lessons(gltf.animations);
-    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
+    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]) this.touched.push([this.bone(n), this.bone(n).quaternion.clone()]);
     this.dress(true); this.now("ride"); this.mixer.update(0); this.root.updateMatrixWorld(true); inLap(get("ride")); const lid = this.bone("helmet"); lid.updateWorldMatrix(true, true); new Box3().setFromObject(lid).getCenter(this.dome); lid.worldToLocal(this.dome);
   }
   private bone(n: string) { return this.bones.get(n)!; }
@@ -119,7 +119,7 @@ export class Luca {
     this.clips.forEach((a, n) => { const g = this.goal.get(n) ?? 0; a.weight = Math.abs(a.weight - g) < 0.004 ? g : damp(a.weight, g, mode === "act" ? 7 : 10, dt); });
     if (mode === "ride" && this.held !== body) this.now("ride"); // after a cut there is no way back into the saddle to blend: the hands are learnt from this pose
     this.mixer.update(dt); for (const e of this.touched) e[1].copy(e[0].quaternion); (this.hips ??= new Vector3()).copy(hip.position);
-    if (mode !== "ride") { if (mode === "walk") this.stand(dt, 1 - smooth(0.05, 0.6, pace)); this.slack(); this.held = null; return; }
+    if (mode !== "ride") { if (mode === "act") this.open(); if (mode === "walk") this.stand(dt, 1 - smooth(0.05, 0.6, pace)); this.slack(); this.held = null; return; }
     this.root.updateWorldMatrix(true, true); this.hold(body);
     // he stays a little more upright than the scooter, sits back when it pulls and looks where the road goes
     const v = Math.abs(b.speed), up = b.lean * 0.3, back = clamp(-b.accel * 0.017, -0.1, 0.07) + b.rattle * (noise1(this.t * 17) - 0.5) * 0.014, idle = b.engineOn ? Math.sin(this.t * 88) * 0.0016 * smooth(4, 0, v) : 0;
@@ -151,14 +151,15 @@ export class Luca {
   }
   /** A point in the world worth a look while he is on foot, or nothing. */
   regard(p: Vector3 | null) { this.seen = p; } private seen: Vector3 | null = null; private yaw = 0; private pitch = 0; private hips: Vector3 | null = null;
-  /** Nobody stands like a statue either: on top of the clip the weight comes and goes, slower than any loop. And he looks at the cat, not at the horizon. */
+  /** Nobody stands like a statue, and nobody stands on two legs: the weight is on the right one, that hip is high, the other knee gives and its foot is a little ahead and turned
+   *  out. On top of that it comes and goes, slower than any loop. And he looks at the cat, not at the horizon. */
   private stand(dt: number, k: number) {
     this.root.updateWorldMatrix(true, true); this.root.getWorldQuaternion(this.f); const about = (a: number, axis: Vector3) => this.w.setFromAxisAngle(this.v.copy(axis).applyQuaternion(this.f), a), hip = this.bone("pelvis");
     if (k > 0.01) {
-      const feet = (["l", "r"] as const).map((s) => { const o = this.bone(`foot_${s}`); return { s, at: new Vector3().setFromMatrixPosition(o.matrixWorld), q: o.getWorldQuaternion(new Quaternion()) }; }), sway = 0.3 * Math.sin(this.t * 0.7);
-      const to = new Vector3().setFromMatrixPosition(hip.matrixWorld).add(this.v.set(-0.034 * k * sway, 0, 0).applyQuaternion(this.f)); hip.position.copy(hip.parent!.worldToLocal(to));
-      turn(hip, about(-0.075 * k * sway, Z)); hip.updateWorldMatrix(false, true);
-      for (const [n, a] of [["spine_01", 0.05], ["spine_02", 0.035], ["spine_03", 0.02]] as const) { const o = this.bone(n); turn(o, about(a * k * sway, Z)); o.updateWorldMatrix(false, true); }
+      const feet = (["l", "r"] as const).map((s) => { const o = this.bone(`foot_${s}`); return { s, at: new Vector3().setFromMatrixPosition(o.matrixWorld), q: o.getWorldQuaternion(new Quaternion()) }; }), sway = 1 + 0.16 * Math.sin(this.t * 0.7);
+      const to = new Vector3().setFromMatrixPosition(hip.matrixWorld).add(this.v.set(-0.042 * k * sway, -0.012 * k, 0).applyQuaternion(this.f)); hip.position.copy(hip.parent!.worldToLocal(to));
+      turn(hip, about(-0.112 * k * sway, Z)); hip.updateWorldMatrix(false, true); const free = feet[0]; free.at.add(this.v.set(0.02 * k, 0, 0.075 * k).applyQuaternion(this.f)); free.q.premultiply(about(0.22 * k, Y));
+      for (const [n, a] of [["spine_01", 0.066], ["spine_02", 0.052], ["spine_03", 0.03]] as const) { const o = this.bone(n); turn(o, about(a * k * sway, Z)); o.updateWorldMatrix(false, true); }
       for (const { s, at, q } of feet) { reach(this.bone(`thigh_${s}`), this.bone(`calf_${s}`), this.bone(`foot_${s}`), at, q); this.bone(`foot_${s}`).updateWorldMatrix(false, true); }
     }
     let yaw = 0, pitch = 0; if (this.seen) { const v = this.v.setFromMatrixPosition(this.bone("head").matrixWorld).negate().add(this.seen).applyQuaternion(this.q.copy(this.f).invert()), y = Math.atan2(v.x, v.z); if (Math.abs(y) < 1.8) { yaw = clamp(y, -1.1, 1.1) * lerp(0.35, 1, k); pitch = clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)), -0.45, 0.7) * lerp(0.35, 1, k); } }
@@ -172,6 +173,15 @@ export class Luca {
       if (!h || !this.root.visible) { m.visible = false; return; } if (m.parent !== this.root) this.root.add(m); const s = i ? "r" : "l", a = this.v.setFromMatrixPosition(this.bone(`foot_${s}`).matrixWorld), x = a.x, z = a.z, y = a.y, b = this.v.setFromMatrixPosition(this.bone(`ball_${s}`).matrixWorld), yaw = Math.atan2(b.x - x, b.z - z), l = Math.hypot(b.x - x, b.z - z) || 1, mx = x + ((b.x - x) / l) * 0.062, mz = z + ((b.z - z) / l) * 0.062, on = h(mx, mz), up = Math.max(y - on - 0.1, b.y - on - 0.036);
       m.set(mx, mz, yaw, up < -0.12 ? 0 : 0.92 * smooth(0.035, 0.006, up), h);
     });
+  }
+  /** What the clip leaves half done when the ball has gone. The hand that kept it company hung in front of his chest, and from behind that arm was a stump: it opens to the side,
+   *  palm and all, as it does to anybody who has just let go. And the arm that threw goes on up from the shoulder instead of making a corner at the elbow. */
+  private open() {
+    const a = this.clips.get("hoop_throw"), f = a ? a.time * 30 : 0, k = a ? a.getEffectiveWeight() * smooth(17, 25, f) * smooth(74, 54, f) : 0; if (k < 0.01) return; const up = this.bone("clavicle_r");
+    this.root.updateWorldMatrix(true, true); this.root.getWorldQuaternion(this.f); const about = (r: number, axis: Vector3) => this.w.setFromAxisAngle(this.v.copy(axis).applyQuaternion(this.f), r);
+    turn(up, about(-0.16 * k, Z)); up.updateWorldMatrix(false, true);
+    const lift = this.bone("hand_r"), top = new Vector3().setFromMatrixPosition(this.bone("upperarm_r").matrixWorld), at = new Vector3().setFromMatrixPosition(lift.matrixWorld), q = lift.getWorldQuaternion(new Quaternion()); at.add(at.clone().sub(top).setLength(0.016 * k)); reach(this.bone("upperarm_r"), this.bone("lowerarm_r"), lift, at, q);
+    const hand = this.bone("hand_l"), side = this.root.localToWorld(new Vector3(0.5, 1.1, 0.12)); at.setFromMatrixPosition(hand.matrixWorld).lerp(side, k); /* the hand goes with its forearm: turned on its own it wrung the cuff */ reach(this.bone("upperarm_l"), this.bone("lowerarm_l"), hand, at); hand.updateWorldMatrix(false, true);
   }
   /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
   private slack() {

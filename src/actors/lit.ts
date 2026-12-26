@@ -62,8 +62,11 @@ export function facing(soft: SoftLight, x: number, z: number, dx: number, dz: nu
 }
 /** The light of a bulb as the eye that lives under it sees it. */
 const WARM = [1.14, 0.98, 0.79];
-/** The light of a room as fur takes it: no side is so coloured that a grey hair stops being grey. */
+/** The light of a room as fur takes it: no side is so coloured that a grey hair stops being grey. Done once to every reading of the room: again on what is calm already,
+ *  frame after frame, it ended with no colour at all, and she was grey in front of a yellow wall. */
+const done = new WeakMap<Soft, number>();
 export function calm(s: Soft): Soft {
+  let sum = 0; for (const m of s.at) for (const v of m.elements) sum += v; if (done.get(s) === sum) return s;
   const L = (e: number[], k: number) => 0.2126 * e[k] + 0.7152 * e[k + 1] + 0.0722 * e[k + 2];
-  for (const m of s.at) for (const k of [0, 3, 6]) { const e = m.elements, l = L(e, k); WARM.forEach((w, i) => { e[k + i] = Math.min(e[k + i], l * w * 1.12) * 0.25 + l * w * 0.75; }); } return s;
+  for (const m of s.at) for (const k of [0, 3, 6]) { const e = m.elements, l = L(e, k); WARM.forEach((w, i) => { e[k + i] = Math.min(e[k + i], l * w * 1.12) * 0.25 + l * w * 0.75; }); } sum = 0; for (const m of s.at) for (const v of m.elements) sum += v; done.set(s, sum); return s;
 }

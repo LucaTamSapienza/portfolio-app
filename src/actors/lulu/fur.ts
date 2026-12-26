@@ -8,6 +8,7 @@ import {
   modelWorldMatrix, modelWorldMatrixInverse, normalLocal, normalView, normalWorld, normalize, positionLocal, positionPrevious,
   positionViewDirection, positionWorld, pow, saturate, sin, smoothstep, sqrt, tangentLocal, texture, time, uniform, uv, varying, vec3, vec4,
 } from "three/tsl";
+import { within } from "../../world/slats.ts";
 import { strandTexture } from "./strands.ts";
 
 /*
@@ -36,12 +37,17 @@ export interface FurUniforms {
   open: Node & { value: number };
   /** what an eye that knows the coat takes back from the colour of the sun, and how much more of the soft light it finds in the shade */
   sun: Node & { value: Color }; sky: Node & { value: Color };
+  /** the bulb of the room she is in: where it hangs, and how much light it gives at one metre. Black when there is none */
+  lamp: Node & { value: Vector3 }; bulb: Node & { value: Color };
   /** strength of the two highlights along the hair */
   shine: Node & { value: number };
   /** colour of the undercoat over the colour of the tip */
   root: Node & { value: Color };
   /** what a pale floor throws back up at her belly, in parts of the soft light that is there: piano keys, a stone wall under a lamp */
   below: Node & { value: number };
+  /** Height in the world of what she sits on, or far below: hair that lies on a table has the table on one side, and no lamp reaches it from there. Without this a bright thread ran all
+   *  around the bottom of her, and she hovered. */
+  stone: Node & { value: number };
   /** The least brown a dark stripe has: all of it by day, half between floodlights, where black next to orange stone is what the eye expects. */
   tan: Node & { value: number };
   /** How much of the old ink is left in her coat. On the road she is sixty pixels tall behind his helmet, and brown on brown her face had no marks. */
@@ -51,7 +57,7 @@ export interface FurUniforms {
 export function furUniforms(): FurUniforms {
   return {
     length: uniform(1), thinning: uniform(1), lift: uniform(0.42), push: uniform(new Vector3()), flutter: uniform(0.35),
-    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), tan: uniform(1), bold: uniform(0),
+    backlight: uniform(1), open: uniform(1), shine: uniform(0.45), lamp: uniform(new Vector3(0, 1e3, 0)), bulb: uniform(new Color(0, 0, 0)), sun: uniform(new Color(1, 1, 1)), sky: uniform(new Color(1, 1, 1)), root: uniform(new Color(0.42, 0.36, 0.32)), below: uniform(0), stone: uniform(-1e3), tan: uniform(1), bold: uniform(0),
   } as unknown as FurUniforms;
 }
 
@@ -59,8 +65,12 @@ export function furUniforms(): FurUniforms {
 export class FurLighting extends LightingModel {
   constructor(private hair: any, private high: any, private bare: any, private occ: any, private u: any, private calm: any, private alone: any) { super(); }
 
-  direct({ lightDirection: L, lightColor: full, reflectedLight }: any) {
-    const lightColor = full.mul(this.u.open).mul(this.u.sun);
+  /** The sun of the street stops at the door of a room. A room with a sun of its own (world/slats.ts) has it on her too, with the stripes of its blinds. */
+  direct({ lightDirection, lightColor, reflectedLight }: any) { const on = max(this.u.open, within as any); this.hit(lightDirection, lightColor.mul(on), this.u.sun, max(this.u.backlight, within as any), reflectedLight); }
+  /** `known`: what the eye takes back of its colour. Only from what the coat sends back: the light that comes through the hairs on her outline is the colour of the lamp behind her, or the edge of a cat against a sunrise is grey. */
+  private hit(L: any, whole: any, known: any, against: any, reflectedLight: any) {
+    const full = whole.mul(smoothstep(0.003, 0.03, (positionWorld as any).y.sub(this.u.stone)).mul(0.9).add(0.1));
+    const lightColor = full.mul(known), raw = full.mul(mix(known, vec3(1), 0.8));
     const T = this.hair, V = positionViewDirection, N = normalView, C = diffuseColor.rgb;
     const sL = dot(T, L).clamp(-1, 1), sV = dot(T, V).clamp(-1, 1);
     const across = V.sub(T.mul(sV)).normalize();
@@ -84,20 +94,22 @@ export class FurLighting extends LightingModel {
     // backlight: strong only looking into the light, and only through the last millimetres of coat
     const thin = pow(float(1).sub(saturate(dot(N, V))), 3.2).mul(mix(0.2, 1, this.high)).mul(this.alone);
     const through = smoothstep(-0.75, 0.15, nl);
-    const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(this.u.backlight).mul(1.5);
+    const TT = pow(C, vec3(0.45)).mul(lobe(0.03, 0.42)).mul(exp(cosPhi.mul(-3.65).sub(3.2))).mul(thin).mul(through).mul(against).mul(1.5);
 
-    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine).mul(this.calm)).mul(this.occ).add(TT);
+    const fur = C.mul(diffuse).add(vec3(R).add(TRT).mul(this.u.shine).mul(this.calm)).mul(this.occ);
     const lit = saturate(nl).mul(lightColor);
     const wet = BRDF_GGX({ lightDirection: L, f0: vec3(0.04), f90: float(1), roughness: float(0.38) } as any);
     // the last hairs of an outline that has the sun behind it take a part of it, or each of them is a white dot next to the shade of her own body
     const rim = float(1).sub(pow(float(1).sub(saturate(dot(N, V))), 2).mul(0.62)).mul(mix(0.55, 1, this.alone));
-    reflectedLight.directDiffuse.addAssign(mix(fur.mul(rim).mul(lightColor), C.div(Math.PI).mul(lit), this.bare));
+    reflectedLight.directDiffuse.addAssign(mix(fur.mul(lightColor).add(TT.mul(raw)).mul(rim), C.div(Math.PI).mul(lit), this.bare));
     reflectedLight.directSpecular.addAssign((wet as any).mul(lit).mul(this.bare));
   }
 
   indirect(builder: any) {
     const { irradiance: all, radiance, ambientOcclusion, reflectedLight } = builder.context, irradiance = all.mul(this.u.sky).mul(saturate(normalWorld.y.negate().mul(0.9).add(0.12)).mul(this.u.below).add(1));
-    const C = diffuseColor.rgb;
+    const C = diffuseColor.rgb, way = (this.u.lamp as any).sub(positionWorld).toVar() as any, near = dot(way, way).max(0.04).toVar() as any;
+    // the bulb is one point, and the six colours of the soft light spread it over a whole side of her
+    this.hit(cameraViewMatrix.mul(vec4(way.div(near.sqrt()), 0)).xyz, (this.u.bulb as any).div(near), vec3(1), float(1), reflectedLight);
     const nv = saturate(dot(normalView, positionViewDirection));
     const occ = this.occ.mul(ambientOcclusion);
     reflectedLight.indirectDiffuse.addAssign(irradiance.mul(C).div(Math.PI).mul(mix(occ, float(1), this.bare)));
@@ -106,7 +118,7 @@ export class FurLighting extends LightingModel {
     const glow = pow(C, vec3(0.5)).mul(edge).add(this.occ.mul(0.012).mul(this.u.shine));
     // in a room the live cube has the sunrise at the door in it, hundreds of times brighter than the bulb: it painted her chest and legs orange
     // the same eye that forgives the sun its colour forgives it here: a rim of pure sunrise on a grey cat is a cat of three colours
-    const around = mix(irradiance.div(Math.PI), mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.4), this.u.open);
+    const around = mix(irradiance.div(Math.PI), mix(vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), radiance, 0.75), this.u.open);
     reflectedLight.indirectSpecular.addAssign(around.mul(mix(glow, vec3(0.05), this.bare)));
   }
 }
@@ -212,5 +224,5 @@ export function growFur(body: SkinnedMesh, o: Omit<FurOptions, "strands" | "unif
   const full: FurOptions = { strands: strandTexture(), uniforms: furUniforms(), ...o, map: o.map ?? (body.material as any).map, far: o.far ?? (body.material as any).emissiveMap }, coat = body.clone() as SkinnedMesh & { count: number };
   coat.name = `${body.name}_coat`; coat.bind(body.skeleton, body.bindMatrix); coat.material = furMaterial(full); (coat.material as any).side = DoubleSide; coat.count = full.shells + 1; body.parent!.add(coat);
   body.geometry = arrange(body.geometry.clone()); body.material = solid({}, "shade"); body.userData.shadeOnly = true;
-  return { coat, uniforms: full.uniforms };
+  (coat.material as any).userData.fur = full.uniforms; return { coat, uniforms: full.uniforms };
 }

@@ -24,6 +24,8 @@ export const smear = () => paint("smear", 24, 48, 0, (u, v) => { const soft = 0.
 export const figure = () => paint("figure", 32, 64, 0, (u, v) => { const soft = 0.16 + 0.3 * v; return smooth(0, soft, Math.min(u, 1 - u)) * smooth(1.02, 0.93, v) * (0.66 - 0.24 * v); });
 /** What somebody who stands takes away from a wet pavement, towards the eye. It has no beginning: a band that starts at the heels with an edge is a second shadow in the wrong place, and shoes float over it. */
 export const wake = () => paint("wake", 24, 48, 0, (u, v) => smooth(0, 0.5, Math.min(u, 1 - u)) * smooth(1, 0.1, v) * smooth(0, 0.3, v + 0.12) * 0.36);
+/** Two darks side by side. Left: under a shoe, nearly black as far as its edge, and gone a hand further. Right: what a whole body takes away from the sky around its feet. */
+export const stand = () => paint("stand", 64, 32, 0, (u, v) => { const left = u < 0.5, d = Math.hypot((u * 2) % 1 - 0.5, v - 0.5) * 2; return left ? 0.9 * smooth(1, 0.5, d) : 0.6 * smooth(1, 0.2, d); });
 /** Sixteen ages of a puff of vapour, four by four: it opens, breaks and is gone. */
 export const PUFFS = 16;
 export const puffs = () => paint("puffs", 256, 256, 255, (u, v) => {

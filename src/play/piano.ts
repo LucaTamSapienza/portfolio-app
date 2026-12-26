@@ -13,6 +13,8 @@ const FUGUE = [67, 70, 75, 78, 82, 85, 86];
 /** Seconds between two notes, metres she covers meanwhile, and where across the keys she walks. */
 const BEAT = 0.64, STEP = 0.82, LINE = 0.75;
 const PAWS = ["toes_f_l", "toes_f_r", "toes_h_l", "toes_h_r"];
+/** The middle of the lowest white key: here she turns, and here she begins. */
+const LOWEST = HALF - 0.2;
 /** The eye walks with her, a cat's step above the keys: metres from her to the left, across the keys, and above them. */
 const EYE = [0.5, -1.7, 0.4] as const, FOV = 42;
 export const piano: PlayMaker = (g: Game, place: Place): Play => {
@@ -35,10 +37,10 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
   /** Height of the keys under a paw, and whether one of the four is pressing a certain key. */
   const feel = (x: number, z: number) => { const { u, v } = local(x, z); return G.height(x, z) + K.top(u, v); }, weighs = (key: number) => print.some((p) => p.high < 0.026 && K.under(p.u, p.v) === key);
   const shades = (near: boolean) => {
-    const r = g.rider, k = r.bike, h = k.spec.wheelbase / 2, s = Math.sin(k.yaw), c = Math.cos(k.yaw), at = (who: string, x: number, z: number, w: number, d: number, yaw: number, on: boolean) => { const p = local(x, z); if (on) K.darken(who, p.u, p.v, w, d, yaw - m.yaw); else K.darken(who); };
-    at("front", k.x + s * h, k.z + c * h, 0.3, 0.62, k.yaw, near); at("rear", k.x - s * h, k.z - c * h, 0.36, 0.7, k.yaw, near); const cat = r.cat.out && !r.leap; at("cat", r.cat.x, r.cat.z, 0.3, 0.6, r.cat.yaw, cat);
-    // each paw darkens its own piece of key, all the more the closer it is: a raised one lets the light through
-    PAWS.forEach((n, i) => { const o = cat ? (paws[i]?.parent ? paws[i] : (paws[i] = r.cast.lulu.getObjectByName(n)!)) : null; if (!o) { K.darken(n); print[i].high = 1; return; } o.updateWorldMatrix(true, false); spotOf.setFromMatrixPosition(o.matrixWorld); const p = local(spotOf.x, spotOf.z), high = spotOf.y - (y0 - p.v * Math.tan(pitch) + 0.05 + K.top(p.u, p.v)), w = 0.2 * clamp(1 - (high - 0.019) / 0.05, 0, 1); print[i] = { ...p, high }; if (w > 0.02) K.darken(n, p.u, p.v, w, w * 1.15, r.cat.yaw - m.yaw); else K.darken(n); }); at("man", r.x, r.z, 0.6, 0.5, r.yaw, r.mode === "walk");
+    const r = g.rider, k = r.bike, h = k.spec.wheelbase / 2, s = Math.sin(k.yaw), c = Math.cos(k.yaw), at = (who: string, x: number, z: number, w: number, d: number, yaw: number, on: boolean, dark = 1, bed = false) => { const p = local(x, z); if (on) K.darken(who, p.u, p.v, w, d, yaw - m.yaw, dark, bed); else K.darken(who); };
+    at("front", k.x + s * h, k.z + c * h, 0.3, 0.62, k.yaw, near); at("rear", k.x - s * h, k.z - c * h, 0.36, 0.7, k.yaw, near); const cat = r.cat.out && !r.leap; at("cat", r.cat.x, r.cat.z, 0.34, 0.7, r.cat.yaw, cat, 0.38, true);
+    // each paw darkens its own piece of key, as wide as the paw and a finger more, and all the more the closer it is: under a raised one the dark goes away
+    PAWS.forEach((n, i) => { const o = cat ? (paws[i]?.parent ? paws[i] : (paws[i] = r.cast.lulu.getObjectByName(n)!)) : null; if (!o) { K.darken(n); print[i].high = 1; return; } o.updateWorldMatrix(true, false); spotOf.setFromMatrixPosition(o.matrixWorld); const p = local(spotOf.x, spotOf.z), high = spotOf.y - (y0 - p.v * Math.tan(pitch) + 0.05 + K.top(p.u, p.v)), near = clamp(1 - (high - 0.021) / 0.06, 0, 1); print[i] = { ...p, high }; if (near > 0.03) K.darken(n, p.u, p.v, 0.135 + 0.05 * (1 - near), 0.17 + 0.05 * (1 - near), r.cat.yaw - m.yaw, 0.99 * near * near); else K.darken(n); }); at("man", r.x, r.z, 0.6, 0.5, r.yaw, r.mode === "walk");
   };
   const spot: Spot = { id: "piano", x: m.x, z: m.z, r: 0, s: place.route.project(m.x, m.z).s - 4.7, label: "", act: () => cross() };
   const cross = async () => {
@@ -49,11 +51,11 @@ export const piano: PlayMaker = (g: Game, place: Place): Play => {
     const beside = (left: number, ahead: number): [number, number] => { const s = Math.sin(bike.yaw), k = Math.cos(bike.yaw), p = local(bike.x + k * left + s * ahead, bike.z - s * left + k * ahead); return [p.u, p.v]; };
     const act = async () => {
       crossing = true; g.hud.listen(true); g.rig.play(film, 1.4); await w.wait(0.35); if (!crossing) return;
-      const land = beside(0.75, 1.0), [lx, lz] = world(...land); r.hop(lx, G.height(lx, lz), lz, m.yaw + 0.6); g.sound.bell(0.5); await w.wait(0.48); await go(HALF + 0.32, -1.6, 0.85); await go(HALF + 0.3, LINE, 0.8); let last = -1, next = 0, held = 0;
+      const land = beside(0.75, 1.0), [lx, lz] = world(...land); r.hop(lx, G.height(lx, lz), lz, m.yaw + 0.6); g.sound.bell(0.5); await w.wait(0.48); /* up the slope in front and along the lowest key: over the lacquered end her hind paws went through it */ await go(LOWEST, -1.6, 0.85); await go(LOWEST, LINE, 0.8); let last = -1, next = 0, held = 0;
       // one even pace over all of them. A note falls when a paw is on its key: the first one that lands there, or about then
-      const from = HALF + 0.3, end = K.keys[K.of(FUGUE.at(-1)!)].u, pace = STEP / BEAT, all = (from - end) / pace; c.ground = feel;
+      const end = K.keys[K.of(FUGUE.at(-1)!)].u, pace = STEP / BEAT, all = (LOWEST - end) / pace, early = (HALF + 0.3 - LOWEST) / pace; c.ground = feel;
       await go(end, LINE, all, (dt, t) => {
-        follow(dt); const due = next * BEAT + 0.73 * BEAT - t, key = next < FUGUE.length ? K.of(FUGUE[next]) : -1; held += dt;
+        follow(dt); const due = next * BEAT + 0.73 * BEAT - t - early, key = next < FUGUE.length ? K.of(FUGUE[next]) : -1; held += dt;
         if (last >= 0 && held > 0.3 && !weighs(last)) on.delete(`paw${last}`);
         if (key >= 0 && due < 0.13 && (weighs(key) || due < -0.13)) { if (last >= 0) on.delete(`paw${last}`); on.set(`paw${key}`, key); last = key; held = 0; strike(key, 0.5 + 0.03 * next++); }
       });

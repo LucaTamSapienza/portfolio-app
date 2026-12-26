@@ -100,10 +100,11 @@ export class Keyboard {
     add(mergeGeometries(stones, false)!, solid({ color: new Color(0.105, 0.102, 0.1), rough: 0.68, weave: grain, weaves: 1.6, relief: 0.42, thread: 0.55 }, "basalt"));
     for (const s of [-1, 1]) add(slab(wide * 2, 0.007, SLOPE + 0.01, 0.002, [0, 0, s * (LONG / 2 + (s > 0 ? 0.07 : 0.012) + SLOPE / 2)], (x, z) => [x * 2, z * 2]), solid({ color: 0x3a332a, rough: 1, weave: grain, weaves: 3, relief: 0.3, thread: 0.6 }, "mortar"));
   }
-  /** Darkens the keys under somebody: `w` by `d` metres, turned by `yaw`. Nothing when they are elsewhere. */
-  darken(who: string, u = 9, v = 9, w = 0, d = 0, yaw = 0) {
-    let o = this.stains.get(who); const on = Math.abs(u) < HALF && Math.abs(v) < LONG / 2; if (!o) { if (!on) return; const g = new PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); o = new Mesh(arrange(g), this.stain); o.receiveShadow = false; o.renderOrder = 1; this.stains.set(who, o); this.root.add(o); }
-    o.visible = on; if (on) { o.position.set(u, TOP + 0.0022 + this.top(u, v), v); o.rotation.y = yaw; o.scale.set(w, 1, d); }
+  /** Darkens the keys under somebody: `w` by `d` metres, turned by `yaw`. Nothing when they are elsewhere. `k`: how dark, for what comes closer and goes away again: a shadow that
+   *  leaves gets faint, not small. `bed`: it lies on the white ones whatever is above it, because a sheet at the height of a black key is a line in the air over its neighbours. */
+  darken(who: string, u = 9, v = 9, w = 0, d = 0, yaw = 0, k = 1, bed = false) {
+    let o = this.stains.get(who); const on = Math.abs(u) < HALF && Math.abs(v) < LONG / 2; if (!o) { if (!on) return; const g = new PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); o = new Mesh(arrange(g), k === 1 && !bed ? this.stain : clear({ map: this.stain.userData.look.map, rough: 1, specular: 0 }, "glass_shade")); o.receiveShadow = false; o.renderOrder = 1; this.stains.set(who, o); this.root.add(o); }
+    o.visible = on; if (on) { if (o.material !== this.stain) (o.material as typeof this.stain).userData.look.opacity = k; o.position.set(u, TOP + 0.0022 + (bed ? 0 : this.top(u, v)), v); o.rotation.y = yaw; o.scale.set(w, 1, d); }
   }
   /** What stands under a point besides the bed of the keys: a black key is higher, a pressed one lower. */
   top(u: number, v: number) { const i = this.under(u, v); if (i < 0) return 0; const k = this.keys[i]; return (k.black ? PROUD : 0) - k.at * k.travel * (LONG / 2 - v); }
