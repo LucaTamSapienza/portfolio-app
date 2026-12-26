@@ -76,9 +76,9 @@ export const mural: PlayMaker = (g: Game, place: Place): Play => {
       if (want > far) { far = want; hiss -= dt; if (hiss < 0 && r.bike.speed > 1 && far < z.to + SPAN) { g.sound.hit("spray"); hiss = 0.34; } }
       if (!said && at > z.from - 4) { said = true; if (at < z.from + 40) g.hud.say("My first two years at Sapienza University.", 3.2); }
       // «NEVER MET BEFORE. THIRD PLACE.» tells the whole story, except of what
-      if (!first && at > z.from + 37) { first = true; if (at < z.from + 60) g.hud.say("My first hackathon.", 2.5); }
+      if (!first && at > z.from + 37) { first = true; if (at < z.from + 60) g.hud.say("My first hackathon.", 2.5, true); }
       // the big letters of 2024 are the one thing here somebody may want to look up
-      if (!credit && at > z.from + 66) { credit = true; if (at < z.from + 84) g.hud.say("Google Summer of Code 2024, with OpenVINO. I wrote a PyTorch adapter."); }
+      if (!credit && at > z.from + 66) { credit = true; if (at < z.from + 84) g.hud.say("Google Summer of Code 2024, with OpenVINO. I wrote a PyTorch adapter.", 0, true); }
     }
     if (w) { w.brush.value = damp(w.brush.value, far, 5, dt); w.dry.value = damp(w.dry.value, w.brush.value, 0.9, dt); }
   } };

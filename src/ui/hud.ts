@@ -28,8 +28,8 @@ export class Hud {
     const f = input.thumb, on = !!f?.on; this.ring.classList.toggle("on", on); if (!f || !on) return;
     this.ring.style.transform = `translate(${f.x0.toFixed(1)}px, ${f.y0.toFixed(1)}px)`; (this.ring.firstElementChild as HTMLElement).style.transform = `translate(${(f.x - f.x0).toFixed(1)}px, ${(f.y - f.y0).toFixed(1)}px)`;
   }
-  /** One sentence at a time, like the subtitles of a film. */
-  say(text: string, hold = 0) { this.queue.push({ text, hold: hold || 1.6 + text.length * 0.062 }); this.next(); }
+  /** One sentence at a time, like the subtitles of a film. `now`: it is about something that is going by, and whoever rides fast must not read about the thing before it. */
+  say(text: string, hold = 0, now = false) { if (now) { this.queue.length = 0; if (this.left > 0) this.left = Math.min(this.left, 0.02); } this.queue.push({ text, hold: hold || 1.6 + text.length * 0.062 }); this.next(); }
   /** What was asked, for as long as its answers are open: somebody may look up from a page and wonder. */
   asked(text: string | null) { let p = this.title; if (!p) { if (!text) return; p = this.title = document.createElement("p"); p.id = "asked"; document.body.append(p); } if (text) { p.textContent = `\u201c${text}\u201d`; void p.offsetWidth; } p.classList.toggle("on", !!text); } private title: HTMLElement | null = null;
   hush() { this.queue.length = 0; this.left = 0; this.rest = 0; this.line.classList.remove("on"); this.body.remove("saying"); }
