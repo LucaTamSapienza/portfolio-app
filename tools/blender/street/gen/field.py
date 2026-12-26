@@ -102,7 +102,7 @@ class Field:
                 prev = (g, top - g)
     def garden(s, rng):
         """Rows of beans on crossed reeds, cabbages, tomatoes left to dry, a shed made of doors, a bathtub for the water."""
-        S = s.S; x0, z0, x1, z1 = PLOT; place = S.parts.place; put = lambda n, b, x, z, yaw=0.0, k=1.0, col="#ffffff", dy=0.0: place(n, b, v3(x, s.y(x, z) + dy, z), yaw, k, col, rng.random())
+        S = s.S; x0, z0, x1, z1 = PLOT; place = S.parts.place; put = lambda n, b, x, z, yaw=0.0, k=1.0, col="#ffffff", dy=0.0, probe=None: place(n, b, v3(x, s.y(x, z) + dy, z), yaw, k, col, rng.random(), probe)
         for i, x in enumerate(np.arange(x0 + 1.6, x1 - 1, 1.75)):
             kind = ("beans", "cabbage", "beans", "bare", "beans", "cabbage", "stakes", "beans", "bare", "cabbage")[i % 10]
             for z in np.arange(z0 + (6.5 if x < x0 + 7 else 1.4), z1 - 3.0, 3.0):
@@ -111,7 +111,7 @@ class Field:
                 if kind == "beans" and rng.random() < .93: v = int(rng.integers(3)); put(f"trellis{v}", trellis(v), x, z + 1.5, rng.normal(0, .02))
                 elif kind == "stakes": put("stakes", stakes, x, z + 1.5)
                 elif kind == "cabbage": [put(f"potcab{int(q * 7) % 2}", bush("shrub", 140 + int(q * 7) % 2, 9, (.17, .12, .17), .26), x + rng.normal(0, .05), z + q, rng.uniform(0, 6), rng.uniform(.7, 1.25), dy=.12) for q in np.arange(.3, 3, .62) if rng.random() < .85]
-        put("shed", shed, x0 + 3.2, z0 + 3.0, .12); put("tub", tub, x0 + 7.6, z0 + 2.2, 1.45); put("drum", drum, x0 + 6.2, z0 + 1.6, 0, 1, "#3d6c93"); put("drum", drum, x0 + 6.0, z0 + 2.35, 1, .96, "#54708a")
+        put("shed", shed, x0 + 3.2, z0 + 3.0, .12); put("tub", tub, x0 + 7.6, z0 + 2.2, 1.45); put("drum", drum, x0 + 6.2, z0 + 1.6, 0, 1, "#3d6c93", probe=v3(0, .7, .6)); put("drum", drum, x0 + 6.0, z0 + 2.35, 1, .96, "#54708a", probe=v3(0, .7, .6))
         c = [(x0, z0), (x1, z0), (x1, z1), (x0, z1), (x0, z0)]; col = (.34, .33, .29, .5)      # bed frames, net and posts of three different ages
         for (ax, az), (bx, bz) in zip(c, c[1:]):
             l = np.hypot(bx - ax, bz - az); n = int(l / 2.3); prev = None

@@ -577,7 +577,7 @@ def ape():
     def pane(fn, y0, y1, x0, x1, d, end, r=.05):
         o = poly_r([(-x0 - d, y0 - d, r), (x0 + d, y0 - d, r), (x1 + d, y1 + d, r), (-x1 - d, y1 + d, r)]); h = half(o); h = h if h[0, 1] < h[-1, 1] else h[::-1]; q = fn(h); q[0, 0] = q[-1, 0] = end; return q
     q = pane(G.back, 1.02, 1.36, .42, .38, .009, 1); P(g, chain(run(v1(G, yB - .001), B0(.245), 24), run(B0(.245), T0(.245), 10), run(T0(.245), (1, 1), 24), run((1, 1), q[-1], 4), q[::-1], run(q[0], v1(G, yB - .001), 4)), center=True, depth=.026)
-    gin = g.displaced(lambda P, u, v: np.full(P.shape[:-1], -.006)); ring = g.displaced(lambda P, u, v: np.full(P.shape[:-1], .0015)); gl_ = dict(gap=0, r=.001, depth=.004, a=10, hmax=.3, ds=.07); rg = dict(gap=0, r=.003, depth=.012, a=12, hmax=.4, ds=.06)
+    gin = g.displaced(lambda P, u, v: np.full(P.shape[:-1], -.006)); ring = g.displaced(lambda P, u, v: np.full(P.shape[:-1], .0015)); gl_ = dict(gap=0, r=.001, depth=.004, a=10, hmax=.3, ds=.07); rg = dict(gap=0, r=.006, depth=.014, a=8, hmax=.4, ds=.05)
     res["black"] += both(panel(ring, side(offset(win, .011)), "rubber", holes=[side(offset(win, -.008))], **rg)); res["glass"] += both(panel(gin, side(win), "glass_side", **gl_))
     for fn, a_, e, m in ((G.front, (.925, 1.41, .500, .435), 0, "glass_clear"), (G.back, (1.02, 1.36, .42, .38), 1, "glass_side")):
         res["black"] += both(panel(ring, chain(pane(fn, *a_, .012, e), pane(fn, *a_, -.012, e)[::-1]), "rubber", center=True, **rg)); res["glass"] += both(panel(gin, pane(fn, *a_, 0, e), m, center=True, **gl_))
@@ -586,7 +586,7 @@ def ape():
     # face: one round lamp, two small indicators, a rubber strip
     p = S(*B.front([(1e-6, .665)])[0]) * [0, 1, 1] + A([0, 0, .048]); res["black"] += lathe([(.094, -.10), (.092, -.02), (.090, .012, .008), (.080, .020, .004), (.076, .012)], "chrome", axis="z", c=p, n=32 if L == 0 else 14); res["lamps"] += lathe([(.077, .010), (.060, .020, .03), (0, .026)], "glass_clear", axis="z", c=p, n=28 if L == 0 else 12) + [Chunk(c.P, -c.N, c.F, c.UV, c.mat) for c in lathe([(.077, .010), (.060, -.025, .02), (.030, -.045, .02), (0, -.05)], "reflector", axis="z", c=p, n=24 if L == 0 else 10)] + lathe([(.011, -.05), (.011, -.02, .004), (0, -.016)], "light_head", axis="z", c=p, n=8)
     q, n, *_ = S.frame(*B.front([(.400, .735)]).T); res["lamps"] += both(xf(lathe([(.034, -.004), (.034, .006, .002), (.028, .020, .008), (0, .024)], "glass_orange", axis="z", n=18), aim(n[0]), q[0]))
-    w = B.front(run((0, .540), (.44, .560), 12)); X, N, *_ = S.frame(w[:, 0], w[:, 1]); res["black"] += both(tube(X + N * .006, .012, "plastic_black", n=6))
+    w = B.front(run((0, .540), (.44, .560), 12)); X, N, *_ = S.frame(w[:, 0], w[:, 1]); res["black"] += both(tube(X + N * .005, .015, "rubber", n=12 if L == 0 else 8))  # six flat faces caught a low sun one at a time, and drew a dotted line across the nose
     # bed: floor, ribbed sides on hinges, tail board
     x0, z0, z1, yf, hs = .625, -1.420, .120, .560, .300; res["paint"] += box((x0 * 2, .035, z1 - z0), "paint", r=.004, t=(0, yf - .018, (z0 + z1) / 2))
     def board(w_, h_):

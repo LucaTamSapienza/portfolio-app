@@ -7,7 +7,7 @@ import type { Place, PlaceName } from "../world/place.ts";
 
 type RGB = readonly [number, number, number];
 const NAVY: RGB = [0.028, 0.038, 0.075], GREY: RGB = [0.12, 0.12, 0.125], CAMEL: RGB = [0.30, 0.19, 0.10], OLIVE: RGB = [0.085, 0.09, 0.05], WINE: RGB = [0.16, 0.025, 0.035], CREAM: RGB = [0.46, 0.42, 0.34], BLACK: RGB = [0.022, 0.022, 0.025], DENIM: RGB = [0.07, 0.087, 0.122], SAND: RGB = [0.27, 0.22, 0.15], SKY: RGB = [0.18, 0.27, 0.38], RUST: RGB = [0.27, 0.085, 0.035], WHITE: RGB = [0.56, 0.55, 0.52], TEAL: RGB = [0.03, 0.12, 0.13];
-const PALE: RGB = [0.44, 0.258, 0.184], OLD: RGB = [0.39, 0.212, 0.142], BROWN: RGB = [0.172, 0.099, 0.066], TAWNY: RGB = [0.225, 0.13, 0.087], DARKER: RGB = [0.178, 0.104, 0.072], SILVER: RGB = [0.30, 0.29, 0.275], FAIR: RGB = [0.19, 0.128, 0.072], CHESTNUT: RGB = [0.058, 0.035, 0.024];
+const SKIN2: RGB = [0.30, 0.17, 0.11], PALE: RGB = [0.44, 0.258, 0.184], OLD: RGB = [0.39, 0.212, 0.142], BROWN: RGB = [0.172, 0.099, 0.066], TAWNY: RGB = [0.225, 0.13, 0.087], DARKER: RGB = [0.178, 0.104, 0.072], SILVER: RGB = [0.30, 0.29, 0.275], FAIR: RGB = [0.19, 0.128, 0.072], CHESTNUT: RGB = [0.058, 0.035, 0.024];
 
 /** Somebody who stays: where, which way, and what he does, one thing after the other. */
 export interface Stay extends Look { at: P2; yaw: number; move: string | string[]; /** Seconds of each. */ each?: number; /** Metres above the sea, when it is not the ground. */ y?: number; /** 0 has seen a scooter before, 1 cannot help it. */ nosy?: number; still?: boolean; carpet?: boolean }
@@ -23,6 +23,11 @@ const step = (s: Stay): Stay => { const n = s.at[1]; return { ...s, at: [s.at[0]
 const BIKES: [number, number, number][] = [[24.5, 195.1, 0.2], [24.22, 192.7, 0.06]];
 /** A place on the square of the Colosseum: degrees round it, metres from its wall, and which way he looks, counted from who looks straight at the arches. The stone of the bench is 36.9 metres out, and who sits has his feet half a metre before it. */
 const BENCH = 36.41, round = (deg: number, off: number, turn = 0): { at: P2; yaw: number } => { const t = (deg * Math.PI) / 180, x = Math.cos(t) / 94, z = Math.sin(t) / 78, l = Math.hypot(x, z); return { at: [94 * Math.cos(t) + (off * x) / l, 78 * Math.sin(t) + (off * z) / l], yaw: Math.atan2(-x, -z) + turn }; };
+/** People who stand together and talk: a point, how many, and a number that makes them others. They stand in a ring and look at each other, but for one who is looking at the arches. */
+const knot = (x: number, z: number, n: number, seed: number): Stay[] => {
+  const luck = (k: number) => { const v = Math.sin(seed * 12.9 + k * 78.2) * 43758.5453; return v - Math.floor(v); }, pick = <T>(l: readonly T[], k: number) => l[Math.floor(luck(k) * l.length)], r = 0.36 + 0.13 * n, turn = luck(1) * 6.28;
+  return Array.from({ length: n }, (_, i) => { const a = turn + ((i + 0.3 * luck(i + 2)) / n) * Math.PI * 2, out = i === n - 1 && n > 2; return { cast: pick(["man", "woman", "youth", "girl", "jacket", "tourist", "big", "suit", "lady"] as const, i * 7 + 3), wear: { skin: pick([PALE, OLD, TAWNY, DARKER, SKIN2], i * 7 + 4), hair: pick([BLACK, CHESTNUT, FAIR, SILVER, GREY], i * 7 + 5), top: pick([NAVY, CAMEL, OLIVE, WINE, CREAM, RUST, TEAL, SKY, WHITE, BLACK], i * 7 + 6), legs: pick([DENIM, BLACK, SAND, GREY], i * 7 + 7), second: pick([WHITE, GREY, SAND], i * 7 + 8), shoe: pick([WHITE, BLACK, BROWN], i * 7 + 9) }, move: out ? "lookup" : i % 2 ? ["listen", "chat"] : ["chat", "listen"], each: 7 + 3 * luck(i + 40), at: [x + Math.sin(a) * r, z + Math.cos(a) * r] as P2, yaw: out ? Math.atan2(-x, -z) : a + Math.PI }; });
+};
 export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; /** Too far for a nose: they are drawn all together, and only where there is room for them (not on a phone). */ crowd?: Stay[]; /** Bicycles left on their stand: where, and which way. */ bikes?: [number, number, number][]; stop?: P2; bar?: [number, number, number]; /** They are the people of the rain: nobody has seen them before the first drop, and nobody sees them arrive. */ rain?: boolean }>> = {
   sanlorenzo: (p) => {
     const R = p.plan.roads.find((r) => r.id === "volsci")!.pts, at = (x: number, off: number): P2 => { let i = 1; while (i < R.length - 1 && R[i][0] < x) i++; const a = R[i - 1], b = R[i]; return [x, lerp(a[2], b[2], (x - a[0]) / (b[0] - a[0])) + off]; }, along = (a: number, b: number, off: number) => run(at, a, b, off), under = { move: "walk+umbrella", stand: "wait+umbrella" } as const;
@@ -188,9 +193,11 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: WHITE, legs: DENIM, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", ...round(31.4, 34.8, 2.2) },
       { cast: "jacket", wear: { hair: CHESTNUT, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["arms", "wait"], each: 9, ...round(30.9, 35.1, -0.4) },
       { cast: "tourist", wear: { hair: FAIR, top: SKY, legs: SAND, shoe: WHITE }, move: ["lookup+hip", "point"], each: 8, ...round(30.3, 34.5, 0.0) },
+      // the rest of the square, where nobody passes with a scooter: an evening is made of people who are only shapes
+      ...knot(111.5, 30, 3, 1), ...knot(121, 15, 4, 2), ...knot(106, 12, 2, 3), ...knot(128, -8, 3, 4), ...knot(114, -14, 2, 5), ...knot(137, 12, 2, 6), ...knot(118.5, 33.5, 2, 7),
+      ...[[72, 33.4, 3], [65.5, 34.2, 2], [92.5, 33.8, 4], [113, 26.8, 2]].flatMap(([d, off, n], i) => knot(...round(d, off).at, n, 8 + i)),
     ],
     // two bicycles where the day arrives
     bikes: BIKES,
   }),
 };
-const SKIN2: RGB = [0.30, 0.17, 0.11];

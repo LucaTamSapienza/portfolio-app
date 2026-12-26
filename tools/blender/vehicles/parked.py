@@ -20,7 +20,7 @@ both = mirrored
 
 
 def wheel(R, W, r, z, spokes=0, mat="rim_silver"):
-    res = wheels.tyre(R, W, r, 20)
+    res = wheels.tyre(R, W, r, 30 if LEVEL[0] < 2 else 20)
     if spokes: res += wheels.rim(r, W, mat, spokes=spokes, spread=13)
     else:                                                    # pressed steel: a dish, a hub, five nuts
         w = W * .36
@@ -41,7 +41,7 @@ def fender(R, z, a0, a1, wide, crown, drop, mat, R0=0, nose=0.0):
         q = np.sin(t); w = wide * (.62 + .38 * end); r = R + crown * np.cos(t) ** .6 * (.55 + .45 * end) - drop * np.abs(q) ** 3 + nose * np.exp(-((u - .28) / .2) ** 2) * np.cos(t)
         return np.stack([w * np.sign(q) * np.abs(q) ** .75, R0 + r * np.sin(a), z + r * np.cos(a)], -1)
     S = Surf(f, lambda p: A([p[0], p[1] - R0, p[2] - z])); S.seam = False
-    return [grid(S, mat, a=9, hmax=.09)]
+    return [grid(S, mat, a=4 if LEVEL[0] < 2 else 9, hmax=.045 if LEVEL[0] < 2 else .09)]       # its edge against the road is the line one sees first
 
 
 def mirror_(x, y, z, stalk, big=.058):

@@ -183,6 +183,8 @@ def build(S):
     if shut: raise SystemExit(f"arena: iron where the scooter goes: {shut}")
     for x, z in Z.get("posts", []): S.parts.place("porch_bollard", bollard, v3(x, y((x, z)), z), 0, 1, "#ffffff", rng.random())
     if "kiosk" in Z: x, z, a = Z["kiosk"]; S.parts.place("porch_kiosk", kiosk, v3(x, y((x, z)), z), a, 1, "#ffffff", .5)
+    if "kiosk" in Z:      # the owner leaves one light on over the shutter, for the cats and against thieves
+        N = v3(np.sin(a), 0, np.cos(a)); q = v3(x, y((x, z)) + 2.42, z) + N * 1.0; S.parts.place("lantern", K.lantern(), q, a, 1, "#ffffff", .5); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, .95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
     # a fence keeps people on the path along the bench, with the gaps they have made in it
     for q, t in along(arc(50, 129, 43.3), 2.0):
         a = np.degrees(np.arctan2(q[1] / c["b"], q[0] / c["a"]))

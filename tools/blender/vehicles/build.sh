@@ -16,11 +16,11 @@ for m in id pos nor ao; do ${=QUEUE} $H/step.sh $B -b $W/${K}_p.blend -P $H/atla
 }
 run $B -b $W/${K}_p.blend -P $H/atlas.py -- compose $W/bake_$K $W/${K}_c.blend --size $S --seed $(( $(cksum <<< $N | cut -d' ' -f1) % 97 ))
 run $B -b $W/${K}_c.blend -P $H/export.py -- $W/$K.glb --lod $L
-# the budget is what gets drawn, repeated wheels included; simplification does not land exactly, so aim twice
-pack() { npx -y gltfpack@0.24 -i $W/$K.glb -o $OUT -si $1 -kn -km -ke -noq -v | grep 'draw calls' | tail -1; }
+# the budget is what gets drawn, repeated wheels included; so the packer counts them
+# not a share of every material, which folds the panels that have few triangles, but how far the shape may move: the smallest step that fits the budget
+pack() { npx -y gltfpack@0.24 -i $W/$K.glb -o $OUT -si 0.02 -se $1 -kn -km -ke -noq -v | grep 'draw calls' | tail -1; }
 drawn() { sed -E 's/.*, ([0-9]+) triangles.*/\1/' <<< "$1"; }
-share() { awk -v w=$WANT -v h=$1 -v k=$2 'BEGIN { s = k * w / h; printf "%.4f", (s > 1 ? 1 : s) }'; }
-R=$(pack 1); KEEP=1.0000
-for i in 1 2; do D=$(drawn "$R"); (( D > WANT )) && { KEEP=$(share $D $KEEP); R=$(pack $KEEP); }; done
-print "$R" "(keep $KEEP)"
+E=0.0001; for i in {1..22}; do R=$(pack $E); (( $(drawn "$R") <= WANT )) && break; E=$(awk -v e=$E 'BEGIN { printf "%.5f", e * 1.3 }'); done
+print "$R" "(error $E)"
+[[ $MAKE == car.py && $L == 0 ]] && $H/whole.sh $OUT
 ls -la $OUT | awk '{print $5, $NF}'

@@ -205,7 +205,8 @@ def foot(S, o, F, rng, us, m, fl, b):
             for x in (-.85, .85): F.put(u + x, fl + 1.05, 1.1, 1.35, bars=True)
             stand = lambda x, q: (lambda p: v3(p[0], S.top(p[[0, 2]]), p[2]))(o.at(x, 0, q))
             if bins:
-                for i, c in enumerate(("#4a4d4c", "#5b4a38", "#2f4a63", "#4a4d4c")[:3 + int(rng.integers(2))]): S.parts.place("wheelie", bin, stand(u - 1.2 + i * .66, .42 + rng.uniform(0, .1)), o.yaw + rng.normal(0, .09), 1, c, rng.random())
+                # the light of a piece is measured a hand in front of it, and a bin is deeper than that: read from inside they were one black block
+                for i, c in enumerate(("#8d8f8a", "#8c6b48", "#557ea6", "#6f8f62")[:3 + int(rng.integers(2))]): S.parts.place("wheelie", bin, stand(u - 1.35 + i * .76, .44 + rng.uniform(0, .16)), o.yaw + rng.normal(0, .16), 1, c, rng.random(), v3(np.sin(o.yaw), 0, np.cos(o.yaw)) * .6 + UP * .8)
                 S.parts.place("pot_fallen", fallen, stand(u + 1.35, .9), 2.2, 1.15, "#ffffff", .5); bins = False
 def crown(S, ch, poly, y, rng):
     """A forest of aerials on the edge of the terrace: every flat had its own, and nobody has ever taken one down."""

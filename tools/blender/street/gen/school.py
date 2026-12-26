@@ -119,7 +119,7 @@ def school(S, b):
             for q in (-2.45, 2.45): o.box(u + q, fl + 1.4, 2.7, .28, 3.1, .28, "cement", CONCRETE, .8, .015, (.2, .4, .2, 0), 8, "flrb")
             for k in range(3): o.box(u, fl - .10 - k * .17, 1.55 + k * .17, 5.4 + k * .3, .18, 3.1 + k * .34, "sill", STONE, .85, .014, (0, .35, 0, 0), 6, "uflr")
             if name: write(S.bag, ch, "SCUOLA MEDIA", o.at(u, fl + 3.55, .02), U, N, .42, tint=(.20, .19, .18, .5), mask=(.55, .3, 0, .5)); yard(S, o, u, rng)
-    terrace(S, ch, poly, T + .2, rng); c = poly.mean(0); ax = v3(*(lambda q: (q[0], 0, q[1]))(unit(poly[1] - poly[0]))); S.bag.box(ch, "plaster", v3(c[0], T + 1.5, c[1]) + ax * 4, ax, UP, np.cross(ax, UP), (4.2, 2.6, 3.6), tint=(*tint, .6), mask=(.3, 0, .4, 0), dens=3, faces="lrfbu"); S.parts.place("tank", K.tank, v3(c[0], T + .2, c[1]) - ax * 3, 0, 1.2)
+    terrace(S, ch, poly, T + .2, rng); c = poly.mean(0); ax = v3(*(lambda q: (q[0], 0, q[1]))(unit(poly[1] - poly[0]))); S.bag.box(ch, "plaster", v3(c[0], T + 1.5, c[1]) + ax * 4, ax, UP, np.cross(ax, UP), (4.2, 2.6, 3.6), tint=(*tint, .6), mask=(.3, 0, .4, 0), dens=3, faces="lrfbu"); S.parts.place("tank", K.tank, v3(c[0], T + .2, c[1]) - ax * 3, 0, 1.2, probe=v3(0, .8, .85))
 def yard(S, o, u, rng):
     """Between the gate and the door: where one waits for the bell."""
     y = lambda p: float(S.plan.y(p[0], p[2])); put = lambda name, build, u_, d, turn, scale=1: S.parts.place(name, build, (lambda p: v3(p[0], y(p), p[2]))(o.at(u_, 0, d)), o.yaw + turn, scale, "#ffffff", rng.random())

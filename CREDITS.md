@@ -17,6 +17,9 @@ Everything here can be redistributed. What is not in this list was made for this
 | Curious Cat 3d model free | Lulù: starting volume of head and body, reshaped, remeshed and repainted | iRahulRajput | CC BY 4.0 | https://sketchfab.com/3d-models/curious-cat-3d-model-free-c1465490a7c74d48b599e1d68ff990ef |
 | Colosseum Facade (Rome, Italy) | the Colosseum: broad colours and stains of the wall, read from the scan and laid on a new model | Jeremy.Christopher on Sketchfab | CC BY 4.0 | https://sketchfab.com/3d-models/colosseum-facade-rome-italy-d9a8a96e16534bdab76be23c1f2c45fc |
 | Fiat Panda Car | old hatchback: measurements only, taken from flat views of the scan; every panel was modelled again | Valentina Pantaleoni | CC BY 4.0 | https://sketchfab.com/3d-models/fiat-panda-car-38887c2e43294e34a2e032af23a64a80 |
+| La vie ça roule en Supercinq | small car parked in the streets and in the traffic: badges and lettering taken off, repainted in our colours, simplified | enie | CC BY 4.0 | https://sketchfab.com/3d-models/f9108a54b4b54948b971f83ab823f608 |
+| Nissan Micra | small car parked in the streets: badges and plates taken off, given an inside, repainted in our colours, simplified | Atlas | CC BY 4.0 | https://sketchfab.com/3d-models/7b23a6f6c4494647ae613963d21da89f |
+| UNO MILLE SMART 2001 - RIGGED MODEL | small car parked in the streets and in the traffic: badges, lettering and engine taken off, new tyres, repainted in our colours, simplified | bruno_sales | CC BY 4.0 | https://sketchfab.com/3d-models/ede3d69de2be4993ad58be4910590df2 |
 | Pine Bark | bark of the stone pines, recoloured | Dimitrios Savva | CC0 | https://polyhaven.com/a/pine_bark |
 | Bark Platanus | bark of the plane trees, repainted | Dimitrios Savva | CC0 | https://polyhaven.com/a/bark_platanus |
 | Chinese Cedar Bark | bark of cypress, lemon and oleander, recoloured | Charlotte Baglioni | CC0 | https://polyhaven.com/a/chinese_cedar_bark |
