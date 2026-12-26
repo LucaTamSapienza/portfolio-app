@@ -25,7 +25,7 @@ function comb(p: Vector3, out: Vector3) {
 /** What the clippers did to the nape and behind the ears: 0 bare skin, 1 where the scissors begin. The line is lower in the middle of the neck than at its
  *  sides, and nobody has ever had it straight: a cap ends with an edge, hair ends one by one. */
 function clipped(p: Vector3) {
-  if (p.z > 0.03) return 1; const w = 0.0035 * Math.sin(p.x * 210 + 0.6) + 0.0025 * Math.sin(p.x * 470 + 2), low = 1.617 + 0.018 * smooth(0.028, 0.062, Math.abs(p.x)) + w;
+  if (p.z > 0.03) return 1; const w = 0.0035 * Math.sin(p.x * 210 + 0.6) + 0.0025 * Math.sin(p.x * 470 + 2), low = 1.597 + 0.018 * smooth(0.028, 0.062, Math.abs(p.x)) + w;
   return smooth(low, low + 0.084, p.y) * (1 - smooth(0.012, 0.03, p.z)) + smooth(0.012, 0.03, p.z);
 }
 /** How much light comes through the ends of his hair from behind: a floodlit wall in front of him wants more of it. */
@@ -36,7 +36,7 @@ let lamp: { value: number } | null = null;
 export function shaved(body: SkinnedMesh, cards: Mesh) {
   const g = body.geometry, P = g.attributes.position, C = cards.geometry.attributes.position, col = new Float32Array(P.count * 3).fill(1), v = new Vector3(), near = new Vector3(), roots: Vector3[] = []; for (let i = 0; i < C.count; i += 3) { near.fromBufferAttribute(C, i); if (near.z < 0.1 || near.y > 1.757) roots.push(near.clone()); }
   for (let i = 0; i < P.count; i++) {
-    v.fromBufferAttribute(P, i); if (v.y < 1.56) continue; let d = 1; for (const q of roots) d = Math.min(d, q.distanceTo(v)); const low = 1.617 + 0.018 * smooth(0.028, 0.062, Math.abs(v.x)), behind = smooth(0.03, 0.005, v.z), k = 0.86 * Math.max(behind * smooth(low - 0.03, low + 0.014, v.y) * smooth(0.055, 0.03, d), smooth(0.016, 0.003, d) * smooth(low - 0.012, low + 0.02, v.y));
+    v.fromBufferAttribute(P, i); if (v.y < 1.56) continue; let d = 1; for (const q of roots) d = Math.min(d, q.distanceTo(v)); const low = 1.597 + 0.018 * smooth(0.028, 0.062, Math.abs(v.x)), behind = smooth(0.03, 0.005, v.z), k = 0.86 * Math.max(behind * smooth(low - 0.03, low + 0.014, v.y) * smooth(0.055, 0.03, d), smooth(0.016, 0.003, d) * smooth(low - 0.012, low + 0.02, v.y));
     // blood is near the skin on the nose, the cheeks and the ears: a face of one colour is wax
     const spot = (x: number, y: number, z: number, r: number) => smooth(r, r * 0.25, Math.hypot(Math.abs(v.x) - x, v.y - y, v.z - z)), red = Math.max(0.75 * spot(0, 1.66, 0.174, 0.03), 0.6 * spot(0.046, 1.656, 0.122, 0.042), 0.8 * smooth(0.074, 0.084, Math.abs(v.x)) * smooth(0.09, 0.07, v.z));
     col[i * 3] = 1 - k * 0.74; col[i * 3 + 1] = (1 - k * 0.7) * (1 - 0.24 * red); col[i * 3 + 2] = (1 - k * 0.62) * (1 - 0.2 * red);

@@ -132,7 +132,7 @@ if throws:
         for i, r in enumerate(info['polo']['sleeves'][s]):
             slv[r] = np.interp(i, [0, 5, n_ - info['polo']['cuff'] - 5, n_ - info['polo']['cuff'] - 1], [0, 1, 1, 0])
     slv = average(polo, np.repeat(slv[:, None], 3, 1), 6)[:, :1]
-    x = low + (mid_ - low) * (1.35 + .2 * slv)
+    x = low + (mid_ - low) * (1.35 + (.9 if which in ('hoop_aim', 'hoop_rest') else .35) * slv)          # bent, an arm gathers wool; straight, it draws it out
     set_coords(polo, x); polo.data.update()
     nr = np.empty(len(x) * 3); polo.data.vertices.foreach_get('normal', nr)
     set_coords(polo, x + average(polo, nr.reshape(-1, 3), 5) * .0055 * slv)
@@ -174,8 +174,9 @@ def deepen():
         sh, el, wr = (J(n + s) for n in ('upperarm_', 'lowerarm_', 'hand_'))
         R = rr[s]
         elbow = int(np.argmin(np.linalg.norm(np.array([low[r].mean(0) for r in R]) - el, axis=1)))
-        if which == 'ride':
+        if which in ('ride', 'hoop_aim', 'hoop_rest'):
             laid += folds.sleeve(low, R, elbow, len(R) - cuff, (sh, el, wr), seed)
+        if which == 'ride':
             pit = low[R[0]][np.argmin(low[R[0]][:, 2])]
             laid += folds.shoulder(cast, pit, seed)
     if which == 'ride':
@@ -245,6 +246,21 @@ xj = coords(jeans)
 for s in 'lr':
     for i, r in enumerate(info['jeans']['legs'][s][::-1][:4]):
         ring_fit(xj, r, 9, .8 - .2 * i)
+if throws:
+    # Between one fall and the next the hem is a mean of two, and a mean of two cuts corners. Under it the trousers draw in, and the band stands a little off
+    # them, so that there is always air between the two.
+    top_ = xj[info['jeans']['top'][0]]
+    mid = top_.mean(0)
+    turn_ = lambda p: np.arctan2(p[:, 0] - mid[0], p[:, 1] - mid[1])
+    o_ = np.argsort(turn_(top_))
+    under = np.interp(turn_(xj), turn_(top_)[o_], top_[o_, 2], period=2 * np.pi) - xj[:, 2]          # metres below the waist
+    rad_ = xj - mid; rad_[:, 2] = 0
+    xj -= rad_ / np.maximum(np.linalg.norm(rad_, axis=1, keepdims=True), 1e-6) * (.012 * np.clip((.062 - under) / .034, 0, 1) ** 1)[:, None]
+    z_ = coords(polo); R_ = info['polo']['rings']; c_ = z_[R_[0]].mean(0)
+    for i, r in enumerate(R_[:12]):
+        q_ = z_[r] - c_; q_[:, 2] = 0
+        z_[r] += q_ / np.linalg.norm(q_, axis=1, keepdims=True) * .006 * (1 - i / 12)
+    set_coords(polo, z_)
 set_coords(jeans, xj)
 print('UNTANGLED', lift_off(polo, tree_of(jeans), .0035, rounds=8 if throws else 4))
 
