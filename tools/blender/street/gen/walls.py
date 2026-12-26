@@ -12,6 +12,7 @@ def doors(plan, w):
         d = np.linalg.norm(at - (np.array(b["poly"][0]) + np.array(b["poly"][1])) / 2, axis=1); j = d.argmin()
         if d[j] < 7 and 2.5 < k[j] < L - 5.5: out.append(np.array([np.interp(k[j] + 3, s, pts[:, 0]), np.interp(k[j] + 3, s, pts[:, 1])]))
     return out
+def long_wall(L): return L > 40
 def garden(S, w, seed):
     rng, rng2 = np.random.default_rng(300 + seed), np.random.default_rng(900 + seed); plan, bag, parts = S.plan, S.bag, S.parts; pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]
     at = lambda d: np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])]); road = min(plan.roads.values(), key=lambda r: abs(r.project(at(L / 2)[None])[1][0])); H = w["h"]
@@ -27,7 +28,7 @@ def garden(S, w, seed):
             if o and plan.name == 'borgata' and a + 12 > o[0] - 3 and b - o[0] > 15: lots.append((a, o[0] + 8.5, o)); a, o = o[0] + 8.5, None; continue      # nobody paints forty metres of wall in one colour
             c = rng.uniform(9, 15); lots.append((a, a + c, None if o and a + c < o[0] + 3 else None)) if not o or a + c < o[0] - 3 else lots.append((a, b, o)); a = lots[-1][1]
         if b - a > .3: lots.append((a, b, o))
-    was = 0.0
+    was, lamp = 0.0, 4.0 if seed % 2 else 13.0      # metres from the last lantern: the two sides of a street do not hang them face to face
     for a, b, o in lots:
         q = at((a + b) / 2)
         if S.only is not None and not S.near(q, 14): continue
@@ -59,6 +60,10 @@ def garden(S, w, seed):
             end = top - y0 if x0 < a + .01 or x1 > b - .01 else .5      # where the owner changes too: two walls never meet well enough to hide the light between them
             for x, sg in ((0, -1), (l, 1)): bag.quad(ch, mat, O + U * x + UP * (top - end) + N * th / 2 * sg, -N * sg, UP, th, end, tint=(*tint, age), dens=6)      # shows where the wall steps down the hill
             bag.box(ch, "sill", O + U * l / 2 + UP * (top + .025 + sag[0]), U, unit(UP + N * .05), N, (l + .02, .055, th + rng.uniform(.06, .12)), bevel=.012, tint=(*hexrgb(rng.choice(["#b3ab9b", "#a9a296", "#beb29a"])), .8), mask=(0, 0, 0, 1), dens=8)
+            # where a wall is warm there is something that warms it: an iron lantern every twenty metres, once on this side and once on that
+            lamp += x1 - x0
+            if S.night and plan.name == "minerva" and long_wall(L) and kind in ("plaster", "block") and l > 2 and h > 2.4 and lamp > 17:
+                lamp = 0.0; q = O + U * l / 2 + UP * (g + h - .62) + N * (th / 2 + .01); parts.place("lantern", K.lantern(), q, yaw, 1, "#ffffff", .5); S.lit.append(["lantern", len(parts.items["lantern"]) - 1, 5.2, 2.7, .95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
             if kind == "fence":
                 k = max(1, round(l / 1.7))
                 for i in range(k): r = round(l / k, 1); parts.place(f"fence_{r}_{rh:.2f}", K.rail(r, rh), O + U * (i * l / k) + UP * (top + .05), yaw, (l / k / r, 1, 1), iron, rng.random())

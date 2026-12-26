@@ -118,7 +118,7 @@ if kind == "lamps":
             L = bpy.data.lights.new("lamp", typ); L.energy = k * e * 4 * np.pi * (h or 4.0) ** 2; L.color = col; L.shadow_soft_size = .16; o = bpy.data.objects.new("lamp", L); o.location = at; scene.collection.objects.link(o)
             if typ == "SPOT": L.spot_size = np.radians(150 if t == "lamp_roman" else 165); L.spot_blend = .6
     for n, i, *c in meta["lit"]:
-        if n == "lantern": continue      # a window lights the pavement in front of it
+        if n in ("lantern", "uplight"): continue      # a window lights the pavement in front of it
         pos, yaw, col = Z[f"i/{n}/pos"][i], float(Z[f"i/{n}/yaw"][i]), np.array(c); L = bpy.data.lights.new("pane", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 1.0, 1.6; L.energy = float(col.max() * .45 * np.pi * 1.6); L.color = col / col.max(); o = bpy.data.objects.new("pane", L); o.location = (pos[0] + np.sin(yaw) * .12, -(pos[2] + np.cos(yaw) * .12), pos[1] + 1.0); o.rotation_euler = (np.pi / 2, 0, yaw); scene.collection.objects.link(o)
 if kind == "inside":
     n, l = solid.node_tree.nodes, solid.node_tree.links; d = next(q for q in n if q.bl_idname == "ShaderNodeBsdfDiffuse"); [l.remove(q) for q in list(d.inputs[0].links)]; d.inputs[0].default_value = (.02, .02, .02, 1); e, back, both, end = n.new("ShaderNodeEmission"), n.new("ShaderNodeNewGeometry"), n.new("ShaderNodeAddShader"), next(q for q in n if q.bl_idname == "ShaderNodeOutputMaterial")

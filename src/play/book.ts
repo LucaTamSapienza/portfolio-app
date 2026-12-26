@@ -1,8 +1,8 @@
 // The book that answers. It leaves the flock flapping like the others, glides down, and opens in front of whoever asked:
 // boards, headbands, two blocks of real pages that bend into the gutter, leaves still turning when it arrives. On the way down it is open
 // at some other page: the answer is under the last leaf that turns, and its title on the back of it. It has bones, like the flock, so that the picture rebuilt over time knows where every page was.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Matrix4, Quaternion, DynamicDrawUsage, SRGBColorSpace, SkinnedMesh, Vector3 } from "three/webgpu";
-import { arrange, solid, type Soft } from "../core/matter.ts";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Quaternion, DynamicDrawUsage, Mesh, PlaneGeometry, SRGBColorSpace, SkinnedMesh, Vector3, type Object3D } from "three/webgpu";
+import { arrange, clear, solid, type Look, type Soft } from "../core/matter.ts";
 import { clamp, lerp, smooth } from "../core/math.ts";
 import { FACTS, type Fact } from "../words.ts";
 import { boundIn, casing, LABEL_AT } from "./bindery.ts";
@@ -22,6 +22,25 @@ const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
 const CAESAR = "Gallia est omnis divisa in partes tres, quarum unam incolunt Belgae, aliam Aquitani, tertiam qui ipsorum lingua Celtae, nostra Galli appellantur. Hi omnes lingua, institutis, legibus inter se differunt. Gallos ab Aquitanis Garumna flumen, a Belgis Matrona et Sequana dividit. Horum omnium fortissimi sunt Belgae, propterea quod a cultu atque humanitate provinciae longissime absunt.";
 const roman = (n: number) => { let s = ""; for (const [v, r] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]] as const) while (n >= v) { s += r; n -= v; } return s; };
 
+/** The visitor has no text: from three metres nobody could read it. Two engravings, a sprig of olive and the owl of the shield behind her (tools/blender/minerva/owl.py). She sleeps; when the leaf turns she has seen you. */
+function engraving(x: CanvasRenderingContext2D, X: number, Y: number, w: number, h: number, what: "owl" | "olive", awake: boolean) {
+  const k = Math.min(w / 0.86, h / 1.18) * 0.80; x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.strokeStyle = INK; x.lineWidth = k * 0.007; x.strokeRect(X + w * 0.085, Y + h * 0.065, w * 0.83, h * 0.87); x.lineWidth = k * 0.003; x.strokeRect(X + w * 0.105, Y + h * 0.08, w * 0.79, h * 0.84);
+  x.translate(X + w / 2, Y + h * 0.5); x.scale(k, -k); x.translate(0, -0.5); x.fillStyle = x.strokeStyle = INK; x.lineCap = x.lineJoin = "round"; const line = (px: number, ...p: number[][]) => { x.lineWidth = px; x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.stroke(); };
+  const leaf = (ax: number, ay: number, bx: number, by: number, wide: number) => { const l = Math.hypot(bx - ax, by - ay), nx = (-(by - ay) / l) * wide, ny = ((bx - ax) / l) * wide, mx = (ax + bx) / 2, my = (ay + by) / 2; x.beginPath(); x.moveTo(ax, ay); x.quadraticCurveTo(mx + nx * 2, my + ny * 2, bx, by); x.quadraticCurveTo(mx - nx * 2, my - ny * 2, ax, ay); x.fill(); x.strokeStyle = "#ece2cb"; line(wide * 0.16, [ax, ay], [bx - (bx - ax) * 0.12, by - (by - ay) * 0.12]); x.strokeStyle = INK; };
+  if (what === "olive") {
+    x.lineWidth = 0.016; x.beginPath(); x.moveTo(-0.13, 0); x.bezierCurveTo(-0.02, 0.3, 0.06, 0.55, 0.02, 0.98); x.stroke(); const at = (t: number) => { const u = 1 - t; return [u * u * u * -0.13 + 3 * u * u * t * -0.02 + 3 * u * t * t * 0.06 + t * t * t * 0.02, 3 * u * u * t * 0.3 + 3 * u * t * t * 0.55 + t * t * t * 0.98]; };
+    for (let i = 0; i < 12; i++) { const [a, b] = at(0.12 + i * 0.072), side = i % 2 ? 1 : -1, l = 0.25 - i * 0.008; leaf(a, b, a + side * l * 0.88, b + l * (0.5 + (i % 3) * 0.12), 0.036); } leaf(0.02, 0.97, 0.05, 1.14, 0.03); for (const [t, d] of [[0.3, 0.075], [0.47, -0.085], [0.62, 0.07]]) { const [a, b] = at(t); line(0.007, [a, b], [a + d, b - 0.03]); x.beginPath(); x.ellipse(a + d, b - 0.075, 0.031, 0.044, 0, 0, 7); x.fill(); }
+  } else {
+    x.translate(-0.02, 0); line(0.012, [-0.36, -0.012], [0.4, -0.012]); for (const u of [0.02, 0.13]) { line(0.034, [u, 0.18], [u + 0.012, 0.04]); for (const d of [-0.05, 0.01, 0.07]) line(0.013, [u + 0.012, 0.035], [u + 0.012 + d, 0.006]); }
+    x.beginPath(); x.moveTo(-0.13, 0.26); x.lineTo(-0.27, 0.02); x.lineTo(-0.1, -0.02); x.lineTo(0.0, 0.18); x.fill(); x.strokeStyle = "#ece2cb"; for (let i = 0; i < 4; i++) line(0.008, [-0.1 + i * 0.022, 0.2], [-0.225 + i * 0.036, 0.02]); x.strokeStyle = INK;
+    x.save(); x.translate(0.015, 0.425); x.rotate(-0.3); x.lineWidth = 0.013; x.beginPath(); x.ellipse(0, 0, 0.2, 0.325, 0, 0, 7); x.stroke(); x.clip(); for (let j = -5; j < 7; j++) for (let i = -4; i < 6; i++) { x.lineWidth = 0.007; x.beginPath(); x.arc(i * 0.052 + (j % 2 ? 0.026 : 0), j * 0.052, 0.019, 3.5, 5.95); x.stroke(); } x.restore();
+    x.save(); x.translate(-0.085, 0.395); x.rotate(-0.35); x.beginPath(); x.ellipse(0, 0, 0.125, 0.3, 0, 0, 7); x.fill(); x.clip(); x.strokeStyle = "#ece2cb"; for (let i = -3; i < 5; i++) line(0.009, [i * 0.038, 0.02], [i * 0.03, -0.3]); line(0.012, [-0.2, 0.03], [0.2, 0.03]); for (let j = 0; j < 5; j++) for (let i = -3; i < 4; i++) { x.lineWidth = 0.009; x.beginPath(); x.arc(i * 0.045 + (j % 2 ? 0.022 : 0), 0.075 + j * 0.05, 0.013, 0, 7); x.stroke(); } x.restore();
+    x.fillStyle = "#e9dec6"; x.lineWidth = 0.014; x.beginPath(); x.ellipse(0.055, 0.8, 0.225, 0.16, 0, 0, 7); x.fill(); x.stroke(); x.fillStyle = INK;
+    for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283, r = 0.8 + (i % 2) * 0.05; line(0.006, [0.055 + Math.cos(a) * 0.225 * r, 0.8 + Math.sin(a) * 0.16 * r], [0.055 + Math.cos(a) * 0.212, 0.8 + Math.sin(a) * 0.148]); }
+    for (const e of [-1, 1]) { const u = 0.055 + e * 0.098; x.lineWidth = 0.011; x.beginPath(); x.arc(u, 0.802, 0.086, 0, 7); x.stroke(); if (awake) { x.beginPath(); x.arc(u, 0.802, 0.052, 0, 7); x.fill(); x.fillStyle = "#e9dec6"; x.beginPath(); x.arc(u + 0.014, 0.82, 0.015, 0, 7); x.fill(); x.fillStyle = INK; } else { x.lineWidth = 0.017; x.beginPath(); x.arc(u, 0.83, 0.055, 3.5, 5.92); x.stroke(); } line(0.018, [0.055 + e * 0.012, 0.78], [0.055 + e * 0.155, awake ? 0.918 : 0.9]); }
+    x.beginPath(); x.moveTo(0.03, 0.79); x.lineTo(0.08, 0.79); x.lineTo(0.055, 0.7); x.fill();
+  } x.restore();
+}
 /** Both pages of an answer, set the way a printer would. */
 export function print(f: Fact, scale: number): CanvasTexture {
   const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = SW * scale; c.height = SH * scale; x.scale(scale, scale); let s = f.title.length * 7919 + 11; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
@@ -30,17 +49,19 @@ export function print(f: Fact, scale: number): CanvasTexture {
   for (const [X, w] of [[0, 1], [SW, -1]] as const) { const g = x.createLinearGradient(X, 0, X + w * 210, 0); g.addColorStop(0, "rgb(142 104 58 / .34)"); g.addColorStop(1, "rgb(142 104 58 / 0)"); x.fillStyle = g; x.fillRect(Math.min(X, X + w * 210), 0, 210, PH); } for (const [Y, w] of [[0, 1], [PH, -1]] as const) { const g = x.createLinearGradient(0, Y, 0, Y + w * 130); g.addColorStop(0, "rgb(142 104 58 / .26)"); g.addColorStop(1, "rgb(142 104 58 / 0)"); x.fillStyle = g; x.fillRect(0, Math.min(Y, Y + w * 130), SW, 130); }
   for (let i = 0; i < 9; i++) { const X = rnd() * SW, Y = rnd() * PH, r = 3 + rnd() * 10, g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, "rgb(134 90 44 / .22)"); g.addColorStop(1, "rgb(134 90 44 / 0)"); x.fillStyle = g; x.fillRect(X - r, Y - r, r * 2, r * 2); }
   const n = FACTS.indexOf(f) + 1, folio = 8 + n * 6, rule = (a: number, b: number, y: number, w: number, c = INK) => { x.fillStyle = c; x.fillRect(a, y, b - a, w); }, font = (px: number, o = "") => { x.font = `${o} ${px}px ${SERIF}`; }, spaced = (v: string) => { (x as any).letterSpacing = v; };
-  x.textBaseline = "alphabetic"; x.fillStyle = INK;
+  x.textBaseline = "alphabetic"; x.fillStyle = INK; const drawn = !f.keys;
+  if (drawn) { engraving(x, 40, 0, PW - 60, PH, "olive", true); engraving(x, PW + 20, 0, PW - 60, PH, "owl", true); } else {
   // left: the title, alone, with air around it
-  const L0 = 120, L1 = PW - 128, lm = (L0 + L1) / 2; font(33); x.textAlign = "left"; x.fillText(String(folio), L0, 118); x.textAlign = "right"; font(28, "italic"); x.fillText("Minerva", L1, 118); rule(L0, L1, 140, 2);
+  const L0 = 120, L1 = PW - 128, lm = (L0 + L1) / 2; font(42); x.textAlign = "left"; x.fillText(String(folio), L0, 118); x.textAlign = "right"; font(40, "italic"); x.fillText("Minerva", L1, 118); rule(L0, L1, 140, 2);
   x.textAlign = "center"; font(46); spaced("6px"); x.fillStyle = RED; x.fillText(roman(n), lm + 3, 420); spaced("0px"); x.fillStyle = INK; let size = 124; const fit = () => { font(size, "600"); return wrapText(x, f.title, L1 - L0); }; let t = fit(); while (size > 60 && (t.length > 3 || t.some((l) => x.measureText(l).width > L1 - L0))) { size -= 4; t = fit(); }
   let y = 540 + size * 0.5; for (const l of t) { x.fillText(l, lm, y); y += size * 1.08; } y += 6; rule(lm - 130, lm + 130, y - size * 0.5, 5); rule(lm - 130, lm + 130, y - size * 0.5 + 11, 1.6); owl(x, lm, PH - 250, 74);
   // right: the sentence, and where it comes from
-  const R0 = PW + 132, R1 = SW - 116; x.textAlign = "right"; x.fillStyle = INK; font(33); x.fillText(String(folio + 1), R1, 118); x.textAlign = "left"; font(30, "small-caps"); spaced("2px"); x.fillText(f.title, R0, 118); spaced("0px"); rule(R0, R1, 140, 2);
-  const said = f.text.replace(/'/g, "\u2019"), cap = /^(?:[A-Z]|\d\d?(?!\d))/.exec(said)?.[0] ?? "", rest = said.slice(cap.length), top = 236, room = PH - top - 330;
-  let px = 92, lines: { text: string; x: number }[] = []; for (; px > 40; px -= 2) { font(px); lines = set(x, rest, R0, R1, cap, px); if (lines.length * px * 1.3 < room && lines.every((l) => l.x + x.measureText(l.text).width <= R1)) break; }
+  const R0 = PW + 132, R1 = SW - 116; x.textAlign = "right"; x.fillStyle = INK; font(42); x.fillText(String(folio + 1), R1, 118); x.textAlign = "left"; font(40, "small-caps"); spaced("2px"); x.fillText(f.title, R0, 118); spaced("0px"); rule(R0, R1, 140, 2);
+  const said = f.text.replace(/'/g, "\u2019"), cap = /^(?:[A-Z]|\d\d?(?!\d))/.exec(said)?.[0] ?? "", rest = said.slice(cap.length), top = 236, room = PH - top - 270;
+  let px = 100, lines: { text: string; x: number }[] = []; for (; px > 40; px -= 2) { font(px); lines = set(x, rest, R0, R1, cap, px); if (lines.length * px * 1.3 < room && lines.every((l) => l.x + x.measureText(l.text).width <= R1)) break; }
   if (cap) { font(px * DROP, "500"); x.fillStyle = RED; x.fillText(cap, R0 - px * 0.1, top + px * 3.56); x.fillStyle = INK; } font(px); lines.forEach((l, i) => x.fillText(l.text, l.x, top + px * 0.98 + i * px * 1.3 - px * 0.02)); y = top + lines.length * px * 1.3 + (cap ? Math.max(0, 3 - lines.length) * px * 1.3 : 0) + 46;
-  rule(R0, R0 + 150, y, 2.4); let q = 50; do { font((q -= 1), "italic"); } while (q > 30 && x.measureText(f.source).width > R1 - R0); wrapText(x, f.source, R1 - R0).forEach((l, i) => x.fillText(l, R0, y + 66 + i * 58));
+  rule(R0, R0 + 150, y, 2.4); let q = 37; do { font((q -= 1), "italic"); } while (q > 28 && x.measureText(f.source).width > R1 - R0); wrapText(x, f.source, R1 - R0).forEach((l, i) => x.fillText(l, R0, y + 52 + i * 42));
+  }
   // the gutter swallows light
   const g = x.createLinearGradient(PW - 150, 0, PW + 150, 0); g.addColorStop(0, "rgb(70 46 24 / 0)"); g.addColorStop(0.36, "rgb(70 46 24 / .16)"); g.addColorStop(0.5, "rgb(44 28 14 / .78)"); g.addColorStop(0.64, "rgb(70 46 24 / .16)"); g.addColorStop(1, "rgb(70 46 24 / 0)"); x.fillStyle = g; x.fillRect(PW - 150, 0, 300, PH);
   // the lamps are in the water, down on her side: a page this near to them is never as bright at the far corner
@@ -49,6 +70,7 @@ export function print(f: Fact, scale: number): CanvasTexture {
   for (let i = 0; i < EDGES; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 112; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(BAND + i, PH, 16, STRIP); }
   { const [X, Y, W, H] = LABEL; x.fillStyle = "#e4d8bb"; x.fillRect(X, Y, W, H); x.strokeStyle = RED; x.lineWidth = 7; x.strokeRect(X + 26, Y + 26, W - 52, H - 52); x.lineWidth = 2; x.strokeRect(X + 40, Y + 40, W - 80, H - 80); x.fillStyle = INK; x.textAlign = "center"; const name = / /.test(f.title) ? f.title : f.title.replace(/-/g, "-\n"); let px = 128, t: string[]; do { font((px -= 4), "600"); t = wrapText(x, name, W - 130); } while (px > 40 && (t.length * px * 1.06 > H - 120 || (t.length > 2 && name === f.title) || t.some((l) => x.measureText(l).width > W - 130))); t.forEach((l, i) => x.fillText(l, X + W / 2, Y + H / 2 + px * 0.34 + (i - (t.length - 1) / 2) * px * 1.06)); }
   for (const [X, Y, W, H] of [OTHER, VERSO]) { const from = X === VERSO[0] ? 23 : 0; x.fillStyle = "#e2d6bb"; x.fillRect(X - 8, Y - 10, W + 34, STRIP); const g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, "rgb(142 104 58 / .22)"); g.addColorStop(0.1, "rgb(142 104 58 / 0)"); g.addColorStop(0.9, "rgb(142 104 58 / 0)"); g.addColorStop(1, "rgb(142 104 58 / .24)"); x.fillStyle = g; x.fillRect(X, Y, W, H);
+    if (drawn) { engraving(x, X, Y, W, H, from ? "olive" : "owl", false); continue; }
     x.fillStyle = "rgb(42 33 26 / .8)"; x.font = `13.5px ${SERIF}`; x.textAlign = "left"; const say = CAESAR.split(" "), l0 = X + W * 0.13, l1 = X + W * 0.87; let w = from; for (let i = 0; i < 25; i++) { let t = "", n = l0 + ((i + from) % 8 ? 0 : 14); while (x.measureText(t + say[w % say.length]).width < l1 - n) t += say[w++ % say.length] + " "; if ((i + from) % 8 !== 7) (x as any).wordSpacing = `${(l1 - n - x.measureText(t.trimEnd()).width) / Math.max(1, t.trimEnd().split(" ").length - 1)}px`; x.fillText((i + from) % 8 === 7 ? t.slice(0, t.length >> 1) : t, n, Y + 52 + i * 16.6); (x as any).wordSpacing = "0px"; } }
   const tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
@@ -85,6 +107,8 @@ const LINE = (() => {
 })();
 /** Left half, right half, then every line of every leaf that turns. */
 const HALVES = 2, JOINTS = HALVES + LEAVES * BENDS;
+/** Paper in the street is not the paper of a lit room: a third of its white goes. */
+const DUSK = new Color(0.66, 0.65, 0.62);
 /** Closed, a book is as thick as its paper: the halves make room for it. */
 const room = (fold: number) => 0.024 * smooth(0.75, 1.35, fold);
 let paperShape: BufferGeometry | null = null;
@@ -125,10 +149,10 @@ function boards(): BufferGeometry {
 export class Book {
   readonly root = new Group(); private map: CanvasTexture; readonly fact: Fact; private bones = new Wings(JOINTS); private pose = { fold: 0, turn: 0, stir: 0, last: 0 }; private paper: BufferGeometry; private cover: ReturnType<typeof casing>; private tips = Array.from({ length: LEAVES }, () => ({ e: 0, x: 0, z: 0 })); private runs = new Float32Array(LEAVES * BENDS); private dim = false;
   /** `map`: a page that is printed already, and belongs to whoever printed it. */
-  constructor(f: Fact, readonly kind: number, soft: Soft, scale: number, private own?: CanvasTexture) {
-    this.fact = f; this.map = own ?? print(f, scale); this.bones.write = (m) => this.write(m); const make = (g: BufferGeometry, m: ReturnType<typeof solid>) => { const o = new SkinnedMesh(g, m); o.bindMode = "detached"; o.bind(this.bones, new Matrix4()); o.receiveShadow = true; o.castShadow = false; o.userData.soft = soft; o.frustumCulled = false; this.root.add(o); return o; };
+  constructor(f: Fact, readonly kind: number, /** Its own lamp, or nothing: then the street lights it as it lights whoever rides there. */ soft: Soft | null, scale: number, private own?: CanvasTexture) {
+    this.fact = f; this.map = own ?? print(f, scale); this.bones.write = (m) => this.write(m); const make = (g: BufferGeometry, m: ReturnType<typeof solid>) => { const o = new SkinnedMesh(g, m); o.bindMode = "detached"; o.bind(this.bones, new Matrix4()); o.receiveShadow = true; o.castShadow = false; if (soft) o.userData.soft = soft; o.userData.shutter = 0.4; o.frustumCulled = false; this.root.add(o); return o; };
     this.paper = pages().clone(); this.paper.userData = pages().userData; const tone = (pages().attributes.color as BufferAttribute).clone(); tone.setUsage(DynamicDrawUsage); this.paper.setAttribute("color", tone);
-    make(this.paper, solid({ map: this.map, rough: 0.92, specular: 0.35, shine: 0.4 }, "paper")).userData.pick = this; const C = (this.cover = casing(kind, scale)); make(boards(), solid({ map: C.map, orm: C.orm, weave: C.weave, weaves: 9, relief: boundIn(kind).kind === "leather" ? 0.1 : 0.34, thread: boundIn(kind).kind === "leather" ? 0.06 : 0.3, metal: 1, specular: 0.7 }, "binding")); this.root.userData.pick = this;
+    make(this.paper, solid({ map: this.map, color: soft ? undefined : DUSK, rough: 0.92, specular: 0.35, shine: soft ? 0.26 : 0 }, "paper")).userData.pick = this; const C = (this.cover = casing(kind, scale)); make(boards(), solid({ map: C.map, orm: C.orm, weave: C.weave, weaves: 9, relief: boundIn(kind).kind === "leather" ? 0.1 : 0.34, thread: boundIn(kind).kind === "leather" ? 0.06 : 0.3, metal: 1, specular: 0.7 }, "binding")); this.root.userData.pick = this;
   }
   dispose() { this.root.removeFromParent(); if (!this.own) this.map.dispose(); this.cover.map.dispose(); this.cover.orm.dispose(); this.root.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { m.geometry.dispose(); (m.material as any).dispose(); } }); this.bones.dispose(); }
 
@@ -191,3 +215,14 @@ export class Flight {
 /** Boards parallel, paper in between. */
 const SHUT = 1.5;
 const UP = new Vector3(0, 1, 0), FACE = new Vector3(0, 0, 1), BASIS = new Matrix4(), AX = new Vector3(0.3, 1, 0).normalize();
+
+/** What a book that hangs in the air does to the ground: it takes some of the sky from it, softly and more the lower it is; and on wet stones one sees it again from below (it is in the mirror, see minerva.ts). */
+export class Shade {
+  readonly mesh: Mesh; private look: Look;
+  constructor() {
+    const n = 64, c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = n; const im = x.createImageData(n, n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = Math.abs((i + 0.5) / n - 0.5) * 2, v = Math.abs((j + 0.5) / n - 0.5) * 2, a = smooth(1, 0.18, u) * smooth(1, 0.12, v), o = (j * n + i) * 4; im.data[o] = 6; im.data[o + 1] = 7; im.data[o + 2] = 12; im.data[o + 3] = 255 * a; } x.putImageData(im, 0, 0); const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
+    this.look = { map, lit: 0, specular: 0, opacity: 0 }; const m = clear(this.look, "stain"); this.look = m.userData.look; this.mesh = new Mesh(arrange(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), m); this.mesh.name = "book-shade"; this.mesh.renderOrder = 1; this.mesh.receiveShadow = true; this.mesh.userData.unseen = true; this.mesh.visible = false;
+  }
+  under(b: Object3D, ground: number) { const h = b.position.y - ground, s = b.scale.x, k = smooth(2.4, 0.5, h); this.mesh.visible = k > 0.01; if (!this.mesh.visible) return; const e = b.matrixWorld.elements, soft = 1.25 + h * 0.55; this.mesh.position.set(b.position.x, ground + 0.012, b.position.z); this.mesh.rotation.y = Math.atan2(-e[2], e[0]); this.mesh.scale.set(PAGE.w * 2 * s * soft, 1, PAGE.h * s * soft * 1.15); this.look.opacity = 0.62 * k; }
+  dispose() { this.mesh.removeFromParent(); this.look.map?.dispose(); this.mesh.geometry.dispose(); }
+}

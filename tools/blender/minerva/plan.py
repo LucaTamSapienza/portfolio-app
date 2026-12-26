@@ -7,6 +7,10 @@ SHOULDER = (3.05, .75, -.62)
 GRIP = (.3060, -.2300, 1.0560)                   # middle of what the hand was holding, on the body it comes from
 HAND, HAND_YAW, HAND_AT = 11.0, 34.0, 1.95
 HAND_SHIFT = (.23, -.30, .0)                      # so that the shaft runs where the fingers close, and not beside them
+GROW = 14.5                                      # her hand against a woman's: the same as her face
+TURN_HAND = 80.0                                 # where the wrist goes, round the shaft: 0 is her left, 90 is behind her
+BREAK = ((1.36, 0, .1), (1, .1, -.25))           # where it snapped, along x: in the hand's own frame, metres, z up the shaft
+CHIPS = [(-128, -.50, .10, -.55, .34, 5), (-36, .16, .055, .35, .26, 9)]          # angle round the shaft, height, how deep, how far it looks up, how wide
 SPEAR = ((5.35, -.55, 0), (5.75, -.15, 12.6)); SHAFT = .165; BLADE = 2.35
 SHIELD = dict(at=(.10, 4.1, .0), r=5.6, lean=9.0, yaw=-5.0)
 def rx(d): a = np.radians(d); return np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
