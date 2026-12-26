@@ -50,8 +50,23 @@ export class Textures extends KTX2Loader {
       })
       .catch((e) => (onError ?? console.error)(e));
   }
-  /** Baked light travels in six by six blocks, which three's own reader of the container does not know (scheme 4) and its transcoder does: it goes straight there. */
+  private open = 0;
+  private home: ReturnType<typeof setTimeout> | undefined;
+  /** Whoever unpacks the pictures weighs a hundred megabytes, working or not: with nothing to do for a while they go home, and come back when they are called.
+   *  Once somebody is riding a phone calls two of them and not four: a tunnel is long enough. */
   async _createTexture(buffer: ArrayBuffer, config = {}) {
+    const pool = (this as any).workerPool;
+    clearTimeout(this.home);
+    pool.setWorkerLimit(pack.small && pack.riding ? 2 : 4);
+    this.open++;
+    try {
+      return await this.unpack(buffer, config);
+    } finally {
+      if (!--this.open) this.home = setTimeout(() => pool.dispose(), 3000);
+    }
+  }
+  /** Baked light travels in six by six blocks, which three's own reader of the container does not know (scheme 4) and its transcoder does: it goes straight there. */
+  private async unpack(buffer: ArrayBuffer, config = {}) {
     const me = this as any,
       v = new DataView(buffer),
       width = v.getUint32(20, true),

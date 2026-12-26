@@ -168,12 +168,12 @@ export class Sweep {
   }
   /** A large block in squares of a few metres, so that only the near ones are drawn with all they have. */
   private split(b: Block, pos: Float32Array): Block[] {
-    const cells = new Map<string, number[]>(),
+    const cells = new Map<number, number[]>(),
       I = b.lists[0];
     for (let i = 0; i < I.length; i += 3) {
       const x = (pos[I[i] * 3] + pos[I[i + 1] * 3] + pos[I[i + 2] * 3]) / 3,
         z = (pos[I[i] * 3 + 2] + pos[I[i + 1] * 3 + 2] + pos[I[i + 2] * 3 + 2]) / 3,
-        k = `${Math.floor(x / CELL)}_${Math.floor(z / CELL)}`;
+        k = (Math.floor(x / CELL) + 32768) * 65536 + Math.floor(z / CELL) + 32768;
       let l = cells.get(k);
       if (!l) cells.set(k, (l = []));
       l.push(I[i], I[i + 1], I[i + 2]);
