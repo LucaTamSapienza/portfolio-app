@@ -20,16 +20,43 @@ def along(line, step):
     q = np.asarray(line, float); d = np.linalg.norm(np.diff(q, axis=0), axis=1); s = np.r_[0, np.cumsum(d)]; at = lambda t: np.array([np.interp(t, s, q[:, k]) for k in (0, 1)]); n = max(1, int(s[-1] // step))
     for i in range(n): m = (i + .5) * s[-1] / n; t = at(min(s[-1], m + .4)) - at(max(0, m - .4)); yield at(m), t / np.linalg.norm(t)
 
+def berm(S, real, run, rng, ch, high=.20, tall=(.16, .24, .36)):
+    """Earth against the foot of a wall: `run` is (at the wall, where it ends, is it a passage) every hand or two. It follows the sheet of the lawn and stops the build if the lawn comes through."""
+    n = len(run); s = np.r_[0, np.cumsum([np.hypot(*(b[0] - a[0])) for a, b in zip(run, run[1:])])]; P, L = [], []
+    for t, up in ((0, 1), (.45, .42), (1, -1)):
+        for i, (p, e, _) in enumerate(run): q = p + (e - p) * t; lift = high * (1 + .5 * np.sin(s[i] * 2.3 + high * 40) * np.sin(s[i] * .57) + .28 * np.sin(s[i] * 6.1)) * up if up > 0 else -.10; P.append(v3(q[0], real(q) + lift, q[1])); L.append((s[i], t))
+    over = min(p[1] - real(p[[0, 2]]) for p in P[:n])
+    if over < .02: raise SystemExit(f"arena: the lawn comes up through the earth at the foot of a wall, {over:.2f} m")
+    P, L = np.array(P), np.array(L); hole = np.array([bool(c) for *_, c in run]); F = np.array([f for k in range(2) for i in range(n - 1) if not (hole[i] or hole[i + 1]) for o in [k * n + i] for f in ((o, o + 1, o + n + 1), (o, o + n + 1, o + n))]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); F = np.where((c[:, 1] < 0)[:, None], F[:, ::-1], F); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]); N = np.zeros_like(P); [np.add.at(N, F[:, k], c) for k in range(3)]; N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+    S.bag.add("farb" + ch, "land", P, N, F, P[:, [0, 2]], (.92, .86, .74, .5), (.3, 0, 0, 0), L, S.bag.atlas.chart(*(L.max(0) + .01), 3))
+    for p, e, c in run[::2]:
+        if rng.random() < .62 and not c: q = p + (e - p) * rng.uniform(.2, .9); blades(S, q, real(q) + .05, rng, rng.choice(tall))
+
+def foot(S, real):
+    """The wall that holds the bank meets a meadow made of triangles as large as a table: seen from the ramp its foot was a saw. Earth has come down on it for a century, more in one place than in another."""
+    w = next((w for w in S.plan.d["walls"] if w.get("id") == "toe"), None)
+    if not w: return
+    line = LineString(w["pts"]); rng = np.random.default_rng(212); D = np.arange(.05, line.length - .05, .36); run = []
+    for d in D:
+        q = np.array(line.interpolate(d).coords[0]); t = np.array(line.interpolate(min(d + .4, line.length)).coords[0]) - np.array(line.interpolate(max(0, d - .4)).coords[0]); t /= np.linalg.norm(t); n = np.array([-t[1], t[0]]); n = n if n @ -q > 0 else -n; wide = .95 + .45 * np.sin(d * .41) * np.sin(d * .13 + 1) + rng.normal(0, .06)
+        run.append((q + n * (w["thick"] / 2 - .05), q + n * (w["thick"] / 2 + max(.5, wide)), False))
+        # ivy that came down from the bank: in places, and more of it where there is some already
+        if np.sin(d * .23) + .5 * np.sin(d * .71 + 2) > .35 and rng.random() < .34: k = int(rng.integers(3)); o = q + n * (w["thick"] / 2 + .04); S.parts.place(f"creeper{k}", hanging(20 + k), v3(o[0], float(S.plan.y(*q)) + w["h"] + .02, o[1]), float(np.arctan2(*n)), rng.uniform(.8, 1.5), "#ffffff", rng.random())
+    for part in np.array_split(np.arange(len(run)), 4): part = [*part, part[-1] + 1] if part[-1] + 1 < len(run) else part; piece = [run[i] for i in part]; berm(S, real, piece, rng, "toe" + S.chunk([piece[len(piece) // 2][0]]), .30, (.24, .31, .31))
+
 def ruin(S, y):
     """What is left of the school of the gladiators: two rings of brick and the walls between their cells, cut by time at the height of a knee or
     of a chest. The archaeologists dug it out, put a course of new bricks on top so that rain does not eat it, and two lights that graze it."""
+    from .green import Solid
+    lawn = Solid(S.bag); real = lambda q: (lambda h: h[0] if h else y(q))(lawn.under(v3(q[0], y(q), q[1]), 1.2, 2.5))      # the sheet that is really there, and not the hill it stands for: between the two there can be three hands
+    foot(S, real)
     Z = S.plan.d["zones"]["ruin"]; rng = np.random.default_rng(210); C = np.array([Z["x"], Z["z"]]); at = lambda r, a: C + r * np.array([np.cos(a), np.sin(a)])
     def piece(a, b, th, high):      # courses are level: what changes along a wall is how many of them are still there
         L = np.linalg.norm(b - a); n = max(1, round(L / .55)); U = v3((b - a)[0] / L, 0, (b - a)[1] / L); W = np.cross(U, UP); cut = np.r_[0, np.sort(rng.uniform(.12, .88, n - 1) * .35 + np.arange(1, n) / n * .65 if n > 1 else []), 1] * L; foot = min(y(a), y(b), y((a + b) / 2)) - .25
         for u0, u1 in zip(cut, cut[1:]):
             q = a + (b - a) / L * (u0 + u1) / 2; k = foot + .25 + .07 * round(max(.14, high(q) + rng.normal(0, .035)) / .07); w = th + rng.normal(0, .008); c = rng.uniform(.9, 1.04)
             # facing of brick, a core of rubble that shows on top, and the new course that protects it
-            S.bag.box("farb" + S.chunk([q]), "brick", v3(q[0], (foot + k) / 2, q[1]), U, UP, W, (u1 - u0 + .004, k - foot, w), tint=(c * .74, c * .74, c * .72, .95), mask=(.6, .85, .5, 0), dens=7, faces="lrfb", uv0=(u0 + q[0], 0))
+            S.bag.box("farb" + S.chunk([q]), "brick", v3(q[0], (foot + k) / 2, q[1]), U, UP, W, (u1 - u0 + .004, k - foot, w), tint=(c * .60, c * .58, c * .55, .95), mask=(.6, .85, .5, 0), dens=7, faces="lrfb", uv0=(u0 + q[0], 0))
             t = rng.uniform(.30, .42); S.bag.box("farb" + S.chunk([q]), "sill", v3(q[0], k + .012, q[1]), U, UP, W, (u1 - u0 + .004, .05, w + .012), tint=(t * 1.06, t * .96, t * .84, .95), mask=(.5, .5, .3, rng.random()), dens=6, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
     lump = lambda q, base: base + .30 * np.sin(q[0] * .42 + 1.6 * np.sin(q[1] * .31)) + .16 * np.sin(q[1] * .9 + q[0] * .35) - .45 * max(0, np.sin(q[0] * .8 + q[1] * .55)) ** 6
     a0, a1 = np.radians(Z["from"]), np.radians(Z["to"]); gate = np.pi * 1.5
@@ -45,8 +72,17 @@ def ruin(S, y):
         a, r = rng.uniform(a0 - .25, a1 + .25), rng.choice([rng.uniform(3, 8.6), rng.uniform(17, 23)]); q = at(r, a); w = rng.uniform(.45, 1.15); yaw = rng.uniform(0, 3); U = unit(v3(np.cos(yaw), rng.normal(0, .06), np.sin(yaw))); V = unit(UP - U * (UP @ U)); g = rng.uniform(.42, .60); h = rng.uniform(.3, .55)
         if y(q) > .9 or not contains_xy(S.g.covered, *q): continue
         S.bag.box("farb" + S.chunk([q]), "sill", v3(q[0], y(q) + h * .36, q[1]), U, V, np.cross(U, V), (w, h, rng.uniform(.4, .7)), bevel=.035, tint=(g, g * .95, g * .85, .95), mask=(.4, .5, .3, rng.random()), dens=8, faces="ulrfb", uv0=tuple(rng.uniform(0, 9, 2)))
-    for a, r, e in ((gate - .62, 4.6, 1.15), (gate + .55, 4.2, 1.25), (gate + .06, 24.0, .5)):      # sunk in the ground, turned to the wall
-        q = at(r, a); yaw = float(np.arctan2(*(at(r + (1 if r < 9 else -1), a) - q))); S.lamps.append(["flood", float(q[0]), y(q) + .12, float(q[1]), yaw, e, 6.0, 74, 130])
+    # earth has washed against every wall, more on one side than on the other, and grass holds it. Where a box met a lawn made of triangles as large as a table, its foot was a row of teeth
+    heap = np.random.default_rng(211); runs = []
+    for r, th in ((Z["inner"], .6), (Z["outer"], .75)):
+        for side in (-1, 1): runs.append(([(r + side * (th / 2 - .04), r + side * (th / 2 + d), a) for a in np.linspace(a0 - .02, a1 + .02, int((a1 - a0) * r / .32)) for d in [.55 + .35 * np.sin(a * 23 + r) * np.sin(a * 7.3) + heap.normal(0, .07)]], r))
+    for run, r in runs:
+        cut = lambda a: abs(a - gate) < .10 * Z["outer"] / r
+        berm(S, real, [(at(ra, a), at(rb, a), cut(a)) for ra, rb, a in run], heap, S.chunk([C]))
+    # two lights sunk in the lawn an arm's length from the brick: a pool on the wall that dies three metres away, and the rest of the ruin is as dark as the grass. From the middle of the square one wide
+    # lamp made it an even ribbon of ochre that lit itself
+    for a, r, e in ((gate - .55, Z["outer"] + 1.55, .34), (gate + .72, Z["outer"] + 1.45, .26), (gate + .42, Z["inner"] - 1.4, .24)):
+        q = at(r, a); yaw = float(np.arctan2(*(at(r + (1 if r < 12 else -1), a) - q))); S.lamps.append(["flood", float(q[0]), y(q) + .12, float(q[1]), yaw, e, 1.5, 78, 84])
 
 def paling(p):
     """Two posts of chestnut with the bark on, and two rails nailed to them by somebody in a hurry."""

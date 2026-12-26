@@ -23,9 +23,9 @@ export interface LevelInfo {
   /** Named walls in strips, for `Level.wallLight`. */ walls?: Record<string, WallStrip[]>;
   /** Places by name. `office`: [piece, storey, x, y, z] of each window, for `Level.glow`. */ anchors: Record<string, any[]>; /** Panes that are lit from the start: [piece, r, g, b]. */ lit: number[][]; /** Colour of the air away from the sun and towards it, density per metre. */ haze: { away: number[]; toward: number[]; density: number };
 }
-export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** What the light that was baked is multiplied by, colour by colour. */ stone?: [number, number, number]; shade?: readonly number[]; /** Metres of old cobbles left bare along the kerbs of its asphalt. */ setts?: number }
+export interface LevelContext { ktx2: KTX2Loader; kit: StreetKit; base?: string; /** Leave out greenery and small pieces that a phone cannot afford. */ light?: boolean; /** The trees are ready: pines on the horizon are handed over instead of being drawn as shapes. */ pines?: boolean; /** The dust on its cobbles. */ stone?: [number, number, number]; /** What the light that was baked is multiplied by, colour by colour. */ shade?: readonly number[]; /** Metres of old cobbles left bare along the kerbs of its asphalt. */ setts?: number }
 /** A pine beyond the edge of the plan. */
-export interface FarPine { x: number; y: number; z: number; yaw: number; scale: number }
+export interface FarPine { /** Not a pine: which other tree of `woods.ts`. */ kind?: string; x: number; y: number; z: number; yaw: number; scale: number }
 
 /** Light of the street for whatever moves through it: six colours every two metres, at two heights. */
 export class Probes {
@@ -155,7 +155,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
-    if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.62), 1.4) }); continue; }
+    const tree = /^far(pine|holm)/.exec(g.name); if (ctx.pines && tree) { for (let i = g.from; i < g.from + g.count; i += ctx.light && tree[1] === "holm" ? 2 : 1) farPines.push({ kind: tree[1], x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.62), 1.4) }); continue; }
     if ((ctx.light ? BARE : POOR).test(g.name)) continue; // the second half of the leaves of a hedge too
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const mat = matOf(src), far = g.name.startsWith("far");

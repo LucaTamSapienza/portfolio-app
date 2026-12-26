@@ -33,9 +33,11 @@ function fuse(parts: { geo: BufferGeometry; bark: boolean; at: Matrix4 }[]): Buf
 /** A tuft is mostly holes and shade. With the sun behind you it is bright; against the sun you see the dark side of the needles and a little light coming through. */
 class Needles extends MeshSSSNodeMaterial {
   /** How much of a lamp comes back: needles point everywhere and swallow most of a beam that hits them from the side. */ readonly catches = uniform(1) as N;
+  /** How much of the sun gets as far as this tuft, 0 to 1. The map of the shadows is made with the cards of the middle version: where a low sun slipped between two of them it drew
+   *  their outline on the underside of the next one, a flat patch of sand as large as a fig leaf. Only what sees the sky is lit, and what is behind it less and less. */ reached: N = null;
   setupLightingModel() {
     const m = super.setupLightingModel() as N, direct = m.direct.bind(m);
-    m.direct = (o: N, b: N) => direct({ ...o, lightColor: o.lightColor.mul(this.catches).mul(mix(float(1), float(0.3), smoothstep(-0.2, 0.9, positionViewDirection.dot(o.lightDirection).negate()))) }, b); return m;
+    m.direct = (o: N, b: N) => direct({ ...o, lightColor: o.lightColor.mul(this.catches).mul(this.reached ?? 1).mul(mix(float(1), float(0.16), smoothstep(-0.35, 0.75, positionViewDirection.dot(o.lightDirection).negate()))) }, b); return m;
   }
 }
 
@@ -116,19 +118,19 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
 
   /** Soft light: the probes near the ground, the open sky above the roofs. */
   const soft = (n: N, probes: Probes | null, night: boolean) => {
-    const c = openSky(probes, night).map((v) => uniform(v)), w = n.mul(n), pick = (v: N, a: number) => mix(c[a + 1], c[a], step(0, v)), open = pick(n.x, 0).mul(w.x).add(pick(n.y, 2).mul(w.y)).add(pick(n.z, 4).mul(w.z)); if (!probes) return open;
-    return mix(probes.node(positionWorld, n, floor), open, smoothstep(2.5, 8, positionWorld.y.sub(floor)));
+    const c = openSky(probes, night).map((v) => uniform(v)), w = n.mul(n), /* no lamp stands under a tree that grows on a hill */ below = mix(float(1), float(0.3), self.w), pick = (v: N, a: number) => mix(a === 2 ? c[3].mul(below) : c[a + 1], c[a], step(0, v)), open = pick(n.x, 0).mul(w.x).add(pick(n.y, 2).mul(w.y)).add(pick(n.z, 4).mul(w.z)); if (!probes) return open;
+    return mix(probes.node(positionWorld, n, floor), open, smoothstep(2.5, 8, positionWorld.y.sub(floor)).max(self.w)); // under a hill nobody has measured any light: a trunk up there was black to the knee and its limbs were pink
   };
   /** Where u and v run on the surface, seen from the eye. */
   const frame = () => { const px = dFdx(positionView), py = dFdy(positionView), ux = dFdx(p), uy = dFdy(p), s = sign(ux.x.mul(uy.y).sub(ux.y.mul(uy.x))); const dir = (v: N) => v.div(max(v.length(), 1e-7)); return [dir(px.mul(uy.y).sub(py.mul(ux.y)).mul(s)), dir(px.mul(uy.x).sub(py.mul(ux.x)).mul(s))]; };
   const still = varying(cameraViewMatrix.transformDirection(normalLocal)) as N;
 
   const dress = (probes: Probes | null, night: boolean): Material => {
-    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0;
+    const m = new Needles() as N; m.catches.value = night ? 0.17 : 1; const [t, b] = frame(), face = still.normalize(); m.name = "tree"; m.metalness = 0; /* from below one sees, through the near edge of a crown, the tufts of its far side: they turn their lit face to the sun and their back to the eye. Painted with the light of the face they were those patches */ m.reached = mix(smoothstep(0.1, 0.62, tint.x).mul(mix(float(0.08), float(1), smoothstep(-0.3, 0.35, face.dot(positionViewDirection)))), 1, wood);
     // the edge of the shade of a wall is lost among the tufts, which stand a metre behind one another: drawn straight across a crown it cut the tree in two, half blue and half green
-    { const q = positionWorld.mul(1.9).toVar(), h = sin(q.x.add(sin(q.y.mul(1.7)).mul(1.9))).add(sin(q.z.mul(1.3).add(q.y.mul(2.3)))).mul(0.6).add(tint.z.sub(0.5).mul(2.2)); m.receivedShadowPositionNode = positionWorld.add(vec3(h, h.mul(0.5), h.mul(-0.7)).mul(smoothstep(2.5, 5, positionWorld.y.sub(floor)).mul(0.95))); } m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x.mul(0.62).add(0.38)); // the heart of a crown is dark, never black: light goes round among the leaves
+    { const q = positionWorld.mul(1.9).toVar(), h = sin(q.x.add(sin(q.y.mul(1.7)).mul(1.9))).add(sin(q.z.mul(1.3).add(q.y.mul(2.3)))).mul(0.6).add(tint.z.sub(0.5).mul(2.2)); m.receivedShadowPositionNode = positionWorld.add(vec3(h, h.mul(0.5), h.mul(-0.7)).mul(smoothstep(2.5, 5, positionWorld.y.sub(floor)).mul(0.95))).add(/* and inside a crown there is no edge at all: a tuft is a cloud half a metre deep */ grain ? vec3(noise, noise.add(0.37).fract(), noise.add(0.71).fract()).sub(0.5).mul(wood.oneMinus()).mul(1.5) : vec3(0)); } m.positionNode = swing(); m.maskNode = keep(); m.setupEnvironment = () => null; m.vertexColors = false; m.lightMapNode = soft(normalWorld, probes, night).mul(tint.x.mul(0.62).add(0.38)); // the heart of a crown is dark, never black: light goes round among the leaves
     // old wood is grey, the limbs up in the light are pink
-    const q = p.mul(vec2(1, BARK_V)), Bc = texture(barkC, q).rgb, Bn = texture(barkN, q), Bxy = Bn.xy.mul(2).sub(1), barkCol = Bc.mul(mix(vec3(0.94, 0.98, 1.02), vec3(1.16, 0.96, 0.82), tint.z)).mul(tint.x.mul(0.35).add(0.65)), barkN1 = face.add(t.mul(Bxy.x)).add(b.mul(Bxy.y.negate()));
+    const q = p.mul(vec2(1, BARK_V)), Bc = texture(barkC, q).rgb, Bn = texture(barkN, q), Bxy = Bn.xy.mul(2).sub(1), barkCol = Bc.mul(mix(vec3(0.92, 0.96, 1), vec3(1.04, 0.93, 0.86), tint.z)).mul(tint.x.mul(0.35).add(0.65)).mul(mix(vec3(1), vec3(0.5, 0.58, 0.64), self.w)) /* on a hill, against the sky, a trunk is as dark as its crown */, barkN1 = face.add(t.mul(Bxy.x)).add(b.mul(Bxy.y.negate()));
     // sprays take the shape of the crown and only ruffle it; the flat pictures of whole trees carry their own shape
     const c = grain ? texture(leafC, p).bias(float(-1)) : texture(leafC, p), n = texture(leafN, p), whole = step(0.5, p.y).mul(wood.oneMinus()).toVar(), xy = n.xy.mul(2).sub(1), out = frontFacing.select(float(1), float(-1));
     const ruffle = face.add(t.mul(xy.x).add(b.mul(xy.y.negate())).mul(0.55)), flat = t.mul(xy.x).add(b.mul(xy.y.negate())).add(face.mul(out).mul(max(float(1).sub(xy.dot(xy)), 0.02).sqrt()));
@@ -155,7 +157,7 @@ async function load(assets: Assets, light: boolean, grain: boolean): Promise<Tre
         const kind = KINDS[t.type]; if (!kind || !kind.models.every((m) => models.has(m))) continue; kinds.add(t.type); const name = modelOf(t.type, t.seed), y = ground.height(t.x, t.z) - 0.03, s = (t.scale ?? 1) * (0.93 + 0.14 * rnd(t.seed * 3.1));
         const l = by.get(name) ?? []; by.set(name, l); l.push({ x: t.x, y, z: t.z, yaw: t.yaw + (t.type === "pine_far" ? 0 : rnd(t.seed) * Math.PI * 2), scale: s, tone: rnd(t.seed * 5.7) });
       }
-      beyond.forEach((t, i) => { const name = KINDS.pine.models[Math.floor(rnd(i * 1.7) * 3)], l = by.get(name) ?? []; by.set(name, l); l.push({ x: t.x, y: t.y - 0.05, z: t.z, yaw: t.yaw, scale: t.scale, tone: rnd(i * 5.7), far: true, lean: rnd(i * 2.3 + 0.4) < 0.4 ? 2 + Math.floor(rnd(i * 4.1) * 4) : Math.floor(rnd(i * 4.1) * 2), wide: Math.floor(rnd(i * 3.7 + 1) * 7) }); });
+      beyond.forEach((t, i) => { const own = KINDS[t.kind ?? "pine"].models, of = own.every((m) => models.has(m)) ? own : KINDS.pine.models, name = of[Math.floor(rnd(i * 1.7) * of.length)], l = by.get(name) ?? []; by.set(name, l); l.push({ x: t.x, y: t.y - (t.kind === "holm" ? 1.6 * t.scale : 0.05) /* on a hill nobody prunes them: a holm oak comes out of the scrub without a trunk, and on its stem it was a ball on a stick */, z: t.z, yaw: t.yaw, scale: t.scale, tone: rnd(i * 5.7), far: true, lean: rnd(i * 2.3 + 0.4) < 0.4 ? 2 + Math.floor(rnd(i * 4.1) * 4) : Math.floor(rnd(i * 4.1) * 2), wide: Math.floor(rnd(i * 3.7 + 1) * 7) }); });
       const mine: Stand[] = []; for (const [name, spots] of by) { const kind = Object.values(KINDS).find((k) => k.models.includes(name))!, s = new Stand(models.get(name)!, spots, kind.tall / 14, mat, light); mine.push(s); root.add(s.root); }
       root.userData.kinds = kinds; stands.set(root, mine); all.add(root); mine.forEach((s) => s.update(1e6, 1e6)); return root;
     },

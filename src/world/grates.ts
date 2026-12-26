@@ -11,7 +11,7 @@ import { KERB } from "./tunnel/shape.ts";
 
 /** Metres of the drain along the road, and how much of it lies outside. */
 export const DEEP = 0.42, OUT = 0.31;
-const LONG = 0.5, NX = 256, NZ = 216, SLOTS = 9;
+const LONG = 0.5, MANY = 3, NX = 192 * MANY, NZ = 160, SLOTS = 9; // three castings, or the same slot is full of earth every half a metre
 
 /** Height of the iron at a point of one casting, in metres: 1 on top, 0 where one looks down the drain. */
 function cast(x: number, z: number) {
@@ -26,12 +26,12 @@ const cloud = (x: number, z: number, n: number) => { const u = (x / LONG) * n, v
 let made: { map: DataTexture; orm: DataTexture; normal: DataTexture } | null = null;
 function pictures(aniso: number) {
   if (made) return made; const map = new Uint8Array(NX * NZ * 4), orm = map.slice(), nor = map.slice(), h = new Float32Array(NX * NZ), srgb = (v: number) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) h[j * NX + i] = cast(((i + 0.5) / NX) * LONG, ((j + 0.5) / NZ) * DEEP);
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) h[j * NX + i] = cast(((((i + 0.5) / NX) * MANY) % 1) * LONG, ((j + 0.5) / NZ) * DEEP);
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-    const o = j * NX + i, k = o * 4, x = (i / NX) * LONG, z = (j / NZ) * DEEP, top = h[o], rust = clamp(cloud(x, z, 5) * 0.75 + cloud(x, z, 17) * 0.5 - 0.42 + smooth(0.05, 0, Math.min(z, DEEP - z)) * 0.35, 0, 1), grit = 0.86 + noise(i, j) * 0.28;
-    // wheels polish the bars and leave the rust along the edges; what falls between them stays there
-    const iron = [0.15, 0.146, 0.14], red = [0.17, 0.105, 0.065]; for (let c = 0; c < 3; c++) map[k + c] = srgb((0.034 + (iron[c] + (red[c] - iron[c]) * rust * 0.75 - 0.034) * top) * grit);
-    map[k + 3] = 255; orm[k] = 255 * (0.3 + 0.7 * top); orm[k + 1] = 255 * clamp(0.95 - 0.42 * top * (1 - rust) + (noise(j, i) - 0.5) * 0.08, 0, 1); orm[k + 2] = 255 * top * (1 - rust) * 0.3; orm[k + 3] = 255;
+    const o = j * NX + i, k = o * 4, x = (i / NX) * LONG, z = (j / NZ) * DEEP, rust = clamp(cloud(x, z, 11) * 0.75 + cloud(x, z, 37) * 0.5 - 0.12 + smooth(0.05, 0, Math.min(z, DEEP - z)) * 0.35, 0, 1), u = Math.floor((i / NX) * MANY * SLOTS), rows = j * 2 < NZ ? 0 : 1, full = noise(u + 3, rows * 5 + 11), silt = smooth(0.42, 0.62, full + (cloud(x, z, 23) - 0.5) * 0.7) * (1 - h[o]), dust = clamp(cloud(x, z, 7) * 0.9 + cloud(x, z, 29) * 0.5 - 0.62 + smooth(0.1, 0, z) * 0.45, 0, 1), top = h[o], grit = 0.86 + noise(i, j) * 0.28;
+    // rust and tyre dust on the bars, earth in half of the slots because nobody has cleaned them. As clean iron it gave back the sky: a pale line ruled across every road that goes underground
+    const iron = [0.098, 0.094, 0.088], red = [0.118, 0.079, 0.053], soil = [0.112, 0.093, 0.07]; for (let c = 0; c < 3; c++) { const bar = iron[c] + (red[c] - iron[c]) * rust, hole = 0.03 + (soil[c] - 0.03) * silt, v = hole + (bar - hole) * top; map[k + c] = srgb((v + (soil[c] * 1.15 - v) * dust * 0.6) * grit); }
+    map[k + 3] = 255; orm[k] = 255 * (0.3 + 0.7 * Math.max(top, silt)); orm[k + 1] = 255 * clamp(0.97 - 0.13 * top * (1 - rust) + (noise(j, i) - 0.5) * 0.06, 0, 1); orm[k + 2] = 0; orm[k + 3] = 255;
     const a = h[j * NX + ((i + 1) % NX)] - h[j * NX + ((i + NX - 1) % NX)], b = h[Math.min(NZ - 1, j + 1) * NX + i] - h[Math.max(0, j - 1) * NX + i], l = Math.hypot(a, b, 1.4); nor[k] = 127.5 - (127.5 * a) / l; nor[k + 1] = 127.5 + (127.5 * b) / l; nor[k + 2] = 127.5 + (127.5 * 1.4) / l; nor[k + 3] = 255;
   }
   const tex = (px: Uint8Array) => { const t = new DataTexture(px, NX, NZ, RGBAFormat); t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; t.userData.shared = true; return t; };
@@ -58,7 +58,7 @@ export function grates(p: Place, aniso: number): Group {
   for (const m of Object.values(p.mouths)) {
     const q = m.portal, s = Math.sin(q.yaw), c = Math.cos(q.yaw), across = 16, along = [-OUT, -OUT / 2, 0, DEEP - OUT], put = (lat: number, d: number): [number, number, number] => { const x = q.x + lat * c + d * s, z = q.z - lat * s + d * c; return [x, (d < 0 ? Math.max(q.y, p.ground.terrain(x, z)) : q.y) + 0.006, z]; }, pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
     along.forEach((d, j) => { for (let i = 0; i <= across; i++) {
-      const lat = -E + (2 * E * i) / across; pos.push(...put(lat, d)); nor.push(0, 1, 0); uv.push(lat / LONG, (d + OUT) / DEEP);
+      const lat = -E + (2 * E * i) / across; pos.push(...put(lat, d)); nor.push(0, 1, 0); uv.push(lat / LONG / MANY, (d + OUT) / DEEP);
       if (i && j) { const b = j * (across + 1) + i, a = b - across - 1; idx.push(a - 1, b - 1, a, a, b - 1, b); }
     } });
     const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);

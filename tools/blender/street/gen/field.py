@@ -6,13 +6,15 @@ from shapely.ops import unary_union
 from shapely import contains_xy, distance, points, prepare
 from .mesh import UP, v3, unit
 from . import parts as K
-from .green import CELL, WHOLE, bush, cards, leaves, tuft
+from .green import CELL, WHOLE, bush, cards, leaves, tuft, wisp
 
 EARTH, WOOD, RUST = (.30, .235, .17), (.36, .30, .235), (.33, .20, .13)
 PATH = ((177, -3.6), (184, -8), (194, -14), (206, -17.5), (222, -17), (238, -17.5), (252, -13), (268, -8.5), (286, -7), (306, -9.0), (330, -7.6))      # along the road, then across it
 SIDE = ((200, -16), (206, -22), (209, -27))      # to the gate of the garden
 PLOT = (-45.5, 197.0, -27.5, 222.0)
 wood = lambda k=1.0: dict(tint=(*(np.array(WOOD) * k), .5), own=0, rough=.95, grime=.8)
+
+def P_holes(S): return S.plan.holes.buffer(.6)
 
 class Field:
     def __init__(s, S):
@@ -21,10 +23,14 @@ class Field:
     def worn(s, q):
         """How a piece of land looks: bald where people walk, dug where they grow things, and never one colour for long."""
         def feet(W): X = points(W); d = distance(s.path, X); return np.clip(1.15 - d / .75, 0, 1) + .35 * np.clip(1 - d / 2.4, 0, 1), np.clip(1 - distance(s.plot, X) / 1.0, 0, 1)
-        def mask(L, W): a, b = feet(W); o = np.zeros((len(W), 4)); o[:, 0] = np.clip(a + b, 0, 1); return o
+        def mask(L, W): a, b = feet(W); o = np.zeros((len(W), 4)); o[:, 0] = np.clip(a + b + .8 * s.bald(W.T), 0, 1); return o
         # by the road the earth is grey with dust, and the red of the scan would glow in a warm shade
-        def tint(L, W): a, b = feet(W); X = points(W); x, z = W[:, 0], W[:, 1]; n = np.sin(x * .19 + 1.3 * np.sin(z * .11)) * np.sin(z * .23 + 1.1 * np.sin(x * .07)); c = np.stack([.93 + .06 * n, .965 + .02 * n, .955 - .08 * n], 1) * (1 - np.clip(1.5 - distance(s.roads, X) / 1.2, 0, 1)[:, None] * np.array([.055, .012, -.03])); a, b = a.clip(0, 1)[:, None], b[:, None]; c = c * (1 - .16 * a) * (1 - b) + b * np.array([.72, .64, .58]); return np.concatenate([np.clip(c, 0, 1), np.full((len(W), 1), .5)], 1)
+        def tint(L, W): a, b = feet(W); X = points(W); x, z = W[:, 0], W[:, 1]; n = np.sin(x * .19 + 1.3 * np.sin(z * .11)) * np.sin(z * .23 + 1.1 * np.sin(x * .07)); c = np.stack([.965 + .035 * n, .945 + .01 * n, .905 - .06 * n], 1) * (1 - np.clip(1.5 - distance(s.roads, X) / 1.2, 0, 1)[:, None] * np.array([.02, .03, .03])); a, b = a.clip(0, 1)[:, None], b[:, None]; c = c * (1 - .16 * a) * (1 - b) + b * np.array([.72, .64, .58]); return np.concatenate([np.clip(c, 0, 1), np.full((len(W), 1), .5)], 1)
         n = distance(q, unary_union([s.path, s.plot])); return dict(mask=mask, tint=tint, **(dict(cell=1.0) if n < .8 else dict(cell=4.0) if q.bounds[3] < 156 and q.distance(s.main_line) > 4 else {}))
+    def bald(s, q):
+        """Three tenths of the field have no grass: builders' sand, a fire, the place where vans turn. In patches as wide as a car, with a ragged edge."""
+        from .ground import lumps
+        x, z = np.asarray(q[0], float), np.asarray(q[1], float); return np.clip((lumps(x / 3.7, z / 3.7, 21) + .45 * lumps(x / 1.2, z / 1.2, 22) - .20) / .16, 0, 1)
     def free(s, q, r=0): return s.S.near(q) and s.S.plan_inside(q) and not contains_xy(s.taken, *q) and not contains_xy(s.house, *q) and s.path.distance(Point(*q)) > .55 + r and not s.plot.buffer(.6).contains(Point(*q))
     def at(s, q, dy=0.0): return v3(q[0], s.y(*q) + dy, q[1])
 
@@ -36,14 +42,17 @@ class Field:
                 for _ in range(rng.poisson(4.4)):
                     off = main.width / 2 + (main.walkL if sg > 0 else main.walkR) + .6 + rng.exponential(5.5); q = main.at(d + rng.uniform(-.3, .3), sg * off)[0]
                     if off > 30 or not s.free(q) or lump(*q) < rng.normal(-.35, .5): continue
+                    if float(s.bald(q)) > .5:
+                        if rng.random() < .07: S.lay(str(rng.choice(['crumbs', 'drift', 'robinia', 'silt'])), *q, rng.uniform(0, 6), rng.uniform(.5, 1.1), rng.uniform(.4, .8), lift=.014)
+                        continue
                     S.G.rough(s.at(q), rng, 1.0 if off < 14 else 1.25)
         # short grass over the bare ground, where the eye passes low
         for _ in range(1500):
             d, sg = rng.uniform(150, main.length - 30), rng.choice([-1, 1], p=[.72, .28]); q = main.at(d, sg * (main.width / 2 + 1.2 + rng.exponential(9)))[0]
-            if s.free(q, .2) and lump(q[0] + 9, q[1]) > rng.normal(-.5, .4): v = int(rng.integers(3)); place(f"tallow{v}", sward(v), s.at(q), rng.uniform(0, 6), (rng.uniform(.8, 1.4), rng.uniform(.6, 1.3), rng.uniform(.8, 1.4)), "#ffffff", rng.random())
+            if s.free(q, .2) and float(s.bald(q)) < .5 and lump(q[0] + 9, q[1]) > rng.normal(-.5, .4): v = int(rng.integers(3)); place(f"tallow{v}", sward(v), s.at(q), rng.uniform(0, 6), (rng.uniform(.8, 1.4), rng.uniform(.6, 1.3), rng.uniform(.8, 1.4)), "#ffffff", rng.random())
         for _ in range(420):      # farther, clumps: the field is long and nobody mows it
             q = np.array([rng.uniform(-55, -14), rng.uniform(158, 344)]) if rng.random() < .7 else np.array([rng.uniform(22, 66), rng.uniform(200, 344)])
-            if s.free(q, .5) and main.project(q[None])[1][0].__abs__() > 11 and lump(*q) > rng.normal(-.2, .5): S.G.rough(s.at(q), rng, 1.3)
+            if s.free(q, .5) and float(s.bald(q)) < .5 and main.project(q[None])[1][0].__abs__() > 11 and lump(*q) > rng.normal(-.2, .5): S.G.rough(s.at(q), rng, 1.3)
         # the humps that the bulldozers left are the first thing to go to seed, and nobody walks up there: grass all over, one pace from the next, thinner where the earth is bald
         dice, n = np.random.default_rng(1310), 0
         for x in np.arange(-54, 40, .92):
@@ -51,13 +60,25 @@ class Field:
                 q = np.array([x, z]) + dice.uniform(-.4, .4, 2); t, off = main.project(q[None]); off = abs(float(off[0])); luck = dice.random(4)
                 if not 6 < off < 46: continue
                 rise = s.y(*q) - s.y(*main.at(float(t[0]), 0)[0]); thick = np.clip((rise - .12) / .3, 0, 1) * (.86 + .22 * np.tanh(2 * lump(q[0] * 1.7 + 4, q[1] * 1.7)))
-                if luck[0] > thick or not s.free(q, .3): continue
+                if luck[0] > thick or not s.free(q, .3) or float(s.bald(q)) > .5: continue
                 v = int(luck[1] * 3); k = 1.05 + .55 * luck[2]; n += 1; place(f"tallheath{v}", heath(v), s.at(q), luck[3] * 6.28, (k, k * (.55 + .4 * luck[1]), k), "#ffffff", luck[2])
         print(f"   field: {n} paces of grass on the humps")
+        s.hem()
         s.reeds(rng); s.fence(rng); s.garden(rng); s.rubbish(rng)
         for lying, path, r in s.posts:      # a post that is down lies on the earth all along: nothing hangs from its own wires
             off = [abs(p[1] - r * .8 - s.y(p[0], p[2])) for p in path] if lying else [max(0, path[0][1] - s.y(path[0][0], path[0][2]))]
             if max(off) > .02: raise SystemExit(f"field: a post floats {max(off):.2f} m over the ground at {path[0].round(1)}")
+    def hem(s):
+        """Where the asphalt ends nobody drew a line: grit and leaves that the cars throw aside, a few blades that stand it. A band of clean earth between a wall and a road was a strip of cloth."""
+        S, main = s.S, s.main; rng = np.random.default_rng(808); n = 0
+        for d in np.arange(100, main.length - 12, .55):
+            for sg, walk in ((1, main.walkL), (-1, main.walkR)):
+                if walk > .3: continue
+                q = main.at(d + rng.uniform(-.25, .25), sg * (main.width / 2 + rng.uniform(-.06, .16)))[0]; t = main.at(min(main.length, d + .5), 0)[0] - main.at(d, 0)[0]; yaw = float(np.arctan2(*t))
+                if not S.near(q) or not S.plan_inside(q) or P_holes(S).contains(Point(*q)): continue
+                if rng.random() < .34: w = rng.uniform(.5, 1.0); S.lay(str(rng.choice(["silt", "drift", "crumbs", "pine", "dust"], p=[.30, .22, .22, .14, .12])), *q, yaw + (np.pi if sg > 0 else 0) + np.pi / 2 + rng.normal(0, .14), w, w * rng.uniform(.5, .8), lift=.012 + .003 * rng.random()); n += 1
+                if rng.random() < .42: q = main.at(d, sg * (main.width / 2 + rng.uniform(.10, .75)))[0]; v = int(rng.integers(4)); k = rng.uniform(.14, .34); S.parts.place(f"tallwisp{v}", wisp(v), s.at(q), rng.uniform(0, 6), (k, k * rng.uniform(.7, 1.2), k), "#ffffff", rng.random())
+        print(f"   field: {n} drifts of grit along the road")
     def reeds(s, rng):
         for d0, o0, n, r in ((186, -30, 30, 3.0), (208, 17, 12, 3.2), (229, -31, 34, 4.2), (258, -20, 26, 3.6), (300, 13, 26, 4.0), (342, -15, 18, 3.0)):      # thick in the middle, never a rectangle
             for _ in range(n):

@@ -63,18 +63,18 @@ def clipped(seed, more=False, foot=True, top=True):
         # rows of a net, shaken: chance alone leaves holes, and a hole in a hedge is the first thing one sees
         spots = [(x, y, 1) for y in (.10, .32, .54, .76) for x in (-.36, -.12, .12, .36)] + [(x, y, -1) for y in (.2, .5, .78) for x in (-.3, .05, .38)] + ([(x, 1., z) for z in (-.5, .5) for x in (-.38, -.13, .12, .37)] if top else [(x, .97, 1) for x in (-.38, -.13, .12, .37)] + [(x, .98, -1) for x in (-.2, .2)])
         # what one sees through where a branch has died: not the wall, the dark and the bare wood. One piece in two has such a place, each somewhere else
-        gap = [(-.16, .60, .17), None, (.20, .36, .15), None][seed]
+        gap = [(-.16, .60, .21), (.27, .70, .15), (.20, .36, .20), None][seed]
         for i, (x, y, f) in enumerate(spots):
             if (i % 2 == 1) != more or (more and f == -1): continue      # behind, half as many: who rides sees the front
             if gap and f == 1 and y < 1. and np.hypot(x + (.12 if int(y * 9) % 2 else 0) - gap[0], (y - gap[1]) * .9) < gap[2]: rng.normal(size=9); continue
             x += (.12 if int(y * 9) % 2 else 0) + rng.normal(0, .035); lid = y == 1.; s = size * rng.uniform(.82, 1.22)
-            if lid: c, n = v3(x, .94 + rng.normal(0, .025), f * .28), v3(0, 1, f * .7)
+            if lid: c, n = v3(x, .90 + .085 * np.sin(x * 7.1 + seed * 1.9) + rng.normal(0, .045), f * .28), v3(0, 1, f * .7)      # nobody holds shears level for ten metres
             else: y += rng.normal(0, .03); c, n = v3(x, y, f * (.235 - .05 * max(0, y - .6)) + wave(x, y)), v3(0, .22, f)
             r, u = turned(n, rng, .30, .28); it.append((c - u * s / 2, r * rng.choice([-1, 1]), u, s, s, CELL["hedge"], WHOLE, float(np.clip(.38 - y, 0, .4)), look))
         if gap and more:
-            for _ in range(7): a_ = v3(gap[0] + rng.normal(0, .07), gap[1] - .22 + rng.normal(0, .05), .17); b_ = v3(gap[0] + rng.normal(0, .17), gap[1] + rng.uniform(.02, .26), rng.uniform(.20, .27)); p.tube([a_, (a_ + b_) / 2 + v3(rng.normal(0, .025), 0, .015), b_], .0038, 3, tint=(.21, .165, .115), own=0, rough=.95, grime=.2)
-        for _ in range(2 if top and more else 0):      # what grew since June
-            x = rng.uniform(-.42, .42); r = unit(v3(1, 0, rng.normal(0, .7))); u = unit(v3(rng.normal(0, .3), 1, rng.normal(0, .3))); h = rng.uniform(.22, .32); it.append((v3(x, .80, rng.uniform(-.12, .12)), r, u, h * .8, h * rng.uniform(1., 1.25), CELL["hedge"], WHOLE, 0., look))
+            for _ in range(11): a_ = v3(gap[0] + rng.normal(0, .07), gap[1] - .22 + rng.normal(0, .05), .17); b_ = v3(gap[0] + rng.normal(0, .17), gap[1] + rng.uniform(.02, .26), rng.uniform(.20, .27)); p.tube([a_, (a_ + b_) / 2 + v3(rng.normal(0, .025), 0, .015), b_], rng.uniform(.0035, .0075), 3, tint=(.27, .215, .155), own=0, rough=.95, grime=.2)
+        for _ in range(4 if top and more else 0):      # what grew since June
+            x = rng.uniform(-.42, .42); r = unit(v3(1, 0, rng.normal(0, .7))); u = unit(v3(rng.normal(0, .3), 1, rng.normal(0, .3))); h = rng.uniform(.20, .42); it.append((v3(x, .80, rng.uniform(-.12, .12)), r, u, h * .8, h * rng.uniform(1., 1.25), CELL["hedge"], WHOLE, 0., look))
         leaves(p, it)
     return b
 def blade(P, N, F, uv, M, c, n, along, w, l, cell, rng, deep=0., ivy=False):
@@ -114,6 +114,11 @@ def tuft(cell, seed, n=5, w=.35, h=.3):
         a0 = rng.uniform(0, 3); leaves(p, [(v3(-np.sin(a), 0, np.cos(a)) * -w * .36 + UP * .012, v3(np.cos(a), 0, np.sin(a)), v3(-np.sin(a), .02, np.cos(a)), w * .95, w * .74, CELL["dry"], WHOLE, .92, UP) for a in (a0,)])
     return b
 
+def turf(cell, seed):
+    """Grass that is mown now and then, on ground that is green by itself: a few low blades and no mat under them. With the mat of a tuft each of them was a leaf on a pond."""
+    def b(p):
+        rng = np.random.default_rng(860 + seed); a0 = rng.uniform(0, 3); cards(p, [(v3(rng.normal(0, .13), -.02, rng.normal(0, .13)), v3(np.cos(a0 + k * 1.05), 0, np.sin(a0 + k * 1.05)), unit(v3(rng.normal(0, .3), 1, rng.normal(0, .3))), .42 * rng.uniform(.6, 1.2), .30 * rng.uniform(.5, 1.25), CELL[cell]) for k in range(3)], deep=.12)
+    return b
 def wisp(seed):
     """Dry grass as it is by a road in Rome: five to eight blades from one root, each bent its own way, and the ground seen between them. No picture of a tuft: blades, and nothing where there is no blade."""
     def b(p):
@@ -259,7 +264,7 @@ class Green:
             rng.normal(); [(rng.integers(3), rng.uniform(), rng.integers(2), rng.random()) for _ in range(2)]
             if bare and i % 2: rng.uniform(), rng.uniform()
         for i in range(n):
-            at = O + U * ((i + .5) * l / n + mine.normal(0, .02)); y = float(s.S.plan.y(*at[[0, 2]])); k = int(mine.integers(4)); sc = (l / n / 1.0 * 1.07 * mine.choice([-1, 1]), high * (1 + .05 * np.sin(at[0] * 1.3 + at[2] * .9) + mine.normal(0, .02)), 1.0 + .12 * np.sin(at[0] * .7 + at[2] * 1.1)); luck = mine.random()
+            at = O + U * ((i + .5) * l / n + mine.normal(0, .02)); y = float(s.S.plan.y(*at[[0, 2]])); k = int(mine.integers(4)); sc = (l / n / 1.0 * 1.07 * mine.choice([-1, 1]), high * (1 + .075 * np.sin(at[0] * 1.3 + at[2] * .9) + .045 * np.sin(at[0] * 2.9 - at[2] * 2.3) + mine.normal(0, .03)), 1.0 + .12 * np.sin(at[0] * .7 + at[2] * 1.1)); luck = mine.random()
             tiers = max(1, round(sc[1] / 1.02)); step = sc[1] / tiers
             for t in range(tiers):
                 kind = "" if tiers == 1 else "l" if t == 0 else "t" if t == tiers - 1 else "m"; k_ = (k + t) % 4; o = at + UP * (y + step * t)
@@ -299,20 +304,25 @@ class Green:
                 """The wall behind a point, or nothing."""
                 h = solid.cast(at(x, y, z + .30), -N, .75); return None if h is None or h[1] in ("land", "dirt") else z + .30 - h[0]
             def put(kind, x, y, z, k):
-                nonlocal left; v = int(rng.integers(4)); q = at(x, y, z)
+                nonlocal left; v = int(rng.integers(4)); q = at(x, y, z); k = k * ((.74, 1., 1., 1.24)[int(rng.integers(4))] if kind in "cs" else 1.)
                 if not s.clings(solid, kind, q, N, k) or s.hides(q, k): return
                 S.parts.place(f"creeper{kind}{v}", CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=N * .62 + UP * .05); left += 1
                 if kind == "c" and left % 2 and s.close(q): S.parts.place(f"skin_ivy{v}", ivyskin(v), q, float(np.arctan2(N[0], N[2])), k, "#ffffff", S.parts.items[f"creeper{kind}{v}"][-1][4], probe=N * .62 + UP * .05)
+            def wood(P):
+                """What holds it up: a stem as thick as a pencil that has been there for twenty years, seen where a leaf has gone."""
+                P = [q for q in P if not s.hides(q, .4)]
+                if len(P) > 2: S.bag.tube("rich_" + S.chunk([P[0][[0, 2]]]), "prop", P, rng.uniform(.0045, .0095), 4, tint=(.235, .19, .145), mask=(.9, 0, 0, .7))
             def fall(x, l_, lean, k, thick):
                 """One way down the wall, tile after tile, thinner and thinner, until it is a single shoot."""
                 e = edge(x)
                 if not e: return
-                y, d = e[0] - .05, 0.; bottom = float(S.plan.y(*at(x, 0, e[1] + .2)[[0, 2]])) + .22
+                stem = []; y, d = e[0] - .05, 0.; bottom = float(S.plan.y(*at(x, 0, e[1] + .2)[[0, 2]])) + .22
                 while d < l_ and y > bottom:
                     z = face(x, y - .12, e[1])
                     if z is None or z < e[1] - .45: break
-                    t = d / l_; thin = t > (.62 if thick else .15); put("s" if thin else "c", x, y, z + .004, k * (1 - .32 * t)); step = (.24 if thin else .19) * k; lean += rng.normal(0, .16) - lean * .2; x += np.sin(lean) * step; y -= step; d += step
+                    t = d / l_; thin = t > (.62 if thick else .15); stem.append(at(x + .012 * np.sin(y * 23), y + .02, z + .013)); (d < .05 or rng.random() > .17) and put("s" if thin else "c", x, y, z + .004, k * (1 - .32 * t)); step = (.24 if thin else .19) * k; lean += rng.normal(0, .16) - lean * .2; x += np.sin(lean) * step; y -= step; d += step
                     if not (0.05 < x < l - .05): break
+                wood(stem)
             m = max(2, int(2 * a / .165)); X = c - a + (np.arange(m) + .5) * 2 * a / m
             for x in X:      # the cushion on the coping, and its hem
                 w = 1 - ((x - c) / a) ** 2 if form != "corner" else (x - c + a) / (2 * a); e = edge(x)
@@ -338,11 +348,12 @@ class Green:
                 if e:
                     foot = float(S.plan.y(*at(c, 0, e[1] + .2)[[0, 2]])); H = e[0] - foot
                     for i in range(9):
-                        x, y, lean = c + rng.normal(0, .05), foot + .30, (i - 4) * .22 + rng.normal(0, .08); reach = min(H, 2.6) * rng.uniform(.6, 1.0) * (1 - .06 * abs(i - 4)); d = 0.
+                        stem = [at(c, foot - .02, (face(c, foot + .25, e[1]) or 0) + .016)]; x, y, lean = c + rng.normal(0, .05), foot + .30, (i - 4) * .22 + rng.normal(0, .08); reach = min(H, 2.6) * rng.uniform(.6, 1.0) * (1 - .06 * abs(i - 4)); d = 0.
                         while d < reach and y < e[0] - .02:
                             z = face(x, y - .12, e[1])
                             if z is None or z < e[1] - .45 or not .05 < x < l - .05: break
-                            put("s" if d > reach * .7 else "c", x, y, z + .004, 1.0 - .35 * d / reach); x += np.sin(lean) * .2; y += np.cos(lean) * .2; d += .2; lean += rng.normal(0, .10)
+                            stem.append(at(x, y, z + .013)); (rng.random() > .2 + .25 * (d < .5)) and put("s" if d > reach * .7 else "c", x, y, z + .004, 1.0 - .35 * d / reach); x += np.sin(lean) * .2; y += np.cos(lean) * .2; d += .2; lean += rng.normal(0, .10)
+                        wood(stem)
         return left
     def clings(s, solid, kind, q, n, k):
         """A cushion lies on something, a curtain has a wall a finger behind it or hangs from a ledge."""
@@ -353,7 +364,10 @@ class Green:
     def rough(s, q, rng, tall=1.0):
         """One plant of the kind nobody planted."""
         k = rng.choice(["tall", "straw", "bramble", "weed"], p=[.36, .575, .035, .03]); v = int(rng.integers(2)); yaw = rng.uniform(0, 6)
-        if k in ("tall", "straw"): s.S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), q, yaw, (rng.uniform(.7, 1.25), rng.uniform(.5, 1.15) * tall, rng.uniform(.7, 1.25)), "#ffffff", rng.random())
+        if k in ("tall", "straw"):      # three heights, in families: all as tall as each other they were the same plant a thousand times
+            from .ground import lumps
+            wide = (rng.uniform(.7, 1.25), rng.uniform(.5, 1.15), rng.uniform(.7, 1.25)); f = float(lumps(np.array(q[0] / 3.3), np.array(q[2] / 3.3), 41)) + .9 * (wide[1] - .82); h = .30 if f < -.18 else .62 if f < .34 else 1.18; v = (v + 2 * (int(abs(q[0] * 37 + q[2] * 61)) % 2)) % 4
+            s.S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, (1.25, 1.25, .85, 1.0)[v], (.8, .8, .95, .6)[v]), q, yaw, (wide[0], h * (.8 + .4 * (wide[1] - .5) / .65) * tall, wide[2]), "#ffffff", rng.random())
         elif k == "bramble": s.S.parts.place(f"bramble{v}", bush("ivy" if v else "shrub", 90 + v, 18, (.8, .42, .7), .5), q, yaw, rng.uniform(.6, 1.3), "#ffffff", rng.random())
         else: s.S.parts.place(f"weed{v}", tuft("weed", 60 + v, 4), q, yaw, rng.uniform(.7, 1.6), "#ffffff", rng.random())
     def clump(s, q, y, rng, r=.30, along=None, size=1.0, out=None):
@@ -462,7 +476,7 @@ class Green:
         """Horizon pines sown on paving or in the way, and creepers that hold on to nothing."""
         S, out = s.S, 0
         for n, v in S.parts.items.items():
-            if n.startswith("farpine"):
+            if n.startswith(("farpine", "farholm")):
                 k = [q for q in v if not (S.plan_inside((q[0][0], q[0][2])) and (g := solid.under(q[0], 3, 3)) and g[1] in PAVED)]; out += len(v) - len(k); v[:] = k
             elif re.fullmatch(r"creeper\d", n): k = [(*q[:5], q[0] + v3(np.sin(q[1]), 0, np.cos(q[1])) * .75) for q in v if s.holds(solid, q)]; out += len(v) - len(k); v[:] = k
         return out
@@ -478,10 +492,14 @@ class Green:
         from shapely import contains_xy, prepare
         rng = np.random.default_rng(417); y = lambda q: float(S.plan.y(*q)); way = LineString(Z["path"]).buffer(Z["half"]); area = Polygon(Z["poly"]).difference(unary_union([way, S.g.covered.buffer(.15), S.plan.holes.buffer(.4)] + [Polygon(b["poly"]).buffer(.4) for b in S.plan.d["buildings"]]))
         prepare(area); x0, z0, x1, z1 = area.bounds; n = 0
-        for x, z in rng.uniform((x0, z0), (x1, z1), (int((x1 - x0) * (z1 - z0) * 4.6), 2)):      # low, wide and all of a kind: sown like a verge it was a heath
-            if not contains_xy(area, x, z) or rng.random() > .80 + .2 * np.sin(x * .31 + 1.7 * np.sin(z * .23)): continue
-            kind = rng.choice(["grass", "dry", "weed"], p=[.84, .13, .03]); k = rng.uniform(.9, 1.5)
-            v = int(rng.integers(2)); S.parts.place(f"{kind}{v}", tuft(kind, 60 + v, 4), v3(x, y((x, z)), z), rng.uniform(0, 6), (k, k * rng.uniform(.30, .52), k), "#ffffff", rng.random()); n += 1
+        from .ground import lumps
+        rim, walked = Polygon(Z["poly"]).exterior, LineString(Z["path"])
+        for x, z in rng.uniform((x0, z0), (x1, z1), (int((x1 - x0) * (z1 - z0) * 5.4), 2)):      # low, wide and all of a kind: sown like a verge it was a heath
+            bald = float(lumps(np.array(x / 1.9), np.array(z / 1.9), 31) + .5 * lumps(np.array(x / .7), np.array(z / .7), 32)); d = min(rim.distance(Point_((x, z))), max(0, walked.distance(Point_((x, z))) - Z["half"]))
+            if not contains_xy(area, x, z) or bald > .30 + .5 * np.exp(-d / .4): continue
+            burnt = float(lumps(np.array(x / 3.1), np.array(z / 3.1), 33)); kind = "dry" if burnt + rng.normal(0, .25) > .35 else "grass"; edge = np.exp(-(d / .32) ** 2); k = rng.uniform(.75, 1.35); v = int(rng.integers(4))
+            if edge < .4 and rng.random() < .22: continue
+            S.parts.place(f"{kind}low{v}", turf(kind, v + (4 if kind == "dry" else 0)), v3(x, y((x, z)), z), rng.uniform(0, 6), (k, k * (rng.choice([.32, .5, .85], p=[.5, .36, .14]) + rng.uniform(.4, 1.0) * edge), k), "#ffffff", rng.random()); n += 1      # where the mower does not reach, along the hoops and the path, it stands
         # the field under the tufts is green too, or they float on it like lilies on a pond; and it is bare earth where everybody walks. The tint of a field says whose it is (SOIL in ground.ts)
         from shapely import distance, points
         whole = Polygon(Z["poly"]); track = LineString(Z["path"]); dyed = 0

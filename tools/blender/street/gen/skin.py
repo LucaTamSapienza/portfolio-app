@@ -183,10 +183,10 @@ class Sheet:
         k = min(1, max(0, (step[0] - (y - h / 2)) / h))
         for a, b, out in ((0, k, step[1]), (k, 1, s.off)):
             if b - a > .02: sprayed(S, cell, part, o, u, y - h / 2 + a * h, w, h * (b - a), out + .006, 1 - b, 1 - a)
-def plinth(A, x0, x1, y0, top, tint, rng, out=.028):
+def plinth(A, x0, x1, y0, top, tint, rng, out=.017):
     """The cement at the foot of a house, thrown on with a trowel by whoever was there: its upper edge wanders, here and there a piece has come off, and the first
     forty centimetres are the colour of the road. A straight edge and one grey is a panel leaning against the wall."""
-    o = A.o; n = max(3, int((x1 - x0) / .055)); u = np.linspace(x0, x1, n); s_ = float(rng.uniform(0, 60)); y = top + (noise(u / 1.3, 0, s_) - .5) * .055 + (noise(u / .22, 0, s_ + 3, 2) - .5) * .03 + rng.normal(0, .0045, n)
+    o = A.o; n = max(3, int((x1 - x0) / .042)); u = np.linspace(x0, x1, n); s_ = float(rng.uniform(0, 60)); y = top + (noise(u / 1.3, 0, s_) - .5) * .055 + (noise(u / .22, 0, s_ + 3, 2) - .5) * .045 + (noise(u / .075, 0, s_ + 5) - .5) * .022 + rng.normal(0, .006, n)
     for _ in range(rng.poisson((x1 - x0) * .75)): c, w, d = rng.uniform(x0, x1), rng.uniform(.06, .24), rng.uniform(.03, .13); b_ = np.clip(1.15 - ((u - c) / w) ** 2, 0, 1); y -= d * np.clip(b_ * 3, 0, 1) * (.55 + .9 * noise(u / .07, 0, s_ + 7, 2)) * (b_ > 0)      # it breaks off, it does not melt
     g = A.free(Polygon([(x0, y0), (x1, y0), *zip(u[::-1], y[::-1])]).buffer(0)); base = np.asarray(tint, float); spots = [(rng.uniform(x0, x1), rng.uniform(.10, .30), rng.uniform(.25, .6)) for _ in range(max(1, int((x1 - x0) * .7)))]
     def ink(V):
@@ -200,9 +200,9 @@ def plinth(A, x0, x1, y0, top, tint, rng, out=.028):
             for j in range(len(Y) - 1):
                 for q in polys(p.intersection(sbox(X[i], Y[j], X[i + 1], Y[j + 1]))): v, f = earclip(q); f = f[np.abs(area(v, f)) > 1e-9]; f = np.where((area(v, f) < 0)[:, None], f[:, ::-1], f); V.append(v); F.append(f + m); m += len(v)
         V = np.vstack(V); A.put("cement", V, out, np.vstack(F), o.N, ink(V), (0, .1, 0, 0))
-        Q = np.array(p.exterior.coords)[:-1]; Q = Q if p.exterior.is_ccw else Q[::-1]; Q2 = np.roll(Q, -1, 0); t = Q2 - Q; l = np.linalg.norm(t, axis=1); k = (l > 1e-5) & ~((Q[:, 1] < y0 + .001) & (Q2[:, 1] < y0 + .001)); Q, Q2, t = Q[k], Q2[k], t[k] / l[k][:, None]; m = len(Q); N = (t[:, 1:] * o.U - t[:, :1] * UP) * .8 + o.N * .6; V = np.vstack([Q, Q2, Q2, Q]); T = ink(V); T[:, :3] = np.clip(T[:, :3] * 1.30 + .03, 0, .9); i = np.arange(m)      # the dust of the road lies on the ledge: that pale line is what says how thick it is
-        # and right above it, where it meets the paint, seventy years of dirt that no rain reaches
-        e = np.flatnonzero((-t[:, 0] > .25) & (Q[:, 1] > b + .3)); W = np.vstack([Q[e], Q2[e], Q2[e] + [0, .045], Q[e] + [0, .045]]); w_ = len(e); Tw = A.shade(W, A.tint, .7); Tw[:2 * w_, :3] *= .50; j = np.arange(w_)
+        Q = np.array(p.exterior.coords)[:-1]; Q = Q if p.exterior.is_ccw else Q[::-1]; Q2 = np.roll(Q, -1, 0); t = Q2 - Q; l = np.linalg.norm(t, axis=1); k = (l > 1e-5) & ~((Q[:, 1] < y0 + .001) & (Q2[:, 1] < y0 + .001)); Q, Q2, t = Q[k], Q2[k], t[k] / l[k][:, None]; m = len(Q); N = (t[:, 1:] * o.U - t[:, :1] * UP) * .8 + o.N * .6; V = np.vstack([Q, Q2, Q2, Q]); T = ink(V); chip = noise(V[:, 0] / .09, V[:, 1] / .09, s_ + 23)[:, None]; T[:, :3] = np.clip(T[:, :3] * (.82 + .62 * chip), 0, .9); i = np.arange(m)      # where it broke last it is paler, and nowhere for longer than a hand: one tone all along was a white thread, and in the straight stretches a splinter of glass
+        # and right above it the shadow of a finger of cement, no more: four fingers of dark along the whole edge looked like burnt paper
+        e = np.flatnonzero((-t[:, 0] > .25) & (Q[:, 1] > b + .3)); W = np.vstack([Q[e], Q2[e], Q2[e] + [0, .013], Q[e] + [0, .013]]); w_ = len(e); Tw = A.shade(W, A.tint, .7); Tw[:2 * w_, :3] *= .66; j = np.arange(w_)
         if w_: A.put("plaster", W, .003, np.vstack([np.stack([j, j + 3 * w_, j + 2 * w_], 1), np.stack([j, j + 2 * w_, j + w_], 1)]), o.N, Tw)
         A.put("cement", V, np.r_[np.full(2 * m, out), np.zeros(2 * m)], np.vstack([np.stack([i, i + 2 * m, i + m], 1), np.stack([i, i + 3 * m, i + 2 * m], 1)]), np.vstack([N] * 4), T, (0, .1, 0, 0))
 def sprayed(S, cell, part, o, u, y, w, h, out, v0, v1):

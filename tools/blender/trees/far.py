@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sheet import SIZE
 npz, D, *r = sys.argv[sys.argv.index("--") + 1:]; Z = np.load(npz); D = Path(D); spp = int((r or [48])[0]); H = SIZE // 2
 names = sorted({k.split("/")[0] for k in Z.files}); get = lambda n, k: [Z[f"{n}/0/{k}/{a}"].astype(float) for a in "PNUC"] + [Z[f"{n}/0/{k}/F"]]
-SCALE = lambda n: 28 if n.startswith("pine") else 26 if n.startswith("cypress") else 25 if n.startswith("tree") else 46
+SCALE = lambda n: 28 if n.startswith("pine") else 26 if n.startswith("cypress") else 25 if n.startswith("tree") else 26 if n.startswith("holm") else 46
 def turn(t): c, s = np.cos(t), np.sin(t); return np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]])       # rows: right, up, towards the eye
 TOP = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])
 # groups on the horizon: who stands where (x, z, turn, size)

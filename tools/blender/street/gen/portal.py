@@ -9,6 +9,7 @@ from .borgata import IRON
 
 HALF, JAMB, RISE, MODULE, RADIUS = 4.4, 2.6, 2.9, 12, 90      # as in src/world/bore.ts and tunnel.ts
 APPROACH = [0, 0] + [1] * 11
+TILE, LIP = .06, .105 # how far inside the arch the first tiles stand (`lip` in src/world/tunnel/skin.ts), and the masonry that hides where they begin
 FRONT = .7            # the wall stands this far before the first piece of the bore
 # no hill comes down alike on both sides. For who looks at the mouth from outside, left and right: up to where the wall is as high as over the arch, and where it is down to the knee
 SIDES = {"borgata": ((10.8, 19.4), (7.2, 15.2)), "sanlorenzo": ((7.2, 18), (7.2, 18)), "martes": ((7.2, 14.8), (11.4, 19.6)), "minerva": ((11.0, 19.4), (7.2, 15.0)), "colosseo": ((7.2, 18), (9.0, 18.4))}
@@ -85,7 +86,7 @@ def build(S):
         Pn, Fq = np.array(Pn), np.array(Fq); g = np.cross(Pn[Fq[:, 1]] - Pn[Fq[:, 0]], Pn[Fq[:, 2]] - Pn[Fq[:, 0]]); Fq = np.where(((g * np.array(Nn)[Fq[:, 0]]).sum(1) < 0)[:, None], Fq[:, ::-1], Fq); S.bag.add(ch, "cement", Pn, Nn, Fq, Lq, (.55, .52, .47, .9), (.3, .2, 0, 0), Lq, S.bag.atlas.chart(run[-1], FRONT + .08, 8))
         # masonry round the bore, right before its first tiles, which stand two fingers inside the stones (`lip` in src/world/tunnel/skin.ts): a low sun would find the gap between
         # the two and draw a wedge of light on the pavement, and whoever rides by would see a thread of sky
-        LIP = .065; ins, out = np.array(arch(HALF - LIP, JAMB, RISE - LIP)), np.array(arch(HALF + 1.6, JAMB, RISE + 1.6)); m = len(ins); ring = np.vstack([ins, out]); put("cement", ring, -FRONT + .004, N, [t for i in range(m - 1) for t in ((i, i + 1, m + i + 1), (i, m + i + 1, m + i))], (.5, .48, .44, .9), (0, 0, 0, 0), 1)
+        ins, out = np.array(arch(HALF - LIP, JAMB, RISE - LIP, 112)), np.array(arch(HALF + 1.6, JAMB, RISE + 1.6, 112)); m = len(ins); seam(); ring = np.vstack([ins, out]); put("cement", ring, -FRONT + .004, N, [t for i in range(m - 1) for t in ((i, i + 1, m + i + 1), (i, m + i + 1, m + i))], (.5, .48, .44, .9), (0, 0, 0, 0), 1)
         # coping that follows the wall down, a moulding over the arch, pilasters
         for a, b in zip(xs, xs[1:]): p, q = O + U * a + UP * prof(a), O + U * b + UP * prof(b); d = unit(q - p); S.bag.box(ch, "sill", (p + q) / 2 + UP * .06, d, unit(np.cross(N, d)), N, (np.linalg.norm(q - p) - .006, .17, .8), bevel=.02, tint=(*(col * rng.uniform(.84, 1.02)), .9), mask=(.2, 0, .1, rng.random() * .3), dens=7, faces="fudlr", uv0=rng.uniform(0, 9, 2))
         S.bag.sweep(ch, "sill", [O + U * -7.0 + UP * 6.75, O + U * 7.0 + UP * 6.75], [(0, 0), (.06, .02), (.08, .14), (.2, .2), (.21, .3), (0, .34)], side=N, tint=(*col, .85), mask=(.4, 0, .4, 0), dens=7, caps=True)
@@ -112,12 +113,15 @@ def weather(S, ch, mat, tint, O, U, N, face, prof, chart, corner, reach):
     def lay(xs, ys, dark, out, m=mat):      # `dark(x, y)`: what the colour is multiplied by
         a, b = (q.ravel() for q in np.meshgrid(xs, ys)); n = len(xs); V = np.stack([a, b], 1); t = prof(a); M = np.stack([np.clip(1 - (t - b) / 2.2, 0, 1) * .9, np.clip(1.15 - b / 1.2, 0, 1), np.clip(1 - (t - b) / .5, 0, 1), 0 * t], 1); T = np.concatenate([np.clip(own * dark(a, b), .02, 1), np.full((len(a), 1), .75)], 1)
         F = [t_ for j in range(len(ys) - 1) for i in range(n - 1) for k in [j * n + i] for t_ in ((k, k + 1, k + n + 1), (k, k + n + 1, k + n))]; S.bag.add(ch, m, O + V[:, :1] * U + V[:, 1:] * UP + N * out, N, F, V + 7, T, M, V - corner, chart + LENT)
+    ran = []
     def run(x, top, long, wide, deep, salt=0.0):
-        d = lambda a, b: 1 + (np.clip(1 - np.abs(a - x) / wide, 0, 1) * np.clip((b - top + long) / long, 0, 1) ** .7 * (b < top + .001))[:, None] * (np.array([.55, .62, .75]) * salt - np.array([.92, 1.0, 1.05]) * deep); lay(x + wide * np.array([-1, -.35, .3, 1]), np.linspace(top - long, top, 4), d, .003)
-    for _ in range(26):
+        if any(abs(x - a) < wide + b + .01 for a, b in ran): return      # a stain is a sheet with the colour of the wall at its edges: over another one those edges are a cut
+        d = lambda a, b: 1 + (np.clip(1 - np.abs(a - x) / wide, 0, 1) * np.clip((b - top + long) / long, 0, 1) ** .7 * (b < top + .001))[:, None] * (np.array([.55, .62, .75]) * salt - np.array([.92, 1.0, 1.05]) * deep); lay(x + wide * np.array([-1, -.35, .3, 1]), np.linspace(top - long, top, 4), d, .003); ran.append((x, wide))
+    raw = mat == "cement"      # nobody painted this one: all that comes over the coping can be read on it
+    for _ in range(70 if raw else 34):
         x = rng.uniform(-reach[-1] + 1, reach[1] - 1); top = min(6.72, float(min(prof(x - .3), prof(x + .3))) - .03) if abs(x) < 7 else float(min(prof(x - .3), prof(x + .3))) - .03
         if busy(x) or top < 1.6: continue
-        run(x, top, rng.uniform(.8, min(4.2, top)), rng.uniform(.12, .42), rng.uniform(.25, .55))
+        run(x, top, rng.uniform(.8, min(5.0 if raw else 4.2, top)), rng.uniform(.10, .55 if raw else .42), rng.uniform(.38, .74) if raw else rng.uniform(.25, .55))
     for sg in (-1, 1):
         for x in np.arange(7.7, reach[sg] - .6, 2.1):
             if float(prof(sg * x)) < 2.2: continue
@@ -137,9 +141,30 @@ def weather(S, ch, mat, tint, O, U, N, face, prof, chart, corner, reach):
         for x in (8.25, 12.6):
             h = float(min(prof(sg * (x - .3)), prof(sg * (x + .3)))) - .5
             if x + .5 < reach[sg] and h > 1.5: S.bag.box(ch, mat, O + U * sg * x + UP * (h / 2 - .3) + N * .16, U, UP, N, (.55, h + .6, .34), bevel=.02, tint=(*(own * .97), .8), mask=(.5, .2, .2, 0), dens=7, faces="flr", uv0=(x, 0)); S.bag.box(ch, "sill", O + U * sg * x + UP * (h + .07) + N * .13, U, unit(UP * .8 + N * .6), unit(N * .8 - UP * .6), (.62, .07, .52), bevel=.012, tint=(.50, .48, .43, .85), mask=(.3, 0, .2, 0), dens=6, faces="uflrd")
-    for _ in range(4):
+    for lap in range(4):
         x, y, a, b = rng.choice([-1, 1]) * rng.uniform(9, max(9.1, min(reach.values()) - 2)), rng.uniform(.8, 2.6), rng.uniform(.5, 1.3), rng.uniform(.4, .9)
-        if min(float(prof(x)), float(prof(x + a))) > y + b + .3: k = rng.uniform(.80, 1.16); lay(np.array([x, x + a * .5, x + a]), np.array([y, y + b]), lambda a_, b_: np.full((len(a_), 1), k), .0045)
+        if min(float(prof(x)), float(prof(x + a))) > y + b + .3: k = rng.uniform(.80, 1.16); lay(np.array([x, x + a * .5, x + a]), np.array([y, y + b]), lambda a_, b_: np.full((len(a_), 1), k), .0068 + .0003 * lap)
+    # where the iron came to the surface and the cement fell, somebody closed it by hand: one patch pale, one dark, neither square. And at the height of an arm, posters on posters
+    from .ground import earclip, polys
+    from .walls import story
+    x0, x1 = corner[0], reach[1]; ground = lambda u: float(S.plan.y(*(O + U * (x0 + u))[[0, 2]])) - float(O[1])
+    for sg, tone, wide in ((-1, 1.06, 1.5), (1, .80, 2.1)):
+        x = sg * (8.25 + 4.35 / 2 + rng.uniform(-.3, .3)); y = min(3.3, float(prof(x)) - 1.6); w = wide * rng.uniform(.9, 1.1); h = w * rng.uniform(.5, .7); a = np.linspace(0, 2 * np.pi, 41)[:-1]      # the edge of a trowel, straight where the arm went straight: round and pale it was a pillow hung on the wall
+        if y < 1.2 or abs(x) + w / 2 > reach[sg]: continue
+        Q = np.stack([x + np.sign(np.cos(a)) * abs(np.cos(a)) ** .22 * w / 2, y + np.sign(np.sin(a)) * abs(np.sin(a)) ** .30 * h / 2 + .10 * h * np.cos(a * 1.0 + sg), ], 1) + rng.normal(0, .022, (40, 2)) + np.repeat(rng.normal(0, .045, (10, 2)), 4, 0); g = Polygon(Q).buffer(0)
+        for shape, k, out in ((g, tone * .82, .0078), (g.buffer(-.035), tone, .0092)):
+            for q in polys(shape):
+                V, F = earclip(q); V, F = np.asarray(V, float), np.asarray(F); c = np.cross(U * 1.0, UP) @ N; d = (V[F[:, 1]] - V[F[:, 0]]), (V[F[:, 2]] - V[F[:, 0]]); F = np.where(((d[0][:, 0] * d[1][:, 1] - d[0][:, 1] * d[1][:, 0]) * c < 0)[:, None], F[:, ::-1], F)
+                S.bag.add(ch, mat, O + V[:, :1] * U + V[:, 1:] * UP + N * out, N, F, V * 1.7 + 31, (*np.clip(own * k, .02, 1), .6), (.15, .1, 0, 0), V - corner, chart + LENT)
+    for a, b in ((8.75, 12.15), (-11.6, -8.75)):
+        a, b = max(a, -reach[-1] + .4), min(b, reach[1] - .4); top = float(min(prof(a), prof(b))) - .15
+        if b - a > 1.4 and top > 2.0: story(S, ch, O + U * x0, U, N, x1 - x0, ground, corner[1], top, chart, own, mat, np.array([7.0 + x0, 7.0]), only=(a - x0, b - x0))
+
+def seam():
+    """The bore begins two fingers inside the stones, in chords of its own (`lining` in src/world/tunnel/shape.ts), and the ring in front of it is made of others. When the two had the same radius,
+    wherever a chord of one bent less than a chord of the other there was a grain of sky: white dots along the vault, in every mouth. The ring has to cover the vault everywhere, and by a finger."""
+    vault = Polygon(arch(HALF - TILE, JAMB, RISE - TILE, 26, .3)); ring = Polygon(arch(HALF - LIP, JAMB, RISE - LIP, 112, .3)); over = LineString(arch(HALF - TILE, JAMB, RISE - TILE, 26, .3)).distance(LineString(arch(HALF - LIP, JAMB, RISE - LIP, 112, .3)))
+    if not vault.buffer(1e-6).contains(ring) or over < .02: raise SystemExit(f"portal: the ring covers the vault by {over * 1000:.0f} mm, light comes through")
 
 # what the road goes under. Metres of earth over the wall, and what stands on it
 OVER = {"borgata": (4.6, "road"), "sanlorenzo": (2.4, "railway"), "martes": (3.6, "street"), "minerva": (3.4, "park"), "colosseo": (4.8, "park")}

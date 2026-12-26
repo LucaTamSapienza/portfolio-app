@@ -2,37 +2,36 @@
 wall, holm oaks as round as clouds, and pines that came up together and share the light, never one here and one there."""
 import numpy as np
 from .mesh import UP, v3, unit
+from . import green
 from .green import BODY, CELL, WHOLE, body, leaves, turned
 
+# How a hill stands against the sky: a stop and a half darker than a hedge by the road, and with little yellow left. Lit like a hedge it was a heap of lettuce that shone by itself
+DEEP, LATE = .55, .42
 def lobe(it, p, c, r, heart, cell, n, size, rng):
     """One round part of a plant: dark inside, leaves on the skin, none underneath where nobody looks. `heart`: middle of the whole plant, which the light goes round."""
     r = np.asarray(r, float); a = np.linspace(0, 2 * np.pi, 7)[:-1]; turn = rng.uniform(0, 6)
-    body(p, cell, np.array([[c + UP * y * r[1] + v3(np.cos(t + turn) * r[0], 0, np.sin(t + turn) * r[2]) * w * rng.uniform(.85, 1.1) for t in a] for y, w in ((-.92, .42), (-.1, .72), (.66, .34))]))
+    # the dark part ends in a point below: cut flat, against the sky it was the bottom of a pot
+    body(p, cell, np.array([[c + UP * y * r[1] + v3(np.cos(t + turn) * r[0], 0, np.sin(t + turn) * r[2]) * w * rng.uniform(.8, 1.1) for t in a] for y, w in ((-.86, .06), (-.45, .50), (.05, .66), (.62, .30))]))
     look = lambda q: unit((q - c) / r) * .55 + unit(q - heart) * .55 + UP * .22
     for i in range(n):
-        z = 1 - (i + .5) / n * 1.5; t = i * 2.399963 + turn; k = np.sqrt(max(0, 1 - z * z)); d = unit(v3(np.cos(t) * k, z, np.sin(t) * k) + rng.normal(0, .14, 3)); q = c + d * r * rng.uniform(.72, 1.06); right, up = turned(d, rng, .42, .25); s = size * rng.uniform(.65, 1.15)
-        it.append((q - up * s / 2, right, up, s, s, CELL[cell], WHOLE, .34 * (z < -.15) + .2 * float((q - heart) @ d < 0), look))
+        z = 1 - (i + .5) / n * 1.62; t = i * 2.399963 + turn; k = np.sqrt(max(0, 1 - z * z)); d = unit(v3(np.cos(t) * k, z, np.sin(t) * k) + rng.normal(0, .16, 3)); out = rng.uniform(.66, 1.04) if rng.random() < .8 else rng.uniform(1.04, 1.24); q = c + d * r * out; right, up = turned(d, rng, .5, .5); s = size * rng.uniform(.6, 1.2) * (1 if out < 1.04 else .7)
+        it.append((q - up * s / 2, right, up, s, s, CELL[cell], WHOLE, float(np.clip(DEEP + .30 * (z < -.1) + .2 * ((q - heart) @ d < 0) + rng.normal(0, .08), .3, .95)), look))
 
 def bramble(seed):
     """As tall as a man and wider: three plants that grew into each other."""
     cell = ("shrub", "hedge", "shrub", "hedge")[seed]
     def b(p):
         rng = np.random.default_rng(700 + seed); it = []; heart = UP * .35
-        for c, r, n in (((0, .78, 0), (1.05, .88, 1.0), 20), ((rng.uniform(.7, 1.1), .48, rng.uniform(-.4, .4)), (.80, .60, .74), 13), ((-rng.uniform(.6, 1.0), .56, rng.uniform(-.4, .4)), (.84, .66, .80), 13)): lobe(it, p, v3(*c), r, heart, cell, n, .72, rng)
-        for _ in range(4): t = rng.uniform(0, 6.28); u = unit(v3(np.cos(t) * .5, 1, np.sin(t) * .5)); it.append((v3(np.cos(t) * .5, 1.05, np.sin(t) * .5), unit(np.cross(UP, u) + v3(.01, 0, 0)), u, .5, rng.uniform(.6, 1.0), CELL[cell], WHOLE, 0., u + UP * .3))      # what this year added
+        for c, r, n in (((0, .78, 0), (1.05, .88, 1.0), 34), ((rng.uniform(.7, 1.1), .48, rng.uniform(-.4, .4)), (.80, .60, .74), 21), ((-rng.uniform(.6, 1.0), .56, rng.uniform(-.4, .4)), (.84, .66, .80), 21)): lobe(it, p, v3(*c), r, heart, cell, n, .54, rng)
+        for _ in range(9): t = rng.uniform(0, 6.28); q = rng.uniform(.1, .8); u = unit(v3(np.cos(t) * .6, 1, np.sin(t) * .6)); h = rng.uniform(.26, .44); it.append((v3(np.cos(t) * q, 1.30 - .55 * q, np.sin(t) * q), unit(np.cross(UP, u) + v3(.01, 0, 0)), u, h * .8, h, CELL[cell], WHOLE, DEEP, u + UP * .3))      # what this year added: a hand or two. As long as an arm it was one leaf on its own in the sky
         leaves(p, it)
     return b
 
 def holm(seed):
-    """A holm oak: a trunk one hardly sees, and over it a cloud that never loses its leaves."""
-    cell = ("hedge", "shrub", "hedge")[seed]
+    """Where a holm oak stands. The tree itself is one of those of the game (`holm_a`, `holm_b` in tools/blender/trees): a cloud of big cards on a stick was a tree of cardboard. This is what is left where there are no models."""
     def b(p):
-        rng = np.random.default_rng(740 + seed); it = []; heart = v3(0, 3.5, 0); T = dict(tint=(.20, .17, .135, .6), own=0, rough=.95, grime=.4)
-        p.tube([(0, -.4, 0), (.10, 1.1, .05), (rng.uniform(-.2, .2), 2.6, 0)], .16, 6, **T); L = [((0, 4.05, 0), (1.55, 1.25, 1.5), 26)]; n = 5
-        for k in range(n):
-            t = k * 6.283 / n + rng.uniform(-.35, .35); q = rng.uniform(1.15, 1.55); c = (np.cos(t) * q, rng.uniform(2.75, 3.7), np.sin(t) * q); L.append((c, (rng.uniform(1.0, 1.35), rng.uniform(.82, 1.1), rng.uniform(1.0, 1.35)), 18)); p.tube([(0, 1.9, 0), (c[0] * .6, c[1] - .5, c[2] * .6)], .07, 4, **T)
-        for c, r, m in L: lobe(it, p, v3(*c), r, heart, cell, m, .92, rng)
-        leaves(p, it)
+        T = dict(tint=(.075, .092, .058, .5), own=0, rough=.95, grime=0); p.tube([(0, -.4, 0), (.1, 1.4, 0), (0, 2.4, .1)], .15, 5, tint=(.20, .17, .135, .6), own=0, rough=.95)
+        for k in range(4): t = k * 1.57 + seed; q = 0 if k == 3 else 1.3; p.lathe([(.05, -.5), (1.2, -.3), (1.5, .1), (1.0, .8), (.02, 1.05)], 6, c=(np.cos(t) * q, 3.4 + .7 * (k == 3), np.sin(t) * q), **T)
     return b
 
 # for who looks at the mouth from outside, left is plus. Pines: how far in, how far to a side, which one, how tall. They stand in families: two or three from the same
@@ -50,6 +49,13 @@ HOLMS = {
 # along the railway they cut everything once a year: what is left stays low, and near the edge
 THICK, ROWS = {"sanlorenzo": (.30, .52)}, {"sanlorenzo": 3}
 
+def shaded(build):
+    """The same plant with less light in it: see LATE."""
+    def b(p):
+        was, green.dusk = green.dusk, max(green.dusk, LATE)
+        try: build(p)
+        finally: green.dusk = was
+    return b
 def clothe(S, plant, name, reach, rng):
     """`plant(d, l, name, build, scale, light)` puts a thing on the hill, `d` metres behind the wall and `l` to the left of who looks at it."""
     many, tall = THICK.get(name, (.62, 1.0)); luck = rng.uniform(0, 9)
@@ -57,5 +63,5 @@ def clothe(S, plant, name, reach, rng):
         d = 1.15 + i * 1.55
         for l in np.arange(-reach[1] + .8, reach[-1] - .8, 1.75):
             u, w = d + rng.uniform(-.5, .5), l + rng.uniform(-.6, .6) + (i % 2) * .85; thick = many + .34 * np.sin(w * .55 + luck) + .2 * np.sin(w * 1.7 - u * .6 + luck * 2); k = int(rng.integers(4)); size = rng.uniform(.62, 1.0) * (.72 if i == 0 else 1 + .05 * i) * tall; go = rng.random() < thick
-            if go: plant(u, w, f"scrub{k}", bramble(k), (size * rng.uniform(.9, 1.25), size * rng.uniform(.8, 1.2), size * rng.uniform(.9, 1.25)), UP * 2.4 * size)
-    for d, l, w in HOLMS.get(name, []): k = int(rng.integers(3)); plant(d, l, f"holm{k}", holm(k), (w * rng.uniform(.95, 1.15), w * rng.uniform(.9, 1.1), w * rng.uniform(.95, 1.15)), UP * 5.6 * w)
+            if go: plant(u, w, f"scrub{k}", shaded(bramble(k)), (size * rng.uniform(.9, 1.25), size * rng.uniform(.8, 1.2), size * rng.uniform(.9, 1.25)), UP * 2.4 * size)
+    for d, l, w in HOLMS.get(name, []): k = int(rng.integers(2)); plant(d, l, f"farholm{k}", holm(k), (w * rng.uniform(.95, 1.15), w * rng.uniform(.9, 1.1), w * rng.uniform(.95, 1.15)), UP * 3.6 * w)
