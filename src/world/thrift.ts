@@ -1,5 +1,5 @@
 // What a phone can do without. Things a few pixels wide are not drawn, cars across the road lose the triangles that nobody
-// could count from there. Computers never come here.
+// could count from there. Computers only borrow the last function.
 import { BufferGeometry, Sphere, type Mesh, type Object3D } from "three/webgpu";
 import { pack } from "../core/pack.ts";
 import { MOVING } from "./sun.ts";
@@ -29,11 +29,16 @@ export class Thrift {
   }
 }
 
-/** The same shape with a share of its triangles, on the same vertices: nothing to download, nothing new to keep but a list of numbers. */
+/** The same shape with a share of its triangles, on the same vertices: nothing to download, nothing new to keep but a list of numbers. The share is of the whole, and
+ *  the error is the same for all the pieces: with a share each, a door of few triangles opened in black holes while a rim kept every bolt. */
 export async function slim(list: BufferGeometry[], share: number): Promise<BufferGeometry[]> {
   const { MeshoptSimplifier: S } = await import("meshoptimizer/simplifier"); await S.ready;
-  return list.map((g) => {
-    const p = g.attributes.position, n = p.count, at = new Float32Array(n * 3), idx = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i); for (let i = 0; i < n; i++) { at[i * 3] = p.getX(i); at[i * 3 + 1] = p.getY(i); at[i * 3 + 2] = p.getZ(i); }
-    const [out] = S.simplify(idx, at, 3, Math.floor((idx.length * share) / 3) * 3, 0.03), r = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) r.setAttribute(k, a); r.setIndex(Array.from(out.length ? out : idx)); r.userData.arranged = true; r.boundingSphere = g.boundingSphere; return r;
-  });
+  const all = list.map((g) => {
+    const p = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, n = p.count, at = new Float32Array(n * 3), more = new Float32Array(n * 6), idx = g.index ? new Uint32Array(g.index.array) : Uint32Array.from({ length: n }, (_, i) => i);
+    for (let i = 0; i < n; i++) { at.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); if (N) more.set([N.getX(i), N.getY(i), N.getZ(i)], i * 6); if (C) more.set([C.getX(i), C.getY(i), C.getZ(i)], i * 6 + 3); } return { g, at, more, idx };
+  }), want = all.reduce((s, m) => s + m.idx.length, 0) * share; let cut: Uint32Array[] = all.map((m) => m.idx);
+  for (const [e, w, loose] of [[0.004, 0.004], [0.008, 0.008], [0.012, 0.012], [0.012, 0.04, 1], [0.018, 0.045, 1], [0.028, 0.05, 1], [0.04, 0.055, 1], [0.06, 0.06, 1]]) {
+    cut = all.map((m) => S.simplifyWithAttributes(m.idx, m.at, 3, m.more, 6, [w, w, w, w, w, w], null, 0, e, loose ? ["ErrorAbsolute", "Prune", "Permissive"] : ["ErrorAbsolute", "Prune"])[0]); if (cut.reduce((s, c) => s + c.length, 0) <= want) break;
+  }
+  return all.map(({ g, idx }, k) => { const r = new BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) r.setAttribute(n, a); r.setIndex(Array.from(cut[k].length ? cut[k] : idx)); r.userData.arranged = true; r.boundingSphere = g.boundingSphere; return r; });
 }

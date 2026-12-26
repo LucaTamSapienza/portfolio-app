@@ -138,12 +138,26 @@ def tidy(body, wheels_at, R, axle, track):
     return out
 
 
-def bulbs(body):
-    """The game lights them and looks from them: a small disc in the middle of every headlamp."""
-    lens = [p[1] for p in body if p[4] == "glass_clear"]; V = np.concatenate(lens); out = []
+def front(P, F):
+    """How far back the lens is at a height and a width, looking at the nose of the car."""
+    tree = BVHTree.FromPolygons(P.tolist(), F.tolist()); return lambda x, z: (tree.ray_cast((float(x), float(P[:, 1].min()) - 1, float(z)), (0, 1, 0))[0] or [None, None])[1]
+
+
+def bulbs(body, rows=9, ribs=11):
+    """Behind the lens of a headlamp there is a silver bowl, seen through upright ribs that each look a little to one side: smooth, it was a piece of the bonnet. In its middle a small
+    disc, which the game lights and looks from."""
+    lens = [(p[1], p[2][(p[1][p[2]][:, :, 0].mean(1) * s) > 0], s) for s in (1, -1) for p in body if p[4] == "glass_clear"]; out, bowls = [], []
     for s in (1, -1):
-        q = V[V[:, 0] * s > 0]; m = (q.min(0) + q.max(0)) / 2; a = np.linspace(0, 2 * np.pi, 10, endpoint=False); D = np.array([[m[0], q[:, 1].min() + .035, m[2]]] + [[m[0] + .024 * math.cos(t), q[:, 1].min() + .042, m[2] + .024 * math.sin(t)] for t in a]); F = np.array([[0, 1 + i, 1 + (i + 1) % 10] for i in range(10)]); out.append(["bulb", D, F, smooth(D, F, 80), "light_head"])
-    return out
+        P = np.concatenate([v[f].reshape(-1, 3) for v, f, k in lens if k == s]); y = front(P, np.arange(len(P)).reshape(-1, 3)); lo, hi = P.min(0), P.max(0); G, C = [], []
+        for t in np.linspace(.05, .95, rows):
+            z = lo[2] + (hi[2] - lo[2]) * t; X = [x for x in np.linspace(lo[0], hi[0], 90) if y(x, z) is not None]
+            if len(X) < 8:
+                continue
+            for k, x in enumerate(np.linspace(X[1], X[-2], ribs * 2 + 1)):
+                u, v = k / ribs - 1, t * 2 - 1; d = y(x, z); d = G[-1][1] if d is None else d + .010 + .022 * max(0, 1 - u * u) * max(0, 1 - v * v) + (.0045 if k % 2 else 0); G.append([x, d, z]); C.append((.34 + .66 * min(1, (1 - abs(u)) * 4, (1 - abs(v)) * 3)) * (1 - .35 * max(0, v)))
+        n = ribs * 2 + 1; D = np.array(G); i = np.arange(len(D)).reshape(-1, n); F = np.concatenate([np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 3)]); bowls.append((["bowl", D, F, smooth(D, F, 12), "reflector"], np.array(C)))
+        m = (lo + hi) / 2; d = y(m[0], m[2]) + .008; a = np.linspace(0, 2 * np.pi, 10, endpoint=False); D = np.array([[m[0], d, m[2]]] + [[m[0] + .024 * math.cos(t), d + .007, m[2] + .024 * math.sin(t)] for t in a]); F = np.array([[0, 1 + i, 1 + (i + 1) % 10] for i in range(10)]); out.append(["bulb", D, F, smooth(D, F, 80), "light_head"])
+    return out, bowls
 
 
 def backs(body):
@@ -268,11 +282,14 @@ def export(path, objects):
 def main():
     t0 = time.time()
     a = sys.argv[sys.argv.index("--") + 1:]; name = a[0]; opt = lambda k: a[a.index(k) + 1]; out = os.path.abspath(opt("--out")); os.makedirs(out, exist_ok=True)
-    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); under = tidy(body, at, R, axle, track) + backs(body); lamps = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
+    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); under = tidy(body, at, R, axle, track) + backs(body); lamps, bowls = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
     mirrored = lambda x: 0 if x > 0 else math.pi
     def placed(p, x, y):
         s = 1 if x > 0 else -1; return [p[0], p[1] * [s, s, 1] + [x, y, R], p[2], p[3] * [s, s, 1], p[4]]
-    set_ = [placed(p, *q) for q in at.values() for p in wheel]; parts = body + under + lamps; ao = shade(parts, parts + set_); colours = [dye(p, o) for p, o in zip(parts, ao)]; dark = {id(p): o for p, o in zip(parts, ao)}; wc = [dye(p, o) for p, o in zip(wheel, shade(wheel, wheel))]
+    set_ = [placed(p, *q) for q in at.values() for p in wheel]; parts = body + under + lamps + [q for q, _ in bowls]; ao = shade(parts, parts + set_); colours = [dye(p, o) for p, o in zip(parts, ao)]; dark = {id(p): o for p, o in zip(parts, ao)}
+    for (q, k), i in zip(bowls, range(len(parts) - len(bowls), len(parts))):
+        colours[i][:, :3] *= k[:, None]
+    wc = [dye(p, o) for p, o in zip(wheel, shade(wheel, wheel))]
     col = np.concatenate([p[1] for p in body if p[4] == "paint"]); meta.update(low=col.min(0).round(3).tolist(), high=col.max(0).round(3).tolist(), glass={w: np.concatenate([p[1] for p in body if p[4] == w]).min(0).round(3).tolist() + np.concatenate([p[1] for p in body if p[4] == w]).max(0).round(3).tolist() for w in {p[4] for p in body if p[4] in PLAIN}}, lamps=[p[1][0].round(3).tolist() for p in lamps])
     # the windscreen is clear, the windows at the sides are not: whichever pane looks ahead. It is asked of every triangle, some cars have all their glass in one piece
     glass = [(i, p) for i, p in enumerate(parts) if p[4] == "glass_side"]; extra, ec = [], []
@@ -288,7 +305,7 @@ def main():
     # from across the road there is no cabin: glass is a dark mirror there. Lenses are painted plastic
     light = dark; far, fc = [], []; swap = {"glass_red": "light_tail", "glass_orange": "lens_orange", "glass_clear": "lamp_white", "light_head": None, "reflector": None, "mirror": "chrome", "seat": None, "cloth": None, "trim_light": None}
     for p, k in list(zip(parts, colours)) + [(q, None) for q in set_]:
-        inside = p[4] in ("seat", "cloth", "trim_dark", "trim_light") or p[0] in ("bulb", "back")
+        inside = p[4] in ("seat", "cloth", "trim_dark", "trim_light") or p[0] in ("bulb", "back", "bowl")
         if inside:
             continue
         w = "glass_side" if p[0] == "screen" else swap.get(p[4], p[4])

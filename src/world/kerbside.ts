@@ -53,7 +53,7 @@ const MIRROR: Record<string, [number, number, number]> = { panda: [0, 1.25, 0.3]
 /** How big the wheel is and how much the front ones were left turned. */
 const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], five: [0.2714, 0.24], box: [0.272, -0.22], van: [0.305, 0.16] };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
-const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[22, 0.5], [42, 0.24], [75, 0.1]] as const, /** Metres beyond which paint and the rest are one thing. */ FOLD = 20;
+const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[16, 0.5], [42, 0.24], [75, 0.14]] as const, /** Metres beyond which paint and the rest are one thing. */ FOLD = 20;
 /** Whatever stands on two wheels, and how far each one leans: the old one is up on its stand. */
 const TWO: Record<string, number> = { scooters: -RESTING, old: 0, maxi: -0.055 }, THREE = ["old", "maxi", "scooters"];
 const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
