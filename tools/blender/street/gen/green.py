@@ -451,6 +451,16 @@ class Green:
             if not contains_xy(area, x, z) or rng.random() > .80 + .2 * np.sin(x * .31 + 1.7 * np.sin(z * .23)): continue
             kind = rng.choice(["grass", "dry", "weed"], p=[.84, .13, .03]); k = rng.uniform(.9, 1.5)
             v = int(rng.integers(2)); S.parts.place(f"{kind}{v}", tuft(kind, 60 + v, 4), v3(x, y((x, z)), z), rng.uniform(0, 6), (k, k * rng.uniform(.30, .52), k), "#ffffff", rng.random()); n += 1
+        # the field under the tufts is green too, or they float on it like lilies on a pond; and it is bare earth where everybody walks. The tint of a field says whose it is (SOIL in ground.ts)
+        from shapely import distance, points
+        whole = Polygon(Z["poly"]); track = LineString(Z["path"]); dyed = 0
+        for (c, m), pieces in S.bag.items.items():
+            for P, N, F, uv, tint, mask, *_ in pieces if m == "land" else ():
+                Q = points(P[:, [0, 2]]); d = distance(whole, Q); k = np.clip(1 - d / .8, 0, 1)
+                if not k.any(): continue
+                trod = np.clip(1.5 - distance(track, Q) / Z["half"] / 1.2, 0, 1) * k; g = (k * (1 - trod))[:, None]; lush = (.5 + .5 * np.sin(P[:, 0] * .31 + 1.7 * np.sin(P[:, 2] * .23)))[:, None]
+                tint[:, :3] = tint[:, :3] * (1 - g) + (np.array([.86, .95, .60]) * (1 - lush) + np.array([.70, .92, .50]) * lush) * g; mask[:, 0] = np.maximum(mask[:, 0], trod); dyed += int((g > .5).sum())
+        if dyed < 50: raise SystemExit("the lawn found no field to lie on")
         for line in Z["hoops"]:
             a, b = (np.array(q, float) for q in line); L = np.linalg.norm(b - a); U = (b - a) / L
             for k in range(int(L / .62)):
