@@ -132,6 +132,26 @@ p.line("pine", "salita_o", "L", 24, 130, 15, 8, { jitter: 3 }).line("pine", "sal
 for (const [x, z] of [[-133, 78], [-133.5, 84.5], [-132, 91.5]]) p.prop("cypress", x, z);
 for (const [x, z] of [[134.5, 78], [135, 85]]) p.prop("cypress", x, z);
 
+/** The street behind the square: past the monument, before the houses, Rome goes on with its evening. Nobody rides there, and without it the houses stood in a field.
+ *  Two bends, one on each side, that go out of sight behind the arches: the middle nobody ever sees. Read by gen/corso.py (road, houses) and by src/play/crowd.ts (cars, shops, a bus). */
+{ const smoothLine = (q) => { const out = []; for (let i = 0; i < q.length - 1; i++) { const [a, b, c, d] = [q[Math.max(0, i - 1)], q[i], q[i + 1], q[Math.min(q.length - 1, i + 2)]], n = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 4); for (let k = 0; k < n; k++) { const t = k / n; out.push([0, 1].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * t + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t * t * t))); } } return [...out, q.at(-1)]; };
+  const luck = (n) => { const v = Math.sin(n * 91.7 + 4.1) * 43758.5453; return v - Math.floor(v); }, r3 = (v) => Math.round(v * 1000) / 1000, HALF = 4.2, WALK = 3.2, lines = [], houses = [], TINT = ["#b8957a", "#c4a284", "#a9826b", "#bfae98", "#b07f63", "#c9b08f"];
+  const W = [[-202, 30], [-172, 22], [-151, 2], [-146, -34], [-130, -74], [-98, -106], [-60, -122]], E_ = [[206, 34], [175, 24], [153, 2], [148, -34], [132, -74], [100, -106], [60, -122]];
+  [W, E_].forEach((raw, w) => {
+    const l = smoothLine(raw), s = [0]; for (let i = 1; i < l.length; i++) s.push(s[i - 1] + Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]));
+    /** `o`: metres from the middle, towards the houses. */ const at = (d, o) => { let i = 0; while (i < l.length - 2 && s[i + 1] < d) i++; const k = (d - s[i]) / (s[i + 1] - s[i]), dx = (l[i + 1][0] - l[i][0]) / (s[i + 1] - s[i]), dz = (l[i + 1][1] - l[i][1]) / (s[i + 1] - s[i]), sg = w ? 1 : -1; return { x: l[i][0] + (l[i + 1][0] - l[i][0]) * k + dz * -sg * o, z: l[i][1] + (l[i + 1][1] - l[i][1]) * k + dx * sg * o, dx, dz }; }, L = s.at(-1);
+    lines.push(l.map((q) => q.map(r3)));
+    for (let d = 12, k = 0; d < L - 6; d += 26 + 3 * luck(k + w * 9), k++) { const q = at(d, -HALF - 0.7); p.prop("lamp_roman", q.x, q.z, 0, { extra: 1 }); }
+    // houses shoulder to shoulder, whole windows wide, and now and then the mouth of a side street
+    for (let d = 3, k = w * 40; d < L - 12; k++) { const wide = 3 * Math.floor(4 + 4 * luck(k + 0.3)), a = at(d, HALF + WALK), b = at(Math.min(L, d + wide), HALF + WALK), l_ = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / l_, uz = (b.z - a.z) / l_, m = at(d + wide / 2, HALF + WALK), n = at(d + wide / 2, HALF + WALK + 1), nx = n.x - m.x, nz = n.z - m.z, deep = 12; houses.push([(a.x + b.x) / 2 + nx * deep / 2, (a.z + b.z) / 2 + nz * deep / 2, ux, uz, nx, nz, wide, deep, 4 + Math.floor(2.2 * luck(k + 0.7)), TINT[Math.floor(luck(k + 1.9) * TINT.length)]].map((v) => (typeof v === "number" ? r3(v) : v))); d += wide + (luck(k + 5.1) < 0.22 ? 7 : 0.05); }
+    // who lives here has found a place and will not move the car until Monday. A bus waits at its stop on the side of the houses
+    const BUS = w ? 92 : 104, TYPES = ["car_hatch_grey", "car_panda_white", "car_city_wine", "car_hatch_blue", "car_city_any", "car_panda_red", "car_hatch_white", "van_white"];
+    for (let d = 22, k = w * 31; d < L - 46; k++) { const q = at(d, HALF - 1.05); if (Math.abs(d - BUS) > 13 && luck(k + 2.2) < 0.62) p.prop(TYPES[Math.floor(luck(k + 3.3) * TYPES.length)], q.x, q.z, Math.atan2(q.dx, q.dz) + (w ? 0 : Math.PI) + 0.03 * (luck(k) - 0.5), { extra: 1 }); d += 5.6 + 2 * luck(k + 4.4); }
+    const q = at(BUS, HALF - 1.5); (lines.bus ??= []).push([q.x, q.z, Math.atan2(q.dx, q.dz) + (w ? 0 : Math.PI)].map(r3));
+  });
+  p.zone("corso", { lines: [...lines], half: HALF, walk: WALK, houses, bus: lines.bus });
+}
+
 const bays = Array.from({ length: 8 }, (_, k) => 30.5 - k * 2.41);
 p.zone("arches", { projects: bays.map((b) => Math.round(angle(b) * 100) / 100) });
 p.marker("muretto", SEAT, 160.4, Math.PI, { look: [0, 40] });

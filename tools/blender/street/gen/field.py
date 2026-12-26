@@ -6,7 +6,7 @@ from shapely.ops import unary_union
 from shapely import contains_xy, distance, points, prepare
 from .mesh import UP, v3, unit
 from . import parts as K
-from .green import CELL, bush, cards, tuft
+from .green import CELL, WHOLE, bush, cards, leaves, tuft
 
 EARTH, WOOD, RUST = (.30, .235, .17), (.36, .30, .235), (.33, .20, .13)
 PATH = ((177, -3.6), (184, -8), (194, -14), (206, -17.5), (222, -17), (238, -17.5), (252, -13), (268, -8.5), (286, -7), (306, -9.0), (330, -7.6))      # along the road, then across it
@@ -44,6 +44,16 @@ class Field:
         for _ in range(420):      # farther, clumps: the field is long and nobody mows it
             q = np.array([rng.uniform(-55, -14), rng.uniform(158, 344)]) if rng.random() < .7 else np.array([rng.uniform(22, 66), rng.uniform(200, 344)])
             if s.free(q, .5) and main.project(q[None])[1][0].__abs__() > 11 and lump(*q) > rng.normal(-.2, .5): S.G.rough(s.at(q), rng, 1.3)
+        # the humps that the bulldozers left are the first thing to go to seed, and nobody walks up there: grass all over, one pace from the next, thinner where the earth is bald
+        dice, n = np.random.default_rng(1310), 0
+        for x in np.arange(-54, 40, .92):
+            for z in np.arange(150, 262, .92):
+                q = np.array([x, z]) + dice.uniform(-.4, .4, 2); t, off = main.project(q[None]); off = abs(float(off[0])); luck = dice.random(4)
+                if not 6 < off < 46: continue
+                rise = s.y(*q) - s.y(*main.at(float(t[0]), 0)[0]); thick = np.clip((rise - .35) / .45, 0, 1) * (.72 + .28 * np.tanh(2 * lump(q[0] * 1.7 + 4, q[1] * 1.7)))
+                if luck[0] > thick or not s.free(q, .3): continue
+                v = int(luck[1] * 3); k = .85 + .5 * luck[2]; n += 1; place(f"tallheath{v}", heath(v), s.at(q), luck[3] * 6.28, (k, k * (.75 + .4 * luck[1]), k), "#ffffff", luck[2])
+        print(f"   field: {n} paces of grass on the humps")
         s.reeds(rng); s.fence(rng); s.garden(rng); s.rubbish(rng)
         for lying, path, r in s.posts:      # a post that is down lies on the earth all along: nothing hangs from its own wires
             off = [abs(p[1] - r * .8 - s.y(p[0], p[2])) for p in path] if lying else [max(0, path[0][1] - s.y(path[0][0], path[0][2]))]
@@ -94,6 +104,13 @@ class Field:
             if not s.free(q): continue
             k = rng.choice(["bag", "tyre", "crate", "bottle"], p=[.4, .15, .15, .3]); s.S.parts.place(k, getattr(K, k), s.at(q), rng.uniform(0, 6), rng.uniform(.85, 1.15), rng.choice(["#e6e3da", "#7fa3b8", "#c9b45a", "#d9d6cc"]) if k == "bag" else "#ffffff", rng.random())
 
+def heath(seed):
+    """A square pace of dry grass, knee high: stalks from everywhere and not from one root, so that a hundred of these are a slope and not a hundred plants."""
+    def b(p):
+        rng = np.random.default_rng(260 + seed); it = []
+        for i in range(6): a = i * .52 + rng.normal(0, .15); w = rng.uniform(.85, 1.25); it.append((v3(rng.uniform(-.42, .42), -.05, rng.uniform(-.42, .42)), v3(np.cos(a), 0, np.sin(a)), unit(v3(rng.normal(0, .22), 1, rng.normal(0, .22))), w, rng.uniform(.34, .62), CELL["dry" if i % 3 or seed == 1 else "grass"], WHOLE, .10 * (i % 2), unit(v3(rng.normal(0, .3), 1, rng.normal(0, .3)))))
+        leaves(p, it)
+    return b
 def sward(seed):
     """A hand of short grass seen from the side: low cards leaning on each other."""
     def b(p): rng = np.random.default_rng(200 + seed); cards(p, [(v3(rng.uniform(-.55, .55), -.03, rng.uniform(-.55, .55)), v3(np.cos(a), 0, np.sin(a)), unit(v3(rng.normal(0, .35), 1, rng.normal(0, .35))), rng.uniform(.5, .8), rng.uniform(.13, .28), CELL[("grass", "dry", "grass")[seed]]) for a in rng.uniform(0, 3.14, 6)])
@@ -135,9 +152,12 @@ def tub(p):
 def drum(p):
     p.lathe([(.27, 0), (.29, .02), (.29, .28), (.302, .30), (.29, .32), (.29, .58), (.302, .60), (.29, .62), (.29, .86), (.275, .88), (.25, .86), (.01, .85)], 14, rough=.6, grime=.9)
 def tree(seed):
-    """A broad crown in the haze, down to the ground: what hides the feet of a block."""
+    """A broad crown in the haze, down to the ground: what hides the feet of a block. Five or six heads of leaves, each round by itself, pale on top and dark where it goes under the next one:
+    with one round normal for all of it a tree in the shade was a flat blue shape cut in a wall."""
     def b(p):
-        rng = np.random.default_rng(500 + seed); it = []
-        for _ in range(11): d = unit(rng.normal(size=3) + v3(0, .5, 0)); q = unit(d + rng.normal(0, .5, 3)); r = unit(np.cross(UP, q)); u = np.cross(q, r); z = rng.uniform(1.9, 3.0); it.append((d * (1.35, 1.5, 1.35) + UP * 1.6 - u * z / 2, r, u, z, z, CELL[("hedge", "shrub")[seed % 2]]))
-        cards(p, it, UP * 1.2)
+        rng = np.random.default_rng(1500 + seed); heads = [(v3(0, 1.75, 0), 1.15)] + [(v3(np.cos(a) * r, y, np.sin(a) * r), k) for a, r, y, k in ((.3, .95, 1.15, .95), (1.7, 1.05, .95, .9), (2.9, .9, 1.35, .85), (4.1, 1.05, .85, 1.0), (5.3, .95, 1.2, .9))]; it = []
+        for h, (c, k) in enumerate(heads):
+            for i in range(7):
+                z = 1 - (i + .5) / 7 * 1.45; a = i * 2.4 + h; q = np.sqrt(max(0, 1 - z * z)); d = unit(v3(np.cos(a) * q, z, np.sin(a) * q) + rng.normal(0, .12, 3)); n = unit(d + rng.normal(0, .35, 3)); r = unit(np.cross(UP, n) + 1e-6); u = np.cross(n, r); w = k * rng.uniform(1.0, 1.5); o = c + d * k * .62; it.append((o - u * w / 2, r, u, w, w, CELL[("hedge", "shrub")[(seed + i) % 2]], WHOLE, float(np.clip(.34 - .42 * z - .10 * (o[1] - 1.1), 0, .55)), (lambda p_, c=c: unit(p_ - c) * 1.2 + UP * .25)))
+        leaves(p, it)
     return b

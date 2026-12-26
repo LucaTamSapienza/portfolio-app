@@ -6,7 +6,7 @@ from shapely import contains_xy, prepare
 from shapely.ops import unary_union
 from .mesh import UP, v3, unit
 from . import parts as K
-from .green import hanging, tuft
+from .green import hanging, tuft, wisp
 
 def barrier(p):
     """The steel barrier every city owns too many of: 2.3 metres, two flat feet, bars a hand apart."""
@@ -72,6 +72,10 @@ def kiosk(p):
     for k, (e, y) in enumerate(((.42, 2.56), (.30, 2.66), (.05, 2.76))): p.box((0, y, 0), (w + e * 2, .10, d + e * 2), tint=tuple(c * (.85 + .1 * k) for c in g), **T)
     p.box((w / 2 + .33, .33, -.35), (.46, .66, .40), tint=(.30, .24, .16), own=0, rough=.9, grime=.6); p.box((w / 2 + .30, .80, -.35), (.36, .26, .30), tint=(.16, .19, .24), own=0, rough=.8, grime=.6)      # two crates that somebody forgot
 
+def blades(S, q, y, rng, tall=.17):
+    """Two or three roots of dry grass a hand apart, ten to thirty centimetres high."""
+    for i in range(int(rng.integers(1, 4))): p = np.asarray(q, float) + rng.normal(0, .11, 2) * (i > 0); v = int(rng.integers(5)); w = rng.uniform(.16, .30); S.parts.place(f"drywisp{v}", wisp(v), v3(p[0], y if i == 0 else y + float(S.plan.y(*p)) - float(S.plan.y(*q)), p[1]), rng.uniform(0, 6), (w, float(np.clip(rng.lognormal(np.log(tall), .35), .10, .31)), w), str(rng.choice(DUSTY)), rng.random())
+
 def verge(S, rng):
     """Grass nobody sowed, along the road: thick by the kerb, and earth where people cut across. Only computers draw it, and only near."""
     P = S.plan; roads = [r for r in P.roads.values() if r.id != "anello"]; taken = unary_union([S.g.covered.buffer(.12)] + [Polygon(b["poly"]).buffer(.5) for b in P.d["buildings"]] + [P.holes.buffer(.5)]); prepare(taken); walls = unary_union([LineString(w["pts"]).buffer(.35) for w in P.d["walls"]]); prepare(walls); lawn = unary_union(S.g.squares.get("grass", [])); prepare(lawn); n = 0
@@ -84,12 +88,13 @@ def verge(S, rng):
                     lump = np.sin(q[0] * .9 + 1.7 * np.sin(q[1] * .5)) + np.sin(q[1] * .8 + 1.3 * np.sin(q[0] * .6))
                     if lump < rng.normal(-.7, .6) or abs(min(abs(o.project(q[None])[1][0]) - o.width / 2 - .1 for o in roads)) < .12: continue
                     if min(abs(o.project(q[None])[1][0]) - o.width / 2 - max(o.walkL, o.walkR) * (o is not r) for o in roads) < .05: continue
-                    e = .1; y = lambda a, b: float(P.y(a, b)); steep = np.hypot(y(q[0] + e, q[1]) - y(q[0] - e, q[1]), y(q[0], q[1] + e) - y(q[0], q[1] - e)) / (2 * e); k = "straw" if rng.random() < .3 else "tall"; v = int(rng.integers(2)); tall = rng.uniform(.16, .42) * (1.25 if off < r.width / 2 + 3 else 1); n += 1
-                    S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(q[0], y(*q) - .03 - .09 * steep, q[1]), rng.uniform(0, 6), (rng.uniform(.35, .75), tall, rng.uniform(.35, .75)), str(rng.choice(DUSTY)), rng.random())
+                    e = .1; y = lambda a, b: float(P.y(a, b)); steep = np.hypot(y(q[0] + e, q[1]) - y(q[0] - e, q[1]), y(q[0], q[1] + e) - y(q[0], q[1] - e)) / (2 * e); n += 1
+                    if n % 3: continue      # what stays is a few blades, and the earth between them
+                    blades(S, q, y(*q) - .02 * steep, rng, .20 if off < r.width / 2 + 3 else .15)
         for d in np.arange(6, r.length - 4, 21.0):      # what falls out of a pocket
             q = r.at(d + rng.uniform(-3, 3), rng.choice([-1, 1]) * (r.width / 2 + max(r.walkL, r.walkR) + rng.uniform(.3, 1.6)))[0]
             if S.near(q) and S.plan_inside(q) and not contains_xy(walls, *q) and not contains_xy(taken, *q): S.parts.place(*(("bottle", K.bottle) if rng.random() < .55 else ("bag", K.bag)), v3(q[0], float(P.y(*q)), q[1]), rng.uniform(0, 6), rng.uniform(.8, 1.1), "#bdb8ac", rng.random())
-    path = LineString(P.d["route"]); near = sorted((path.distance(Point(float(o[0][0]), float(o[0][2]))), *np.round(o[0], 1).tolist()) for k, v in S.parts.items.items() if re.fullmatch(r"(tall|straw|grass|dry|weed)\d", k) for o in v if o[0][1] < 10)      # on top of the tunnels it may grow where it likes
+    path = LineString(P.d["route"]); near = sorted((path.distance(Point(float(o[0][0]), float(o[0][2]))), *np.round(o[0], 1).tolist()) for k, v in S.parts.items.items() if re.fullmatch(r"(tall|straw|grass|dry|weed)(wisp)?\d", k) for o in v if o[0][1] < 10)      # on top of the tunnels it may grow where it likes
     if near and near[0][0] < .8: raise SystemExit(f"verge: grass under the wheels: {near[:6]}")
     print(f"   verge: the nearest blade is {near[0][0]:.2f} m from the line of the ride")
     print(f"   verge: {n} tufts by the road")
@@ -99,12 +104,13 @@ def feet(S, rng):
     for w in S.plan.d["walls"]:
         if w["style"] != "travertine": continue
         for q, t in along(w["pts"], .8):
-            if not S.near(q) or rng.random() > .34: continue
+            if not S.near(q) or rng.random() > .30: continue
             n = np.array([-t[1], t[0]]); big = rng.random() < .3
             for sg in ((1, -1) if rng.random() < .3 else (rng.choice([1, -1]),)):
-                for _ in range(int(rng.integers(3, 9)) + 4 * big):
-                    c = q + t * rng.normal(0, .26 if big else .15) + n * sg * (w.get("thick", .45) / 2 + .02 + abs(rng.normal(0, .05))); k = rng.choice(["tall", "grass", "dry"], p=[.12, .3, .58]); v = int(rng.integers(2))
-                    S.parts.place(f"{k}{v}", tuft("grass", 80 + v, 4, 1.25, .8) if k == "tall" else tuft(k, 60 + v, 4), v3(c[0], float(S.plan.y(*c)) - .015, c[1]), rng.uniform(0, 6), np.array([1, rng.uniform(.7, 1.3), 1]) * rng.uniform(.25, .62 if big else .48), str(rng.choice(DUSTY)), rng.random())
+                for _ in range(int(rng.integers(1, 4)) + 2 * big):
+                    c = q + t * rng.normal(0, .26 if big else .15) + n * sg * (w.get("thick", .45) / 2 + .02 + abs(rng.normal(0, .05))); k = rng.random(); v = int(rng.integers(2)); at_ = v3(c[0], float(S.plan.y(*c)) - .015, c[1])
+                    if k < .93: blades(S, c, float(S.plan.y(*c)) - .01, rng, .15)      # a round weed against a wall that a headlight has just lit is a black hole in it
+                    else: S.parts.place(f"weed{v}", tuft("weed", 60 + v, 4), at_, rng.uniform(0, 6), np.array([1, rng.uniform(.6, 1.1), 1]) * rng.uniform(.22, .42), str(rng.choice(DUSTY)), rng.random())
                 if rng.random() < .5: S.lay(int(rng.choice([4, 5])), *(q + n * sg * (w.get("thick", .45) / 2 + .24)), float(np.arctan2(t[0], t[1])), rng.uniform(.35, .5), rng.uniform(.7, 1.3), .005 + rng.random() * .004)
 
 def sills(S, y):
@@ -147,14 +153,17 @@ def build(S):
         if any(l.distance(Point(*q)) < h + .5 for l, h in S.g.trod[0]) or np.sin(a * .83) + np.sin(a * .37 + 1) > 1.45: continue
         S.parts.place("netpost_paling", paling, v3(q[0], y(q), q[1]), float(np.arctan2(t[0], t[1]) + np.pi / 2 + rng.normal(0, .03)), 1, "#ffffff", rng.random())
     # the bank and the lawns are mown twice a year: tufts, thicker where the mower does not reach
-    lawns = S.g.squares.get("grass", [])
+    from .ground import bare
+    lawns = S.g.squares.get("grass", []); some = 0
     for g in lawns:
         prepare(g); x0, z0, x1, z1 = g.bounds; edge = g.exterior; wide = g.area > 2000; R = Z["ruin"]
         for x, z in zip(rng.uniform(x0, x1, int((x1 - x0) * (z1 - z0) * .5)), rng.uniform(z0, z1, int((x1 - x0) * (z1 - z0) * .5))):
             if not contains_xy(g, x, z) or wide and any(l.distance(Point(x, z)) < h for l, h in S.g.trod[0]): continue
             e = 1e-1; steep = abs(y((x + e, z)) - y((x - e, z))) / (2 * e) + abs(y((x, z + e)) - y((x, z - e))) / (2 * e); d = edge.distance(Point(x, z)); lump = np.sin(x * .31 + 1.7 * np.sin(z * .13)) + np.sin(z * .27 + 1.3 * np.sin(x * .19))
             if rng.random() > min(1, (.5 if steep > .2 else .5 if d < .5 else .042 + (.30 * np.exp(-max(0, d - .5) / 1.4) if wide else 0) + (.22 if wide and abs(np.hypot(x - R["x"], z - R["z"]) - 13) < 4.5 else 0)) * (.55 + .45 * lump)): continue
-            k = "straw" if rng.random() < .12 + .12 * lump else "tall"; v = int(rng.integers(2)); S.parts.place(f"{k}{v}", tuft("grass" if k == "tall" else "dry", 80 + v, 4, 1.25, .8), v3(x, y((x, z)) - .03 - .10 * steep, z), rng.uniform(0, 6), (rng.uniform(.4, .8), rng.uniform(.22, .55), rng.uniform(.4, .8)), str(rng.choice(DUSTY)), rng.random())
+            some += 1
+            if some % 3 or bare(x, z) > .5: continue      # of three tufts two were too many: a bank that burns in August is earth, with something on it here and there
+            blades(S, (x, z), y((x, z)) - .02 - .03 * steep, rng, .19)
     # capers root in the joints of tuff, halfway up, and hang from there
     roads = list(P.roads.values())
     for w in P.d["walls"]:

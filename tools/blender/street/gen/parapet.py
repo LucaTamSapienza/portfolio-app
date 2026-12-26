@@ -67,9 +67,9 @@ def cuts(a, b, lo, hi, rng):
     while (left := b - q[-1]) > hi: q.append(q[-1] + (rng.uniform(lo, min(hi, left - lo)) if left > 2 * lo else left / 2))
     return list(zip(q, [*q[1:], b]))
 
-def face(S, l, side, half, H, u0, u1, rows, rng, seed, fine):
+def face(S, l, side, half, H, u0, u1, rows, rng, seed, fine, cell=.13):
     """One side of the wall between two metres of it. Behind the joints there is mortar, and a phone draws only that, as a wall."""
-    bag = S.bag; m = float((u0 + u1) / 2); ch = S.chunk([l.at(m)], 40); own = side * half; out = l.place(m, 0, side) - l.place(m, 0, 0); dens = FINE if fine else 8; cell = .095 if fine else .30
+    bag = S.bag; m = float((u0 + u1) / 2); ch = S.chunk([l.at(m)], 40); own = side * half; out = l.place(m, 0, side) - l.place(m, 0, 0); dens = FINE if fine else 8; cell = cell if fine else .30
     c = bag.atlas.chart(u1 - u0, H, dens); X = np.linspace(u0, u1, max(2, round((u1 - u0) / 1.5) + 1)); Y = np.array([-.4, 0, H * .5, H - .2, H]); U, V = np.meshgrid(X, Y)
     back = stained(U, V, H, seed, .80, np.zeros_like(U), np.full_like(U, 1.)); sheet(bag, ch, l.place(U, V, own - side * DEEP), out, np.stack([U, V], -1), np.concatenate([back, np.full((*U.shape, 1), .2)], -1), np.zeros((*U.shape, 4)), np.stack([U - u0, np.maximum(V, 0)], -1), c + LENT)
     for j, (c0, c1) in enumerate(rows):
@@ -113,10 +113,11 @@ def build(S, w, seed):
     pts = np.array(w["pts"], float); l = Line(S, pts); rng = np.random.default_rng(3000 + seed); half = w["thick"] / 2; H = w["h"]; low = H < .6; rows = [(0, H)] if low else [(0, H * .53), (H * .53, H)]; n = max(1, round(l.length / 9)); breaks = np.linspace(0, l.length, n + 1); before = S.bag.triangles()
     roads = list(S.plan.roads.values()); c = min((r.at(r.project(l.at(l.length / 2)[None])[0][0])[0] for r in roads), key=lambda q: np.linalg.norm(q - l.at(l.length / 2))); road = 1 if (l.place(l.length / 2, 0, 1) - l.place(l.length / 2, 0, 0))[[0, 2]] @ (c - l.at(l.length / 2)) > 0 else -1
     lost = [] if low else [(x, road) for x in (l.length * .31 + 1.7, l.length * .74 + .6)]; made = {1: [], -1: []}
+    hush = bool(w.get("id"))      # by the terrace one goes slowly, stops and sits down; down the ramps the wall goes by
     for a, b in zip(breaks, breaks[1:]):
         if not S.near(l.at((a + b) / 2), 8): continue
-        for side in (1, -1): made[side].append((a, b, face(S, l, side, half, H, a, b, rows, rng, seed * 7 + side, side == road and not low)))
-        coping(S, l, half, H, a, b, .12 if not low else .10, .04, rng, seed * 7, lost, .095 if not low else .3)
+        for side in (1, -1): made[side].append((a, b, face(S, l, side, half, H, a, b, rows, rng, seed * 7 + side, side == road and not low, .13 if hush else .19)))
+        coping(S, l, half, H, a, b, .12 if not low else .10, .04, rng, seed * 7, lost, .3 if low else .12 if hush else .22)
     if w.get("id"):      # who hangs something on this wall asks where its light is, on the side of the road
         for a, b, ch in made[road]:
             p, q = l.place(a, 0, road * half), l.place(b, 0, road * half); flat = lambda v: v * [1, 0, 1]; d = unit(flat(q - p)); N = unit(flat(l.place((a + b) / 2, 0, road) - l.place((a + b) / 2, 0, 0))); S.faces.setdefault(w["id"], []).append(dict(o=[float(v) for v in flat(p)], u=[float(v) for v in d], n=[float(v) for v in N], width=float(b - a), height=float(H - .5), ground=float(p[1] + .5), slope=float((q[1] - p[1]) / (b - a)), chart=ch))
