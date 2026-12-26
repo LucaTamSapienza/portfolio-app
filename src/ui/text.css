@@ -39,4 +39,4 @@ body:has(#text:target) :is(#who, #ways, #shade, #say, #hint, #leave, #guide, #gr
 #text .small { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 9vh 0 0; font: 400 15px/1.6 var(--sans); }
 #text .back { position: fixed; z-index: 1; right: max(18px, env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); padding: 9px 16px; border-radius: 999px; background: #17110d; color: var(--ink); font: 500 15px/1.2 var(--sans); text-decoration: none; }
 #text .back:hover { background: #33251c; }
-@media (max-width: 760px) { #text section { display: block; } #text h2 { margin-bottom: 1em; } #text h2 small { display: inline; margin-left: .35em; } .sunset { background: linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); } }
+@media (max-width: 760px) { #text section { display: block; } #text .night { padding-top: 76px; } #text h2 { margin-bottom: 1em; } #text h2 small { display: inline; margin-left: .35em; } .sunset { background: linear-gradient(#8d9aa2, #cf9a78 26%, #e58c55 62%, #b9574a 90%, #96485a); } }
