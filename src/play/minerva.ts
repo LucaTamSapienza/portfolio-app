@@ -19,7 +19,7 @@ import { find } from "./library.ts";
 import { view, words } from "./kit.ts";
 
 /** Once it has arrived the eye does not stop: for almost half a minute it goes on towards her, slower than anybody notices, by this much of the way. The books come along. */
-const NEARER = 0.085, /** And it rises, as somebody does who stands on tiptoe to see her whole, metres. */ RISE = 0.4, LONG = 26, /** Seconds on the wall with the words. */ READ = 5.4, creep = (t: number) => { const k = Math.min(1, t / LONG); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
+const NEARER = 0.085, /** And it rises, as somebody does who stands on tiptoe to see her whole, metres. */ RISE = 0.4, LONG = 26, /** Seconds on the wall with the words. */ READ = 5.4, /** Somebody asked, read and went for a coffee: after this long without a touch the day goes on. */ STAY = 38, creep = (t: number) => { const k = Math.min(1, t / LONG); return gentle ? 0 : k * k * (3 - 2 * k) * 0.35 + (1 - (1 - k) ** 2) * 0.65; };
 /** What to ask first: the work, the cat, and the one she will not answer. The rest comes after the first answer. */
 const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
@@ -81,7 +81,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   /** Nobody asks anything: he does, letter by letter, and turns the pages. Seconds after the silence began to weigh. The last question is the one she has no source for. */
   const FILM: [number, () => void][] = [[0, () => { typed = { q: ASK[1], t: 0 }; }], [11.5, () => turn(1)], [17.5, () => { if (given.length > 2) turn(1); }], [23.5, () => { typed = { q: ASK[4], t: 0 }; }], [31, () => leave?.()]];
   const wait = (dt: number) => {
-    if (film < 0) { if (!asked && g.input.quiet > 8) film = 0; return; } if (g.input.quiet < 1) { film = -1; asked++; if (typed) field.value = ""; typed = null; return; } // somebody is there after all
+    if (film < 0) { if (!asked && g.input.quiet > 8) film = 0; else if (asked && g.input.quiet > (field.value ? 55 : STAY)) leave?.(); return; } if (g.input.quiet < 1) { film = -1; asked++; if (typed) field.value = ""; typed = null; return; } // somebody is there after all
     film += dt; if (cue < FILM.length && film > FILM[cue][0]) FILM[cue++][1](); if (!typed) return; typed.t += dt; field.value = typed.q.slice(0, Math.floor(typed.t * 19)); if (typed.t * 19 > typed.q.length + 9) { const q = typed.q; typed = null; ask(q); }
   };
   const turn = (s: number) => { const l = books.map((_, i) => i).filter((i) => !books[i].away); if (l.length > 1) choose(l[(l.indexOf(front) + s + l.length) % l.length]); };
