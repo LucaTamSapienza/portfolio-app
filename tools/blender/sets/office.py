@@ -21,7 +21,7 @@ def shell(m):
     s.tiles((-X, 0, D), (0, 0, -1), (0, 1, 0), D, H, w, 3); s.tiles((X, 0, 0), (0, 0, 1), (0, 1, 0), D, H, w, 3)          # right (-x) and left (+x)
     s.tiles((-1.06, 0, D), (-1, 0, 0), (0, 1, 0), X - 1.06, H, w, 4); s.tiles((1.14, 0, D - .004), (-1, 0, 0), (0, 1, 0), 2.28, H, m["skirt"], 9)      # behind the wood it is dark
     s.tiles((1.32, 0, D - .02), (-1, 0, 0), (0, 1, 0), .24, H, w, 4)
-    s.tiles((X, 0, BACK), (-1, 0, 0), (0, 1, 0), X - 1.2, H, m["thought_a"], 99, uv=True); s.tiles((X, 0, D), (0, 0, 1), (0, 1, 0), BACK - D, H, w, .9); s.tiles((1.2, 0, BACK), (0, 0, -1), (0, 1, 0), BACK - D, H, w, .9)
+    t = Solid("sketch"); t.tiles((X, 0, BACK), (-1, 0, 0), (0, 1, 0), X - 1.2, H, m["thought_a"], 99, uv=True); t.make(sharp=20, weld=False, sharp_=2.4); s.tiles((X, 0, D), (0, 0, 1), (0, 1, 0), BACK - D, H, w, .9); s.tiles((1.2, 0, BACK), (0, 0, -1), (0, 1, 0), BACK - D, H, w, .9)
     # the front wall, with its three openings
     e = [X]; [e.extend((x + a / 2, x - a / 2)) for x, a in WINDOWS]; e.append(-X)
     for a, b in zip(e[::2], e[1::2]): s.tiles((b, 0, 0), (1, 0, 0), (0, 1, 0), a - b, H, w, 4)

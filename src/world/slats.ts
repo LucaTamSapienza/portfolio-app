@@ -1,9 +1,9 @@
 // The sun of a room, as it comes in through three windows with their blinds half shut. The room has its stripes already, painted by
 // Cycles; whoever walks into it has to wear the same ones, or he is a cut-out in front of a photograph.
-import { Matrix4, Vector3 } from "three/webgpu";
+import { Matrix4, Vector3, Vector4 } from "three/webgpu";
 import * as TSL from "three/tsl";
 
-const { Fn, abs, dot, float, fract, max, positionWorld, smoothstep, uniform, vec3, vec4 } = TSL as any;
+const { Fn, abs, float, fract, positionWorld, smoothstep, uniform, vec4 } = TSL as any;
 type N = any;
 /** The same numbers as in tools/blender/sets/office.py and lamps.py: the way the light travels, then middle, half width and half the height of
  *  a slat as the sun sees it, for each window; the sill and the top; metres between two slats, and from the top to the first one. */
@@ -26,15 +26,14 @@ export const stripes = Fn(() => {
   const past = p.z.sub(DESK.z).toVar(), dx = p.x.sub(past.mul(WAY[0])), dy = p.y.sub(past.mul(WAY[1])), hid = smoothstep(-0.01, 0.01, past).mul(smoothstep(-0.02, 0.02, dx.sub(DESK.x[0]))).mul(smoothstep(-0.02, 0.02, float(DESK.x[1]).sub(dx))).mul(smoothstep(-0.015, 0.015, float(DESK.top).sub(dy)));
   return sum.mul(open).mul(smoothstep(0, 0.1, k)).mul(hid.oneMinus());
 });
-/** How bright the three lamps of the room are now, bulb, screens and sun; and how much of what the sun channel holds is not sun but what the floor and the walls threw back. */
-export const strengths = uniform(new Vector3(1, 1, 1)) as N; const BOUNCED = 0.075;
-/** Whoever stands in a painted room takes the sun off its walls and nothing else: where the blind, a desk or a chair already keep it out there is nothing to take, and a
- *  shadow over a shadow is one shadow. What is painted there says it better than any formula, so it is read again. `material`: the one being built; null when it has no painted
- *  light. Gives back the share of light that stays with somebody in the way. */
-export function spared(material: any): N | null {
-  let paint: N = null; material?.lightMapNode?.traverse?.((n: any) => { if (!paint && n.isTextureNode && !n.isCubeTextureNode && n.slot) paint = n; }); if (!paint) return null;
-  const e = vec3(paint.rgb).mul(strengths).toVar(), all = dot(e, vec3(1)).max(1e-4); return float(1).sub(max(e.z.sub(strengths.z.mul(BOUNCED)), 0).div(all)).toVar();
-}
+/** The one thing that flies in there: its middle in the world and its radius, 0 when there is none. */
+export const flying = uniform(new Vector4(0, -99, 0, 0)) as N;
+/** How much of the sun gets past the ball. A shadow map redraws it on another grid of points in every frame, and on a white board that was a screen of dots; the shadow of a
+ *  sphere is a sum that one can do. `sun`: the way to it. */
+export const past = (sun: N): N => {
+  const from = positionWorld.sub(flying.xyz).toVar(), k = from.dot(sun).negate().toVar(), off = from.add(sun.mul(k)).length().toVar(), w = k.max(0).mul(0.004).add(0.003).toVar();
+  return smoothstep(flying.w.sub(w), flying.w.add(w), off).max(smoothstep(flying.w.mul(1.05), flying.w.mul(1.3), k).oneMinus()).max(flying.w.lessThan(0.01).select(1, 0));
+};
 /** The room that has the sun in it now, as its place in the world, or null. Gives back where that sun stands. */
 export function letIn(room: Matrix4 | null, toward = new Vector3()): Vector3 {
   within.value = room ? 1 : 0; if (room) { into.value.copy(room).invert(); toward.set(-WAY[0], -WAY[1], -WAY[2]).transformDirection(room); } return toward;
