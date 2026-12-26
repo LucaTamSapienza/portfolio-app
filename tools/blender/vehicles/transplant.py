@@ -34,7 +34,7 @@ spot = lambda n: ((SWATCH.index(n) % 16 + .5) / 16, 1 - (SWATCH.index(n) // 16 +
 CARS = {
     "five": dict(src="auto-r5", length=3.60, rules=[
         (r"^text|^Object_|Material_003|^Material-material|", r"^(text|material_0|Material\.003|Material)$", None), (r"steel-material\.001$|steel-material\.002$|rubber-material\.01[012]$", "", None),
-        ("", "^paint", "paint"), (r"^glass", "", "glass_side"), ("", "^headlight", "glass_clear"), (r"light_blink-material\.001", "", "glass_orange"), ("", "^light_blink", "glass_orange"), ("", "^light_break", "glass_red"),
+        ("", "^paint", "paint"), (r"^glass", "", "glass_side"), ("", "^headlight", "glass_clear"), ("", "^light_blink", "lens_orange"), ("", "^light_break", "glass_red"),
         (r"^mirror-material(\.001|\.002|\.004)?$", "", "reflector"), ("", "^mirror", "mirror"), ("", "^cloth", "seat"), (r"plastic-material\.(006|007|011|012)$", "", "trim_dark"), (r"plastic-material\.008$", "", "plastic_black"), ("", r"^Light\.001", "plastic_black"), (r"steel-material\.(005|006|007)$", "", "rim_silver"),
         ("", "^tire", "rubber"), ("", "^(rubber|Material.001)", "rubber"), ("", "^steel", "metal_dark")], wheel=(r"steel-material\.005$|^tire-material$", 1)),
     "box": dict(src="auto-uno", length=3.65, rules=[
