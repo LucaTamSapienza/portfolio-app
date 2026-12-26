@@ -4,9 +4,8 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, MeshBasicNodeMaterial, RGBAFormat, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { arrange, clear, type Look, type Soft } from "../core/matter.ts";
-import { softAt } from "../actors/lit.ts";
 import { daylight } from "../core/taau.ts";
-import { clamp, noise1, rng, smooth } from "../core/math.ts";
+import { clamp, rng, smooth } from "../core/math.ts";
 import type { Game } from "../game.ts";
 import { HaloSheet } from "../world/halo.ts";
 import type { Place } from "../world/place.ts";
@@ -94,14 +93,14 @@ export class Bolt {
 }
 
 /** Where a gutter has been broken for years the roof comes down in one place: a thread of water that wavers, tears and closes again, a dust of
- *  tiny splashes where it lands, and a dark tongue that runs from there to the kerb. Too quick to have a past: the water is drawn clean, like the drops. */
+ *  tiny splashes where it lands. What runs from there to the kerb is not drawn: on a pavement that is wet already it was a black bar. Too quick to have a past: the water is drawn clean, like the drops. */
 export class Spouts {
-  readonly mesh: Mesh; private tongue: Mesh | null = null; private power = uniform(0); private some = false;
+  readonly mesh: Mesh; private power = uniform(0); private some = false;
   constructor(readonly g: Game, place: Place) {
-    const r = rng(41), seen: number[] = [], P: number[] = [], F: number[] = [], K: number[] = [], idx: number[] = [], feet: { x: number; z: number; side: number; k: number }[] = [], { stage, rainfall: R } = g, wall = stage.wall, /** A phone gets the thread and a few crumbs, and no tongue on the pavement. */ [rows, dust] = stage.tier.lod === 1 ? [14, 8] : [28, 34];
+    const r = rng(41), seen: number[] = [], P: number[] = [], F: number[] = [], K: number[] = [], idx: number[] = [], { stage, rainfall: R } = g, wall = stage.wall, /** A phone gets the thread and a few crumbs. */ [rows, dust] = stage.tier.lod === 1 ? [14, 8] : [28, 34];
     const strip = (n: number, x: number, y: number, z: number, top: number, k: number, kind: number) => { const o = K.length; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { P.push(e, i / n, kind); F.push(x, y, z, top); K.push(k); if (e > 0 && i < n) { const a = o + i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } };
     for (const b of place.plan.buildings as { poly: [number, number][]; floors: number }[]) for (const [x, z] of b.poly) {
-      if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, X = x + (r() - 0.5) * 1.4, Z = z + side * 0.42, y = place.ground.height(X, Z), k = r(); strip(rows, X, y, Z, b.floors * 3.5 + 0.8, k, 0); feet.push({ x: X, z: Z, side, k });
+      if (x < 20 || x > 140 || z < 174 || z > 190 || seen.some((q) => Math.abs(q - x) < 7) || r() < 0.25) continue; seen.push(x); const side = z > 181.5 ? -1 : 1, X = x + (r() - 0.5) * 1.4, Z = z + side * 0.42, y = place.ground.height(X, Z), k = r(); strip(rows, X, y, Z, b.floors * 3.5 + 0.8, k, 0);
       for (let j = 0; j < dust; j++) strip(1, X, y, Z, r(), r(), 1);
     }
     this.some = K.length > 0; if (!this.some) strip(1, 0, -99, 0, 1, 0, 0);
@@ -122,21 +121,7 @@ export class Spouts {
     const along = f.mul(2).sub(1), line = exp(across.mul(across).mul(-3.2)).mul(along.mul(along).oneMinus()).mul(faint).mul(0.42);
     m.colorNode = varying((R.air as N).mul(0.6).add((R.warm as N).mul((R.lamp as N).w.mul(0.02)))); m.opacityNode = select(kind.greaterThan(0.5), line, dry.oneMinus().mul(smoothstep(0, 0.05, f)).mul(0.19)).mul(this.power).mul(wall ? smoothstep(-0.03, 0.03, positionView.z.sub(wall)) : 1); m.name = "spout"; m.toneMapped = false;
     this.mesh = new Mesh(geo, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "spouts"; this.mesh.renderOrder = 4; (wall ? stage.over : place.root).add(this.mesh); if (this.some) void stage.prepare(this.mesh).catch(() => {});
-    if (feet.length && stage.tier.lod !== 1) { this.tongue = run(feet, place); this.tongue.visible = false; if (g.soft) this.tongue.userData.soft = softAt(g.soft, 75, 1, 182); place.root.add(this.tongue); }
   }
-  update(rain: number) { this.mesh.visible = this.some && rain > 0.35; this.power.value = smooth(0.35, 0.8, rain); if (this.tongue) { this.tongue.visible = this.mesh.visible; ((this.tongue.material as MeshStandardNodeMaterial).userData.look as Look).opacity = this.power.value as number; } }
-  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); if (this.tongue) { this.tongue.removeFromParent(); this.tongue.geometry.dispose(); const m = this.tongue.material as MeshStandardNodeMaterial; m.userData.look.map?.dispose(); m.dispose(); } }
-}
-
-/** Water on its way to the kerb: a dark tongue that wanders, splits round what stands higher and drops over the edge. It lies on the pavement as the pavement lies. */
-function run(feet: { x: number; z: number; side: number; k: number }[], place: Place): Mesh {
-  const NX = 64, NY = 128, px = new Uint8Array(NX * NY * 4), LONG = 1.72, WIDE = 0.62, N = 9, M = 4;
-  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-    const v = (j + 0.5) / NY, u = ((i + 0.5) / NX) * 2 - 1, bend = (noise1(v * 3.1 + 7) - 0.5) * 0.7 * smooth(0, 0.3, v), half = 0.34 * smooth(-0.06, 0.1, v) * (1 - 0.45 * smooth(0.1, 0.45, v)) + (noise1(v * 11 + 3) - 0.5) * 0.2 + 0.06, d = Math.abs(u - bend) - half, fork = Math.abs(u - bend - 0.42 * smooth(0.45, 0.8, v)) - 0.1 * smooth(0.45, 0.6, v), o = (j * NX + i) * 4;
-    px[o + 3] = 200 * Math.max(smooth(0.09, -0.07, d + (noise1(i * 0.31 + j * 0.27) - 0.5) * 0.1), 0.85 * smooth(0.06, -0.04, fork)) * smooth(1, 0.7, Math.abs(u)) * smooth(0, 0.05, v) * smooth(1, 0.985, v);
-  }
-  const map = new DataTexture(px, NX, NY, RGBAFormat); map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true; const pos: number[] = [], uvs: number[] = [], nor: number[] = [], idx: number[] = [];
-  for (const q of feet) { const o = pos.length / 3; for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) { const v = j / N, u = (i / M) * 2 - 1, x = q.x + (u * WIDE) / 2 + (q.k - 0.5) * 0.5 * v, z = q.z - q.side * 0.16 + q.side * v * LONG; pos.push(x, place.ground.height(x, z) + 0.006, z); nor.push(0, 1, 0); uvs.push(q.k > 0.5 ? i / M : 1 - i / M, v); if (i && j) { const a = o + j * (M + 1) + i; idx.push(a, a - 1, a - M - 1, a - 1, a - M - 2, a - M - 1); } } }
-  const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); geo.setAttribute("uv", new BufferAttribute(new Float32Array(uvs), 2)); geo.setIndex(idx);
-  const o = new Mesh(arrange(geo), clear({ map, lit: 0, specular: 0.12, rough: 0.4 }, "stain")); o.name = "tongues"; o.receiveShadow = true; o.renderOrder = 1; o.userData.unseen = true; return o;
+  update(rain: number) { this.mesh.visible = this.some && rain > 0.35; this.power.value = smooth(0.35, 0.8, rain); }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); }
 }
