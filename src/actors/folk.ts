@@ -249,8 +249,9 @@ export class Traces {
   /** The dark under each shoe, as wide as a shoe and two fingers: it shrinks as the foot leaves the ground, and that is what makes a step a step. */
   shoes(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = this.v; for (const i of [0, 1] as const) { p.foot(i, v); const k = 1 - 0.75 * smooth(0.01, 0.16, v.y); this.patch(v.x, p.y + 0.001, v.z, s, c, 0.14 * k * p.size, 0.265 * k * p.size); } }
   private v = v3(0, 0, 0);
-  /** Somebody who sits: no light gets under his thighs, and little behind his calves. */
-  seat(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = p.joint(0, this.v), k = p.size; this.patch(v.x + s * 0.1, v.y - 0.092 * k, v.z + c * 0.1, s, c, 0.27 * k, 0.27 * k); p.foot(0, v); const x = v.x, z = v.z; p.foot(1, v); this.patch((x + v.x) / 2 - s * 0.1, p.y - 0.004, (z + v.z) / 2 - c * 0.1, s, c, 0.3 * k, 0.32 * k); }
+  /** Somebody who sits: no light gets under his thighs, and little behind his calves. Who perches on a wall has his hips over its edge: the dark lies on the stone behind him and stops there.
+   *  In front of the edge it hung in the air and cut his legs in two. */
+  seat(p: Person) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), v = p.joint(0, this.v), k = p.size, rim = /^perch/.test(p.move), back = rim ? -0.28 : -0.06; this.patch(v.x + s * back * k, v.y - (rim ? 0.008 : 0.092 * k), v.z + c * back * k, s, c, (rim ? 0.24 : 0.25) * k, 0.17 * k); p.foot(0, v); const x = v.x, z = v.z; p.foot(1, v); this.patch((x + v.x) / 2 - s * 0.08, p.y - 0.004, (z + v.z) / 2 - c * 0.08, s, c, 0.28 * k, 0.26 * k, 1); }
   /** `w` and `l`: half of what he covers; `own`: his shadow is already in the map of whatever stands still. */
   mark(x: number, y: number, z: number, yaw: number, w: number, l: number, tall = 1, own = false, one = true, eye?: Vector3, p?: Person) {
     const k = this.n++; if (k >= this.most) return; const s = Math.sin(yaw), c = Math.cos(yaw); if (one || eye) this.patch(x, y, z, s, c, one ? w * 1.1 : (this.wet ? 0.54 : 0.4) * tall, one ? l * 1.1 : (this.wet ? 0.58 : 0.44) * tall, 1) /* seen from a saddle twenty metres away half a metre of ground is three pixels, and on a wet square there is no long shadow to help */;
