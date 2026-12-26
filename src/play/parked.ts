@@ -38,5 +38,5 @@ export const panda: PlayMaker = (g: Game, place: Place): Play => {
     }
     g.hud.say("I sold it to buy the scooter I'm on."); await g.clock.wait(1.2);
   };
-  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at my old car", act, quiet: true, on: () => ({ x: m.x, y: place.ground.height(m.x, m.z) + 1.55, z: m.z }) }] };
+  return { spots: [{ id: "panda", x: m.x, z: m.z, r: 4.6, s: place.route.project(m.x, m.z).s, label: "Look at my old car", act, quiet: true, on: () => { const at = place.spots.get("sale")?.elements, x = at?.[12] ?? m.x, z = at?.[14] ?? m.z; return { x, y: place.ground.height(x, z) + 1.55, z }; } /* on the car, and not on the piece of road where he stops to look at it */ }] };
 };

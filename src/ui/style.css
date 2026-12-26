@@ -202,6 +202,6 @@ body:has(#ask:not([hidden])) #say { bottom: calc(168px + env(safe-area-inset-bot
   #to-sound { justify-content: center; } #to-sound span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .away #to-text, .away #to-colosseum span { display: none; }
   .touch #guide { left: auto; right: max(16px, env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); }
-  #say, body:has(#ask:not([hidden])) #say { bottom: calc(14px + env(safe-area-inset-bottom)); max-width: 48vw; font-size: 18px; } .touch #hint { left: auto; right: calc(max(16px, env(safe-area-inset-right)) + 104px); bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; }
+  #say, body:has(#ask:not([hidden])) #say { bottom: calc(14px + env(safe-area-inset-bottom)); max-width: 48vw; font-size: 18px; } /* a long line and what there is to do do not fit side by side */ .touch:has(#hint.on):not(.ending) #say { bottom: calc(68px + env(safe-area-inset-bottom)); } .touch #hint { left: auto; right: calc(max(16px, env(safe-area-inset-right)) + 104px); bottom: calc(12px + env(safe-area-inset-bottom)); transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .lost .thumb .hand, .lost .thumb .tap, .lost .thumb .way { animation: none; } .thumb .tap { opacity: .6; } #mark::after { animation: none; } #me, #say { transition: none !important; } .ending #who nav { animation: none; } }
