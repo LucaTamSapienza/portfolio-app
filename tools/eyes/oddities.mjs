@@ -1,10 +1,11 @@
 // The turns nobody writes in the script of a day: whoever is in a hurry, goes back, gets off, reads, runs into the fields.
 // Real keys and real buttons on the real page. One line for each trial, `ok` or `NO`.
-//   node tools/eyes/oddities.mjs [hurry] [skip] [cut] [words] [fields] [back] [take] [walk] [horn] [again] [--phone] [--webgl] [--dist=dist --assets=folder]
+//   node tools/eyes/oddities.mjs [hurry] [skip] [cut] [words] [fields] [back] [take] [walk] [horn] [again] [alone] [--phone] [--webgl] [--dist=dist --assets=folder]
 //   hurry   C from each place: the Colosseum, and there the same key is the list      skip    out of every scene halfway
 //   words   the text page over the running game, and back                             fields  off the road until there is no road
 //   back    the wrong way into the tunnel one has just left                           take    the bars, in the middle of a film take
 //   walk    off the scooter, around it, on again                                      horn    pigeons do not like it
+//   alone   into every scene, and then nobody touches anything: it has to end by itself
 //   again   the end of the day, and the first street once more                        cut     C in the middle of a scene: the old one must not go on in the new place
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -29,6 +30,10 @@ if (does("skip")) for (const [place, id] of [["borgata", "home"], ["borgata", "p
   const p = await open(place); await p.evaluate((id) => { const g = window.roma, s = g.playing.flatMap((q) => q.spots).find((q) => q.id === id); for (const q of g.playing) for (const o of q.spots) if (o !== s) o.done = true; g.stand(Math.max(2, s.s - (g.journey.place.open?.[0] ?? 0) - 24)); g.auto = g.alone = true; }, id);
   const at = await until(p, (r) => r.scene === id, 40); let out_ = null, card = null; if (at.after) { await live(p, 1.2); await p.keyboard.press("Escape"); if (id === "muretto") { card = await until(p, (r) => /come say hi/i.test(r.said), 12); await live(p, 1.5); await p.keyboard.press("Escape"); } out_ = await until(p, (r) => !r.scene, 14); } const on = out_?.after ? await live(p, 6) : null;
   say(`out of ${id} halfway`, !!at.after && !!out_?.after && !p.wrong.length, { in: at.after, card: card?.after, out: out_?.after, then: on && `${on.place} ${on.s} ${on.mode} ${on.v} m/s`, wrong: clean(p) }); await p.close();
+}
+if (does("alone")) for (const [place, id] of [["borgata", "home"], ["borgata", "piano"], ["borgata", "tweet"], ["sanlorenzo", "panda"], ["martes", "office"], ["minerva", "ask"]]) for (const by of ["key", "autopilot"]) {
+  const p = await open(place), found = await p.evaluate(async ([id, by]) => { const g = window.roma, s = g.playing.flatMap((q) => q.spots).find((q) => q.id === id); if (!s) return false; for (const q of g.playing) for (const o of q.spots) if (o !== s) o.done = true; g.stand(Math.max(2, s.s - (g.journey.place.open?.[0] ?? 0) - 6)); g.alone = by !== "key"; g.auto = !g.alone ? false : true; await g.simulate(0.5); void g.perform(s); return true; }, [id, by]);
+  const a = found ? await until(p, (r) => !r.scene, 90, 1) : null, then = a?.after ? await live(p, 5) : null; say(`nobody touches ${id}, in by ${by}`, !!a?.after && !p.wrong.length, { over: a?.after, then: then && `${then.place} ${then.s} ${then.mode} ${then.v} m/s`, wrong: clean(p) }); await p.close();
 }
 if (does("words")) {
   const p = await open("borgata"); await p.evaluate(() => { const g = window.roma; g.auto = g.alone = true; g.rider.bike.engineOn = true; }); await live(p, 2); await p.click("#to-text"); await p.waitForTimeout(700); await p.screenshot({ path: `${out}/odd-words${opt.phone ? "-phone" : ""}.jpg`, type: "jpeg", quality: 80 }); const a = await p.evaluate(() => ({ s: window.roma.ride.s, paused: window.roma.paused, seen: [0.2, 0.5, 0.9].every((k) => document.elementFromPoint(innerWidth * k, innerHeight * 0.6)?.closest("#text")) && +getComputedStyle(document.querySelector("#text")).opacity === 1, focus: document.activeElement?.id })); await p.keyboard.press("KeyC"); await p.keyboard.press("KeyW"); await p.waitForTimeout(600);
