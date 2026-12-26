@@ -10,7 +10,7 @@ import { arrange, matter, weather, type Look, type Soft } from "../core/matter.t
 import { smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
-import { freshener, odds, paneAt, panes, quarter, rack, seams, trinkets, wheels, type Parked } from "./odds.ts";
+import { freshener, maxi, odds, paneAt, panes, quarter, rack, seams, strips, trinkets, wheels, type Parked } from "./odds.ts";
 import { patina, streaks } from "./patina.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
 import { sheet } from "./sheet.ts";
@@ -78,13 +78,13 @@ function glaze(p: Piece[], pale?: [number, number]): Piece[] {
 }
 /** Before anything is painted on it: tyres, wheels, and what a van carries on its head. */
 function outfitted(k: string, p: Piece[], close: boolean, light?: boolean): Piece[] {
-  const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1], k === "hatch" ? 0.783 : 0, close ? 1 : 0.42);
+  const atlas = p.find((q) => q.src.name === "atlas"), kind = KINDS[k]; if (atlas && k === "maxi") { const body = p.find((q) => q.src.name === "paint"); if (body) maxi(body, atlas); } if (!atlas || !TYRES[k]) return p; wheels(atlas.geo, TYRES[k], LEFT[k][0], LEFT[k][1], k === "hatch" ? 0.783 : 0, close ? 1 : 0.42);
   const spot = close ? kind.pale : kind.blank, body = p.find((q) => q.src.name === "paint"), side = p.find((q) => q.src.name === "glass_side"), back = k === "hatch" && !light && spot && body && side ? quarter(body.geo, spot) : null;
   if (back) for (const [q, g] of [[side!, back.pane], [atlas, back.seal]] as const) { q.geo = mergeGeometries([q.geo, g])!; q.geo.userData.arranged = true; q.geo.computeBoundingSphere(); }
   // rubber around the glass is black, also when the sun is on it. On the simple model whatever is above the doors and is not paint is rubber, a wiper or a mirror
   if (body && !close && k !== "van") { const y = atlas.geo.attributes.position, c = atlas.geo.attributes.color; for (let i = 0; i < y.count; i++) if (y.getY(i) > 0.9) c.setXYZ(i, c.getX(i) * 0.3, c.getY(i) * 0.3, c.getZ(i) * 0.31); }
   // before the third window is cut: its seal is already there
-  const lines = body && spot && !light ? seams(body.geo, spot, close ? 0.0045 : 0.0065, close ? 0.007 : 0.01, k === "van" ? 1.12 : 0.955) : null; if (lines) { atlas.geo = mergeGeometries([atlas.geo, lines, ...(close && k !== "van" ? [freshener(spot!, MIRROR[k])] : [])])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); }
+  const lines = body && spot && !light ? seams(body.geo, spot, close ? 0.006 : 0.0095, close ? 0.013 : 0.018, k === "van" ? 1.12 : 0.955) : null; if (lines) { atlas.geo = mergeGeometries([atlas.geo, lines, ...(k !== "van" ? [strips(body!.geo, spot!)] : []), ...(close && k !== "van" ? [freshener(spot!, MIRROR[k])] : [])])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); }
   const more = !spot || light ? null : k === "van" ? rack(spot) : trinkets(spot, ...TOPS[k]); if (more) { atlas.geo = mergeGeometries([atlas.geo, more])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere(); } return p;
 }
 /** One mesh per material, wheels and doors where the model has them. */

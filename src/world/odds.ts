@@ -65,6 +65,38 @@ export function seams(paint: BufferGeometry, uv: [number, number], gap: number, 
   }
   if (!idx.length) return null; const g = new BufferGeometry(), m = pos.length / 3; g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("color", new Float32BufferAttribute(ink, 3)); for (const k of ["uv", "uv1"]) g.setAttribute(k, new Float32BufferAttribute(Array.from({ length: m * 2 }, (_, i) => uv[i % 2]), 2)); g.setIndex(idx); return arrange(g);
 }
+/** The strip of rubber along the doors that takes the blows of other people's doors, and under them the sill that nobody has ever washed. It follows the steel: at every hand the widest point of the body is asked for. */
+export function strips(paint: BufferGeometry, uv: [number, number]): BufferGeometry {
+  const P = paint.attributes.position, I = paint.index!, pos: number[] = [], nor: number[] = [], ink: number[] = [], idx: number[] = [], A = new Vector3(), B = new Vector3(), C = new Vector3();
+  /** How far out the side is at this height and this far along: the triangle that is there. */
+  const out = (y: number, z: number) => { let best = 0; for (let t = 0; t < I.count; t += 3) { A.fromBufferAttribute(P, I.getX(t)); if (A.x < 0.3) continue; B.fromBufferAttribute(P, I.getX(t + 1)); C.fromBufferAttribute(P, I.getX(t + 2)); const d = (B.y - C.y) * (A.z - C.z) + (C.z - B.z) * (A.y - C.y); if (Math.abs(d) < 1e-9) continue; const a = ((B.y - C.y) * (z - C.z) + (C.z - B.z) * (y - C.y)) / d, b = ((C.y - A.y) * (z - C.z) + (A.z - C.z) * (y - C.y)) / d; if (a < -1e-3 || b < -1e-3 || a + b > 1.001) continue; best = Math.max(best, a * A.x + b * B.x + (1 - a - b) * C.x); } return best; };
+  for (const [y, h, thick, rgb] of [[0.5, 0.021, 0.009, [0.024, 0.024, 0.025]], [0.315, 0.03, 0.003, [0.07, 0.062, 0.052]]] as const) for (const side of [-1, 1]) {
+    let last: [number, number] | null = null; for (let z = -0.72; z <= 0.74; z += 0.073) {
+      const lo = out(y - h, z), hi = out(y + h, z); if (!lo || !hi) { last = null; continue; } const n = pos.length / 3;
+      for (const [x, q, nx, ny] of [[lo, y - h, 0.3, -1], [lo + thick, y - h * 0.8, 0.9, -0.4], [hi + thick, y + h * 0.8, 0.9, 0.4], [hi, y + h, 0.3, 1]] as const) { pos.push(x * side, q, z); const l = Math.hypot(nx, ny); nor.push((nx / l) * side, ny / l, 0); ink.push(...rgb); }
+      if (last) for (let j = 0; j < 3; j++) { const a = last[0] + j, b = n + j; side > 0 ? idx.push(a, a + 1, b + 1, a, b + 1, b) : idx.push(a, b + 1, a + 1, a, b, b + 1); } last = [n, z];
+    }
+  }
+  const g = new BufferGeometry(), m = pos.length / 3; g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("color", new Float32BufferAttribute(ink, 3)); for (const k of ["uv", "uv1"]) g.setAttribute(k, new Float32BufferAttribute(Array.from({ length: m * 2 }, (_, i) => uv[i % 2]), 2)); g.setIndex(idx); return arrange(g);
+}
+/** The big scooter left the factory with a brick for a silencer and its footboards hung in the air. The brick goes, a can takes its place: oval, tapered, a dark guard on it and a bracket up to the frame; and one fairing runs from the shield to the tail, with the board inside it. */
+export function maxi(body: { geo: BufferGeometry }, atlas: { geo: BufferGeometry }) {
+  const P = atlas.geo.attributes.position, U = atlas.geo.attributes.uv; let uv: [number, number] = [0.5, 0.5];
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (x < -0.095 && x > -0.262 && y > 0.285 && y < 0.495 && z > -1.09 && z < -0.63) { uv = [U.getX(i), U.getY(i)]; P.setXYZ(i, -0.16, 0.39, -0.8); } }
+  const sheet = (rows: Vector3[][], rgb: number[] | null, at: [number, number], round: boolean, heart?: Vector3[]) => {
+    const w = rows[0].length, g = new BufferGeometry(), idx: number[] = []; g.setAttribute("position", new Float32BufferAttribute(rows.flat().flatMap((v) => [v.x, v.y, v.z]), 3)); for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < (round ? w : w - 1); i++) { const a = j * w + i, b = j * w + ((i + 1) % w); idx.push(a, b, a + w, b, b + w, a + w); }
+    // turned outwards, whichever way it was drawn
+    const v = rows.flat(), n = v[idx[1]].clone().sub(v[idx[0]]).cross(v[idx[2]].clone().sub(v[idx[0]])), c = heart ? heart[0] : new Vector3(0, 0.3, 0); if (n.dot(v[idx[0]].clone().sub(c)) < 0) for (let t = 0; t < idx.length; t += 3) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]];
+    g.setIndex(idx); g.computeVertexNormals(); const m = v.length; g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: m * 3 }, (_, i) => (rgb ? rgb[i % 3] : 1)), 3)); for (const k of ["uv", "uv1"]) g.setAttribute(k, new Float32BufferAttribute(Array.from({ length: m * 2 }, (_, i) => at[i % 2]), 2)); return arrange(g);
+  };
+  const oval = (z: number, a: number, b: number, x = -0.165, y = 0.385) => Array.from({ length: 18 }, (_, i) => { const t = (i / 18) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); return new Vector3(x + a * Math.sign(c) * Math.abs(c) ** 0.86, y + b * Math.sign(s) * Math.abs(s) ** 0.86 - (z + 0.62) * 0.09, z); }), can = [new Vector3(-0.165, 0.4, -0.84)], STEEL = [0.3, 0.295, 0.29], BLACK = [0.035, 0.035, 0.037];
+  const made = [sheet([oval(-0.6, 0.012, 0.016, -0.14, 0.345), oval(-0.63, 0.044, 0.056, -0.155, 0.36), oval(-0.68, 0.06, 0.084), oval(-0.74, 0.064, 0.09), oval(-0.98, 0.061, 0.086), oval(-1.0, 0.055, 0.08)], STEEL, uv, true, can), sheet([oval(-1.0, 0.057, 0.082), oval(-1.055, 0.05, 0.07), oval(-1.068, 0.03, 0.044), oval(-1.05, 0.018, 0.024), oval(-1.05, 0.001, 0.001)], BLACK, uv, true, can),
+    sheet([-0.72, -0.8, -0.88, -0.95].map((z) => oval(z, 0.07, 0.096).slice(5, 13)), BLACK, uv, false, can)], { bar, done } = bars(uv); bar([-0.105, 0.44, -0.78], [-0.09, 0.6, -0.7], 0.004, 0.016, BLACK); bar([-0.1, 0.35, -0.61], [-0.07, 0.27, -0.42], 0.016, 0.016, [0.16, 0.13, 0.11]); made.push(done());
+  atlas.geo = mergeGeometries([atlas.geo, ...made])!; atlas.geo.userData.arranged = true; atlas.geo.computeBoundingSphere();
+  const V = body.geo.attributes.uv, spot: [number, number] = [V.getX(0), V.getY(0)], low = [[0.6, 0.36], [0.5, 0.21], [0.4, 0.145], [0.15, 0.135], [-0.1, 0.14], [-0.24, 0.19], [-0.42, 0.29]], high = [[0.56, 0.48], [0.47, 0.35], [0.38, 0.272], [0.15, 0.262], [-0.08, 0.27], [-0.22, 0.33], [-0.4, 0.42]], wide = [0.19, 0.208, 0.215, 0.217, 0.215, 0.205, 0.186];
+  const sides = [-1, 1].map((s) => sheet(low.map(([z, y], i) => { const [z1, y1] = high[i], w = wide[i]; return [new Vector3(s * (w - 0.05), y, z), new Vector3(s * (w - 0.012), y + 0.012, z), new Vector3(s * w, y + (y1 - y) * 0.45, z + (z1 - z) * 0.45), new Vector3(s * (w - 0.004), y1 - 0.01, z1), new Vector3(s * (w - 0.035), y1, z1)]; }), null, spot, false, [new Vector3(0, 0.25, 0.1)]));
+  body.geo = mergeGeometries([body.geo, ...sides])!; body.geo.userData.arranged = true; body.geo.computeBoundingSphere();
+}
 /** A cardboard fir tree that stopped smelling in the spring, on its string under the mirror. */
 export function freshener(uv: [number, number], at: [number, number, number]): BufferGeometry { const { bar, done } = bars(uv), [x, y, z] = at, green = [0.03, 0.17, 0.07]; bar([x, y, z], [x, y - 0.05, z], 0.0012, 0.0012, [0.5, 0.48, 0.4]); [[0.05, 0.062, 0.011], [0.062, 0.078, 0.02], [0.078, 0.094, 0.028], [0.094, 0.108, 0.036], [0.108, 0.124, 0.006]].forEach(([a, b, w]) => bar([x, y - a, z], [x, y - b, z], 0.0016, w, green)); return done(); }
 /** Steel tube bent into a rack, tied planks and a folded tarpaulin on it: a van that goes to the market never goes empty. */

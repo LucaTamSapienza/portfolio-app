@@ -187,6 +187,7 @@ def main():
         meshes.append({"key": key, "kind": kind, "chunk": chunk, "mat": mat, "lm": lm, "tris": len(F), "own": int((~lent).sum())})
     # one stone without a place in the lightmap would take it away from all that is drawn with it, and in the rain a whole wall would shine like the open sky: a few railings go on their own, a wall never
     for i, ((c, m), D) in enumerate(S.bag.merged()):
+        if m == "sidewalk" and o.place == "sanlorenzo": m = "flags"      # the one district whose pavements are still laid in slabs; for everybody who asks where one may walk they are pavements like the others
         has = D[7] >= 0
         if has.all() or not has.any(): store(f"m{i}", "still", c, m, D, bool(has.all())); continue
         if m != "prop": raise SystemExit(f"light asked for and lost: {c} {m}, {int((~has).sum())} points of {len(has)}")

@@ -142,7 +142,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
       const n = matOf(m), name = m.name.replace(/^(rich|lite)_/, ""), k = `${name}|${n}|${way ?? ""}`; let b = blocks.get(k); if (!b) blocks.set(k, (b = { n, name, g: [], way })); b.g.push(settle(m, n === "kerb"));
     }
     // a wire ten metres up is thinner than the sun: its shadow would be a row of dots, the real one is not there at all
-    for (const { n, name, g, way } of blocks.values()) { const o = add(g.length > 1 ? mergeGeometries(g) : g[0], n, name, !["asphalt", "sidewalk", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(name)); if (g.length > 1) { o.geometry.computeBoundingSphere(); g.forEach((q) => q.dispose()); } if (name.startsWith("farbr")) small.push(o); if (way) (way === "near" ? near : past).push(o); }
+    for (const { n, name, g, way } of blocks.values()) { const o = add(g.length > 1 ? mergeGeometries(g) : g[0], n, name, !["asphalt", "sidewalk", "flags", "sampietrini", "decal", "net", "far"].includes(n) && !/^(far|under|cables)/.test(name)); if (g.length > 1) { o.geometry.computeBoundingSphere(); g.forEach((q) => q.dispose()); } if (name.startsWith("farbr")) small.push(o); if (way) (way === "near" ? near : past).push(o); }
     blocks.clear();
   };
   gather(S); let gone = false, /** The aged walls came with somebody already in front of them: they wait until nobody is. */ held = false;

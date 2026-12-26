@@ -80,6 +80,8 @@ export function traffic(place: Place) {
   const white = spot(), red = spot(), a = new Vector3(), side = new Vector3(), dir = new Vector3(), l = place.level, soft = l ? { info: l.info.probes, data: l.probes.map.image.data as Uint32Array } : null; let t = 40;
   /* street lamps that nobody baked for what moves: enough to tell a car from a hole */ const lamplight = (x: number, y: number, zz: number, k = 1) => { const c = softAt(soft!, x, y, zz); for (const m of c.at) m.elements.forEach((v, q) => (m.elements[q] = Math.max(v, [0.13, 0.082, 0.042][q % 3] * k))); return c; };
   for (const m of open(place, z)) { if (soft) m.userData.soft = lamplight(z.bus[0][0], place.ground.height(z.bus[0][0], z.bus[0][1]), z.bus[0][1], 1.5); place.root.add(m); }
+  // somebody has just turned the key: one of the cars asleep by the arches has its lamps on
+  const one = place.plan.props.find((p) => p.type === "car_panda_white"), front = one && place.ground.height(one.x, one.z) + 0.62; if (one) for (const s of [-0.52, 0.52]) for (const [list, long] of [[white, 1.68], [red, -1.68]] as const) list.push(new Vector3(one.x + Math.sin(one.yaw) * long + Math.cos(one.yaw) * s, front! + (long < 0 ? 0.12 : 0), one.z + Math.cos(one.yaw) * long - Math.sin(one.yaw) * s));
   const meshes = [flares(white, new Color(1, 0.86, 0.66), 1.6, 0.0036), flares(red, new Color(1, 0.05, 0.015), 0.8, 0.0032)]; meshes.forEach((m) => place.root.add(m));
   return (dt: number, eye: Vector3) => {
     t += dt;

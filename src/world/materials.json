@@ -22,6 +22,7 @@
     "asphalt": {"set": "asphalt"},
     "sampietrini": {"set": "sampietrini"},
     "sidewalk": {"set": "asphalt_new", "gain": 2.35},
+    "flags": {"set": "asphalt_new", "gain": 2.35},
     "dirt": {"set": "dirt"},
     "land": {"set": "grass"},
     "grass": {"set": "grass"},
