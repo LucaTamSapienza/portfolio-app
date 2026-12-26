@@ -33,7 +33,7 @@ const KINDS: Record<string, Kind> = {
   van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 15, far: 300, paints: { white: [[0.56, 0.56, 0.545]], any: [[0.34, 0.35, 0.36]] } },
   ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.54, 0.53, 0.49]] } },
   // forty years old and still under a sheet every night
-  cover: { files: ["car_hatch_lod1", "car_hatch_lod1"], size: [0.9, 2.04, 2.5], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
+  cover: { files: ["car_box_lod1", "car_box_lod1"], size: [0.86, 1.95, 2.36], close: -1, far: 200, paints: { any: [[1, 1, 1]] } },
   // sheet steel of sixty years ago, and the big one of who crosses the city twice a day: with the one that is ridden, no two in a row are the same
   old: { files: ["scooter_old", "scooter_old_lod1"], size: [0.3, 0.88, 1.2], close: 11, far: 150, paints: { any: [[0.62, 0.57, 0.44], [0.3, 0.45, 0.36], [0.4, 0.035, 0.03], [0.2, 0.36, 0.44], [0.55, 0.55, 0.52], [0.09, 0.16, 0.12]] } },
   maxi: { files: ["scooter_maxi", "scooter_maxi_lod1"], size: [0.34, 1.12, 1.51], close: 11, far: 150, paints: { any: [[0.075, 0.078, 0.084, 0.6], [0.5, 0.51, 0.52, 0.8], [0.54, 0.54, 0.525], [0.035, 0.06, 0.13, 0.5], [0.16, 0.022, 0.026, 0.4]] } },
@@ -45,13 +45,13 @@ export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { f
 /** How faded, how dirty, a number of its own, where its wheels are. Two cars in five have a roof that has seen too much sun. */
 export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.62 + 0.6 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
-const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], five: [0.658, 1.225, -1.225, 0.085], box: [0.681, 1.191, -1.191, 0.078], hatch: [0.71, 1.22, -1.28, 0.095], van: [0.74, 1.32, -1.36, 0.1] };
+const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], five: [0.658, 1.225, -1.225, 0.085], box: [0.681, 1.191, -1.191, 0.078], van: [0.74, 1.32, -1.36, 0.1] };
 /** Where the aerial stands (height, metres ahead of the middle) and where the third brake light is. */
 const TOPS: Record<string, [[number, number], [number, number, number]]> = { panda: [[1.415, 0.14], [1.33, -1.35, 0.1]], five: [[1.33, 0.12], [1.17, -1.42, 0.1]], box: [[1.425, -0.95], [1.32, -1.47, 0.12]] };
 /** Under the mirror inside. */
 const MIRROR: Record<string, [number, number, number]> = { panda: [0, 1.25, 0.3], five: [0, 1.15, 0.27], box: [0, 1.22, 0.36] };
 /** How big the wheel is and how much the front ones were left turned. */
-const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], five: [0.2714, 0.24], box: [0.272, -0.22], hatch: [0.295, 0], van: [0.305, 0.16] };
+const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], five: [0.2714, 0.24], box: [0.272, -0.22], van: [0.305, 0.16] };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
 const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[22, 0.5], [42, 0.24], [75, 0.1]] as const, /** Metres beyond which paint and the rest are one thing. */ FOLD = 20;
 /** Whatever stands on two wheels, and how far each one leans: the old one is up on its stand. */
@@ -180,7 +180,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
       else if (tone === "sale") put(p.x, p.z, p.yaw, 0, list[0], sale);
       else { const at = settled(p); put(at.x, at.z, at.yaw, 0, list[Math.floor(r(5) * list.length)], spots, far); }
     }
-    const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = outfitted(k, flatten(rough, change), false, o.light), by = (n: string) => made.find((q) => q.src.name === n)?.geo; for (const s of list) cars.push({ kind: k, m: s.m, seed: s.seed, glass: by("glass_side"), paint: by("paint") }); const lo = cloth ? sheet(made, flatten(cloth, (c) => c.getObjectByName(o.light ? "sheet" : "sheet_far")?.removeFromParent()), TYRES.hatch, LEFT.hatch[0], !!o.light) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
+    const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = outfitted(k, flatten(rough, change), false, o.light), by = (n: string) => made.find((q) => q.src.name === n)?.geo; for (const s of list) cars.push({ kind: k, m: s.m, seed: s.seed, glass: by("glass_side"), paint: by("paint") }); const lo = cloth ? sheet(made, flatten(cloth, (c) => c.getObjectByName(o.light ? "sheet" : "sheet_far")?.removeFromParent()), TYRES.box, LEFT.box[0], !!o.light) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
     if (k === "old") { add(spots, (o) => o.getObjectByName("helmet")?.removeFromParent()); add(back); } else add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale, back]) for (const { m, far } of l) if (!rare(far)) signs.push({ kind: k, m, text: l === sale ? "sale" : "", far: far ?? kind.far });
     const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share).then((l) => { const i = f.names.indexOf("atlas"); if (!o.light && share < 0.3 && TYRES[k] && kind.blank && i >= 0) l[i] = shod(l[i], TYRES[k], LEFT[k][0], kind.blank); return l; }))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } };
     if (o.light) pack.later(async () => { if (!gone) await lighter(SLIM); });

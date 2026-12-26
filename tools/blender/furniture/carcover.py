@@ -1,5 +1,5 @@
 """A fitted sheet over a car, sewn and let go:  blender -b --factory-startup -P carcover.py -- car.glb out.json
-The cut follows the outline of the car and is a size too big, as they all are. It falls, an elastic gathers the hem under the
+The cut follows the outline of the car and is a size too big, as they all are, in heavy stuff that folds wide. It falls, an elastic gathers the hem under the
 bumpers, and the mirrors, that come out only once the cloth has landed, pull at it. Processor only, three minutes."""
 import json
 import os
@@ -9,7 +9,7 @@ import numpy as np
 from mathutils.geometry import convex_hull_2d
 
 src, out = sys.argv[sys.argv.index("--") + 1:][:2]
-STEP, LOOSE, LONG, HEM, END = .036, .026, .035, .19, 90
+STEP, LOOSE, LONG, HEM, END = .036, .018, .022, .27, 90
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; bpy.ops.import_scene.gltf(filepath=os.path.abspath(src))
 ob = [o for o in S.objects if o.type == "MESH"]; bpy.ops.object.select_all(action="DESELECT")
 for o in ob:
@@ -22,7 +22,7 @@ m = car.modifiers.new("solid", "REMESH"); m.mode = "VOXEL"; m.voxel_size = .032;
 V = np.array([v.co for v in car.data.vertices]); y0, y1, top = V[:, 1].min(), V[:, 1].max(), V[:, 2].max(); print("CAR", V.min(0).round(2), V.max(0).round(2), len(V))
 
 # the mirrors are folded in when the sheet comes down
-MIRROR, WAIST = (np.abs(V[:, 0]) > .80) & (V[:, 2] > .80), .80
+MIRROR, WAIST = (np.abs(V[:, 0]) > .79) & (V[:, 2] > .80), .79
 car.shape_key_add(name="Basis"); key = car.shape_key_add(name="out"); basis = car.data.shape_keys.key_blocks["Basis"]
 flat = V.copy(); flat[MIRROR, 0] = np.sign(V[MIRROR, 0]) * (WAIST - .03 + .06 * (np.abs(V[MIRROR, 0]) - WAIST))
 basis.data.foreach_set("co", flat.astype("f4").ravel()); car.data.vertices.foreach_set("co", flat.astype("f4").ravel()); key.data.foreach_set("co", V.astype("f4").ravel())
@@ -54,7 +54,7 @@ rest = np.array([v.co for v in o.data.vertices]); edge = {v.index for e in b.edg
 g = o.vertex_groups.new(name="hem"); d = np.min(np.linalg.norm(rest[:, None, ::1] - rest[sorted(edge)][None], axis=2), 1); ends = np.clip((np.abs(rest[:, 1] - (y0 + y1) / 2) - (y1 - y0) / 2 + .55) / .45, 0, 1); pull = np.clip(1 - d / .055, 0, 1) * (.35 + .65 * ends)
 for k in np.nonzero(pull > .02)[0]:
     g.add([int(k)], float(pull[k]), "REPLACE")
-c = o.modifiers.new("cloth", "CLOTH"); q = c.settings; q.quality = 7; q.mass = .3; q.tension_stiffness = 45; q.compression_stiffness = 6; q.shear_stiffness = 5; q.bending_stiffness = 5; q.tension_damping = 8; q.compression_damping = 2; q.air_damping = 2; q.vertex_group_shrink = "hem"; q.shrink_min = 0; q.shrink_max = .22
+c = o.modifiers.new("cloth", "CLOTH"); q = c.settings; q.quality = 7; q.mass = .5; q.tension_stiffness = 45; q.compression_stiffness = 6; q.shear_stiffness = 5; q.bending_stiffness = 22; q.tension_damping = 8; q.compression_damping = 2; q.air_damping = 2; q.vertex_group_shrink = "hem"; q.shrink_min = 0; q.shrink_max = .22
 q = c.collision_settings; q.collision_quality = 4; q.distance_min = .006; q.use_self_collision = True; q.self_distance_min = .005; q.self_friction = 2
 bpy.ops.mesh.primitive_plane_add(size=12); f_ = bpy.context.object; f_.modifiers.new("c", "COLLISION"); f_.collision.thickness_outer = .004; f_.collision.cloth_friction = 30
 c.point_cache.frame_end = END
@@ -64,7 +64,7 @@ e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); q = np.arr
 E = np.array([ed.vertices for ed in e.edges]); E = np.vstack([E, E[:, ::-1]]); rim = np.zeros(len(q), bool); rim[sorted(edge)] = True; E = E[~rim[E[:, 0]] | rim[E[:, 1]]]; n = np.maximum(np.bincount(E[:, 0], minlength=len(q)), 1)[:, None]   # the hem only listens to the hem
 def relax(q, k):
     m = np.zeros_like(q); np.add.at(m, E[:, 0], q[E[:, 1]]); return q + (m / n - q) * k
-for _ in range(14):                                                                    # a crease shorter than a hand is the machine's, not the cloth's: there and back, so that the rest does not shrink
+for _ in range(22):                                                                    # a crease shorter than a hand is the machine's, not the cloth's: there and back, so that the rest does not shrink
     q = relax(relax(q, .52), -.545)
 print("DOWN", q.min(0).round(2), q.max(0).round(2)); lay = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], -1).round(4).ravel().tolist()
 json.dump({"P": lay(q), "rest": lay(rest), "F": F.ravel().tolist(), "hem": sorted(map(int, edge))}, open(out, "w"))   # tools/assets/carcover.mjs takes it from here
