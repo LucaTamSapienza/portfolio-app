@@ -88,9 +88,10 @@ class Pack {
   }
 }
 export const pack = new Pack();
-/** Loaded by an <img>, which asks on its own. */
+/** Loaded by an <img>, which asks on its own: sent for ahead of time, they would travel twice. */
 const LONE = /^tex\/fabric\/|\.png$/;
-DefaultLoadingManager.setURLModifier((url) => { const p = pathOf(url); return p !== null && LONE.test(p) ? pack.picture(p) : url; });
+// an <img> never comes through `fetch`: under the name the game knows, every picture it asks for is missing once the files have travelled
+DefaultLoadingManager.setURLModifier((url) => { const p = pathOf(url); return p !== null && /\.(webp|png)$/.test(p) ? pack.picture(p) : url; });
 
 /** Anybody who fetches something of the game gets it unpacked. */
 if (wire) globalThis.fetch = async (input, init) => {
