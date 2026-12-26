@@ -28,7 +28,10 @@ def used(s, c, r):
     """The top of a bench keeps a diary: rings of tins, burns, drops of every colour the house has had."""
     w = s.n("ShaderNodeNewGeometry").outputs["Position"]; big, mid = s.noise(1.3, 6, .65, w), s.noise(7, 8, .7, w); c = s.mix(s.math("MULTIPLY", s.ramp(big, .38, .62), .55), c, s.mix(1.0, c, lin("#8a6a48"), "MULTIPLY")); c = s.mix(s.math("MULTIPLY", s.ramp(mid, .60, .70), .5), c, lin("#2a1f17"))
     def spot(x, z, rad, thick): d = s.n("ShaderNodeVectorMath", operation="DISTANCE"); s.L.new(w, d.inputs[0]); d.inputs[1].default_value = (x, -z, TOP); v = d.outputs["Value"]; return s.math("MULTIPLY", s.math("SUBTRACT", s.ramp(v, rad + .003, rad), s.ramp(v, rad - thick, rad - thick - .004), True), s.ramp(s.noise(14, 5, .6, w), .36, .52))
-    for x, z, q, t, col, a in ((.33, 4.66, .085, .006, "#c4bfb0", .8), (-.30, 4.93, .062, .005, "#33506b", .75), (.98, 4.93, .085, .005, "#2a1f17", .8), (-.15, 4.67, .040, .004, "#2a1f17", .6), (.70, 4.98, .035, .036, "#1c1611", .55)): c = s.mix(s.math("MULTIPLY", spot(x, z, q, t), a), c, lin(col))
+    for x, z, q, t, col, a in ((-.30, 4.93, .062, .005, "#33506b", .75), (.98, 4.93, .085, .005, "#2a1f17", .8), (-.15, 4.67, .040, .004, "#2a1f17", .6), (.70, 4.98, .035, .036, "#1c1611", .55)): c = s.mix(s.math("MULTIPLY", spot(x, z, q, t), a), c, lin(col))
+    # the photograph is a metre wide and an eye comes to forty centimetres: fibres as thin as a pencil line, and pores, on top of it
+    thin = s.n("ShaderNodeMapping"); thin.inputs["Scale"].default_value = (1, 26, 26); s.L.new(w, thin.inputs["Vector"]); fibre = s.noise(21, 4, .72, thin.outputs[0]); pore = s.ramp(s.noise(46, 3, .6, thin.outputs[0]), .60, .70)
+    c = s.mix(s.math("MULTIPLY", s.ramp(fibre, .56, .40), .42), c, s.mix(1.0, c, lin("#6e5136"), "MULTIPLY")); c = s.mix(s.math("MULTIPLY", s.ramp(fibre, .55, .72), .22), c, lin("#c3a67c")); c = s.mix(s.math("MULTIPLY", pore, .5), c, lin("#241912"))
     v = s.n("ShaderNodeTexVoronoi"); v.inputs["Scale"].default_value = 11; s.L.new(w, v.inputs["Vector"]); drop = s.math("MULTIPLY", s.ramp(v.outputs["Distance"], .075, .055), s.ramp(s.noise(2.2, 3, .5, w), .52, .58)); return s.mix(s.math("MULTIPLY", drop, .85), c, lin("#b9b4a4")), r
 def shell(m):
     s = Solid("shell"); wall, x = m["wall"], W / 2
@@ -59,7 +62,7 @@ OPENED = math.radians(86)
 def bench(m):
     s = Solid("bench"); z0, z1, L = 4.60, 5.33, 2.36; R = random.Random(2); d = (z1 - z0) / 4; k = m["wood_top"]
     for i in range(4): s.box((R.uniform(-.012, .012), TOP - .024 + R.uniform(-.0012, .0012), z0 + d * (i + .5)), (L + R.uniform(-.02, .02), .048, d - .004 - R.random() * .003), k, .004, seg=2, rot=(0, R.uniform(-.002, .002), 0))
-    s.make()["atlas"] = "room"; s = Solid("bench_edge"); s.box((0, TOP - .0238, z0 - .003), (L + .022, .0496, .012), k, .003, seg=2); s.make(sharp_=3.0)["atlas"] = "room"      # the strip nailed along the front: whoever sits down has it a hand from the eyes, and it needs three times the pixels of the planks behind it
+    s.make(sharp_=1.7)["atlas"] = "room"; s = Solid("bench_edge"); s.box((0, TOP - .0238, z0 - .003), (L + .022, .0496, .012), k, .003, seg=2); s.make(sharp_=3.0)["atlas"] = "room"      # the strip nailed along the front: whoever sits down has it a hand from the eyes, and it needs three times the pixels of the planks behind it
     s = Solid("bench_frame")
     for x in (-L / 2 + .10, L / 2 - .10):
         for z in (z0 + .08, z1 - .06): s.box((x, (TOP - .05) / 2, z), (.088, TOP - .05, .088), m["wood_leg"], .005)
@@ -161,7 +164,7 @@ def shelf(m):
         g = Solid("screws"); r = .037; h = (.052, .070, .034)[i]; g.lathe([(0, .003), (r - .004, .002), (r, .006), (r, h), (r * .5, h + .004), (0, h + .002)], m["screws"], 16); g.lathe([(r + .001, h), (r + .001, .078), (r - .004, .088)], m["jar_glass"], 18, cap=False); g.lathe([(r - .003, .086), (r - .002, .103), (r - .004, .105), (0, .1045)], m[("lid_gold", "lid_white", "lid_green")[i]], 20); g.make((x, t, z - .02 + .02 * (i % 2)))["atlas"] = "room"
 def on_bench(m):
     shelf(m); put(model("food_apple_01", None, 700, age=(.1, .0)), (-.34, TOP, 5.17), (.1, 1, 0), .82, atlas="room"); put(model("television_02", None, 1500, age=(.45, .6)), (-1.78, 0, 5.12 - .02), (0, math.pi * .5 + .5, 0), .95, atlas="room")
-    s = Solid("tape_roll"); s.lathe([(.030, 0), (.047, 0), (.0475, .001), (.0475, .018), (.047, .019), (.030, .019), (.0295, .018), (.0295, .001), (.030, 0)], m["insulating"], 28); s.make((-.235, TOP, 4.985))["atlas"] = "room"
+    s = Solid("tape_roll"); s.lathe([(.030, 0), (.047, 0), (.0475, .001), (.0475, .018), (.047, .019), (.030, .019), (.0295, .018), (.0295, .001), (.030, 0)], m["insulating"], 28); s.make((-.332, TOP, 4.978))["atlas"] = "room"
     s = Solid("syringe"); s.cyl((0, .006, 0), .0055, .062, m["lid_white"], 12, "x"); s.cyl((.040, .006, 0), .0022, .016, m["resist"], 8, "x"); s.cyl((-.045, .006, 0), .0035, .034, m["resist"], 8, "x"); s.cyl((-.063, .006, 0), .0075, .002, m["resist"], 10, "x"); s.box((-.028, .006, 0), (.003, .004, .022), m["lid_white"], .001); s.make((.10, TOP, 4.625), (0, .5, 0))["atlas"] = "room"
     s = Solid("ties"); Rr = random.Random(5); [s.tube([(x + .0012 * i, .0012 + i * .0010, z_) for x, z_ in ((-.06 + .012 * k, .004 * math.sin(k * .8 + i) + i * .003) for k in range(11))], .0011, m["nylon_ties"], 4) for i in range(7)]; s.make((-.30, TOP, 4.885), (0, .3, 0))["atlas"] = "room"
     s = Solid("rag"); s.sheet(lambda u, v: ((u - .5) * .27 + .03 * noise.noise(Vector((v * 3, 1, 5))), .004 + .040 * abs(noise.noise(Vector((u * 3.1, v * 2.6, 3)))) + .014 * abs(noise.noise(Vector((u * 9, v * 8, 4)))), (v - .5) * .21 + .03 * noise.noise(Vector((u * 3, 2, 5)))), 30, 24, m["rag"], up=True); s.make((1.02, TOP + .001, 4.71), (0, .7, 0))["atlas"] = "room"
