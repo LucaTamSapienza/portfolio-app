@@ -105,6 +105,13 @@ def lantern():
         for k in range(6):
             t0, t1 = k * np.pi / 3, (k + 1) * np.pi / 3; A, B, C, D = (v3(np.cos(t) * r, y, .72 + np.sin(t) * r) for t, r, y in ((t0, .105, -.06), (t1, .105, -.06), (t1, .185, .30), (t0, .185, .30))); n = unit(np.cross(D - A, B - A)); p.b.add(p.n, "glass", [A, B, C, D], n, [(0, 2, 1), (0, 3, 2)], [(0, 1.3), (.1, 1.3), (.1, 1.6), (0, 1.6)], (1, 1, 1, .5), (.06, 0, 0, 0)); p.tube([A, D], .007, 4, **T)
     return b
+def uplight(p):
+    """The lamp in the ground that washes a monument: a cast box on a bracket, its glass leaning back towards the wall. Its back looks at +z."""
+    T = dict(tint=col("#2a2b2a"), own=0, rough=.55, grime=.6); a = np.radians(38); up, back = v3(0, np.cos(a), -np.sin(a)), v3(0, np.sin(a), np.cos(a)); c = v3(0, .165, 0)
+    p.box(c, (.36, .13, .22), rot=(v3(1, 0, 0), up, back), bevel=.012, **T); p.box((0, .03, .02), (.30, .06, .16), **T)
+    for x in (-.19, .19): p.box((x, .11, .0), (.012, .20, .05), **T)
+    for k in range(5): p.box(c - up * .075 + v3(-.14 + .07 * k, 0, 0) + back * .02, (.008, .03, .18), rot=(v3(1, 0, 0), up, back), faces="lrdfb", **T)
+    q = c + up * .067; p.b.add(p.n, "glass", [q - v3(.155, 0, 0) + back * .088, q + v3(.155, 0, 0) + back * .088, q + v3(.155, 0, 0) - back * .088, q - v3(.155, 0, 0) - back * .088], up, [(0, 1, 2), (0, 2, 3)], [(0, 1.3), (.1, 1.3), (.1, 1.6), (0, 1.6)], (1, 1, 1, .5), (.06, 0, 0, 0))
 def ashlar(w, h):
     """The frame of a street door in real blocks: joints of four millimetres, worn edges, a sill hollowed by a century of shoes."""
     @reach(-w / 2 - .39, w / 2 + .39, 0, h + .7, "trim")

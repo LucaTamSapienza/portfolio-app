@@ -65,12 +65,12 @@ export class Goddess {
   }
   /** Patches that breathe under the surface where the lamps are: warm in the middle, green where the water takes over. */
   private lampsUnderWater() {
-    // the lamp lies on the bottom: what arrives up here is a wide green cloud, cut to pieces by the ripples it comes through, and no disc anywhere
+    // the lamp lies on the bottom: what arrives up here is a wide green cloud, softly folded by the ripples it comes through, with no disc in it and no bright threads: those belong to a swimming pool at noon
     const n = 256, c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = n; const im = x.createImageData(n, n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const u = (i - n / 2 + 0.5) / (n / 2), v = (j - n / 2 + 0.5) / (n / 2), a = u + 0.09 * Math.sin(v * 13 + 2 * Math.sin(u * 5)) + 0.04 * Math.sin(v * 31 + u * 9), b = v + 0.08 * Math.sin(u * 11 + 1.7 * Math.sin(v * 6 + 1)) + 0.035 * Math.sin(u * 27 - v * 8);
-      const d = Math.hypot(a, b), edge = Math.max(0, 1 - Math.hypot(u, v)), net = (1 - Math.abs(Math.sin(a * 11 + 1.6 * Math.sin(b * 7)))) ** 3 + (1 - Math.abs(Math.sin(b * 12 + 1.8 * Math.sin(a * 6 + 2)))) ** 3, wave = 0.35 + 0.75 * Math.min(1.4, net), k = (Math.exp(-d * d * 5) * 0.42 * wave + Math.exp(-d * d * 26) * 0.34 * (0.25 + net)) * Math.min(1, edge * 4), core = Math.exp(-d * d * 16) * Math.min(1, 0.3 + net * 0.6), o = (j * n + i) * 4;
-      im.data[o] = 96 + 130 * core; im.data[o + 1] = 160 + 40 * core; im.data[o + 2] = 116 + 10 * core; im.data[o + 3] = Math.min(255, k * 255);
+      const d = Math.hypot(a, b), edge = Math.max(0, 1 - Math.hypot(u, v)), net = (1 - Math.abs(Math.sin(a * 11 + 1.6 * Math.sin(b * 7)))) ** 3 + (1 - Math.abs(Math.sin(b * 12 + 1.8 * Math.sin(a * 6 + 2)))) ** 3, wave = 0.62 + 0.26 * Math.min(1.3, net), k = (Math.exp(-d * d * 5) * 0.42 * wave + Math.exp(-d * d * 26) * 0.30 * (0.55 + 0.3 * net)) * Math.min(1, edge * 4), core = Math.exp(-d * d * 16) * Math.min(1, 0.5 + net * 0.25), o = (j * n + i) * 4;
+      im.data[o] = 104 + 122 * core; im.data[o + 1] = 142 + 50 * core; im.data[o + 2] = 108 + 14 * core; im.data[o + 3] = Math.min(255, k * 255);
     }
     x.putImageData(im, 0, 0);
     const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace; this.maps.push(map); const quads = [[2.6, 4.9, 1.9], [3.5, -1.5, 2.2], [-3.2, -1.7, 2.2], [-6.9, 2.7, 1.1], [-3.6, 3.0, 1.3]].map(([X, Z, s], i) => new PlaneGeometry(s * 2.3, s * 2.3).rotateX(-Math.PI / 2).rotateY(i * 1.9).applyMatrix4(new Matrix4().makeTranslation(-X, 0.012, Z))), look: Look = { map, lit: 0, specular: 0, shine: 1, ripple: 0.3, opacity: 0.7 };

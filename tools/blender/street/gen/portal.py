@@ -94,6 +94,9 @@ def build(S):
         # the wing of the wall comes down and ends: above its top and past its end there is no wall to write on
         def air(sg): return [(k * .4, k * .4 + .4, -99 if max(abs(q) for q in e) > reach[sg] - .1 else B.y + min(float(prof(q)) for q in e) + .25, 999) for k in range(12) for e in [(sg * 9.6 - 2.4 + k * .4, sg * 9.6 - 2 + k * .4)]]
         for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, air(sg), rng, 1.4)
+        # the stone round a mouth is warm because two lanterns hang on it, outside its pilasters
+        if S.night and S.plan.name == "minerva":
+            for x in (-7.55, 7.55): q = O + U * x + UP * 3.7 + N * .01; S.parts.place("lantern", K.lantern(), q, float(np.arctan2(N[0], N[2])), 1, "#ffffff", .5); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, .95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
         # an iron railing where somebody could fall on the road, the green that comes over the wall, and the hill the road goes under
         for a in np.arange(-7.2 - 2.4 * int((left[0] - 7.2) / 2.4), right[0] - 2.3, 2.4): S.parts.place("mouthrail", K.rail(2.4, 1.05, .13), O + U * (a if U @ np.cross(UP, N) > 0 else a + 2.4) + UP * (float(prof(a + 1.2)) + .13) - N * .22, float(np.arctan2(N[0], N[2])), 1, IRON[1], rng.random())
         for a in np.arange(-reach[-1] + .5, reach[1] - .6, 2.4):

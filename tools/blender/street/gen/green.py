@@ -215,7 +215,7 @@ class Upright:
         if c is None: return False
         A, B, _ = c; X = lambda u, v: u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]; return bool(((X(b - a, A - a) * X(b - a, B - a) < 0) & (X(B - A, a - A) * X(B - A, b - A) < 0)).any())
 
-PAVED = {"sidewalk", "asphalt", "sampietrini", "slab", "paving", "cement", "kerb", "sill"}
+PAVED = {"sidewalk", "asphalt", "sampietrini", "slab", "course", "paving", "cement", "kerb", "sill"}
 ROOTED = re.compile(r"(weed|grass|dry|tall|straw|bramble|hedge\dl?$)")
 # what a tree lets fall: quarter of the sheet, see S.lay
 DROPS = {"pine": "pine", "cypress": "pine", "tree_plane": "plane", "lemon": "crumbs", "oleander": "robinia"}
