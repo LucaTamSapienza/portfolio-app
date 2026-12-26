@@ -19,7 +19,7 @@ export const trail = (lean: any, rain: any): any => {
   const w = positionWorld, e = normalize(cameraPosition.sub(w)).toVar(), l = tail.at.sub(w).toVar(), d = l.length().max(0.05).toVar(), h = e.add(l.div(d)).toVar(), s = h.xz.div(h.y.max(0.05)), a = normalize(e.xz.add(1e-5)).toVar(), up = dot(s, a).add(lean.y.mul(2.2)), side = s.x.mul(a.y).sub(s.y.mul(a.x)).add(lean.x);
   // and even where it is dry a metre of road blushes under the lens
   const stripe = exp(up.div(0.3).pow(2).negate()).mul(exp(side.div(0.05).pow(2).negate()).mul(0.75).add(exp(side.div(0.15).pow(2).negate()).mul(0.25))).mul(smoothstep(4, 1.5, d)), blush = exp(dot(l.xz, l.xz).div(-0.42)).mul(0.9);
-  return vec3(1, 0.035, 0.016).mul(stripe.mul(rain.mul(0.06).add(0.012)).add(blush.mul(rain.mul(0.013).add(0.012)))).mul(tail.on);
+  return vec3(1, 0.035, 0.016).mul(stripe.mul(rain.mul(0.026).add(0.012)).add(blush.mul(rain.mul(-0.002).add(0.01)))).mul(tail.on);
 };
 
 export class Beam extends SpotLight {
