@@ -8,7 +8,7 @@ p.square("plaza", "travertine", [[27, 74], [27, 146], [-27, 146], [-27, 74]], 0)
 p.road("viale", { width: 9, walkL: 3, walkR: 3, surface: "asphalt", pts: [[0, -34], [0, 0], [0, 40], [0, 75]] });
 p.road("uscita", { width: 7, walkL: 2.5, walkR: 2.5, surface: "asphalt", pts: [[26, 110], [60, 110], [100, 110], [134, 110]] });
 p.building({ id: "rettorato", style: "rettorato", floors: 4, color: "travertine", poly: [[27, 147], [-27, 147], [-27, 163], [27, 163]], seed: 1 });
-p.out.colliders.boxes.push([0, 142.2, 15.6, 5, 0]); // its steps
+p.out.colliders.boxes.push([0, 142.2, 17.3, 5, 0]); // its steps
 // nobody gets stuck in a corner: a wheel that ends up there slides out
 for (const s of [1, -1]) for (const [x, z] of [[16.2, 146.7], [27.7, 146.7], [27.6, 74]]) p.out.colliders.boxes.push([s * x, z, 1, 1, Math.PI / 4]);
 p.building({ id: "west", style: "rationalist", deep: true, floors: 3, color: "brick", poly: [[-28, 74], [-28, 146], [-42, 146], [-42, 74]], seed: 2 });
@@ -46,5 +46,7 @@ p.prop("bench_stone", -22.6, 86, Math.PI / 2, { box: [1.05, 0.3] }).prop("bench_
 p.prop("bin", -22.5, 88.1, Math.PI / 2, { r: 0.24, full: true });
 // and the students, who come in threes: what stands here at seven in the evening goes home at eight
 for (const [type, x, z, yaw] of [["scooters", -25.3, 91.2, -Math.PI / 2], ["car_panda_white", -25.6, 114.6, 0.02], ["car_hatch_grey", -25.7, 120.9, Math.PI], ["car_panda_red", -25.6, 133.4, 0], ["scooters", 25.3, 92.4, Math.PI / 2], ["car_hatch_white", 25.6, 98.6, Math.PI - 0.03], ["car_hatch_blue", 25.6, 137.6, 0.03]]) p.prop(type, x, z, yaw, { box: type === "scooters" ? [1.3, 1] : [0.9, 2.05], extra: 1 });
+// The row that is always there, noses to the steps, in front of a sign that says no parking: two gaps, because somebody has just left. The ones in the middle would stand behind the shield, where nobody can see them
+for (const [type, x, yaw] of [["car_hatch_blue", -16.6, 0.04], ["car_panda_red", -14.1, -0.03], ["car_hatch_white", -11.7, 0.02], ["car_panda_white", -9.2, Math.PI + 0.03], ["car_hatch_grey", -6.6, 0.01], ["car_panda_sand", 6.5, -0.04], ["car_hatch", 9.0, 0.03], ["car_panda_green", 13.9, Math.PI - 0.02], ["car_hatch_white", 16.4, 0.05]]) p.prop(type, x, 133.6 + 0.25 * Math.sin(x * 3), yaw, { box: [0.9, 2.05], extra: 1 });
 p.prop("transenna", -13.9, 84.6, Math.PI + 0.1, { box: [1.15, 0.2] }).prop("transenna", -16.0, 85.4, Math.PI - 0.62, { box: [1.15, 0.2] });
 export default p;

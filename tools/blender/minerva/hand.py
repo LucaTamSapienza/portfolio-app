@@ -30,6 +30,13 @@ K = SHAFT / GROW * 1000; rr = np.hypot(p[:, 0], p[:, 1]); R1 = R0 * 1.06
 p[:, :2] *= np.where(rr < R1, K * .97 / R1, np.sqrt(np.maximum(rr ** 2 + (K * .97) ** 2 - R1 ** 2, 0)) / np.maximum(rr, 1e-6))[:, None]
 p = p * GROW / 1000
 
+# ---- a marble hand is not hollow: the hole for the shaft was drilled last, and between the fingers and the bronze there is stone
+def core(z0, z1, r, n=40, m=26):
+    a = np.arange(n) / n * 2 * np.pi; z = np.linspace(z0, z1, m); wob = 1 + .035 * np.sin(z[:, None] * 9 + 2 * a) + .025 * np.sin(z[:, None] * 23 + 3 * a + 1); P = np.stack([np.cos(a)[None] * r * wob, np.sin(a)[None] * r * wob, np.repeat(z[:, None], n, 1)], -1).reshape(-1, 3); P = np.vstack([P, [0, 0, z0], [0, 0, z1]]); F = []
+    for i in range(m - 1): F += [t for k in range(n) for t in ((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n), (i * n + k, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))]
+    F += [(m * n, (k + 1) % n, k) for k in range(n)] + [(m * n + 1, (m - 1) * n + k, (m - 1) * n + (k + 1) % n) for k in range(n)]; return P, np.array(F)
+rr = np.hypot(p[:, 0], p[:, 1]); grasp = np.percentile(p[(rr > SHAFT * 1.25) & (rr < SHAFT * 2.0), 2], [1.5, 98.5]); print("GRASP", grasp.round(3)); cP, cF = core(grasp[0] + .07, grasp[1] - .07, SHAFT * 1.27); I = np.vstack([I, cF + len(p)]); p = np.vstack([p, cP])
+
 # ---- the wrist breaks: a plane across it, not square, and everything behind it is gone. Closed, then made of one skin
 o = body(p, I); bm = bmesh.new(); bm.from_mesh(o.data); n = unit(BREAK[1]); at = np.array(BREAK[0]); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=at, plane_no=n, clear_outer=True)
 rim = [e for e in bm.edges if e.is_boundary]; bmesh.ops.holes_fill(bm, edges=rim, sides=0); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free()
@@ -50,8 +57,8 @@ def noise(q, f, seed):
 p0 = soft(p, 3); nn = normals(p0); broad = ((p0 - soft(p0, 90)) * nn).sum(1); fine = ((p0 - soft(p0, 14)) * nn).sum(1); lift = np.clip(.85 * broad + .90 * fine, -.07, .045); p = p0 + nn * soft(lift, 2)[:, None]
 # ---- marble does not bend, it snaps: flat faces, a grain, a sharp edge with small bites out of it
 def snap(p, at, n, reach, seed, rough=1.0):
-    n = unit(n); h = (p - at) @ n; near = np.linalg.norm(p - at, axis=1) < reach; face = .040 * noise(p, 2.6, seed) + .020 * noise(p, 7, seed + 1) + .008 * noise(p, 19, seed + 2) + .004 * noise(p, 44, seed + 3)
-    conch = .030 * np.abs(np.sin(9 * np.linalg.norm(p - at - n * .1, axis=1) + 3 * noise(p, 2, seed + 4))) ** 3; over = h - (face - conch) * rough; k = near & (over > 0); q = p.copy(); q[k] -= np.outer(over[k], n); return q, k
+    n = unit(n); h = (p - at) @ n; near = np.linalg.norm(p - at, axis=1) < reach; face = .040 * noise(p, 2.6, seed) + .024 * noise(p, 7, seed + 1) + .013 * noise(p, 19, seed + 2) + .0085 * noise(p, 44, seed + 3)
+    conch = .010 * np.abs(np.sin(9 * np.linalg.norm(p - at - n * .1, axis=1) + 3 * noise(p, 2, seed + 4))) ** 3; over = h - (face - conch) * rough; k = near & (over > 0); q = p.copy(); q[k] -= np.outer(over[k], n); return q, k
 done = np.zeros(len(p), bool)
 def chip(a, z, deep, tilt, reach, seed):
     # where a ray from the shaft, at this angle and height, comes out of the hand

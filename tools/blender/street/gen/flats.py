@@ -40,13 +40,13 @@ def slats(p, w, y1, y0, z, skew=0.0, out=0.0, both=False, own=1, base=(1, 1, 1),
     """Roller shutter from y1 down to y0. `out` leans it away from the wall, `skew` is a strap that has slipped on one side, `slip` the one slat that has left its rail."""
     n = max(1, round((y1 - y0) / pitch)); d = v3(0, -np.cos(out), np.sin(out)) * (y1 - y0) / n; f = v3(0, np.sin(out), np.cos(out)); O = v3(0, y1, z); P, N, T, F = [], [], [], []
     for k in range(n):
-        s = skew * min(1, (k + 1) / 3); b = len(P); g = 1 - .10 * ((k * 7) % 3 == 0)
+        s = skew * min(1, (k + 1) / 3); b = len(P); g = (1.0, .86, .95, .80, 1.04, .91, .97)[(k * 5 + n) % 7] * (1.10 - .24 * (k / n) ** 2)      # sixty summers: the top keeps its paint under the lintel, the foot is dirty where hands and rain get
         for sx in (-1, 1):
             for e, m in ((0, 1.0), (1, .66)): P.append(O + d * (k + e) + X * sx * w / 2 + Y * sx * s + f * (.010 * (1 - e)) + ((Y * -.05 + f * .022) * (sx > 0) if k == slip else 0)); N.append(unit(f + Y * .30)); T.append((*(np.array(base) * m * g), .5))
         F += [(b + 1, b + 3, b + 2), (b + 1, b + 2, b)]
-    p.b.add(p.n, "prop", P, N, F, (.3, .3), T, (.5, 0, own, .22))
+    p.b.add(p.n, "prop", P, N, F, (.3, .3), T, (.78, 0, own, .30))
     if both: p.b.add(p.n, "prop", P, -f, [t[::-1] for t in F], (.3, .3), [(*(np.array(base) * .55), .5)] * len(P), (.6, 0, own, .3))
-    e = O + d * n; p.box((0, e[1] - .012, e[2] + .004), (w, .035, .022), rough=.45, tint=tuple(np.array(base) * .8), own=own, faces="fdu", rot=None if not skew else (unit(X + Y * skew * 2 / w), unit(Y - X * skew * 2 / w), Z))
+    e = O + d * n; p.box((0, e[1] - .012, e[2] + .004), (w, .035, .022), rough=.72, tint=tuple(np.array(base) * .74), own=own, faces="fdu", rot=None if not skew else (unit(X + Y * skew * 2 / w), unit(Y - X * skew * 2 / w), Z))
 def frame(p, w, h, c, z=PANE, cw=.055, middle=True):
     T = dict(tint=K.col(c), rough=.42, own=0, grime=.2)
     for x, f in ((-w / 2 + cw / 2, "fr"), (w / 2 - cw / 2, "fl")): p.box((x, h / 2, z), (cw, h, .05), faces=f, **T)
@@ -214,11 +214,11 @@ def crown(S, ch, poly, y, rng):
     for _ in range(int(rng.integers(3, 6))): q = poly[0] + (poly[1] - poly[0]) * rng.uniform(.05, .95); q = q + (c - q) * rng.uniform(.03, .10); S.parts.place("dish", K.dish, v3(q[0], y + .55, q[1]), 2.4 + rng.normal(0, .12), rng.uniform(.8, 1.1))
 
 def palazzina(S, b):
-    from .palazzo import COLORS, Wall, sides, top
+    from .palazzo import COLORS, Wall, sides, top, shown
     rng = np.random.default_rng(7000 + b["seed"] * 13 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .1; T = fl + n * H; tint = np.array(shade(COLORS[b.get("color", "cream")], rng, .04)); tint = tuple(tint * .76 + tint.mean() * np.array([1.02, 1, .97]) * .24); age = float(np.clip(rng.beta(2, 3), .1, .7)); pil = b.get("pilotis"); office = b["id"] == "office"
     brick, solid, trimmed = rng.random() < .35, rng.random() < .5 and not office, rng.random() < .6; iron = rng.choice(["#5d6660", "#d3cfc4", "#3c4a3e", "#7c8078"]); roll = SHUTTERS[b["seed"] % len(SHUTTERS)]; fr = rng.choice(list(FRAMES)); awn = rng.choice(["#3f6b4e", "#b5612f", "#c9a24a", "#4d6f86"]); bal = (.74, .71, .66) if rng.random() < .6 else tint; back = 5.2 if pil else 0
     for i, a, U, w, N, kind, by in W:
-        front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; us, m = bays(w); nb = len(us); o.levels = [fl + f * H for f in range(1, n)] if front else []; F = Facade(S, o, rng, roll, fr, trimmed, kind != "back"); di = nb // 2
+        front = kind == "front"; o = Wall(S, ch, a, U, w, N, tint, age, rng.uniform(0, 40, 2), 7 if front else 4 if kind == "side" else 2.5); y0 = min(o.g0, o.g1) - .4; us, m = bays(w); nb = len(us); o.levels = [fl + f * H for f in range(1, n)] if front else []; F = Facade(S, o, rng, roll, fr, trimmed, kind != "back" or shown(S, b, a, U, w, N)); di = nb // 2
         if kind == "party":
             if T + .5 > by + .2: o.skin(by - .3, T + .5, foot=False)
             continue
@@ -231,29 +231,56 @@ def palazzina(S, b):
         void = None      # under the first floor of a house on pillars there is no wall: the corner is open too, and nothing hangs there
         if pil and not front:
             q, Nf = next((q[1], q[4][[0, 2]]) for q in W if q[5] == "front"); far = [abs(float((e - q) @ Nf)) for e in (a, a + U[[0, 2]] * w)]; void = None if min(far) > 1 else (0.0, back) if far[0] < far[1] else (w - back, w); void and o.voids.append((*void, y0, fl + H - .3))      # a back that meets the front is open at that end too
-        for f in range(0 if not front else 1, n):
+        turn = None if front or not F.seen else flank(S, b, o, F, us, m, fl, n, void, i, dict(iron=iron, awn=awn, tint=OCHRE if office else tuple(np.clip(np.array(bal) * .55 + np.array(tint) * .45, 0, .85)) if not brick else None))
+        for f in range(0 if not front else 1, n if turn is None else 0):
             y = fl + f * H
             if front and office: offices(S, o, rng, us, y, f, (2, (nb - 1) // 2)); f == n - 1 and late(S, rng); continue
             for k, u in enumerate(us):
                 if front: F.put(u - .75, y + .06, 1.5, 2.4); F.put(u + .95, y + 1.0, 1.1, 1.45); continue
                 if void and f == 0 and void[0] - .3 < u + .65 and u - .65 < void[1] + .3: continue
-                F.put(u, y + 1.0, 1.3, 1.45, bars=f == 0 and kind != "back")
-                if rng.random() < .16: o.hang("aircon", K.aircon, u + 1.25, y + 1.5)
+                F.put(u, y + 1.0, 1.1, 1.45, bars=f == 0 and kind != "back")
         gy = fl + H - .3; low = (front or kind == "side") and not pil
         if low: o.skin(y0, gy, "slab", TRAVERTINE, cap=False)
         if front and office: faded(S, o, rng, us, gy, T, fl)
         if void: x0, x1 = (void[1], w) if void[0] == 0 else (0.0, void[0]); o.skin(y0, gy, "plaster", cap=False, u0=x0, u1=x1)
-        (front and office) or o.skin(gy if low or void or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
-        for f in range(1, n + 1): (kind != "back") and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.71, .595, .58), mask=(.4, 0, .2, 0), dens=4)
+        if turn is not None and not (brick and kind != "back"): painted(o, turn, gy if low or void else y0, T, not low, 300 + 17 * b["seed"] + i)
+        else: (front and office) or o.skin(gy if low or void or (pil and front) else y0, T, "brick" if brick and kind != "back" else "plaster", (.95, .93, .9) if brick and kind != "back" else None, foot=not low)
+        for f in range(1, n + 1): (kind != "back" or turn is not None) and o.band(fl + f * H - .3, [(0, 0), (.03, .0), (.03, .26), (0, .27)], mat="cement", col=(.71, .595, .58), mask=(.4, 0, .2, 0), dens=4)
         if front: [balcony(S, o, fl + f * H, us, m, rng, solid, bal, age, iron, awn, office, f) for f in range(1, n)]
         if kind != "back":
             u = w - .18; y = gy + .05 if void and void[0] < u < void[1] else o.g0 + .1
             while y < T - .4: l = min(3.0, T - .3 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#8a7a66"); y += l
             S.tags(o, fl, w, [h for h in o.holes if h[2] < fl + 2] + [(*v, 0) for v in o.voids], rng, .25)
-        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)], mat="cement", col=(.71, .595, .58), mask=(.5, 0, .3, 0), dens=4)
+        o.band(T - .02, [(0, 0), (.12, .02), (.12, .5), (-.1, .52)] if office else [(0, 0), (.08, .02), (.10, .13), (.38, .17), (.38, .50), (-.1, .52)], mat="cement", col=(.71, .595, .58), mask=(.5, 0, .3, 0), dens=4)
     top(S, ch, poly, T + .1, rng); crown(S, ch, poly, T + .4, rng); c = poly.mean(0); ax = unit(v3(poly[1][0] - poly[0][0], 0, poly[1][1] - poly[0][1])); S.bag.box(ch, "plaster", v3(c[0], T + 1.6, c[1]), ax, UP, np.cross(ax, UP), (np.linalg.norm(poly[1] - poly[0]) * .55, 3.0, np.linalg.norm(poly[2] - poly[1]) * .5), tint=(*tint, .3), dens=2, faces="lrfbu")
 
 OCHRE = (.77, .655, .525)
+def flank(S, b, o, F, us, m, fl, n, void, i, look):
+    """The end of a house, when one sees it. It used to be the same window forty times. On the drawings there was a kitchen with its balcony, a bathroom and
+    a bedroom, one above the other, so there are three columns here, each with its own opening; the windows are the ones of the front, no new kinds but the small one."""
+    from .palazzo import room
+    rng = np.random.default_rng([b["seed"], i, 1963]); k_ = len(us); o.levels = [fl + f * H for f in range(1, n)]; mid = [k for k in range(k_) if (k_ < 3 or 0 < k < k_ - 1) and room(S, b, o, us[k])]; cook = int(rng.choice(mid)) if mid else -1; rest = [k for k in range(k_) if k != cook]; bath = int(rng.choice(rest)) if k_ > 2 else -1; wide = 2.7
+    for f in range(n):
+        y = fl + f * H
+        for k, u in enumerate(us):
+            if void and f == 0 and void[0] - .3 < u + .65 and u - .65 < void[1] + .3: continue
+            if k == bath: o.hole(u, y + 1.45, .6, .9, .22); o.part("wz_bath", K.window(.6, .9, "plain", .22), u, y + 1.45, 0, F.roll); o.part("sill_0.6", K.sill(.6), u, y + 1.45, 0, "#b8ae9b"); continue
+            if k != cook or not f: F.put(u, y + 1.0, 1.1, 1.45, bars=f == 0); f and rng.random() < .13 and o.hang("aircon", K.aircon, u + 1.15, y + .45); continue
+            F.put(u - .1, y + .06, 1.5, 2.4); o.slabs.append((u - wide / 2, u + wide / 2, y + .01)); S.bag.box(o.ch, "cement", o.at(u, y - .08, D / 2 - .06), o.U, UP, o.N, (wide, .17, D - .12), bevel=.012, tint=(*CONCRETE, .6), mask=(.6, 0, 1, 0), dens=6)
+            S.parts.place("rail_2.7", K.rail(2.7, 1.0, .12), o.at(u - wide / 2, y, D - .17), o.yaw, 1, look["iron"], rng.random())
+            for x in (u - wide / 2 + .02, u + wide / 2 - .02): S.parts.place("rail_1.3", K.rail(1.3, 1.0, .12), o.at(x, y, D - .17), o.yaw + np.pi / 2, ((D - .17) / 1.3, 1, 1), look["iron"], rng.random())
+            if rng.random() < .4: o.part("awning", K.awning, u, y + 2.72, .02, look["awn"], (wide / 3.1, rng.uniform(.6, 1.2), rng.uniform(.6, .75)))
+            elif rng.random() < .4: K.laundry(S, o.name, o.at, o.yaw, u, y + 1.0, D - .1)
+    return (us[cook] - m / 2 + .05, us[cook] + m / 2 - .05, look["tint"]) if cook >= 0 and look["tint"] is not None else (0.0, 0.0, o.tint)
+def painted(o, turn, y0, T, foot, seed):
+    """That wall in its two paints, as on the front, with sixty years of rain under the sills."""
+    rng = np.random.default_rng(seed); a, b, light = turn; D_ = skin.Damp(seed, .5 if foot else .0, .3 if foot else .0, .5, True, slow=.36, dark=.3 if foot else 0); D_.splash = (.40, .3 if foot else .0)
+    for h in o.holes:
+        if h[2] > y0 + .3 and h[3] - h[2] < 2:
+            for q in (h[0] - .02, h[1] + .02): rng.random() < .75 and D_.run(q, h[2] - .05, rng.uniform(.5, 1.7), rng.uniform(.05, .11), rng.uniform(.25, .5))
+    for _ in range(3): D_.run(rng.uniform(.4, o.w - .4), T - .05, rng.uniform(1.2, 3.4), rng.uniform(.14, .30), rng.uniform(.25, .42))
+    for x0, x1, tint in ((0.0, a, o.tint), (a, b, light), (b, o.w, o.tint)):
+        if x1 - x0 > .05: skin.wall(o, y0, T, "plaster", tint, damp=D_, fine=T - .1, step=1.7, u0=x0, u1=x1, eaves=True, foot=0)
 def faded(S, o, rng, us, y0, T, fl):
     """The front of the office: two paints, as the sixties wanted, the deep one on the parts that stand alone and a lighter one behind the balconies. Then
     sixty years of rain: under every sill, at the ends of the slabs, and along the gutter that leaks where the two paints meet."""
@@ -295,5 +322,5 @@ def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office, f=1):
                 if not u0 + .2 < x < u1 - .2: continue
                 p = o.at(x, y + .01, D - .3)
                 if rng.random() < .2: continue
-                potted.put(S, p, o.yaw + rng.uniform(0, 6), rng.uniform(.8, 1.3), rng)
+                turn, big = o.yaw + rng.uniform(0, 6), rng.uniform(.8, 1.3); np.hypot(*(np.array([q[:2] for q in S.plan.d["route"]]) - p[[0, 2]]).T).min() < 32 and potted.put(S, p, turn, big, rng)      # a geranium behind another house is a thousand triangles that nobody meets
     if office: porch.lived(S, o, y, f, us, seg, D, {"cooler": cooler}, awn)

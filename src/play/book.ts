@@ -65,7 +65,7 @@ export function print(f: Fact, scale: number): CanvasTexture {
   // the gutter swallows light
   const g = x.createLinearGradient(PW - 150, 0, PW + 150, 0); g.addColorStop(0, "rgb(70 46 24 / 0)"); g.addColorStop(0.36, "rgb(70 46 24 / .16)"); g.addColorStop(0.5, "rgb(44 28 14 / .78)"); g.addColorStop(0.64, "rgb(70 46 24 / .16)"); g.addColorStop(1, "rgb(70 46 24 / 0)"); x.fillStyle = g; x.fillRect(PW - 150, 0, 300, PH);
   // the lamps are in the water, down on her side: a page this near to them is never as bright at the far corner
-  const near = x.createRadialGradient(SW * 0.86, PH * 1.05, PH * 0.15, SW * 0.86, PH * 1.05, SW * 1.02); near.addColorStop(0, "rgb(255 226 170 / .2)"); near.addColorStop(0.3, "rgb(255 226 170 / 0)"); near.addColorStop(0.42, "rgb(38 34 52 / 0)"); near.addColorStop(1, "rgb(38 34 52 / .42)"); x.fillStyle = near; x.fillRect(0, 0, SW, PH);
+  const near = x.createRadialGradient(SW * 0.86, PH * 1.05, PH * 0.15, SW * 0.86, PH * 1.05, SW * 1.02); near.addColorStop(0, "rgb(255 196 118 / .34)"); near.addColorStop(0.36, "rgb(255 206 140 / 0)"); near.addColorStop(0.44, "rgb(52 72 122 / 0)"); near.addColorStop(1, "rgb(44 62 112 / .46)"); x.fillStyle = near; x.fillRect(0, 0, SW, PH);
   // the strip: edges of many sheets, headband, a page full of lines too small to read
   for (let i = 0; i < EDGES; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 112; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(BAND + i, PH, 16, STRIP); }
   { const [X, Y, W, H] = LABEL; x.fillStyle = "#e4d8bb"; x.fillRect(X, Y, W, H); x.strokeStyle = RED; x.lineWidth = 7; x.strokeRect(X + 26, Y + 26, W - 52, H - 52); x.lineWidth = 2; x.strokeRect(X + 40, Y + 40, W - 80, H - 80); x.fillStyle = INK; x.textAlign = "center"; const name = / /.test(f.title) ? f.title : f.title.replace(/-/g, "-\n"); let px = 128, t: string[]; do { font((px -= 4), "600"); t = wrapText(x, name, W - 130); } while (px > 40 && (t.length * px * 1.06 > H - 120 || (t.length > 2 && name === f.title) || t.some((l) => x.measureText(l).width > W - 130))); t.forEach((l, i) => x.fillText(l, X + W / 2, Y + H / 2 + px * 0.34 + (i - (t.length - 1) / 2) * px * 1.06)); }
@@ -108,7 +108,7 @@ const LINE = (() => {
 /** Left half, right half, then every line of every leaf that turns. */
 const HALVES = 2, JOINTS = HALVES + LEAVES * BENDS;
 /** Paper in the street is not the paper of a lit room: a third of its white goes. */
-const DUSK = new Color(0.66, 0.65, 0.62);
+const DUSK = new Color(0.80, 0.79, 0.76), LIT = new Color(1.24, 1.22, 1.20); /* what is lost to the light of each line (darken), given back */ const TO = new Vector3();
 /** Closed, a book is as thick as its paper: the halves make room for it. */
 const room = (fold: number) => 0.024 * smooth(0.75, 1.35, fold);
 let paperShape: BufferGeometry | null = null;
@@ -147,12 +147,12 @@ function boards(): BufferGeometry {
 }
 
 export class Book {
-  readonly root = new Group(); private map: CanvasTexture; readonly fact: Fact; private bones = new Wings(JOINTS); private pose = { fold: 0, turn: 0, stir: 0, last: 0 }; private paper: BufferGeometry; private cover: ReturnType<typeof casing>; private tips = Array.from({ length: LEAVES }, () => ({ e: 0, x: 0, z: 0 })); private runs = new Float32Array(LEAVES * BENDS); private dim = false;
+  readonly root = new Group(); private map: CanvasTexture; readonly fact: Fact; private bones = new Wings(JOINTS); private pose = { fold: 0, turn: 0, stir: 0, last: 0 }; private paper: BufferGeometry; private cover: ReturnType<typeof casing>; private tips = Array.from({ length: LEAVES }, () => ({ e: 0, x: 0, z: 0 })); private runs = new Float32Array(LEAVES * BENDS); private ways = new Float32Array(LEAVES * BENDS); /** Where the lamps under the water are, in the world: the warm side of every page. */ readonly lamp = new Vector3(0, 0.2, 100);
   /** `map`: a page that is printed already, and belongs to whoever printed it. */
   constructor(f: Fact, readonly kind: number, /** Its own lamp, or nothing: then the street lights it as it lights whoever rides there. */ soft: Soft | null, scale: number, private own?: CanvasTexture) {
     this.fact = f; this.map = own ?? print(f, scale); this.bones.write = (m) => this.write(m); const make = (g: BufferGeometry, m: ReturnType<typeof solid>) => { const o = new SkinnedMesh(g, m); o.bindMode = "detached"; o.bind(this.bones, new Matrix4()); o.receiveShadow = true; o.castShadow = false; if (soft) o.userData.soft = soft; o.userData.shutter = 0.4; o.frustumCulled = false; this.root.add(o); return o; };
     this.paper = pages().clone(); this.paper.userData = pages().userData; const tone = (pages().attributes.color as BufferAttribute).clone(); tone.setUsage(DynamicDrawUsage); this.paper.setAttribute("color", tone);
-    make(this.paper, solid({ map: this.map, color: soft ? undefined : DUSK, rough: 0.92, specular: 0.35, shine: soft ? 0.26 : 0 }, "paper")).userData.pick = this; const C = (this.cover = casing(kind, scale)); make(boards(), solid({ map: C.map, orm: C.orm, weave: C.weave, weaves: 9, relief: boundIn(kind).kind === "leather" ? 0.1 : 0.34, thread: boundIn(kind).kind === "leather" ? 0.06 : 0.3, metal: 1, specular: 0.7 }, "binding")); this.root.userData.pick = this;
+    make(this.paper, solid({ map: this.map, color: soft ? LIT : DUSK, rough: 0.92, specular: 0.35, shine: soft ? 0.26 : 0 }, "paper")).userData.pick = this; const C = (this.cover = casing(kind, scale)); make(boards(), solid({ map: C.map, orm: C.orm, weave: C.weave, weaves: 9, relief: boundIn(kind).kind === "leather" ? 0.1 : 0.34, thread: boundIn(kind).kind === "leather" ? 0.06 : 0.3, metal: 1, specular: 0.7 }, "binding")); this.root.userData.pick = this;
   }
   dispose() { this.root.removeFromParent(); if (!this.own) this.map.dispose(); this.cover.map.dispose(); this.cover.orm.dispose(); this.root.traverse((o) => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { m.geometry.dispose(); (m.material as any).dispose(); } }); this.bones.dispose(); }
 
@@ -165,7 +165,7 @@ export class Book {
       // from one half to the other, the root first and the free edge last. First of the pile on the right, last of the pile on the left
       const k = l === N ? last : clamp(clamp(turn * (1 + (N - 1) * 0.42) - l * 0.42, 0, 1) + stir * (l === 0 ? 1 : 0.35), 0, 1), e = smooth(0, 1, k), lag = Math.sin(e * Math.PI) * 1.05, lift = 0.0006 * lerp(LEAVES - l, -(l + 1), e), T = this.tips[l]; let x = lerp(x0, -x0, e), z = z0, was = 0;
       for (let i = 0; i < BENDS; i++) {
-        const j = Math.min(i, BENDS - 2), u = LINE.run[i] / LINE.all, a = lerp(way[j] + fold, Math.PI - way[j] - fold, e) - lag * u * u, /* nearer to the eye than the boards, but by a hand and no more */ tall = 1 - clamp((z * c - Math.abs(x) * s) / PAGE.w - 0.03, 0, 1) * 0.09, m = i ? (i === BENDS - 1 ? was : (was + a) / 2) : a; if (i) { x += Math.cos(was) * long[i - 1]; z += Math.sin(was) * long[i - 1]; } was = a; bone(HALVES + l * BENDS + i, m, x - Math.sin(m) * lift, z + Math.cos(m) * lift); M[(HALVES + l * BENDS + i) * 16 + 5] = tall; this.runs[l * BENDS + i] = x;
+        const j = Math.min(i, BENDS - 2), u = LINE.run[i] / LINE.all, a = lerp(way[j] + fold, Math.PI - way[j] - fold, e) - lag * u * u, /* nearer to the eye than the boards, but by a hand and no more */ tall = 1 - clamp((z * c - Math.abs(x) * s) / PAGE.w - 0.03, 0, 1) * 0.09, m = i ? (i === BENDS - 1 ? was : (was + a) / 2) : a; if (i) { x += Math.cos(was) * long[i - 1]; z += Math.sin(was) * long[i - 1]; } was = a; bone(HALVES + l * BENDS + i, m, x - Math.sin(m) * lift, z + Math.cos(m) * lift); M[(HALVES + l * BENDS + i) * 16 + 5] = tall; this.runs[l * BENDS + i] = x; this.ways[l * BENDS + i] = m;
       }
       T.e = e; T.x = x; T.z = Math.max(0, z * c - Math.abs(x) * s);
     }
@@ -173,10 +173,13 @@ export class Book {
   }
   /** A leaf in the air is a roof of paper: what lies under it is in its shade, the more the lower it hangs, and the gutter never sees the lamps. */
   private darken() {
-    const air = this.tips.map((t, l) => ({ ...t, l })).filter((t) => t.e > 0.004 && t.e < 0.996); if (!air.length && !this.dim) return; this.dim = air.length > 0; const c = this.paper.attributes.color as BufferAttribute, A = c.array as Uint8Array;
+    const air = this.tips.map((t, l) => ({ ...t, l })).filter((t) => t.e > 0.004 && t.e < 0.996), R = this.root; R.updateMatrix(); const e = R.matrix.elements, z = R.scale.x || 1, P = R.position, fold = this.pose.fold;
+    // the evening on one side and her lamps on the other, asked for every line of every page: a page that turns goes from blue to gold, and the one that hangs in the air lets a little of the gold through
+    TO.set(this.lamp.x - P.x, this.lamp.y - P.y, this.lamp.z - P.z); const far = TO.length(), near = smooth(40, 6, far); TO.multiplyScalar(1 / (far || 1)); const lx = (TO.x * e[0] + TO.y * e[1] + TO.z * e[2]) / z, lz = (TO.x * e[8] + TO.y * e[9] + TO.z * e[10]) / z, ux = e[1] / z, uz = e[9] / z; const c = this.paper.attributes.color as BufferAttribute, A = c.array as Uint8Array;
     for (const s of this.paper.userData.shade as Shaded[]) for (let i = 0; i < BENDS; i++) {
       const half = s.leaf < 0 ? -1 : s.leaf === LEAVES ? 1 : 0, x = half ? half * LINE.at[i][0] : this.runs[s.leaf * BENDS + i]; let k = 1; for (const t of air) if (t.l !== s.leaf && (x > 0 ? t.l < s.leaf : t.l > s.leaf)) { const low = 1 - clamp(t.z / PAGE.w, 0, 1), under = x * t.x > 0 ? smooth(Math.abs(t.x) + 0.03 + 0.05 * (1 - low), Math.abs(t.x) - 0.05, Math.abs(x)) : 0; k *= 1 - under * (0.14 + 0.5 * low) - 0.22 * Math.exp(-Math.abs(x) / 0.03) * Math.min(1, t.z / 0.05); }
-      const o = (s.at + i * 2) * 4, v = Math.round(255 * Math.max(k, 0.3)), w = Math.round(255 * Math.max(k, 0.3) ** 1.12); for (const q of [o, o + 4]) { A[q] = v; A[q + 1] = v; A[q + 2] = w; }
+      const j = Math.min(i, BENDS - 2), a = half ? LINE.way[j] + fold : this.ways[s.leaf * BENDS + i], c_ = Math.cos(a), s_ = Math.sin(a), nx = half ? -s_ * half : -s_ * s.side, nz = half ? c_ : c_ * s.side, on = lx * nx + lz * nz, warm = near * (Math.max(0, on * 0.75 + 0.25) + (half ? 0 : Math.max(0, -on) * 0.42)), cold = 0.5 + 0.5 * (ux * nx + uz * nz);
+      const o = (s.at + i * 2) * 4, d = 255 * Math.max(k, 0.3), T = [0.50 + 0.10 * cold + 0.62 * warm, 0.54 + 0.17 * cold + 0.36 * warm, 0.56 + 0.40 * cold + 0.02 * warm]; for (const q of [o, o + 4]) for (let b = 0; b < 3; b++) A[q + b] = Math.min(255, Math.round(d * T[b]));
     }
     c.needsUpdate = true;
   }

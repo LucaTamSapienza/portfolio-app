@@ -1,6 +1,7 @@
 // Where the books of the flock are bound: covers, spines, paper, all painted on one sheet when the place is entered.
 // No titles of real books and no marks of real publishers: lines, frames and shapes, as cloth and leather had before jackets.
 import { CanvasTexture, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three/webgpu";
+import { FACTS, type Fact } from "../words.ts";
 
 export interface Patch { x0: number; y0: number; x1: number; y1: number }
 const COLS = 4, ROWS = 4; export const COVERS = 14;
@@ -15,6 +16,8 @@ const BINDINGS: { kind: "cloth" | "leather" | "card" | "thesis"; base: string; i
   { kind: "cloth", base: "#28375c", ink: "#d9d2bd", art: 4 }, { kind: "leather", base: "#33231a", ink: "#b98a45", art: 5 }, { kind: "card", base: "#d5842c", ink: "#2b221b", art: 6 }, { kind: "thesis", base: "#1c2c4e", ink: "#d3b26a", art: 2 },
   { kind: "cloth", base: "#8d8262", ink: "#3b2f22", art: 1 }, { kind: "card", base: "#efe9da", ink: "#27465e", art: 7 }, { kind: "leather", base: "#6e4a25", ink: "#d2a759", art: 0 }, { kind: "cloth", base: "#6d3340", ink: "#dcc18d", art: 4 }, { kind: "card", base: "#5d8791", ink: "#f0e6cc", art: 6 }, { kind: "thesis", base: "#20201f", ink: "#c9a95e", art: 2 },
 ];
+/** A book has one cover, whoever asks for it and however many times. The first ones are the ones people meet. */
+const SHELF = [2, 10, 12, 4, 1, 6, 0, 11, 7, 13, 5, 8]; export const coverOf = (f: Fact) => SHELF[(FACTS.indexOf(f) + SHELF.length) % SHELF.length];
 export const boundIn = (k: number) => BINDINGS[k % BINDINGS.length];
 let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 
