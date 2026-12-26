@@ -1,25 +1,12 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
   "name": "portfolio-app",
-  "compatibility_date": "2025-09-27",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
+  // Luca's personal account. Written here on purpose: with the wrong login a deploy fails instead of landing elsewhere.
+  "account_id": "205126186861622e680cd5e6f728770d",
+  "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "directory": "./dist",
+    "not_found_handling": "404-page"
   },
-  "services": [
-    {
-      "binding": "WORKER_SELF_REFERENCE",
-      "service": "portfolio-app"
-    }
-  ],
-  "images": {
-    "binding": "IMAGES"
-  },
-  "observability": {
-    "enabled": true
-  }
+  "preview_urls": true
 }
