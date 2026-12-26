@@ -38,7 +38,7 @@ def join(parts):
     k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]
 solid = material("solid"); target, loose, extra, leafy, ruin = [], [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]; near = {m["chunk"][5:] for m in meta["meshes"] if m["chunk"].startswith("rich_")}
 for m in meta["meshes"]:
-    if m["chunk"].startswith("lite_") and m["chunk"][5:] in near: continue      # the same ruin again, coarser, for phones: its foot is a hand wider, and the pavement in between was measured inside the bricks
+    if m["chunk"].startswith("lite_") and m["chunk"][5:] in near and not m["lm"]: continue      # the same ruin again, coarser, for phones: its foot is a hand wider, and the pavement in between was measured inside the bricks. The plain copy of a wall stays: some of its light is its own
     k = m["key"]; g = lambda k, a, own=m.get("own"): Z[f"{k}/{a}"][:own] if a == "F" else Z[f"{k}/{a}"]      # faces that read the light of another are not measured
     A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
     if m["mat"] == "net" or m["chunk"].startswith(("drift", "litter")): continue      # as thin as a carpet: its baked shade would show as a black rim

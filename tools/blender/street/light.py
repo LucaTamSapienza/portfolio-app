@@ -7,6 +7,15 @@ sys.path.insert(0, str(Path(__file__).parent)); from sheets import write_hdr
 D = Path(sys.argv[1]); grade = json.loads((D / "scene.json").read_text())["sky"].get("grade", {})      # who lights what, and in which colour, is decided here: no need to bake again to turn a lamp from straw to gold
 A = [np.load(D / f"{k}.npy").astype("f4") * np.array([*grade.get(k, (1, 1, 1)), 1], "f4") for k in ("sky", "sun", "lamps") if (D / f"{k}.npy").exists()]
 a = sum(x[..., :3] for x in A); ok = A[0][..., 3] > 0
+def whole(ok):
+    """Every face that owns its light has been measured. One mesh left out of the bake is a black cornice on every house, and nobody finds it before standing under it."""
+    Z, H, W, gone = np.load(D / "scene.npz"), *ok.shape, []
+    for m in json.loads((D / "scene.json").read_text())["meshes"]:
+        if m["kind"] != "still" or not m["lm"]: continue
+        k = m["key"]; uv = Z[f"{k}/lb"][Z[f"{k}/F"][:m.get("own")]] * (W, H); a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; size = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2; c = uv.mean(1)[size > 6].astype(int); n = int((~ok[np.clip(c[:, 1], 0, H - 1), np.clip(c[:, 0], 0, W - 1)]).sum())
+        if n > .1 * len(c) + 2: gone.append(f"{m['chunk']}/{m['mat']}: {n} faces of {len(c)}")
+    if gone: sys.exit("NOT MEASURED " + "; ".join(gone))
+whole(ok)
 # texels cut by the edge of a window were half measured inside the wall, in the dark: they take the light of the wall next to them
 lab, k = label(~ok); size = np.bincount(lab.ravel()); hole = (lab > 0) & (size[lab] < 6000) & (lab != np.argmax(np.r_[0, size[1:]])); near = binary_dilation(hole, np.ones((3, 3))) & ok; good = ok & ~near; i = distance_transform_edt(~good, return_distances=False, return_indices=True); a = np.where((near & (a.sum(2) < .8 * a[i[0], i[1]].sum(2)))[..., None], a[i[0], i[1]], a)
 def mend(img, ok):
