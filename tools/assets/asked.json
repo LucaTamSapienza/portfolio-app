@@ -515,6 +515,14 @@
    "desk",
    "phone"
   ],
+  "sets/office/light_all_shade.ktx2": [
+   "desk",
+   "phone"
+  ],
+  "sets/office/light_shade.ktx2": [
+   "desk",
+   "phone"
+  ],
   "sets/office/room_colour.ktx2": [
    "desk",
    "phone"
