@@ -23,7 +23,9 @@ def window(w, h, state, d=.24, drawings=0):
         for k, v in enumerate(state.split(",")):
             x0 = -hw + .06 if k == 0 else .03; l = hw - .09
             if v == "open":      # the pane stands at a right angle to where it should be, and the room is dark
-                p.quad((x0, .06, z - .55), K.X, K.Y, l, h - .12, tint=(.035, .033, .03, .5), rough=1, own=0); s = -1 if k else 1; e = x0 + (l if k else 0); U = unit(v3(s * .45, 0, -.9)); N = np.cross(U, K.Y); p.quad(v3(e, .06, z), U, K.Y, l * .95, h - .12, mat="glass", rough=.06)
+                D = l * .95 * .9 + .08; dark = lambda O, A, B, a, b: p.quad(O, A, B, a, b, N=np.cross(A, B), tint=(.035, .033, .03, .5), rough=1, own=0); y1 = h - .12; dark((x0, .06, z - D), K.X, K.Y, l, y1)
+                # a room has a ceiling and two sides: with only a back wall, who looks up from the road sees the sky through the school
+                dark((x0, .06, z), -K.Z, K.Y, D, y1); dark((x0 + l, .06, z - D), K.Z, K.Y, D, y1); dark((x0, .06 + y1, z - D), K.X, K.Z, l, D); dark((x0, .06, z), K.X, -K.Z, l, D); s = -1 if k else 1; e = x0 + (l if k else 0); U = unit(v3(s * .45, 0, -.9)); N = np.cross(U, K.Y); p.quad(v3(e, .06, z), U, K.Y, l * .95, h - .12, mat="glass", rough=.06)
                 for a in (0, l * .95): p.box(v3(e, h / 2, z) + U * a, (.05, h - .1, .05), **F)
                 for y in (.08, h - .08): p.box(v3(e, y, z) + U * l * .47, (l * .95, .05, .045), rot=(U, K.Y, N), faces="udfb", **F)
                 continue
