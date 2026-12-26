@@ -125,8 +125,8 @@ p.line("lamp_roman", "anello", "R", 10, 240, 24, 6.2, { r: 0.18 });
 p.line("lamp_roman", "terrazza", "R", 46 - SEAT + 10.5, 90, 21, 2.4, { r: 0.18 });
 // this one is for the last picture: out of the frame on the right, it is what one sees his hand and the cats by
 p.prop("lamp_roman", 45.1, 158.1, -1.48, { r: 0.18 });
-// and one behind the first house: without it the side that looks at the hill was a black hole cut in the evening
-p.prop("lamp_roman", 51.5, 199, -1.6, { r: 0.18 });
+// and two behind the first house: without it the side that looks at the hill was a black hole cut in the evening
+p.prop("lamp_roman", 49.9, 194.2, -1.6, { r: 0.18 }).prop("lamp_roman", 50.7, 201.6, -1.6, { r: 0.18 });
 p.line("pine", "salita_o", "L", 24, 130, 15, 8, { jitter: 3 }).line("pine", "salita_e", "L", 40, L1 - 34, 15, 8, { jitter: 3 });
 // a few cypresses stand on the side of the hill, where the ramps end: between the road and the monument they were black walls that cut it in two
 for (const [x, z] of [[-133, 78], [-133.5, 84.5], [-132, 91.5]]) p.prop("cypress", x, z);
