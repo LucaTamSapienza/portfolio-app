@@ -10,7 +10,7 @@ from figures import SKINS, draw_hand, head, shaded
 from letters import letter, write
 from paint import BONE, BRICK, CELADON, INK, LONG, NIGHT, PETROL, ROSE, SAFFRON, SHADE, TALL, UMBER, Wall, picture
 from pen import Move, box, limb, oval, poly, sharp, smooth, solid
-from shapely import affinity
+from shapely import Point, affinity
 from shapely.ops import unary_union
 from things import *
 
@@ -149,7 +149,7 @@ def relay(w):
     draw_hand(w, Move(100.42, 1.30, .74, 1.57), "olive", "fist", sleeve=two(NIGHT), reach=[(99.6, -.8), (100.15, .0)], fill=(.56, .66), draw=(.68, .8))
 
 
-LOST = ((17.5, 2.9, 1.15), (47.0, 3.4, .95), (74.2, 2.6, 1.35), (25.6, 1.3, .55), (102.5, 1.8, .7))      # metres of ride, width, height over the plinth: the same holes that tools/blender/street/gen/works.py fills with bricks
+LOST = ((17.5, 3.6, .82), (47.0, 4.4, .66), (74.2, 3.4, .92), (25.6, 1.5, .42), (102.5, 2.4, .58))      # metres of ride, width, height over the plinth: the same holes that tools/blender/street/gen/works.py fills with bricks
 GLYPHS = ([(0, 1), (.1, 0), (.5, .9), (.8, .05)], [(.7, .9), (.05, .75), (.6, .45), (0, .05), (.8, .0)], [(0, 0), (.35, 1), (.7, 0), (.5, .42), (.1, .40)], [(.1, 1), (.0, .1), (.55, .0), (.8, .5), (.4, .75), (.05, .5)], [(0, .95), (.45, .4), (.85, 1), (.45, .4), (.4, -.15)], [(.75, .85), (.2, 1), (0, .4), (.35, 0), (.8, .25), (.5, .5)], [(0, 0), (.08, 1), (.6, .8), (.1, .5), (.8, 0)])
 def signature(w, r, x, y, h, colour, thick):
     """A name written in two seconds by somebody who was looking over his shoulder: nobody can read it, and that is how it looks from a scooter."""
@@ -171,7 +171,7 @@ def nights(w):
         if r.random() < .3 or not clear(x - .25, TALL - l - .1, x + .25, TALL): continue
         for q in range(int(r.integers(1, 4))): u = x + r.normal(0, .12); e = l * r.uniform(.4, 1); w.spray(smooth([(u, TALL + .1), (u + r.normal(0, .015), TALL - e * .5), (u + r.normal(0, .02), TALL - e)]), r.uniform(.05, .15), "#3b352c", (.97, 1.0), r.uniform(.22, .48))
     for c, a, b in LOST:
-        x = LONG - c; t = np.linspace(0, 1, 34); top = b * (.30 + .70 * np.sin(np.pi * np.clip(t * r.uniform(.8, 1.1) + .05, 0, 1)) ** .7) * np.interp(t, np.linspace(0, 1, 7), r.uniform(.62, 1.12, 7)) + r.normal(0, .022, 34); w.lose(sharp([(x - a / 2, -.05), *zip(x - a / 2 + a * t + r.normal(0, .02, 34), top), (x + a / 2, -.05)]).buffer(0))
+        x = LONG - c; t = np.linspace(0, 1, 34); top = b * (.30 + .70 * np.sin(np.pi * np.clip(t * r.uniform(.8, 1.1) + .05, 0, 1)) ** .7) * np.interp(t, np.linspace(0, 1, 9), r.uniform(.45, 1.15, 9)) + r.normal(0, .022, 34); hole = sharp([(x - a / 2, -.05), *zip(x - a / 2 + a * t + r.normal(0, .02, 34), top), (x + a / 2, -.05)]).buffer(0); lime = hole.buffer(.10).union(hole.buffer(.17).intersection(unary_union([Point(x + r.normal(0, a * .4), r.uniform(0, b)).buffer(r.uniform(.12, .4)) for _ in range(9)]))); w.fill(lime, "#c6bba6", (.985, 1), dry=.1); w.lose(hole)
         for _ in range(int(3 + a * 2)): u, y, k = x + r.normal(0, a * .55), abs(r.normal(b * .7, .4)), r.uniform(.05, .17); clear(u - k, y - k, u + k, y + k) and w.lose(sharp([(u + np.cos(q) * k * r.uniform(.5, 1.3) * 1.3, y + np.sin(q) * k * r.uniform(.5, 1.3)) for q in np.linspace(0, 6.28, 8, endpoint=False)]))
     w.flip = was
 

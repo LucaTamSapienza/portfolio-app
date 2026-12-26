@@ -168,7 +168,8 @@ def skinline(pts, r):
 COAT = {"ochre": ("#c2935a", "#b0aa9e", "#2f5a44", "#23423a"), "red": ("#a1604c", "#b7b1a4", "#8a9186", "#3a2a1e"), "salmon": ("#c99a88", "#a39d93", "#35604a", "#5a2620"), "cream": ("#ccc0a2", "#a8a195", "#5e3f2a", "#28394a"), "grey": ("#9d9b93", "#7f817d", "#37564a", "#6e4a2c"), "yellow": ("#cbab6e", "#b9b3a5", "#54452f", "#4a2c1c"), "white": ("#d0c9ba", "#a5a198", "#3b5566", "#234338")}
 STONE = ["#cbc8bf", "#c4c2ba", "#d0ccc1", "#c0bdb3"]
 def coat(b):
-    r = np.random.default_rng(600 + b["seed"]); paint, foot, leaf_, door = COAT[b["color"]]; mix = lambda c, k: np.clip(np.array(hexrgb(c)) * r.uniform(1 - k, 1 + k) + r.normal(0, .010, 3), .05, .92); t = mix(paint, .05); g = mix(foot, .05) if r.random() < .7 else t * .90
+    # the film of the game gives back a third of the colour that is taken out here: written pure, a red house is a fire engine
+    r = np.random.default_rng(600 + b["seed"]); paint, foot, leaf_, door = COAT[b["color"]]; mix = lambda c, k: np.clip(np.array(hexrgb(c)) * r.uniform(1 - k, 1 + k) + r.normal(0, .010, 3), .05, .92); t = mix(paint, .05); t = np.clip(t * .70 + t.mean() * np.array([1.04, 1.0, .95]) * .30, .05, .92); g = mix(foot, .05) if r.random() < .7 else t * .90
     return tuple(t), np.array(g), str(r.choice(STONE)), leaf_, door
 HERO = ("forno", "bar", "bici")
 light = lambda c: float((np.asarray(c, float)[:3] ** 2.2) @ (.2126, .7152, .0722))      # of a colour as it is written, sRGB

@@ -178,11 +178,11 @@ def nights(S, w):
     def lay(f):
         N = np.array(f["n"]); return At(S, S.chunk([np.array(f["o"])[[0, 2]] + np.array(f["u"])[[0, 2]] * f["width"] / 2], 40), np.array(f["o"]) * v3(1, 0, 1), np.array(f["u"]), f["width"], N, f["ground"], f["ground"] + f["slope"] * f["width"], (.70, .665, .60), .8, 7, (0, 0))
     lost = 0
-    for v, wide, tall in ((79.5, 2.9, 1.4), (109.0, 3.4, 1.2), (136.2, 2.6, 1.6), (87.6, 1.2, .7), (164.5, 1.7, .9)):
+    for v, wide, tall in ((79.5, 3.6, 1.05), (109.0, 4.4, .85), (136.2, 3.4, 1.15), (87.6, 1.5, .6), (164.5, 2.4, .8)):
         got = on(v)
         if not got or not clear(v - wide / 2, v + wide / 2): continue
         f, u = got; o = lay(f); u = float(np.clip(u, wide / 2 + .1, f["width"] - wide / 2 - .1)); g = f["ground"] + f["slope"] * u; A = skin.Sheet(o, .012, -.0, f["ground"] - .5, f["chart"], o.tint, [], skin.Damp(int(rng.integers(1e4)), 1.1, .7, .4))
-        A.flake(skin.lost(u, g + .60, wide, tall, rng, 13).intersection(sbox(u - wide / 2, g + .60, u + wide / 2, g + 2.7)), rng, (("cement", (.47, .445, .40)), ("brick", (.60, .60, .58))), lip=.012); lost += 1
+        A.flake(skin.lost(u, g + .60, wide, tall, rng, 13).intersection(sbox(u - wide / 2, g + .60, u + wide / 2, g + 2.7)), rng, (("cement", (.63, .60, .54)), ("brick", (.86, .84, .80))), lip=.012); lost += 1
     for v, k in ((88.9, 0), (142.0, 1)):
         got = on(v)
         if got: f, u = got; o = lay(f); q = o.at(u, 0, .10); S.parts.place(f"power_box{k}", cabinet(k), v3(q[0], S.top(q[[0, 2]]) - .01, q[2]), o.yaw, 1, "#ffffff", rng.random())
