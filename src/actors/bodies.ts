@@ -106,9 +106,9 @@ function whirl(wheel: Mesh) {
   return (k: number, angle: number, dt: number) => { seen += SEEMS * dt; still.visible = k < 0.5; for (const o of spun) { o.visible = !still.visible; o.rotation.x = -angle; } blur.visible = k > 0.02; look.opacity = k; blur.rotation.x = seen - angle; wheel.userData.fast = still.userData.fast = 2.6 * k; };
 }
 let made: ReturnType<typeof solid> | null = null; const rubber = () => (made ??= solid({ rough: 0.94, specular: 0.4 }, "rubber"));
-/** Cool and dark: the light of a street does the rest, and at sunset a paler one came out pink. */
-const STEEL = new Color(0.085, 0.095, 0.107);
-let cast: ReturnType<typeof solid> | null = null; const steel = () => (cast ??= solid({ rough: 0.38, specular: 0.45, color: STEEL }, "brake_disc"));
+/** Cool, and nearly as dark as the plastic around it: that one is lit for black, and a tenth of white in the middle of it was a white ring, pink at sunset. */
+const STEEL = new Color(0.022, 0.026, 0.031);
+let cast: ReturnType<typeof solid> | null = null; const steel = () => (cast ??= solid({ rough: 0.38, specular: 0.6, color: STEEL }, "brake_disc"));
 
 /** Black on black in the shade of a street is a hole in the picture: whoever photographs a scooter holds a white card next to it. Soft light only. */
 const CARD = 1.9;
