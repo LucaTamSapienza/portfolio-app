@@ -19,6 +19,7 @@ const LIT = 2, SILL = 0.92;
 const SUNSET = 8.5;
 /** Seconds of the throw: hands at their lowest, and hands empty. */
 const WIND = 0.3, RELEASE = 0.57;
+const HOOP = "Now Martes has an office. And a hoop.";
 
 /** For what moves point by point: where each one was a frame ago is in `was`. Without it the picture is mixed with the one before in the wrong place, and a cord
  *  or a dot of chalk leaves crumbs behind. One graph for both, so it is one shader. */
@@ -107,21 +108,25 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   const pos = new Vector3(), vel = new Vector3(), hand = new Vector3(), tmp = new Vector3(), from = new Vector3(), eye = new Vector3(); let live = false, held = false, power = 0, flying = false, letting = -1, tries = 0, scored = false, above = false, rest = 0, swish = 0, streak = 0, won = false, idle = 0, party = -1, waiting = 0, back = 1, joy = 0, own = false, end: (() => void) | null = null, on = false;
   /** What tells how far away a ball is: the dark spot under it. */
   const under = shades([[0, 0.004, 0, 0.12, 0.12]]);
-  const hit = (f: number, k: Touch) => { if (Math.abs(f) > 0.5) g.sound.hit(k, clamp(Math.abs(f) / 5, 0.1, 1)); }, went = () => { if (scored) return; scored = won = true; streak++; swish = joy = 1; g.sound.hit("net"); net?.hit(1.5); vel.multiplyScalar(0.42); if (!told2) { told2 = true; g.hud.say("Now it has an office. And a hoop."); } };
+  const hit = (f: number, k: Touch) => { if (Math.abs(f) > 0.5) g.sound.hit(k, clamp(Math.abs(f) / 5, 0.1, 1)); }, went = () => { if (scored) return; scored = won = true; streak++; swish = joy = 1; g.sound.hit("net"); net?.hit(1.5); vel.multiplyScalar(0.42); if (!told2) { told2 = true; g.hud.say(HOOP); } };
   const sim = (dt: number) => { const n = Math.ceil(dt / 0.004); for (let i = 0; i < n; i++) above = fly(pos, vel, dt / n, above, hit, went); };
   /** The wall gives it back: half a second through the air, and it is on his fingers again. */
   const again = (flight = true) => { waiting = 0; idle = 0; flying = false; letting = -1; power = 0; rest = 0; held = false; above = false; back = flight ? 0 : 1; from.copy(pos); g.rider.doing = "hoop_aim"; };
 
   const beside = (r: number) => Math.hypot(g.rider.bike.x - m.x - 6, g.rider.bike.z - m.z) < r; let told = false, told2 = false, waited = 0, lifts = false, sure = false, /** Seconds since he said which window it is. */ said = 99;
+  /** From the other pavement, with a long lens: the window in the middle of the picture and what is behind it. */
+  const window_ = (fov: number) => { const tall = upright(); return view([m.x + 10.4, m.y + 1.9, sill.z - 3.4], [sill.x, sill.y - (tall ? 0.5 : 0.28), sill.z], tall ? fov * 1.5 : fov); };
+  /** While he says which window it is the eye goes there and comes back, unless he rides off. The rest of the house goes down half a stop: a lens does that to its corners. */
+  let looks = false; const LENS = g.stage.look.vignette.value as number, peek = (yes: boolean) => { if (looks === yes) return; looks = yes; if (yes) g.rig.play(window_(17), 1.7); else if (!g.scene) g.rig.play(null, 1.5); };
   const act = async () => {
-    const r = g.rider, c = g.clock, luca = r.cast.luca, lulu = r.cast.lulu, up: [number, number, number] = [sill.x, sill.y + 0.2, sill.z]; r.dismount(g.journey.world);
-    g.rig.play(view([m.x + 8.6, m.y + 1.6, m.z - 6.4], up, 40), 2.1); if (!told) { told = true; g.hud.say("This is where I work."); await c.wait(2.3); } g.hud.say("When I joined, Martes AI wasn't even a company yet."); /* closer and closer while he tells it, as one looks at a window one knows */ g.rig.play(view([m.x + 8.1, m.y + 1.75, m.z - 5.7], up, 23), 5.4); await Promise.all([c.wait(3.7), ready]); if (!room) { g.rider.mount(); return; }
+    const r = g.rider, c = g.clock, luca = r.cast.luca, lulu = r.cast.lulu; r.dismount(g.journey.world);
+    peek(false); g.rig.play(window_(16.5), 2.1); if (!told) { told = true; g.hud.say("This is where I work."); await c.wait(2.3); } g.hud.say("When I joined, Martes AI wasn't even a company yet."); /* closer and closer while he tells it, as one looks at a window one knows */ void c.wait(2.1).then(() => { if (!on) g.rig.play(window_(12.5), 5); }); await Promise.all([c.wait(3.7), ready]); if (!room) { g.rider.mount(); return; }
     const R = room as Room, world = (x: number, y: number, z: number): [number, number, number] => R.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], stand = R.nodes.stand_luca.position, tall = upright(), /* upright there is no room for her desk: she sits on the floor, under the basket */ seat = tall ? new Vector3(-0.28, 0, 3.75) : R.nodes.sit_lulu.position, eye = R.nodes.cam_throw.position, look = R.info.eyes.cam_throw.look;
     await g.fade(true, 0.38); on = true; R.root.visible = true; const a = world(stand.x, 0, stand.z), l = world(seat.x, seat.y, seat.z); Object.assign(r, { doing: "hoop_aim", x: a[0], y: a[1], z: a[2], yaw: inward, pace: 0 }); Object.assign(r.cat, { x: l[0], y: l[1], z: l[2], yaw: inward - 0.5, pace: 0, sit: 1, out: true }); r.leap = null;
     if (!soften.size) { soften.add(luca); soften.add(lulu); } const s1 = R.soft(luca), s2 = R.soft(lulu); luca.position.set(...a); lulu.position.set(...l); R.moment("enter"); bathe(luca, s1); bathe(lulu, s2);
     g.rig.play(tall ? view(world(-0.6, 1.62, 0.06), world(0.58, 1.6, 6.2), 47) : view(world(eye.x, eye.y, eye.z), world(look[0], look[1], look[2]), R.info.eyes.cam_throw.fov), 0.01); indoors(g, place, R.root); g.air.let({ at: R.root.matrixWorld, power: SUNSET, colour: [1, 0.55, 0.25] }); power = 0; tries = 0; streak = 0; won = false; party = -1; scored = false; joy = 0; again(false); await c.wait(0.3); g.stage.meter.reset(); await g.fade(false, 0.45);
     live = true; g.hud.hint(g.input.touch ? "" : "E", "Hold to aim, let go to shoot", true); await g.enough((d) => { end = d; return () => { end = null; }; }); live = false; g.hud.hint(null); arc.mesh.visible = false;
-    if (!told2) { told2 = true; g.hud.say("Now it has an office. And a hoop."); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
+    if (!told2) { told2 = true; g.hud.say(HOOP); } await c.tween(1.6, (k) => { R.moment("during", "end", k); shine(R); }); await c.wait(1.1); await g.fade(true, 0.38);
     // outside nothing has moved: the same few rooms are lit as when he went in (the level says which), and his is the warmest
     on = false; indoors(g, place, null); g.air.let(null); R.root.visible = false; bathe(luca, null); bathe(lulu, null); r.doing = null; r.mount();
     g.rig.play(view([m.x + 14.6, m.y + 1.5, m.z - 15], [mid[0], b.y + 7.4, mid[1] - 1], 50), 0.01); await g.fade(false, 0.45); await c.wait(3.3); g.rig.snap(r.subject());
@@ -130,11 +135,12 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Visit Martes AI, where I work", act, on: () => ({ x: door[0], y: door[1] + 2.2, z: door[2] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return lifts ? 0.47 : 0.2; } }],
     /** She does not lose sight of the ball. In the street she looks where he looks: up, at the window with the light on. */
     compass: () => (on ? (room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null) : beside(26) ? tmp.copy(sill) : null),
-    dispose() { gone = true; glimpse?.dispose(); indoors(g, place, null); g.air.let(null); end = null; bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
+    dispose() { gone = true; g.stage.look.vignette.value = LENS; glimpse?.dispose(); indoors(g, place, null); g.air.let(null); end = null; bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
     update(dt) {
       said += dt; const still = !told && !g.scene && g.rider.mode === "ride" && Math.abs(g.rider.bike.speed) < 0.4 && beside(9);
       // first the eye goes up, then he speaks: "that window" means nothing if the window is not in the picture
-      if (still) { waited += dt; const e = tmp.copy(sill).project(g.stage.camera); if (waited > 1.2 && e.z < 1 && Math.abs(e.x) < 0.8 && Math.abs(e.y) < 0.72) { told = true; said = 0; g.hud.say("That window with the light on is where I work."); } } else if (!told) waited = 0; lifts = still ? waited > 0.35 : lifts && said < 4.4;
+      if (still) { waited += dt; const e = tmp.copy(sill).project(g.stage.camera); if (waited > 1.2 && e.z < 1 && Math.abs(e.x) < 0.8 && Math.abs(e.y) < 0.72) { told = true; said = 0; g.hud.say("That window with the light on is where I work."); peek(true); } } else if (!told) waited = 0; lifts = still ? waited > 0.35 : lifts && said < 4.4; if (looks && (said > 4.6 || Math.abs(g.rider.bike.speed) > 0.5)) peek(false);
+      const V = g.stage.look.vignette; V.value = damp(V.value as number, !on && (looks || g.scene === "office") ? 0.92 : LENS, 2.4, dt);
       const R = room; if (glimpse) { const e = g.stage.camera.position, near = !on && Math.hypot(e.x - sill.x, e.z - sill.z) < 75; glimpse.mesh.visible = near; if (near) glimpse.update(dt); } if (!R || !on) return; net?.update(dt); /* nobody at the ball: he takes the shot himself, and he has had practice */ if (!own) own = live && !flying && !held && letting < 0 && !!won && waiting > 2 && g.input.quiet > 5.5; else if (!live || g.input.quiet < 0.5 || power >= RIGHT - 0.006) own = false; const ball = R.nodes.ball, press = live && (own || g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.05, 1.73, 2.6);
       if (!flying) {
         // hold: he bends his knees and the dots reach further; let go: he throws

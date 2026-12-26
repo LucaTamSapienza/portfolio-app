@@ -86,5 +86,6 @@ def spread(x):
     i = nd.distance_transform_edt(~full, return_distances=False, return_indices=True); return x[i[0], i[1]]
 def sheetof(v): a = np.zeros((S, S) + v.shape[1:], "f4"); a[full] = v; return spread(a)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055); save = lambda a, f, s=S: Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype("u1")).resize((s, s), Image.LANCZOS).save(f"{W}/{f}.png")
-save(srgb(sheetof(C.astype("f4"))), "color"); orm = np.stack([sheetof(shade.astype("f4")), sheetof(R.astype("f4")), np.zeros((S, S), "f4")], 2); save(orm, "orm", 1024); nm = np.where(full[..., None], nm, [0.5, 0.5, 1]); save(spread(nm), "normal"); np.save(f"{W}/full.npy", full)
+# marble in the open is never polished: with less than this every crack held a spark of the lamps
+save(srgb(sheetof(C.astype("f4"))), "color"); orm = np.stack([sheetof(shade.astype("f4")), sheetof(np.maximum(R, .62).astype("f4")), np.zeros((S, S), "f4")], 2); save(orm, "orm", 1024); nm = np.where(full[..., None], nm, [0.5, 0.5, 1]); save(spread(nm), "normal"); np.save(f"{W}/full.npy", full)
 print("mean colour", C.mean(0).round(3))

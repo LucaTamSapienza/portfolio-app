@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
 import { EXTMeshoptCompression, KHRMeshQuantization } from "@gltf-transform/extensions";
+import { prune } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 const [near, far, metal, out, solid] = process.argv.slice(2), B = JSON.parse(readFileSync(metal)); await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, KHRMeshQuantization]).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
@@ -16,7 +17,7 @@ for (const [file, name] of [[near, "colossus"], [far, "colossus_far"]]) {
         if (name === "colossus") { // from far away nobody can see a dent
           const q = (a, type, size) => doc.createAccessor().setType(type).setArray(a).setBuffer(doc.getRoot().listBuffers()[0]), back = invert(M), P = new Float32Array(B.P.length), N = new Float32Array(B.N);
           for (let i = 0; i < P.length; i += 3) { const v = [B.P[i], B.P[i + 1], B.P[i + 2]]; for (let r = 0; r < 3; r++) P[i + r] = back[r] * v[0] + back[4 + r] * v[1] + back[8 + r] * v[2] + back[12 + r]; }
-          for (const s of p.listSemantics()) p.setAttribute(s, null); p.setAttribute("POSITION", q(P, "VEC3")); p.setAttribute("NORMAL", q(N, "VEC3")); p.setAttribute("TEXCOORD_0", q(new Float32Array(B.U), "VEC2")); p.setIndices(q(new Uint32Array(B.I), "SCALAR"));
+          for (const s of p.listSemantics()) p.setAttribute(s, null); p.setAttribute("POSITION", q(P, "VEC3")); p.setAttribute("NORMAL", q(Int16Array.from(N, (x) => Math.round(x * 32767)), "VEC3").setNormalized(true)); /* the game moves these numbers by hand: positions stay plain */ p.setAttribute("TEXCOORD_0", q(new Float32Array(B.U), "VEC2")); p.setIndices(q(new Uint32Array(B.I), "SCALAR"));
         } else { // its shaft was sewn inside out too: the rows of the sheet that belong to it are turned round, once
           const uv = p.getAttribute("TEXCOORD_0"), N = p.getAttribute("NORMAL"), shaft = (i) => { const v = uv.getElement(i, [])[1] * 2048; return v > 1668 && v < 1832; }, P = (i) => at(pos.getElement(i, [])), foot = [5.35, 0, 0.55], axis = [0.0317, 0.999, -0.0317]; let out = 0, all = 0;
           for (let i = 0; i < n; i++) if (shaft(i)) { const r = P(i).map((x, k) => x - foot[k]), h = r.reduce((a, x, k) => a + x * axis[k], 0), m = N.getElement(i, []); all++; if (r.reduce((a, x, k) => a + (x - axis[k] * h) * m[k], 0) > 0) out++; }
@@ -33,6 +34,7 @@ for (const [file, name] of [[near, "colossus"], [far, "colossus_far"]]) {
       console.log(`${name}: ${box.size} bodies of stone, ${gone.size} left out, ${I.getCount() / 3} triangles before, ${kept.length / 3} after`); p.setIndices(I.clone().setArray(new Uint32Array(kept))); if (name === "colossus") add(stay, W.flat(), kept);
     } }
   if (name === "colossus") writeFileSync(solid, JSON.stringify(stay));
+  await doc.transform(prune({ keepAttributes: true })); // the old bronze was still in the bag
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER }); await io.write(`${out}/${name}.glb`, doc);
 }
 function add(to, P, I) { const k = to.P.length / 3; for (const x of P) to.P.push(+x.toFixed(4)); for (const i of I) to.I.push(i + k); }

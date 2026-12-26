@@ -3,7 +3,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, Quaternion, SRGBC
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Part as Piece } from "../sound/foley.ts";
 import type { Place } from "../world/place.ts";
-import { arrange, clear, solid } from "../core/matter.ts";
+import { arrange, clear, solid, tintOf, type Soft } from "../core/matter.ts";
 import { approach, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
@@ -53,14 +53,19 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
     for (const n of ["room", "desk"]) r.nodes[n]?.traverse((o) => { const l = (o as Mesh).material && ((o as Mesh).material as any).userData?.look; if (l) l.specular = 0.3; });
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } glow(r, 0); place.root.add(r.root); shut.removeFromParent(); room = r;
   }).catch((e) => console.warn("garage:", e));
+  /** What the old wood under her sends back up, and what a lit monitor sends sideways. The probes stand further along the bench and know neither: half of her was black. */
+  let hers: Soft | null = null; const fill = () => {
+    if (!hers || !room) return; const { bulb, screen } = room.lamps, add = (i: number, r: number, g: number, b: number) => { const e = hers!.at[Math.floor(i / 3)].elements, k = (i % 3) * 3; tintOf(hers!, i, e[k] + r, e[k + 1] + g, e[k + 2] + b); };
+    for (const [i, w, c] of [[0, 0.07, 0.03], [1, 0.07, 0.12], [2, 0.012, 0.015], [3, 0.075, 0.01], [4, 0.02, 0.02], [5, 0.055, 0.04]] as const) for (const h of [0, 6]) { const k = h ? 0.7 : 1; add(h + i, (bulb.r * w + screen.r * c) * k, (bulb.g * w * 0.82 + screen.g * c) * k, (bulb.b * w * 0.6 + screen.b * c) * k); }
+  };
   /** The bulb and the little lights on the case, as bright as the room says they are. */
-  const glow = (r: Room, on: number) => { r.lamps.day.multiplyScalar(0.17); r.lamps.bulb.multiplyScalar(dip * 1.15); r.relight(); for (const [n, c, k] of [["bulb", r.lamps.bulb, 9], ["led", r.lamps.screen, 1.6 * on], ["key", r.lamps.screen, 1.8 * on]] as const) r.nodes[n]?.traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(c); a.emissiveIntensity = k; } }); };
+  const glow = (r: Room, on: number) => { r.lamps.day.multiplyScalar(0.17); r.lamps.bulb.multiplyScalar(dip * 1.15); r.relight(); fill(); for (const [n, c, k] of [["bulb", r.lamps.bulb, 9], ["led", r.lamps.screen, 1.6 * on], ["key", r.lamps.screen, 1.8 * on]] as const) r.nodes[n]?.traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(c); a.emissiveIntensity = k; } }); };
   const world = (x: number, y: number, z: number): [number, number, number] => room!.root.localToWorld(new Vector3(x, y, z)).toArray() as [number, number, number], eye = (n: string) => view(room!.nodes[n].getWorldPosition(new Vector3()).toArray() as [number, number, number], world(...room!.info.eyes[n].look), room!.info.eyes[n].fov);
   // upright: the bench low in the picture, tools and bulb above it. Then a step aside, because what counts at the end is the monitor
   const bench = () => (upright() ? view(world(0.34, 1.66, 2.42), world(0.34, 1.4, 4.95), 43) : eye("cam_bench")), works = () => (upright() ? view(world(-0.12, 1.6, 2.5), world(-0.16, 1.36, 4.95), 42) : null);
 
   /** The last picture: the whole yard from the road, a little from the side. */
-  const yard = () => (upright() ? view(world(-1.9, 1.75, -9.4), world(0.3, 1.25, -1.5), 56) : view(world(-3.2, 1.32, -8.7), world(0.25, 1.12, -1.6), 39));
+  const yard = () => (upright() ? view(world(-1.9, 1.75, -9.4), world(0.3, 1.25, -1.5), 56) : view(world(-1.9, 1.4, -8.6), world(0.72, 1.06, -3.2), 36));
 
   /** A piece takes off, goes round the edge of the case and slides in from the open side. */
   const fit = async (id: Piece) => {
@@ -80,10 +85,10 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
   };
 
   const act = async () => {
-    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = R.soft(lulu, 0.46); wide = true;
-    r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); void c.wait(2.1).then(() => { if (!gone) g.hud.say("At 12 I built a gaming PC. On my own."); }); await c.wait(1.3);
+    const r = g.rider, c = g.clock; if (!room) { g.hud.hint(null); await ready; if (!room) return; } const R = room as Room, lulu = r.cast.lulu, warm = (hers = R.soft(lulu, 0.46)); wide = true;
+    r.dismount(g.journey.world); g.rig.play(eye("cam_door"), 1.9); /* once the eye is at the bench: said at the door, the words sat on her head as she ran in */ void c.wait(3.5).then(() => { if (!gone) g.hud.say("At 12 I built a gaming PC. On my own."); }); await c.wait(1.3);
     // she knows the way, and takes the best seat
-    const s = R.nodes.sit_lulu.position, seat = world(s.x + 0.03, s.y, s.z + 0.11), dark = shades([[seat[0], seat[1] + 0.003, seat[2], 0.19, 0.19], ...[[-0.091, -0.012], [-0.045, -0.05], [-0.074, 0.048], [0.011, -0.012]].map(([x, z]) => [...world(s.x + x, s.y + 0.004, s.z + z), 0.062, 0.062]) /* one under each paw, where they come to rest */]); dark.visible = false; R.root.attach(dark); let lit = false; const under = shades([[0, 0.006, 0, 0.15, 0.15]]); /* the floor of a room does not know who runs on it */ under.visible = false; place.root.add(under); const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: seat, yaw: facing + 0.35, each: (x, y, z) => { under.position.set(x, ay, z); under.visible = lit && y - ay < 0.12; if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
+    const s = R.nodes.sit_lulu.position, AIR = 0.058 /* between her shoulder and the case: a hand fits in there, and the light gets through */, seat = world(s.x + 0.03 + AIR, s.y, s.z + 0.11), dark = shades([[seat[0], seat[1] + 0.003, seat[2], 0.19, 0.19], ...[[-0.091, -0.012], [-0.045, -0.05], [-0.074, 0.048], [0.011, -0.012]].map(([x, z]) => [...world(s.x + AIR + x, s.y + 0.004, s.z + z), 0.062, 0.062]) /* one under each paw, where they come to rest */]); dark.visible = false; R.root.attach(dark); let lit = false; const under = shades([[0, 0.006, 0, 0.15, 0.15]]); /* the floor of a room does not know who runs on it */ under.visible = false; place.root.add(under); const in_ = prowl(g, { from: world(1.25, 0, -2.7), by: [world(0.6, 0, 1.4), world(s.x + 0.05, 0, s.z - 0.75)], top: seat, yaw: facing + 0.35, each: (x, y, z) => { under.position.set(x, ay, z); under.visible = lit && y - ay < 0.12; if (!lit && (x - ax) * -sun + (z - az) * -side < 0) return; if (!lit) { lit = true; bathe(lulu, warm); } R.relight(); fill(); } }); inside = 1; g.air.mood = { film: [1.24, 1.12], key: 0.125 };
     await c.wait(1.35); g.rig.play(bench(), 2.1); await Promise.all([in_.then(() => { under.removeFromParent(); dark.visible = true; }), c.wait(2.15)]); indoors(g, place, R.root); await c.wait(0.5); live = true; g.hud.hint(g.input.touch ? "" : "E", "Put it together"); g.hud.onAct = next;
     await g.enough((end) => { done = end; return () => { done = null; }; }); live = false; over = null; g.stage.canvas.style.cursor = ""; g.hud.hint(null);
     if (placed.size === ORDER.length) {
@@ -91,7 +96,7 @@ export const home: PlayMaker = (g: Game, place: Place): Play => {
       await c.tween(1.5, (k, t) => { R.moment("during", "end", k); glow(R, k); spin = 26 * t * t; screen.light = 2.1 * smooth(0.35, 0.6, t); dip = 1 - 0.75 * smooth(0.02, 0.06, t) + 0.55 * smooth(0.1, 0.3, t); }); await c.wait(1.9); g.hud.say("Ten years later, same habit."); await c.wait(2.7);
     }
     // while nobody looks the scooter goes where it always slept, on its own stain of oil. Then one step back, out of the door: the warm room, him, and her already waiting
-    bathe(lulu, null); dark.removeFromParent(); const b = r.bike, [bx, , bz] = world(...PARKED), [cx, , cz] = world(...WAITS), G = place.ground; r.mount(); b.place(bx, bz, facing + 0.55, G); r.dismount(g.journey.world, false); r.yaw = Math.atan2(cx - r.x, cz - r.z);
+    bathe(lulu, null); hers = null; dark.removeFromParent(); const b = r.bike, [bx, , bz] = world(...PARKED), [cx, , cz] = world(...WAITS), G = place.ground; r.mount(); b.place(bx, bz, facing + 0.55, G); r.dismount(g.journey.world, false); r.yaw = Math.atan2(cx - r.x, cz - r.z);
     Object.assign(r.cat, { x: cx, z: cz, y: G.height(cx, cz), yaw: Math.atan2(r.x - cx, r.z - cz) - 0.5, pace: 0, sit: 1 }); indoors(g, place, null); inside = 0; g.air.mood = null; g.rig.play(yard(), 2.4); await c.wait(4.6);
     await new Promise<void>((d) => { r.board(d); void c.wait(7).then(() => { r.mount(); d(); }); }); g.rig.snap(r.subject());
   };

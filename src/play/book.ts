@@ -10,13 +10,13 @@ import { Wings } from "./flock.ts";
 import { wrapText } from "./kit.ts";
 
 /** Metres: one page, the block of paper on one side, how far the boards stick out. */
-export const PAGE = { w: 0.215, h: 0.29 }; const BLOCK = 0.017, EDGE = 0.0085, BOARD = 0.0032, BENDS = 15, LEAVES = 4, /** The leaf that carries the title on its back. */ TITLE = LEAVES - 2;
+export const PAGE = { w: 0.215, h: 0.29 }; const BLOCK = 0.0205, EDGE = 0.0085, BOARD = 0.0032, BENDS = 15, LEAVES = 4, /** The leaf that carries the title on its back. */ TITLE = LEAVES - 2;
 /** The sheet: two pages side by side above, a strip for everything else below. */
 const PW = 1024, PH = Math.round((PW * PAGE.h) / PAGE.w), STRIP = 512, SW = PW * 2, SH = PH + STRIP;
 /** Where the strip has the label that is stuck on the cover: left, top, width, height. */
 const LABEL = [900, PH + 16, 720, 480] as const;
-/** And where it has the page of another chapter, that nobody will read: left, top, width, height. */
-const OTHER = [1650, PH + 10, 372, 492] as const;
+/** And where it has two pages of another chapter, that nobody will read: a left one and a right one, each with its own words. Left, top, width, height. */
+const OTHER = [1650, PH + 10, 372, 492] as const, VERSO = [190, PH + 10, 372, 492] as const, /** Edges of many sheets, and the threads of the headband. */ EDGES = 176, BAND = 776;
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif", INK = "#2a211a", RED = "#8e2f22";
 /** What the other pages say. Every book of a university library ends up quoting it. */
 const CAESAR = "Gallia est omnis divisa in partes tres, quarum unam incolunt Belgae, aliam Aquitani, tertiam qui ipsorum lingua Celtae, nostra Galli appellantur. Hi omnes lingua, institutis, legibus inter se differunt. Gallos ab Aquitanis Garumna flumen, a Belgis Matrona et Sequana dividit. Horum omnium fortissimi sunt Belgae, propterea quod a cultu atque humanitate provinciae longissime absunt.";
@@ -46,10 +46,10 @@ export function print(f: Fact, scale: number): CanvasTexture {
   // the lamps are in the water, down on her side: a page this near to them is never as bright at the far corner
   const near = x.createRadialGradient(SW * 0.86, PH * 1.05, PH * 0.15, SW * 0.86, PH * 1.05, SW * 1.02); near.addColorStop(0, "rgb(255 226 170 / .2)"); near.addColorStop(0.3, "rgb(255 226 170 / 0)"); near.addColorStop(0.42, "rgb(38 34 52 / 0)"); near.addColorStop(1, "rgb(38 34 52 / .42)"); x.fillStyle = near; x.fillRect(0, 0, SW, PH);
   // the strip: edges of many sheets, headband, a page full of lines too small to read
-  for (let i = 0; i < 512; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 256; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(512 + i, PH, 16, STRIP); }
+  for (let i = 0; i < EDGES; i += 3) { x.fillStyle = `rgb(${rnd() < 0.5 ? "120 96 66" : "236 224 196"} / ${0.25 + rnd() * 0.4})`; x.fillRect(i, PH, 1.6, STRIP); } for (let i = 0; i < 112; i += 16) { x.fillStyle = i % 32 ? "#e8dcc0" : RED; x.fillRect(BAND + i, PH, 16, STRIP); }
   { const [X, Y, W, H] = LABEL; x.fillStyle = "#e4d8bb"; x.fillRect(X, Y, W, H); x.strokeStyle = RED; x.lineWidth = 7; x.strokeRect(X + 26, Y + 26, W - 52, H - 52); x.lineWidth = 2; x.strokeRect(X + 40, Y + 40, W - 80, H - 80); x.fillStyle = INK; x.textAlign = "center"; const name = / /.test(f.title) ? f.title : f.title.replace(/-/g, "-\n"); let px = 128, t: string[]; do { font((px -= 4), "600"); t = wrapText(x, name, W - 130); } while (px > 40 && (t.length * px * 1.06 > H - 120 || (t.length > 2 && name === f.title) || t.some((l) => x.measureText(l).width > W - 130))); t.forEach((l, i) => x.fillText(l, X + W / 2, Y + H / 2 + px * 0.34 + (i - (t.length - 1) / 2) * px * 1.06)); }
-  { const [X, Y, W, H] = OTHER; x.fillStyle = "#e2d6bb"; x.fillRect(X, Y - 10, SW - X, STRIP); const g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, "rgb(142 104 58 / .22)"); g.addColorStop(0.1, "rgb(142 104 58 / 0)"); g.addColorStop(0.9, "rgb(142 104 58 / 0)"); g.addColorStop(1, "rgb(142 104 58 / .24)"); x.fillStyle = g; x.fillRect(X, Y, W, H);
-    x.fillStyle = "rgb(42 33 26 / .8)"; x.font = `13.5px ${SERIF}`; x.textAlign = "left"; const say = CAESAR.split(" "), l0 = X + W * 0.13, l1 = X + W * 0.87; let w = 0; for (let i = 0; i < 25; i++) { let t = "", n = l0 + (i % 8 ? 0 : 14); while (x.measureText(t + say[w % say.length]).width < l1 - n) t += say[w++ % say.length] + " "; if (i % 8 !== 7) (x as any).wordSpacing = `${(l1 - n - x.measureText(t.trimEnd()).width) / Math.max(1, t.trimEnd().split(" ").length - 1)}px`; x.fillText(i % 8 === 7 ? t.slice(0, t.length >> 1) : t, n, Y + 52 + i * 16.6); (x as any).wordSpacing = "0px"; } }
+  for (const [X, Y, W, H] of [OTHER, VERSO]) { const from = X === VERSO[0] ? 23 : 0; x.fillStyle = "#e2d6bb"; x.fillRect(X - 8, Y - 10, W + 34, STRIP); const g = x.createLinearGradient(0, Y, 0, Y + H); g.addColorStop(0, "rgb(142 104 58 / .22)"); g.addColorStop(0.1, "rgb(142 104 58 / 0)"); g.addColorStop(0.9, "rgb(142 104 58 / 0)"); g.addColorStop(1, "rgb(142 104 58 / .24)"); x.fillStyle = g; x.fillRect(X, Y, W, H);
+    x.fillStyle = "rgb(42 33 26 / .8)"; x.font = `13.5px ${SERIF}`; x.textAlign = "left"; const say = CAESAR.split(" "), l0 = X + W * 0.13, l1 = X + W * 0.87; let w = from; for (let i = 0; i < 25; i++) { let t = "", n = l0 + ((i + from) % 8 ? 0 : 14); while (x.measureText(t + say[w % say.length]).width < l1 - n) t += say[w++ % say.length] + " "; if ((i + from) % 8 !== 7) (x as any).wordSpacing = `${(l1 - n - x.measureText(t.trimEnd()).width) / Math.max(1, t.trimEnd().split(" ").length - 1)}px`; x.fillText((i + from) % 8 === 7 ? t.slice(0, t.length >> 1) : t, n, Y + 52 + i * 16.6); (x as any).wordSpacing = "0px"; } }
   const tx = new CanvasTexture(c); tx.colorSpace = SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
 /** A capital that stands on the third line and reaches the top of the first. */
@@ -80,33 +80,33 @@ const V = (y: number) => 1 - y / SH;
 
 /** The page as it lies: deep in the gutter, a swell, then a slow fall to the edge. How far along the paper each point is, and which way the paper goes from there. */
 const LINE = (() => {
-  const at: [number, number][] = [], run: number[] = [0], way: number[] = [], long: number[] = []; for (let i = 0; i < BENDS; i++) { const u = (i / (BENDS - 1)) ** 1.5; at.push([0.0012 + u * PAGE.w * 0.985, 0.002 + (BLOCK + 0.0055) * (1 - Math.exp(-u * 13)) - 0.0065 * u ** 1.6 - 0.002 * u]); }
+  const at: [number, number][] = [], run: number[] = [0], way: number[] = [], long: number[] = []; for (let i = 0; i < BENDS; i++) { const u = (i / (BENDS - 1)) ** 1.5; at.push([0.0012 + u * PAGE.w * 0.985, 0.002 + (BLOCK + 0.0075) * (1 - Math.exp(-u * 9)) - 0.0125 * u ** 1.7 - 0.002 * u]); }
   for (let i = 1; i < BENDS; i++) { const x = at[i][0] - at[i - 1][0], z = at[i][1] - at[i - 1][1], l = Math.hypot(x, z); long.push(l); way.push(Math.atan2(z, x)); run.push(run[i - 1] + l); } return { at, run, way, long, all: run[BENDS - 1] };
 })();
 /** Left half, right half, then every line of every leaf that turns. */
 const HALVES = 2, JOINTS = HALVES + LEAVES * BENDS;
 /** Closed, a book is as thick as its paper: the halves make room for it. */
-const room = (fold: number) => 0.0205 * smooth(0.75, 1.35, fold);
+const room = (fold: number) => 0.024 * smooth(0.75, 1.35, fold);
 let paperShape: BufferGeometry | null = null;
 
 /** A strip of paper that can be in the shade of a leaf in the air: its first point, which leaf it belongs to (-1 and LEAVES are the two halves), which side of it one sees. */
 interface Shaded { at: number; leaf: number; side: number }
 /** Everything that is paper. The same for every book: only what is printed on it changes. */
 function pages(): BufferGeometry {
-  if (paperShape) return paperShape; const H = PAGE.h / 2, A = new Sheet(), { at: line, run, all } = LINE, shade: Shaded[] = [], OV = [V(OTHER[1] + OTHER[3] - 2), V(OTHER[1] + 2)], other = (u: number) => (OTHER[0] + 2 + u * (OTHER[2] - 4)) / SW;
+  if (paperShape) return paperShape; const H = PAGE.h / 2, A = new Sheet(), { at: line, run, all } = LINE, shade: Shaded[] = [], OV = [V(OTHER[1] + OTHER[3] - 2), V(OTHER[1] + 2)], /** `u` goes from the gutter to the edge: on a left page that is from right to left, and its words are still read from the left. */ other = (u: number, side: number) => (side < 0 ? VERSO[0] + VERSO[2] - 2 - u * (VERSO[2] - 4) : OTHER[0] + 2 + u * (OTHER[2] - 4)) / SW;
   for (const side of [-1, 1]) {
-    const bone = side < 0 ? 0 : 1, put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) => A.dot(bone, x * side, y, z, nx * side, ny, nz, u, v), e = (k: number) => (4 + k * 480) / SW;
-    line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(BENDS - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, U = other(run[i] / all), k = put(x, -H, z, nx, 0, nz, U, OV[0]); put(x, H, z, nx, 0, nz, U, OV[1]); if (i) A.quad(k - 2, k - 1, k, k + 1); if (!i) shade.push({ at: k, leaf: side < 0 ? -1 : LEAVES, side }); });
+    const bone = side < 0 ? 0 : 1, put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) => A.dot(bone, x * side, y, z, nx * side, ny, nz, u, v), e = (k: number) => (4 + k * 480) / SW, /** The block leans out under the top sheet, as it does in any book that is open: that is where one sees how many there are. */ fan = 0.0058;
+    line.forEach(([x, z], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(BENDS - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, U = other(run[i] / all, side), k = put(x, -H, z, nx, 0, nz, U, OV[0]); put(x, H, z, nx, 0, nz, U, OV[1]); if (i) A.quad(k - 2, k - 1, k, k + 1); if (!i) shade.push({ at: k, leaf: side < 0 ? -1 : LEAVES, side }); });
     // the three edges of the block, made of many sheets
-    const f = line[BENDS - 1], a = [put(f[0], -H, f[1], 1, 0, 0, e(0), V(PH + 8)), put(f[0], H, f[1], 1, 0, 0, e(0), V(SH - 8)), put(f[0] - 0.0015, -H, 0.0004, 1, 0, 0, e(0.3), V(PH + 8)), put(f[0] - 0.0015, H, 0.0004, 1, 0, 0, e(0.3), V(SH - 8))]; A.quad(a[0], a[1], a[2], a[3]);
-    for (const y of [-H, H]) for (let i = 0; i < BENDS; i++) { const [x, z] = line[i], v = V(PH + 8 + (i % 2) * 30), k = put(x, y, z, 0, Math.sign(y), 0, e(z / (BLOCK * 3.2)), v); put(x, y, 0.0004, 0, Math.sign(y), 0, e(0), v); if (i) A.quad(k - 2, k - 1, k, k + 1); }
+    const f = line[BENDS - 1], a = [put(f[0], -H, f[1], 0.8, 0, 0.6, e(0), V(PH + 8)), put(f[0], H, f[1], 0.8, 0, 0.6, e(0), V(SH - 8)), put(f[0] + fan, -H, 0.0004, 0.8, 0, 0.6, e(0.3), V(PH + 8)), put(f[0] + fan, H, 0.0004, 0.8, 0, 0.6, e(0.3), V(SH - 8))]; A.quad(a[0], a[1], a[2], a[3]);
+    for (const y of [-H, H]) for (let i = 0; i < BENDS; i++) { const [x, z] = line[i], v = V(PH + 8 + (i % 2) * 30), k = put(x, y, z, 0, Math.sign(y), 0, e(z / (BLOCK * 3.2)), v); put(x + fan * (i / (BENDS - 1)), y, 0.0004, 0, Math.sign(y), 0, e(0), v); if (i) A.quad(k - 2, k - 1, k, k + 1); }
     // headband
-    for (const y of [-H, H]) { const b = [0, 1].flatMap((i) => [put(i * 0.011, y * 1.003, 0.0035 + i * 0.004, 0, 0, 1, (516 + i * 100) / SW, V(PH + 8)), put(i * 0.011, y * 0.985, 0.0062 + i * 0.006, 0, 0, 1, (516 + i * 100) / SW, V(SH - 8))]); A.quad(b[0], b[1], b[2], b[3]); }
+    for (const y of [-H, H]) { const b = [0, 1].flatMap((i) => [put(i * 0.011, y * 1.003, 0.0035 + i * 0.004, 0, 0, 1, (BAND + 6 + i * 96) / SW, V(PH + 8)), put(i * 0.011, y * 0.985, 0.0062 + i * 0.006, 0, 0, 1, (BAND + 6 + i * 96) / SW, V(SH - 8))]); A.quad(b[0], b[1], b[2], b[3]); }
   }
   // the label on the front: the only word on a book that waits. The binder left a frame of gold for it (bindery.ts)
   { const [X, Y, W, H_] = LABEL, { x: mx, y: my, w, h } = LABEL_AT, q = [0, 1].flatMap((j) => [0, 1].map((i) => A.dot(0, -(mx + (i - 0.5) * w), my + (j - 0.5) * h, -BOARD - 0.0006, 0, 0, -1, (X + i * W) / SW, V(Y + (1 - j) * H_)))); A.quad(q[0], q[1], q[2], q[3]); }
   // the leaves, as in any book: the title is on the back of one and the answer on the front of the next, so nobody reads either before the leaf has come down
-  for (let l = 0; l < LEAVES; l++) for (const face of [1, -1]) for (let i = 0; i < BENDS; i++) { const b = HALVES + l * BENDS + i, u = run[i] / all, own = (face < 0 && l === TITLE) || (face > 0 && l === TITLE + 1), U = own ? 0.5 + face * u * 0.4995 : other(u), z = face * 0.0002, k = A.dot(b, 0, -H, z, 0, 0, face, U, own ? V(PH - 1) : OV[0]); A.dot(b, 0, H, z, 0, 0, face, U, own ? V(1) : OV[1]); if (i) A.strip(k, face); else shade.push({ at: k, leaf: l, side: face }); }
+  for (let l = 0; l < LEAVES; l++) for (const face of [1, -1]) for (let i = 0; i < BENDS; i++) { const b = HALVES + l * BENDS + i, u = run[i] / all, own = (face < 0 && l === TITLE) || (face > 0 && l === TITLE + 1), U = own ? 0.5 + face * u * 0.4995 : other(u, face), z = face * 0.0002, k = A.dot(b, 0, -H, z, 0, 0, face, U, own ? V(PH - 1) : OV[0]); A.dot(b, 0, H, z, 0, 0, face, U, own ? V(1) : OV[1]); if (i) A.strip(k, face); else shade.push({ at: k, leaf: l, side: face }); }
   paperShape = A.done(); paperShape.userData.shade = shade; return paperShape;
 }
 /** Boards and spine, in the cloth or the leather of this one. */
@@ -167,7 +167,7 @@ export class Flight {
   lead(dt: number) { const k = this.home ? 1 - Math.exp(-5 * dt) : 1; this.to.lerp(this.goal, k); this.face.slerp(this.look, k); this.size += (this.big - this.size) * k; this.shut += (this.wants - this.shut) * (1 - Math.exp(-4.5 * dt)); }
   readonly goal = new Vector3(); readonly look = new Quaternion(); big = 1;
   /** It waits its turn with its cover shut: 0 open, 1 closed. */ wants = 0; private shut = 0;
-  /** Somebody who has only come to look keeps his own pace with the pages, and keeps beating his covers: he has not landed. */ leaf: number | null = null; alive = 0; roll = 0;
+  /** Somebody who has only come to look keeps his own pace with the pages, and keeps beating his covers: he has not landed. */ leaf: number | null = null; alive = 0; roll = 0; /** From which side of the picture it comes: -1 left, 1 right. */ via = -1;
   get away() { return this.leave !== null; }
   /** Called before its turn: it stops circling and comes. */ hurry() { this.wait = Math.min(this.wait, this.t); }
   /** Back up to the others. */
@@ -177,17 +177,17 @@ export class Flight {
     const b = this.book, r = b.root; if (this.leave) {
       const L = this.leave; L.t += dt; const k = smooth(0, 0.7, L.t); this.f.copy(roost).sub(r.position).normalize().multiplyScalar(9); L.v.lerp(this.f, 1 - Math.exp(-1.7 * dt)); r.position.addScaledVector(L.v, dt * k); this.aim(L.v, this.q1); r.quaternion.copy(this.q0).slerp(this.q1, smooth(0.05, 0.8, L.t)); r.scale.setScalar(lerp(this.was, 1.25, smooth(0, 1.2, L.t))); b.shape(lerp(this.shut * SHUT, 0.45 + Math.sin(L.t * 9) * 0.3, k), 1, 0, this.leaf ?? 0); return r.position.distanceTo(roost) < 3.5 || L.t > 3.2;
     }
-    this.t += dt; const T = clamp((this.t - this.wait) / this.dur, 0, 1), k = T * T * (3 - 2 * T) * 0.35 + (1 - (1 - T) ** 2.4) * 0.65, near = this.p2.copy(this.to).add((this.wants ? this.x.set(0, 1.5, 2.6) : this.x.set(0, 0.35, 1.5)).applyQuaternion(UPRIGHT)); this.p1.copy(this.a).addScaledVector(this.va, 0.55);
+    this.t += dt; const T = clamp((this.t - this.wait) / this.dur, 0, 1), k = T * T * (3 - 2 * T) * 0.35 + (1 - (1 - T) ** 2.4) * 0.65, near = this.p2.copy(this.to).add(this.wants ? this.x.set(0, 1.5, 2.6) : this.x.set(this.via * 0.95, 0.95, -1.7).applyQuaternion(this.face)); this.p1.copy(this.a).addScaledVector(this.va, 0.55); if (!this.wants) this.p1.lerp(this.x.set(this.via * 5.4, 6.2, -10).applyQuaternion(this.face).add(this.to), 0.8); /* through the open sky and down the side of the picture, never across the building and her face */
     if (this.t < this.wait) this.now.addScaledVector(this.va.applyAxisAngle(UP, Math.min(1.5, this.wait) * dt * 0.95), dt); /* round and round, until it is called */ else { const j = 1 - k; this.now.set(0, 0, 0).addScaledVector(this.a, j * j * j).addScaledVector(this.p1, 3 * j * j * k).addScaledVector(near, 3 * j * k * k).addScaledVector(this.to, k * k * k); }
-    if (this.t < this.wait) this.a.copy(this.now); this.f.copy(this.now).sub(r.position); const hover = smooth(0.8, 1, T); if (this.f.lengthSq() > 1e-8) { this.aim(this.f, this.q1); } r.position.copy(this.now); r.position.y += Math.sin(clock * 1.15 + i * 1.9) * 0.0028 * hover - Math.sin(clock * 7) * 0.012 * hover * this.alive;
-    const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.8 + i) * 0.005 * hover); r.quaternion.multiply(this.q1); if (this.roll) r.quaternion.multiply(this.q1.setFromAxisAngle(FACE, this.roll * hover)); this.was = lerp(1.3, this.size, this.wants ? smooth(0, 0.6, T) : smooth(0.25, 0.95, T)); /* who comes to wait comes down behind the others, small and with his covers shut: he does not cross the page somebody is reading */ r.scale.setScalar(this.was);
-    const flap = smooth(0.62, 0.3, T), cup = (0.4 + Math.sin(this.t * 9) * 0.2) * flap + Math.sin(clock * 1.7 + i) * 0.008 * hover + (1 - flap) * 0.75 * smooth(0.8, 0.5, T) + this.alive * hover * (0.24 + 0.16 * Math.sin(clock * 7));
+    if (this.t < this.wait) this.a.copy(this.now); this.f.copy(this.now).sub(r.position); const hover = smooth(0.8, 1, T); if (this.f.lengthSq() > 1e-8) { this.aim(this.f, this.q1); } r.position.copy(this.now); r.position.y += Math.sin(clock * 0.62 + i * 1.9) * 0.0011 * hover - Math.sin(clock * 7) * 0.012 * hover * this.alive;
+    const turn = smooth(0.5, 0.92, T); r.quaternion.copy(this.q1).slerp(this.face, turn); this.q1.setFromAxisAngle(AX, Math.sin(clock * 0.5 + i) * 0.0025 * hover); r.quaternion.multiply(this.q1); if (this.roll) r.quaternion.multiply(this.q1.setFromAxisAngle(FACE, this.roll * hover)); this.was = this.wants ? lerp(1.3, this.size, smooth(0, 0.6, T)) : lerp(lerp(1.3, this.size * 0.66, smooth(0.05, 0.4, T)), this.size, smooth(0.62, 0.98, T)); /* who comes to wait comes down behind the others, small and with his covers shut: he does not cross the page somebody is reading */ r.scale.setScalar(this.was);
+    const flap = smooth(0.62, 0.3, T), cup = (0.4 + Math.sin(this.t * 9) * 0.2) * flap + Math.sin(clock * 0.9 + i) * 0.004 * hover + (1 - flap) * 0.75 * smooth(0.8, 0.5, T) + this.alive * hover * (0.24 + 0.16 * Math.sin(clock * 7));
     // the leaves turn while it brakes, and the last of them, the one with the title on its back, comes down when the book already stands still
-    b.shape(Math.max(cup, this.shut * SHUT * (this.wants ? smooth(0.12, 0.5, T) : smooth(0.45, 0.95, T))), smooth(0.5, 1.16, (this.t - this.wait) / this.dur), flap * (0.05 + 0.04 * Math.sin(this.t * 9 - 1)), this.leaf ?? 0); this.home = T >= 1; return false;
+    b.shape(Math.max(cup, this.shut * SHUT * (this.wants ? smooth(0.12, 0.5, T) : smooth(0.45, 0.95, T))), smooth(0.56, 1.42, (this.t - this.wait) / this.dur), flap * (0.05 + 0.04 * Math.sin(this.t * 9 - 1)), this.leaf ?? 0); this.home = T >= 1; return false;
   }
   /** Flying like the others: spine along the way, pages to the sky. */
   private aim(v: Vector3, q: Quaternion) { const f = this.y.copy(v).normalize(), z = new Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), x = this.x.crossVectors(f, z).normalize(); BASIS.makeBasis(x, f, z); q.setFromRotationMatrix(BASIS); }
 }
 /** Boards parallel, paper in between. */
 const SHUT = 1.5;
-const UP = new Vector3(0, 1, 0), FACE = new Vector3(0, 0, 1), BASIS = new Matrix4(), UPRIGHT = new Quaternion(), AX = new Vector3(0.3, 1, 0).normalize();
+const UP = new Vector3(0, 1, 0), FACE = new Vector3(0, 0, 1), BASIS = new Matrix4(), AX = new Vector3(0.3, 1, 0).normalize();

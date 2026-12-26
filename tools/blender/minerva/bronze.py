@@ -51,15 +51,30 @@ bh, bw = int(HH * s2), 1024; yy, xx = np.meshgrid(np.arange(bh), np.arange(bw), 
 
 # ---- the crest: horsehair in bronze, from her brow to the nape, on a rail that follows the scan
 M = head_matrix(); mid = np.load(W / "mid.npy"); C0 = np.array([.05, .52]); d = mid[:, 1:] - C0; phi = np.degrees(np.arctan2(d[:, 1], d[:, 0])); r = np.hypot(*d.T); PH0, PH1 = 148.0, -26.0; n = 150; ph = np.linspace(PH0, PH1, n); base = np.array([np.percentile(r[np.abs(phi - p) < 2.0], 96) if (np.abs(phi - p) < 2.0).any() else np.nan for p in ph]); ok = np.isfinite(base); base = np.interp(np.arange(n), np.flatnonzero(ok), base[ok]); base = nd.gaussian_filter1d(nd.median_filter(base, 11), 4); t = np.linspace(0, 1, n)
-tall = .155 + .25 * np.sin(np.pi * np.clip(t * .92 + .06, 0, 1)) ** .8 + .10 * np.exp(-((t - .10) / .10) ** 2); clump = np.interp(t, np.linspace(0, 1, 46), rng.normal(size=46)) * .010 + np.interp(t, np.linspace(0, 1, 120), rng.normal(size=120)) * .004; tall = tall + clump; tall *= 1 - .34 * np.exp(-((t - .565) / .013) ** 4) - .16 * np.exp(-((t - .60) / .012) ** 4)          # something hit it once
-lv = np.array([0, .10, .13, .20, .42, .66, .86, 1.0]); half = np.array([.052, .050, .030, .034, .046, .054, .050, .012]); m_ = len(lv); lean = -10 * np.exp(-((t - .05) / .12) ** 2) * 1.0 + 16 * sm(.72, 1, t)          # the hair falls forward over her brow, and back over the nape
-def crest(side):
-    P, uv = [], []; a = np.radians(ph)
-    for i in range(n):
-        for j in range(m_): h = base[i] - .02 + lv[j] * tall[i]; aa = a[i] - np.radians(lean[i]) * lv[j] ** 1.6; P.append((MIDX + side * half[j] * (1 if 0 < i < n - 1 else .35), C0[0] + np.cos(aa) * h, C0[1] + np.sin(aa) * h)); uv.append((i / (n - 1), lv[j]))
-    P = np.array(P); return (np.c_[P, np.ones(len(P))] @ M.T)[:, :3], np.array(uv)
+tall = .155 + .25 * np.sin(np.pi * np.clip(t * .92 + .06, 0, 1)) ** .8 + .10 * np.exp(-((t - .10) / .10) ** 2); clump = nd.gaussian_filter1d(np.interp(t, np.linspace(0, 1, 46), rng.normal(size=46)) * .013 + np.interp(t, np.linspace(0, 1, 120), rng.normal(size=120)) * .002, 1.2); tall = tall + clump; tall *= 1 - .20 * np.exp(-((t - .565) / .020) ** 2) - .09 * np.exp(-((t - .605) / .018) ** 2)          # something hit it once
+lean = -10 * np.exp(-((t - .05) / .12) ** 2) * 1.0 + 16 * sm(.72, 1, t)          # the hair falls forward over her brow, and back over the nape
+# One solid casting. From the helmet up: the bead of the weld, the rail, the hair that swells and closes over the top. Both ends are round and shut: it was two sheets with the night between them, and everybody who asks her something looks at it from the front
+lv = np.array([-.02, .035, .075, .10, .125, .18, .30, .46, .63, .79, .91, .975, 1.0]); half = np.array([.086, .076, .056, .052, .036, .040, .050, .057, .060, .056, .043, .024, 0.0]); m_ = len(lv); NOSE = 7; ENDS = np.sin(np.linspace(0, np.pi / 2, NOSE + 1))[1:]
+LOCK = 1010 / 41 * 2 * np.pi          # as many locks as the sheet draws, in the same places
+def crest():
+    """Rings round the hair, from its front end to its back end: up one side, over the top, down the other."""
+    P, uv, a, step = [], [], np.radians(ph), np.radians(PH0 - PH1) / (n - 1); st = [(0, -e) for e in ENDS[::-1]] + [(i, 0.0) for i in range(n)] + [(n - 1, e) for e in ENDS]
+    for i, e in st:
+        thin = np.sqrt(max(0, 1 - e * e)); u = .016 + .968 * i / (n - 1) + e * .015
+        for side in (1, -1):
+            for j in (range(m_) if side > 0 else range(m_ - 2, -1, -1)):
+                v = max(lv[j], 0); hair_ = sm(.13, .22, v) * sm(1.02, .80, v); wave_ = np.sin(u * LOCK + .9 * v) + .35 * np.sin(u * LOCK * 2.03 + 1.3 + 2 * v); w = half[j] * (1 + hair_ * .17 * wave_) * thin * (1 - .42 * abs(e) * sm(.6, 1, v))
+                top_ = tall[i] * (1 - .16 * e * e) + .006 * np.sin(u * LOCK + .9) * (abs(e) < .99); h = base[i] - .02 + lv[j] * top_; aa = a[i] - np.radians(lean[i]) * v ** 1.6 - e * half[7] / max(h, .3)
+                P.append((MIDX + side * w, C0[0] + np.cos(aa) * h, C0[1] + np.sin(aa) * h)); uv.append((u, np.clip(lv[j], .004, .996), side))
+    P = np.array(P); return (np.c_[P, np.ones(len(P))] @ M.T)[:, :3], np.array(uv), len(st), 2 * m_ - 1
 cx0, cw, ch = 1032, 1010, 250
-for s_, side in enumerate((1, -1)): P, uv = crest(side); y0 = by + s_ * (ch + 6); add("crest", P, np.stack([cx0 + uv[:, 0] * cw, y0 + (1 - uv[:, 1]) * (ch - 1)], 1), grid(n, m_), side < 0)
+P, uv, k_, w_ = crest(); add("crest", P, np.stack([cx0 + uv[:, 0] * cw, by + np.where(uv[:, 2] > 0, 0, ch + 6) + (1 - uv[:, 1]) * (ch - 1)], 1), grid(k_, w_))
+# shut, and the right way out: what looks away from the middle of it is its skin
+e_ = np.sort(np.concatenate([F[-1][:, [0, 1]], F[-1][:, [1, 2]], F[-1][:, [2, 0]]]) - (count - len(P)), 1); lone = np.unique(e_, axis=0, return_counts=True); lone = lone[0][lone[1] == 1]; foot_ = np.isin(lone % w_, (0, w_ - 1)).all(1); nose_ = np.isin(lone // w_, (0, k_ - 1)).all(1); assert (foot_ | nose_).all(), "the crest is open somewhere above the helmet"
+ends_ = P.reshape(k_, w_, 3)[[0, -1]]; assert np.ptp(ends_[..., 0] - ends_[..., m_ - 1:m_, 0], 1).max() < .16, "an end of the crest is not shut"
+c_ = P.reshape(k_, w_, 3)[NOSE:-NOSE]; out_ = c_ - c_.mean(1, keepdims=True); sk = (N[-1].reshape(k_, w_, 3)[NOSE:-NOSE] * out_).sum(-1)[:, 5:-5]
+if (sk > 0).mean() < .5: F[-1] = F[-1][:, ::-1]; N[-1] = -N[-1]; sk = -sk
+assert (sk > 0).mean() > .9, "the crest is inside out"
 yy, xx = np.meshgrid(np.arange(ch), np.arange(cw), indexing="ij"); cv, cu = 1 - yy / ch, xx / cw; length = 9.0; warp = grain(ch, cw, (180, 40), 21, 3) * 2.6; stripes = np.sin((xx + warp * sm(.1, .6, cv) * 1.6 + 6 * sm(.2, 1, cv) * np.sin(xx * .045)) * 2 * np.pi / 8.5); lock = np.sin((xx + warp * 2) * 2 * np.pi / 41); hair = sm(.13, .17, cv); Hc = hair * (.017 * stripes + .022 * lock) + (1 - hair) * (.03 * sm(.10, .085, cv) + .012 * sm(.35, .2, np.abs((xx / 21) % 1 - .5)) * sm(.05, .02, np.abs(cv - .055)))
 for s_ in (0, 1): y0 = by + s_ * (ch + 6); H[y0:y0 + ch, cx0:cx0 + cw] = Hc; PX[y0:y0 + ch, cx0:cx0 + cw] = .0088; USED[y0:y0 + ch, cx0:cx0 + cw] = True
 

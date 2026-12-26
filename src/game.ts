@@ -279,7 +279,7 @@ export class Game {
   private point() {
     const s = this.scene ? null : this.near, o = s?.on?.(), c = this.rig.camera; let at = o && this.sight ? this.pinned.set(o.x, o.y, o.z).project(c) : null;
     // never on his back
-    if (at && this.rider.mode === "ride") { const s = this.rider.subject(), far = Math.hypot(c.position.x - s.x, c.position.z - s.z), top = this.back.set(s.x, s.y + 1.85, s.z).project(c), half = 0.46 / (Math.max(far, 0.5) * Math.tan((c.fov * Math.PI) / 360) * c.aspect); if (Math.abs(at.x - top.x) < half && at.y < top.y) at = null; }
+    if (at && this.rider.mode === "ride") { const s = this.rider.subject(), far = Math.hypot(c.position.x - s.x, c.position.z - s.z), top = this.back.set(s.x, s.y + 1.85, s.z).project(c), half = 0.3 /* as wide as his shoulders: a car beside him is not behind him */ / (Math.max(far, 0.5) * Math.tan((c.fov * Math.PI) / 360) * c.aspect); if (Math.abs(at.x - top.x) < half && at.y < top.y) at = null; }
     this.hud.mark(at, s?.id);
   }
   private readonly pinned = new Vector3();
