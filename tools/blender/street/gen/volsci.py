@@ -198,6 +198,7 @@ def palace(S, b):
             for f in range(n):
                 for u in np.arange(1.8, w - 1.2, 3.6): y = fl + (0 if f == 0 else H0 + (f - 1) * H) + 1; o.hole(u, y, 1.0, 1.7); o.part("win_back2", back, u, y, color=shut)
             skin.wall(o, y0, T + .3); continue
+        if b["id"] == "equi_L15" and kind == "side": gone(S, b, o, w, n, fl, H0, H, T, y0, shut, stone); continue
         front = kind == "front"; bays = b.get("bays") if front else None
         if not bays:
             k = max(2, round((w - .6) / pitch)); bays = ["w"] * k
@@ -226,17 +227,19 @@ def palace(S, b):
         B = skin.wall(o, pl, y1 - .12, "plaster", base, damp=D, fine=fl + 2.5, courses=(.46, .024) if rustic else None, foot=.12, step=None if rustic else .8)
         o.levels = [fl + H0 + (f - 1) * H for f in range(1, n)]
         # above
+        out_ = len(us) // 2 if kind == "side" and b["id"] in SEEN[4:] else -1; bleach = np.random.default_rng([b["seed"], i, 60]); green = shut
         for f in range(1, n):
             yf = fl + H0 + (f - 1) * H; hg = 2.15 if f < n - 1 or n < 4 else 1.75; hg = 2.3 if f == 1 else hg; kindw = hood[0] if f == 1 else hood[1] if f == 2 else "flat"; far = f > 1 or not close; lod = "~" if far else ""
             for k, u in enumerate(us):
-                st = rng.choice(states, p=odds)
+                st = rng.choice(states, p=odds); shut = faded(green, bleach)
+                if k == out_: st = "ajar" if f % 2 else "open"; o.hole(u, yf + .06, ww, 2.6); o.part(f"wF_{ww}_{st}2.6", window(ww, 2.6, st, far), u, yf + .06, 0, shut); o.part(f"sF_{ww}_2.6", K.surround(ww, 2.6, "flat"), u, yf + .06, 0, stone); balcony(o, u, yf, 2.4, rng, iron, stone, pots=False); continue
                 if front and f == 1 and (bays[k] == "D" or b.get("balcony") == k) and (rng.random() < .8 or "balcony" in b): st = "open" if rng.random() < .5 else "ajar"; o.hole(u, yf + .06, ww, 2.95); o.part(f"wF_{ww}_{st}", window(ww, 2.95, st, far), u, yf + .06, 0, shut); o.part(f"sF_{ww}_{kindw}", K.surround(ww, 2.95, kindw), u, yf + .06, 0, stone); balcony(o, u, yf, 2.4, rng, iron, stone); continue
                 if front and b.get("lean") == [f, k]: folk(S, "window", o.at(u, yf + .95 + .03 - .855, -.22), o.yaw); st = "open"
                 name = f"w_{ww}_{hg}_{st}{lod}"; o.hole(u, yf + .95, ww, hg); o.part(name if not front or b.get("lean") != [f, k] else name + "_out", window(ww, hg, st, far) if not front or b.get("lean") != [f, k] else wide(ww, hg), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
                 if front and b.get("lean") == [f, k]: continue
                 if st in ("open", "ajar") and rng.random() < .30: rng.integers(1, 5); K.laundry(S, o.name, o.at, o.yaw, u, yf + .85, .16)
                 elif st not in ("flap", "flap1") and rng.random() < .12: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in ((-.3, .05, .32) if f < 3 else (.05,))]
-        weather(o, y1 - .12, T, tint, us, ww, front or b["id"] in SEEN)
+        shut = green; weather(o, y1 - .12, T, tint, us, ww, front or b["id"] in SEEN)
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=close); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)
         o.band(T - .62, [(0, 0), (.05, .01), (.055, .22), (.10, .25), (.11, .40), (.16, .44), (.56, .50), (.60, .62), (.68, .74), (.69, .84), (.62, .87), (0, .98)], col=stone, mask=(.35, 0, .4, 0), dens=5)
@@ -249,7 +252,36 @@ def palace(S, b):
         life(S, o, b, A, B, D, rng, us, w / nb, doors, low, fl, pl, off, y1, T, n, H0, H, base, tint, close, front)
     top(S, ch, poly, T + .3, rng)
 
-SEEN = ("scalo_L0", "volsci_L6", "volsci_R21", "volsci_L16")      # the houses whose sides anybody rides past, too
+SEEN = ("scalo_L0", "volsci_L6", "volsci_R21", "volsci_L16", "equi_R11")      # the houses whose sides anybody rides past, too
+def faded(c, rng):
+    """One colour for the whole house, says the rule. Then every flat paints its own when it can, and the sun does the rest."""
+    q = np.array(hexrgb(c)); q = q * rng.uniform(.72, 1.30); g = q.mean(); q = q + (g * 1.25 - q) * max(0, rng.normal(.16, .22)); return "#%02x%02x%02x" % tuple(int(np.clip(v, .03, .9) * 255) for v in q)
+def gone(S, b, o, w, n, fl, H0, H, T, y0, shut, stone):
+    """The house next door fell in the summer of 1943 and nobody built it again. Its rooms are still on the wall: the colour each family had chosen, the tiles of
+    the kitchens, a dark line where every floor went in, the stairs climbing to nothing, the soot of the chimneys. The few windows were opened later."""
+    rng = np.random.default_rng([b["seed"], 1943]); D = skin.Damp(b["seed"], .9, .5, .5, True, slow=.42, dark=.38); D.splash = .40, .3; o.tint = (.66, .60, .50); o.age = .8; lev = [fl + 4.1 + 3.55 * k for k in range(n - 1)]; roof = lev[-1] + .4; o.levels = lev
+    for u, f, big in ((w * .80, n - 1, 1), (w * .80, 2, 0), (w * .30, n - 1, 0), (w * .55, 1, 1)):
+        y = fl + H0 + (f - 1) * H + 1.05; q = (1.0, 1.7) if big else (.6, .95); o.hole(u, y, *q, .24); o.part("win_back2", back, u, y, color=faded(shut, rng)) if big else o.part("win_bath", K.window(.6, .95, "plain", .24), u, y, 0, shut); o.part(f"sill_{q[0]}", K.sill(q[0]), u, y, 0, stone)
+        for e in (-.5, .5): D.run(u + e * q[0], y - .05, rng.uniform(.8, 2.2), rng.uniform(.06, .12), rng.uniform(.3, .55))
+    for _ in range(5): D.run(rng.uniform(.4, w - .4), T - .05, rng.uniform(1.6, 5.5), rng.uniform(.14, .40), rng.uniform(.28, .5))
+    walls = [.5, w * .27, w * .56, w - 1.1]; [D.run(u, roof - .2, 4.6, .34, .5) for u in (walls[1] + .7, walls[2] + .8)]      # the soot of the flues came through
+    C = skin.wall(o, y0, T, damp=D, fine=T - .1, step=.9, eaves=True); lay = lambda g, m, c, out, tear=.05: C.lay(C.free(Polygon(skin.ragged(g.exterior, rng, tear, .30)).buffer(0), .06), m, c, out, .85, 1.0)
+    hues = [(.50, .60, .52), (.72, .52, .46), (.48, .57, .66), (.76, .66, .42), (.74, .70, .60), (.62, .50, .52)]; last = None
+    for f, y in enumerate([fl + .2] + lev[:-1]):
+        for a, c in zip(walls[1:-1] if f == 0 else walls[1:], walls[2:]):
+            last = int(rng.choice([k for k in range(6) if k != last])); top = (lev[f] - .22); lay(sbox(a + .07, y + .16, c - .07, top - rng.uniform(.05, .3)), "plaster", np.array(hues[last]) * rng.uniform(.74, .86) + np.array(o.tint) * .16, .004)
+            if a == walls[2]: u = a + .5; lay(sbox(u, y + .2, u + 1.5 + .25 * (f % 2), y + 1.35 + .1 * (f % 2)), "plaster", (.70, .70, .65), .009, .02)      # the tiles over the sink: kitchens stand one on the other, like the pipes
+            for _ in range(int(rng.integers(3, 6))): C.flake(skin.lost(rng.uniform(a + .2, c - .2), rng.uniform(y + .2, top - .8), rng.uniform(.7, 2.1), rng.uniform(.5, 1.5), rng, 8).intersection(sbox(a + .1, y + .2, c - .1, top - .1)), rng, (("brick", (.62, .60, .56)),), lip=.010)
+    for y in lev: [lay(sbox(e, y - .14, min(e + d, w - 1.05), y + .08), "brick", (.52, .48, .42), .010, .035) for e, d in ((.45, w * .36), (w * .42, w * .3), (w * .74, 9)) if rng.random() < .85]      # where the floors went in
+    for a in walls[1:-1]: lay(sbox(a - .08, fl, a + .08, lev[-2]), "cement", (.44, .40, .35), .008, .03)
+    for f, y in enumerate([fl + .1] + lev[:-2]):      # the stairs, one flight a floor, one this way and one that
+        a, c = walls[0] + .1, walls[1] - .15; a, c = (a, c) if f % 2 else (c, a); m = 9; h = (lev[f] - y) / m; P = [(a, y)]
+        for k in range(m): u = a + (c - a) * k / m; P += [(u, y + h * (k + 1)), (a + (c - a) * (k + 1) / m, y + h * (k + 1))]
+        g = Polygon(P + [(c, y + h * m - .34), (a, y - .30)]).buffer(0); [C.lay(C.free(q, .06), "cement", (.36, .33, .29), .012, .9, 1.0) for q in getattr(g, "geoms", [g])]
+    for u in (walls[1] + .7, walls[2] + .8): lay(sbox(u - .12, lev[0] + .5 + 2.2 * rng.random(), u + .12, roof - .1), "cement", (.29, .265, .235), .013, .015)      # flues, open like a cut vein
+    ridge = lambda u: roof + 1.0 - 1.4 * abs(u - w * .46) / (w * .46)
+    for a, c in ((.3, w * .19), (w * .24, w * .46), (w * .46, w * .63), (w * .70, w - .9)): lay(Polygon([(a, ridge(a)), (c, ridge(c)), (c, ridge(c) + .13), (a, ridge(a) + .13)]), "cement", (.27, .25, .225), .015, .015)      # what is left of the tar that kept the rain out of the joint with the roof
+    o.band(T - .30, [(0, 0), (.06, .01), (.08, .14), (.20, .18), (.21, .34), (.18, .37), (0, .60)], col=stone, mask=(.35, 0, .4, 0), dens=4)
 def weather(o, y0, T, tint, us, ww, seen):
     """The storeys above the shops. The sun eats the paint by the room and not by the hand, every sill cries from its two corners, the gutter
     leaks where it is joined, and who had scaffolding up for a window painted round the window. Without all this a front in the sun is a sheet of paper."""
