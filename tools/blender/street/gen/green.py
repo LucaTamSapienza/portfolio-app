@@ -179,13 +179,6 @@ def riser(seed):
         c = v3(rng.normal(0, .04), -.03, .0); q = rng.uniform(.13, .22); it.append((c, unit(v3(1, rng.normal(0, .2), 0)), unit(v3(rng.normal(0, .3), 1, .25)), q * 1.5, q, 1, (CURTAIN[0], CURTAIN[3], CURTAIN[2], CURTAIN[1]), .05, v3(0, .7, .8))); leaves(p, it)
     return b
 CLING = {"m": mat, "c": cling, "s": strand, "r": riser}
-def dried(kind, v):
-    """The same piece where the wall is too hot for it: straw-coloured, and so a plant with a history."""
-    def b(p):
-        global dusk; was, dusk = dusk, 1.; it = kind(v)
-        try: it(p)
-        finally: dusk = was
-    return b
 def hanging(seed, w=1.3):
     """All of it in one piece, for a rock face where nobody can count on a coping: a cushion, and three falls of different length."""
     def b(p):
@@ -311,10 +304,10 @@ class Green:
                 """The wall behind a point, or nothing."""
                 h = solid.cast(at(x, y, z + .30), -N, .75); return None if h is None or h[1] in ("land", "dirt") else z + .30 - h[0]
             def put(kind, x, y, z, k):
-                nonlocal left; v = int(rng.integers(4)); q = at(x, y, z); k = k * ((.74, 1., 1., 1.24)[int(rng.integers(4))] if kind in "cs" else 1.); burnt = kind in "cs" and np.sin(x * 2.3 + O[0] + O[2]) * np.sin(y * 2.9 + O[2]) > .52 + .3 * rng.random()
+                nonlocal left; v = int(rng.integers(4)); q = at(x, y, z); k = k * ((.74, 1., 1., 1.24)[int(rng.integers(4))] if kind in "cs" else 1.)
                 if not s.clings(solid, kind, q, N, k) or s.hides(q, k): return
-                S.parts.place(f"creeper{kind}{v}{'d' if burnt else ''}", dried(CLING[kind], v) if burnt else CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=N * .62 + UP * .05); left += 1
-                if kind == "c" and left % 2 and s.close(q): S.parts.place(f"skin_ivy{v}", ivyskin(v), q, float(np.arctan2(N[0], N[2])), k, "#ffffff", S.parts.items[f"creeper{kind}{v}{'d' if burnt else ''}"][-1][4], probe=N * .62 + UP * .05)
+                S.parts.place(f"creeper{kind}{v}", CLING[kind](v), q, float(np.arctan2(N[0], N[2])), (k * rng.uniform(.9, 1.12), k * rng.uniform(.88, 1.15), min(1.15, k)), "#ffffff", rng.random(), probe=N * .62 + UP * .05); left += 1
+                if kind == "c" and left % 2 and s.close(q): S.parts.place(f"skin_ivy{v}", ivyskin(v), q, float(np.arctan2(N[0], N[2])), k, "#ffffff", S.parts.items[f"creeper{kind}{v}"][-1][4], probe=N * .62 + UP * .05)
             def wood(P):
                 """What holds it up: a stem as thick as a pencil that has been there for twenty years, seen where a leaf has gone."""
                 P = [q for q in P if not s.hides(q, .4)]
