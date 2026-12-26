@@ -72,6 +72,20 @@ export function stance(all: BufferGeometry[], atlas: BufferGeometry, at: [number
   } g.computeBoundingSphere(); }
   if (!uv) return atlas; const { bar, done } = bars(uv), w = at[0] - 0.1; bar([0, 0.34, at[2] - 0.34], [0, 0.34, at[1] + 0.32], w, 0.2, [0.02, 0.02, 0.021]); const g = mergeGeometries([atlas, done()])!; g.userData.arranged = true; g.computeBoundingSphere(); return g;
 }
+/** Whoever thins a car to a tenth of its triangles eats the wheels first: they are the roundest thing on it, and what was left stood on four crumbs. They are taken out, and four plain ones put in: a black ring, a dull plate, a tread. */
+export function shod(g: BufferGeometry, at: [number, number, number, number], R: number, uv: [number, number]): BufferGeometry {
+  const P = g.attributes.position, I = g.index!, keep: number[] = [], r = R * 1.17, wheel = (i: number) => Math.abs(P.getX(i)) > at[0] - 0.13 && Math.hypot(P.getZ(i) - (P.getZ(i) > 0 ? at[1] : at[2]), P.getY(i) - r) < r + 0.03;
+  for (let t = 0; t < I.count; t += 3) { const q = [I.getX(t), I.getX(t + 1), I.getX(t + 2)]; if (!q.every(wheel)) keep.push(...q); }
+  const pos: number[] = [], nor: number[] = [], ink: number[] = [], idx: number[] = [], N = 14, put = (x: number, y: number, z: number, n: [number, number, number], c: number) => { pos.push(x, y, z); nor.push(...n); ink.push(c, c, c * 1.02); return pos.length / 3 - 1; };
+  for (const s of [-1, 1]) for (const z of [at[1], at[2]]) {
+    const x = s * (at[0] + at[3] + 0.012), ring = (k: number, dx: number, n: (c: number, d: number) => [number, number, number], c: number) => Array.from({ length: N }, (_, i) => { const a = (i / N) * Math.PI * 2, C = Math.cos(a), S = Math.sin(a); return put(x - s * dx, r + S * r * k, z + C * r * k, n(C, S), c); }), out = (): [number, number, number] => [s, 0, 0], join = (a: number[], b: number[]) => { for (let i = 0; i < N; i++) { const j = (i + 1) % N; s > 0 ? idx.push(a[i], b[j], b[i], a[i], a[j], b[j]) : idx.push(a[i], b[i], b[j], a[i], b[j], a[j]); } };
+    join(ring(1, 0.19, (c, d) => [0, d, c], 0.02), ring(1, 0, (c, d) => [0, d, c], 0.02)); join(ring(1, 0, out, 0.024), ring(0.64, 0.004, out, 0.024)); const rim = ring(0.64, 0.012, out, 0.15), hub = put(x - s * 0.03, r, z, [s, 0, 0], 0.07); for (let i = 0; i < N; i++) { const j = (i + 1) % N; s > 0 ? idx.push(hub, rim[j], rim[i]) : idx.push(hub, rim[i], rim[j]); }
+  }
+  const w = new BufferGeometry(), n = pos.length / 3; w.setAttribute("position", new Float32BufferAttribute(pos, 3)); w.setAttribute("normal", new Float32BufferAttribute(nor, 3)); w.setAttribute("color", new Float32BufferAttribute(ink, 3)); for (const k of ["uv", "uv1"]) w.setAttribute(k, new Float32BufferAttribute(Array.from({ length: n * 2 }, (_, i) => uv[i % 2]), 2)); w.setIndex(idx);
+  // which way a disc is wound is found out, not remembered
+  const a = new Vector3(), b = new Vector3(), c = new Vector3(), d = new Vector3(), W = w.index!; for (let t = 0; t < W.count; t += 3) { const [i, j, k] = [W.getX(t), W.getX(t + 1), W.getX(t + 2)]; a.fromBufferAttribute(w.attributes.position, i); b.fromBufferAttribute(w.attributes.position, j).sub(a); c.fromBufferAttribute(w.attributes.position, k).sub(a); d.fromBufferAttribute(w.attributes.normal, i); if (b.cross(c).dot(d) < 0) { W.setX(t + 1, k); W.setX(t + 2, j); } }
+  const body = new BufferGeometry(); for (const [k, q] of Object.entries(g.attributes)) body.setAttribute(k, q); body.setIndex(keep); const all = mergeGeometries([body, arrange(w)])!; all.userData.arranged = true; all.computeBoundingSphere(); return all;
+}
 /** The strip of rubber along the doors that takes the blows of other people's doors, and under them the sill that nobody has ever washed. It follows the steel: at every hand the widest point of the body is asked for. */
 export function strips(paint: BufferGeometry, uv: [number, number]): BufferGeometry {
   const P = paint.attributes.position, I = paint.index!, pos: number[] = [], nor: number[] = [], ink: number[] = [], idx: number[] = [], A = new Vector3(), B = new Vector3(), C = new Vector3();

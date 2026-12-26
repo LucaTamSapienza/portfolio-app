@@ -58,7 +58,7 @@ function open(place: Place, z: Corso): Mesh[] {
     for (let k = 0; k < 3; k++) { const q = stop.clone().addScaledVector(f, -1.1 - k * 0.75 - 0.4 * luck(k + i)).addScaledVector(u, 0.3 * luck(k * 5 + i)), tall = 1.58 + 0.2 * luck(k * 7 + i), c = [[0.07, 0.08, 0.13], [0.2, 0.17, 0.12], [0.05, 0.05, 0.05]][k]; for (const a of [-0.09, 0.09]) box(q.clone().addScaledVector(u, a), u, f, 0.06, tall * 0.48, 0.07, [0.03, 0.035, 0.05]); box(q.clone().setY(q.y + tall * 0.46), u, f, 0.19, tall * 0.2, 0.1, c); box(q.clone().setY(q.y + tall * 0.64), u, f, 0.23, tall * 0.19, 0.11, c); box(q.clone().setY(q.y + tall * 0.85), u, f, 0.075, tall * 0.15, 0.09, [0.2, 0.13, 0.1]); }
   });
   const mesh = (p: number[], c: number[], i: number[], m: MeshStandardNodeMaterial, name: string) => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(p), 3)); g.setAttribute("color", new BufferAttribute(new Float32Array(c), 3)); g.setIndex(i); g.computeVertexNormals(); arrange(g); g.computeBoundingSphere(); const q = new Mesh(g, m); q.name = name; q.castShadow = false; q.receiveShadow = false; return q; };
-  return [mesh(P, C, I, solid({ shine: 0.3, lit: 0, specular: 0, rough: 1 }, "shop_light"), "corso_lit"), mesh(D, DC, DI, solid({ rough: 0.75, specular: 0.4 }, "corso"), "corso_dark")];
+  return [mesh(P, C, I, solid({ shine: 0.11, lit: 0, specular: 0, rough: 1 }, "shop_light"), "corso_lit"), mesh(D, DC, DI, solid({ rough: 0.75, specular: 0.4 }, "corso"), "corso_dark")];
 }
 const bodies = new WeakMap<Place, (Body | null)[]>();
 /** The cars themselves arrive after the ride has begun: until then, and on a phone, there are only their lamps. */

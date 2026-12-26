@@ -10,7 +10,7 @@ import { arrange, matter, weather, type Look, type Soft } from "../core/matter.t
 import { smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import type { Place } from "./place.ts";
-import { freshener, maxi, odds, paneAt, panes, quarter, rack, seams, stance, strips, trinkets, wheels, type Parked } from "./odds.ts";
+import { freshener, maxi, odds, paneAt, panes, quarter, rack, seams, shod, stance, strips, trinkets, wheels, type Parked } from "./odds.ts";
 import { patina, streaks } from "./patina.ts";
 import { plateOf, plates, type Plate } from "./plates.ts";
 import { sheet } from "./sheet.ts";
@@ -100,7 +100,7 @@ class Fleet {
   readonly root = new Group(); private made = new Map<string, MeshStandardNodeMaterial>(); private rough: Mesh[][]; private fine: { at: number; parts: Mesh[]; pieces: Piece[] }[] = []; private was = ""; /** Close when their detail arrived: they keep the simple version until nobody looks, or somebody would see them change. */ private late = new Set<number>(); private x = 1e9; private z = 1e9;
   constructor(readonly kind: Kind, rough: Piece[], readonly spots: Spot[], private at: readonly (readonly [number, number])[]) {
     this.rough = spots.map((s) => rough.map((p) => this.park(this.part(p, s), s)));
-    this.root.add(...this.rough.flat()); this.full = rough.map((p) => p.geo);
+    this.root.add(...this.rough.flat()); this.full = rough.map((p) => p.geo); this.names = rough.map((p) => p.src.name);
   }
   /** The versions for close up. They come later. */
   detail(fine: Piece[]) {
@@ -110,7 +110,7 @@ class Fleet {
   /** On phones: from across the road, a third of the triangles; from further away, a tenth. */
   thin(slim: BufferGeometry[][]) { const old = [...this.folded.values()]; this.slim = slim; this.folded.clear(); this.thinned.clear(); this.weigh(); for (const g of old) g?.dispose(); }
   dispose() { for (const g of [...this.full, ...(this.slim ?? []).flat(), ...this.folded.values()]) g?.dispose(); }
-  private slim: BufferGeometry[][] | null = null; full: BufferGeometry[] = []; private thinned = new Map<number, number>(); private folded = new Map<string, BufferGeometry | null>();
+  private slim: BufferGeometry[][] | null = null; full: BufferGeometry[] = []; names: string[] = []; private thinned = new Map<number, number>(); private folded = new Map<string, BufferGeometry | null>();
   /** From far away nobody sees the lacquer: with its colour written on the points, the bodywork is drawn together with the rest of the car. */
   private fold(i: number, step: number): BufferGeometry | null {
     const key = `${i}|${step}`; let g = this.folded.get(key); if (g !== undefined) return g; g = null; const k = this.kind, spot = k.flat ?? k.blank, names = this.rough[i].map((m) => (m.material as Material).name), a = names.indexOf("atlas"), p = names.indexOf("paint");
@@ -174,7 +174,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
     }
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = outfitted(k, flatten(rough, change), false, o.light), by = (n: string) => made.find((q) => q.src.name === n)?.geo; for (const s of list) cars.push({ kind: k, m: s.m, seed: s.seed, glass: by("glass_side"), paint: by("paint") }); const lo = cloth ? sheet(made, flatten(cloth, (c) => c.getObjectByName(o.light ? "sheet" : "sheet_far")?.removeFromParent()), TYRES.hatch, LEFT.hatch[0], !!o.light) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
     if (k === "old") { add(spots, (o) => o.getObjectByName("helmet")?.removeFromParent()); add(back); } else add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale, back]) for (const { m, far } of l) if (!rare(far)) signs.push({ kind: k, m, text: l === sale ? "sale" : "", far: far ?? kind.far });
-    const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } };
+    const lighter = async (table: readonly (readonly [number, number])[]) => { for (const f of here) { const g = await Promise.all(table.map(([, share]) => slim(f.full, share).then((l) => { const i = f.names.indexOf("atlas"); if (!o.light && share < 0.3 && TYRES[k] && kind.blank && i >= 0) l[i] = shod(l[i], TYRES[k], LEFT[k][0], kind.blank); return l; }))); if (gone) g.flat().forEach((x) => x.dispose()); else f.thin(g); } };
     if (o.light) pack.later(async () => { if (!gone) await lighter(SLIM); });
     else pack.later(async () => { if (!gone) await lighter(SLIM_FAR); }, true); if (!o.light) pack.later(async () => { if (gone) return; const fine = await assets.model(`vehicles/${kind.files[0]}.glb`); if (fine && !gone) for (const [f, change] of waiting) f.detail(glaze(outfitted(k, flatten(fine, change), true), kind.pale)); });
   }));
