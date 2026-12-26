@@ -7,7 +7,8 @@ import type { Colliders } from "../world/collide.ts";
 import type { Ground } from "../world/layout.ts";
 
 export interface Subject { x: number; y: number; z: number; yaw: number; speed: number; yawRate: number; lean: number; accel: number; rattle: number; walking: boolean }
-export interface Shot { pos: Vector3; look: Vector3; fov?: number }
+/** `shutter`: how much of the open shutter is left, for a take that walks along with whoever it films and wants his feet sharp. */
+export interface Shot { pos: Vector3; look: Vector3; fov?: number; shutter?: number }
 
 /** The rider stands a third of the way in, seen from low, wheels on the ground: the road and what waits at the end of it keep the middle. */
 const FRAME = { side: 0.5, yaw: 0.06, dist: 1.12, up: 0.05 };
@@ -57,6 +58,7 @@ export class CameraRig {
     this.shot = shot; this.mix = 0; this.mixRate = 1 / Math.max(0.01, seconds);
   }
   get staged() { return this.shot !== null; }
+  get shutter() { return this.shot?.shutter ?? 1; }
   /** Where the eye points on the plan: walking follows it. */
   get heading() { return this.yaw + this.yawOff + this.b.yaw - this.at * FRAME.yaw; }
 
