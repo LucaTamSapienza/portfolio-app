@@ -2,9 +2,9 @@
 // looks at what stands between the floor and the sun, then as much blur as that distance deserves.
 import { Compatibility, Vector2, Vector3 } from "three/webgpu";
 import * as TSL from "three/tsl";
-import { alone, luck } from "../core/grain.ts";
+import { alone, wheel } from "../core/grain.ts";
 
-const { Fn, dFdx, dFdy, float, floor, interleavedGradientNoise, ivec2, max, normalWorldGeometry, positionWorld, reference, renderGroup, screenCoordinate, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
+const { Fn, If, cos, dFdx, dFdy, float, floor, interleavedGradientNoise, ivec2, max, normalWorldGeometry, positionWorld, reference, renderGroup, screenCoordinate, sin, smoothstep, step, texture, textureLoad, uniform, vec2, vogelDiskSample } = TSL as any;
 type N = any;
 /** Width of the soft edge for every metre between who casts and who receives. In clear air a little more than the disc of the sun; in the haze of a low one, two or three discs. */
 export const DISC = 0.0112;
@@ -24,6 +24,12 @@ const foot = (o: Sheet) => { const p = vec2(positionWorld.dot(o.right), position
 const shake = (texel: N, still: boolean) => (i: number): N => (still ? vec2(0) : vec2(interleavedGradientNoise(screenCoordinate.xy.add(i * 5.3)), interleavedGradientNoise(screenCoordinate.yx.add(i * 3.7 + 11))).sub(0.5).mul(texel));
 const smoothed = (builder: any) => !alone() || builder.renderer.hasCompatibility(Compatibility.TEXTURE_COMPARE);
 
+const GOLDEN = 2.399963;
+/** One of `n` points spread over a disc, turned by an angle whose cosine and sine are known already. */
+const spread = (i: number, n: number, spin: N): N => { const r = Math.sqrt((i + 0.5) / n), x = r * Math.cos(i * GOLDEN), y = r * Math.sin(i * GOLDEN); return vec2(spin.x.mul(x).sub(spin.y.mul(y)), spin.y.mul(x).add(spin.x.mul(y))); };
+/** Of twelve touches the one in the middle and four on the rim come first, of six looks the three farthest out: when they agree there is no edge here, and most of a picture is all sun or all shade. */
+const LOOKS = [[3, 4, 5], [0, 1, 2]], TAPS = [[0, 5, 7, 9, 11], [1, 2, 3, 4, 6, 8, 10]];
+
 /** The filter of one sheet. `widest`: metres of the largest blur. `still`: no dice. What moves takes its shadow along, and the eye cannot add up
  *  frames of a road that has already gone by: grain would stay grain, so its edge is never thinner than what one frame can draw. */
 export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { looks: number; taps: number; widest: number; still?: boolean }) => Fn(({ depthTexture, shadowCoord, shadow }: N, builder: any) => {
@@ -32,9 +38,15 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   // the floor itself gets nearer and farther from the sun as the looks move away: a low sun would find it in its own shadow
   const slope = vec2(n.dot(o.right), n.dot(o.up)).div(steep).clamp(-14, 14).div(o.deep).toVar(), at = (d: N) => shadowCoord.xy.add(vec2(d.x, d.y.negate()).div(o.span)), here = (d: N) => shadowCoord.z.add(d.dot(slope));
   // another turn of the dice in every frame: the eye adds them up. Where frames are not added up dice are a printer's screen on the road: always the same looks, and more of them
-  const turn = still || alone() ? float(0.7) : interleavedGradientNoise(screenCoordinate.xy).add(luck).fract().mul(Math.PI * 2).toVar(), sum = float(0).toVar(), hits = float(0).toVar(), lit = float(1).toVar(), stir = shake(texel, !alone()), rub = shake(texel, smoothed(builder));
+  const turn = still || alone() ? float(0.7) : interleavedGradientNoise(screenCoordinate.xy).add(wheel).fract().mul(Math.PI * 2).toVar(), sum = float(0).toVar(), hits = float(0).toVar(), lit = float(1).toVar(), stir = shake(texel, !alone()), rub = shake(texel, smoothed(builder));
+  const thrifty = !still && !blind && !alone(), spin = thrifty ? vec2(cos(turn), sin(turn)).toVar() : null;
+  const look = (d: N) => { const least = widest * 0.8 + 0.03, gap = here(d).sub(textureLoad(depthTexture, ivec2(at(d).mul(size)))).mul(o.deep).toVar(), hit = step(least, gap).toVar(); sum.addAssign(hit.div(gap.max(least))); hits.addAssign(hit); };
+  if (thrifty) {
+    const some = (list: number[]) => { for (const i of list) look(spread(i, 6, spin).mul(widest).toVar()); };
+    look(vec2(0)); some(LOOKS[0]); If(hits.greaterThan(0.5).and(hits.lessThan(LOOKS[0].length + 0.5)), () => some(LOOKS[1]));
+  }
   // The first look goes straight to the sun. Without it a thin pole far away was missed by one pixel in three, and each of those drew the hard shadow the others were blurring: a printer's screen
-  const n_ = blind ? Math.min(looks, RUNGS.length) : looks; for (let i = blind ? 0 : -1; i < n_; i++) {
+  const n_ = blind ? Math.min(looks, RUNGS.length) : looks; if (!thrifty) for (let i = blind ? 0 : -1; i < n_; i++) {
     const d = (i < 0 ? vec2(0) : vogelDiskSample(i, n_, turn).mul(widest).add(stir(i))).toVar(), least = widest * 0.8 + 0.03;
     if (blind) { sum.addAssign(float(1).sub(texture(depthTexture, at(d)).compare(here(d).sub(float(RUNGS[i] + least).div(o.deep)))).mul(RUNGS[i] - (RUNGS[i - 1] ?? 0))); continue; }
     const gap = here(d).sub(textureLoad(depthTexture, ivec2(at(d).mul(size)))).mul(o.deep).toVar(), hit = step(least, gap); sum.addAssign(hit.div(gap.max(least))); hits.addAssign(hit);
@@ -44,8 +56,13 @@ export const penumbra = (o: Sheet, { looks, taps, widest, still = false }: { loo
   const far = blind ? sum.div(hits.max(1)) : hits.div(sum.max(1e-4));
   // nobody far away: then only the edge of the sheet, for what touches the floor
   const r = max(vec2(far.mul(o.disc).mul(0.5).min(widest)), still ? texel.max(foot(o)) : alone() ? texel.mul(o.least.max(2)).max(foot(o)) : texel.mul(o.least).max(foot(o))).toVar(), back = max(r.x, r.y).mul(1.1).add(0.012).div(o.deep), all = float(0).toVar();
-  for (let i = 0; i < taps; i++) { const d = vogelDiskSample(i, taps, turn.add(1.7)).mul(r).add(rub(i)).toVar(); all.addAssign(texture(depthTexture, at(d)).compare(here(d).sub(back))); }
-  lit.assign(all.div(taps)); if (still || blind) return lit;
+  const tap = (d: N) => all.addAssign(texture(depthTexture, at(d)).compare(here(d).sub(back)));
+  if (thrifty) {
+    const other = turn.add(1.7).toVar(), askew = vec2(cos(other), sin(other)).toVar(), first = TAPS[0].length, of = float(first).toVar(), some = (list: number[]) => { for (const i of list) tap(spread(i, 12, askew).mul(r).toVar()); };
+    some(TAPS[0]); If(all.greaterThan(0.01).and(all.lessThan(first - 0.01)), () => { of.assign(12); some(TAPS[1]); });
+    lit.assign(all.div(of));
+  } else { for (let i = 0; i < taps; i++) tap(vogelDiskSample(i, taps, turn.add(1.7)).mul(r).add(rub(i)).toVar()); lit.assign(all.div(taps)); }
+  if (still || blind) return lit;
   // Averaging every two by two pixels would cut the grain in half for nothing, and it did: but those blocks never move, and whoever rides along with the
   // camera was drawn on graph paper. These dice are thrown so that any three by three pixels agree, which is just what the memory of the picture looks at.
   // where a road turns its back to a low sun it goes dark before the points of the map can be counted on it

@@ -22,3 +22,6 @@ export const throwOf = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: numb
  *  frame after frame, and its grain stood still on it like the teeth of a comb. The squares of the frames keep time with nothing. */
 const chance = (by: number) => (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => (adds ? ((f.frameId % 8192) ** 2 * by) % 1 : 0));
 export const luck = chance(0.6180339887), fate = chance(0.7548776662);
+/** For dice that turn something round: sixteen frames go once round the whole circle, each as far as it can from those before it. Whatever stands still is added up without
+ *  a trace of them, and what slides by never finds the same number twice in a row, as it would with equal steps. */
+export const wheel = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => { if (!adds) return 0; let k = f.frameId % 16, r = 0; for (let i = 0; i < 4; i++) { r = r * 2 + (k & 1); k >>= 1; } return r / 16; });
