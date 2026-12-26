@@ -187,7 +187,11 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
         const yaw = p.yaw + 1.28 + turn_; put(p.x + s * a + Math.sin(yaw) * b, p.z + c * a + Math.cos(yaw) * b, yaw, TWO[k], list[Math.floor(r(i + 12) * list.length)], k === "old" && !back.length && r(23) < 0.75 ? back : spots, far);
       }
       else if (tone === "sale") put(p.x, p.z, p.yaw, 0, list[0], sale);
-      else { const at = settled(p); put(at.x, at.z, at.yaw, 0, list[Math.floor(r(5) * list.length)], spots, far); }
+      else {
+        // two of the same model and of the same pale grey one behind the other are a car park in a game: the second to arrive has another colour. In the shade of a sunset white is a grey too
+        const at = settled(p), i = Math.floor(r(5) * list.length), pale = (q: Paint) => Math.min(q[0], q[1], q[2]) > 0.2 && Math.max(q[0], q[1], q[2]) - Math.min(q[0], q[1], q[2]) < 0.08, twin = (q: Paint) => spots.some((o) => Math.hypot(o.x - at.x, o.z - at.z) < 14 && (o.paint === q || (pale(o.paint) && pale(q)))), more = kind.paints.any ?? list;
+        const paint = twin(list[i]) ? ([...more, ...more].slice(Math.floor(r(6) * more.length)).find((q) => !twin(q)) ?? list[i]) : list[i]; put(at.x, at.z, at.yaw, 0, paint, spots, far);
+      }
     }
     const park = (o: Object3D) => { o.getObjectByName("sign_for_sale")?.removeFromParent(); if (k === "scooters") { o.getObjectByName("steer")?.rotateY(0.42); if (o.getObjectByName("wheel_front")) leg(o); } }, add = (list: Spot[], change?: (o: Object3D) => void) => { if (!list.length) return; const made = outfitted(k, flatten(rough, change), false, o.light), by = (n: string) => made.find((q) => q.src.name === n)?.geo; for (const s of list) cars.push({ kind: k, m: s.m, seed: s.seed, glass: by("glass_side"), paint: by("paint") }); const lo = cloth ? sheet(made, flatten(cloth, (c) => c.getObjectByName(o.light ? "sheet" : "sheet_far")?.removeFromParent()), TYRES.box, LEFT.box[0], !!o.light) : kind.blank ? borrow(made, kind.blank, kind.lamps) : made, f = new Fleet(kind, lo, list, o.light ? SLIM : SLIM_FAR); fleets.push(f); here.push(f); if (k !== "cover") waiting.push([f, change]); root.add(f.root); };
     if (k === "old") { add(spots, (o) => o.getObjectByName("helmet")?.removeFromParent()); add(back); } else add(spots, park); add(sale); if (sale.length) place.spots.set("sale", sale[0].m); if (k !== "cover") for (const l of [spots, sale, back]) for (const { m, far } of l) if (!rare(far)) signs.push({ kind: k, m, text: l === sale ? "sale" : "", far: far ?? kind.far });
