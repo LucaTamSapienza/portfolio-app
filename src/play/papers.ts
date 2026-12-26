@@ -11,7 +11,7 @@ import { giantOf } from "./giant.ts";
 import { Bolt, Gloom, Spouts } from "./gloom.ts";
 
 /** Half an A4 sheet, in metres, the squares it bends along, and the points of its border, going round. */
-const W = 0.105, H = 0.1485, NX = 5, NY = 7, VX = NX + 1, IN = VX * (NY + 1), COUNT = 72;
+const W = 0.105, H = 0.1485, NX = 5, NY = 7, VX = NX + 1, IN = VX * (NY + 1), COUNT = 58;
 const RIM = [...Array.from({ length: NX }, (_, x) => x), ...Array.from({ length: NY }, (_, y) => y * VX + NX), ...Array.from({ length: NX }, (_, x) => NY * VX + NX - x), ...Array.from({ length: NY }, (_, y) => (NY - y) * VX)], V = IN + RIM.length;
 /** Width of the border where a sheet fades into what is behind it, in radians: a pixel and a half. A tumbling sheet has no past to be smoothed with, and its edge was a staircase. */
 const SOFT = 0.0019;
@@ -94,10 +94,10 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
   L?.rooms(/^shop_(open|half)/, -999, -999, 999, 999).forEach((id) => { const k = 0.55 + d() * 0.4; L.glow(id, 1.05 * k, 0.8 * k, 0.52 * k); });
   // their light is that of the middle of the street, not that of the lamp the rider happens to pass under
   if (g.soft) mesh.userData.soft = paper.under.userData.soft = softAt(g.soft, 75, 2, middle(75)); mesh.visible = paper.under.visible = false; place.root.add(mesh, paper.under); asMoving(mesh);
-  const dusk = new Gloom(g, place), fire = new Bolt(), spouts = new Spouts(g, place), cat = giantOf(place); let gloom = 0, bolt = 1e3, next = 0, struck = 0, far = 1; place.root.add(fire.mesh);
+  const dusk = new Gloom(g, place), fire = new Bolt(), spouts = new Spouts(g, place), cat = giantOf(place); let gloom = 0, bolt = 1e3, next = 0, struck = 0, far = 1; place.root.add(fire.mesh); void g.stage.prepare(fire.mesh).catch(() => {});
   void g.rainfall.ready();
   void Promise.all(["papers", "papers_orm"].map((f) => g.assets.ktx2.loadAsync(`${g.assets.base}mural/${f}.ktx2`))).then(([map, orm]) => { if (gone) return; map.colorSpace = SRGBColorSpace; map.anisotropy = g.stage.tier.aniso; Object.assign(paper.look, { map, orm }); ready = true; }).catch((e) => console.warn("papers:", e));
-  const S: Sheet[] = Array.from({ length: many }, () => ({ at: new Vector3(rain.from + 4 + r() * 54, r() < 0.55 ? 0 : 0.6 + r() * 4.4, 182 + (r() - 0.5) * 7.2), v: new Vector3(), q: new Quaternion().setFromEuler(new Euler(-Math.PI / 2 + (r() - 0.5), r() - 0.5, r() * 6.28)), w: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), k: r(), page: r() < 0.85 ? 1 : 0, down: 0, soak: 0, age: 9, bend: [0, r() * 3.1, 0], flap: 0, worn: 0.0005, corner: Math.floor(r() * 4), lift: 0, face: -1 }));
+  const S: Sheet[] = Array.from({ length: many }, () => ({ at: new Vector3(rain.from + 4 + r() * 54, r() < 0.32 ? 0 : 0.6 + r() * 4.4, 182 + (r() - 0.5) * 7.2), v: new Vector3(), q: new Quaternion().setFromEuler(new Euler(-Math.PI / 2 + (r() - 0.5), r() - 0.5, r() * 6.28)), w: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5), k: r(), page: r() < 0.85 ? 1 : 0, down: 0, soak: 0, age: 9, bend: [0, r() * 3.1, 0], flap: 0, worn: 0.0005, corner: Math.floor(r() * 4), lift: 0, face: -1 }));
 
   const fly = (s: Sheet, h: number, gust: number, floor: number) => {
     const b = g.rider.bike, speed = Math.abs(b.speed), sx = Math.sin(b.yaw), sz = Math.cos(b.yaw), dx = s.at.x - b.x, dz = s.at.z - b.z, along = dx * sx + dz * sz, side = dx * sz - dz * sx, up = s.at.y - floor;
@@ -116,7 +116,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       else { const slide = smooth(hold * 0.62, hold, blow) * (1 - s.soak); s.v.x = damp(s.v.x, wind.x * 0.3 * slide, 9, h); s.v.z = damp(s.v.z, wind.z * 0.3 * slide, 9, h); }
       const drag = Math.exp(-h * (4 + s.soak * 14)); s.v.x *= drag; s.v.z *= drag; s.v.y = 0; s.at.x += s.v.x * h; s.at.z += s.v.z * h; s.at.y = floor;
       // one corner is never quite stuck: it trembles, and slaps when a gust comes
-      const free = s.k > 0.42 ? 1 : 0.18, beat = 0.55 + 0.45 * Math.sin(t * (17 + s.k * 14) + s.k * 60) * smooth(0.6, 2.4, blow), want = pressed ? 0 : free * (0.006 + 0.021 * smooth(0.5, 3.2, blow) * beat) * (1 - s.soak * 0.94); s.lift = damp(s.lift, want, 26, h);
+      const free = s.k > 0.42 ? 1 : 0.18, beat = 0.55 + 0.45 * Math.sin(t * (17 + s.k * 14) + s.k * 60) * smooth(0.6, 2.4, blow), want = pressed ? 0 : free * (0.006 + 0.021 * smooth(0.5, 3.2, blow) * beat) * (1 - s.soak * 0.94) + /* soaked it is glued to the stones, all but one corner that had already curled */ (pressed || s.k < 0.55 ? 0 : 0.017 * s.soak); s.lift = damp(s.lift, want, 26, h);
       const curl = (0.5 + s.k * 1.3) * (1 - 0.95 * s.soak); s.bend[0] = damp(s.bend[0], curl * (n.y > 0 ? 1 : -1), 6, h); s.bend[2] = damp(s.bend[2], (s.k * 13 % 1) - 0.5, 6, h); s.flap = damp(s.flap, 0, 9, h); s.worn = Math.max(s.worn, s.soak * 0.0026); s.soak = Math.min(1, s.soak + h * g.rain * (0.3 + s.k * 0.25)); return;
     }
     // in the air: the face is held, the edge slips, and the pressure sits ahead of the middle, so the sheet keeps turning
@@ -188,7 +188,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
         // Around the mouth of the tunnel one in three has gone already
         const end = rain.to - (s.k < 0.34 ? 32 : 3); if (s.at.x > end || s.at.x < b.x - (b.speed > 3 ? 9 : 24)) { const x = clamp(b.x + 13 + s.k * 26 + r() * 9, rain.from + 4, end - 5); s.age = 0; s.at.set(x, y + 1.8 + r() * 4.6, middle(x) + (r() - 0.5) * 8.4); s.page = Math.abs(s.at.z - middle(x)) < 3.7 || i % 3 ? 1 : 0; if (Math.abs(s.at.x - b.x) > 12) { s.v.set(gust * 0.5, 0, 0); s.w.set(r() * 4 - 2, r() * 4 - 2, r() * 4 - 2); s.down = 0; s.soak = 0.35 * g.rain * s.k; s.worn = 0.0005; s.lift = 0; } }
         n.set(0, 0, 1).applyQuaternion(s.q); paper.turn(i, s, n.x * (eye.x - s.at.x) + n.y * (eye.y - s.at.y) + n.z * (eye.z - s.at.z) < 0); const lie = s.down > 0 ? 0.12 : 0, gx = lie && clamp((place.ground.height(s.at.x + lie, s.at.z) - y) / lie, -0.15, 0.15), gz = lie && clamp((place.ground.height(s.at.x, s.at.z + lie) - y) / lie, -0.15, 0.15); paper.write(i, s, floor, eye, t, gx, gz, pan);
-        const dx = s.at.x - eye.x, dy = s.at.y - eye.y, dz = s.at.z - eye.z, high = dy / (Math.hypot(dx, dz) + 0.1); paper.ink(i, (0.4 + 0.6 * smooth(0.02, 0.16, high) * smooth(14, 5, Math.abs(s.at.z - middle(s.at.x)) * 2.5)) * (1 - 0.3 * s.soak) * (s.down > 0 ? 0.8 : 1), smooth(0, 0.7, s.age));
+        const dx = s.at.x - eye.x, dy = s.at.y - eye.y, dz = s.at.z - eye.z, high = dy / (Math.hypot(dx, dz) + 0.1); /* wet paper is grey, but on wet stones nothing is paler: as dark as them, a sheet was a tile */ paper.ink(i, s.down > 0 ? 0.74 - 0.16 * s.soak : (0.4 + 0.6 * smooth(0.02, 0.16, high) * smooth(14, 5, Math.abs(s.at.z - middle(s.at.x)) * 2.5)) * (1 - 0.3 * s.soak), smooth(0, 0.7, s.age));
       }); paper.flush(); rustle -= dt; if (thrown && rustle < 0) { g.sound.hit("paper", 0.5); rustle = 0.5; }
     },
   };

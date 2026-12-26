@@ -13,6 +13,12 @@ const _jitterMatrix = /*@__PURE__*/ new Matrix4();
 
 let _rendererState;
 
+/** Ours: how much light there is over the whole street, for whoever changes all of it at once. A flash of lightning made every memory wrong, so for a third of a second
+ *  the street was drawn from one frame at a time, all steps and grain: the old picture is read as if it had been taken in the light of now. */
+export const daylight = { now: 1 };
+let _lightBefore = 1;
+const flare = /*@__PURE__*/ uniform( 1 ).onFrameUpdate( () => { const k = daylight.now / _lightBefore; _lightBefore = daylight.now; return Math.min( 6, Math.max( 0.16, k ) ); } );
+
 class TAAUNode extends Node {
 
 	static get type() {
@@ -411,7 +417,8 @@ class TAAUNode extends Node {
 			}
 
 			remembered.assign( remembered.div( all ).clamp( least, most ) );
-			const historyColor = vec4( remembered.rgb.div( remembered.r.max( remembered.g ).max( remembered.b ).min( 0.9995 ).oneMinus() ), 1 ).toConst();
+			const brighter = isSky.select( 1, flare ).toConst();
+			const historyColor = vec4( remembered.rgb.div( remembered.r.max( remembered.g ).max( remembered.b ).min( 0.9995 ).oneMinus() ).mul( brighter ), 1 ).toConst();
 			const known = hasValidHistory.select( historyNode.sample( historyUV ).a, 0 ).toConst();
 			const clippedHistoryColor = clipAABB( mean.clamp( minColor, maxColor ), historyColor, minColor, maxColor );
 
@@ -437,14 +444,15 @@ class TAAUNode extends Node {
 			// around it only a little.
 			const brightest = luminance( sampleMax.rgb ).mul( 2 ).add( 0.004 ).toConst(), darkest = luminance( sampleMin.rgb ).mul( 0.5 ).toConst(), old = luminance( historyColor.rgb ).toConst();
 			const strange = old.smoothstep( brightest, brightest.mul( 2 ) ).max( old.smoothstep( darkest.mul( 0.5 ), darkest.add( 1e-6 ) ).oneMinus() );
-			const lock = canLock.select( thinFeature, float( 0 ) ).mul( moving.mul( strange ).oneMinus() );
+			// a wall under a street lamp does not change with the sky as much as the others: while the light jumps, memory stays within what is seen now
+			const lock = canLock.select( thinFeature, float( 0 ) ).mul( moving.mul( strange ).oneMinus() ).mul( flare.log2().abs().smoothstep( 0.03, 0.2 ).oneMinus() );
 			const lockedHistoryColor = mix( clippedHistoryColor, historyColor, lock );
 
 			// Ours: a road slides under the shadow of whoever rides on it. Its memory is right in place and wrong in light, and at the edge
 			// it was believed for a frame or two: steps, and crumbs of shadow left behind. If a whole patch of an unbroken surface was
 			// brighter a moment ago than the brightest thing in it now, or darker than the darkest, only the present counts, drawn as smoothly
 			// as one frame can. The soft edge of a far shadow is all grain in a single frame, but the truth lies between its grains.
-			const then = luminance( before ).div( 8 ).add( 1e-4 ).toConst();
+			const squeezed = luminance( before ).div( 8 ).toConst(), then = squeezed.mul( brighter ).div( squeezed.mul( brighter.sub( 1 ) ).add( 1 ) ).add( 1e-4 ).toConst();
 			const turned = then.div( luminance( squeeze( sampleMax.rgb ) ).add( 1e-4 ) ).max( luminance( squeeze( sampleMin.rgb ) ).add( 1e-4 ).div( then ) ).log2().smoothstep( 0.05, 0.4 )
 				.mul( moving ).mul( isEdge.select( 0, 1 ) ).toConst();
 

@@ -1,10 +1,11 @@
 // The dark of a summer storm. The light that Cycles left on the street was measured under a clear sky: here it goes down and
 // turns to lead, the lamps on the walls come on one after the other as they do when their eye sees no sun, and far behind
 // the roofs a bolt splits the air.
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, Matrix3, Mesh, MeshBasicNodeMaterial, RGBAFormat, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix3, Mesh, MeshBasicNodeMaterial, RGBAFormat, Vector2, Vector4, type MeshStandardNodeMaterial, type Object3D } from "three/webgpu";
 import * as TSL from "three/tsl";
 import { arrange, clear, type Look, type Soft } from "../core/matter.ts";
 import { softAt } from "../actors/lit.ts";
+import { daylight } from "../core/taau.ts";
 import { clamp, noise1, rng, smooth } from "../core/math.ts";
 import type { Game } from "../game.ts";
 import { HaloSheet } from "../world/halo.ts";
@@ -39,31 +40,51 @@ export class Gloom {
   nearest(x: number, z: number, out: Vector4[]) { const near = this.at.map((p, i) => [(p.x - x) ** 2 + (p.y - z) ** 2, i]).filter(([, i]) => this.lit[i] > 0.05).sort((a, b) => a[0] - b[0]); out.forEach((o, k) => { const q = near[k]; if (q) o.set(this.at[q[1]].x, HIGH, this.at[q[1]].y, this.lit[q[1]] * POWER); else o.set(x, HIGH, z, 0); }); }
   /** `dark`: how much of the storm is over the street. `on`: how far along the street the lamps have already noticed. `flash`: a bolt lights the whole sky, so every shadow with it. */
   update(dt: number, dark: number, on: number, flash = 0) {
-    this.t += dt; this.g.air.lift = 1 + 0.42 * dark; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; this.cast.copy(this.clear).multiply(s).multiplyScalar(1 - 0.33 * dark); /* the shade of a clear noon is full of blue sky: a storm has none of it */ let sum = 0;
+    this.t += dt; this.g.air.lift = 1 + 0.42 * dark; const d = dark, s = this.shade.setRGB(1 + (LEAD[0] - 1) * d + 2.1 * flash, 1 + (LEAD[1] - 1) * d + 2.45 * flash, 1 + (LEAD[2] - 1) * d + 3.1 * flash), now = d + flash; this.cast.copy(this.clear).multiply(s).multiplyScalar(1 - 0.33 * dark); /* the shade of a clear noon is full of blue sky: a storm has none of it */ daylight.now = (s.r * 0.25 + s.g * 0.65 + s.b * 0.1) * (1 - 0.33 * dark); let sum = 0;
     this.at.forEach((_, i) => { const k = clamp(on * 2.2 - i * 0.13, 0, 1), cold = k > 0 && k < 1 ? (Math.sin(this.t * 41 + i * 9) * Math.sin(this.t * 13 + i) > 0.1 ? 1 : 0.15) : 1; this.lit[i] = smooth(0, 1, k) * cold; this.on[i].z = this.lit[i]; if (this.place.bulbs[i]) this.place.bulbs[i].on = this.lit[i]; sum += this.lit[i] * (i + 1); });
     if (this.lens) { const k = this.lit.reduce((a, b) => a + b, 0) / Math.max(1, this.lit.length); this.lens.emissive.copy(WARM); this.lens.emissiveIntensity = 26 * k; }
     if (this.halo && Math.abs(sum - this.drawn) > 1e-3) { this.drawn = sum; this.halo.draw(); }
     if (Math.abs(now - this.was) > 0.004) { this.was = now; for (const [q, first] of this.softs) first.forEach((m, k) => { const e = m.elements, o = q.at[k].elements; for (let i = 0; i < 9; i++) o[i] = e[i] * (i % 3 === 0 ? s.r : i % 3 === 1 ? s.g : s.b); }); }
   }
-  dispose() { this.g.air.lift = 1; this.halo?.dispose(); if (this.place.level) this.place.level.light.halo = null; }
+  dispose() { this.g.air.lift = 1; daylight.now = 1; this.halo?.dispose(); if (this.place.level) this.place.level.light.halo = null; }
 }
 
-/** A bolt: a crooked ribbon with a few branches, far behind the roofs. It lasts three tenths of a second, and nobody forgets it. */
+/** Light with no edge, in the alpha of a picture. `u` goes across a ribbon, or a card; `v` says how strong it is there, or goes across the card the other way. */
+function fade(card: boolean) {
+  const n = 64, px = new Uint8Array(n * n * 4).fill(255); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = ((x + 0.5) / n) * 2 - 1, b = ((y + 0.5) / n) * 2 - 1, r = card ? Math.min(1, a * a + b * b) : a * a; px[(y * n + x) * 4 + 3] = Math.round(255 * Math.exp(-4.2 * r) * (1 - r) * (card ? 1 : (y + 0.5) / n)); }
+  const t = new DataTexture(px, n, n, RGBAFormat); t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+/** A bolt, far behind the roofs: a white thread that forks and forks again, thinner at every fork, the air that glows round it, and the belly of the cloud
+ *  it comes out of. It lasts three tenths of a second, and nobody forgets it. */
 export class Bolt {
-  readonly mesh: Mesh; private look: Look = { color: 0, lit: 0, specular: 0, shine: 0 } as Look; private pos: BufferAttribute; private r = rng(23);
-  constructor(private max = 220) {
-    const g = new BufferGeometry(), idx: number[] = []; g.setAttribute("position", (this.pos = new BufferAttribute(new Float32Array(max * 12), 3))); for (let i = 0; i < max; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3); g.setIndex(idx); g.setAttribute("normal", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); arrange(g); this.pos = g.attributes.position as BufferAttribute;
-    const m = clear({ color: 0xdfe8ff, lit: 0, specular: 0 }, "bolt"); this.look = m.userData.look; m.fog = false; this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.name = "bolt";
+  readonly mesh = new Group(); private parts: { pos: BufferAttribute; uv: BufferAttribute; look: Look; shine: number; max: number }[] = []; private r = rng(23);
+  constructor() {
+    for (const [name, max, card, shine, color] of [["cloud", 1, true, 1.5, 0xc3d2ff], ["air", 10, false, 3.2, 0xa9bcff], ["bolt", 330, false, 60, 0xe6ecff]] as const) {
+      const g = new BufferGeometry(), idx: number[] = []; for (let i = 0; i < max; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
+      g.setAttribute("position", new BufferAttribute(new Float32Array(max * 12), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(max * 12).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(max * 8), 2)); g.setIndex(idx); arrange(g);
+      const m = clear({ map: fade(card), color, lit: 0, specular: 0, shine: 0 }, name), o = new Mesh(g, m); m.fog = false; o.frustumCulled = false; o.renderOrder = this.parts.length + 1; o.name = name; this.mesh.add(o); this.parts.push({ pos: g.attributes.position as BufferAttribute, uv: g.attributes.uv as BufferAttribute, look: m.userData.look, shine, max });
+    }
+    this.mesh.name = "bolt"; this.mesh.visible = false;
   }
-  /** From (x, top, z) down to the roofs, drawn flat for somebody who looks along (dx, dz). */
+  /** From (x, top, z) down behind the roofs, drawn flat for somebody who looks along (dx, dz). */
   strike(x: number, z: number, top: number, foot: number, dx: number, dz: number) {
-    const a = this.pos.array as Float32Array, r = this.r, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l; let n = 0; a.fill(0);
-    const seg = (u0: number, v0: number, u1: number, v1: number, w0: number, w1: number) => { if (n >= this.max) return; const L = Math.hypot(u1 - u0, v1 - v0) || 1, px = -(v1 - v0) / L, py = (u1 - u0) / L, o = n++ * 12; [[u0, v0, w0], [u0, v0, -w0], [u1, v1, w1], [u1, v1, -w1]].forEach(([u, v, w], k) => { const q = u + px * w; a[o + k * 3] = x + sx * q; a[o + k * 3 + 1] = v + py * w; a[o + k * 3 + 2] = z + sz * q; }); };
-    const run = (u: number, v: number, end: number, lean: number, w: number, deep: number) => {
-      const steps = Math.ceil((v - end) / 5); for (let i = 0; i < steps && n < this.max; i++) { const k = i / steps, nu = u + lean * 5 + (r() - 0.5) * 9, nv = v - 3 - r() * 4, W = w * (deep ? 1 - k * 0.85 : 1 - k * 0.3); seg(u, v, nu, nv, W, W * 0.96); if (deep < 2 && r() < (deep ? 0.08 : 0.17)) run(nu, nv, nv - (v - end) * (0.2 + r() * 0.35), (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.7), w * 0.42, deep + 1); u = nu; v = nv; if (v < end) break; }
-    }; run(0, top, foot, (r() - 0.5) * 0.4, 0.85, 0); this.pos.needsUpdate = true;
+    const r = this.r, l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l, n = [0, 0, 0]; type P = [number, number];
+    for (const p of this.parts) (p.pos.array as Float32Array).fill(0);
+    const put = (k: number, a: P, b: P, wa: number, wb: number, va: number, vb: number) => {
+      const { pos, uv, max } = this.parts[k]; if (n[k] >= max) return; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, px = -(b[1] - a[1]) / L, py = (b[0] - a[0]) / L, i = n[k]++ * 4;
+      ([[a, wa, va, 1], [a, -wa, va, 0], [b, wb, vb, 1], [b, -wb, vb, 0]] as const).forEach(([p, w, v, u], j) => { const q = p[0] + px * w; pos.setXYZ(i + j, x + sx * q, p[1] + py * w, z + sz * q); uv.setXY(i + j, u, v); });
+    };
+    // halfway between two points it always goes a little off, and so does each half: that is all there is to the shape of a bolt
+    const crook = (a: P, b: P, times: number, k: number) => { let pts = [a, b]; for (let t = 0; t < times; t++) pts = pts.flatMap((p, i) => { const q = pts[i + 1]; if (!q) return [p]; const m = (r() + r() - 1) * k; return [p, [(p[0] + q[0]) / 2 - (q[1] - p[1]) * m, (p[1] + q[1]) / 2 + (q[0] - p[0]) * m] as P]; }); return pts; };
+    const thread = (pts: P[], w0: number, w1: number, v0: number, v1: number) => { const e = pts.length - 1; for (let i = 0; i < e; i++) put(2, pts[i], pts[i + 1], w0 + ((w1 - w0) * i) / e, w0 + ((w1 - w0) * (i + 1)) / e, v0 + ((v1 - v0) * i) / e, v0 + ((v1 - v0) * (i + 1)) / e); };
+    const fork = (pts: P[], many: number, long: number, v: number, deep: number) => { for (let j = 0; j < many; j++) {
+      const i = Math.floor((0.12 + 0.62 * ((j + r()) / many)) * (pts.length - 1)), [u, h] = pts[i], [u1, h1] = pts[Math.min(pts.length - 1, i + 4)], way = Math.atan2(u1 - u, h - h1) + (r() < 0.5 ? -1 : 1) * (0.45 + r() * 0.6), L = long * (0.5 + r() * 0.9), b = crook([u, h], [u + Math.sin(way) * L, h - Math.cos(way) * L], 5 - deep, 0.24); thread(b, 0.8, 0.5, v, v * 0.12); if (deep < 2) fork(b, 2, L * 0.4, v * 0.45, deep + 1);
+    } };
+    const main = crook([0, top], [(r() - 0.5) * (top - foot) * 0.35, foot], 6, 0.2); thread(main, 1.15, 0.95, 1, 0.8); fork(main, 6, (top - foot) * 0.26, 0.42, 1);
+    for (let i = 0; i + 8 < main.length; i += 8) put(1, main[i], main[i + 8], 15, 15, 0.42, 0.42);
+    put(0, [0, top + 120], [0, top - 120], 210, 210, 1, 0); for (const p of this.parts) { p.pos.needsUpdate = true; p.uv.needsUpdate = true; }
   }
-  set(k: number) { this.mesh.visible = k > 0.02; this.look.shine = 34 * k; this.look.opacity = Math.min(1, k * 2.5); }
+  set(k: number) { this.mesh.visible = k > 0.02; for (const p of this.parts) { p.look.shine = p.shine * k; p.look.opacity = Math.min(1, k * 2.5); } }
 }
 
 /** Where a gutter has been broken for years the roof comes down in one place: a thread of water that wavers, tears and closes again, a dust of
