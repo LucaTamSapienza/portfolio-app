@@ -61,7 +61,7 @@ function going(velocity: N, shutter: N, size: N): [N, N] {
   }
   return [way, share];
 }
-const across = (v: N, shutter: N): N => v.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(v.w);
+const across = (v: N, shutter: N): N => v.xy.mul(vec2(0.5, -0.5)).mul(shutter).mul(v.w.abs());
 function trail(sharp: N, t: N, velocity: N, [way, share]: [N, N], size: N, shutter: N, exposure: N): N {
   const col = sharp.toVar();
   If(share.greaterThan(0.004), () => {

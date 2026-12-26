@@ -471,11 +471,11 @@ class TAAUNode extends Node {
 
 			// Ours: a road that runs under the wheels gets no second look, and one narrow look leaves a comb: every other pixel sharp, the
 			// others made up. What goes by that fast is drawn from one frame, as softly as one frame can: a real shutter would do worse.
-			const rushing = motionFactor.smoothstep( 0.08, 0.32 ).toConst();
+			const pastless = motion.w.lessThan( - 1e-3 ).select( 1, 0 ).toConst(), rushing = motionFactor.smoothstep( 0.08, 0.32 ).max( pastless ).toConst();
 
 			const whole = plain.rgb.div( plain.a.max( 1e-4 ) ).toConst(), now = vec4( mix( currentColor.rgb, whole, young ), currentColor.a );
 
-			return vec4( mix( flickerReduction( now, lockedHistoryColor, currentWeight ).rgb, whole, turned.max( rushing ) ), seen.clamp( 0, 1 ).mul( passing.mul( 0.985 ).oneMinus() ) );
+			return vec4( mix( flickerReduction( now, lockedHistoryColor, currentWeight ).rgb, whole, turned.max( rushing ) ), seen.clamp( 0, 1 ).mul( passing.max( pastless ).mul( 0.985 ).oneMinus() ) );
 
 		} );
 
@@ -524,8 +524,10 @@ velocity.update = function ( frame ) {
 
 };
 
-/** How much of its way across the picture the shutter sees: less for what is small and has to be read while it flies. `userData.shutter` of the object. */
-const hold = uniform( 1 ).onObjectUpdate( ( { object } ) => object?.userData.shutter ?? 1 );
+/** How much of its way across the picture the shutter sees: less for what is small and has to be read while it flies. `userData.shutter` of the object.
+ *  Below zero when it has no past (`userData.past` is false): a sheet of paper and a wing are bent by hand at every frame, nobody knows where a point of theirs was a frame ago,
+ *  and whoever trusted the memory of what is behind them got a dotted border. */
+const hold = uniform( 1 ).onObjectUpdate( ( { object } ) => Math.max( 0.004, object?.userData.shutter ?? 1 ) * ( object?.userData.past === false ? - 1 : 1 ) );
 
 /** What one can look through leaves nothing of its own: a puff from the exhaust, still in the air, told the number plate behind it to run away with the road. */
 const counts = Fn( ( _, builder ) => {
