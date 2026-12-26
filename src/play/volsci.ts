@@ -5,6 +5,7 @@ import { facing, softAt } from "../actors/lit.ts";
 import { clamp, damp, smooth, wrap } from "../core/math.ts";
 import { arrange, clear, solid, type Look, type Soft } from "../core/matter.ts";
 import type { Game, Play, PlayMaker } from "../game.ts";
+import { KERB } from "../world/layout.ts";
 import type { Place } from "../world/place.ts";
 
 /** Red is how much of the street a point sees, green how much of the lamps: the models say which point of this picture each vertex reads. */
@@ -16,7 +17,7 @@ function ramp() {
 /** Light that leaves a shop and lies down on the pavement: brightest at the door, gone in two metres. */
 function pool() {
   const c = document.createElement("canvas"), x = c.getContext("2d")!; c.width = c.height = 64; const im = x.createImageData(64, 64);
-  for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const o = (j * 64 + i) * 4, u = Math.abs((i + 0.5) / 32 - 1), v = (j + 0.5) / 64, w = 0.52 + 0.4 * v; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = 255 * smooth(w + 0.14, w - 0.22, u) * (1 - v) ** 1.6; }
+  for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const o = (j * 64 + i) * 4, u = Math.abs((i + 0.5) / 32 - 1), v = /* a plane laid on its back has its last row at the door */ 1 - (j + 0.5) / 64, w = 0.52 + 0.4 * v; im.data[o] = im.data[o + 1] = im.data[o + 2] = 255; im.data[o + 3] = 255 * smooth(w + 0.14, w - 0.22, u) * (1 - v) ** 1.6; }
   x.putImageData(im, 0, 0); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.flipY = false; return t;
 }
 /** The other side of the street as a pane gives it back, sixteen metres by twelve: a wall in the sun with the sky on top, or a row of windows. */
@@ -33,6 +34,7 @@ interface Shop { root: Group; x: number; z: number; bulbs: Matrix3; day: Color; 
 
 export const neighbours: PlayMaker = (g: Game, place: Place): Play => {
   const l = place.level, at = (l?.info.anchors.shops ?? []) as [string, number, number, number, number][], shops: Shop[] = []; let gone = false, dark = -1; if (!l) return { spots: [] };
+  const G = place.ground;
   const small = g.stage.tier.lod === 1, soft = { info: l.info.probes, data: l.probes.map.image.data as Uint32Array }, shade = () => l.light.shade ?? WHITE, first = shade().clone(), softs: [Soft, Matrix3[]][] = [], people: { head: Object3D; now: number; x: number; z: number; body: Object3D; phase: number }[] = [];
   void (async () => {
     const [model, folk] = await Promise.all([g.assets.model("props/shops.glb"), g.assets.model("props/neighbours.glb")]); if (gone) return; const read = ramp(), lie = pool(), views = [across(false), across(true)];
@@ -41,7 +43,9 @@ export const neighbours: PlayMaker = (g: Game, place: Place): Play => {
       const root = new Group(), bulbs = new Matrix3().multiplyScalar(0), day = facing(soft, x + Math.sin(yaw) * 1.2, z + Math.cos(yaw) * 1.2, Math.sin(yaw), Math.cos(yaw)), lamp = LAMPS[kind] ?? LAMPS.bar;
       root.name = `shop_${kind}`; root.position.set(x, y, z); root.rotation.y = yaw; const own = new Mesh(shapeOf(room), solid({ bake: read, bulbs, rough: 0.72, specular: 0.55 }, "shop")); own.name = "shop"; own.receiveShadow = false; own.castShadow = false; root.add(own);
       const panes = new Group(), sheet = clear({ map: views[z > 160 ? 1 : 0], lit: 0, rough: 0.03, specular: 2.2, opacity: 0.2 }, "pane"), face = pane ? shapeOf(pane) : null; if (face) { const w = new Mesh(face, sheet); w.name = "shop_glass"; w.receiveShadow = false; panes.add(w); } root.add(panes);
-      const m = clear({ map: lie, color: new Color(lamp[0], lamp[1], lamp[2]), lit: 0, specular: 0, shine: 0, opacity: 0.5 }, "spill"), floor = new Mesh(arrange(new PlaneGeometry(2.6, 2.0).rotateX(-Math.PI / 2)), m); floor.name = "shop_spill"; floor.position.set(0, 0.012, 1.05); root.add(floor);
+      // the shop floor is lower than the pavement in front of it, and light that lay level with the first was buried under the second: it lies on the slabs, and ends where they do
+      let deep = 0.7; while (deep < 2.1 && G.height(x + Math.sin(yaw) * (deep + 0.05), z + Math.cos(yaw) * (deep + 0.05)) - G.terrain(x, z) > KERB / 2) deep += 0.05;
+      const m = clear({ map: lie, color: new Color(lamp[0], lamp[1], lamp[2]), lit: 0, specular: 0, shine: 0, opacity: 0.5 }, "spill"), floor = new Mesh(arrange(new PlaneGeometry(2.6, deep - 0.05).rotateX(-Math.PI / 2)), m); floor.name = "shop_spill"; floor.position.set(0, G.terrain(x, z) + KERB + 0.014 - y, deep / 2 + 0.02); root.add(floor);
       root.updateMatrixWorld(true); place.root.add(root); shops.push({ root, x, z, bulbs, day, lamp, glow: m.userData.look as Look, panes, mirror: sheet.userData.look as Look, face });
     }
     dark = -1; if (folk) crowd(folk.scene);

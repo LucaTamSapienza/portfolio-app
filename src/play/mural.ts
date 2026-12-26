@@ -66,7 +66,7 @@ export async function hang(g: Game, place: Place) {
 }
 
 export const mural: PlayMaker = (g: Game, place: Place): Play => {
-  const z = place.plan.zones.mural as { x: number; from: number; to: number }, w = walls.get(place); let far = z.from - SPAN, said = false, credit = false, hiss = 0;
+  const z = place.plan.zones.mural as { x: number; from: number; to: number }, w = walls.get(place); let far = z.from - SPAN, said = false, first = false, credit = false, hiss = 0;
   // a tall screen sees the wall only from further away: there the painters work further ahead
   const lead = () => LEAD + 16 * clamp((1.25 - g.rig.camera.aspect) / 0.7, 0, 1);
   return { spots: [], update(dt) {
@@ -74,7 +74,9 @@ export const mural: PlayMaker = (g: Game, place: Place): Play => {
     if (x > z.x - 1 && x < 6 && at > z.from - lead() - 4 && at < z.to + 12) {
       const want = clamp(at + lead(), far, z.to + SPAN + 2);
       if (want > far) { far = want; hiss -= dt; if (hiss < 0 && r.bike.speed > 1 && far < z.to + SPAN) { g.sound.hit("spray"); hiss = 0.34; } }
-      if (!said && at > z.from - 4) { said = true; /* it has to be gone before the first drop */ if (at < z.from + 40) g.hud.say("My first two years at Sapienza University."); }
+      if (!said && at > z.from - 4) { said = true; if (at < z.from + 40) g.hud.say("My first two years at Sapienza University.", 3.2); }
+      // «NEVER MET BEFORE. THIRD PLACE.» tells the whole story, except of what
+      if (!first && at > z.from + 37) { first = true; if (at < z.from + 60) g.hud.say("My first hackathon.", 2.5); }
       // the big letters of 2024 are the one thing here somebody may want to look up
       if (!credit && at > z.from + 66) { credit = true; if (at < z.from + 84) g.hud.say("Google Summer of Code 2024, with OpenVINO. I wrote a PyTorch adapter."); }
     }
