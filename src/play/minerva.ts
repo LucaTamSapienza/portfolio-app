@@ -24,7 +24,7 @@ const NEARER = 0.085, /** And it rises, as somebody does who stands on tiptoe to
 const FIRST = new Set([1, 3, 4]);
 /** Where he stands, where she sits (on the rim, of course), and where we look from. */
 /** On a wide screen the eye stands two metres to the side: from there the crest is past the last letter of VRBIS. */
-const WIDE = { eye: [1.95, 1.56, 87.1], stand: [1.08, 90.45], rim: [1.42, 0.56, 91.42], look: [3.12, 2.6, 100] } as const, TALL = { eye: [0.62, 1.56, 87.1], stand: [-0.03, 90.4], rim: [0.86, 0.56, 91.42], look: [0, 0.1, 100] } as const, /** With a book open on a tall screen the eye looks lower by this much: she goes up, and her face is over the page and not behind it. */ UNDER = 1.66, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
+const WIDE = { eye: [1.95, 1.56, 87.1], stand: [1.18, 90.45], rim: [1.42, 0.56, 91.42], look: [3.12, 2.6, 100] } as const, TALL = { eye: [0.62, 1.56, 87.1], stand: [-0.03, 90.4], rim: [0.86, 0.56, 91.42], look: [0, 0.1, 100] } as const, /** With a book open on a tall screen the eye looks lower by this much: she goes up, and her face is over the page and not behind it. */ UNDER = 1.66, FOV = 42, upright = () => innerWidth / innerHeight < 0.9;
 
 export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.ask, she = goddessOf(place), X = she?.x ?? 0, Z = she?.z ?? 100, light = place.level ? { info: place.level.info.probes, data: place.level.probes.map.image.data as Uint32Array } : null, phone = g.stage.tier.lod === 1;
