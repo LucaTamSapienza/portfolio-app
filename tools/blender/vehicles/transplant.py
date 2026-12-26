@@ -15,6 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -42,6 +43,10 @@ CARS = {
         ("", "^LATARIA", "paint"), ("", "^(Glass|VIDROS)", "glass_side"), ("", "^LANTERNA_TRASEIRA", "glass_red"), ("", "^SETA", "glass_orange"), ("", r"^LANTERNA$", "glass_clear"), (r"^LANTERNAS_METAL", "", "reflector"), ("", "^ESPELHO", "mirror"), ("", "^CALOTAS", "rim_white"),
         ("", "^BANCOS", "seat"), (r"^INTERNA", "PLASTICO2", "trim_light"), (r"^INTERNA", "", "trim_dark"), ("", "^METAL", "rubber"), ("", "", "plastic_black")], wheel=(r"^RODA TRASEIRA ESQ", 1), tyre=True, turn={"METAL": .16, "PRETO": .35},
                 cut=[(r"^CORPO_METAL", (-.08, -1.9, .6), (.08, -1.8, .72)), (r"^PORTA MALAS_PL", (-.46, 1.6, .66), (-.32, 1.8, .72))]),
+    # its nose looks at -X, and nobody ever built it an inside
+    "round": dict(src="auto-micra", length=3.70, rules=[
+        (r"^Object_(4|6|7|9|11|12|21|23|24|25)$", "", None), (r"^Object_(5|10)$", "", "rim_silver"), (r"^Object_14$", "", "paint"), (r"^Object_15$", "", "glass_side"), (r"^Object_17$", "", "glass_clear"), (r"^Object_18$", "", "glass_red"), (r"^Object_22$", "", "lens_orange"),
+        (r"^Object_20$", "", "rubber")], wheel=(r"^Object_5$", 1), tyre=True, R=.283, ahead=True, cabin=True, bands=((.650, "lamp_white"), (.720, "glass_red"), (.785, "lens_orange"), (9, "glass_red"))),
 }
 
 
@@ -59,6 +64,8 @@ def gather(c, src):
         k = len(me.loop_triangles); F = np.empty(k * 3, int); me.loop_triangles.foreach_get("vertices", F); L = np.empty(k * 3, int); me.loop_triangles.foreach_get("loops", L); N = np.empty(len(me.loops) * 3); me.corner_normals.foreach_get("vector", N); N = N.reshape(-1, 3)[L] @ np.linalg.inv(M[:3, :3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
         if np.linalg.det(M[:3, :3]) < 0:
             F = F.reshape(-1, 3)[:, ::-1].ravel(); N = N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)
+        if c.get("ahead"):
+            V, N = (q[:, [1, 0, 2]] * [-1, 1, 1] for q in (V, N))
         out.append([o.name, V, F.reshape(-1, 3), N, what]); e.to_mesh_clear()
     return out
 
@@ -135,6 +142,66 @@ def tidy(body, wheels_at, R, axle, track):
     for p in out:
         if p[3] is None:
             p[3] = smooth(p[1], p[2])
+    return out
+
+
+def bands(body, cuts):
+    """A tail lamp in one red piece, cut where the colours of a real one change: each band ends at a height."""
+    out = []
+    for p in body:
+        if p[4] != "glass_red":
+            out.append(p); continue
+        me = bpy.data.meshes.new("b"); me.from_pydata(p[1].tolist(), [], p[2].tolist()); b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4)
+        for z, _ in cuts[:-1]:
+            bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-4)
+        bmesh.ops.triangulate(b, faces=b.faces[:]); b.verts.index_update(); V = np.array([v.co for v in b.verts]); F = np.array([[v.index for v in f.verts] for f in b.faces]); m = V[F].mean(1)[:, 2]; N = smooth(V, F, 60).reshape(-1, 3, 3); low = -9; b.free()
+        for z, what in cuts:
+            q = (m > low) & (m <= z); low = z
+            if q.any():
+                out.append([p[0], V, F[q], N[q].reshape(-1, 3), what])
+    return out
+
+
+def wipers(body):
+    """Two arms asleep at the foot of the windscreen."""
+    g = [p for p in body if p[4] == "glass_side"]; P = np.concatenate([p[1][p[2]].reshape(-1, 3) for p in g]); P = P[(P[:, 1].reshape(-1, 3).mean(1) < -.25).repeat(3)]; y = front(P, np.arange(len(P)).reshape(-1, 3)); out = []
+    for x0, x1 in ((.02, .56), (-.52, -.02)):
+        line = []
+        for i, x in enumerate(np.linspace(x0, x1, 9)):
+            z = next((z for z in np.arange(.80, 1.2, .008) if y(x, z) is not None and y(x, z) > -1.2), None)
+            if z is not None:
+                z += .02 + .035 * i / 8; line.append((x, (y(x, z) or 0) - .012, z))
+        if len(line) < 4:
+            continue
+        V, F = [], []
+        for a in line:
+            V += [[a[0], a[1] - .008, a[2] - .006], [a[0], a[1] - .008, a[2] + .008], [a[0], a[1] + .008, a[2] + .008], [a[0], a[1] + .008, a[2] - .006]]
+        for i in range(len(line) - 1):
+            for q in range(4):
+                u, v = i * 4 + q, i * 4 + (q + 1) % 4; F += [[u, v, v + 4], [u, v + 4, u + 4]]
+        V, F = np.array(V), np.array(F); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); mid = np.array(line).mean(0)
+        if ((V[F].mean(1) - mid) * n)[:, 1:].sum() < 0:
+            F = F[:, ::-1]
+        out.append(["wiper", V, F, smooth(V, F), "plastic_black"])
+    return out
+
+
+def cabin(body):
+    """An inside for a car that came without: what one sees through a window in passing. Two seats, a bench, a dashboard, a wheel, and a dark lining behind the paint."""
+    out = []; paint = next(p for p in body if p[4] == "paint" and len(p[2]) > 1000); N = np.zeros_like(paint[1]); np.add.at(N, paint[2].ravel(), paint[3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    T = paint[1][paint[2]].mean(1); keep = (T[:, 2] > .5) & (T[:, 1] > -.85) & (T[:, 1] < 1.5) & (np.abs(T[:, 0]) < .84); out.append(["lining", paint[1] - N * .018, paint[2][keep][:, ::-1], -paint[3].reshape(-1, 3, 3)[keep][:, ::-1].reshape(-1, 3), "trim_dark"])
+    def pillow(at, half, tilt, what, n=14, m=8, sq=.45):
+        u = np.linspace(0, 2 * np.pi, n, endpoint=False); v = np.linspace(-np.pi / 2, np.pi / 2, m); pw = lambda q: np.sign(q) * np.abs(q) ** sq
+        V = np.array([[pw(np.cos(b)) * pw(np.cos(a)), pw(np.cos(b)) * pw(np.sin(a)), pw(np.sin(b))] for b in v for a in u]) * half; t = math.radians(tilt); V = V @ np.array([[1, 0, 0], [0, math.cos(t), math.sin(t)], [0, -math.sin(t), math.cos(t)]]) + at
+        F = np.array([q for j in range(m - 1) for i in range(n) for q in ([j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n], [j * n + i, (j + 1) * n + (i + 1) % n, (j + 1) * n + i])]); out.append(["seat", V, F, smooth(V, F, 60), what])
+    for x in (.33, -.33):
+        pillow((x, .05, .47), (.24, .26, .08), 6, "seat"); pillow((x, .34, .74), (.23, .07, .30), -16, "seat"); pillow((x, .47, 1.10), (.13, .045, .085), -12, "seat")
+    pillow((0, .95, .50), (.60, .24, .09), 6, "seat"); pillow((0, 1.20, .76), (.60, .07, .27), -18, "seat"); pillow((0, 1.42, .84), (.62, .16, .02), 0, "trim_dark"); pillow((0, -.62, .78), (.66, .22, .12), 0, "trim_dark", sq=.35)
+    a = np.linspace(0, 2 * np.pi, 22, endpoint=False); ring = []
+    for t in a:
+        for q in range(6):
+            r = .185 + .013 * math.cos(q * math.pi / 3); ring.append([r * math.cos(t), .013 * math.sin(q * math.pi / 3), r * math.sin(t)])
+    t = math.radians(-24); V = np.array(ring) @ np.array([[1, 0, 0], [0, math.cos(t), math.sin(t)], [0, -math.sin(t), math.cos(t)]]) + (.33, -.33, .86); F = np.array([w for i in range(22) for q in range(6) for w in ([i * 6 + q, i * 6 + (q + 1) % 6, (i + 1) % 22 * 6 + (q + 1) % 6], [i * 6 + q, (i + 1) % 22 * 6 + (q + 1) % 6, (i + 1) % 22 * 6 + q])]); out.append(["wheel", V, F, smooth(V, F, 80), "trim_dark"]); pillow((.33, -.35, .86), (.15, .02, .035), -24, "trim_dark")
     return out
 
 
@@ -282,7 +349,7 @@ def export(path, objects):
 def main():
     t0 = time.time()
     a = sys.argv[sys.argv.index("--") + 1:]; name = a[0]; opt = lambda k: a[a.index(k) + 1]; out = os.path.abspath(opt("--out")); os.makedirs(out, exist_ok=True)
-    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); under = tidy(body, at, R, axle, track) + backs(body); lamps, bowls = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
+    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); body = bands(body, c["bands"]) if c.get("bands") else body; under = tidy(body, at, R, axle, track) + backs(body) + (cabin(body) + wipers(body) if c.get("cabin") else []); lamps, bowls = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
     mirrored = lambda x: 0 if x > 0 else math.pi
     def placed(p, x, y):
         s = 1 if x > 0 else -1; return [p[0], p[1] * [s, s, 1] + [x, y, R], p[2], p[3] * [s, s, 1], p[4]]

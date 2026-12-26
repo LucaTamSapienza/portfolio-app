@@ -6,7 +6,7 @@ import { arrange, solid } from "../core/matter.ts";
 /** Height of its middle, distance from the middle of the vehicle, how much it looks up, how wide (metres) it is written. */
 type Face = [y: number, z: number, up: number, wide: number];
 const CAR = 0.516, SMALL = 0.172, FACES: Record<string, { front?: Face; back: Face }> = {
-  panda: { front: [0.375, 1.7024, 0.02, 0.366], back: [0.545, -1.7154, 0.04, CAR] }, five: { front: [0.43, 1.838, 0.02, 0.366], back: [0.695, -1.645, 0.48, CAR] }, box: { front: [0.42, 1.886, 0, 0.366], back: [0.69, -1.682, -0.22, CAR] },
+  panda: { front: [0.375, 1.7024, 0.02, 0.366], back: [0.545, -1.7154, 0.04, CAR] }, five: { front: [0.43, 1.838, 0.02, 0.366], back: [0.695, -1.645, 0.48, CAR] }, box: { front: [0.42, 1.886, 0, 0.366], back: [0.69, -1.682, -0.22, CAR] }, round: { front: [0.42, 1.85, 0, 0.366], back: [0.7, -1.664, 0, CAR] },
   van: { front: [0.5, 2.0485, 0.03, CAR], back: [0.56, -2.117, 0.03, CAR] }, ape: { back: [0.455, -1.4294, 0, SMALL] }, scooters: { back: [0.508, -0.9428, 0.4905, SMALL] }, old: { back: [0.48, -0.905, 0.16, SMALL] }, maxi: { back: [0.56, -1.14, 0.26, SMALL] },
 };
 /** Long ones: found, not found, moved for good, too large, the usual suspects. */

@@ -795,6 +795,14 @@
    "desk",
    "phone"
   ],
+  "vehicles/car_round.glb": [
+   "desk",
+   "phone"
+  ],
+  "vehicles/car_round_lod1.glb": [
+   "desk",
+   "phone"
+  ],
   "vehicles/contact.png": [
    "desk",
    "phone"
@@ -903,6 +911,7 @@
    "tex/nucleo_c.ktx2",
    "tex/nucleo_n.ktx2",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/car_box_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/car_cover.glb",
@@ -968,6 +977,7 @@
    "tex/nucleo_c.ktx2",
    "tex/nucleo_n.ktx2",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/car_box_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/car_cover.glb",
@@ -1048,6 +1058,7 @@
    "colosseum/light_b3.webp",
    "vehicles/car_box_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1177,6 +1188,7 @@
    "tex/sampietrini_n.ktx2",
    "vehicles/car_box_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1235,6 +1247,7 @@
    "tex/sampietrini_n.ktx2",
    "vehicles/car_box_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1294,6 +1307,7 @@
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "props/street.glb",
    "minerva/colossus.glb",
    "minerva/colossus_far.glb",
@@ -1364,6 +1378,7 @@
    "tex/plaster_n.ktx2",
    "vehicles/car_box_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1454,6 +1469,7 @@
    "mural/giant_eye.ktx2",
    "vehicles/car_box_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1534,6 +1550,7 @@
    "mural/giant_eye.ktx2",
    "vehicles/car_box_lod1.glb",
    "vehicles/car_five_lod1.glb",
+   "vehicles/car_round_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",

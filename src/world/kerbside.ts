@@ -27,9 +27,10 @@ const SMOOTH: [number, number] = [0.5 / 16, 0.125], DULL: [number, number] = [1.
 const SMALL: Record<string, Paint[]> = { white: [[0.54, 0.535, 0.51], [0.56, 0.54, 0.47]], grey: [[0.33, 0.34, 0.35, 0.6], [0.106, 0.112, 0.125, 0.6], [0.25, 0.27, 0.29, 0.6]], blue: [[0.028, 0.06, 0.17], [0.1, 0.2, 0.26, 0.4]], red: [[0.36, 0.024, 0.02]], wine: [[0.12, 0.016, 0.022]], green: [[0.03, 0.105, 0.07]], sand: [[0.46, 0.4, 0.29]], any: [[0.36, 0.024, 0.02], [0.03, 0.09, 0.06], [0.54, 0.52, 0.455], [0.03, 0.031, 0.035]] };
 const KINDS: Record<string, Kind> = {
   panda: { files: ["panda", "panda_lod1"], blank: [0.9341, 0.729], pale: [0.1624, 0.6921], lamps: [0.834, 0.207, 0.93, 0.242], size: [0.76, 1.7, 2.16], close: 15, far: 260, paints: PANDA },
-  // the two that people really drove here in those years. A sheet of swatches for all of them: where the smooth pale one is, and the dull one
+  // the three that people really drove here in those years. A sheet of swatches for all of them: where the smooth pale one is, and the dull one
   five: { files: ["car_five", "car_five_lod1"], blank: SMOOTH, pale: SMOOTH, flat: DULL, size: [0.79, 1.8, 2.41], close: 15, far: 260, paints: SMALL, whole: true },
   box: { files: ["car_box", "car_box_lod1"], blank: SMOOTH, pale: SMOOTH, flat: DULL, size: [0.78, 1.82, 2.36], close: 15, far: 260, paints: SMALL, whole: true },
+  round: { files: ["car_round", "car_round_lod1"], blank: SMOOTH, pale: SMOOTH, flat: DULL, size: [0.8, 1.85, 2.34], close: 15, far: 260, paints: SMALL, whole: true },
   van: { files: ["van", "van_lod1"], blank: [0.9736, 0.8857], pale: [0.6177, 0.7974], size: [1.0, 2.6, 3.1], close: 15, far: 300, paints: { white: [[0.56, 0.56, 0.545]], any: [[0.34, 0.35, 0.36]] } },
   ape: { files: ["ape", "ape_lod1"], blank: [0.8784, 0.9185], pale: [0.1033, 0.5374], size: [0.64, 1.4, 1.8], close: 13, far: 200, paints: { any: [[0.094, 0.194, 0.137], [0.125, 0.25, 0.375], [0.54, 0.53, 0.49]] } },
   // forty years old and still under a sheet every night
@@ -45,13 +46,13 @@ export function undercoat(l: Look, m: unknown, metal = 1, rough = 1) { const { f
 /** How faded, how dirty, a number of its own, where its wheels are. Two cars in five have a roof that has seen too much sun. */
 export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.62 + 0.6 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
-const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], five: [0.658, 1.225, -1.225, 0.085], box: [0.681, 1.191, -1.191, 0.078], van: [0.74, 1.32, -1.36, 0.1] };
+const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], five: [0.658, 1.225, -1.225, 0.085], box: [0.681, 1.191, -1.191, 0.078], round: [0.728, 1.171, -1.171, 0.078], van: [0.74, 1.32, -1.36, 0.1] };
 /** Where the aerial stands (height, metres ahead of the middle) and where the third brake light is. */
-const TOPS: Record<string, [[number, number], [number, number, number]]> = { panda: [[1.415, 0.14], [1.33, -1.35, 0.1]], five: [[1.33, 0.12], [1.17, -1.42, 0.1]], box: [[1.425, -0.95], [1.32, -1.47, 0.12]] };
+const TOPS: Record<string, [[number, number], [number, number, number]]> = { panda: [[1.415, 0.14], [1.33, -1.35, 0.1]], five: [[1.33, 0.12], [1.17, -1.42, 0.1]], box: [[1.425, -0.95], [1.32, -1.47, 0.12]], round: [[1.43, -1], [1.3, -1.34, 0.11]] };
 /** Under the mirror inside. */
-const MIRROR: Record<string, [number, number, number]> = { panda: [0, 1.25, 0.3], five: [0, 1.15, 0.27], box: [0, 1.22, 0.36] };
+const MIRROR: Record<string, [number, number, number]> = { panda: [0, 1.25, 0.3], five: [0, 1.15, 0.27], box: [0, 1.22, 0.36], round: [0, 1.25, 0.31] };
 /** How big the wheel is and how much the front ones were left turned. */
-const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], five: [0.2714, 0.24], box: [0.272, -0.22], van: [0.305, 0.16] };
+const LEFT: Record<string, [number, number]> = { panda: [0.278, -0.3], five: [0.2714, 0.24], box: [0.272, -0.22], round: [0.283, 0.2], van: [0.305, 0.16] };
 /** Metres beyond which a phone draws a slimmer version, and what share of the triangles it has. */
 const SLIM = [[11, 0.35], [28, 0.1]] as const, /** The same on a computer: only where a car is as tall as a thumbnail. */ SLIM_FAR = [[16, 0.5], [42, 0.24], [75, 0.14]] as const, /** Metres beyond which paint and the rest are one thing. */ FOLD = 20;
 /** Whatever stands on two wheels, and how far each one leans: the old one is up on its stand. */
@@ -157,7 +158,7 @@ export async function kerbside(place: Place, assets: Assets, o: { /** Phones onl
   /** What a phone draws only at arm's length leaves neither its shade nor its plate behind when it is not there. */
   const rare = (far?: number) => !!o.light && (far ?? 99) < 12;
   // two shapes of small car. The one that is for sale is a third, and has a street to itself
-  const small = plan.props.filter((p) => /^car_(hatch|panda|city)/.test(p.type)).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "city" || (k === "panda" && !t.endsWith("sale") && rnd(seed * 3.3) < 0.45) ? "five" : k === "panda" && !t.endsWith("sale") ? "box" : k === "hatch" ? (small < 4 || rnd(seed * 5.7) < 0.62 ? "box" : "five") : k; }, groups = new Map<string, typeof plan.props>();
+  const small = plan.props.filter((p) => /^car_(hatch|panda|city)/.test(p.type)).length, kindOf = (t: string, seed: number) => { const k = t.startsWith("car_") ? t.split("_")[1] : t.split("_")[0]; return k === "city" ? "round" : k === "panda" && !t.endsWith("sale") ? (rnd(seed * 3.3) < 0.45 ? "five" : "box") : k === "hatch" ? (small < 4 || rnd(seed * 5.7) < 0.4 ? "box" : rnd(seed * 5.7) < 0.72 ? "round" : "five") : k; }, groups = new Map<string, typeof plan.props>();
   for (const p of plan.props) { const k = kindOf(p.type, p.seed); /* `extra` under a metre: a phone does without it, and does not download it */ if (o.light && typeof p.extra === "number" && p.extra < 2) continue; if (KINDS[k]) for (const n of k === "scooters" ? THREE : [k]) groups.set(n, [...(groups.get(n) ?? []), p]); }
   await Promise.all([...groups].map(async ([k, props]) => {
     const kind = KINDS[k], [rough, cloth] = await Promise.all([assets.model(`vehicles/${kind.files[1]}.glb`), k === "cover" ? assets.model("props/car_cover.glb") : null]); if (!rough) return; const here: Fleet[] = [], waiting: [Fleet, ((o: Object3D) => void) | undefined][] = []; done.add(k); for (const p of props) done.add(p.type);
