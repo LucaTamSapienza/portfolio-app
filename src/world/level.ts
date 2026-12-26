@@ -9,7 +9,7 @@ import { pack } from "../core/pack.ts";
 import { StreetKit, type Light, type RoadSheet } from "./materials.ts";
 import { bars, slim, type Paling } from "./street/thin.ts";
 import { moonrise } from "./moon.ts";
-import { BARE, LITE, PAST, STAY, called, heavy } from "./spare.ts";
+import { BARE, LITE, PAST, POOR, STAY, called, heavy } from "./spare.ts";
 import { STATIC } from "./sun.ts";
 
 const { float, normalWorld, positionWorld, texture, vec2, clamp, mix, uniform, uniformArray, floor, step, fract, sin, dot, vec3, normalize, length, fwidth, max, smoothstep } = TSL as any;
@@ -53,7 +53,7 @@ export class Probes {
   readonly ground = uniform(0);
 }
 /** Too small to be missed seventy metres away. */
-const TINY = /^(yard_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch|litter)/;
+const TINY = /^(yard_|poor_|weed|grass|dry|tall|straw|buzzer|letterbox|meter|pot|bottle|bag|crate|cellar|aircon|netpost|modillion|pipe|rail|sheet|door_|hedge\d.?x$|creepers|porch|litter)/;
 /** Single leaves with an outline of their own, over the cards of a hedge, and cigarette ends: only for whoever stands next to them. */
 const SKIN = /^(skin_|litter_butts|hedge\d.?end$|yard_(pebbles|grass))/, NEXT = 8;
 
@@ -156,7 +156,7 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const farPines: FarPine[] = [];
   for (const g of info.instances.groups) {
     if (ctx.pines && g.name.startsWith("farpine")) { for (let i = g.from; i < g.from + g.count; i++) farPines.push({ x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.62), 1.4) }); continue; }
-    if (ctx.light && BARE.test(g.name)) continue; // the second half of the leaves of a hedge too
+    if ((ctx.light ? BARE : POOR).test(g.name)) continue; // the second half of the leaves of a hedge too
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const mat = matOf(src), far = g.name.startsWith("far");
       for (let i = g.from; i < g.from + g.count; i++) {

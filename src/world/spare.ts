@@ -1,7 +1,9 @@
 // What a street can do without, told once to who draws it and to who packs it (tools/assets). No imports: both can read it.
 
-/** Greenery and small things that a phone does not draw: names of pieces. */
-export const BARE = /^(yard_|weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet|porch|skin_|litter)|^hedge\d.?(x|end)$/;
+/** Greenery and small things that a phone does not draw: names of pieces. The pots in his yard are not among them: it is the first door one stops at, and without them only their shade was left on the wall. */
+export const BARE = /^(yard_(pebbles|grass|tub1)|weed|grass|dry|tall|straw|washing|buzzer|letterbox|meter|pot|bottle|bag|crate|antenna|dish|modillion|cellar|aircon|netpost|chimney|sheet|porch|skin_|litter)|^hedge\d.?(x|end)$/;
+/** And what only a phone draws, in the place of something with too many leaves. */
+export const POOR = /^poor_/;
 /** Walls come twice, aged brick by brick (`rich_…`) and plain (`lite_…`). Far mountains with trees on them (`farb…`), like the aged walls, never reach a phone. */
 export const RICH = /^rich_/, LITE = /^lite_/, STAY = /^(farb|rich)/;
 /** An aged wall with this many triangles is worth them only to whoever rides past it: its plain twin stands in for it from `PAST` metres,

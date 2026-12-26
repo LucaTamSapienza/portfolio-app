@@ -124,7 +124,7 @@ class Yard:
         """door, window: (middle, width, foot)."""
         s.door = door; r = s.rng; g = lambda u, o=.2: float(s.y([[u, o]])[0])
         for k, sd, kind, z in ((0, 1, "geranium", .92), (1, 1, "basil", .95), (2, 1, "tin", .95), (3, 1, "geranium", 1.0), (5, 1, "trail", 1.05), (1, -1, "succulent", .9), (3, -1, "basil", 1.0), (4, -1, "geranium", 1.08)): u, o, y = s.step(k, sd); s.put(kind + str(k % 2), PLANTS[kind](k % 2), u, o, y, r.uniform(0, 6), z)
-        s.put("tub0", big(0), 5.62, .34, room=.24); s.put("tub1", big(1), 2.28, .32, room=.24); s.put("geranium0", geranium(0), 5.98, .24, None, 1.0, 1.1, .15); s.put("tin1", tin(1), 8.62, .22, None, 2.0, 1.1, .14); s.put("succulent1", succulent(1), 8.93, .20, None, .5, 1.0, .12); s.put("trail1", trail(1), 12.1, .24, None, .5, 1.2, .15)
+        s.put("tub0", big(0), 5.62, .34, room=.24); s.put("tub1", big(1), 2.28, .32, room=.24); s.S.parts.place("poor_tub1", big(2), s.S.parts.items["yard_tub1"][-1][0], s.yaw, 1.0, "#ffffff", .5); s.put("geranium0", geranium(0), 5.98, .24, None, 1.0, 1.1, .15); s.put("tin1", tin(1), 8.62, .22, None, 2.0, 1.1, .14); s.put("succulent1", succulent(1), 8.93, .20, None, .5, 1.0, .12); s.put("trail1", trail(1), 12.1, .24, None, .5, 1.2, .15)
         s.put("planter", planter, window[0], .07, window[2] + .045); s.put("wash", wash, window[0] - .05, 0, window[2] - .14); s.put("wood", logs, .95, .24, room=.0); s.put("tap", tap, 1.86, 0, g(1.86) + .72); s.put("hose", hose, 1.72, .42, room=.3); s.put("gas", gas, 6.42, 0, g(6.42) + .45); s.put("beads", beads, door[0], -.045, door[2]); s.put("bell", bell, door[0] - .78, 0, door[2] + 1.28); s.put("mat", mat, door[0], STEPS[1] - .15, door[2] - .010); s.put("broom", broom, 8.32, .20, room=.05); s.put("can", can, 5.52, .85, None, .8, 1, .16); s.put("bowl", bowl, 8.55, 1.35, None, 0, 1, .1); s.put("ball", ball, 11.7, 1.15, room=.12)
         for _ in range(34):      # small stones: along the edge, in the joints, against the wall. Never in the middle, where somebody sweeps
             p = np.array(s.rim.interpolate(r.uniform(0, s.rim.length)).coords[0]) + r.normal(0, .16, 2) if r.random() < .72 else np.array(s.seams[int(r.integers(len(s.seams)))]) + r.normal(0, .05, 2)
@@ -196,8 +196,9 @@ def trail(v):
 PLANTS = {"geranium": geranium, "basil": basil, "succulent": succulent, "tin": tin, "trail": trail}
 def big(v):
     def b(p):
-        clay(p, .20, .36, np.array(TERRA) * (.92, 1.02)[v], n=20); clay_ = (.36, .45, .33)
-        if v: shoots(p, 111, 42, 52, .21, .48, .34, .015, .052, clay_, .62, 4)      # rosemary: needles so thick that the wood under them is hardly seen, or it is a bunch of sticks
+        clay(p, .20, .36, np.array(TERRA) * (.92, 1.02, 1.02)[v], n=20 if v < 2 else 12); clay_ = (.36, .45, .33)
+        if v == 2: shoots(p, 111, 30, 22, .21, .48, .34, .030, .062, clay_, .62, 3)      # the same bush for a phone: a third of the needles, twice as wide
+        elif v: shoots(p, 111, 42, 52, .21, .48, .34, .015, .052, clay_, .62, 4)      # rosemary: needles so thick that the wood under them is hardly seen, or it is a bunch of sticks
         else: shoots(p, 112, 20, 17, .24, .74, .34, .040, .078, (.21, .33, .13), .30, 6)
     return b
 def planter(p):
