@@ -779,19 +779,19 @@
    "desk",
    "phone"
   ],
-  "vehicles/car_city.glb": [
+  "vehicles/car_box.glb": [
    "desk",
    "phone"
   ],
-  "vehicles/car_city_lod1.glb": [
+  "vehicles/car_box_lod1.glb": [
    "desk",
    "phone"
   ],
-  "vehicles/car_hatch.glb": [
+  "vehicles/car_five.glb": [
    "desk",
    "phone"
   ],
-  "vehicles/car_hatch_lod1.glb": [
+  "vehicles/car_five_lod1.glb": [
    "desk",
    "phone"
   ],
@@ -902,9 +902,8 @@
    "tex/cortina_n.ktx2",
    "tex/nucleo_c.ktx2",
    "tex/nucleo_n.ktx2",
-   "vehicles/panda_lod1.glb",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/car_city_lod1.glb",
+   "vehicles/car_five_lod1.glb",
+   "vehicles/car_box_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/car_cover.glb",
    "vehicles/van_lod1.glb",
@@ -968,9 +967,8 @@
    "tex/cortina_n.ktx2",
    "tex/nucleo_c.ktx2",
    "tex/nucleo_n.ktx2",
-   "vehicles/panda_lod1.glb",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/car_city_lod1.glb",
+   "vehicles/car_five_lod1.glb",
+   "vehicles/car_box_lod1.glb",
    "vehicles/ape_lod1.glb",
    "props/car_cover.glb",
    "vehicles/van_lod1.glb",
@@ -1048,8 +1046,8 @@
    "colosseum/light_b1.webp",
    "colosseum/light_b2.webp",
    "colosseum/light_b3.webp",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/panda_lod1.glb",
+   "vehicles/car_box_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1177,12 +1175,11 @@
    "tex/laterizio_n.ktx2",
    "tex/sampietrini_c.ktx2",
    "tex/sampietrini_n.ktx2",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/panda_lod1.glb",
+   "vehicles/car_box_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
-   "vehicles/car_city_lod1.glb",
    "props/street.glb"
   ],
   "martes|phone": [
@@ -1236,12 +1233,11 @@
    "tex/laterizio_n.ktx2",
    "tex/sampietrini_c.ktx2",
    "tex/sampietrini_n.ktx2",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/panda_lod1.glb",
+   "vehicles/car_box_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
-   "vehicles/car_city_lod1.glb",
    "props/street.glb"
   ],
   "minerva|desk": [
@@ -1293,11 +1289,11 @@
    "tex/laterizio_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
-   "vehicles/car_hatch_lod1.glb",
+   "vehicles/car_box_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
-   "vehicles/panda_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "props/street.glb",
    "minerva/colossus.glb",
    "minerva/colossus_far.glb",
@@ -1366,7 +1362,8 @@
    "tex/laterizio_n.ktx2",
    "tex/plaster_c.ktx2",
    "tex/plaster_n.ktx2",
-   "vehicles/car_hatch_lod1.glb",
+   "vehicles/car_box_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1455,8 +1452,8 @@
    "mural/giant.ktx2",
    "mural/giant_order.ktx2",
    "mural/giant_eye.ktx2",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/car_city_lod1.glb",
+   "vehicles/car_box_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
@@ -1535,8 +1532,8 @@
    "mural/giant.ktx2",
    "mural/giant_order.ktx2",
    "mural/giant_eye.ktx2",
-   "vehicles/car_hatch_lod1.glb",
-   "vehicles/car_city_lod1.glb",
+   "vehicles/car_box_lod1.glb",
+   "vehicles/car_five_lod1.glb",
    "vehicles/scooter_old_lod1.glb",
    "vehicles/scooter_maxi_lod1.glb",
    "vehicles/scooter_lod2.glb",
