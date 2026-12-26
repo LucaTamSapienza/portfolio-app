@@ -313,6 +313,8 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
         r.mount();
         g.rig.play(null, 0.01);
         g.rig.snap(r.subject());
+        // he asked for one more ride: the scooter takes him there, also when he had come here by hand
+        g.auto = true;
         await g.fade(false, 0.5);
       },
     };

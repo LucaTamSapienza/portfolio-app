@@ -532,6 +532,10 @@ export class Game {
     this.rig.snap(this.rider.subject());
     this.pose(1 / 60);
     this.reflect(true);
+    // wherever he lands it is the first metre again: if nobody touches anything, the scooter leaves by itself
+    this.gone = false;
+    this.from = -1;
+    this.still = 0;
     this.scene = null;
     await this.clock.wait(0.15);
     this.hud.still(null);

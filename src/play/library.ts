@@ -2,7 +2,7 @@
 import { FACTS, type Fact } from "../words.ts";
 
 const STOP = new Set(
-  "what go went get a an the is are was were do does did you your yours i me my of to in on at for and or it its this that with have has had be been can could would should will what's whats who's whos how's im i'm s t about tell any some there".split(
+  "what go went get a an the is are was were do does did you your yours i me my of to in on at for and or it its this that with have has had be been can could would should will what's whats who's whos how's im i'm s t about tell any some there available".split(
     " ",
   ),
 );

@@ -9,6 +9,7 @@ const want = [
   ["who are you", "Who"],
   ["where do you work", "Work"],
   ["how can I contact you?", "Contacts"],
+  ["Are you available for hire?", "Contacts"],
   ["did you go to university?", "Studies"],
   ["tell me about google summer of code", "Google Summer of Code"],
   ["what's the capital of France?", null],
