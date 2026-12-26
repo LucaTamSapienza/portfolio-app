@@ -13,7 +13,7 @@ import { Vapour } from "../fx/vapour.ts";
 import type { Passer as Voice } from "../sound/passer.ts";
 import type { Route } from "../world/layout.ts";
 import { otherLane } from "../world/oncoming.ts";
-import { dusty, undercoat, worn } from "../world/kerbside.ts";
+import { dusty, TYRES, undercoat, worn } from "../world/kerbside.ts";
 import type { Place } from "../world/place.ts";
 import { plateOn } from "../world/plates.ts";
 import { stains } from "../world/stains.ts";
@@ -56,7 +56,7 @@ class Vehicle implements Oncoming {
     const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
     outfit(shape, (l, n, m) => { if (n === "paint") undercoat(l, m, what.paint[3], what.paint[4], what.kind === "ape"); if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
     const wear = worn(what.at + 3.3, k.axle, what.kind === "ape" ? 1.7 : 0.9), tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) { this.wheels.push(o); o.traverse((q) => { if ((q as Mesh).isMesh) { this.rims.push(q as Mesh); q.userData.tint = DUSTY; if (what.kind !== "ape") dusty((q as Mesh).geometry); } /* brake dust: a hub cap as white as the door is a car in a shop window */ }); } if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") { m.userData.tint = tint; m.userData.wear = wear; } } });
-    plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "five" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
+    plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "five" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l, tyres: TYRES[what.kind] }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye
     this.wide = place.plan.sky.sunElevation > 3 ? 0.006 : 0.0125; const flare = clear({ map: glare(), lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 1.5 : 16) }, "flare"); this.eyes = lampsOf(shape); for (const e of this.eyes) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.copy(e); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
     // and a little of what they throw reaches the road, even at sunset
