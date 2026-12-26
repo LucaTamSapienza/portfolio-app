@@ -33,6 +33,8 @@ export interface Hour {
   wet?: [number, number, number];
   /** Contrast and colour of the film, 1 and 1 for a flat one, and how white its paper is: at 1 nothing in a street ever gets there. */
   film?: Film;
+  /** How much more of a lit tunnel one sees on the road in front of it than the lamps alone would leave there: in the shade of a hill, at sunset, that is where the eye goes. */
+  tongue?: number;
   /** What this film calls white: with a sun this low, the film of midday paints everything orange. Gold stays where the sun is, shadows go blue. */
   white?: [number, number, number];
   /** How much of the grey glass is in front of the lens, 1 as usual: at noon the sky is allowed to be bright. */
@@ -75,7 +77,7 @@ export interface Hour {
 export const HOURS: Record<PlaceName, Hour> = {
   borgata: { sun: [1, 0.66, 0.4], power: 7.5, zenith: [0.2, 0.33, 0.58], horizon: [0.86, 0.66, 0.5], glow: [2.4, 1.35, 0.65], ground: [0.2, 0.17, 0.14], ambient: 1.5, air: 230, exposure: 0.8, bloom: 0.055, key: 0.13, film: [1.6, 1.05, 1.3], white: [0.92, 1, 1.15], cold: 0.66, veil: 0.44, near: 45, tight: 16, disc: [30, 14, 3.2], aura: [40, 22, 8, 0.014], dusk: [0.6, 0.5], skim: 0.45, mist: 0.03, shafts: 0.17, pour: [1.75, 0.9, 0.44], light: [1, 0.58, 0.3], shade: [0.43, 0.39, 0.31] },
   sanlorenzo: { sun: [1, 0.9, 0.76], power: 8.5, zenith: [0.17, 0.33, 0.68], horizon: [0.66, 0.74, 0.84], glow: [1.2, 1, 0.75], ground: [0.24, 0.21, 0.18], ambient: 1.7, air: 700, exposure: 0.62, bloom: 0.018, lamplit: 0.058, key: 0.13, most: 0.95, film: [1.47, 1.06, 1.21], white: [0.93, 1, 1.11], glass: 0.15, veil: 0.05, light: [1, 0.86, 0.68], shade: [3.45, 3.15, 2.5], stone: [1.1, 1, 0.92], wet: [1.04, 0.95, 0.76] },
-  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.03, key: 0.146, film: [1.58, 0.92, 1.33], white: [0.94, 1.03, 1.08], side: 1, veil: 0.14, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [16, 10.5, 5.5, 0.02], dusk: [0.43, 0.17], skim: 0.8, mist: 0.022, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.54, 0.27], shade: [0.52, 0.66, 0.5] },
+  martes: { sun: [1, 0.46, 0.2], power: 5.2, zenith: [0.2, 0.24, 0.45], horizon: [1, 0.5, 0.3], glow: [3, 1.1, 0.35], ground: [0.17, 0.13, 0.13], ambient: 1.3, air: 320, exposure: 0.95, bloom: 0.03, key: 0.146, film: [1.58, 0.92, 1.33], white: [0.94, 1.03, 1.08], side: 1, veil: 0.14, near: 30, tight: 14, basin: 0.9, dust: [0.86, 0.98, 0.6], disc: [24, 14, 6], aura: [16, 10.5, 5.5, 0.02], dusk: [0.43, 0.17], skim: 0.8, mist: 0.022, shafts: 0.08, pour: [1.7, 0.95, 0.5], light: [1, 0.54, 0.27], shade: [0.52, 0.66, 0.5], tongue: 5 },
   minerva: { sun: [0.4, 0.55, 1], power: 0, zenith: [0.025, 0.06, 0.17], horizon: [0.13, 0.2, 0.36], glow: [0.42, 0.26, 0.24], ground: [0.03, 0.035, 0.05], ambient: 1.4, air: 420, exposure: 2.4, bloom: 0.045, key: 0.127, damp: 0.7, film: [1.5, 1.16, 1.3], white: [1.02, 1, 0.95], dye: [0.8, 1.5, 2.7], wet: [0.36, 0.48, 0.52], cold: 0.75, veil: 0.55 },
   colosseo: { sun: [0.5, 0.6, 1], power: 0, zenith: [0.006, 0.009, 0.02], horizon: [0.05, 0.036, 0.032], glow: [0.07, 0.045, 0.03], ground: [0.05, 0.033, 0.02], ambient: 1.6, air: 520, exposure: 5.2, bloom: 0.058, key: 0.031, amber: 1, damp: 0.72, cold: 0.6, dome: 0.37, dye: [1.2, 1.02, 0.9], wet: [1, 1, 1], stone: [0.86, 1, 1.22], veil: 0.55, film: [1.22, 0.97, 1.27] },
 };
