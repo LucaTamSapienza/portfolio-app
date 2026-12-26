@@ -24,6 +24,12 @@ const browser = await chromium.launch({ channel: "chrome", headless: !opt.head, 
 const stop = async (code = 0) => { try { await browser.close(); } catch { /* gone */ } await server.close(); process.exit(code); };
 browser.on("disconnected", () => process.exit(1)); /* a browser that dies takes its questions with it: nobody waits for the answers */ process.on("SIGINT", () => stop(1)); process.on("SIGTERM", () => stop(1));
 const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, ...(phone ? { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" } : {}) });
+// Without a screen nobody holds the page back: it asks for fifty frames while the card is still at the first, and the light meter of the game answers half a second late.
+// Pictures came out as bright as the frame before the jump. So every frame waits for the card here, and a picture waits for the meter.
+await ctx.addInitScript(() => {
+  const g = () => window.roma, drawn = async () => { await new Promise((r) => requestAnimationFrame(r)); await g().stage.renderer.backend.device?.queue.onSubmittedWorkDone(); };
+  window.eyes = { async frames(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { g().tick(dt); await drawn(); } }, async used(again = true) { const m = g().stage.meter; if (again) m.reset(); for (let i = 0; i < 60 && m.level === null; i++) { g().tick(1 / 2000); await drawn(); } } };
+});
 const page = await ctx.newPage(), problems = []; let bytes = 0, files = 0; const heavy = [];
 page.on("console", (m) => { if (["error", "warning"].includes(m.type())) problems.push(`${m.type()}: ${m.text().slice(0, 600)}`); });
 page.on("pageerror", (e) => problems.push(`crash: ${e.stack?.slice(0, 900) ?? e}`));
@@ -44,13 +50,13 @@ try {
       const [p, s = "", yaw = "", far = ""] = spec.split(":"); if (p !== here) { const ms = await open(p); here = p; report({ place: p, readyMs: ms, MB: +(bytes / 1e6).toFixed(2) }); }
       await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]);
       // --ride: the same place, but passing by at speed instead of standing with a foot on the ground
-      if (opt.ride) await page.evaluate(async ([s, yaw]) => { const g = window.roma; g.manual = true; g.stand(Math.max(0, +s - 12)); g.auto = true; g.rider.bike.engineOn = true; g.simulate(2.1); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 45; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s || 0, yaw]);
+      if (opt.ride) await page.evaluate(async ([s, yaw]) => { const g = window.roma; g.manual = true; g.stand(Math.max(0, +s - 12)); g.auto = true; g.rider.bike.engineOn = true; await g.simulate(2.1); g.rig.yawOff = +yaw || 0; await window.eyes.used(false); await window.eyes.frames(45); }, [s || 0, yaw]);
       await page.waitForTimeout(opt.ride ? 60 : +(opt.wait ?? 700));
       const st = await state(); report({ file: await shot(spec.replace(/:/g, "-")), s: +st.s.toFixed(0), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, light: st.light, calls: st.calls, tris: st.tris, tier: st.tier, res: st.res });
     }
   } else if (cmd === "look") {
     // look <place> <name> "<js>"   runs some code in the page, lets game time pass, takes a picture
-    const [p, n, js, secs = "3"] = rest; await open(p); await page.evaluate(() => { window.roma.manual = true; }); const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma;${js}})()`), js); await page.evaluate((s) => window.roma.simulate(+s), secs); await page.evaluate(async () => { for (let i = 0; i < 12; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(300); const st = await state(); report({ file: await shot(n), result: r, at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, scene: st.scene, calls: st.calls, tris: st.tris });
+    const [p, n, js, secs = "3"] = rest; await open(p); await page.evaluate(() => { window.roma.manual = true; }); const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma;${js}})()`), js); await page.evaluate((s) => window.roma.simulate(+s), secs); await page.evaluate(async () => { await window.eyes.used(); await window.eyes.frames(12); }); await page.waitForTimeout(300); const st = await state(); report({ file: await shot(n), result: r, at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), cam: st.cam, scene: st.scene, calls: st.calls, tris: st.tris });
   } else if (cmd === "tries") {
     // tries <place:s:yaw:far> <name> "<js>" [<name> "<js>" ...]   the same view again and again, with something changed each time
     const [spec, ...pairs] = rest, [p, s = "", yaw = "", far = ""] = spec.split(":"); await open(p); await page.evaluate(([s, yaw, far]) => window.roma.stand(s === "" ? null : +s, +yaw || 0, +far || 1), [s, yaw, far]);
@@ -60,7 +66,7 @@ try {
     const { SCENES } = await import("./scenes.mjs"); let here = null;
     for (const s of SCENES.filter((s) => !rest.length || rest.some((r) => s.name.startsWith(r)))) {
       if (here !== s.place || s.fresh) { await open(s.place); here = s.place; await page.evaluate(() => { window.roma.manual = true; }); }
-      const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma,sim=(t)=>g.simulate(t),key=(k)=>g.input.emit(k);${js}})()`), s.js); await page.evaluate(async () => { for (let i = 0; i < 14; i++) { window.roma.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }); await page.waitForTimeout(650); /* words fade out in real time */
+      const r = await page.evaluate((js) => (0, eval)(`(async()=>{const g=window.roma,sim=(t)=>g.simulate(t),key=(k)=>g.input.emit(k);${js}})()`), s.js); await page.evaluate(async () => { await window.eyes.used(); await window.eyes.frames(14); }); await page.waitForTimeout(650); /* words fade out in real time */
       const st = await state(); report({ file: await shot(s.name), ...(r === undefined ? {} : { result: r }), at: [st.x, st.y, st.z].map((v) => +v.toFixed(1)), scene: st.scene, near: st.near, light: st.light, calls: st.calls, tris: st.tris });
     }
   } else if (cmd === "stills") {
@@ -77,7 +83,7 @@ try {
     // share <place:s[:yaw[:far]]> [seconds]   the picture that travels with the link: a card with no words on it, taken while riding
     const [p, s = "0", yaw = "", far = ""] = (rest[0] ?? "borgata:60").split(":"), to = opt.to ?? ".lavoro/assets/stills/share.jpg";
     await page.setViewportSize({ width: 1200, height: 630 }); await open(p); await page.addStyleTag({ content: "body > *:not(#game) { display: none !important; }" });
-    await page.evaluate(async ([s, yaw, far, secs]) => { const g = window.roma; g.manual = true; g.stand(+s, +yaw || 0, +far || 1); g.auto = true; g.rider.bike.engineOn = true; await g.simulate(secs); g.rig.yawOff = +yaw || 0; for (let i = 0; i < 60; i++) { g.tick(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } }, [s, yaw, far, +(rest[1] ?? 2)]);
+    await page.evaluate(async ([s, yaw, far, secs]) => { const g = window.roma; g.manual = true; g.stand(+s, +yaw || 0, +far || 1); g.auto = true; g.rider.bike.engineOn = true; await g.simulate(secs); g.rig.yawOff = +yaw || 0; await window.eyes.used(); await window.eyes.frames(60); }, [s, yaw, far, +(rest[1] ?? 2)]);
     const png = (await page.screenshot({ type: "png", scale: "css" })).toString("base64"), jpg = await page.evaluate(async (d) => { const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode(); const c = document.createElement("canvas"); c.width = 1200; c.height = 630; c.getContext("2d").drawImage(i, 0, 0, 1200, 630); return c.toDataURL("image/jpeg", 0.88).split(",")[1]; }, png);
     writeFileSync(to, Buffer.from(jpg, "base64")); report({ file: to, KB: Math.round((jpg.length * 0.75) / 1000) });
   } else if (cmd === "ride") {
@@ -101,7 +107,7 @@ try {
   } else if (cmd === "reel") {
     // game time runs without drawing between one picture and the next, then a few real frames put the picture together
     const [p, s = "0"] = (rest[0] ?? "borgata").split(":"), secs = +(rest[1] ?? 24), every = +(opt.every ?? 1.5), n = Math.floor(secs / every); await open(p); await page.evaluate(([s, skip]) => { const g = window.roma; g.manual = true; g.stand(+s); g.auto = true; g.rider.bike.engineOn = true; if (skip) for (const x of g.playing) for (const q of x.spots) q.done = true; }, [s, !!opt.skip]);
-    for (let i = 0; i < n; i++) { await page.evaluate(async (t) => { await window.roma.simulate(t); for (let k = 0; k < 16; k++) { window.roma.tick(1 / 60); await new Promise(requestAnimationFrame); } }, Math.max(0, every - 16 / 60)); const st = await state(); report({ file: await shot(`reel-${p}-${String(i).padStart(2, "0")}`), s: +st.s.toFixed(0), place: st.place, light: st.light }); }
+    for (let i = 0; i < n; i++) { await page.evaluate(async (t) => { await window.roma.simulate(t); await window.eyes.used(); await window.eyes.frames(16); }, Math.max(0, every - 16 / 60)); const st = await state(); report({ file: await shot(`reel-${p}-${String(i).padStart(2, "0")}`), s: +st.s.toFixed(0), place: st.place, light: st.light }); }
   } else if (cmd === "film") {
     const [p, s = ""] = (rest[0] ?? "borgata").split(":"), secs = +(rest[1] ?? 12), fps = +(opt.fps ?? 30), file = `${out}/${name}film-${p}${phone ? "-phone" : ""}.mp4`; await open(p); if (s) await page.evaluate((s) => window.roma.stand(+s, 0, 1), s);
     await page.evaluate((script) => { const g = window.roma; g.manual = true; g.auto = true; g.rider.bike.engineOn = true; if (script) (0, eval)(script); }, opt.js ?? "");
