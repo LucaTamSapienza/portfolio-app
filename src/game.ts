@@ -42,7 +42,7 @@ const ALONG: [number, number] = [0, 19];
 /** What the bars are told when a finger leaves the glass. */
 const LET_GO: Controls = { throttle: -0.26, steer: 0, brake: false, soft: true };
 /** Seconds in front of a door before he goes in by himself, and at the very start before he leaves by himself. */
-const PATIENCE = 6.5, IDLE = 6;
+const PATIENCE = 5, IDLE = 6;
 /** Somewhere you can stop and do something. `s` is its distance along the route. */
 export interface Spot { id: string; x: number; z: number; r: number; s: number; label: string; act: () => void | Promise<void>; done?: boolean; walk?: boolean; quiet?: boolean; /** Somewhere on the web, opened without stopping the ride. */ link?: string; /** The very thing these words are about: a point of light shows it, as long as it can be seen. */ on?: () => About; /** It stands beside the road: whoever slows down here gets to see it. */ aside?: boolean; /** And what it is about is upstairs: radians the eye looks up while he waits. */ high?: number; /** The day ends here: if nobody says anything he does it by himself. */ last?: boolean; /** He was here, and went on. */ passed?: boolean; /** How far beside his lane he stops and in how many metres he gets there, once it has been looked at. */ berth?: [number, number] }
 export interface About { x: number; y: number; z: number }
