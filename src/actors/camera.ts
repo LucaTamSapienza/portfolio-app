@@ -79,7 +79,7 @@ export class CameraRig {
     const lift = this.lift.step(clamp(-s.accel * 0.012, -0.05, 0.09), dt);
     this.dist = damp(this.dist, (s.walking ? 3.1 : lerp(3.05, 3.65, fast)) + clamp(s.accel * 0.05, -0.3, 0.3), 3.5, dt);
     const portrait = smooth(1.25, 0.55, aspect), far = this.dist * this.zoom * b.dist * FRAME.dist * lerp(1, TALL.dist, portrait);
-    const t = this.toward, aside = t && !s.walking ? wrap(Math.atan2(t.x - s.x, t.z - s.z) - this.yaw) : 0; const was = this.turned; this.turned = damp(this.turned, t ? Math.sign(aside) * clamp(Math.abs(aside) - 0.42, 0, 1.25) * t.k : 0, this.riding ? 1.7 : 1.3, dt); const swing = clamp((this.turned - was) / dt, -1.6, 1.6) * SWING, like = Math.abs(this.turned) > 0.1 ? Math.sign(this.turned) : this.side;
+    const t = this.toward, aside = t && !s.walking ? wrap(Math.atan2(t.x - s.x, t.z - s.z) - this.yaw) : 0; const was = this.turned; this.turned = damp(this.turned, t ? Math.sign(aside) * clamp(Math.abs(aside) - /* upright the picture is a third as wide */ lerp(0.42, 0.14, portrait), 0, 1.4) * t.k : 0, this.riding ? 1.7 : 1.3, dt); const swing = clamp((this.turned - was) / dt, -1.6, 1.6) * SWING, like = Math.abs(this.turned) > 0.1 ? Math.sign(this.turned) : this.side;
     // the eye goes round to the other shoulder when somebody parked where it wanted to be
     if (walls && (this.since += dt) > 1.2) {
       const c = Math.cos(s.yaw), n = Math.sin(s.yaw), room = (k: number) => [-3.4, 0.4, 5].every((f) => walls.clear(s.x + n * f, s.z + c * f, s.x + n * f + c * k * 1.5, s.z + c * f - n * k * 1.5) === 1), fair = room(like); this.fair = fair ? this.fair + dt : 0;
@@ -89,16 +89,16 @@ export class CameraRig {
     }
     this.at = damp(this.at, this.want, 1.1, dt);
     // whoever films a man who waits does not hold his breath: the eye drifts round him, closer and back, slower than anybody notices
-    this.rest = v < 0.3 && this.idle > 1.5 && !s.walking && !this.shot ? Math.min(7, this.rest + dt) : Math.max(0, this.rest - dt * 2.5); const calm = smooth(0.2, 5, this.rest); this.wander = calm ? this.wander + dt * 0.24 * calm : 0; const stroll = Math.sin(this.wander) * 0.2 * calm * (this.turned < 0 ? -1 : 1), nearer = 1 - 0.1 * smooth(0.2, 7, this.rest) - (1 - Math.cos(this.wander * 0.8)) * 0.03 * calm; this.raised = damp(this.raised, t && !s.walking ? (t.up ?? 0) * t.k * smooth(0.3, 2.4, this.rest) : 0, 1.2, dt);
+    this.rest = v < 0.3 && this.idle > 1.5 && !s.walking && !this.shot ? Math.min(7, this.rest + dt) : Math.max(0, this.rest - dt * 2.5); const calm = smooth(0.2, 5, this.rest); this.wander = calm ? this.wander + dt * 0.24 * calm : 0; const door = t && !s.walking ? t.k : 0, stroll = lerp(Math.sin(this.wander) * 0.2, /* never away from what he waits for */ (1 - Math.cos(this.wander)) * 0.04, door) * calm * (this.turned < 0 ? -1 : 1), nearer = 1 - lerp(0.1, 0.05, door) * smooth(0.2, 7, this.rest) - (1 - Math.cos(this.wander * 0.8)) * 0.03 * calm; this.raised = damp(this.raised, t && !s.walking ? (t.up ?? 0) * t.k * smooth(0.3, 2.4, this.rest) : 0, 1.2, dt);
     const third = this.at * lerp(1, TALL.third, portrait), yaw = this.yaw + this.yawOff + b.yaw + this.turned + stroll - this.at * FRAME.yaw * lerp(1, TALL.yaw, portrait), pitch = clamp(lerp(0.12, 0.09, fast) + TALL.rise * portrait + this.pitchOff + b.height * 0.1, -0.12, 1.25);
     const pivot = (s.walking ? 1.06 : lerp(1, 1.04, fast)) + lift + b.height;
     const sx = Math.cos(yaw), sz = -Math.sin(yaw); let side = b.side + third * FRAME.side * (1 - Math.min(1, Math.abs(this.c2.yaw) * 1.4)); if (walls && side) side *= Math.max(0, walls.clear(s.x, s.z, s.x + sx * side * 1.5, s.z + sz * side * 1.5) * 1.5 - 0.5);
     this.tgt.set(s.x + sx * side, this.y + pivot, s.z + sz * side);
-    // while he waits in front of a door the picture is about the door: the eye walks towards it, a hand a second, and he is left standing on one side
-    const near_ = t && !s.walking && !this.shot ? t.k * smooth(1.2, 6.5, this.rest) * (1 - portrait * 0.6) : 0, L = t ? Math.hypot(t.x - s.x, t.z - s.z) || 1 : 1, step = Math.min(1.35, L * 0.3) * near_; this.drawn = damp(this.drawn, near_, 1.4, dt); const drawn = this.drawn;
+    // while he waits in front of a door the picture is about the door: the eye takes half a step towards it and he stays on one side, whole. A whole step, and all that was left of him was a backpack at the edge
+    const near_ = t && !s.walking && !this.shot ? t.k * smooth(0.6, 5.5, this.rest) * (1 - portrait * 0.6) : 0, L = t ? Math.hypot(t.x - s.x, t.z - s.z) || 1 : 1, step = Math.min(0.55, L * 0.12) * near_; this.drawn = damp(this.drawn, near_, 1.4, dt); const drawn = this.drawn;
     let px = t ? ((t.x - s.x) / L) * step : 0, pz = t ? ((t.z - s.z) / L) * step : 0; if (walls && step > 0.01) { const f = walls.clear(this.tgt.x, this.tgt.z, this.tgt.x + px * 1.6, this.tgt.z + pz * 1.6); px *= f; pz *= f; }
     this.pull.x = damp(this.pull.x, px, 1.4, dt); this.pull.z = damp(this.pull.z, pz, 1.4, dt); this.tgt.add(this.pull);
-    const cp = Math.cos(pitch), d = far * nearer * (1 - 0.1 * drawn);
+    const cp = Math.cos(pitch), d = far * nearer * (1 - 0.04 * drawn);
     // `soon`: the same line where it will be in a moment, so that a corner never makes the eye jump
     const go = s.speed * SOON; let gx = Math.sin(s.yaw) * go, gz = Math.cos(s.yaw) * go; if (walls && walls.clear(this.tgt.x, this.tgt.z, this.tgt.x + gx * 1.4, this.tgt.z + gz * 1.4) < 1) gx = gz = 0; // he is about to turn, not to go through
     const from = (o: number) => {
