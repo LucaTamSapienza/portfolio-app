@@ -1,5 +1,6 @@
 // The signs on the wall say an age where real ones say how far the way out is, and whoever runs on them grows up.
 import { BoxGeometry, CanvasTexture, Group, Mesh, PlaneGeometry, SRGBColorSpace, type Material } from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { arrange, solid } from "../../core/matter.ts";
 import { HALF } from "../bore.ts";
 
@@ -27,5 +28,7 @@ export function ageSign(n: number) {
   if (!shell) { shell = solid({ color: 0x0b0a09, lit: 0, specular: 0, shine: 1 }, "sign_box"); shell.userData.shared = true; }
   // the box has no front of its own: a millimetre behind the sheet it would fight with it from far away
   const box = new BoxGeometry(W, H, 0.16), o = new Group(), bar = (y: number) => new BoxGeometry(1.5, 0.045, 0.045).translate(0.87, y, -0.1); box.setIndex([...box.index!.array].filter((_, i) => i < 24 || i > 29));
-  o.add(new Mesh(arrange(new PlaneGeometry(W, H).translate(0, 0, 0.08)), m), new Mesh(arrange(box), shell), new Mesh(arrange(bar(0.24)), shell), new Mesh(arrange(bar(-0.24)), shell)); o.children.forEach((c) => (c.receiveShadow = true)); return o;
+  // two arms bolted to a plate on the wall: without it they seemed to end in the air. As wide as the wall leans in from its foot to its head
+  const plate = new BoxGeometry(0.11, 0.7, 0.13).translate(HALF - SIGN_SIDE - 0.045, 0, -0.1);
+  o.add(new Mesh(arrange(new PlaneGeometry(W, H).translate(0, 0, 0.08)), m), new Mesh(arrange(mergeGeometries([box, bar(0.24), bar(-0.24), plate])), shell)); o.children.forEach((c) => (c.receiveShadow = true)); return o;
 }

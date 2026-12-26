@@ -36,8 +36,9 @@ def foliage():
     k = n.new("ShaderNodeMath"); k.operation = "SUBTRACT"; k.inputs[0].default_value = 1; l.new(p.outputs["Alpha"], k.inputs[1]); l.new(k.outputs[0], x.inputs[0]); return m
 def join(parts):
     k = np.cumsum([0] + [len(p[0]) for p in parts]); return [np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, k)])] + [np.concatenate([p[i] for p in parts]) for i in range(2, len(parts[0]))]
-solid = material("solid"); target, loose, extra, leafy = [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]
+solid = material("solid"); target, loose, extra, leafy, ruin = [], [], [], [], []; g = lambda k, a: Z[f"{k}/{a}"]; near = {m["chunk"][5:] for m in meta["meshes"] if m["chunk"].startswith("rich_")}
 for m in meta["meshes"]:
+    if m["chunk"].startswith("lite_") and m["chunk"][5:] in near: continue      # the same ruin again, coarser, for phones: its foot is a hand wider, and the pavement in between was measured inside the bricks
     k = m["key"]; g = lambda k, a, own=m.get("own"): Z[f"{k}/{a}"][:own] if a == "F" else Z[f"{k}/{a}"]      # faces that read the light of another are not measured
     A = albedo(m["mat"], g(k, "tint"), g(k, "mask"))
     if m["mat"] == "net" or m["chunk"].startswith(("drift", "litter")): continue      # as thin as a carpet: its baked shade would show as a black rim
@@ -46,7 +47,7 @@ for m in meta["meshes"]:
     if m["kind"] == "still":
         if m["lm"]: (loose if m["mat"] == "decal" or m["chunk"].endswith("patch") else target).append((g(k, "P"), g(k, "F"), A, g(k, "lb"), g(k, "N")))
         elif m["mat"] == "leaf": leafy.append((g(k, "P"), g(k, "F"), A, g(k, "uv")))
-        else: extra.append((g(k, "P"), g(k, "F"), A))
+        else: (ruin if "aqueduct" in m["chunk"] else extra).append((g(k, "P"), g(k, "F"), A))
     else:      # every placed copy becomes real geometry: small, and it shades like the thing itself
         n = m["chunk"]; pos, yaw, sc, col = (Z[f"i/{n}/{a}"] for a in ("pos", "yaw", "scale", "color")); P, F = g(k, "P"), g(k, "F"); own = g(k, "mask")[:, 2:3] / 255 if m["mat"] in ("prop", "stone") else 0; c, s = np.cos(yaw)[:, None], np.sin(yaw)[:, None]; q = P[None] * sc[:, None]; W = np.stack([q[..., 0] * c + q[..., 2] * s, q[..., 1], -q[..., 0] * s + q[..., 2] * c], -1) + pos[:, None]
         AA = A[None] * (1 - own + own * lin(col)[:, None]); W, F, AA = W.reshape(-1, 3), (F[None] + np.arange(len(yaw))[:, None, None] * len(P)).reshape(-1, 3), np.broadcast_to(AA, W.shape).reshape(-1, 3); leafy.append((W, F, AA, np.tile(g(k, "uv"), (len(yaw), 1)))) if m["mat"] == "leaf" else extra.append((W, F, AA))
@@ -56,6 +57,7 @@ if loose:      # what is stuck on the ground must not darken the ground under it
     lying = mesh("loose", *join(loose)); lying.data.materials.append(solid)
     for v in ("diffuse", "glossy", "shadow", "transmission", "camera"): setattr(lying, "visible_" + v, False)
 if extra: mesh("extra", *join(extra)).data.materials.append(solid)
+if ruin: ruin = mesh("ruin", *join(ruin)); ruin.data.materials.append(solid)      # it stands in the pavement with nothing under its feet: it has a wrong side, like a house
 if leafy: mesh("leafy", *join(leafy)).data.materials.append(foliage())
 plan = json.loads((ROOT / f"src/world/layouts/{meta['place']}.json").read_text())
 # the trees belong to the game, their shade does not: a trunk and a cloud of leaves each. Trunk radius and height, middle of the crown, its radius and half its height
@@ -126,7 +128,7 @@ if kind == "inside":
     way, near, most = n.new("ShaderNodeLightPath"), n.new("ShaderNodeMath"), n.new("ShaderNodeMath"); near.operation, most.operation = "LESS_THAN", "MAXIMUM"; near.inputs[1].default_value = .015; l.new(way.outputs["Ray Length"], near.inputs[0]); l.new(near.outputs[0], most.inputs[0]); l.new(back.outputs["Backfacing"], most.inputs[1])
     l.new(most.outputs[0], e.inputs[1]); l.new(d.outputs[0], both.inputs[0]); l.new(e.outputs[0], both.inputs[1]); l.new(both.outputs[0], end.inputs[0]); solid.cycles.emission_sampling = "NONE"; plain = material("plain")
     for o in list(scene.collection.objects):      # only what the street is made of has a wrong side: a bin or a sheet of leaves is seen from both
-        if o.type == "MESH" and o is not world and o is not obj and o.data.materials[0] is solid: o.data.materials[0] = plain
+        if o.type == "MESH" and o not in (world, obj, ruin) and o.data.materials[0] is solid: o.data.materials[0] = plain
 scene.render.engine = "CYCLES"; c = scene.cycles; pref = bpy.context.preferences.addons["cycles"].preferences; pref.compute_device_type = "METAL"; pref.get_devices(); [setattr(d, "use", d.type == "METAL") for d in pref.devices]; c.device = "GPU"; c.samples = SPP; c.use_adaptive_sampling = False; c.max_bounces = c.diffuse_bounces = 5; c.transparent_max_bounces = 48; c.use_denoising = False; c.sample_clamp_indirect = 20
 img = bpy.data.images.new("out", *size, float_buffer=True, alpha=True); img.generated_color = (0, 0, 0, 0); t = solid.node_tree.nodes.new("ShaderNodeTexImage"); t.image = img; solid.node_tree.nodes.active = t
 bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True); (lying and obj is world) and lying.select_set(True); bpy.context.view_layer.objects.active = obj; T1 = time.time()
