@@ -30,8 +30,8 @@ def rettorato(S, b):
                     v = rng.choice([0., .2, .45, 1.], p=[.42, .26, .2, .12]); ink = int(paint.choice(4, p=[.15, .60, .10, .15])); o.part(f"wr_r{h}_{st or ink}_{v if st is None else 0}", K.window(ww, h, st or f"grid:{v}:{ink}", D_ - .02), u, y, 0, "#6a3a2c" if st is None else "#4a4640")
                 o.box(u, (A + hw_ + B_) / 2, -.15, ww, B_ - A - hw_, .06, mat="ashlar", col=ROSE, age=.5, bevel=0, mask=(.45, 0, .3, 0), faces="fud", dens=7)
                 o.part("fr_tall", K.surround(ww, B_ + hw_ - A, "thin"), u, A, 0, "#%02x%02x%02x" % tuple(round(255 * q) for q in ROSE)); o.part("fr_r1.3", K.surround(ww, 1.3, "thin"), u, fl + 1.0, 0, "#cfc6b2"); [o.part("sill_r", K.sill(ww + .1), u, y, .03, "#b9b09c") for y in (fl + 1.0, A, B_)]
-            # the building is so long that it was given room to stretch: one open joint from the ground to the cornice in each wing, and nobody has ever cleaned it
-            for u in (m + sg * (hw + 2.0 + 1.5 * 3.25),): o.box(u, (fl + T) / 2 - .1, .0, .035, T - fl - .2, .008, col=np.array(TRAV) * .13, age=1, bevel=0, faces="f", dens=3)
+            # the building is so long that it was given room to stretch: open joints from the ground to the cornice, two in each wing, and nobody has ever cleaned them. Never through the words
+            for u in (m + sg * (hw + .62), m + sg * (hw + 2.0 + 3 * 3.25 + 1.05)): .3 < u < w - .3 and o.box(u, (fl + T) / 2 - .1, .0, .035, T - fl - .2, .008, col=np.array(TRAV) * .13, age=1, bevel=0, faces="f", dens=3)
         o.holes.append((m - hw, m + hw, fl - 2, T + 1, .01)); o.skin(fl - .6, T, "course", TRAV, cap=2.7); o.band(T - .05, [(0, 0), (.16, .015), (.17, .40), (-.3, .44)], mat="course", col=SOOT, mask=(.8, 0, .9, 0), dens=5, worn=True)
         q, B = S.bag.quad, S.bag.box
         def mass(x0, x1, out, y1, hole=None):      # a block that stands forward of the wall: face, two cheeks, a lid
@@ -48,10 +48,11 @@ def rettorato(S, b):
         for k in range(6): B(ch, "course", at(2 * ow * (k + .5) / 6, H1 - .22, D / 2), U, UP, N, (.35, .44, D), tint=(*TRAV, .3), dens=5, faces="dlr")
         for sg in (-1, 1): B(ch, "course", o.at(m + sg * 2.95, (P0 + H1) / 2, OUT - .72), U, UP, N, (1.3, H1 - P0, 1.3), bevel=.015, tint=(*TRAV, .25), mask=(.1, .2, .1, 0), dens=6, faces="fblr", uv0=(rng.uniform(0, 9), 0))
         stairs(S, ch, o, m, fl - .1, P0, OUT, WIDE, OUT - D, ow, rng)
-        write(S.bag, ch, "STVDIVM VRBIS", o.at(m, TOP - 1.35, OUT), U, N, .72, **CUT); wing = (w / 2 - hw) / 2
+        def words(f, t, u, y, h): k = next(q for q in f.skins if q[0] < y < q[1] and q[4] <= u <= q[5]); write(S.bag, ch, t, f.at(u, y, 0), U, N, h, lend=(k[6], (u - k[4], y - k[7])), **CUT)
+        words(front, "STVDIVM VRBIS", fw, TOP - 1.35, .72); wing = (w / 2 - hw) / 2
         # the whole sentence on one wing, on the side where neither the shield nor an open book ever stands: it was half here and half there, and nobody could read it. On the other wing the year, as builders do
-        for k, t in enumerate(("SINE FONTE", "NVLLVM RESPONSVM")): write(S.bag, ch, t, o.at(wing if SIDE > 0 else w - wing, T - 1.75 - 1.05 * k, 0), U, N, .62, **CUT)
-        write(S.bag, ch, "MCMXXXV", o.at(w - wing if SIDE > 0 else wing, T - 1.75, 0), U, N, .62, **CUT)
+        for k, t in enumerate(("SINE FONTE", "NVLLVM RESPONSVM")): words(o, t, wing if SIDE > 0 else w - wing, T - 1.75 - 1.05 * k, .62)
+        words(o, "MCMXXXV", w - wing if SIDE > 0 else wing, T - 1.75, .62)
         # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings get what every monument
         # of this city gets at this hour: a lamp in the ground between two windows and the next, and a few on the lawn for what is high up. Gold
         # stone against a blue sky, two stops less of it under the cornice than at the ground, so that the evening has the top of the wall. Each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
