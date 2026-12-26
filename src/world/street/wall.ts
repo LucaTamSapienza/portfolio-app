@@ -30,13 +30,13 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
     /** Rain on a porous wall: darker, then a little shiny. `low` is 1 in the hollows. */
     const soak = (low: N) => { const damp = smoothstep(0, 0.35, kit.wet.mul(1.5).sub(low.oneMinus().mul(0.6))).toVar(); col.mulAssign(mix(1, 0.42, damp)); rough.assign(mix(rough, rough.mul(0.35).add(0.08), damp)); };
     /** How far up from the street the wall has drunk: two spans here, four there, and never a line one could draw. */
-    const tide = () => { const along = w.x.add(w.z); return smoothstep(0.14, -0.1, w.y.sub(0.58).sub(macro(vec2(along.mul(0.17), 0.37)).r.sub(0.5).mul(1.3)).sub(macro(vec2(along.mul(0.9), w.y.mul(0.5))).b.sub(0.5).mul(0.5))); };
+    const tide = () => { const along = w.x.add(w.z); return smoothstep(0.14, -0.1, w.y.sub(0.95).sub(macro(vec2(along.mul(0.17), 0.37)).r.sub(0.5).mul(1.3)).sub(macro(vec2(along.mul(0.9), w.y.mul(0.5))).b.sub(0.5).mul(0.5))); };
     If(kind.lessThan(MINERAL + 0.5), () => {
       const s = mineral(base, kit.under, macro, p, paint, age, mask);
       col.assign(clamp(s.col, 0.02, 0.85)); rough.assign(clamp(s.rough, 0.3, 1)); normal.assign(bump(s.nrm, p, s.plaster.mul(0.2).add(0.9))); 
       // a wall does not get wet all at once: it drinks from the ground up, under the sills and the cornices water runs in threads, right under the eaves it stays dry. What sticks out takes it on its back. And damp has no outline: read sharp, half way through a shower a wall wears camouflage
       const threads = smoothstep(0.5, 0.62, macro(p.mul(vec2(0.83, 0.045))).g.add(mask.x.mul(0.15)).add(macro(p.mul(vec2(2.9, 0.11))).b.sub(0.5).mul(0.14))).mul(smoothstep(0.02, 0.5, mask.x.max(mask.z.mul(0.7)))), trim = s.plaster.oneMinus(), lying = smoothstep(0.4, 0.8, normalWorldGeometry.y);
-      const drunk = max(max(tide(), threads.mul(0.9)), max(lying, macro(p.mul(0.17)).level(3).r.mul(0.36).add(macro(p.mul(0.53)).level(3).g.mul(0.16)).add(trim.mul(0.26)).add(0.1).mul(mask.z.mul(-0.6).add(1)))).clamp(0, 1).toVar(), much = smoothstep(0, 0.62, kit.wet.mul(1.62).sub(drunk.oneMinus())).mul(drunk).toVar();
+      const drunk = max(max(tide(), threads.mul(0.9)), max(lying, macro(p.mul(0.17)).level(3).r.mul(0.36).add(macro(p.mul(0.53)).level(3).g.mul(0.16)).add(trim.mul(0.05)).add(0.1).mul(mask.z.mul(-0.6).add(1)))).clamp(0, 1).toVar(), much = smoothstep(0, 0.62, kit.wet.mul(1.62).sub(drunk.oneMinus())).mul(drunk).toVar();
       // where it is dark and has long stopped raining, the damp is even: those places were lit for it
       If(nightly.greaterThan(0.5), () => { soak(mask.y.mul(0.4).add(0.35)); }).Else(() => { col.mulAssign(mix(float(1), 0.34, much)); rough.assign(mix(rough, rough.mul(0.36).add(0.12), much)); });
       // a kerb is as wet as what lies on either side of it: the light that crosses the pavement crosses it too, and goes on over the road
@@ -45,7 +45,7 @@ export function wallGraph(kit: WallKit): () => StreetMaterial {
       const top = smoothstep(0.5, 0.9, normalWorldGeometry.y).mul(kit.wet.mul(1.6).clamp(0, 1).oneMinus()); shy.assign(top.mul(0.88)); rough.assign(max(rough, top.mul(0.86)));
     }).ElseIf(kind.lessThan(ROOF + 0.5), () => {
       const d = lay(base, p, null), a = macro(p.mul(0.06)), b = macro(p.mul(0.4)), lichen = smoothstep(0.55, 0.8, a.r.mul(0.6).add(b.b.mul(0.45)));
-      col.assign(mix(d.col.mul(vec3(1.05, 1.35, 1.7)).mul(a.r.mul(0.7).add(0.62)), vec3(0.2, 0.185, 0.13), lichen.mul(0.55))); rough.assign(d.rough); normal.assign(bump(d.n, p, 1.4)); soak(float(0.2));
+      col.assign(mix(d.col.mul(vec3(1.05, 1.35, 1.7)).mul(a.r.mul(0.7).add(0.62)), vec3(0.2, 0.185, 0.13), lichen.mul(0.55))); rough.assign(d.rough); /* a tile narrower than a few pixels has no relief left to show: it would sparkle */ normal.assign(bump(d.n, p, smoothstep(0.008, 0.03, max(pixels(p).x, pixels(p).y)).oneMinus().mul(1.4))); soak(float(0.2));
     }).ElseIf(kind.lessThan(PROP + 0.5), () => {
       // gates, pipes, shutters, pots: paint that chips where hands and rain pass. `cut` is stone instead of metal
       const d = lay(base, p.add(w.xy.mul(0.37)).add(w.z.mul(0.21)), null), at = w.xz.add(w.y.mul(vec2(0.7, 0.4))).toVar(), a = macro(at.mul(0.35)), own = vec3(1).toVar(); If(isPiece, () => { own.assign(texel(int(6))); });
