@@ -7,7 +7,7 @@ import type { Game } from "../game.ts";
 import { arrange, clear, solid, type Look } from "../core/matter.ts";
 import { asStatic } from "../world/sun.ts";
 import type { Place } from "../world/place.ts";
-import { rng, smooth } from "../core/math.ts";
+import { lerp, rng, smooth } from "../core/math.ts";
 import { sitDown } from "./students.ts";
 
 /** Height of the water, a hand under the rim. */
@@ -26,12 +26,12 @@ export class Goddess {
   async raise(g: Game) {
     const A = g.assets, base = `${A.base}minerva/`, kinds = ["color", "bake", "orm", "normal"], sheet = (who: string) => Promise.all(kinds.map((n) => A.ktx2.loadAsync(`${base}colossus_${who}${n}.ktx2`))), [close, distant, info, marble, bronze, fist, skin] = await Promise.all([A.model("minerva/colossus.glb"), A.model("minerva/colossus_far.glb"), fetch(`${base}colossus.json`).then((r) => r.json() as Promise<Info>), sheet(""), sheet("bronze_"), A.model("minerva/fist.glb"), Promise.all(kinds.map((n) => A.ktx2.loadAsync(`${base}fist_${n}.ktx2`)))]); if (!close || !distant) return;
     this.maps = [...marble, ...bronze, ...skin]; this.maps.forEach((t, i) => { t.colorSpace = i % 4 < 2 ? SRGBColorSpace : NoColorSpace; t.anisotropy = g.stage.tier.aniso; });
-    const made = (m: Texture[], more: Look, name: string) => solid({ map: m[0], bake: m[1], orm: m[2], normal: m[3], bulbs: this.bulbs, ao: 1, rough: 1, bump: 1, ...more }, name), stuff = { stone: made(marble, { ripple: 0.22, metal: 0, rough: 1.3, specular: 0.16 }, "marble"), bronze: made(bronze, { ripple: 0.2, metal: 0.6, rough: 1.28, specular: 0.7, fuzz: new Color(0.022, 0.03, 0.036) }, "bronze") }; // the edge of old bronze keeps a little of the sky
-    for (const what of ["stone", "bronze"] as const) for (const far of [false, true]) (far ? distant : close).scene.getObjectByName(what)?.traverse((c) => {
+    const made = (m: Texture[], more: Look, name: string) => solid({ map: m[0], bake: m[1], orm: m[2], normal: m[3], bulbs: this.bulbs, ao: 1, rough: 1, bump: 1, ...more }, name), stuff = { stone: made(marble, { ripple: 0.22, metal: 0, rough: 1.45, specular: 0.09 }, "marble"), bronze: made(bronze, { ripple: 0.2, metal: 0.6, rough: 1.28, specular: 0.7, fuzz: new Color(0.022, 0.03, 0.036) }, "bronze") }; // the edge of old bronze keeps a little of the sky
+    this.skin.push(stuff.stone.userData.look); for (const what of ["stone", "bronze"] as const) for (const far of [false, true]) (far ? distant : close).scene.getObjectByName(what)?.traverse((c) => {
       const m = c as Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), stuff[what]); o.name = what; if (what === "bronze") o.userData.tint = BRONZE; o.castShadow = o.receiveShadow = true; o.visible = !far; this.root.add(o); (far ? this.far : this.near).push(o);
     });
     // the hand was made after her, bone by bone, and has its own four sheets (hand.py)
-    const own = made(skin, { ripple: 0.22, metal: 0, rough: 1.3, specular: 0.16 }, "marble"); fist?.scene.traverse((c) => { const m = c as Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), own); o.name = "fist"; o.castShadow = o.receiveShadow = true; this.root.add(o); });
+    const own = made(skin, { ripple: 0.22, metal: 0, rough: 1.45, specular: 0.09 }, "marble"); this.skin.push(own.userData.look); fist?.scene.traverse((c) => { const m = c as Mesh; if (!m.isMesh) return; m.updateWorldMatrix(true, false); const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.setAttribute("uv1", geo.attributes.uv); const o = new Mesh(arrange(geo), own); o.name = "fist"; o.castShadow = o.receiveShadow = true; this.root.add(o); });
     // the shield again with twice the relief, for whoever stands under her chin. It comes when everything else is here, and a phone never asks for it
     if (g.stage.tier.lod !== 1) void (async () => {
       await g.rider.later; const look = stuff.bronze.userData.look as Look, late = async (n: string) => { const t = await A.ktx2.loadAsync(`${base}colossus_bronze_${n}.ktx2`); t.colorSpace = NoColorSpace; t.anisotropy = g.stage.tier.aniso; if (this.gone) { t.dispose(); return null; } this.maps.push(t); return t; }, fine = await late("fine"); if (fine) look.normal = fine;
@@ -81,8 +81,8 @@ export class Goddess {
     const e = this.bulbs.elements, f = this.flood * 3.9, a = this.answer * 1.7, k = 0.34; [e[0], e[1], e[2]] = [this.sky.r * k * 0.78, this.sky.g * k * 0.95, this.sky.b * k * 1.25]; [e[3], e[4], e[5]] = [WARM.r * f, WARM.g * f, WARM.b * f]; [e[6], e[7], e[8]] = [PAPER.r * a, PAPER.g * a, PAPER.b * a]; if (this.look) this.look.shine = 0.9 * this.flood;
   }
   /** From far away a sixth of the triangles does. */
-  see(d: number) { const f = d > 34; for (const o of this.far) o.visible = f; for (const o of this.near) o.visible = !f; }
-  private gone = false;
+  see(d: number) { /* a pore smaller than a pixel is not relief any more, it is a white dot that comes and goes on the edge of her nose */ const flat = lerp(1, 0.4, smooth(5, 18, d)); for (const l of this.skin) l.bump = flat; const f = d > 34; for (const o of this.far) o.visible = f; for (const o of this.near) o.visible = !f; }
+  private skin: Look[] = []; private gone = false;
   dispose() { this.gone = true; this.maps.forEach((t) => t.dispose()); }
 }
 /** The point of the spear, and a point on the rim of the shield (radians, from her left), as in tools/blender/minerva/plan.py. */

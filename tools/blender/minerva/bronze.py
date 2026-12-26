@@ -1,7 +1,7 @@
 # Crest, shield and spear: their shapes, their one sheet, and what a hundred and fifty winters did to the metal.
 #   uv run --with numpy --with scipy --with pillow python bronze.py <work>
 # bronze_fine.png is the same relief at twice the size, for whoever stands under her chin; phones never load it.
-import sys, numpy as np
+import sys, json, numpy as np
 from pathlib import Path
 from scipy import ndimage as nd
 from scipy.interpolate import griddata, NearestNDInterpolator
@@ -55,7 +55,11 @@ Hs, gx, gz, gr, ga, wave, nails = relief(1); H[:HH] = Hs; PX[:HH] = 1 / SC; USED
 bh, bw = int(HH * s2), 1024; yy, xx = np.meshgrid(np.arange(bh), np.arange(bw), indexing="ij"); bx, bz = (512 - xx) / (SC * s2) / R, 1 - yy / (SC * s2) / R; br = np.hypot(bx, bz); ba = np.arctan2(bz, bx); Hb = .010 * np.exp(-((br - .9) / .012) ** 2) * R * .3 + .012 * grain(bh, bw, 60, 8) * .4 + .02 * sm(.02, .008, np.abs((ba * 9 / np.pi) % 1 - .5)) * sm(.2, .3, br) * sm(.9, .85, br); H[by:by + bh, :bw] = Hb; PX[by:by + bh, :bw] = 1 / (SC * s2); USED[by:by + bh, :bw] |= br <= 1.01
 
 # ---- the crest: horsehair in bronze, from her brow to the nape, on a rail that follows the scan
-M = head_matrix(); mid = np.load(W / "mid.npy"); C0 = np.array([.05, .52]); d = mid[:, 1:] - C0; phi = np.degrees(np.arctan2(d[:, 1], d[:, 0])); r = np.hypot(*d.T); PH0, PH1 = 148.0, -26.0; n = 150; ph = np.linspace(PH0, PH1, n); base = np.array([np.percentile(r[np.abs(phi - p) < 2.0], 96) if (np.abs(phi - p) < 2.0).any() else np.nan for p in ph]); ok = np.isfinite(base); base = np.interp(np.arange(n), np.flatnonzero(ok), base[ok]); base = nd.gaussian_filter1d(nd.median_filter(base, 11), 4); t = np.linspace(0, 1, n)
+M = head_matrix(); C0 = np.array([.05, .52]); PH0, PH1 = 148.0, -26.0; n = 150; ph = np.linspace(PH0, PH1, n)
+if (W / "mid.npy").exists():
+    mid = np.load(W / "mid.npy"); d = mid[:, 1:] - C0; phi = np.degrees(np.arctan2(d[:, 1], d[:, 0])); r = np.hypot(*d.T); base = np.array([np.percentile(r[np.abs(phi - p) < 2.0], 96) if (np.abs(phi - p) < 2.0).any() else np.nan for p in ph]); ok = np.isfinite(base); base = np.interp(np.arange(n), np.flatnonzero(ok), base[ok]); base = nd.gaussian_filter1d(nd.median_filter(base, 11), 4)
+else: base = np.array(json.loads((Path(__file__).parent / "brow.json").read_text()))          # the line of her helmet, already measured: new metal does not need the scan of the head again
+t = np.linspace(0, 1, n)
 tall = .155 + .25 * np.sin(np.pi * np.clip(t * .92 + .06, 0, 1)) ** .8 + .10 * np.exp(-((t - .10) / .10) ** 2); clump = nd.gaussian_filter1d(np.interp(t, np.linspace(0, 1, 46), rng.normal(size=46)) * .013 + np.interp(t, np.linspace(0, 1, 120), rng.normal(size=120)) * .002, 1.2); tall = tall + clump; tall *= 1 - .20 * np.exp(-((t - .565) / .020) ** 2) - .09 * np.exp(-((t - .605) / .018) ** 2)          # something hit it once
 lean = -10 * np.exp(-((t - .05) / .12) ** 2) * 1.0 + 16 * sm(.72, 1, t)          # the hair falls forward over her brow, and back over the nape
 # One solid casting. From the helmet up: the bead of the weld, the rail, the hair that swells and closes over the top. Both ends are round and shut: it was two sheets with the night between them, and everybody who asks her something looks at it from the front
@@ -84,11 +88,13 @@ yy, xx = np.meshgrid(np.arange(ch), np.arange(cw), indexing="ij"); cv, cu = 1 - 
 for s_ in (0, 1): y0 = by + s_ * (ch + 6); H[y0:y0 + ch, cx0:cx0 + cw] = Hc; PX[y0:y0 + ch, cx0:cx0 + cw] = .0088; USED[y0:y0 + ch, cx0:cx0 + cw] = True
 
 # ---- the spear
-A, B = map(np.array, SPEAR); ax_ = spear_axis(); e1 = np.cross(ax_, [0, 1.0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(ax_, e1); L = np.linalg.norm(B - A) - BLADE; sy = by + max(bh, 2 * ch + 6) + 6; K = 14
-prof = [(-.45, 1), (2.6, 1.0), (2.62, 1.16), (2.80, 1.16), (2.82, 1.0), (6.3, .97), (L - 1.0, .93), (L - .98, 1.30), (L - .80, 1.30), (L - .78, 1.12), (L - .1, .92), (L + .05, .60)]
-prof = sorted(prof + [(z, float(np.interp(z, *np.array(prof).T))) for z in np.r_[np.linspace(3.02, 3.62, 7), np.linspace(4.42, 5.22, 8), 1.0, 3.9, 5.8]])
+A, B = map(np.array, SPEAR); ax_ = spear_axis(); e1 = np.cross(ax_, [0, 1.0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(ax_, e1); L = np.linalg.norm(B - A) - BLADE; sy = by + max(bh, 2 * ch + 6) + 6; K = 20
+# where the two lengths of the shaft are joined the founder put a collar, turned like the foot of a column: a fat ring, a hollow, a thinner ring. A plain step there looked like a mistake
+COLLAR = [(2.585, 1.02), (2.59, 1.24), (2.615, 1.40), (2.655, 1.47), (2.695, 1.40), (2.72, 1.26), (2.725, 1.20), (2.76, 1.14), (2.80, 1.15), (2.83, 1.20), (2.835, 1.27), (2.86, 1.33), (2.885, 1.27), (2.89, 1.10), (2.92, 1.0)]
+prof = [(-.45, 1), *COLLAR, (6.3, .97), (L - 1.0, .93), (L - .98, 1.30), (L - .80, 1.30), (L - .78, 1.12), (L - .1, .92), (L + .05, .60)]
+prof = sorted(prof + [(z, float(np.interp(z, *np.array(prof).T))) for z in np.r_[np.linspace(3.02, 3.62, 7), np.linspace(4.42, 5.22, 8), 1.0, 2.3, 3.9, 5.8]])
 # somebody hit it twice: a dent is a side that went in, and a shaft that is no longer quite straight there
-hit = lambda z, g: 1 - .30 * np.exp(-((z - 3.32) / .13) ** 2) * np.exp(-((((g - 3.6 + np.pi) % (2 * np.pi)) - np.pi) / .75) ** 2) - .24 * np.exp(-((z - 4.82) / .17) ** 2) * np.exp(-((((g - 2.7 + np.pi) % (2 * np.pi)) - np.pi) / .7) ** 2)
+hit = lambda z, g: 1 - .17 * np.exp(-((z - 3.32) / .13) ** 2) * np.exp(-((((g - 3.6 + np.pi) % (2 * np.pi)) - np.pi) / .75) ** 2) - .15 * np.exp(-((z - 4.82) / .17) ** 2) * np.exp(-((((g - 2.7 + np.pi) % (2 * np.pi)) - np.pi) / .7) ** 2)
 P, uv = [], []; ang = np.linspace(0, 2 * np.pi, K + 1); wob = lambda z: .035 * np.sin(z * .55) + .012 * np.sin(z * 1.7) - .022 * np.exp(-((z - 4.82) / .35) ** 2)      # nothing this long is straight
 for z, k in prof:
     for i, g_ in enumerate(ang): P.append(A + ax_ * z + e1 * (SHAFT * k * hit(z, g_) * np.cos(g_) + wob(z)) + e2 * SHAFT * k * hit(z, g_) * np.sin(g_)); uv.append((2 + (z + .45) / (L + .5) * 2040, sy + i / K * 158))
@@ -127,9 +133,13 @@ frac = np.zeros((S, S)); frac[:HH] = sm(.020, .004, np.abs((1 - bite(ga)) - gr))
 sp_ = np.s_[sy:by2 + 150]; a_ = (.55 + .30 * g2 + .25 * g1)[sp_]; k = sm(.35, 1.1, a_)[..., None]; q = np.array([.138, .104, .060]) * (1 + .16 * g2[sp_] + .08 * g3[sp_])[..., None]; q = q * (1 - k) + np.array([.100, .146, .104]) * (1 + .12 * g3[sp_])[..., None] * k; k = np.clip(streak[sp_] * 1.1, 0, 1)[..., None] * .75; q = q * (1 - k) + np.array([.135, .180, .142]) * k; k = (sm(.5, 1.6, (g3 + .6 * g2)[sp_]) * .5)[..., None]; q = q * (1 - k) + np.array([.062, .056, .044]) * k; c[sp_] = q
 rough = .62 + .26 * sm(.3, .8, patina) - .16 * gold[..., 0] + .06 * g3; met = np.clip(.85 - .95 * sm(.25, .6, patina), 0, 1); rough = rough - .10 * lip; rough[sp_] = .62 + .10 * k[..., 0] + .05 * g3[sp_]; met[sp_] = .22
 zfront = np.zeros((S, S)) + 9; zfront[:HH] = gz * R; zfront[by:by + bh, :bw] = bz * R; sp = (np.arange(S) - 2) / 2040 * (L + .5) - .45; zfront[sy:sy + 160] = sp[None]
-# the water comes up and goes down: a hand and a half of wet metal, black and shining, whose edge climbs in tongues; over it the line of lime, broken; under it the weed
-tongue = .045 * grain(1, S, (1, 46), 81, 3)[0] + .022 * grain(1, S, (1, 9), 82, 3)[0]; w = zfront - tongue[None] - .012 * g3; soak = sm(.155, .115, w); lime = sm(.13, .165, w) * sm(.235, .175, w) * sm(-.3, .8, g2 + .4 * g3); slime = sm(.032, -.004, w)
-c = c * (1 - .72 * soak - .22 * sm(.55, .15, w) * (1 - soak))[..., None]; c = c + (np.array([.36, .37, .31]) - c) * (lime * .42)[..., None]; c = c + (np.array([.024, .034, .015]) - c) * (slime * .85)[..., None]; rough = np.clip(rough + .12 * lime, .22, .95); rough = rough + (.33 - rough) * soak * (1 - .6 * slime); met = met * (1 - np.clip(lime + slime, 0, 1))
+# the water comes up and goes down: a hand and a half of wet metal, darker and shining, with an edge as level as water is; along it one thin line of lime that comes and goes, and at the foot the weed, a film and no tufts: teeth here looked like a mask badly cut out
+level = .012 * grain(1, S, (1, 420), 81, 2)[0] + .004 * grain(1, S, (1, 70), 82, 2)[0]; w = zfront - level[None] - .0025 * g2 - .0012 * g3; soak = sm(.200, .168, w); there = sm(-.15, .75, grain(1, S, (1, 85), 83, 3)[0])[None] * sm(-1.1, .3, g3 + .5 * g2)
+lime = sm(.176, .186, w) * sm(.203, .189, w) * there + .30 * sm(.262, .270, w) * sm(.284, .274, w) * sm(.3, 1.2, grain(1, S, (1, 130), 84, 3)[0])[None] * sm(-.6, .5, g3); slime = sm(.085, -.02, w + .010 * g2)
+c = c * (1 - .60 * soak - .16 * sm(.42, .18, w) * (1 - soak))[..., None]; c = c + (np.array([.30, .30, .25]) - c) * np.clip(lime * .62, 0, 1)[..., None]; c = c + (np.array([.026, .036, .017]) - c) * (slime * .72)[..., None]; rough = np.clip(rough + .12 * lime, .22, .95); rough = rough + (.27 + .04 * g2 - rough) * soak * (1 - .35 * slime) * (1 - np.clip(lime, 0, 1)); met = met * (1 - np.clip(lime + slime, 0, 1))
+# the collar: green in the hollow and under the rings, bare where they stand out
+zc = sp[None]; ring_ = np.exp(-((zc - 2.655) / .030) ** 2) + .8 * np.exp(-((zc - 2.86) / .016) ** 2); foot = sum(np.exp(-((zc - q) / .010) ** 2) for q in (2.583, 2.727, 2.832, 2.897)) + .6 * np.exp(-((zc - 2.775) / .035) ** 2); row = np.s_[sy:sy + 160]
+c[row] = c[row] * (1 - .62 * np.clip(foot, 0, 1))[..., None]; c[row] = c[row] + (np.array([.215, .150, .083]) - c[row]) * (np.clip(ring_, 0, 1) * .55 * sm(-1.2, .8, g2[row] + g3[row] * .5))[..., None]; rough[row] = rough[row] - .14 * np.clip(ring_, 0, 1); met[row] = np.maximum(met[row], .55 * np.clip(ring_, 0, 1))
 gyy, gxx = np.gradient(nd.gaussian_filter(H, .6)); nx, ny = -gxx / PX, gyy / PX; k = 1 / np.sqrt(nx ** 2 + ny ** 2 + 1); nm = np.stack([nx * k, ny * k, k], -1) * .5 + .5; cav = np.clip(1 + .22 * np.clip(hi, -2.5, 0), 0, 1)
 # her lamps are in the water and their light was baked on a smooth disc: what the hammer did shows only if it is shaded from below here. Flat is FLAT, so that a lit edge has somewhere to go; the game gives it back (BRONZE in goddess.ts)
 # Mostly what was modelled, little of what is only rough: grain that casts a shade looks like combed hair.
