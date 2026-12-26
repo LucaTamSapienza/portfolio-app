@@ -288,7 +288,7 @@ def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office, f=1):
             if win and rng.random() < .15: S.parts.place("aircon_floor", cooler, o.at(u + 1.0, y + .02, .12), o.yaw, 1, "#ffffff", rng.random())      # under the window, never in front of a door
             if k_ and u - m / 2 > u0 + .3 and rng.random() < .22: S.bag.box(ch, "cement", o.at((us[k_ - 1] + 1.5 + u - 1.5) / 2, y + 1.0, D * .5), U, UP, N, (.06, 1.9, D - .1), tint=(.60, .555, .535, .7), mask=(.3, .3, .3, 0), dens=4, faces="lrfu")      # where one flat ends and the next begins
             if whole and rng.random() < .46: o.part("awning", K.awning, u, y + 2.75, .02, awn, scale=(1, 1, 1))
-            if whole and rng.random() < .25: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, y + .95, D + .02)
+            if whole and rng.random() < .25: rng.integers(1, 5); K.laundry(S, o.name, o.at, o.yaw, u, y + .95, D + .02, None if solid else y)
             for _ in range(rng.integers(0, 3)):
                 x = u + rng.uniform(-1.6, 1.6)
                 if not u0 + .2 < x < u1 - .2: continue

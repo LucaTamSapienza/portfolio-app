@@ -230,8 +230,10 @@ def hose(p):
 def gas(p):
     G, Y = dict(tint=(.60, .61, .59), own=0, rough=.5, grime=.75), dict(tint=(.70, .53, .12), own=0, rough=.5, grime=.7); p.box((0, .29, .10), (.42, .58, .20), bevel=.008, **G); p.box((0, .29, .203), (.375, .535, .008), bevel=.003, **G)
     for y in (.10, .12, .14, .44, .46, .48): p.box((0, y, .2075), (.24, .006, .004), tint=(.12, .12, .11), own=0, rough=.9)
-    p.lathe([(0, 0), (.011, 0), (.011, .004), (0, .005)], 8, c=(.15, .29, .207), tint=(.2, .2, .2), own=0); p.tube([(.10, .58, .10), (.10, .66, .04), (.10, 1.95, .035), (.10, 2.0, -.03)], .0125, 7, **Y); p.tube([(-.12, -.42, .06), (-.12, .0, .06)], .0125, 7, **Y)
-    for y in (.95, 1.5): p.box((.10, y, .025), (.045, .02, .06), tint=(.5, .49, .46), own=0, rough=.5, metal=.6)
+    p.lathe([(0, 0), (.011, 0), (.011, .004), (0, .005)], 8, c=(.15, .29, .207), tint=(.2, .2, .2), own=0); bend = np.linspace(0, np.pi / 2, 6); p.tube([(.10, .58, .10), (.10, .66, .055), (.10, 1.93, .055), *((.10, 1.93 + .075 * np.sin(a), -.020 + .075 * np.cos(a)) for a in bend[1:]), (.10, 2.005, -.08)], .0135, 8, **Y)
+    ring = np.linspace(0, 2 * np.pi, 13)[:-1]; R = np.array([(np.cos(a), np.sin(a), 0) for a in ring]); V = np.vstack([R * .040 + (0, 0, .002), R * .034 + (0, 0, .010), R * .012 + (0, 0, .014)]) + (.10, 2.005, 0); i = np.arange(12); j = (i + 1) % 12      # where it goes into the wall: a collar, and the plaster that was made good around it
+    p.b.add(p.n, "prop", V, np.vstack([R * .8 + (0, 0, .6), R * .3 + (0, 0, .9), np.tile((0, 0, 1.), (12, 1))]), np.vstack([q for a in (0, 12) for q in (np.stack([i + a, j + a, j + a + 12], 1), np.stack([i + a, j + a + 12, i + a + 12], 1))]), (0, 0), (.62, .60, .56, .5), (.4, .5, 0, .6)); p.tube([(-.12, -.42, .06), (-.12, .0, .06)], .0125, 7, **Y)
+    for y in (.80, 1.30, 1.78): p.box((.10, y, .028), (.040, .018, .080), tint=(.5, .49, .46), own=0, rough=.5, metal=.6)
 def beads(p):
     """Flies stay out, whoever comes home does not knock. One side is tucked behind a nail."""
     rng = np.random.default_rng(3); p.tube([(-.49, 2.2, 0), (.49, 2.2, 0)], .008, 5, tint=(.5, .45, .38), own=0); n = 58

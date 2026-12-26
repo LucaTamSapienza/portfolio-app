@@ -143,7 +143,7 @@ def viaduct(S, b):
                 o = Flat(S, ch, face * v3(1, 0, 1), e, 2 * r, d, g, g, con, .5, 8); sh = skin.Sheet(o, .009, 0, g, q, con, [], D)
                 for _ in range(int(rng.integers(1, 5))):      # posters on posters: what stays when they are torn
                     a, bb = rng.uniform(.28, .72), g + rng.uniform(1.0, 1.9); p = affinity.rotate(sbox(a - .27, bb - .38, a + .27, bb + .38), rng.normal(0, 3)); left = p.difference(skin.lost(a + rng.uniform(-.3, .3), bb - rng.uniform(-.1, .5), .8, .7, rng, 5)).intersection(sbox(.02, g, .98, g + 4)); sh.lay(left, "plaster", hexrgb(str(rng.choice(["#cfc8b8", "#b7b2a6", "#8fa0ad", "#b59a8b", "#c8b98a", "#9aa08a"]))), .003 + rng.random() * .003, age=.2)
-                rng.random() < .55 and S.decal(int(rng.choice([12, 13])), o.at(rng.uniform(.35, .65), g + rng.uniform(1.25, 1.75), .021), unit(e + UP * rng.normal(0, .03)), UP, .55, .75); rng.random() < .75 and S.decal(int(rng.choice([8, 10, 11, 9])), o.at(.5, g + rng.uniform(.9, 2.1), .024), e, UP, .95, .76)
+                rng.random() < .55 and S.decal(int(rng.choice([12, 13])), o.at(rng.uniform(.35, .65), g + rng.uniform(1.25, 1.75), .021), unit(e + UP * rng.normal(0, .03)), UP, .55, .75); rng.random() < .75 and S.decal(int(rng.choice([8, 10, 11, 9])), o.at(.5, g + rng.uniform(.9, 2.1), .024), e, UP, .82, .66)
 def streaked(o, y0, y1, D, g):
     """A long face with a point every hand, for streaks that are thinner than a window."""
     n = int(o.w / .16); us, ys = np.linspace(0, o.w, n + 1), np.array([y0, y0 + .12, y0 + .4, y0 + .7, y1]); a, b = (q.ravel() for q in np.meshgrid(us, ys)); m = n + 1; F = [t for j in range(4) for i in range(n) for t in ((j * m + i, j * m + i + 1, (j + 1) * m + i + 1), (j * m + i, (j + 1) * m + i + 1, (j + 1) * m + i))]; T = np.tile(np.append(o.tint, .5), (len(a), 1)); T[:, :3] = np.clip(T[:, :3] * D(a, b - g) ** (1 / 2.2), .02, 1)
@@ -162,6 +162,14 @@ class Block:
         P = np.asarray(P, float); r, c = P.shape[:2]; Q = s.o + P[..., :1] * s.U + P[..., 1:2] * UP + P[..., 2:] * s.W; du, dv = np.gradient(Q, axis=1), np.gradient(Q, axis=0); N = np.cross(du, dv); N /= np.maximum(np.linalg.norm(N, axis=2), 1e-9)[..., None]; F = [t for j in range(r - 1) for i in range(c - 1) for t in ((j * c + i, j * c + i + 1, (j + 1) * c + i + 1), (j * c + i, (j + 1) * c + i + 1, (j + 1) * c + i))]
         lu, lv = np.linalg.norm(du, axis=2).max(0).cumsum(), np.linalg.norm(dv, axis=2).max(1).cumsum(); A, B = np.meshgrid(lu - lu[0], lv - lv[0]); t = np.asarray(tint, float); t = np.tile([*t, .5], (r * c, 1)) if t.ndim == 1 else np.column_stack([t.reshape(-1, 3), np.full(r * c, .5)])
         for sg in (1, -1)[:1 + two]: s.S.bag.add(s.ch, "prop", Q.reshape(-1, 3), (N * sg).reshape(-1, 3), F if sg > 0 else [f[::-1] for f in F], np.stack([A, B], 2).reshape(-1, 2), t, (rough, 0, 0, grime), np.stack([A, B], 2).reshape(-1, 2), s.S.bag.atlas.chart(A.max(), B.max(), dens))
+def postbox(b, x, z):
+    """The red box of the post, screwed to the side of the newsstand at the height of a hand: a lid that throws the rain off, a slot under it, a door with a lock, a plate that says when, worn to nothing."""
+    R, D = "#a02c22", "#7d211a"; b.box((x - .125, 1.20, z), (.21, .50, .38), R, .45, bevel=.028, faces="udlrfb"); b.box((x - .130, 1.468, z), (.245, .045, .42), D, .45, bevel=.018, faces="udlrfb", rot=((.985, .17, 0), (0, 1, 0), (0, 0, 1)))
+    b.box((x - .2315, 1.385, z), (.004, .026, .27), "#0d0b0a", .9, grime=0, faces="l", bevel=0); b.box((x - .243, 1.412, z), (.030, .010, .30), D, .45, faces="udlrfb")      # the slot, and the lip over it
+    for y, h_ in ((1.335, .004), (.985, .004)): b.box((x - .2315, y, z), (.003, h_, .32), "#3a100c", .9, faces="l")
+    for s in (-1, 1): b.box((x - .2315, 1.16, z + s * .16), (.003, .35, .004), "#3a100c", .9, faces="l")
+    b.box((x - .233, 1.20, z - .03), (.005, .13, .19), "#cfc6ae", .6, grime=.7, faces="udlrfb"); [b.box((x - .2362, 1.235 - k * .026, z - .03 + (.012 if k % 2 else 0)), (.001, .006, .15 - (k % 3) * .03), "#4a443a", .8, grime=0, faces="l") for k in range(4)]; b.box((x - .235, 1.08, z + .11), (.010, .022, .022), "#8f8d84", .35, .8, bevel=.004, faces="udlrf")
+    for y in (1.05, 1.36): b.box((x - .012, y, z), (.024, .035, .46), "#4c4f4b", .5, .5, bevel=.004, faces="udlrf")
 def kiosk(S, x, z, yaw):
     """The newsstand: green steel of the seventies, shutters half down because nobody buys a paper after eleven."""
     b = Block(S, x, z, yaw); G, D, T = "#2f5a44", "#264a38", "#77796f"; w, d, h = 3.0, 2.1, 2.45; rng = np.random.default_rng(17); b.box((0, .06, 0), (w + .3, .12, d + .3), "#8b8578", mat="cement", faces="ulrfb", rough=.9)
@@ -188,7 +196,7 @@ def kiosk(S, x, z, yaw):
         n_ = int(rng.integers(2, 7)); b.box((x_, .945 + n_ * .006, d / 2 + .10), (.29, n_ * .012, .36), "#cdc8ba", .9, grime=.2, faces="udlrf", rot=(unit(v3(1, 0, rng.normal(0, .05))), (0, 1, 0), (0, 0, 1))); b.box((x_, .9465 + n_ * .012, d / 2 + .02), (.25, .002, .05), "#33312e" if k % 3 else "#8f3029", .9, faces="u"); b.box((x_ - .06, .9465 + n_ * .012, d / 2 + .15), (.12, .002, .15), "#8b867b", .9, faces="u")
     for y, e, t, c in ((2.62, .0, .16, D), (2.72, .42, .07, G), (2.80, .30, .10, D), (2.90, .10, .12, G), (2.99, -.35, .10, D)): b.box((0, y, 0), (w + 2 * e, t, d + 2 * e), c, .5, bevel=.02, faces="udlrfb")
     b.box((0, 2.62, d / 2 + .02), (w - .5, .15, .03), "#c9c3ae", .5, faces="f")      # its board, blank since the sun ate it
-    b.box((w / 2 + .34, .52, .55), (.42, .80, .34), "#5f6a66", .5, .2, bevel=.02, faces="udlrf"); b.box((-w / 2 - .30, .40, .4), (.34, .56, .30), "#a8322a", .5, bevel=.02, faces="udlrf")
+    b.box((w / 2 + .34, .52, .55), (.42, .80, .34), "#5f6a66", .5, .2, bevel=.02, faces="udlrf"); postbox(b, -w / 2, .66)
     for q in range(3): b.box((w / 2 + .32, .15 + q * .10, -.45), (.40, .095, .30), "#c8c2b2", .9, faces="udlrfb")      # returns, tied in bundles
 def stall(S, x, z, yaw, w, d, tint, seed):
     """A market stall at one in the afternoon: everything under a tarpaulin, and a rope round it."""

@@ -62,11 +62,11 @@ def m_of(o): return (o.w - .6) / max(2, round(o.w / 3.7))
 def lived(S, o, y, f, us, segs, D, pots, awn):
     """The balconies of the storeys that are not an office. Written storey by storey: what one keeps, the next does not."""
     rng = np.random.default_rng(900 + f * 7); inside = lambda x, r=.0: any(a + r < x < b - r for a, b in segs)
-    HANG = {1: (0,), 2: (5,), 3: (1, 6), 4: (4,)}; BIKE = {2: 6, 4: 1}; COOL = {1: (1, 5), 2: (0,), 3: (4,), 4: (0, 6)}; SHADE = {1: (6,), 3: (0,), 4: (5,)}
+    HANG = {2: {5: "sheet"}, 3: {1: "socks"}, 4: {6: "rack"}}; BIKE = {2: 6, 4: 1}; COOL = {1: (1, 5), 2: (0,), 3: (4,), 4: (0, 6)}; SHADE = {1: (6,), 3: (0,), 4: (5,)}
     for k, u in enumerate(us):
         if not inside(u): continue
         under = inside(u + 1.0, .5)      # the stretch below the window, where there is no door to stop
-        if k in HANG.get(f, ()) and inside(u - 1.4) and inside(u + 1.4): s = 1 + (f * 3 + k) % 4; o.part(f"washing{s}", K.washing(s), u, y + .95, D + .02, seed=.3)
+        if k in HANG.get(f, ()) and inside(u - 1.4) and inside(u + 1.4): K.laundry(S, o.name, o.at, o.yaw, u, y + .95, D + .02, y, HANG[f][k])
         if k in SHADE.get(f, ()) and inside(u - 1.55) and inside(u + 1.55): o.part("awning", K.awning, u, y + 2.75, .02, awn, seed=.6)
         if BIKE.get(f) == k and under: S.parts.place("porch_bike", bike(0), o.at(u + .95, y + .012, .52), o.yaw + np.pi / 2 - .05, 1, "#8a3b32", .7)
         elif k in COOL.get(f, ()) and under: S.parts.place("aircon_floor", pots["cooler"], o.at(u + 1.0, y + .02, .12), o.yaw, 1, "#ffffff", float(rng.random()))

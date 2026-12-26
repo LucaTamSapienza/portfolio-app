@@ -89,7 +89,9 @@ def build(S):
         S.bag.sweep(ch, "sill", [O + U * -7.0 + UP * 6.75, O + U * 7.0 + UP * 6.75], [(0, 0), (.06, .02), (.08, .14), (.2, .2), (.21, .3), (0, .34)], side=N, tint=(*col, .85), mask=(.4, 0, .4, 0), dens=7, caps=True)
         for x in (-6.3, 6.3): S.bag.box(ch, "cement", O + U * x + UP * 3.2 + N * .1, U, UP, N, (.95, 7.4, .3), bevel=.02, tint=(*(col * .88), .4), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x + 7, 7))
         o = type("o", (), {})(); o.S, o.U, o.N = S, U, N; o.at = lambda u, y, q=0.0: O + U * u + UP * (y - B.y) + N * q; w = 9.0
-        for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, [], rng, 1.4)
+        # the wing of the wall comes down and ends: above its top and past its end there is no wall to write on
+        def air(sg): return [(k * .4, k * .4 + .4, -99 if max(abs(q) for q in e) > reach[sg] - .1 else B.y + min(float(prof(q)) for q in e) + .25, 999) for k in range(12) for e in [(sg * 9.6 - 2.4 + k * .4, sg * 9.6 - 2 + k * .4)]]
+        for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, air(sg), rng, 1.4)
         # an iron railing where somebody could fall on the road, the green that comes over the wall, and the hill the road goes under
         for a in np.arange(-7.2, 7.1, 2.4): S.parts.place("mouthrail", K.rail(2.4, 1.05, .13), O + U * (a if U @ np.cross(UP, N) > 0 else a + 2.4) + UP * (float(prof(a + 1.2)) + .13) - N * .22, float(np.arctan2(N[0], N[2])), 1, IRON[1], rng.random())
         for a in np.arange(-reach[-1] + .5, reach[1] - .6, 2.4):
@@ -176,7 +178,7 @@ def bank(S, B, reach, prof, ch, rng):
             foot = float(np.interp(l, L, Y)); S.bag.tube(ch, "prop", [at(l, foot - .25), at(l, top(l) + .01)], .034, 5, **T)
             if not .8 < top(l) - foot < 1.3: raise SystemExit(f"portal: a handrail {top(l) - foot:.2f} m over the hill")
     tree = lambda d, l, v, w=1.0: stand(d, l, f"farpine{v}", pine(v), (w, w, w), sink=.25, turn=rng.uniform(0, 6))
-    if kind == "road": railing(12.5, "#6f7472"); tree(17, -6.5, 0, 1.05); tree(20, 5.0, 1, .92)
+    if kind == "road": railing(12.5, "#6f7472"); tree(16, -7.5, 0, 1.26); tree(23, 1.5, 1, .84); tree(18, 6.5, 1, .98)
     elif kind == "railway": [stand(9, l, "mast", mast, turn=np.pi * (l > 0), sink=.3) for l in (-7.5, 7.5)]; railing(6.0, "#5d625f")
-    elif kind == "street": railing(9.5, "#6f7472"); [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, .95); tree(19, 9.0, 0, .85)
-    else: tree(12, -7.6, 0, 1.0); tree(18, -3.4, 1, .76); tree(13, 8.2, 0, .88)      # two that grew up together and one on its own: evenly spaced they are three umbrellas
+    elif kind == "street": railing(9.5, "#6f7472"); [stand(12, l, "lamppost", lamppost, sink=.1) for l in (-8.5, 4.5)]; tree(17, -3.0, 1, 1.08); tree(21, 9.0, 0, .78)
+    else: tree(12, -7.6, 0, 1.18); tree(18, -3.4, 1, .72); tree(14, 8.2, 0, .92)      # two that grew up together and one on its own: evenly spaced they are three umbrellas

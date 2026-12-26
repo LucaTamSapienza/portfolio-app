@@ -20,7 +20,7 @@ const run = (f: (z: number, off: number) => P2, a: number, b: number, off: numbe
 /** Somebody on the n-th step in front of the university: 0.4 m deep and 0.157 high each, the first one at z = 137.6. His feet are two steps below. */
 const step = (s: Stay): Stay => { const n = s.at[1]; return { ...s, at: [s.at[0], 137.6 + n * 0.4 + 0.17], y: 0.18 + 0.157 * (n - 2), still: true }; };
 /** On the pavement of the last street (tools/layout/places/colosseo.mjs keeps the scooter off them). */
-const BIKES: [number, number, number][] = [[24.47, 194.24, 0.2], [24.3, 193.15, 0.08]];
+const BIKES: [number, number, number][] = [[24.5, 195.1, 0.2], [24.22, 192.7, 0.06]];
 /** A place on the square of the Colosseum: degrees round it, metres from its wall, and which way he looks, counted from who looks straight at the arches. The stone of the bench is 36.9 metres out, and who sits has his feet half a metre before it. */
 const BENCH = 36.41, round = (deg: number, off: number, turn = 0): { at: P2; yaw: number } => { const t = (deg * Math.PI) / 180, x = Math.cos(t) / 94, z = Math.sin(t) / 78, l = Math.hypot(x, z); return { at: [94 * Math.cos(t) + (off * x) / l, 78 * Math.sin(t) + (off * z) / l], yaw: Math.atan2(-x, -z) + turn }; };
 export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go[]; /** Too far for a nose: they are drawn all together, and only where there is room for them (not on a phone). */ crowd?: Stay[]; /** Bicycles left on their stand: where, and which way. */ bikes?: [number, number, number][]; stop?: P2; bar?: [number, number, number]; /** They are the people of the rain: nobody has seen them before the first drop, and nobody sees them arrive. */ rain?: boolean }>> = {

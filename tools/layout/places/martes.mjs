@@ -27,6 +27,9 @@ p.line("car", "viale", "R", 166, 262, 6.6, -1.05, { box: [0.85, 1.9], kinds: ["c
 p.prop("pine", -14.5, 73, 0.4, { r: 0.4 }).prop("pine", -20.5, 79, 2.1, { r: 0.4 }).prop("pine", -13.2, 84.5, 4.0, { r: 0.4 });
 for (const [i, z] of [67.6, 70.2, 74.6, 77.4, 80.1].entries()) p.prop("oleander", -10.9 - (i % 2) * 0.5, z, i * 1.3, { r: 0.5 });
 p.prop("nasone", -9.35, 72.4, -1.6, { r: 0.25 }).prop("chair", -12.6, 71.2, 2.3).prop("chair", -13.5, 70.4, 1.1).prop("bin", -9.4, 64.9, 0, { r: 0.25 });
+// between the crossing and the office: a lawn on paper. A path cuts it from the pavement to the street behind, and hoops of iron keep the cars out where nobody walks
+p.zone("lawn", { poly: [[-9.9, 66.5], [-24, 68], [-40.5, 73.5], [-42.5, 90], [-30, 90.4], [-17, 90.8], [-11, 91.4]], path: [[-10, 69.2], [-15.5, 71.6], [-23, 77.8], [-31, 82], [-43, 85.5]], half: 0.42, hoops: [[[-10.35, 73.6], [-10.75, 90.6]], [[-12.4, 66.9], [-23.6, 67.9]]] });
+p.segment([-10.35, 73.6], [-10.75, 90.6]).segment([-12.4, 66.9], [-23.6, 67.9]);
 // whoever works upstairs is still here: noses to the porch, between the blue lines, and the way to the door is free. A phone only sees them when it is about to touch them
 p.prop("car_hatch_blue", -14.9, 96.6, -Math.PI / 2 + 0.03, { box: [0.85, 1.9], extra: 40 }).prop("car_panda_white", -14.7, 101.6, -Math.PI / 2 - 0.05, { box: [0.8, 1.75], extra: 40 }).prop("car_hatch_grey", -15.1, 113.2, -Math.PI / 2 + 0.02, { box: [0.85, 1.9], extra: 40 });
 p.prop("scooters", -16.2, 116.4, -Math.PI / 2, { box: [1, 1.2], extra: 40 });

@@ -191,7 +191,9 @@ def palace(S, b):
                 if bay in HERO: S.anchors.setdefault("shops", []).append([bay, *(round(float(q), 3) for q in o.at(u, fl - .1)), round(o.yaw, 4)]); o.part("shop_hollow", hollow(sw, 3.0), u, fl - .1); opened(S, o, u, fl, bay, b, rng); continue
                 o.part("shop_mural", mural(sw, 3.0), u, fl - .1, 0, "#8d8f8b") if bay == "M" else o.part("shop_half2", soffit(sw, 3.0, "half"), u, fl - .1, 0, steel) if bay == "H" else o.part("shop_shut", K.shop(sw, 3.0, "shut"), u, fl - .1, 0, steel)
                 if rng.random() < .75: board(S, o, u, fl + 2.9, rng, b.get("pharmacy") and k == 0)
-                if bay == "S": [S.decal(int(rng.choice([8, 9, 10, 11, 6, 7])), o.at(u + rng.uniform(-.45, .45), fl + q, -.235), o.U, UP, *(lambda q: (q, q * .8))(rng.uniform(1.1, 1.9))) for q in rng.uniform(.75, 1.7, rng.integers(1, 3))]
+                for q in rng.uniform(.75, 1.7, rng.integers(1, 3)) if bay == "S" else ():
+                    cell, off, broad = int(rng.choice([8, 9, 10, 11, 6, 7])), rng.uniform(-.45, .45), rng.uniform(1.1, 1.9); room = sw / 2 - .06 - broad * .56      # nobody writes past the edge of the shutter, into the wall
+                    S.decal(cell, o.at(u + float(np.clip(off, -room, room)), fl + q, -.235), o.U, UP, broad, broad * .8)
                 continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g2", grille(1.0, 1.65), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
             if rng.random() < .7 and pl > fl + .75: o.hole(u, fl + .20, .7, .36, .2); o.part("cellar2", cellar if close else K.cellar, u, fl + .20, .05, stone)
@@ -211,7 +213,7 @@ def palace(S, b):
                 if front and b.get("lean") == [f, k]: folk(S, "window", o.at(u, yf + .95 + .03 - .855, -.22), o.yaw); st = "open"
                 name = f"w_{ww}_{hg}_{st}{lod}"; o.hole(u, yf + .95, ww, hg); o.part(name if not front or b.get("lean") != [f, k] else name + "_out", window(ww, hg, st, far) if not front or b.get("lean") != [f, k] else wide(ww, hg), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
                 if front and b.get("lean") == [f, k]: continue
-                if st in ("open", "ajar") and rng.random() < .30: s = int(rng.integers(1, 5)); o.part(f"washing{s}", K.washing(s), u, yf + .85, .16)
+                if st in ("open", "ajar") and rng.random() < .30: rng.integers(1, 5); K.laundry(S, o.name, o.at, o.yaw, u, yf + .85, .16)
                 elif st not in ("flap", "flap1") and rng.random() < .12: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in (-.3, .05, .32)]
         weather(o, y1 - .12, T, tint, us, ww, front or b["id"] in SEEN)
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=close); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
