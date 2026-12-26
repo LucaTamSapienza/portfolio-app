@@ -16,7 +16,7 @@ const n = PLAN.bays, SERIF = "Palatino, 'Palatino Linotype', 'Book Antiqua', 'No
 const wrapBay = (i: number) => ((Math.round(i) % n) + n) % n, apart = (a: number, b: number) => { const d = (((a - b) % n) + n) % n; return d > n / 2 ? d - n : d; };
 
 /** Thrown under the name: one row, in letters as tall as an arm, or nobody reads it from a saddle. Cut from what the page says about that thing, never written anew. */
-const ROW: Record<string, string> = { bench: "Who spots a trap set for an AI?", injection: "Finds hidden instructions in files", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 pull requests in Intel's toolkit", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
+const ROW: Record<string, string> = { bench: "Traps hidden in real agent skills", injection: "Finds hidden instructions in files", glance: "Memory for agents", wrapped: "Your year with coding agents", adapter: "PyTorch code on OpenVINO", openvino: "11 pull requests in Intel's toolkit", faqbuddy: "My thesis", prisma: "Every exam question, tested" };
 const under = (w: (typeof WORK)[number]) => { const r = ROW[w.id]; return r && w.line.includes(r) ? r[0].toUpperCase() + r.slice(1) : ""; };
 
 /** Cut as the Romans did: capitals, and a dot where we would leave a space. `width` is in bays. */
@@ -63,7 +63,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   /** Seconds since each lamp was switched on: storeys follow one another. */
   const since = new Float32Array(n * 3).fill(-1), force = Float32Array.from({ length: n * 4 }, (_, j) => mood(Math.floor(j / n), j % n)), early = new Float32Array(n * 4); AWAKE.forEach((l, f) => l.forEach((i, k) => { early[f * n + i] = (0.5 + 0.4 * ((k * 0.618) % 1)) * FORCE[f]; })); let lo = 0, hi = -1, all = false, inYard = 0, onTerrace = 0, onSlope = 0, told = false, rest = -1;
   const light = (i: number) => { const b = wrapBay(i); if (since[b] >= 0) return; for (let f = 0; f < 3; f++) since[f * n + b] = 0; if (Math.abs(i - (lo + hi) / 2) < 40) g.sound.hit("switch", 0.16); };
-  const spots: Spot[] = works.map((k) => ({ id: `work-${k.w.id}`, x: k.q.x, z: k.q.z, r: 9.5, s: k.s, label: "See it on GitHub", quiet: true, link: k.w.url, act: () => {}, on: () => ({ x: k.x, y: BAND.from - 1.2, z: k.z }) }));
+  const spots: Spot[] = works.map((k) => ({ id: `work-${k.w.id}`, x: k.q.x, z: k.q.z, r: 9.5, s: k.s, label: "See it on GitHub", quiet: true, link: k.w.url, act: () => {}, on: () => ({ x: k.x, y: BAND.from - 1.85, z: k.z }) }));
   // who made all this, written the way emperors did
   const narrow = innerWidth < innerHeight, signed = C ? inscription("LVCA TAM FECIT", "", narrow ? 4.3 : 7) : null; let sign = 0;
   // the clothes he sits in come along by themselves during the ride, and at the latest behind the black

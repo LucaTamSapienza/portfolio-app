@@ -124,7 +124,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
   const at = m.z - 4, SWOOP = 5.2, roost = new Vector3(); let met = false, swoop = 0;
   return {
     // as far as the side of the basin: whoever stops there has her in front of him, and the cat keeps quiet for her sake
-    spots: [{ id: "ask", x: m.x, z: at, r: 12, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva about me", act, on: () => ({ x: X, y: 0.75, z: Z - 9.4 }) }],
+    spots: [{ id: "ask", x: m.x, z: at, r: 12, s: place.route.project(m.x, at - 2).s, label: "Ask Minerva about me", act, /* beside her, over the dark of the shield: never on her face, nor on her neck */ on: () => ({ x: X - 3.4, y: 0.1, z: Z - 9.4 }) }],
     /** Lulù follows the books as she would follow pigeons. */
     compass: () => { if (guest && !guest.f.away) return guest.f.book.root.position; if (!on) return null; const b = books.find((q) => !q.away && !q.home); return b ? b.book.root.position : spot.set(flock.roost.at.x + Math.sin(g.clock.t * 0.7) * 4, flock.roost.at.y - 1, Z - 2); },
     dispose() { g.rig.bias.yaw = 0; box.hidden = true; leave = null; books.forEach((b) => b.book.dispose()); books = []; guest?.f.book.dispose(); guest = null; invite?.dispose(); shade.dispose(); spill.dispose(); g.hud.asked(null); she?.dispose(); },
