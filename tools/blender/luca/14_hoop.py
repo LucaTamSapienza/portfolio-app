@@ -100,7 +100,7 @@ def belted(o, x, moved, w):
             go = near @ go / near.sum(1, keepdims=True)
         still[k] = q.copy(); still[k][zone] = x[zone] + (q - x)[zone] * (1 - soft) + go * soft; print('BAND', k, 'strays', int(lost.sum()), 'of', len(zone))
     moved = still
-    return clear(x, J['x'], 'aim'), {k: clear(q, J['moved'][k], k) for k, q in moved.items()}, w
+    return clear(x, J['x'], 'aim'), {k: clear(q, J['moved'][k], k) for k, q in moved.items()}, w, (zone, soft[:, 0])
 
 
 for o in [*HIGH.values(), *(OTHER(k, n) for k in KEYS for n in HIGH), *(D[n] for n in HIGH)]:
@@ -137,13 +137,15 @@ for n in ('jeans', 'polo', 'collar', 'buttons'):
     if n == 'jeans':
         J = dict(x=x, w=w, tri=tri, moved=moved)
     if n == 'polo':
-        x, moved, w = belted(o, x, moved, w)
+        x, moved, w, band = belted(o, x, moved, w)
     x0, n0 = undo(x, nr, w, here)
     dark = [sky(x, nr, trees['aim'])]
     shapes = {}
     for k in KEYS:
         nk = normals(moved[k], tri)
         dark.append(sky(moved[k], nk, trees[k]))
+        if n == 'polo':                                 # it was moved off the cloth the shade was measured on: there it keeps the shade it has while he aims
+            dark[-1][band[0]] += (np.maximum(dark[0], .55)[band[0]] - dark[-1][band[0]]) * np.minimum(1, band[1] * 1.6)
         xk, m = undo(moved[k], nk, w, there[k])
         shapes[k] = (xk - x0, m)
     dress(o, M)

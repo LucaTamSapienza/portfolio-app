@@ -222,23 +222,21 @@ if throws:
         rr = info['polo']['sleeves'][s]; m = info['polo']['cuff']; low_ = np.zeros(len(x))
         el, wr = (np.array(rig.pose.bones[n + s].matrix.translation) for n in ('lowerarm_', 'hand_'))
         long_ = np.linalg.norm(wr - el); ax = (wr - el) / long_; e1 = np.cross(ax, (0, 1., .2)); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
-        first = len(rr) - m - 1; ends = ((x[rr[-1]] - el) @ ax).mean(); more = max(0, long_ - .028 - ends); print('CUFF', which, s, 'ends', round(float(long_ - ends) * 1000), 'mm before the wrist, goes on by', round(float(more) * 1000))
-        for i, r in enumerate(rr):
-            q = x[r] - el; t_ = q @ ax; at = t_.mean()
-            if at < .03 and i < first:
-                continue
-            on = 1. if i >= first else float(np.clip((at - .03) / .06, 0, 1))
-            p_ = q - np.outer(t_, ax); c_ = p_.mean(0); off_ = np.linalg.norm(c_); p_ = p_ - c_ * max(0, 1 - (.006 if i < first else 0) / max(off_, 1e-6))
-            rad = np.linalg.norm(p_, axis=1); lean = np.clip((i - first + 7) / 7, 0, 1)
-            if i >= first:
-                a_ = np.unwrap(np.arctan2(p_ @ e2, p_ @ e1)); way = np.sign(a_[-1] - a_[0]) or 1; go = way * 2 * np.pi * np.arange(len(r)) / len(r); a_ = go + (a_ - go).mean()
-                p_ = (np.outer(np.cos(a_), e1) + np.outer(np.sin(a_), e2)) * (.0335 if i < len(rr) - 1 else .0318)
-            else:
-                least = np.interp(at / long_, [.1, .5, 1], [.046, .041, .036])
-                p_ *= (np.clip(rad, least, least + .013) / np.maximum(rad, 1e-6))[:, None]
-                low_[r] = 1
-            new = el + np.outer(at + more * np.clip(at / ends, 0, 1) + (t_ - at) * (1 - lean), ax) + p_
+        first = len(rr) - m - 1; ends = ((x[rr[-1]] - el) @ ax).mean(); more = max(0, long_ - .028 - ends)
+        mids = np.array([x[r].mean(0) for r in rr]); near = int(np.argmin(np.linalg.norm(mids[4:first] - el, axis=1))) + 4          # a bent arm comes back past its own elbow: from there on
+        below = list(range(near, len(rr))); go = 2 * np.pi * np.arange(len(rr[-1])) / len(rr[-1]); polar = {}
+        for i in below:
+            q = x[rr[i]] - el; q = q - np.outer(q @ ax, ax); q = q - q.mean(0); polar[i] = np.arctan2(q @ e2, q @ e1)
+        way = max((1, -1), key=lambda w_: sum(abs(np.exp(1j * (polar[i] - w_ * go)).mean()) for i in below))                       # crumpled rings lie about which way round they go: ask all of them
+        turn_ = np.unwrap([np.angle(np.exp(1j * (polar[i] - way * go)).mean()) for i in below]); turn_ = np.convolve(np.pad(turn_, 3, 'edge'), np.ones(7) / 7, 'valid')
+        for n_, i in enumerate(below):
+            r = rr[i]; q = x[r] - el; t_ = q @ ax; at = t_.mean(); on = float(np.clip((i - near) / 7, 0, 1)); lean = float(np.clip((i - first + 7) / 7, 0, 1))
+            p_ = q - np.outer(t_, ax); c_ = p_.mean(0); off_ = np.linalg.norm(c_); p_ = p_ - c_ * max(0, 1 - .006 * (1 - lean) / max(off_, 1e-6)); rad = np.linalg.norm(p_, axis=1)
+            fair = way * go + turn_[n_]; a_ = fair + np.angle(np.exp(1j * (np.arctan2(p_ @ e2, p_ @ e1) - fair))) * .45 * (1 - lean)
+            least = np.interp(at / long_, [.1, .5, 1], [.045, .041, .035]); rad = np.clip(rad, least, least + .012) if i < first else np.full(len(r), .0335 if i < len(rr) - 1 else .0318); low_[r] = i < first
+            new = el + np.outer(at + more * np.clip(at / ends, 0, 1) + (t_ - at) * (1 - lean) * .6, ax) + (np.outer(np.cos(a_), e1) + np.outer(np.sin(a_), e2)) * rad[:, None]
             x[r] += (new - x[r]) * on
+        print('CUFF', which, s, 'elbow at ring', near, 'of', len(rr), 'goes on by', round(more * 1000), 'mm')
         x = average(polo, x, 3, .5, low_)
 for i, r in enumerate(info['polo']['rings'][:6]):                     # and so does the band at the bottom
     ring_fit(x, r, 22, .75 - .08 * i)
