@@ -74,9 +74,9 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
   },
   minerva: () => ({
     go: [
-      // lessons are over: two of them talk about something else, a professor still has a train to catch
-      { cast: "youth", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, shoe: WHITE }, move: "walk", pace: 1.12, path: [[-6.1, 27], [-6.2, 46], [-6.8, 66], [-10.6, 80], [-13.6, 96], [-14.6, 126], [-19, 138]], side: 0.4, nosy: 0.6 },
-      { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: WHITE, second: SAND }, move: "walk", pace: 1.12, path: [[-6.1, 27], [-6.2, 46], [-6.8, 66], [-10.6, 80], [-13.6, 96], [-14.6, 126], [-19, 138]], side: -0.38, nosy: 0.5 },
+      // lessons are over: two of them talk about something else, a professor still has a train to catch. The two are past the no entry sign already: from the road its pole went through them
+      { cast: "youth", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, shoe: WHITE }, move: "walk", pace: 1.12, path: [[-6.1, 27], [-6.2, 46], [-6.8, 66], [-10.6, 80], [-13.6, 96], [-14.6, 126], [-19, 138]], ahead: 15, side: 0.4, nosy: 0.6 },
+      { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: WHITE, second: SAND }, move: "walk", pace: 1.12, path: [[-6.1, 27], [-6.2, 46], [-6.8, 66], [-10.6, 80], [-13.6, 96], [-14.6, 126], [-19, 138]], ahead: 15, side: -0.38, nosy: 0.5 },
       { cast: "suit", wear: { skin: OLD, hair: SILVER, top: GREY, legs: GREY, second: WHITE, shoe: BROWN }, move: "walk", pace: 1.3, path: [[-16.5, 139], [-15.6, 120], [-14.4, 104], [-11.4, 90], [-8.6, 79], [-6.3, 64], [-6.1, 40]], from: 66, nosy: 0.3 },
       { cast: "woman", wear: { skin: PALE, hair: BLACK, top: WINE, shoe: BLACK }, move: "walk", pace: 1.05, path: [[24.5, 128], [16, 130.5], [2, 131], [-16, 130]], from: 40, nosy: 0.7 },
     ],
@@ -92,7 +92,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen+clasp", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
       { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [15.9, 85.8], yaw: 2.4, nosy: 0.3 },
       { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-9.4, 79.6], yaw: 1.3, nosy: 0.5 },
-      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BROWN }, move: ["lookup", "wait"], each: 7, at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
+      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BROWN }, move: ["lookup", "wait"], each: 7, at: [23.95, 114.05], yaw: -2.2, nosy: 0.8 },
     ],
     bikes: [[-13.7, 136.75, 1.35], [-13.45, 135.45, 1.52], [10.9, 136.5, -1.25]],
     // the steps of the university belong to whoever sits on them: two who tell, one who listens, one who has given up on the exam
