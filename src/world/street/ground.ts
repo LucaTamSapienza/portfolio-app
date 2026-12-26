@@ -43,10 +43,10 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
   const { macro, mirror } = kit, kind = knob(0, (l) => l.kind), base = tileOf("a"), other = tileOf("b"), wild = knob(0, (l) => l.wild), setts = knob(0, (l) => l.setts);
   const sheet = slot((l) => l.road?.map ?? haloMap(l), GREY), marks = slot((l) => l.road?.marks, BLACK), cells = knob(new Vector2(1, 1), (l) => (l.road ? CELLS.set(l.road.cols, l.road.rows) : undefined)), paved = knob(0, (l) => (l.road ? 1 : 0)), gain = knob(new Vector3(1, 1, 1), (l) => l.gain);
   const mask = varying(attribute("_mask", "vec4")) as N, tint = attribute("color", "vec4") as N, paint = varying(tint.rgb.pow(2.2)) as N, p = varying(uv()) as N, w = positionWorld as N, time = uniform(0).onFrameUpdate((f: any) => f.time) as N;
-  const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N;
+  const rough = property("float", "GroundRough") as N, normal = property("vec3", "GroundNormal") as N, glow = property("vec3", "GroundGlow") as N, pond = property("float", "GroundPond") as N, lean = property("vec2", "GroundLean") as N, /** How much sky is left under who stands here: what the floor mirrors goes dark there as well. */ spare = property("float", "GroundSpare") as N;
 
   const colour = Fn(() => {
-    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), /** Still water seen from afar: a thousand small waves in one pixel, and an edge in it is never an edge. */ melt = float(0).toVar(), facet = vec2(0).toVar(), /** How much of a mirror a damp floor becomes at the lowest angle: a street that is not under water is never white from end to end. */ grain = float(0.97).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); pond.assign(0); lean.assign(vec2(0));
+    const col = vec3(0.1).toVar(), low = float(0).toVar(), still = float(1).toVar(), gloss = float(0.3).toVar(), dull = float(0).toVar(), shy = float(0).toVar(), /** Still water seen from afar: a thousand small waves in one pixel, and an edge in it is never an edge. */ melt = float(0).toVar(), facet = vec2(0).toVar(), /** How much of a mirror a damp floor becomes at the lowest angle: a street that is not under water is never white from end to end. */ grain = float(0.97).toVar(), flat = smoothstep(0.9, 0.98, normalWorldGeometry.y).toVar(), g = w.xz; rough.assign(1); normal.assign(normalViewGeometry); glow.assign(vec3(0)); spare.assign(kit.contact ?? 1); pond.assign(0); lean.assign(vec2(0));
     // where the ground sinks, whatever it is made of: water runs from the asphalt to the stones without asking whose they are. The last two are the tongues it puts out at its rim
     // Ground sinks slowly, over a metre or more: read as fine as it is drawn, the noise would give a puddle the outline of a cloud
     const span = min(dFdx(g).length(), dFdy(g).length()).toVar(), dip = (k: number, n: number, at: N = g) => { const res = 512 / 2 ** n, q = at.mul(k * res).add(0.5).toVar(), f = fract(q).toVar(); return macro(floor(q).add(f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10))).sub(0.5).div(res)).level(log2(span.mul(k * 512).max(1e-4)).max(n)); };
@@ -214,11 +214,13 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
         const chop = macro(g.mul(1.7).add(vec2(time.mul(0.31), time.mul(-0.23)))).rg.sub(0.5).mul(0.085).add(macro(g.mul(4.3).add(vec2(time.mul(-0.4), time.mul(0.37)))).gb.sub(0.5).mul(0.07)).mul(kit.rain).toVar();
         glow.assign(mirror.see(rings(kit.rain).mul(2.2).add(chop).mul(pool).add(lean).add(facet.mul(mix(clean.oneMinus(), float(1), kit.rain.mul(0.45)))), mix(gloss.mul(-0.36).add(0.73), deep.mul(-0.37).add(0.42), clean).add(melt), pond).mul(f).mul(film).mul(still).add(above.mul(film).mul(pool.mul(-0.7).add(1)))); If(kind.lessThan(PAVING + 1.5).and(pond.lessThan(0.5)).and(behind()), () => { glow.addAssign(trail(facet.mul(clean.oneMinus()), kit.rain).mul(film)); }); 
         // up a slope there is no picture: the lamps one by one. From afar a pixel holds many stones, and each of them leans its own way
-        const off = mirror.off.toVar(); If(off.greaterThan(0.004).and(pond.lessThan(0.5)), () => { glow.addAssign(streaks(normal, rough.pow(4).max(MILD).add(smoothstep(0.004, 0.09, span).mul(0.03)), soft).mul(film).mul(still).mul(off)); }); });
+        const off = mirror.off.toVar(); If(off.greaterThan(0.004).and(pond.lessThan(0.5)), () => { glow.addAssign(streaks(normal, rough.pow(4).max(MILD).add(smoothstep(0.004, 0.09, span).mul(0.03)), soft).mul(film).mul(still).mul(off)); });
+        // a wet street that shines right up to the rubber has a scooter pasted on it
+        glow.mulAssign(spare.mul(0.9).add(0.1)); });
     }
     return vec4(col, 1);
   });
-  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: null, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: kit.contact, lampNode: flooded };
+  const nodes = { colorNode: colour(), roughnessNode: rough, metalnessNode: null, normalNode: normal, emissiveNode: glow, lightMapNode: soft, aoNode: spare, lampNode: flooded };
   return () => { const m = new StreetMaterial(); Object.assign(m, nodes, { shadowSide: DoubleSide, vertexColors: false, metalness: 0 }); m.userData.wet = !!mirror; return m; };
 }
 const CELLS = new Vector2();
