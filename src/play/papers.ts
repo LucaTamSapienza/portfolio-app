@@ -158,7 +158,7 @@ export const storm: PlayMaker = (g: Game, place: Place): Play => {
       if (Math.abs(s - was) > 25) { if (here > 0.02) g.hud.hush(); g.rain = here; wet = Math.max(wet, smooth(146, 192, s)); } was = s;
       // whoever holds the bars gets a step back and a lift of the chin: what is about to open its eyes is six storeys tall, and has to be there whole
       // the cloud is over the roofs in front long before it is over the sun, and the eye knows what is coming
-      g.air.front = damp(g.air.front ?? 0, clamp((s - 34) / 96, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
+      g.air.front = damp(g.air.front ?? 0, clamp((s - 58) / 76, 0, 1), 1.6, dt); g.air.haste = K > 0.01 && K < 0.97 ? 2.6 : 1;
       const chin = g.auto ? 0 : smooth(98, 122, s) * smooth(178, 162, s); if (chin || awed) { awed = chin > 0; Object.assign(g.rig.bias, { up: 0.17 * chin, dist: 1 + 0.2 * chin, fov: 5 * chin }); } g.air.cloud = damp(K, dark, 1.9, dt); const first = g.rain < 0.006; g.rain = damp(g.rain, here, 0.9, dt); if (first && g.rain >= 0.006) g.hud.hush(); /* the good years are over before the first drop */
       // a stone needs six seconds and a half: spots, then dark, then it shines. Under four drops it never gets past the spots
       if (g.rain > 0.006) wet = Math.max(wet, Math.min(0.24 + 0.76 * smooth(0.02, 0.3, g.rain), wet + dt / 6.5)); b.wet = wet; if (g.mirror) g.mirror.dusk.value = 1 - g.rain; g.air.murk = g.rain; if (place.wind) place.wind.value = 1 + 2 * dark * (1 - 0.4 * g.rain);
