@@ -18,7 +18,7 @@ def lathe(S, ch, prof, c, n=32, tint=(1, 1, 1), turn=0.0, squash=1.0):
 def block(S, ch, c, size, yaw=0.0, tint=(1, 1, 1), mask=PLAIN, faces="lrfbu", uv0=(0, 0)):
     U, W = v3(np.cos(yaw), 0, -np.sin(yaw)), v3(np.sin(yaw), 0, np.cos(yaw)); S.bag.box(ch, "far", np.asarray(c, float), U, UP, W, size, tint=(*tint, .4) if len(tint) == 3 else tint, mask=mask, faces=faces, lm=False, uv0=uv0)
 def shrub(S, ch, c, r, h, turn, tint):
-    """The green of a terrace three streets away: a lump, never the same from two sides. Those that are near have leaves (`tub`, field.py)."""
+    """The green of a terrace three streets away: a lump, never the same from two sides. Those that are near have leaves (`planter`, field.py)."""
     n, rings = 4, ((.75, 0), (1, .55)); a = turn + np.arange(n) / n * 2 * np.pi; m = len(rings); i = np.arange(n); j = (i + 1) % n
     wide = lambda y: r * (1 + .24 * np.sin(a * 2 + turn * 7 + y * 2.1) + .13 * np.sin(a * 3 - turn * 11 + y)); P = np.vstack([*(np.stack([np.cos(a) * k * wide(y), np.full(n, y * h) + .07 * h * np.sin(a * 2 + turn * 5 + y * 9), np.sin(a) * k * wide(y)], 1) for k, y in rings), [[.12 * r, h, -.08 * r]]])
     F = np.concatenate([*(np.concatenate([np.stack([i + b, i + b + n, j + b + n], 1), np.stack([i + b, j + b + n, j + b], 1)]) for b in range(0, (m - 1) * n, n)), np.stack([i + (m - 1) * n, np.full(n, m * n), j + (m - 1) * n], 1)])
@@ -83,7 +83,7 @@ def tower(S, ch, c, h, yaw):
 # ---- the city under the hill ----
 def panorama(S, w, base):
     """Roofs as far as the eye goes, with the dome in the middle of the light."""
-    from .field import tub
+    from .field import planter
     rng = np.random.default_rng(1506); E = v3(*w["eye"]); lo = base - w["depth"]; far_ = v3(0, 0, 1); road = S.plan.roads[w["road"]]; ways = [.12, .62, -.35]
     at = lambda deg, r: v3(E[0] + np.sin(np.radians(deg)) * r, lo, E[2] + np.cos(np.radians(deg)) * r); taken = []
     q = w["dome"]; O = at(q["angle"], q["distance"]) + UP * q.get("lift", 0); f = E - O; dome(S, O, float(np.arctan2(f[0], f[2])) + q.get("turn", 0)); taken.append(Point(O[0], O[2]).buffer(120))
@@ -114,7 +114,7 @@ def panorama(S, w, base):
                 block(S, ch, c + UP * (h + .4), (wd, .8, dp), yaw, tuple(col * .96)); top = .8; block(S, ch, on(rng.uniform(-.5, .5), 2.0, rng.uniform(-.4, .4)), (wd * rng.uniform(.22, .4), 2.7, dp * rng.uniform(.3, .5)), yaw, tuple(col * .95))
                 for _ in range(rng.integers(2, 7) if near else 0):
                     k, q, t, dye = rng.uniform(.7, 1.6), on(rng.uniform(-.9, .9), .7, rng.choice([-.86, .86])), rng.uniform(0, 3), lin3(rng.choice(["#59663c", "#66704a", "#4d5a38"]))
-                    if r < 230: v = int(t * 7) % 3; S.parts.place(f"tub{v}", tub(v), q, t * 2, (k * .95, k * 1.05, k * .95), "#ffffff", t / 3, probe=q + UP * 3.4)      # read over the roof of the stairs: inside it, it is always night
+                    if r < 230: v = int(t * 7) % 3; S.parts.place(f"planter{v}", planter(v), q, t * 2, (k * .95, k * 1.05, k * .95), "#ffffff", t / 3, probe=q + UP * 3.4)      # read over the roof of the stairs: inside it, it is always night
                     else: shrub(S, ch, q, k * .62, k * 1.05, t, dye)
             for _ in range(rng.integers(1, 4) if near else 0): k = rng.uniform(.9, 1.9); block(S, ch, on(rng.uniform(-.8, .8), top * .4 + k / 2, rng.uniform(-.7, .7)), (.62, k + top * .6, .62), yaw, lin3(rng.choice(["#a98469", "#c2a98c", "#8f7466"])))
             if r < 210 and rng.random() < .6: a = on(rng.uniform(-.7, .7), top, rng.uniform(-.5, .5)); block(S, ch, a + UP * 1.5, (.05, 3.4, .05), yaw, lin3("#6a645e")); block(S, ch, a + UP * 2.9, (1.5, .035, .035), yaw + .5, lin3("#6a645e")); block(S, ch, a + UP * 2.5, (1.0, .035, .035), yaw + .5, lin3("#6a645e"))

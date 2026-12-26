@@ -34,8 +34,18 @@ export function streaks() {
 }
 
 let cloth: DataTexture | null = null;
-/** Normals of thin cloth that has been folded in a boot for years: creases that cross, and none of them round. */
+/** How many times steeper than life the slopes of `crumple` are written: thin cloth is nearly flat, and eight bits would make stairs of it. */
+export const CRUMPLE = 6;
+/** Normals of 90 centimetres of thin cloth that has lived folded in a bag: the sharp lines of the folds, one up and one down, cloth that bellies between them, and here and there the small creases of whoever stuffed it in. */
 export function crumple() {
-  if (cloth) return cloth; const n = pack.small ? 128 : 512, a = clouds(n, 5, 3, 51), b = clouds(n, 13, 3, 67), h = a.map((v, i) => 1.1 * (1 - Math.abs(2 * v - 1)) ** 5 + 0.45 * (1 - Math.abs(2 * b[i] - 1)) ** 5), at = (i: number, j: number) => h[((j + n) % n) * n + ((i + n) % n)], k = n / 34;
+  if (cloth) return cloth; const n = pack.small ? 128 : 512, belly = clouds(n, 3, 2, 51), small = clouds(n, 7, 2, 67), some = clouds(n, 2, 2, 83), bend = clouds(n, 4, 2, 29), h = new Float32Array(n * n), step = 900 / n;
+  // in millimetres. A fold is a cusp: steep where the cloth was pressed, forgotten two fingers away. No two are as sharp, none is straight
+  const fold = (d: number, deep: number, wide: number) => deep * Math.exp(-Math.abs(d) / wide);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const o = j * n + i, u = i / n, v = j / n, w = (bend[o] - 0.5) * 0.03, k = 0.35 + 1.3 * some[o]; let y = 5.5 * belly[o];
+    for (const [q, at, deep, wide] of [[u, 0.22, 1.3, 13], [u, 0.71, -1.1, 11], [v, 0.31, 1.2, 12], [v, 0.83, -1.4, 14]]) { let d = q + w - at; d -= Math.round(d); y += fold(d * 900, deep * k, wide); }
+    h[o] = y + 0.9 * smooth(0.52, 0.72, some[o]) * (1 - Math.abs(2 * small[o] - 1)) ** 4;
+  }
+  const at = (i: number, j: number) => h[((j + n) % n) * n + ((i + n) % n)], k = CRUMPLE / (2 * step);
   return (cloth = sheet(n, (px) => { for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = (j * n + i) * 4, x = (at(i - 1, j) - at(i + 1, j)) * k, y = (at(i, j - 1) - at(i, j + 1)) * k, l = Math.hypot(x, y, 1); px[o] = 127.5 + (127 * x) / l; px[o + 1] = 127.5 - (127 * y) / l; px[o + 2] = 127.5 + 127 / l; px[o + 3] = 255; } }));
 }

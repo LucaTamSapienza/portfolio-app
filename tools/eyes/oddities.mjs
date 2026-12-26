@@ -1,11 +1,12 @@
 // The turns nobody writes in the script of a day: whoever is in a hurry, goes back, gets off, reads, runs into the fields.
 // Real keys and real buttons on the real page. One line for each trial, `ok` or `NO`.
-//   node tools/eyes/oddities.mjs [hurry] [skip] [cut] [words] [fields] [back] [take] [walk] [horn] [again] [alone] [--phone] [--webgl] [--dist=dist --assets=folder]
+//   node tools/eyes/oddities.mjs [hurry] [skip] [cut] [words] [fields] [back] [take] [walk] [horn] [again] [alone] [--phone] [--webgl] [--calm] [--dist=dist --assets=folder]
 //   hurry   C from each place: the Colosseum, and there the same key is the list      skip    out of every scene halfway
 //   words   the text page over the running game, and back                             fields  off the road until there is no road
 //   back    the wrong way into the tunnel one has just left                           take    the bars, in the middle of a film take
 //   walk    off the scooter, around it, on again                                      horn    pigeons do not like it
 //   alone   into every scene, and then nobody touches anything: it has to end by itself
+//   --calm  as somebody who has asked his computer for less motion
 //   again   the end of the day, and the first street once more                        cut     C in the middle of a scene: the old one must not go on in the new place
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -14,7 +15,7 @@ setTimeout(() => { console.log("stuck: stopped after 240 s"); process.exit(1); }
 const argv = process.argv.slice(2), opt = Object.fromEntries(argv.filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v ?? true]; })), picks = argv.filter((a) => !a.startsWith("--")), does = (n) => !picks.length || picks.includes(n), out = opt.out ?? ".lavoro/foto/occhi"; mkdirSync(out, { recursive: true });
 const s = await serve(opt), b = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--use-angle=metal", "--mute-audio"] }); let bad = 0;
 const say = (n, ok, more) => { if (!ok) bad++; console.log(`${ok ? "ok" : "NO"}  ${n}  ${typeof more === "string" ? more : JSON.stringify(more)}`); };
-const c = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, deviceScaleFactor: opt.phone ? 2 : 1, hasTouch: !!opt.phone, isMobile: !!opt.phone });
+const c = await b.newContext({ viewport: opt.phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, deviceScaleFactor: opt.phone ? 2 : 1, hasTouch: !!opt.phone, isMobile: !!opt.phone, reducedMotion: opt.calm ? "reduce" : "no-preference" });
 const open = async (place) => { const p = await c.newPage(); p.setDefaultTimeout(40000); p.wrong = []; p.on("pageerror", (e) => p.wrong.push(String(e).slice(0, 200))); p.on("response", (r) => { if (r.status() >= 400 && !/stills\//.test(r.url())) p.wrong.push(`${r.status()} ${r.url()}`); }); p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) p.wrong.push(m.text().slice(0, 200)); }); await p.goto(`${s.url}?at=${place}&q=${opt.q ?? (opt.phone ? "low" : "medium")}${opt.webgl ? "&webgl=1" : ""}`); await p.waitForFunction(() => window.roma?.started); return p; };
 /** Game time runs as fast as it can, and then a few real frames, because half of the mistakes are in the drawing. */
 const live = (p, secs, frames = 6) => p.evaluate(async ([secs, frames]) => { const g = window.roma; await g.simulate(secs); for (let i = 0; i < frames; i++) await new Promise((r) => requestAnimationFrame(r)); return { place: g.journey.passage ? "tunnel" : g.journey.place?.name, s: +g.ride.s.toFixed(1), scene: g.scene, auto: g.auto, mode: g.rider.mode, v: +g.rider.bike.speed.toFixed(1), said: document.querySelector("#say").textContent }; }, [secs, frames]);

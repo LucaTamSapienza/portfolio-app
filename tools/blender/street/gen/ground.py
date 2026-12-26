@@ -315,11 +315,11 @@ def _paint_road(job):
     # wheels polish two lines per lane, the middle of the lane keeps the oil
     for c, a, k in ((-hw * .72, .062, .25), (-hw * .24, .062, .25), (hw * .24, .062, .25), (hw * .72, .062, .25), (-hw * .48, -.07, .2), (hw * .48, -.07, .2)): T += a * np.exp(-((y - c - wob * .05) / k) ** 2) * (0.7 + 0.3 * slow)
     rx, ry = int(np.ceil(FINE * px)) + 1, int(np.ceil(FINE * py)) + 1; near = np.array([(i, j) for i in range(-rx, rx + 1) for j in range(-ry, ry + 1)])
-    def crack(x0, y0, dx, dy, l, wd=0.012, turn=0.35, deep=0):
+    def crack(x0, y0, dx, dy, l, wd=0.012, turn=0.35, deep=0, shut=.15):
         m = max(2, int(l / .02)); aim = np.arctan2(dy, dx); e = rng.normal(size=m) * turn * .35; g = np.empty(m); v = 0.0
         for i in range(m): v = v * .94 + e[i]; g[i] = v
         X, Y = x0 + np.cumsum(np.cos(aim + g)) * .02, y0 + np.cumsum(np.sin(aim + g)) * .02; t = np.linspace(0, 1, m); q = max(3, int(l / .3))
-        half = wd / 2 * np.interp(t, np.linspace(0, 1, q), rng.uniform(.35, 1.25, q)) * np.clip(np.minimum(t, 1 - t) * l / .25, .15, 1)
+        half = wd / 2 * np.interp(t, np.linspace(0, 1, q), rng.uniform(.35, 1.25, q)) * np.clip(np.minimum(t, 1 - t) * l / .25, shut, 1)
         ix, iy = np.round(X * px - .5).astype(int), np.round((Y + hw) * py - .5).astype(int); gx, gy = ix[:, None] + near[:, 0], iy[:, None] + near[:, 1]; ox, oy = (gx + .5) / px - X[:, None], (gy + .5) / py - hw - Y[:, None]
         far = np.maximum(np.hypot(ox, oy) - half[:, None], 0) / FINE; side = np.where(np.cos(aim + g)[:, None] * oy - np.sin(aim + g)[:, None] * ox >= 0, 1, -1); k = (gx >= 0) & (gx < w) & (gy >= 0) & (gy < H) & (far < 1); k[k] &= 1 - far[k] > C[gy[k], gx[k]]
         o = np.argsort(-far[k], kind="stable"); gx, gy, far, side = (a[k][o] for a in (gx, gy, far, side)); C[gy, gx] = 1 - far; V[gy, gx] = side * far      # the nearest is written last, and stays
@@ -344,9 +344,16 @@ def _paint_road(job):
         s0 += l
     for s0 in np.arange(0, L, 9): (rng.random() < .8 * wear) and crack(s0, rng.normal(.05, .04), 1, 0, 9.3, .012, .12)
     for _ in range(int(L / 4 * wear)): crack(U(0, L), U(-hw, hw), rng.normal(), rng.normal(), U(.8, 4), .008)
-    for _ in range(int(L / 16 * wear)):       # crocodile skin
-        cx, cy = U(0, L), rng.choice([-1, 1]) * hw * U(.45, .95)
-        for _ in range(26): crack(cx + rng.normal() * .5, cy + rng.normal() * .28, rng.normal(), rng.normal(), U(.2, .7), .007, .5)
+    for _ in range(int(round(L / 38 * wear))):      # crocodile skin: where the wheels pass the ground has given way, and the asphalt lies there in plates as big as a hand
+        from scipy.spatial import Voronoi
+        at, reach = np.array([U(3, L - 3), rng.choice([-1, 1]) * hw * U(.42, .82)]), np.array([U(.8, 2.3), U(.32, .55)]); q = []
+        for c in rng.uniform(-1.5, 1.5, (900, 2)) * reach:
+            if all(np.hypot(*(c - o)) > .15 + .1 * np.hypot(*(o / reach)) for o in q): q.append(c)      # smaller in the middle, where it gave way first
+        net = Voronoi(np.array(q))
+        for a, b in net.ridge_vertices:
+            if a < 0 or b < 0: continue
+            A, B = net.vertices[a], net.vertices[b]; e = np.hypot(*((A + B) / 2 / reach)); l = np.hypot(*(B - A))
+            if e < 1 and l > .03 and rng.random() < 1.5 * (1.12 - e): crack(*(at + A), *(B - A), l + .02, .013 - .007 * e, .12, 3, .8)
     # who dug here: a crew for the gas, with a saw; one for the water, in a hurry; and the rain, that needs nobody
     fresh = lambda: .5 + rng.choice([-.19, -.15, -.12, -.09, .07, .1], p=[.2, .25, .2, .1, .15, .1]) + rng.normal(0, .015); quad = lambda s0, s1, a, b, k=0.0, r=.03: [(s + k * v + rng.normal(0, r), v + rng.normal(0, r)) for s, v in ((s0, a), (s1, a), (s1, b), (s0, b))]
     for _ in range(int(L / 45)): s0 = U(4, L - 4); new.append(patch(quad(s0, s0 + U(.5, .85), -hw - .3, hw + .3, U(-.15, .15), .02), fresh()))      # pipes across the road

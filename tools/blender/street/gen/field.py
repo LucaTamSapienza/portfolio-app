@@ -151,7 +151,7 @@ def tub(p):
     for x, z in ((-.2, .5), (.2, .5), (-.2, -.5), (.2, -.5)): p.box((x, .06, z), (.16, .12, .16), tint=(.40, .38, .35, .5), own=0, rough=.95, faces="fblr")
 def drum(p):
     p.lathe([(.27, 0), (.29, .02), (.29, .28), (.302, .30), (.29, .32), (.29, .58), (.302, .60), (.29, .62), (.29, .86), (.275, .88), (.25, .86), (.01, .85)], 14, rough=.6, grime=.9)
-def tub(seed):
+def planter(seed):
     """What somebody keeps on a terrace: an oleander, a lemon, a jasmine gone wild. A metre wide and as tall, seen from the avenue: as a lump of flat faces it was a black gem on a white roof."""
     def b(p):
         rng = np.random.default_rng(1560 + seed); it = []

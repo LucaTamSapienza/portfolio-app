@@ -7,7 +7,7 @@
 //   node tools/eyes/run.mjs reel borgata:0 30 --every=1.5 --skip       the ride alone, one picture every second and a half: how it is filmed
 //   node tools/eyes/run.mjs share borgata:60                          the picture that travels with the link
 //   node tools/eyes/run.mjs tour                                      the whole day by itself, start to end, measured
-// Options: --ride (shots: in motion)  --phone  --size=1512x945  --dpr=2  --dense (pictures with every pixel of the screen)  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
+// Options: --ride (shots: in motion)  --phone  --calm (less motion)  --vsync (at the pace of a screen)  --size=1512x945  --dpr=2  --dense (pictures with every pixel of the screen)  --q=high  --webgl  --url=https://...  --dist=dist --assets=folder (the finished site)  --out=folder  --name=prefix  --fps=30
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -23,7 +23,7 @@ const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-gpu-
 const browser = await chromium.launch({ channel: "chrome", headless: !opt.head, args });
 const stop = async (code = 0) => { try { await browser.close(); } catch { /* gone */ } await server.close(); process.exit(code); };
 browser.on("disconnected", () => process.exit(1)); /* a browser that dies takes its questions with it: nobody waits for the answers */ process.on("SIGINT", () => stop(1)); process.on("SIGTERM", () => stop(1));
-const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, ...(phone ? { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" } : {}) });
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: dpr, hasTouch: phone, isMobile: phone, reducedMotion: opt.calm ? "reduce" : "no-preference", ...(phone ? { userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" } : {}) });
 // Without a screen nobody holds the page back: it asks for fifty frames while the card is still at the first, and the light meter of the game answers half a second late.
 // Pictures came out as bright as the frame before the jump. So every frame waits for the card here, and a picture waits for the meter.
 await ctx.addInitScript(() => {
