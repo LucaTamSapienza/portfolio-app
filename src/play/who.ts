@@ -42,7 +42,7 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
         { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.075, 0.085, 0.10], shoe: BLACK, second: BROWN }, kit: "umbrella", ...under, pace: 0.9, path: [[59.6, 176.5], [58.9, 164], [58.6, 150], [57.8, 130]], from: 34, nosy: 0.6 },
       ],
       // the umbrellas on the side of the parked cars, where the ride leaves seven metres. The last one waits in a doorway: it will stop, sooner or later
-      stay: [{ cast: "youth", wear: { skin: PALE, hair: CHESTNUT, top: RUST, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [33.45, 188.38], yaw: Math.PI + 0.3, still: true, nosy: 0.5 }],
+      stay: [{ cast: "youth", wear: { skin: PALE, hair: CHESTNUT, top: RUST, legs: DENIM, shoe: WHITE }, kit: "umbrella", move: "wait+umbrella", at: [33.45, 188.38], yaw: Math.PI + 0.3, still: true, nosy: 0.5 }],
     };
   },
   borgata: (p) => {
