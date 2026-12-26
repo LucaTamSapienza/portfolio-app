@@ -110,6 +110,10 @@ for h, k in ((.236, .75), (.208, .95), (.180, .95), (.153, .85)):               
 # middle and out of step with its other half. Plain, she was a statuette in the sun
 under = (1 - head) * step(-.75 * N[..., 1] - .66 * N[..., 2], .1, .5) * step(z, .092, .112) * (1 - step(z, .150, .166)) * (1 - step(x, .062, .075))
 col = over(col, DARK, under * bars(y - z + wob * 1.3 + .0045 * np.sign(side) + 3 * x * x, .026, .38) * .8 * (.25 + .75 * step(x, .003, .012)))
+# the tail lies along her side when she sits: of one colour it was a slab she had been put on. Rings, open underneath, closer and darker towards a dark tip
+tail = step(y, .118, .142) * step(z, .185, .200) * step(.034 - x, -.003, .003)
+col = over(col, STRAW, tail * .85)
+col = over(col, DARK, tail * np.maximum(bars(y + .5 * wob + 1.1 * (y - .14) ** 2, .0335, .40) * (.70 + .28 * step(y, .16, .30)) * (.55 + .45 * step(N[..., 2], -.8, .1)), step(y, .326, .338)))
 # the face. Her eye is an almond that climbs outwards: a thin dark line around it, a pale crescent above and one below, never a ring. With
 # a ring of cream around a round black patch she was an owl
 face = head * step(-y, .222, .238)
