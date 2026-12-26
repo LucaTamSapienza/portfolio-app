@@ -161,7 +161,7 @@ for (const [x, z] of [[134.5, 78], [135, 85]]) p.prop("cypress", x, z);
   // built with the square (gen/arena.py) and not with the trees: no two as tall
   p.zone("tubs", [[114.2, 33.6, 1.12], [119.6, 33.6, 0.74], [60.5, 34, 0.8], [63, 34.3, 1.2]].map(([d, off, tall]) => { const [x, z] = E(d, off).map((v) => Math.round(v * 100) / 100); p.out.colliders.circles.push([x, z, 0.6]); return [x, z, d, tall]; })); }
 // where the day arrives and where it leaves the road at his wheels was black, and so was the parapet at the top of the way down: a lamp behind the eye at each of these places
-p.line("lamp_roman", "arrivo", "R", 31, 32, 9, 0.42, { r: 0.18 }).line("lamp_roman", "arrivo", "L", 50.6, 51, 9, 1.3, { r: 0.18 }).line("lamp_roman", "uscita", "L", 14, 40, 22, 0.42, { r: 0.18 }).line("lamp_roman", "salita_o", "L", 3, 4, 25, 0.42, { r: 0.18 });
+p.line("lamp_roman", "arrivo", "R", 31, 32, 9, 0.42, { r: 0.18 }).line("lamp_roman", "arrivo", "L", 50.6, 51, 9, 1.3, { r: 0.18 }).line("lamp_roman", "uscita", "L", 14, 41, 24, 0.42, { r: 0.18 }).line("lamp_roman", "salita_o", "L", 3, 4, 25, 0.42, { r: 0.18 });
 
 const bays = Array.from({ length: 8 }, (_, k) => 30.5 - k * 2.41);
 p.zone("arches", { projects: bays.map((b) => Math.round(angle(b) * 100) / 100) });
