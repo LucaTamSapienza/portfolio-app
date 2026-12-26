@@ -48,7 +48,7 @@ export function undercoat(l: Look, m: unknown, metal = 1, rough = 1, /** Somethi
 /** How faded, how dirty, a number of its own, where its wheels are. Two cars in five have a roof that has seen too much sun. */
 export const worn = (n: number, axle: number, dirt = 1) => new Vector4(rnd(n + 0.31) < 0.42 ? 0.55 + 0.45 * rnd(n + 5.1) : 0.12 * rnd(n + 2.7), dirt * (0.62 + 0.6 * rnd(n + 8.3)), rnd(n + 3.9), axle / 2);
 /** Where the rubber meets the road: from the middle, front and rear axle, half as wide as the tyre is. */
-const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], five: [0.658, 1.225, -1.225, 0.085], box: [0.681, 1.191, -1.191, 0.078], round: [0.728, 1.171, -1.171, 0.078], van: [0.74, 1.32, -1.36, 0.1] };
+export const TYRES: Record<string, [number, number, number, number]> = { panda: [0.64, 1.075, -1.1, 0.085], five: [0.658, 1.225, -1.225, 0.085], box: [0.681, 1.191, -1.191, 0.078], round: [0.728, 1.171, -1.171, 0.078], van: [0.74, 1.32, -1.36, 0.1] };
 /** Where the aerial stands (height, metres ahead of the middle) and where the third brake light is. */
 const TOPS: Record<string, [[number, number], [number, number, number]]> = { panda: [[1.415, 0.14], [1.33, -1.35, 0.1]], five: [[1.33, 0.12], [1.17, -1.42, 0.1]], box: [[1.425, -0.95], [1.32, -1.47, 0.12]], round: [[1.43, -1], [1.3, -1.34, 0.11]] };
 /** Under the mirror inside. */
