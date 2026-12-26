@@ -24,7 +24,7 @@ const GLOWS: Record<string, Glow> = {
 /** How much more of the light around it her coat takes, place by place: she is nearly black, and so is what she likes to sit on. */
 const SHADE: Record<string, number> = { borgata: 1.45, sanlorenzo: 1.75, martes: 1.3, minerva: 1.3, colosseo: 1.1 };
 /** The most soft light whoever rides takes from one side (lit.ts): only where street lamps stand two metres from him in the dark. */
-const MOST: Record<string, number> = { colosseo: 0.3 };
+const MOST: Record<string, number> = { colosseo: 0.17 };
 /** The cloth of what he wears, in tiles. */
 let cloths: Awaited<ReturnType<typeof loadFabrics>> | null = null;
 /** What has to be there before the first frame. */

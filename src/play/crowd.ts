@@ -8,7 +8,7 @@ import { arrange, clear, outfit, solid } from "../core/matter.ts";
 import { flares } from "../fx/flares.ts";
 import { under } from "../fx/patches.ts";
 import type { Place } from "../world/place.ts";
-import { undercoat, worn } from "../world/kerbside.ts";
+import { settled, undercoat, worn } from "../world/kerbside.ts";
 import { stains } from "../world/stains.ts";
 
 /** Dark where something touches the ground: x, y, z, half width, half depth. One mesh for all of them. */
@@ -23,12 +23,12 @@ interface Corso { lines: [number, number][][]; half: number; walk: number; house
 const corsoOf = (place: Place) => (place.plan.zones as unknown as { corso?: Corso }).corso, CARS = 12, /** The street lies a hand over the bare ground (gen/corso.py). */ RISE = 0.09;
 interface Body { root: Group; wheels: Object3D[]; driver: Person | null; lit: number; skins: Mesh[] }
 const BODIES: { file: string; paint: [number, number, number]; metal: number; who: Look; hire?: boolean; seat: [number, number, number] }[] = [
-  { file: "car_hatch", paint: [0.62, 0.62, 0.6], metal: 0, hire: true, seat: [0.33, 0.005, 0.115], who: { cast: "jacket", tall: 0.92, wear: { hair: [0.2, 0.19, 0.18], top: [0.05, 0.05, 0.06] } } },
-  { file: "car_city", paint: [0.05, 0.07, 0.11], metal: 1, seat: [0.33, 0.02, -0.02], who: { cast: "woman", tall: 0.97, wear: { top: [0.2, 0.05, 0.05] } } },
+  { file: "car_box", paint: [0.62, 0.62, 0.6], metal: 0, hire: true, seat: [0.33, -0.01, 0.06], who: { cast: "jacket", tall: 0.92, wear: { hair: [0.2, 0.19, 0.18], top: [0.05, 0.05, 0.06] } } },
+  { file: "car_five", paint: [0.05, 0.07, 0.11], metal: 1, seat: [0.33, -0.06, 0.06], who: { cast: "woman", tall: 0.97, wear: { top: [0.2, 0.05, 0.05] } } },
   { file: "van", paint: [0.45, 0.45, 0.43], metal: 0, seat: [0.33, 0.26, 0.36], who: { cast: "man", tall: 0.96, wear: { top: [0.07, 0.09, 0.05] } } },
-  { file: "car_city", paint: [0.16, 0.02, 0.025], metal: 1, seat: [0.33, 0.02, -0.02], who: { cast: "youth", tall: 0.98, wear: { top: [0.1, 0.1, 0.1] } } },
-  { file: "car_hatch", paint: [0.3, 0.31, 0.32], metal: 1, seat: [0.33, 0.005, 0.115], who: { cast: "man", tall: 0.95, wear: { top: [0.12, 0.13, 0.16] } } },
-  { file: "car_city", paint: [0.5, 0.48, 0.42], metal: 0, seat: [0.33, 0.02, -0.02], who: { cast: "woman", tall: 0.95, wear: { top: [0.05, 0.09, 0.1] } } },
+  { file: "car_five", paint: [0.16, 0.02, 0.025], metal: 1, seat: [0.33, -0.06, 0.06], who: { cast: "youth", tall: 0.98, wear: { top: [0.1, 0.1, 0.1] } } },
+  { file: "car_box", paint: [0.3, 0.31, 0.32], metal: 1, seat: [0.33, -0.01, 0.06], who: { cast: "man", tall: 0.95, wear: { top: [0.12, 0.13, 0.16] } } },
+  { file: "car_five", paint: [0.5, 0.48, 0.42], metal: 0, seat: [0.33, -0.06, 0.06], who: { cast: "woman", tall: 0.95, wear: { top: [0.05, 0.09, 0.1] } } },
 ];
 /** What is lit on the ground floor when the evening is long: a bar, a shop that will not close, a door left open; and a bus with nobody in a hurry on it, waiting at its stop. Two drawings for all of it: what gives light, and what stands in front of it. */
 function open(place: Place, z: Corso): Mesh[] {
@@ -81,10 +81,12 @@ export function traffic(place: Place) {
   /* street lamps that nobody baked for what moves: enough to tell a car from a hole */ const lamplight = (x: number, y: number, zz: number, k = 1) => { const c = softAt(soft!, x, y, zz); for (const m of c.at) m.elements.forEach((v, q) => (m.elements[q] = Math.max(v, [0.13, 0.082, 0.042][q % 3] * k))); return c; };
   for (const m of open(place, z)) { if (soft) m.userData.soft = lamplight(z.bus[0][0], place.ground.height(z.bus[0][0], z.bus[0][1]), z.bus[0][1], 1.5); place.root.add(m); }
   // somebody has just turned the key: one of the cars asleep by the arches has its lamps on
-  const one = place.plan.props.find((p) => p.type === "car_panda_white"), front = one && place.ground.height(one.x, one.z) + 0.62; if (one) for (const s of [-0.52, 0.52]) for (const [list, long] of [[white, 1.68], [red, -1.68]] as const) list.push(new Vector3(one.x + Math.sin(one.yaw) * long + Math.cos(one.yaw) * s, front! + (long < 0 ? 0.12 : 0), one.z + Math.cos(one.yaw) * long - Math.sin(one.yaw) * s));
+  const asleep = place.plan.props.find((p) => p.type === "car_panda_white"), one = asleep && settled(asleep), front = one ? place.ground.height(one.x, one.z) + 0.62 : 0; if (one) for (const list of [white, red]) for (let q = 0; q < 2; q++) list.push(new Vector3(0, -999, 0));
   const meshes = [flares(white, new Color(1, 0.86, 0.66), 1.6, 0.0036), flares(red, new Color(1, 0.05, 0.015), 0.8, 0.0032)]; meshes.forEach((m) => place.root.add(m));
   return (dt: number, eye: Vector3) => {
     t += dt;
+    // a lamp shines ahead: whoever stands behind the car sees the red ones, and never a white disc on its boot
+    if (one) { const s = Math.sin(one.yaw), c = Math.cos(one.yaw), ahead = (eye.x - one.x) * s + (eye.z - one.z) * c > 0; for (let q = 0; q < 2; q++) { const w = q ? 0.52 : -0.52; for (const [list, long, on] of [[white, 1.68, ahead], [red, -1.68, !ahead]] as const) list[CARS * 2 + q].set(one.x + s * long + c * w, on ? front + (long < 0 ? 0.12 : 0) : -999, one.z + c * long - s * w); } }
     for (let i = 0; i < CARS; i++) {
       // each at its own pace, half of them on the other side of the road
       const { at: ROAD, len, all } = ways[i % ways.length], j = Math.floor(i / ways.length), back = j % 2 === 1, v = 8.5 + ((i * 0.618) % 1) * 3; let s = (t * v + (j * all * ways.length) / CARS + ((i * i * 13) % 17)) % all; if (back) s = all - s; const near = Math.min(s, all - s); let k = 0; while (k < len.length - 1 && s > len[k]) s -= len[k++];

@@ -22,13 +22,13 @@ import { asMoving } from "../world/sun.ts";
 interface Kind { file: string; voice: "ape" | "car"; /** Half width, half length, between the axles, wheel. */ w: number; l: number; axle: number; r: number; /** Who sits in it: where from the middle of the van, and how he holds what he steers with. */ seat: [number, number, number]; drives: "drive" | "drive_ape" }
 const KINDS = {
   ape: { file: "ape", voice: "ape", w: 0.64, l: 1.4, axle: 1.66, r: 0.22, seat: [0, 0.045, 0.36], drives: "drive_ape" },
-  city: { file: "car_city", voice: "car", w: 0.8, l: 1.82, axle: 2.3, r: 0.29, seat: [0.33, 0.02, -0.02], drives: "drive" },
-  hatch: { file: "car_hatch", voice: "car", w: 0.86, l: 2, axle: 2.5, r: 0.29, seat: [0.33, 0.005, 0.115], drives: "drive" },
+  five: { file: "car_five", voice: "car", w: 0.79, l: 1.8, axle: 2.45, r: 0.271, seat: [0.33, -0.06, 0.06], drives: "drive" },
+  box: { file: "car_box", voice: "car", w: 0.78, l: 1.82, axle: 2.38, r: 0.272, seat: [0.33, -0.01, 0.06], drives: "drive" },
 } satisfies Record<string, Kind>;
 interface Passing { kind: keyof typeof KINDS; paint: [number, number, number, number?, number?]; /** Distance of the rider that calls him, and how far ahead he turns up. */ at: number; ahead: number; speed: number; who: Look; oranges?: boolean }
 const DAY: Partial<Record<Place["name"], Passing[]>> = {
   borgata: [{ kind: "ape", paint: [0.094, 0.194, 0.137], at: 13, ahead: 122, speed: 8.4, who: { cast: "elder", tall: 0.94, wear: { skin: [0.35, 0.2, 0.14], hair: [0.3, 0.29, 0.27], top: [0.16, 0.05, 0.03], second: [0.1, 0.1, 0.09] } }, oranges: true }],
-  martes: [{ kind: "hatch", paint: [0.3, 0.31, 0.32, 1, 1], at: 6, ahead: 150, speed: 11.5, who: { cast: "suit", tall: 0.92, wear: { hair: [0.02, 0.018, 0.016], top: [0.05, 0.055, 0.07], second: [0.5, 0.48, 0.44] } } }, { kind: "city", paint: [0.54, 0.52, 0.455], at: 128, ahead: 150, speed: 10.5, who: { cast: "woman", tall: 0.97, wear: { skin: [0.42, 0.265, 0.2], hair: [0.07, 0.034, 0.018], top: [0.24, 0.05, 0.05] } } }],
+  martes: [{ kind: "box", paint: [0.3, 0.31, 0.32, 1, 1], at: 6, ahead: 150, speed: 11.5, who: { cast: "suit", tall: 0.92, wear: { hair: [0.02, 0.018, 0.016], top: [0.05, 0.055, 0.07], second: [0.5, 0.48, 0.44] } } }, { kind: "five", paint: [0.54, 0.52, 0.455], at: 128, ahead: 150, speed: 10.5, who: { cast: "woman", tall: 0.97, wear: { skin: [0.42, 0.265, 0.2], hair: [0.07, 0.034, 0.018], top: [0.24, 0.05, 0.05] } } }],
 };
 const LIT = new Color(1, 0.86, 0.62);
 /** Where the headlights of a model really are: the middle of each reflector. */
@@ -44,7 +44,7 @@ class Vehicle implements Oncoming {
     const k: Kind = KINDS[what.kind], shape = model.clone(true); this.s = start; this.v = what.speed; this.r = k.w + 0.75;
     outfit(shape, (l, n, m) => { if (n === "paint") undercoat(l, m, what.paint[3], what.paint[4]); if (n === "light_head") l.glow = this.glow; }, new Map<Material, any>());
     const wear = worn(what.at + 3.3, k.axle, 0.8), tint = new Color(what.paint[0], what.paint[1], what.paint[2]); shape.traverse((o) => { const m = o as Mesh; if (/^wheel/.test(o.name)) { this.wheels.push(o); o.traverse((q) => { if ((q as Mesh).isMesh) this.rims.push(q as Mesh); }); } if (o.name === "body") this.body = o; if (m.isMesh) { this.skins.push(m); m.castShadow = false; if ((m.material as Material).name === "paint") { m.userData.tint = tint; m.userData.wear = wear; } } });
-    plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "city" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
+    plateOn(shape, this.body ?? shape, what.kind, what.kind === "ape" ? "IO|418" : what.kind === "five" ? "IQ 302 OU" : "OU 307 QI"); this.root.add(shape); this.root.add(stains([{ m: new Matrix4().makeTranslation(0, 0.004, 0), w: k.w, l: k.l }]));
     // lamps look at whoever is in front of them: a patch that always faces the eye
     const flare = clear({ map: glare(), lit: 0, specular: 0, glow: new Vector3(LIT.r, LIT.g, LIT.b).multiplyScalar(place.plan.sky.sunElevation > 3 ? 5 : 16) }, "flare"); this.eyes = lampsOf(shape); for (const e of this.eyes) { const m = new Mesh(arrange(new PlaneGeometry(1, 1)), flare); m.position.copy(e); m.userData.unseen = true; this.lamps.push(m); this.root.add(m); }
     // and a little of what they throw reaches the road, even at sunset

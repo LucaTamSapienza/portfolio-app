@@ -1,0 +1,300 @@
+"""Real small cars, measured and drawn by people who owned one, dressed for our street.
+
+blender -b --factory-startup -P transplant.py -- <name> --src folder-of-downloads --out raw_dir
+
+Takes a model with a licence that allows it (CREDITS.md), throws away badges, plates, lettering, engine and spare wheel, puts it on our
+axes and on its real length, and calls every piece by what it is made of. No pictures: colour, dust and shade live in the points, how
+shiny a thing is lives in a sheet of 16 by 4 swatches that all these cars share. Writes <name>_0.glb (close up), <name>_1.glb (from
+across the road, no cabin) and <name>.json (where wheels, plates and lamps are). gltfpack does the rest, see transplant.sh.
+Stops if anything of the body passes in front of a wheel, or if a wheel does not touch the ground."""
+import json
+import math
+import os
+import re
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+import materials
+
+# what the sheet of swatches knows, in this order: metal and rough. The colour comes with the points
+SWATCH = ["blank", "flat", "plastic_black", "plastic_grey", "rubber", "seat", "cloth", "underbody", "black_hole", "rim_silver", "rim_white", "reflector", "chrome", "mirror", "lens_red", "lens_orange", "lamp_white", "trim_dark", "trim_light", "metal_dark"]
+OWN = {"blank": ((.8, .8, .8), 0, .10), "flat": ((.8, .8, .8), 0, .55), "rim_white": ((.40, .40, .385), 0, .42), "plastic_black": ((.033, .033, .034), 0, .58), "plastic_grey": ((.075, .077, .08), 0, .55), "rubber": ((.024, .024, .024), 0, .82), "seat": ((.055, .058, .068), 0, .92), "cloth": ((.10, .10, .108), 0, .95),
+       "trim_dark": ((.04, .04, .043), 0, .72), "underbody": ((.016, .015, .015), 0, .95), "rim_silver": ((.36, .365, .37), .55, .42)}
+PLAIN = {"paint": ((.8, .8, .8), 0, .42, 1), "glass_clear": ((.4, .42, .43), 0, .04, .10), "glass_side": ((.10, .13, .13), 0, .03, .30), "glass_red": ((.42, .006, .008), 0, .06, .42), "glass_orange": ((.70, .20, .012), 0, .10, .85), "light_head": ((.8, .8, .78), 0, .25, 1), "light_tail": ((.6, .02, .02), 0, .4, 1)}
+DUST = np.array([.235, .215, .185])
+look = lambda n: OWN.get(n) or materials.TABLE[n][:3]
+spot = lambda n: ((SWATCH.index(n) % 16 + .5) / 16, 1 - (SWATCH.index(n) // 16 + .5) / 4)
+
+# keep: (object name, material) -> what it is. First match wins, None throws the piece away
+CARS = {
+    "five": dict(src="auto-r5", length=3.60, budget=(30000, 5200), rules=[
+        (r"^text|^Object_|Material_003|^Material-material|", r"^(text|material_0|Material\.003|Material)$", None), (r"steel-material\.001$|steel-material\.002$|rubber-material\.01[012]$", "", None),
+        ("", "^paint", "paint"), (r"^glass", "", "glass_side"), ("", "^headlight", "glass_clear"), (r"light_blink-material\.001", "", "glass_orange"), ("", "^light_blink", "glass_orange"), ("", "^light_break", "glass_red"),
+        (r"^mirror-material(\.001|\.002|\.004)?$", "", "reflector"), ("", "^mirror", "mirror"), ("", "^cloth", "seat"), (r"plastic-material\.(006|007|011|012)$", "", "trim_dark"), (r"plastic-material\.008$", "", "plastic_black"), ("", r"^Light\.001", "plastic_black"), (r"steel-material\.(005|006|007)$", "", "rim_silver"),
+        ("", "^tire", "rubber"), ("", "^(rubber|Material.001)", "rubber"), ("", "^steel", "metal_dark")], wheel=(r"steel-material\.005$|^tire-material$", 1)),
+    "box": dict(src="auto-uno", length=3.65, budget=(31000, 5200), rules=[
+        (r"^Icosphere|^MOTOR_(MOTOR|PL)|ADESIVOS|PLACA|ESTEPE|PNEU\.004|CORPO_METAL\.001", "", None), ("", "PNEUS", None), (r"^RODA.*_METAL", "", "rim_silver"),
+        ("", "^LATARIA", "paint"), ("", "^(Glass|VIDROS)", "glass_side"), ("", "^LANTERNA_TRASEIRA", "glass_red"), ("", "^SETA", "glass_orange"), ("", r"^LANTERNA$", "glass_clear"), (r"^LANTERNAS_METAL", "", "reflector"), ("", "^ESPELHO", "mirror"), ("", "^CALOTAS", "rim_white"),
+        ("", "^BANCOS", "seat"), (r"^INTERNA", "PLASTICO2", "trim_light"), (r"^INTERNA", "", "trim_dark"), ("", "^METAL", "rubber"), ("", "", "plastic_black")], wheel=(r"^RODA TRASEIRA ESQ", 1), tyre=True, turn={"METAL": .16, "PRETO": .35},
+                cut=[(r"^CORPO_METAL", (-.08, -1.9, .6), (.08, -1.8, .72)), (r"^PORTA MALAS_PL", (-.46, 1.6, .66), (-.32, 1.8, .72))]),
+}
+
+
+def gather(c, src):
+    """Every triangle of the download with our name on it: [name, V, F, N per corner, what]."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=os.path.join(src, c["src"], "model.glb")); out = []
+    for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+        mat = o.material_slots[0].material.name if o.material_slots else ""; what = next((w for a, b, w in c["rules"] if re.search(a, o.name) and re.search(b, mat)), "plastic_black")
+        if what is None:
+            continue
+        less = next((v for k, v in c.get("turn", {}).items() if re.match(k, mat)), None)
+        if less and len(o.data.polygons) > 3000:
+            m = o.modifiers.new("d", "DECIMATE"); m.ratio = less
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); me.calc_loop_triangles(); M = np.array(o.matrix_world); n = len(me.vertices); V = np.empty(n * 3); me.vertices.foreach_get("co", V); V = V.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+        k = len(me.loop_triangles); F = np.empty(k * 3, int); me.loop_triangles.foreach_get("vertices", F); L = np.empty(k * 3, int); me.loop_triangles.foreach_get("loops", L); N = np.empty(len(me.loops) * 3); me.corner_normals.foreach_get("vector", N); N = N.reshape(-1, 3)[L] @ np.linalg.inv(M[:3, :3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+        if np.linalg.det(M[:3, :3]) < 0:
+            F = F.reshape(-1, 3)[:, ::-1].ravel(); N = N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)
+        out.append([o.name, V, F.reshape(-1, 3), N, what]); e.to_mesh_clear()
+    return out
+
+
+def lathe(profile, n, x0):
+    """Rings around X: profile is (x, r). Returns V, F."""
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False); V = np.array([[x0 + x, -r * np.cos(t), r * np.sin(t)] for x, r in profile for t in a]); F = []
+    for j in range(len(profile) - 1):
+        for i in range(n):
+            p, q = j * n + i, j * n + (i + 1) % n; F += [[p, q, q + n], [p, q + n, p + n]]
+    return V, np.array(F)
+
+
+def smooth(V, F, sharp=35):  # only for what is made here: small things
+    """Corner normals that stop at edges sharper than so many degrees."""
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); u = fn / np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12); by = {}
+    for t, f in enumerate(F):
+        for v in f:
+            by.setdefault(int(v), []).append(t)
+    c = math.cos(math.radians(sharp)); N = np.empty((len(F), 3, 3))
+    for t, f in enumerate(F):
+        for k, v in enumerate(f):
+            q = by[int(v)]; s = fn[[i for i in q if u[i] @ u[t] > c]].sum(0); N[t, k] = s / max(np.linalg.norm(s), 1e-12)
+    return N.reshape(-1, 3)
+
+
+def measure(c, P):
+    """Length to the real one, wheels on the ground, half way between the axles. Blender axes: the front looks at -Y."""
+    body = np.concatenate([p[1] for p in P if p[4] == "paint"]); every = np.concatenate([p[1] for p in P]); w = np.concatenate([p[1] for p in P if re.search(c["wheel"][0], p[0])]); front = np.concatenate([p[1] for p in P if p[4] in ("rim_silver", "rim_white") and p[1][:, 1].mean() < 0] or [w * [1, -1, 1]])
+    k = c["length"] / (every[:, 1].max() - every[:, 1].min()); mid = lambda q, i: (q[:, i].min() + q[:, i].max()) / 2
+    return k, mid(w, 1), mid(front, 1), mid(w, 2), body
+
+
+def build(name, src):
+    c = CARS[name]; P = gather(c, src); k, yr, yf, zc, _ = measure(c, P); cx = np.mean([[p[1][:, 0].min() + p[1][:, 0].max()] for p in P if p[4] == "paint" and np.ptp(p[1][:, 0]) > 1]) / 2
+    rim = [p for p in P if re.search(c["wheel"][0], p[0])]; side = np.concatenate([p[1] for p in rim]); left = side[side[:, 0] > cx]
+    for p in P:
+        p[1] = (p[1] - [cx, (yr + yf) / 2, zc]) * k
+    axle = (yr - yf) * k; left = (left - [cx, yr, zc]) * k; r_rim = left[:, 2].max(); tyre = [p for p in rim if p[4] == "rubber"]; R = max((p[1][:, 2].max() for p in tyre), default=0) or c.get("R", .272); lift = np.array([0, 0, R])
+    for p in P:
+        p[1] = p[1] + lift
+    # makers' marks that have no name of their own: every triangle inside these boxes
+    for a, lo, hi in c.get("cut", []):
+        for p in P:
+            if re.search(a, p[0]) and p[4] != "paint":
+                T = p[1][p[2]]; keep = ~((T > lo) & (T < hi)).all((1, 2)); p[2], p[3] = p[2][keep], p[3].reshape(-1, 3, 3)[keep].reshape(-1, 3)
+    # one wheel, the straight one behind on the left, four times
+    track = left[:, 0].max() - (.085 if tyre else .078); wheel = []
+    wheels_at = {"fl": (track, -axle / 2), "fr": (-track, -axle / 2), "rl": (track, axle / 2), "rr": (-track, axle / 2)}
+    is_wheel = lambda p: p[4] in ("rim_silver", "rim_white") or (p[4] == "rubber" and re.search("^tire|PNEU", p[0]))
+    for p in rim:
+        V = p[1]; keep = (V[p[2]].mean(1)[:, 0] > 0); wheel.append([p[0], V - [track, axle / 2, R], p[2][keep], p[3].reshape(-1, 3, 3)[keep].reshape(-1, 3), p[4]])
+    if c.get("tyre"):
+        W = .078; r = r_rim + .006; V, F = lathe([(-W + .012, r - .01), (-W, r + .02), (-W - .004, (r + R) / 2), (-W + .004, R - .012), (-W + .02, R - .002), (-.012, R), (-.010, R - .005), (.010, R - .005), (.012, R), (W - .02, R - .002), (W - .004, R - .012), (W + .004, (r + R) / 2), (W, r + .02), (W - .012, r - .01), (W - .03, r - .014)], 44, 0)
+        wheel.append(["tyre", V, F, smooth(V, F, 50), "rubber"])
+    # a hole between the spokes is a hole: a dark disc, a drum
+    V, F = lathe([(-.05, .001), (-.05, r_rim + .004), (.0, r_rim + .004)], 24, 0); wheel.append(["drum", V, F, smooth(V, F), "black_hole"])
+    body = [p for p in P if not is_wheel(p) and not re.search(c["wheel"][0], p[0])]
+    return c, body, wheel, wheels_at, R, axle, track
+
+
+def tidy(body, wheels_at, R, axle, track):
+    """What nobody draws because nobody lies on the ground: a floor, and a black arch behind every wheel."""
+    paint = np.concatenate([p[1] for p in body if p[4] == "paint"]); y0, y1 = paint[:, 1].min(), paint[:, 1].max(); out = []
+    def box(x0, x1, a, b, z0, z1):
+        V = np.array([[x, y, z] for x in (x0, x1) for y in (a, b) for z in (z0, z1)], float); F = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]]); out.append(["floor", V, F, smooth(V, F), "underbody"])
+    w = track - .13; box(-w, w, y0 + .30, y1 - .34, .21, .27); box(-w - .10, w + .10, -axle / 2 + R + .07, axle / 2 - R - .07, .21, .27); box(-.09, .09, y1 - .60, y1 - .3, .17, .22)
+    for x, y in wheels_at.values():
+        s = math.copysign(1, x); a = np.radians(np.linspace(-12, 192, 15)); r = R + .05; arc = lambda X, q: [[X, y - q * math.cos(t), R + q * math.sin(t)] for t in a]; V = np.array(arc(x + s * .045, r) + arc(x - s * .13, r) + arc(x - s * .13, .04)); n = len(a); F = []
+        for j in (0, 1):
+            for i in range(n - 1):
+                p = j * n + i; F += [[p, p + 1, p + n + 1], [p, p + n + 1, p + n]]
+        F = np.array(F); out.append(["arch", V, F if s > 0 else F[:, ::-1], None, "underbody"])
+    for p in out:
+        if p[3] is None:
+            p[3] = smooth(p[1], p[2])
+    return out
+
+
+def bulbs(body):
+    """The game lights them and looks from them: a small disc in the middle of every headlamp."""
+    lens = [p[1] for p in body if p[4] == "glass_clear"]; V = np.concatenate(lens); out = []
+    for s in (1, -1):
+        q = V[V[:, 0] * s > 0]; m = (q.min(0) + q.max(0)) / 2; a = np.linspace(0, 2 * np.pi, 10, endpoint=False); D = np.array([[m[0], q[:, 1].min() + .035, m[2]]] + [[m[0] + .024 * math.cos(t), q[:, 1].min() + .042, m[2] + .024 * math.sin(t)] for t in a]); F = np.array([[0, 1 + i, 1 + (i + 1) % 10] for i in range(10)]); out.append(["bulb", D, F, smooth(D, F, 80), "light_head"])
+    return out
+
+
+GLASS = ("glass_clear", "glass_side", "glass_red", "glass_orange")
+def shade(parts, solid, samples=32):
+    """How much sky reaches each point. The paint is asked a hand off the surface, or every joint would leave a stain as large as a door; for the rest Cycles does it, point by point, on the processor."""
+    T = [p for p in solid if p[4] not in GLASS]; V = np.concatenate([p[1] for p in T] + [np.array([[-9, -9, 0], [9, -9, 0], [9, 9, 0], [-9, 9, 0.]])]); o = 0; F = []
+    for p in T:
+        F += (p[2] + o).tolist(); o += len(p[1])
+    F += [[o, o + 1, o + 2], [o, o + 2, o + 3]]; out = [np.ones(len(p[1])) for p in parts]; tree = None
+    for k, p in enumerate(parts):
+        if p[4] != "paint":
+            continue
+        tree = tree or BVHTree.FromPolygons(V.tolist(), F); g = (1 + 5 ** .5) / 2; rays = 14; i = np.arange(rays) + .5; ph = 2 * np.pi * i / g; r = np.sqrt(i / rays); D = np.stack([r * np.cos(ph), r * np.sin(ph), np.sqrt(1 - i / rays)], 1)
+        N = np.zeros_like(p[1]); np.add.at(N, p[2].ravel(), p[3]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); used = np.unique(p[2]); _, first, back = np.unique(np.round(np.concatenate([p[1][used] / .01, N[used] * 3], 1)).astype(int), axis=0, return_index=True, return_inverse=True); got = np.ones(len(first)); at = used[first]; n = N[at]
+        t = np.cross(n, np.where(np.abs(n[:, 2:]) < .9, [[0, 0, 1.]], [[1., 0, 0]])); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9); W = np.einsum("rk,nkj->nrj", D, np.stack([t, np.cross(n, t), n], 1)).tolist(); Q = (p[1][at] + n * .02).tolist()
+        for m, (q, ws) in enumerate(zip(Q, W)):
+            q = Vector(q); got[m] = sum(1 if (h := tree.ray_cast(q, Vector(w), .7)[3]) is None else (h / .7) ** 1.5 for w in ws) / rays
+        out[k][used] = got[back.ravel()]
+    me = bpy.data.meshes.new("shade"); me.from_pydata(V.tolist(), [], F); a = me.color_attributes.new("ao", "FLOAT_COLOR", "POINT"); me.color_attributes.active_color = a; me.uv_layers.new(name="u"); o = bpy.data.objects.new("shade", me); S = bpy.context.scene; S.collection.objects.link(o)
+    me.materials.append(bpy.data.materials.new("m")); bpy.ops.preferences.addon_enable(module="cycles"); S.render.engine = "CYCLES"; S.cycles.device = "CPU"; S.cycles.samples = samples; S.world = S.world or bpy.data.worlds.new("w"); S.world.light_settings.distance = .45; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.bake(type="AO", target="VERTEX_COLORS"); q = np.empty(len(V) * 4, np.float32); a = me.color_attributes["ao"]; a.data.foreach_get("color", q); q = q.reshape(-1, 4)[:, 0]; bpy.data.objects.remove(o); at = {}; n = 0
+    for p in T:
+        at[id(p)] = q[n:n + len(p[1])]; n += len(p[1])
+    for k, p in enumerate(parts):
+        if p[4] not in GLASS and p[4] != "paint" and p[4] not in PLAIN and id(p) in at:
+            out[k] = np.clip(at[id(p)], 0, 1)
+    return out
+
+
+def dye(p, ao):
+    """The colour of each point: what it is made of, how dark it is there, what the road has thrown at it."""
+    col = np.array(PLAIN[p[4]][0] if p[4] in PLAIN else look(p[4])[0]); n = len(p[1])
+    if p[4] == "paint":
+        return np.repeat((.8 * (.35 + .65 * ao))[:, None], 3, 1)
+    if p[4] in PLAIN:
+        return np.ones((n, 3))
+    C = np.repeat(col[None], n, 0)
+    if p[4] in ("plastic_black", "plastic_grey", "rubber", "rim_silver", "rim_white", "trim_dark"):
+        z = p[1][:, 2] + (.3 if p[0] in ("tyre",) or "tire" in p[0] else 0); d = np.clip((.42 - z) / .34, 0, 1) * .16; C = C * (1 - d[:, None]) + DUST * d[:, None]
+    return C * (.18 + .82 * ao[:, None])
+
+
+def guard(name, body, wheel, wheels_at, R):
+    """From the side a wheel is whole: nothing of the car passes in front of it. And it stands on the ground."""
+    foot = min(p[1][:, 2].min() for p in wheel) + R
+    if abs(foot) > .012:
+        raise SystemExit(f"GUARD {name}: the wheels stop {foot:.3f} m from the ground")
+    T = [(p[1], p[2], p[0], p[4]) for p in body if p[4] not in ("underbody",)]; V = np.concatenate([t[0] for t in T]); F = []; who = []; o = 0
+    for v, f, n, w in T:
+        F += (f + o).tolist(); who += [f"{n} ({w})"] * len(f); o += len(v)
+    tree = BVHTree.FromPolygons(V.tolist(), F); bad = {}
+    for w, (x, y) in wheels_at.items():
+        s = math.copysign(1, x)
+        for a in np.linspace(-.8, .8, 9):
+            for z in np.linspace(.03, R * 1.05, 7):
+                if math.hypot(a * R, z - R) > R * .93:
+                    continue
+                h = tree.ray_cast(Vector((x + s * .6, y + a * R, z)), Vector((-s, 0, 0)), .6 - .02)
+                if h[0] is not None:
+                    bad[f"{w}: {who[h[2]]}"] = bad.get(f"{w}: {who[h[2]]}", 0) + 1
+    if bad:
+        raise SystemExit(f"GUARD {name}: something passes in front of a wheel {bad}")
+    print("GUARD", name, "wheels are whole")
+
+
+def mesh(name, parts, colours):
+    """One mesh, one material slot for each kind of thing."""
+    slot = lambda w: w if w in PLAIN else "atlas"; names = sorted({slot(p[4]) for p in parts}, key=lambda n: (n != "atlas", n != "paint", n)); V, F, N, C, U, M = [], [], [], [], [], []; o = 0
+    for p, c in zip(parts, colours):
+        V.append(p[1]); F.append(p[2] + o); N.append(p[3]); C.append(c); o += len(p[1]); u = spot(p[4] if p[4] in SWATCH else "blank"); U.append(np.tile(u, (len(p[2]) * 3, 1))); M.append(np.full(len(p[2]), names.index(slot(p[4]))))
+    V, F, N, C, U, M = (np.concatenate(q) for q in (V, F, N, C, U, M)); me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F.tolist()); me.uv_layers.new(name="UVMap").data.foreach_set("uv", U.ravel()); me.polygons.foreach_set("material_index", M); me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+    a = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT"); a.data.foreach_set("color", np.concatenate([C, np.ones((len(C), 1))], 1).ravel()); me.color_attributes.active_color = a; me.normals_split_custom_set(N.tolist())
+    for n in names:
+        me.materials.append(matter(n))
+    return me
+
+
+SHEETS = {}
+def sheet():
+    if SHEETS:
+        return SHEETS["c"], SHEETS["o"]
+    for k in "co":
+        i = bpy.data.images.new("swatch_" + k, 256, 64, is_data=k == "o"); px = np.ones((64, 256, 4), np.float32)
+        for j, n in enumerate(SWATCH):
+            if k == "o":
+                _, m, r = look(n); y = 64 - 16 * (j // 16 + 1); px[y:y + 16, (j % 16) * 16:(j % 16 + 1) * 16, :3] = (1, r, m)
+        i.pixels.foreach_set(px.ravel()); i.pack(); SHEETS[k] = i
+    return SHEETS["c"], SHEETS["o"]
+
+
+def matter(n):
+    if n in bpy.data.materials:
+        return bpy.data.materials[n]
+    m = bpy.data.materials.new(n); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
+    if n == "atlas":
+        c, o = sheet(); tc, to = (nt.nodes.new("ShaderNodeTexImage") for _ in range(2)); tc.image, to.image = c, o; sep = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(tc.outputs[0], b.inputs["Base Color"]); nt.links.new(to.outputs[0], sep.inputs[0]); nt.links.new(sep.outputs[1], b.inputs["Roughness"]); nt.links.new(sep.outputs[2], b.inputs["Metallic"])
+    else:
+        col, me, r, al = PLAIN[n]; b.inputs["Base Color"].default_value = (*((1, 1, 1) if n == "paint" else col), 1); b.inputs["Metallic"].default_value = me; b.inputs["Roughness"].default_value = r; b.inputs["Alpha"].default_value = al
+        if al < 1:
+            m.surface_render_method = "BLENDED"
+        if n == "paint":
+            b.inputs["Coat Weight"].default_value = 1
+    return m
+
+
+def export(path, objects):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objects:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB", export_yup=True, export_image_format="WEBP", export_image_quality=100, export_animations=False, export_lights=False, export_cameras=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+
+
+def main():
+    t0 = time.time()
+    a = sys.argv[sys.argv.index("--") + 1:]; name = a[0]; opt = lambda k: a[a.index(k) + 1]; out = os.path.abspath(opt("--out")); os.makedirs(out, exist_ok=True)
+    c, body, wheel, at, R, axle, track = build(name, opt("--src")); guard(name, body, wheel, at, R); under = tidy(body, at, R, axle, track); lamps = bulbs(body); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene.collection; meta = dict(R=round(R, 4), track=round(track, 4), axle=round(axle, 4), half=c["length"] / 2)
+    mirrored = lambda x: 0 if x > 0 else math.pi
+    def placed(p, x, y):
+        s = 1 if x > 0 else -1; return [p[0], p[1] * [s, s, 1] + [x, y, R], p[2], p[3] * [s, s, 1], p[4]]
+    set_ = [placed(p, *q) for q in at.values() for p in wheel]; parts = body + under + lamps; ao = shade(parts, parts + set_); colours = [dye(p, o) for p, o in zip(parts, ao)]; dark = {id(p): o for p, o in zip(parts, ao)}; wc = [dye(p, o) for p, o in zip(wheel, shade(wheel, wheel))]
+    col = np.concatenate([p[1] for p in body if p[4] == "paint"]); meta.update(low=col.min(0).round(3).tolist(), high=col.max(0).round(3).tolist(), glass={w: np.concatenate([p[1] for p in body if p[4] == w]).min(0).round(3).tolist() + np.concatenate([p[1] for p in body if p[4] == w]).max(0).round(3).tolist() for w in {p[4] for p in body if p[4] in PLAIN}}, lamps=[p[1][0].round(3).tolist() for p in lamps])
+    # the windscreen is clear, the windows at the sides are not: whichever pane looks ahead. It is asked of every triangle, some cars have all their glass in one piece
+    glass = [(i, p) for i, p in enumerate(parts) if p[4] == "glass_side"]; extra, ec = [], []
+    for i, p in glass:
+        n = np.cross(p[1][p[2][:, 1]] - p[1][p[2][:, 0]], p[1][p[2][:, 2]] - p[1][p[2][:, 0]]); m = p[1][p[2]].mean(1); f = (np.abs(n[:, 1]) + np.abs(n[:, 2]) > np.abs(n[:, 0]) * 1.2) & (m[:, 1] < -.15)
+        if f.any():
+            N3 = p[3].reshape(-1, 3, 3); extra.append(["screen", p[1], p[2][f], N3[f].reshape(-1, 3), "glass_clear"]); ec.append(colours[i]); p[2], p[3] = p[2][~f], N3[~f].reshape(-1, 3)
+    parts, colours = map(list, zip(*[(p, k) for p, k in zip(parts + extra, colours + ec) if len(p[2])]))
+    root = bpy.data.objects.new("root", None); S.objects.link(root); b = bpy.data.objects.new("body", mesh("body", parts, colours)); S.objects.link(b); b.parent = root; wm = mesh("wheel", wheel, wc); near = [root, b]
+    for w, (x, y) in at.items():
+        o = bpy.data.objects.new("wheel_" + w, wm); S.objects.link(o); o.parent = root; o.location = (x, y, R); o.rotation_euler = (0, 0, mirrored(x)); near.append(o)
+    export(os.path.join(out, name + "_0.glb"), near); n0 = sum(len(p[2]) for p in parts) + 4 * sum(len(p[2]) for p in wheel)
+    # from across the road there is no cabin: glass is a dark mirror there. Lenses are painted plastic
+    light = dark; far, fc = [], []; swap = {"glass_red": "light_tail", "glass_orange": "lens_orange", "glass_clear": "lamp_white", "light_head": None, "reflector": None, "mirror": "chrome", "seat": None, "cloth": None, "trim_light": None}
+    for p, k in list(zip(parts, colours)) + [(q, None) for q in set_]:
+        inside = p[4] in ("seat", "cloth", "trim_dark", "trim_light") or p[0] == "bulb"
+        if inside:
+            continue
+        w = "glass_side" if p[0] == "screen" else swap.get(p[4], p[4])
+        if w is None:
+            continue
+        o = light.get(id(p)); f, n = p[2], p[3]
+        if o is not None and w not in ("paint", "glass_side"):
+            seen = o[f].max(1) > .2; f, n = f[seen], n.reshape(-1, 3, 3)[seen].reshape(-1, 3)
+        if not len(f):
+            continue
+        q = [p[0], p[1], f, n, w]; far.append(q); fc.append(k if k is not None and w == p[4] else dye(q, np.ones(len(q[1])) * .8))
+    for o in near[1:]:
+        S.objects.unlink(o)
+    f = bpy.data.objects.new("body", mesh("far", far, fc)); S.objects.link(f); f.parent = root; f.name = "body"; export(os.path.join(out, name + "_1.glb"), [root, f]); json.dump(meta, open(os.path.join(out, name + ".json"), "w"))
+    print("TRIS", name, n0, sum(len(p[2]) for p in far), round(time.time() - t0), "s", json.dumps(meta))
+
+
+main()

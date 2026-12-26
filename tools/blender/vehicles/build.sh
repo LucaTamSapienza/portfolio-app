@@ -23,4 +23,5 @@ share() { awk -v w=$WANT -v h=$1 -v k=$2 'BEGIN { s = k * w / h; printf "%.4f", 
 R=$(pack 1); KEEP=1.0000
 for i in 1 2; do D=$(drawn "$R"); (( D > WANT )) && { KEEP=$(share $D $KEEP); R=$(pack $KEEP); }; done
 print "$R" "(keep $KEEP)"
+[[ $MAKE == car.py && $L == 0 ]] && $H/whole.sh $OUT
 ls -la $OUT | awk '{print $5, $NF}'

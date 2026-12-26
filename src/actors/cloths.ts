@@ -18,7 +18,7 @@ const KINDS: Kind[] = [
   { test: /^(backpack_fabric|strap)/, hem: [0.15, 0.8], fibres: [0.016, 0.04], dark: 0.85, rough: 0.74, specular: 0.8, day: [1.55, 1.52, 1.55], night: [1.32, 1.3], low: [1.6, 2], eye: 0.52, grey: 0, sun: [0.24, 0.4, 0.4], indoors: [0.6, 0.85, 1.36] },
   { test: /^(plastic|lining|zip|reflective)/, hem: [0.12, 0.6], fibres: [0.02, 0.05], dark: 1, rough: 0.6, specular: 1.2, day: [1.3, 1.3, 1.3], night: [1.5, 2], low: [1.4, 1.4], eye: 0.4, grey: 0 },
   // the scooter under him: black plastic between floodlit walls takes their colour, and the eye still calls it black
-  { test: /^(atlas|paint)$/, hem: [0.05, 2], fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0, noon: 1.35 },
+  { /* graphite, not mud: past the floodlit wall its flat light used to be three times what it is, and shield, saddle and tyres came out of the same brown clay. What tells them apart at night is what they mirror */ test: /^(atlas|paint)$/, hem: [0.025, 0.35], fibres: [0, 0], dark: 0.92, rough: 0.85, specular: 0.6, day: [0.7, 0.7, 0.72], night: [0.72, 1], low: [1, 1], eye: 0.5, grey: 0, noon: 1.35 },
 ];
 
 /** Colour of the wool and of the denim in their picture, on average: the loose fibres on an edge are made of the same stuff. */
