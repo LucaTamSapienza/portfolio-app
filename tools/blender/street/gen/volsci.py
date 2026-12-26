@@ -7,7 +7,7 @@ from .mesh import UP, v3, unit, hexrgb
 from . import blind, parts as K, potted, skin, letters, campus
 from .audit import reach
 from .parts import X, Y, Z, col
-from .palazzo import Wall, COLORS, STONES, sides, hue, top, balcony
+from .palazzo import Wall, COLORS, STONES, sides, hue, top, balcony, shown, yard
 from .borgata import SHUTTER, IRON, shade
 
 STATES = {"shut": (0, 0, 0, 0), "ajar": (.42, .20, 0, 0), "open": (2.98, 2.93, 0, 0), "one": (0, 2.9, 0, 0), "flap": (0, 0, .62, .50), "flap1": (0, .10, .55, 0), "crook": (2.72, .5, 0, 0)}
@@ -194,6 +194,7 @@ def palace(S, b):
             if T + .5 > by + .2: skin.wall(o, by - .3, T + .5, tint=shade("#a99f8f", rng), eaves=True)
             continue
         if kind == "back":
+            if shown(S, b, a, U, w, N): yard(S, b, o, w, n, fl, H0, H, T, y0, shut, iron, stone, i, ("win_back2", back)); continue
             for f in range(n):
                 for u in np.arange(1.8, w - 1.2, 3.6): y = fl + (0 if f == 0 else H0 + (f - 1) * H) + 1; o.hole(u, y, 1.0, 1.7); o.part("win_back2", back, u, y, color=shut)
             skin.wall(o, y0, T + .3); continue

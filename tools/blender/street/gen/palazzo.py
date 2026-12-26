@@ -1,7 +1,7 @@
 """City buildings: the Umbertine blocks of 1890, the travertine of the university. The palazzine of the sixties are in flats.py.
 They share one idea of wall: openings first, then the skin around them, then what sticks out."""
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from .mesh import LENT, UP, v3, unit, hexrgb
 from . import blind, parts as K, potted
 from .audit import Front
@@ -95,6 +95,16 @@ def sides(S, b):
             if o is not b and o["floors"] and all(Polygon(o["poly"]).contains(t) for t in ends): by = max(by, o["y"] + .12 + HEIGHT.get(o["style"], lambda f: f * 3.2)(o["floors"]))
         d = min(abs(r.project(m[None])[1][0]) - r.width / 2 for r in roads); kind = "front" if i in b["fronts"] else "party" if by else "side" if d < 12 else "back"; out.append((i, a, v3(U[0], 0, U[1]), w, v3(n[0], 0, n[1]), kind, by))
     return poly, out
+def shown(S, b, a, U, w, N, far=130):
+    """Is a side that turns its back really behind? Not if whoever rides past has it before his eyes for ten metres of road with nothing in between."""
+    m = np.asarray(a, float) + U[[0, 2]] * w / 2; n = N[[0, 2]]; near = [Polygon(o["poly"]) for o in S.plan.d["buildings"] if o is not b and o["floors"] and len(o["poly"]) > 2 and Polygon(o["poly"]).distance(Point(*m)) < far]; hits = 0; line = np.array([q[:2] for q in S.plan.d["route"]], float)
+    for e in line:
+        v = e - m
+        if 6 < np.hypot(*v) < far and v @ n > .22 * np.hypot(*v) and not any(LineString([e, m + n * .6]).intersects(q) for q in near): hits += 1
+    return hits >= 7
+def room(S, b, o, u, out=1.9, half=1.5):
+    """Does a balcony fit here, or would it touch the house next door?"""
+    q = [Point(*o.at(u + k, 0, out)[[0, 2]]) for k in (-half, half)]; return all(Polygon(c["poly"]).distance(t) > .9 for c in S.plan.d["buildings"] if c is not b and len(c["poly"]) > 2 for t in q)
 HEIGHT = {"umbertino": lambda f: 4.7 + (f - 1) * 3.85, "palazzina": lambda f: f * 3.2 + .6, "rationalist": lambda f: f * 4.1, "rettorato": lambda f: 16.7}
 
 def top(S, ch, poly, y, rng, kind="flat"):
@@ -123,6 +133,7 @@ def umbertino(S, b):
             if T + .5 > by + .2: o.skin(by - .3, T + .5, foot=False, tint=shade("#a99f8f", rng))
             continue
         if kind == "back":
+            if shown(S, b, a, U, w, N): yard(S, b, o, w, n, fl, H0, H, T, y0, shut, iron, stone, i); continue
             for f in range(n):
                 for u in np.arange(1.8, w - 1.2, 3.6): y = fl + (0 if f == 0 else H0 + (f - 1) * H) + 1; o.hole(u, y, 1.0, 1.7); o.part("win_back", K.window(1.0, 1.7, "roll:0.4"), u, y, color=shut)
             o.skin(y0, T + .3); continue
@@ -176,6 +187,25 @@ def umbertino(S, b):
             for u in np.arange(min(w / 2, 5.0), w - 2, 15.0):
                 u = min(us, key=lambda q: abs(q - u)) + w / nb / 2 if nb > 1 else u; u = min(u, w - .6); q = o.at(u, fl + 4.0, .02); o.part("lantern", K.lantern(), u, fl + 4.0, .02); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N * .72 - UP * .05), 0])
     top(S, ch, poly, T + .3, rng)
+
+def yard(S, b, o, w, n, fl, H0, H, T, y0, shut, iron, stone, i, half=None):
+    """The side over the courtyard, when one sees it. No architect drew it: a column of kitchens with a balcony each, one of bathrooms added when the water came upstairs, and
+    the rest are windows that nobody ever made to match. A few kinds of window for all of them, because every new kind is one more call."""
+    from . import skin
+    half = half or ("win_back", K.window(1.0, 1.7, "roll:0.4")); rng = np.random.default_rng([b["seed"], i, 1890]); D_ = skin.Damp(b["seed"] * 31 + i, .8, .4, .5, True, slow=.36, dark=.34); D_.splash = .40, .3; o.levels = [fl + H0 + (f - 1) * H for f in range(1, n)]; us = np.arange(1.8, w - 1.2, 3.6); us = us + (w - us[0] - us[-1]) / 2; k_ = len(us); bath = int(rng.integers(k_)) if k_ > 2 else -1; free = [k for k in range(k_) if k != bath and w > 6 and room(S, b, o, us[k])]; cook = int(rng.choice(free)) if free else -1; last = None
+    for f in range(n):
+        y = fl + (0 if f == 0 else H0 + (f - 1) * H)
+        for k, u in enumerate(us):
+            if k == bath: o.hole(u, y + 1.75, .6, .95, .24); o.part("win_bath", K.window(.6, .95, "plain", .24), u, y + 1.75, 0, shut); o.part("sill_0.6", K.sill(.6), u, y + 1.75, 0, stone); continue
+            if k == cook and f: o.hole(u, y + .06, 1.0, 2.6, .24); o.part("win_kitchen", K.window(1.0, 2.6, "roll:0.3", .24), u, y + .06, 0, shut); balcony(o, u, y, 2.6, rng, iron, stone, 1.15); rng.random() < .4 and K.laundry(S, o.name, o.at, o.yaw, u, y + 1.02, 1.17); continue
+            r = str(rng.choice([q for q in ("0", "0.4", "1") if q != last])); last = r; o.hole(u, y + 1, 1.0, 1.7, .24); o.part(*(half if r == "0.4" else ("win_back" + r, K.window(1.0, 1.7, "roll:" + r, .24))), u, y + 1, 0, shut); [rng.random() < .6 and D_.run(u + q, y + .95, rng.uniform(.5, 1.8), rng.uniform(.05, .12), rng.uniform(.25, .5)) for q in (-.54, .54)]; o.part("sill_1.0", K.sill(1.0), u, y + 1, 0, stone)
+            if f and rng.random() < .16 and u + 1.5 < w: o.hang("aircon", K.aircon, u + 1.1, y + .5)
+    for _ in range(3): D_.run(rng.uniform(.4, w - .4), T - .05, rng.uniform(1.4, 4.0), rng.uniform(.14, .32), rng.uniform(.25, .42))
+    skin.wall(o, y0, T, damp=D_, fine=T - .1, step=1.1, eaves=True); o.band(fl + H0 - .2, [(0, 0), (.05, .015), (.06, .15), (0, .17)], col=stone, mask=(.2, 0, .2, 0), dens=4)
+    o.band(T - .30, [(0, 0), (.06, .01), (.08, .14), (.34, .18), (.36, .34), (.30, .37), (0, .60)], col=stone, mask=(.35, 0, .4, 0), dens=4)
+    if bath >= 0:
+        u, y = us[bath] + .62, o.g0 + .1
+        while y < T - .5: l = min(3.0, T - .35 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, .02, "#8d7f6c"); y += l
 
 def slabs(S, o, ch, x0, x1, y0, top, col, seed):
     """The plinth of a house on a street where headlights pass: slabs of travertine a stride long, five centimetres out of the wall, every one its own tone, a coping on them and a black joint between two. At a corner the two sides meet in an edge, they do not melt into each other."""

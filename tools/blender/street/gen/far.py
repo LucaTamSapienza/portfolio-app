@@ -47,6 +47,11 @@ def open_(plan, eyes, q):
 def garden(S, cx, cz, U, W, w, d, base, rng):
     """At its feet: a few trees nobody planted, never against a door."""
     for _ in range(6): sg = rng.choice([-1, 1]); q = v3(cx, 0, cz) + (U * rng.uniform(-.7, .7) * w + W * sg * (d / 2 + rng.uniform(5, 10)) if rng.random() < .6 else W * rng.uniform(-.7, .7) * d + U * sg * (w / 2 + rng.uniform(5, 10))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.7), rng)
+# where somebody stands still long enough to count the balconies of what is behind him: the yard of the house, the camera at its door
+YARD = {"borgata": ((5.0, 92.0), 27, 58, 270)}
+def posed(S, x, z):
+    if S.plan.name not in YARD: return False
+    (a, b), lo, hi, far = YARD[S.plan.name]; return np.hypot(x - a, z - b) < far and lo < np.degrees(np.arctan2(b - z, x - a)) < hi
 def city(S, A, base):
     odd = np.random.default_rng(1961); green = np.random.default_rng(1962); rng = np.random.default_rng(sum(map(ord, S.plan.name))); x0, z0, x1, z1 = S.plan.d["bounds"]; near = A["near"]; st = A["step"]; keep = unary_union([r.ribbon(-r.width / 2 - near, r.width / 2 + near) for r in S.plan.roads.values()] + [Polygon(b["poly"]).buffer(6) for b in S.plan.d["buildings"]] + [S.plan.banks.buffer(5)] + ([sbox(-125, -85, 125, 85)] if S.plan.name == "colosseo" else []) + corso.room(S.plan) + [landmarks.room(S.plan, 13)]); meadow = landmarks.room(S.plan, 95); mouth = [(p["x"], p["z"], p["yaw"]) for p in S.plan.d["portals"].values()]
     turn = rng.uniform(-.2, .2); cs, sn = np.cos(turn), np.sin(turn); reach = 230; n = 0
@@ -81,10 +86,10 @@ def city(S, A, base):
             for sg, ax, l, dd in ((1, W, w, d), (-1, W, w, d), (1, U, d, w), (-1, U, d, w)):       # columns of balconies and the storey lines
                 V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2; R_ = V_ if np.cross(V_, UP) @ (ax * sg) > 0 else -V_; S.__dict__.setdefault("eaves", []).append((fr + UP * (y + h), ax * sg))      # the cornice looks outwards on all four sides: on two it looked into the house, and one saw the sky between the wall and its roof
                 S.bag.box("farb", "far", fr + UP * (y + h + .15) + ax * sg * .15, R_, UP, np.cross(R_, UP), (l + .8, .5, .5) , tint=(*np.clip(col * .92, 0, 1), 0), mask=(1, 0, 0, 0), faces="fd", lm=False)
-                first, every = int(rng.integers(0, 2)), int(rng.choice([3.0, 6.0, 6.0, 9.0]) / 3); there = bool(near_ and l > 9 and out < A.get("balconies", 55)); k = round(l / 3); flip = (ax is W) == (sg < 0)
+                first, every = int(rng.integers(0, 2)), int(rng.choice([3.0, 6.0, 6.0, 9.0]) / 3); still = posed(S, cx, cz); there = bool((near_ or still) and l > 9 and out < (230 if still else A.get("balconies", 55))); every = min(every, 2) if still else every; k = round(l / 3); flip = (ax is W) == (sg < 0)
                 # the shader draws the windows, the slabs are real: this tells it in which columns to draw doors, counted as its own columns are
                 at0 = int(uv[0] / 3) + (k - 1 - first - every * ((k - 1 - first) // every) if flip else first); S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), seed), mask=(0, ((uv[1] + h) % 32) / 32, (at0 % every) / 8 if there else 0, every / 8 if there else 0), faces={(1, 1): "f", (1, 0): "b", (0, 1): "r", (0, 0): "l"}[(int(ax is W), int(sg > 0))], lm=False, uv0=uv)
-                if there: balconies(S, odd, fr, ax * sg, V_, l, y, int((h - 1) / 3.15), first, every, col, seed, out)
+                if there: balconies(S, np.random.default_rng(int(seed * 1e6) + 2 * sg + (ax is W)) if still else odd, fr, ax * sg, V_, l, y, int((h - 1) / 3.15), first, every, col, seed, out, .34 if still else .16)
             for _ in range(1 if A.get("balconies", 55) < 9 else 2): S.parts.place("antenna", K.antenna, v3(cx, y + h, cz) + U * rng.uniform(-.4, .4) * w + W * rng.uniform(-.4, .4) * d, rng.uniform(0, 6), rng.uniform(1.3, 2.0)) if out < 40 and rng.random() < .4 and S.plan.name != "colosseo" else None
             if rng.random() < .85 and not tiled: q = v3(cx, y + h + 1.2, cz) + U * rng.uniform(-.3, .3) * w; S.bag.box("far", "far", q, U, UP, np.cross(U, UP), (w * .22, 2.4, d * .4), tint=(*np.clip(col * .95, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             # what each owner put on the roof: a flat set back, and an aerial for every family. A phone does not count them
@@ -109,7 +114,7 @@ def hipped(S, O, U, W, w, d, rng):
         c = O + ax * sg * off; S.bag.box("farb", "far", c - UP * .05, al, UP, np.cross(al, UP), (l, .15, .15), tint=(.27, .165, .11, 0), mask=(1, 0, 0, 0), faces="fbd", lm=False)
         S.bag.box("farb", "far", c - ax * sg * (e / 2 + .02) - UP * .10, al, UP, np.cross(al, UP), (l - .1, .05, e), tint=(.33, .25, .18, 0), mask=(1, 0, 0, 0), faces="d", lm=False)
     for _ in range(int(rng.integers(1, 3))): q = P(rng.uniform(-.6, .6) * r, rise * .8, rng.uniform(-.3, .3) * b); S.bag.box("farb", "far", q + UP * .5, U, UP, np.cross(U, UP), (.9, 1.5, .55), tint=(.42, .30, .22, 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
-def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
+def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out, cloth=.16):
     """The balconies of one front: a slab, and on it either a parapet or a railing one looks through. Side by side they are one balcony from end to end, with a panel
     between two owners. Some have an awning out. The mask tells the shader (city, in wall.ts): (1, 0, 0, 0) paint, z a railing, z and w a railing with the wall behind it, w alone striped cloth."""
     U = U if np.cross(U, UP) @ N > 0 else -U; F = dict(lm=False); rails = seed < .6; clip = lambda c, a=seed: (*np.clip(c, 0, 1), a); slab = np.array(((.70, .67, .61), (.60, .55, .49), col * 1.22, (.74, .70, .60))[rng.integers(4)]); wall = np.array(((.72, .69, .62), col * 1.25, col * .74, (.62, .50, .40))[rng.integers(4)]); at = [-l / 2 + 1.5 + 3 * k for k in range(first, round(l / 3), every)]; at = [u if np.cross(U, UP) @ N > 0 else -u for u in at]
@@ -129,7 +134,7 @@ def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
             else: S.bag.box("farb", "far", fr + U * c + UP * (g + .62) + N * .53, U, UP, N, (w, .92, 1.06), tint=clip(wall * tone), mask=(1, 0, 0, 0), faces="lrf", **F)      # its back would lie on the wall of the house
             for u in np.arange(min(a, b), max(a, b) + .1, 3.0):
                 if u > min(a, b) + 1 and out < 40: S.bag.box("farb", "far", fr + U * (u - 1.5) + UP * (g + 1.05) + N * .5, U, UP, N, (.08, 1.8, 1.0), tint=clip(slab * .8), mask=(1, 0, 0, 0), faces="lrf", **F)      # between two owners
-                if rng.random() < .16 and out < 70:      # rolled out to the rail, or only half way
+                if rng.random() < cloth and (out < 70 or cloth > .3):      # rolled out to the rail, or only half way
                     d, drop = ((1.25, 1.0), (.8, .45), (1.25, .75))[rng.integers(3)]; top = fr + U * (u - 1.3) + UP * (g + 2.72) + N * .02; V = -(N * d - UP * drop); n = unit(np.cross(U, unit(V))); k = float(np.hypot(d, drop)); n = n if n[1] > 0 else -n
                     S.bag.quad("farb", "far", top - V, U, V, 2.6, k, tint=clip(dye), mask=lambda *_: (1, 0, 0, 1), N=n, **F); S.bag.quad("farb", "far", top - V - UP * .22, U, UP, 2.6, .22, tint=clip(dye * .9), mask=lambda *_: (1, 0, 0, 1), **F)
 def tree(S, q, base, k, rng):
