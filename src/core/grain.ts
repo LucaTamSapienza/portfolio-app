@@ -22,6 +22,7 @@ export const throwOf = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: numb
  *  frame after frame, and its grain stood still on it like the teeth of a comb. The squares of the frames keep time with nothing. */
 const chance = (by: number) => (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => (adds ? ((f.frameId % 8192) ** 2 * by) % 1 : 0));
 export const luck = chance(0.6180339887), fate = chance(0.7548776662);
-/** For dice that turn something round: sixteen frames go once round the whole circle, each as far as it can from those before it. Whatever stands still is added up without
- *  a trace of them, and what slides by never finds the same number twice in a row, as it would with equal steps. Times five, because the lens trembles in this same order: without it one side of every pixel only ever saw one side of the disc. */
-export const wheel = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => { if (!adds) return 0; let k = f.frameId % 16, r = 0; for (let i = 0; i < 4; i++) { r = r * 2 + (k & 1); k >>= 1; } return ((r * 5) % 16) / 16; });
+/** For dice that turn something round. The lens trembles by the halves and by the thirds of a pixel (Halton, bases 2 and 3), so these go by fifths: the third number of the
+ *  same family, which never falls into step with the other two. It did when it went by sixteenths: each side of a pixel saw always the same few sides of the sun, and every soft
+ *  shadow of the sunset had hair on it. Any five frames in a row go once round the circle, and what slides by does not find equal steps for longer than that. */
+export const wheel = (TSL as any).uniform(0).onFrameUpdate((f: { frameId: number }) => { if (!adds) return 0; let k = f.frameId % 15625, r = 0, part = 1; while (k > 0) { part /= 5; r += (k % 5) * part; k = Math.floor(k / 5); } return r; });
