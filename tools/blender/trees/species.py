@@ -36,7 +36,7 @@ def pine(seed, H, R, dome, bole, foot, forks, lean=(0, 0), pads=26, hang=6, squa
     pad_c = []; g = 2.399963; n = 900; q = np.sqrt((np.arange(n) + .5) / n); a = np.arange(n) * g; dome_y = lambda q: (dome - .55) * np.maximum(0, 1 - q ** 2.3) ** .62; steep = np.hypot(1, np.gradient(dome_y(q), q * (R - .75) + 1e-6)); D = np.stack([np.cos(a) * q * (R - .75), dome_y(q), np.sin(a) * q * (R - .75)], 1); D = D[rng.random(n) < np.clip(steep / 3, .25, 1)]
     pick = [int(np.argmax(D[:, 1]))]; far_ = np.linalg.norm(D - D[pick[0]], axis=1)      # always the point of the dome farthest from the cushions already there
     while len(pick) < pads: pick.append(int(np.argmax(far_ * rng.uniform(.88, 1, len(D))))); far_ = np.minimum(far_, np.linalg.norm(D - D[pick[-1]], axis=1))
-    for x, y, z in D[pick]: q = np.hypot(x, z) / (R - .75); s = rng.uniform(*pad) * (1.08 - .22 * q); pad_c.append((np.array([C[0] + x, base + y - .25 + rng.normal(0, .14), C[2] + z * squash]), s, s * rng.uniform(.46, .62)))
+    for x, y, z in D[pick]: q = np.hypot(x, z) / (R - .75); s = rng.uniform(*pad) * (1.08 - .22 * q) * rng.choice([.72, 1., 1.22], p=[.4, .38, .22]); pad_c.append((np.array([C[0] + x, base + y - .25 + rng.normal(0, .14), C[2] + z * squash]), s, s * rng.uniform(.46, .62)))
     for i in range(hang):
         a = rng.uniform(0, 6.28); r = rng.uniform(.45, .8) * R; pad_c.append((np.array([C[0] + np.cos(a) * r, base + rng.uniform(-.25, .5) - sag * rng.random(), C[2] + np.sin(a) * r * squash]), rng.uniform(.6, .95), rng.uniform(.28, .42)))
     # the fork: a few heavy limbs first, then everything else finds its way from them
@@ -71,7 +71,7 @@ def pine(seed, H, R, dome, bole, foot, forks, lean=(0, 0), pads=26, hang=6, squa
             else: r = side(grow, rng); it.append((p - grow * s * .52, r, grow, s, s, f"pine{rng.integers(3)}", V[q], t, sw, fl))
         m = Mesh(); cards(m, it, UV); return m
     puffs, sz, out = P - N * .1, size * (2600 / tufts), {}; ids = rng.permutation(len(P)); shade = dict(density=2.6, spread=.62, floor=.06)
-    for lod, limits, tris, k, flat in ((0, [(.12, 9, .6), (.05, 5, .7), (.026, 3, .8), (.0165, 3, 1.3)], 8900, .74, .26), (1, [(.12, 6, 1.1), (.05, 4, 1.3), (.03, 3, 1.7)], 2150, 1.27, .3)):
+    for lod, limits, tris, k, flat in ((0, [(.12, 9, .6), (.05, 5, .7), (.026, 3, .8), (.0165, 3, 1.3)], 9200, .78, .26), (1, [(.12, 6, 1.1), (.05, 4, 1.3), (.03, 3, 1.7)], 2700, 1.22, .3)):
         b = bark(w, "pine", foot, far, limits, .95, tone, .045); nb = sum(len(f) for f in b.F); n = min(len(ids), (tris - nb) // 2); out[lod] = (light(b, puffs, sz, **shade), light(leaf(ids[:n], k, flat), puffs, sz, **shade)); print(f"   lod{lod}: bark {nb}, cards {n} of {len(ids)}")
     return out
 
@@ -115,6 +115,22 @@ def plane(seed, H, R, bole, lean=(0, 0)):
     P, N = np.concatenate(P), np.concatenate(N); V = unit(N * .5 + unit((P - mid) / [R, hy, R]) * .7 + rng.normal(0, .15, P.shape)); sway = lambda p: float(np.clip(np.linalg.norm(p - top) / R, 0, 1) ** 1.5 * .7) if p[1] > bole else 0.
     return pickle_(w, "plane", .23, sway, ([(.1, 10, .45), (.045, 6, .6), (.018, 4, .8)], [(.1, 6, 1.1), (.045, 3, 1.5)]), P, N, V, (7600, 2000), lambda ids, lod: scatter(rng, P[ids], N[ids], V[ids], sway, ("plane",), (.74, 1.35)[lod], 1., .62, .42), (P, np.full(len(P), 1.)), dict(density=1.35, spread=.6, floor=.10), .85)
 
+def holm(seed, H, R, fork, lean=(0, 0), hubs_=30):
+    """Holm oak nobody prunes: it forks as high as a man, its head is wider than it is tall, black-green and closed on top, and below it is open: one sees the limbs and the sky between them."""
+    w = Wood(seed); rng = w.rng; k = w.node(np.zeros(3), UP, -1, "trunk"); top = np.array([lean[0] * .4, fork, lean[1] * .4]); k = w.curve(np.zeros(3), top, UP, UP, k, "trunk", .35, .03); trunk = k; hy = (H - fork) * .62; mid = np.array([lean[0], H - hy - .15, lean[1]]); hubs = []
+    for i in range(hubs_):
+        z = 1 - (i + .5) / hubs_ * 1.32; a = i * 2.399963 + seed; b = .84 + .16 * np.sin(a * 2 + seed) + .12 * np.sin(a * 3 - z * 4); s = np.sqrt(1 - z * z) * rng.uniform(.62, 1.02) * b; hubs.append((mid + np.array([np.cos(a) * s * R, z * hy * rng.uniform(.72, 1.0) if z > 0 else z * hy * .8, np.sin(a) * s * R]), rng.uniform(.34, .62) * R / 2.4))
+    for h, _ in sorted(hubs, key=lambda q: np.linalg.norm(q[0] - top)): w.reach(h, "twig", bend=1., root=.35, rise=1.1, lift=.5, min_far=w.far[trunk] * .7, step=.4, wob=.06)
+    w.thickness(.17, .010, 2.25); P, N = [], []
+    for h, r in hubs: m = 52; z = 1 - (np.arange(m) + .5) / m * 1.6; a = np.arange(m) * 2.399963; d = np.stack([np.sqrt(1 - z * z) * np.cos(a), z, np.sqrt(1 - z * z) * np.sin(a)], 1); P.append(h + d * np.array([1.15, .72, 1.15]) * r * rng.uniform(.55, 1.2, (m, 1))); N.append(d)
+    P, N = np.concatenate(P), np.concatenate(N); V = unit(N * .5 + unit((P - mid) / [R, hy, R]) * .7 + rng.normal(0, .14, P.shape)); sway = lambda p: float(np.clip(np.linalg.norm(p - top) / R, 0, 1) ** 1.5 * .4) if p[1] > fork else 0.
+    def leafs(ids, lod):
+        k = (.62, .80)[lod]; a = scatter(rng, P[ids[::3]], N[ids[::3]], V[ids[::3]], sway, ("holm0",), k * 1.1, .5, .6, .42); o = np.setdiff1d(ids, ids[::3]); b = scatter(rng, P[o], N[o], V[o], sway, ("holm1", "holm2"), k * .66, 2., .6, .42)
+        for x, y in ((a.P, b.P), (a.N, b.N), (a.U, b.U), (a.C, b.C)): x.extend(y)
+        for f in b.F: a.F.append(f + a.n)
+        a.n += b.n; return a
+    return pickle_(w, "cypress", .17, sway, ([(.1, 7, .5), (.035, 4, .7), (.016, 3, .9)], [(.1, 5, .9), (.035, 3, 1.2)]), P, N, V, (3600, 1900), leafs, (P, np.full(len(P), 1.)), dict(density=1.7, spread=.6, floor=.07), .7)
+
 def ball(m, c, r, long, n, k, cell, tone, sway):
     """A lemon: an egg with a small nipple, hanging."""
     t = np.linspace(0, np.pi, k + 1); a = np.linspace(0, 2 * np.pi, n + 1); R = np.sin(t) ** .85 * r; y = np.cos(t) * long * (1 + .1 * (np.abs(np.cos(t)) > .98)); P = np.stack([R[:, None] * np.cos(a), np.repeat(y[:, None], n + 1, 1), R[:, None] * np.sin(a)], -1); N = unit(P / np.array([r, long, r])); x0, y0, x1, y1 = UV[cell]; U = np.stack([np.broadcast_to(x0 + (x1 - x0) * a / 6.2832, P.shape[:2]), np.broadcast_to((y0 + (y1 - y0) * t / np.pi)[:, None], P.shape[:2])], -1); i, j = np.meshgrid(np.arange(k), np.arange(n), indexing="ij"); q = (i * (n + 1) + j).ravel(); f = np.concatenate([np.stack([q, q + 1, q + n + 1], 1), np.stack([q + 1, q + n + 2, q + n + 1], 1)]); f = f[np.r_[n:len(q), len(q):2 * len(q) - n]] if k > 1 else f
@@ -144,13 +160,15 @@ def oleander(seed, colour, H=2.4, R=1.15):
     return pickle_(w, "cypress", .02, sway, ([(.006, 4, .5)], [(.006, 3, 1.2)]), P, N, V, (2400, 760), leafs, (P * 2.2, np.full(len(P), 1.)), dict(density=1.2, spread=.6, floor=.1), 0.)
 
 KINDS = {
-    "pine_a": lambda: pine(11, 15.4, 5.3, 3.3, 7.6, .30, 3, lean=(-.8, .3), pads=38, hang=7, tufts=4600, off=(.3, 0), pad=(1.05, 1.5)),                      # old and wide
-    "pine_b": lambda: pine(27, 14.0, 4.6, 3.7, 6.4, .27, 2, lean=(1.5, -.6), pads=33, hang=6, tufts=4400, off=(.7, -.3), bend=1.6, squash=.88, sag=.5),   # crooked, two limbs
-    "pine_c": lambda: pine(43, 13.2, 3.9, 4.3, 7.0, .215, 4, lean=(.25, .2), pads=36, hang=4, tufts=4400, pad=(.95, 1.4), sag=.0),               # young, still round
+    "pine_a": lambda: pine(11, 15.4, 5.3, 3.3, 7.6, .30, 3, lean=(-.8, .3), pads=52, hang=9, tufts=4600, off=(.3, 0), pad=(1.05, 1.5)),                      # old and wide
+    "pine_b": lambda: pine(27, 14.0, 4.6, 3.7, 6.4, .27, 2, lean=(1.5, -.6), pads=46, hang=8, tufts=4400, off=(.7, -.3), bend=1.6, squash=.88, sag=.5),   # crooked, two limbs
+    "pine_c": lambda: pine(43, 13.2, 3.9, 4.3, 7.0, .215, 4, lean=(.25, .2), pads=48, hang=6, tufts=4400, pad=(.95, 1.4), sag=.0),               # young, still round
     "cypress_a": lambda: cypress(3, 13.4, .95, (.25, .1)),
     "cypress_b": lambda: cypress(8, 10.8, .80, (-.35, .2), .28),
     "tree_plane_a": lambda: plane(4, 11.2, 4.0, 3.5),
     "tree_plane_b": lambda: plane(9, 9.6, 3.5, 3.0, (.3, -.2)),
+    "holm_a": lambda: holm(5, 5.6, 2.9, 1.7, (.3, .1), 34),
+    "holm_b": lambda: holm(12, 4.6, 2.5, 1.3, (-.4, .25), 28),
     "lemon_a": lambda: lemon(),
     "oleander_a": lambda: oleander(6, "pink"),
     "oleander_b": lambda: oleander(14, "white", 2.3, 1.05),
