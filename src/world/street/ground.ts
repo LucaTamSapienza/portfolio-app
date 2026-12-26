@@ -116,10 +116,10 @@ export function groundGraph(kit: GroundKit): () => StreetMaterial {
       const f = fract(q.div(S)), side = min(f, f.oneMinus()).mul(S).add(macro(g.mul(3.1)).b.sub(0.5).mul(0.006)), cut = smoothstep(foot.add(0.006), vec2(0.003), side).mul(float(0.009).div(foot.add(0.009))).toVar(), joint = max(cut.x, cut.y).toVar();
       const strip = clamp(float(0.3).sub(near).div(foot).add(0.5), 0, 1).mul(mix(vec2(1), vec2(0.1), smoothstep(vec2(2), vec2(5), foot))).toVar(), pale = max(strip.x, strip.y).toVar();
       const d = lay(base, g, macro), rel = d.col.mul(gain).toVar(), lum = rel.dot(vec3(0.2126, 0.7152, 0.0722)), worn = macro(g.mul(0.043)).r.sub(0.5).mul(0.5).add(macro(g.mul(0.29)).r.sub(0.5).mul(0.35)).add(1);
-      col.assign(mix(vec3(0.118, 0.117, 0.116).mul(lum.mul(0.7).add(0.3)).mul(a.mul(0.4).add(0.8)), vec3(0.47, 0.44, 0.38).mul(rel).mul(a.mul(0.26).add(0.86)), pale).mul(worn).mul(joint.mul(-0.72).add(1)));
+      col.assign(mix(vec3(0.074, 0.074, 0.076).mul(lum.mul(0.7).add(0.3)).mul(a.mul(0.5).add(0.75)), vec3(0.36, 0.335, 0.29).mul(rel).mul(a.mul(0.26).add(0.86)), pale).mul(worn).mul(joint.mul(-0.72).add(1)));
       rough.assign(clamp(mix(float(0.66), float(0.52), pale).add(b.sub(0.5).mul(0.2)).add(joint.mul(0.3)), 0.3, 1)); normal.assign(normalize(bump(d.n.mul(0.6).add(vec2(b, c).sub(0.5).mul(0.03)), g)));
       // some have sunk by a hair and keep the water inside their own four joints; stone drinks more than asphalt and goes dark
-      low.assign(sunk.add(0.03).add(c.sub(0.5).mul(0.13)).add(joint.mul(0.06))); drink.assign(mix(0.62, 0.5, pale)); dull.assign(b.mul(0.5).add(0.25)); gloss.assign(b.mul(0.16).add(smoothstep(0.3, 0.7, macro(g.mul(0.17)).r).mul(0.2)).add(0.06).mul(joint.mul(-0.85).add(1))); facet.assign(vec2(a, c).sub(0.5).mul(vec2(0.014, 0.07)).add(d.n.mul(0.03)));
+      low.assign(sunk.add(0.03).add(c.sub(0.5).mul(0.13)).add(joint.mul(0.06))); drink.assign(mix(0.62, 0.5, pale)); dull.assign(b.mul(0.5).add(0.25)); gloss.assign(b.mul(0.2).add(smoothstep(0.3, 0.7, macro(g.mul(0.17)).r).mul(0.36)).add(0.16).mul(joint.mul(-0.85).add(1))); facet.assign(vec2(a, c).sub(0.5).mul(vec2(0.014, 0.07)).add(d.n.mul(0.03)));
     }).ElseIf(kind.lessThan(COBBLES + 0.5), () => {
       // laid square to the street, in courses that wander a hand's breadth. The eye skims these stones, so the ray is walked down into the joints
       const P = p.add(macro(p.mul(0.06)).rb.sub(0.5).mul(vec2(0.07, 0.17))).toVar(), k = vec2(1, -1).div(base.size).toVar(), dist = positionView.length(), near = smoothstep(16, 7, dist);
