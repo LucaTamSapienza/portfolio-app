@@ -93,7 +93,13 @@ const play = async (hand) => {
   // his minutes go by in seconds, and what travels while he rides takes as long as it takes: he waits for it wherever he arrives, or he would be in front of doors that open on nothing
   const settled = async () => {
     for (let k = 0; k < 90; k++) {
-      if (await page.evaluate(() => window.roma.pack.quiet)) return;
+      if (
+        await page.evaluate(() => {
+          const { pack, journey: j } = window.roma;
+          return pack.quiet && (!j.passage || !!j.next?.ready);
+        })
+      )
+        return;
       await page.waitForTimeout(500);
     }
     wrong.push("what travels never arrived");
