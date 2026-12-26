@@ -31,6 +31,8 @@ export const TAKES: Record<PlaceName, Take[]> = {
   martes: [
     { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },
     { from: 14, to: 58, yaw: -0.44, dist: 1.02, low: 0.2, side: 0.3, lens: -4 },
+    // down by the wheel, with the dome and the sun on the side he leaves free
+    { from: 54, to: 96, yaw: -0.14, dist: 0.82, low: 0.6, up: 0.12, side: 0.3, lens: 3, ease: 15 },
     { from: 126, to: 168, yaw: -0.72, dist: 1.04, low: 0.24, side: 0.55, lens: -5 },
     { from: 182, to: 236, yaw: 0.4, dist: 1.05, low: 0.34, side: -0.3, lens: -4 },
   ],
