@@ -365,10 +365,12 @@ def _paint_road(job):
         for e in (-.68, .68): (late.random() < .85) and np.subtract(T[:, i0:i1], late.uniform(.15, .25) * np.clip(t * 1.3, 0, 1) * np.clip((1 - t) * 9, 0, 1) * np.exp(-((y - c - e - k * X) / .075) ** 2), out=T[:, i0:i1], casting="unsafe")
     dust = np.clip((np.abs(y) - hw + .5 + .12 * wob) / .5, 0, 1) * .10; T += dust; P += dust * .6      # along the edges
     T -= gaussian_filter(np.clip(C * 3 - 2, 0, 1), 4) * .13; M = _marks(np.zeros_like(C), marks, px, hw, y)
-    zebra = [(a, b) for kind, a, b, *_ in marks if kind == "zebra"]
+    zebra = [(a, b) for kind, a, b, *_ in marks if kind == "zebra"]; walk = [slice(max(0, int(a * px)), max(0, int(b * px))) for a, b in zebra]; whole = [float(M[:, q].sum()) for q in walk]
     for q in new:      # who digs through a line does not paint it again; through a crossing he has to, and there the stripes go on over his patch
         if q and rng.random() < .6:
             gone = np.clip(.5 - q[1] / (2 * FINE), 0, 1); at = (np.arange(w)[None, q[0][1]] + .5) / px; gone = np.where(np.any([(at > a - .3) & (at < b + .3) for a, b in zebra], 0) if zebra else False, 1, gone); M[q[0]] = np.minimum(M[q[0]], gone)
+    for q, was in zip(walk, whole):
+        if float(M[:, q].sum()) < was * .995: raise SystemExit(f"a crossing with its stripes dug away, at {q.start / px:.1f} m of a road")
     return [np.clip(a, 0, 1) for a in (T + shade, .5 + F / (2 * WIDE), P + shade * .5, C, .5 + V / 2, M)]
 
 def _marks(M, marks, px, hw, y):

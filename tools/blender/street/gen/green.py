@@ -514,6 +514,7 @@ class Green:
                 if small and s.stones.crosses(q[0] + (q[5] - q[0]) * v3(.05, 0, .05), q[5] * v3(1, 0, 1) + UP * q[0][1]): bad.append(f"a plant that reads its light through a wall: {n} at {q[0].round(2)}")
                 if small and n[-2] != "j" and s.stones.near(q[0], .45 * s.WIDE[next(k for k in s.WIDE if n.startswith(k))] * q[2][0]): bad.append(f"a plant that grows through a stone: {n} at {q[0].round(2)}")
                 if np.abs(q[5] - q[0]).max() > 4: say = f"light asked for in another street (`probe` starts from the piece): {n} at {q[0].round(2)}, probe {q[5].round(2)}"; bad.append(say) if re.match(r"creeper|hedge|bramble|bush", n) else print("green:", say)
+                if n.startswith("fartree") and np.hypot(*(q[5] - q[0])[[0, 2]]) < 1.6 * float(q[2][0]): bad.append(f"a tree that reads its light among its own leaves, where it is always night: {n} at {q[0].round(2)}")
                 p = q[0]; n_ = v3(np.sin(q[1]), 0, np.cos(q[1]))
                 if re.match(r"creeper", n) and s.hides(p, float(q[2][1]) * .85): bad.append(f"ivy over the writing: {n} at {p.round(2)}")
                 if re.match(r"creeper[mcsr]", n): s.clings(solid, n[7], p, n_, q[2][1]) or bad.append(f"ivy on nothing: {n} at {p.round(2)}")
