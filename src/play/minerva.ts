@@ -47,7 +47,8 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     });
   };
   const choose = (i: number) => { if (!books[i] || books[i].away || i === front) return; front = i; books[i].hurry(); g.sound.hit("paper", 0.5); mark(); };
-  const mark = () => answer.querySelectorAll("li").forEach((l, i) => l.classList.toggle("on", given[i] === books[front]));
+  /** The open book says its own title: next to where its words come from stands what that line is, or it reads like something the goddess has just said. The shut ones keep their names. */
+  const mark = () => answer.querySelectorAll("li").forEach((l, i) => { const on = given[i] === books[front], b = l.querySelector("button")!; l.classList.toggle("on", on); b.textContent = on ? "Source" : b.dataset.title!; });
   const shelve = () => { for (const b of books) b.go(); while (books.length > 4) { const b = books.shift()!; flock.give(b.seat, b.book.root.position, spot.set(0, 3, 4)); b.book.dispose(); } front = -1; };
   const ask = (q: string) => {
     q = q.trim(); if (!q) return; asked++; g.hud.hush(); field.value = ""; last = q; offer(); shelve(); const f = find(q); answer.replaceChildren(); box.classList.toggle("lost", !f.length); g.hud.asked(q); dismiss(); /* also when there is no answer: "no source" to what? */ if (f.length) read(false);
@@ -55,7 +56,7 @@ export const minerva: PlayMaker = (g: Game, place: Place): Play => {
     flock.gather(); want = 1; flood = 1.12; g.sound.hit("paper"); bring(f); const ul = document.createElement("ol");
     f.forEach((x, i) => {
       g.sound.note([64, 67, 71][i], 0.35, i * 0.3 + 1.4); const li = document.createElement("li"), p = document.createElement("span"), a = document.createElement(x.url ? "a" : "span"); p.className = "sr"; p.textContent = `${x.title}. ${x.text} Source: `; a.textContent = x.source; a.className = "source"; if (a instanceof HTMLAnchorElement) { a.href = x.url!; if (!x.url!.startsWith("mailto")) a.target = "_blank"; a.rel = "noopener"; }
-      const b = document.createElement("button"); b.type = "button"; b.textContent = x.title; b.setAttribute("aria-label", `Bring forward: ${x.title}`); b.onclick = () => choose(books.indexOf(given[i])); li.append(b, p, a); ul.append(li);
+      const b = document.createElement("button"); b.type = "button"; b.textContent = b.dataset.title = x.title; b.setAttribute("aria-label", `Bring forward: ${x.title}`); b.onclick = () => choose(books.indexOf(given[i])); li.append(b, p, a); ul.append(li);
     }); answer.append(ul); mark();
   };
   /** The answer first. The other two go round overhead until it has been written, then they come and wait with their covers shut. */
