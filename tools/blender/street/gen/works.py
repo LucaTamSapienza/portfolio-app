@@ -2,7 +2,7 @@
 import numpy as np
 from shapely.geometry import Polygon
 from .mesh import LENT, UP, v3, unit, hexrgb
-from . import parts as K, scalo
+from . import parts as K, parapet, scalo
 
 LOOK = {   # skin, colour, coping, thickness, buttress every so many metres
     "railway": ("brick", (.86, .80, .74), "#b3ab98", .8, 6.2), "parapet": ("plaster", (.72, .68, .60), "#b9b1a1", .3, 0), "travertine": ("slab", (.76, .71, .61), "#c9c0ad", .45, 0), "tuff": ("tuff", (1.05, 1.0, .95), "#b3a88f", .5, 0), "basin": ("slab", (.62, .585, .51), "#a8a190", .5, 0),
@@ -10,6 +10,7 @@ LOOK = {   # skin, colour, coping, thickness, buttress every so many metres
 def wall(S, w, seed):
     if not hasattr(S, "stones"): S.stones = []
     if w["style"] == "hoarding": return hoarding(S, w, seed)
+    if S.plan.name == "colosseo" and w["style"] == "travertine": return parapet.build(S, w, seed)
     if S.plan.name == "sanlorenzo" and w["style"] == "railway" and w.get("id") != "mural": return scalo.railway(S, w, seed)
     rng = np.random.default_rng(500 + seed); mat, tint, cope, th, butt = LOOK[w["style"]]; th = w.get("thick") or th; mural = w.get("id") == "mural"; bag = S.bag; pts = np.array(w["pts"], float); H = w["h"]
     if mural: mat, tint = "plaster", (.70, .665, .60)
