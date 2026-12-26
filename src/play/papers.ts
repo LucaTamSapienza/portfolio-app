@@ -81,7 +81,7 @@ class Sheets {
 }
 
 /** What the light meter aims at under the storm, and its film: soft, because a sky that is all cloud has no hard shadows, and in the dark parts of a picture there is always something to see. */
-const DARK = 0.3, FILM = [1.42, 1.04, 1.34] as const;
+const DARK = 0.3, FILM = [1.56, 1.04, 1.34] as const;
 const still = new Vector3(), n = new Vector3(), air = new Vector3(), turn = new Vector3(), spin = new Quaternion(), wind = new Vector3();
 /** Where the first two bolts fall, in radians from the way the scooter points: beside the cat's ear, and over the arch at the end. */
 const FIRST = -0.17, SECOND = -0.03;
