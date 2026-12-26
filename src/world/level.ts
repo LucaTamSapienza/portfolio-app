@@ -153,9 +153,10 @@ export async function loadLevel(name: string, ctx: LevelContext): Promise<Level>
   const cells = new Map<string, { mat: string; src: Mesh; ids: number[] }[]>(), CELL = ctx.light ? 16 : info.place === "colosseo" ? 100 : 48; // on a phone cells cost nothing, see sweep.ts
   // walls are built with holes for these: hidden far away like the small things, they would let the sky through the house
   const HOLE = /^(office_)?(w(?!eed|ash)|rg_|door(?!_frame)|french|portone|portal|shop(?!frame))/;
-  const farPines: FarPine[] = [];
+  const farPines: FarPine[] = [], /** The dead of night: the only light is that of the lamps. */ dark = info.night && root.name === "level:colosseo";
   for (const g of info.instances.groups) {
     const tree = /^far(pine|holm)/.exec(g.name); if (ctx.pines && tree) { for (let i = g.from; i < g.from + g.count; i += ctx.light && tree[1] === "holm" ? 2 : 1) farPines.push({ kind: tree[1], x: floats[i * W], y: floats[i * W + 1], z: floats[i * W + 2], yaw: floats[i * W + 3], scale: Math.min(Math.max(floats[i * W + 5], 0.62), 1.4) }); continue; }
+    if (dark && /^weedj/.test(g.name)) continue; // a round weed in the joint of a wall that a lamp has just lit is a black hole in it, and from a saddle a smear with no cause
     if ((ctx.light ? BARE : POOR).test(g.name)) continue; // the second half of the leaves of a hedge too
     for (const src of byPart.get(g.name.replace(/[|]/g, "")) ?? []) {
       const mat = matOf(src), far = g.name.startsWith("far");
