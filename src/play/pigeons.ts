@@ -66,7 +66,7 @@ class Flock {
     this.way = new CatmullRomCurve3([[0, what.side, 0.6] as const, ...what.way].map(([d, l, h]) => { const q = place.route.at(s0 + d); return new Vector3(q.x + Math.cos(q.yaw) * l, this.floor + h, q.z - Math.sin(q.yaw) * l); }), false, "centripetal"); this.lead.copy(this.way.points[0]);
     const e = place.plan.sky, [sx, sz] = e.sunToward ?? [0, 1], l = Math.hypot(sx, sz) || 1; if (e.sunElevation > 1) this.sun = [-sx / l, -sz / l, Math.min(4.2, 0.24 / Math.tan((e.sunElevation * Math.PI) / 180))];
     const g2 = new BufferGeometry(), uv: number[] = [], idx: number[] = []; for (let i = 0; i < n; i++) { uv.push(0, 0, 1, 0, 0, 1, 1, 1); const o = i * 4; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } g2.setAttribute("position", new BufferAttribute(new Float32Array(n * 12), 3)); g2.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g2.setAttribute("normal", new BufferAttribute(new Float32Array(n * 12).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g2.setIndex(idx);
-    this.shade = new Mesh(arrange(g2), clear({ map: smear(), lit: 0, specular: 0 }, "stain")); this.shade.name = "bird-shade"; this.shade.frustumCulled = false; this.shade.renderOrder = 1; this.shade.userData.unseen = true; this.shade.receiveShadow = true; place.root.add(this.shade); this.update(0);
+    this.shade = new Mesh(arrange(g2), clear({ map: smear(), lit: 0, specular: 0, drawn: 1 }, "stain")); this.shade.name = "bird-shade"; this.shade.frustumCulled = false; this.shade.renderOrder = 1; this.shade.userData.unseen = true; this.shade.receiveShadow = true; place.root.add(this.shade); this.update(0);
   }
   get up() { return this.t >= 0; }
   get over() { return this.birds.every((b) => b.mode === "gone"); }

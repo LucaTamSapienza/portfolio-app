@@ -22,6 +22,7 @@ export interface Look {
   /** Paint that has a life: how many times stronger the street comes back from it than from new lacquer in a showroom, and the brightest its glint of the sun may be. Where it is worn, `userData.wear` says. */ gloss?: number; peak?: number;
   /** More soft light than its due, for somebody small and dark who has to be seen. */ card?: number;
   /** The least of the light that comes back, 0 to 1. The blackest plastic in a shop gives back three parts in a hundred: painted blacker than that a thing is a hole cut in the picture. */ least?: number;
+  /** 1 for the shadow of somebody that is drawn and not thrown: where a wall already hides the sun there is nothing left to take away, and it goes. */ drawn?: number;
 }
 /** Six colours of light at two heights above `y`: [+x -x +y], [-y +z -z] below, the same above. */
 export interface Soft { y: number; at: [Matrix3, Matrix3, Matrix3, Matrix3]; low: number; high: number }
@@ -40,7 +41,7 @@ class Around extends LightingNode {
   }
 }
 
-const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]), kept = property("float", "SunKept") as N;
+const number = (k: keyof Look, d: number) => knob(d, (l: Look) => l[k]), kept = property("float", "SunKept") as N, sunlit = property("float", "SunLit") as N;
 /** How wet whatever stands in the street is, and how hard it rains on it, 0 to 1. */
 export const weather = { wet: uniform(0) as N, rain: uniform(0) as N };
 /** What years and rain do to the lacquer of one point: how the ray that bounces off it leans, how much lacquer is left. */
@@ -148,7 +149,7 @@ function age(base: N, rough: N, up: N) {
 }
 
 /** A painted light knows nothing of whoever walks in front of the lamp: here is where he is taken into account. */
-class Painted extends PhysicalLightingModel { indirect(b: any) { b.context.irradiance.mulAssign(kept); (super.indirect as any)(b); } }
+class Painted extends PhysicalLightingModel { indirect(b: any) { b.context.irradiance.mulAssign(kept); if (b.material.transparent) (diffuseColor as N).a.mulAssign(mix(float(1), sunlit, number("drawn", 0))); (super.indirect as any)(b); } }
 class Solid extends MeshStandardNodeMaterial {
   setupLightingModel(): any { return new Painted(); }
   setupEnvironment(): any { return world!.around(); }
