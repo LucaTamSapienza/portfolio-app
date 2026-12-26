@@ -44,7 +44,7 @@ def slats(p, w, y1, y0, z, skew=0.0, out=0.0, both=False, own=1, base=(1, 1, 1),
         for sx in (-1, 1):
             for e, m in ((0, 1.0), (1, .66)): P.append(O + d * (k + e) + X * sx * w / 2 + Y * sx * s + f * (.010 * (1 - e)) + ((Y * -.05 + f * .022) * (sx > 0) if k == slip else 0)); N.append(unit(f + Y * .30)); T.append((*(np.array(base) * m * g), .5))
         F += [(b + 1, b + 3, b + 2), (b + 1, b + 2, b)]
-    p.b.add(p.n, "prop", P, N, F, (.3, .3), T, (.78, 0, own, .45))
+    p.b.add(p.n, "prop", P, N, F, (.3, .3), T, (.78, 0, own, .30))
     if both: p.b.add(p.n, "prop", P, -f, [t[::-1] for t in F], (.3, .3), [(*(np.array(base) * .55), .5)] * len(P), (.6, 0, own, .3))
     e = O + d * n; p.box((0, e[1] - .012, e[2] + .004), (w, .035, .022), rough=.72, tint=tuple(np.array(base) * .74), own=own, faces="fdu", rot=None if not skew else (unit(X + Y * skew * 2 / w), unit(Y - X * skew * 2 / w), Z))
 def frame(p, w, h, c, z=PANE, cw=.055, middle=True):

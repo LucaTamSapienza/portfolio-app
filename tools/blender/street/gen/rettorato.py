@@ -9,7 +9,7 @@ from .stairs import stairs
 
 TRAV = (.80, .775, .712)      # travertine is nearly white: what is gold about it at night is the lamps
 # letters of the same stone and of the same colour, seven centimetres proud of the wall, thin and wide apart as on the real one: one reads them by the shadow that the lamps at the foot throw upwards
-CUT = dict(deep=.075, off=0, tint=(*np.clip(np.array(TRAV) * 1.2, 0, .98), .15), mask=(0, 0, 0, .1), thick=.105, gap=.36, shadow=(*(np.array(TRAV) * .07), .5))
+CUT = dict(deep=.075, off=0, tint=(*np.clip(np.array(TRAV) * 1.2, 0, .98), .15), mask=(0, 0, 0, .1), thick=.14, gap=.36, shadow=(*(np.array(TRAV) * .07), .5))
 ROSE, D_ = (.655, .56, .505), .30      # the marble between two windows, and how deep they stand in the wall
 WIDE = 12.0      # half of the top step: it goes past the frame on both sides, a hill and not a plinth
 SIDE = 1      # which wing has the sentence: the one on the left of whoever comes up the avenue
@@ -51,8 +51,8 @@ def rettorato(S, b):
         def words(f, t, u, y, h): k = next(q for q in f.skins if q[0] < y < q[1] and q[4] <= u <= q[5]); write(S.bag, ch, t, f.at(u, y, 0), U, N, h, lend=(k[6], (u - k[4], y - k[7])), **CUT)
         words(front, "STVDIVM VRBIS", fw, TOP - 1.35, .72); wing = (w / 2 - hw) / 2
         # the whole sentence on one wing, on the side where neither the shield nor an open book ever stands: it was half here and half there, and nobody could read it. On the other wing the year, as builders do
-        for k, t in enumerate(("SINE FONTE", "NVLLVM RESPONSVM")): words(o, t, wing if SIDE > 0 else w - wing, T - 1.75 - 1.05 * k, .62)
-        words(o, "MCMXXXV", w - wing if SIDE > 0 else wing, T - 1.75, .62)
+        for k, t in enumerate(("SINE FONTE", "NVLLVM RESPONSVM")): words(o, t, wing if SIDE > 0 else w - wing, T - 1.75 - 1.16 * k, .69)
+        words(o, "MCMXXXV", w - wing if SIDE > 0 else wing, T - 1.75, .69)
         # light from the steps: one narrow beam for each pillar, strong at its foot and gone at the architrave. The wings get what every monument
         # of this city gets at this hour: a lamp in the ground between two windows and the next, and a few on the lawn for what is high up. Gold
         # stone against a blue sky, two stops less of it under the cornice than at the ground, so that the evening has the top of the wall. Each one: where, how far out, how much light at how many metres, how far it leans back, how wide it opens
