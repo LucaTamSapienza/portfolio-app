@@ -67,11 +67,25 @@ def lived(S):
             wd = np.clip(.016 + .007 * np.interp(np.arange(m), np.arange(0, m + 4, 3), rng.normal(0, 1, len(np.arange(0, m + 4, 3)))) + rng.normal(0, .002, m), .004, .034); A, B = Q + out * wd[:, None], Q - out * wd[:, None] * rng.uniform(.6, 1.1, m)[:, None]; P = np.vstack([lift(A, .0135), lift(B, .0135)]); i = np.arange(m); j = (i + 1) % m; F = np.concatenate([np.stack([i, j, j + m], 1), np.stack([i, j + m, i + m], 1)]); c = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
             bag.add(own, "cement", P, UP, F, P[:, [0, 2]], (.125, .123, .12, .8), (0, .2, 0, 0), L(np.vstack([A, B])), ch)
     def crack(q, a, l):
+        """Asphalt lets go in a wedge: open where it starts, closed where it ends, chipped by every stone it goes around, with thinner ones that leave from it. As a thread of
+        one width it was drawn with a felt pen."""
         P = []; p = np.array(q, float)
         for _ in range(int(l / .11)):
-            P.append(v3(p[0], top(p) + .001, p[1])); a += rng.normal(0, .33); p = p + np.array([np.sin(a), np.cos(a)]) * .11
+            P.append(p); a += rng.normal(0, .33); p = p + np.array([np.sin(a), np.cos(a)]) * .11
             if not on(p, .02): break
-        if len(P) > 2: bag.tube(S.chunk([q]), "prop", P, rng.uniform(.004, .0075), 3, tint=(.13, .12, .115), mask=(.98, 0, 0, 0))
+        if len(P) < 3: return
+        r = np.random.default_rng(int(abs(q[0]) * 7919 + abs(q[1]) * 104729)); wide = rng.uniform(.0035, .0062)
+        def split(P, w0, w1, deep=0):
+            P = np.array(P); d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; n = max(5, int(d[-1] / .034)); x = np.linspace(0, d[-1], n); C = np.stack([np.interp(x, d, P[:, k]) for k in (0, 1)], 1); t = np.gradient(C, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; m = np.stack([-t[:, 1], t[:, 0]], 1)
+            C = C + m * (r.normal(0, .0052, n) + np.interp(x, np.arange(0, d[-1] + .2, .09), r.normal(0, .013, len(np.arange(0, d[-1] + .2, .09)))))[:, None]; w = np.linspace(w0, w1, n) * np.interp(x, np.arange(0, d[-1] + .4, .19), r.uniform(.45, 1.5, len(np.arange(0, d[-1] + .4, .19)))); w[-1] = .0002
+            Q = np.vstack([C + m * (w * r.uniform(.5, 1.5, n))[:, None], C - m * (w * r.uniform(.5, 1.5, n))[:, None]]); V = np.array([v3(z[0], top(z) + .0045, z[1]) for z in Q]); i = np.arange(n - 1); F = np.concatenate([np.stack([i, i + 1, i + 1 + n], 1), np.stack([i, i + 1 + n, i + n], 1)]); c = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])[:, 1] < 0; F = np.where(c[:, None], F[:, ::-1], F)
+            k = np.tile(np.clip(1.5 - w / wide, .75, 1.35), 2)[:, None]; bag.add(S.chunk([q]), "prop", V, UP, F, V[:, [0, 2]], np.concatenate([k * [.135, .125, .117], np.full((2 * n, 1), .5)], 1), (.98, 0, 0, 0))
+            if deep < 2 and d[-1] > .5:      # where it gives way again
+                for at in r.choice(np.arange(2, len(P) - 1), min(len(P) - 3, int(r.integers(1, 3))), replace=False) if len(P) > 4 else ():
+                    b = float(np.arctan2(*(P[at] - P[at - 1]))) + r.choice([-1, 1]) * r.uniform(.6, 1.25); z = P[at]; B = [z]
+                    for _ in range(int(d[-1] * r.uniform(.18, .42) / .07)): b += r.normal(0, .3); z = z + np.array([np.sin(b), np.cos(b)]) * .07; B.append(z)
+                    len(B) > 2 and on(B[-1], .02) and split(B, np.interp(at, np.arange(len(P)), np.linspace(w0, w1, len(P))) * .62, .0009, deep + 1)
+        split(P, wide, .0011)
     def earth(q, t):
         """What a pavement leaves to a tree: earth that the roots have raised around the trunk, trodden at the rim, with the needles of last summer on it. It follows the swelling
         of the pavement a hand at a time: laid flat, the asphalt came up through it."""

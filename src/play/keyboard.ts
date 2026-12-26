@@ -77,7 +77,7 @@ export class Keyboard {
   readonly root = new Group(); readonly keys: Key[] = []; private stains = new Map<string, Mesh>(); private stain = clear({ map: shade(), rough: 1, specular: 0 }, "glass_shade");
   constructor(soft: Soft | undefined, fine: boolean) {
     const grain = grit(), wear = enamel(), on = (x: number, z: number): [number, number] => [0.5 - x / (HALF * 2), z / LONG + 0.5], r = rng(1685);
-    const ivory = solid({ map: wear, rough: 0.36, weave: grain, weaves: 26, relief: 0.05, thread: 0.04 }, "ivory"), ebony = solid({ map: wear, color: new Color(0.02, 0.019, 0.02), rough: 0.5, specular: 0.14, weave: grain, weaves: 26, relief: 0.05, thread: 0.1 }, "ebony");
+    const ivory = solid({ map: wear, rough: 0.36, /* with the sun in front they are a mirror as wide as the road: at full strength it burnt the paws of who was sitting on it */ specular: 0.3, weave: grain, weaves: 26, relief: 0.05, thread: 0.04 }, "ivory"), ebony = solid({ map: wear, color: new Color(0.02, 0.019, 0.02), rough: 0.5, specular: 0.14, weave: grain, weaves: 26, relief: 0.05, thread: 0.1 }, "ebony");
     const add = (g: BufferGeometry, m: Mesh["material"], to: Group = this.root) => { const o = new Mesh(arrange(g), m); o.receiveShadow = true; o.castShadow = true; if (soft) o.userData.soft = soft; to.add(o); return o; };
     const key = (note: number, u: number, black: boolean) => {
       const hinge = new Group(), d = black ? SHORT : LONG; hinge.position.set(u, 0, LONG / 2); this.root.add(hinge);

@@ -12,6 +12,8 @@ const asked = `for (let i = 0; i < 90 && !(document.querySelector("#hint").datas
 const ginger = (d, a, h = 0.35) => `{ let him = null; for (let i = 0; i < 220 && !him; i++) { g.journey.place.root.traverse((o) => { if (/_coat$/.test(o.name) && o.parent) him = o; }); if (!him) await new Promise((r) => setTimeout(r, 80)); } if (!him) return "no cat"; const V = g.rig.camera.position, r = him.parent; let top = r; while (top.parent !== g.journey.place.root) top = top.parent; const p = V.clone().setFromMatrixPosition(top.matrixWorld), y = top.rotation.y + ${a}; if (${d} < 2) g.stand(Math.max(0, g.journey.place.route.project(p.x, p.z).s - g.journey.place.open[0] - 6)); await sim(1.5); g.rig.play({ pos: V.clone().set(p.x + Math.sin(y) * ${d}, p.y + ${h}, p.z + Math.cos(y) * ${d}), look: p.setY(p.y + 0.2), fov: 32 }, 0.01); await sim(0.9); }`;
 /** A bone of Luca's (or a socket of what he rides) from close by: angle from behind him, height above it. */
 const bone = (find, d, a, h, fov = 34, lift = 0) => `{ const o = ${find}, V = g.rig.camera.position; o.updateWorldMatrix(true, false); const p = V.clone().setFromMatrixPosition(o.matrixWorld), w = g.rider.subject().yaw + Math.PI + ${a}; p.y += ${lift}; g.rig.play({ pos: V.clone().set(p.x + Math.sin(w) * ${d}, p.y + ${h}, p.z + Math.cos(w) * ${d}), look: p, fov: ${fov} }, 0.01); await sim(0.1); }`;
+/** A question for Minerva by its words: the one she has just answered hides, so their numbers move. */
+const ask = (words) => `[...document.querySelectorAll('#ask .chips button')].find((b) => ${words}.test(b.textContent)).click();`;
 const his = (n) => `g.rider.cast.luca.getObjectByName("${n}")`, grip = (s) => `g.rider.body.root.getObjectByName("socket_grip_${s}")`;
 export const SCENES = [
   // her neck, doing everything a neck does
@@ -84,9 +86,9 @@ export const SCENES = [
   { name: "martes-cat", place: "martes", js: `{ for (let i = 0; i < 40 && !(g.playing.flatMap((p) => p.spots).find((o) => o.id === "ginger")?.x < 1e5); i++) await new Promise((r) => setTimeout(r, 250)); const o = g.playing.flatMap((p) => p.spots).find((o) => o.id === "ginger"); g.rig.play(null, 0.01); g.stand(o.s - (g.journey.place?.open[0] ?? 0)); await sim(3); }` },
   { name: "minerva-ask", place: "minerva", js: `g.rig.play(null, 0.01); g.stand(74); await sim(1); void g.perform(g.playing[0].spots[0]); await sim(9);` },
   { name: "minerva-visit", place: "minerva", js: `for (let i = 0; i < 80 && !g.playing[0].compass?.(); i++) await sim(0.25); await sim(4.4);` },
-  { name: "minerva-dive", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')][1].click(); await sim(1.7);` }, { name: "minerva-answer", place: "minerva", js: `await sim(4);` },
-  { name: "minerva-three", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')].find((b) => /built/.test(b.textContent)).click(); await sim(8.6);` },
-  { name: "minerva-nothing", place: "minerva", js: `[...document.querySelectorAll('#ask .chips button')][4].click(); await sim(1.6);` }, { name: "minerva-idle", place: "minerva", js: `for (let i = 0; i < 120 && !g.journey.place.root.children.some((c) => c.userData.pick?.fact.title === "Ask her"); i++) await sim(0.25); await sim(3.6);` }, { name: "minerva-leave", place: "minerva", js: `document.querySelector("#ask .leave").click(); await sim(4);` },
+  { name: "minerva-dive", place: "minerva", js: `${ask(/Minerva/)} await sim(1.7);` }, { name: "minerva-answer", place: "minerva", js: `await sim(4);` },
+  { name: "minerva-three", place: "minerva", js: `${ask(/built/)} await sim(8.6);` },
+  { name: "minerva-nothing", place: "minerva", js: `${ask(/best/)} await sim(1.6);` }, { name: "minerva-idle", place: "minerva", js: `for (let i = 0; i < 120 && !g.journey.place.root.children.some((c) => c.userData.pick?.fact.title === "Ask her"); i++) await sim(0.25); await sim(3.6);` }, { name: "minerva-leave", place: "minerva", js: `document.querySelector("#ask .leave").click(); await sim(4);` },
   { name: "colosseum-first", place: "colosseo", fresh: true, js: `${go(1)} await sim(2.2);` },
   { name: "colosseum-terrace-1", place: "colosseo", js: `await sim(3);` }, { name: "colosseum-terrace-2", place: "colosseo", js: `await sim(4);` },
   { name: "colosseum-down", place: "colosseo", js: `${go("g.playing[0].spots[0].s - g.journey.place.open[0] - 78")} await sim(2.5);` },

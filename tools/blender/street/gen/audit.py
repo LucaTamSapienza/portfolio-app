@@ -118,6 +118,25 @@ def irons(S, most=3.0):
             if turn > most: bad.append(f"iron at ({x:.1f}, {z:.1f}) is {turn:.0f} degrees out of line with its kerb")
             if out > half: bad.append(f"iron at ({x:.1f}, {z:.1f}) runs {out - half:.2f} m under the kerb")
     return bad
+def tubes(S, m=.05):
+    """The way into a tunnel is still part of the street, and the hill over it is hollow: whatever is planted behind it hangs in the air of whoever rides inside. (which piece, where, metres from the mouth)"""
+    from .portal import FRONT, HALF, JAMB, RISE
+    whole = {}; out = []
+    for bag in (S.bag, S.parts.bag):
+        for (c, _), v in bag.items.items(): whole.setdefault(c, []).extend(q[0] for q in v)
+    for B in S.plan.bores:
+        D = np.linspace(0, B.length, int(B.length) + 1); C = np.array([[*q, a] for q, a in map(B.at, D)])
+        def first(P):
+            P = P[(P[:, 1] > B.y + .25) & (P[:, 1] < B.y + JAMB + RISE)]; k = ((P[:, None, [0, 2]] - C[None, :, :2]) ** 2).sum(-1).argmin(1) if len(P) else np.zeros(0, int); d = P[:, [0, 2]] - C[k, :2]; sn, cs = np.sin(C[k, 2]), np.cos(C[k, 2]); lat, s = d[:, 0] * cs - d[:, 1] * sn, D[k] + d[:, 0] * sn + d[:, 1] * cs
+            hit = s[(np.abs(lat) < HALF - m) & (P[:, 1] - B.y < JAMB + RISE * np.sqrt(np.clip(1 - (lat / HALF) ** 2, 0, 1)) - m) & (s > FRONT + .6) & (s < B.length - 1)]; return float(hit.min()) if len(hit) else None
+        near = lambda P, r: P[np.hypot(P[:, 0] - B.p0[0], P[:, 2] - B.p0[1]) < B.length + r]
+        for c, v in whole.items():
+            if c not in S.parts.items: s = first(near(np.concatenate(v), 0)); s is not None and out.append((c, "", round(s))); continue
+            V = np.concatenate(v)
+            for pos, yaw, sc, *_ in S.parts.items[c]:
+                if np.hypot(pos[0] - B.p0[0], pos[2] - B.p0[1]) > B.length + 15: continue
+                W = V * sc; cs, sn = np.cos(yaw), np.sin(yaw); s = first(np.stack([W[:, 0] * cs + W[:, 2] * sn, W[:, 1], W[:, 2] * cs - W[:, 0] * sn], 1) + pos); s is not None and out.append((c, np.round(pos, 1).tolist(), round(s)))
+    return out
 def overhang(S, deep=.5):
     """A poster has a wall, or a shutter, behind it up to its upper corners. Where there is none one reads its back from the other side."""
     soup = lambda bag, keep: np.concatenate([P[F] for k, v in bag.items.items() if keep(k) for P, _, F, *_ in v])
@@ -168,6 +187,8 @@ def check(S):
         T = np.concatenate([q[0][q[2]] for (c, m), v in S.bag.items.items() if m == "far" and c.startswith("farb") for q in v]); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); lo, hi = T.min(1) - .01, T.max(1) + .01
         open_ = [p.round(1).tolist() for p, o in eaves if not ((N @ o > .95) & (lo <= p + o * .4 + UP * .1).all(1) & (hi >= p + o * .4 + UP * .1).all(1)).any()]; print(f"far: {len(eaves)} eaves, {len(open_)} open")
         if open_: raise SystemExit(f"sky between a wall and its roof: {open_[:12]}")
+    hung = tubes(S) if S.only is None else []; print(f"tunnels: {len(hung)} pieces hang inside")
+    if hung: raise SystemExit(f"something hangs inside a tunnel (piece, where, metres from the mouth): {hung[:12]}")
     out = overhang(S); print(f"walls: {len(out)} pictures stick out of what they are glued to")
     if out: raise SystemExit(f"a picture above its wall, its back is read from the other side: {out[:12]}")
     linen = S.__dict__.get("linen", []); print(f"washing: {len(linen)} lines, {len({k for _, k, _ in linen})} different"); twice = [(h, k) for i, (h, k, p) in enumerate(linen) for g, j, q in linen[:i] if j == k and (g == h or np.linalg.norm(p - q) < 30)]

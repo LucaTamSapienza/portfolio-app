@@ -43,6 +43,8 @@ export class Collar {
   /** After her bones have moved. */
   lay() {
     const { at, out, body, cat } = this, n = ROUND, turn = (j: number) => (j + n) % n; cat.updateWorldMatrix(true, false); this.back.copy(cat.matrixWorld).invert(); for (const b of body.skeleton.bones as Bone[]) if (b.parent && !(b.parent as Bone).isBone) b.updateWorldMatrix(true, true); body.updateWorldMatrix(true, false); const P = body.geometry.attributes.position;
+    // three renews this one only when it draws: left as it was, the strap was laid where her neck had been a frame ago, five centimetres behind a trot and twenty behind a scooter
+    body.bindMatrixInverse.copy(body.matrixWorld).invert();
     for (const [i, v] of this.used) body.applyBoneTransform(i, v.fromBufferAttribute(P, i)).applyMatrix4(body.matrixWorld).applyMatrix4(this.back);
     const mid = MID.set(0, 0, 0); this.from.forEach(({ v, w }, j) => { at[j].set(0, 0, 0); for (let k = 0; k < 3; k++) at[j].addScaledVector(this.used.get(v[k])!, w[k]); mid.addScaledVector(at[j], 1 / n); });
     // leather is stiff: of the shape of her neck it keeps the round, the oval and the lean, and none of the corners. Where the neck is wider than that it swells, softly too

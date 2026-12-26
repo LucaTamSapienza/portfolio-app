@@ -151,6 +151,14 @@ def tub(p):
     for x, z in ((-.2, .5), (.2, .5), (-.2, -.5), (.2, -.5)): p.box((x, .06, z), (.16, .12, .16), tint=(.40, .38, .35, .5), own=0, rough=.95, faces="fblr")
 def drum(p):
     p.lathe([(.27, 0), (.29, .02), (.29, .28), (.302, .30), (.29, .32), (.29, .58), (.302, .60), (.29, .62), (.29, .86), (.275, .88), (.25, .86), (.01, .85)], 14, rough=.6, grime=.9)
+def tub(seed):
+    """What somebody keeps on a terrace: an oleander, a lemon, a jasmine gone wild. A metre wide and as tall, seen from the avenue: as a lump of flat faces it was a black gem on a white roof."""
+    def b(p):
+        rng = np.random.default_rng(1560 + seed); it = []
+        for h, (x, y, z, k) in enumerate(((0, .52, 0, .50), (.24, .30, .16, .36), (-.20, .34, -.22, .40), (rng.uniform(-.1, .1), .86, rng.uniform(-.1, .1), .30))[:4 - seed % 2]):
+            for i in range(5): t = 1 - (i + .5) / 5 * 1.4; a = i * 2.4 + h + seed; q = np.sqrt(max(0, 1 - t * t)); d = unit(v3(np.cos(a) * q, t, np.sin(a) * q) + rng.normal(0, .16, 3)); n = unit(d + rng.normal(0, .4, 3)); r = unit(np.cross(UP, n) + 1e-6); u = np.cross(n, r); w = k * rng.uniform(1.0, 1.55); o = v3(x, y, z) + d * k * .5; it.append((o - u * w / 2, r, u, w, w, CELL[("shrub", "hedge")[(seed + i) % 2]], WHOLE, float(np.clip(.22 - .3 * t, 0, .4)), (lambda p_, c=v3(x, y, z): unit(p_ - c) + UP * .45)))
+        leaves(p, it)
+    return b
 def tree(seed):
     """A broad crown in the haze, down to the ground: what hides the feet of a block. Five or six heads of leaves, each round by itself, pale on top and dark where it goes under the next one:
     with one round normal for all of it a tree in the shade was a flat blue shape cut in a wall."""
