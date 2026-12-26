@@ -13,7 +13,9 @@ import { asStatic, away } from "../world/sun.ts";
 interface Seat { x: number; z: number; r: number; lo: number; hi: number; yaw?: number; /** Exactly there, without looking. */ y?: number; /** He sits on the chair somebody keeps outside the gate, and this is where it looks. */ chair?: number }
 /** On the wall of the last picture a lamp is close by. A pale red coat takes more of it than the eye would, and the film turns strong orange into pink. On the
  *  rim of the basin what is measured half a metre up is the light of her lamps, and he sits below it. */
-const SHADE: Partial<Record<PlaceName, [number, number, number]>> = { colosseo: [0.205, 0.275, 0.24], minerva: [0.5, 0.56, 0.6] };
+const SHADE: Partial<Record<PlaceName, [number, number, number]>> = { colosseo: [0.2, 0.3, 0.33], minerva: [0.37, 0.47, 0.56] };
+/** What he keeps of it on the side that faces the eye, where all that is bright is behind him. */
+const BACK = 0.42;
 const SEATS: Partial<Record<PlaceName, (p: Place) => Seat>> = {
   borgata: () => ({ x: -3.24, z: -3.7, r: 0, lo: 0, hi: 0, y: CHAIR, chair: 1.05, yaw: 1.75 }),
   // the roof of the car for sale. The marker is where one stops to look at it, three metres away
@@ -39,7 +41,7 @@ export const ginger: PlayMaker = (g: Game, place: Place): Play => {
     // a car can still be on its way: he waits for something to sit on
     for (let k = 0; !s && k < 20 && !gone; k++) { s = perch(place.root, at.x, at.z, at.r, y + at.lo, y + at.hi, 0.07); if (!s) await new Promise((r) => setTimeout(r, 700)); } if (!s || gone) return;
     const c = new Lulu(file, g.light, g.stage.tier.lod === 1 ? 3 : 6, { map, far: distant }); p.copy(s); c.root.position.copy(p).y -= 1.13 * 1.12 * SUNK; const q = place.route.at(place.route.project(p.x, p.z).s), way = Math.atan2(q.x - p.x, q.z - p.z); base = at.yaw ?? wrap(way + wrap(q.yaw + Math.PI - way) * 0.45); c.root.rotation.y = base; c.root.scale.setScalar(1.12); c.pose("sit", true);
-    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m) => { const e = m.elements; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3]; }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; }); c.tint(0.7, 0.56, 0.46); /* a whole Colosseum lit behind him, through few layers of hair, is a row of white flakes along his back */ if (place.name === "colosseo") c.glow(0.22); c.update(1 / 60, 0);
+    const soft = g.soft ? softAt(g.soft, p.x, p.y - 0.5, p.z) : null; const shade = SHADE[place.name]; if (soft && shade) soft.at.forEach((m, k) => { const e = m.elements, back = place.name === "colosseo" && k & 1; for (let i = 0; i < 9; i++) e[i] *= shade[i % 3] * (back && i > 2 && i < 6 ? BACK : 1); }); c.root.traverse((o) => { const m = o as Mesh; if (!m.isMesh) return; if (soft) m.userData.soft = soft; }); c.tint(0.7, 0.56, 0.46); /* a whole Colosseum lit behind him, through few layers of hair, is a row of white flakes along his back */ if (place.name === "colosseo") c.glow(0.22); c.update(1 / 60, 0);
     await g.stage.compile(c.root); if (gone) return; place.root.add(c.root); asStatic(c.root); him = c; /* not before: who is told to go away before he has his layers comes back with the wrong ones, and his shadow walks into the picture */ g.air.shadow.refresh(); g.contact.guest.set(p.x, p.y, p.z, base); spot.x = p.x; spot.z = p.z; spot.s = place.route.project(p.x, p.z).s;
   });
   return {

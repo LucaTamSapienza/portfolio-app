@@ -23,9 +23,9 @@ const GLOWS: Record<string, Glow> = {
   minerva: { x: -9, z: 97, near: 15, reach: 24, warm: [5.4, 3.2, 1.5], sky: [0.3, 0.38, 0.55] },
   colosseo: { x: 0, z: 0, near: 6, reach: 14, warm: [1.7, 0.92, 0.38], sky: [0.12, 0.16, 0.26] },
 };
-/** All that he looks at in the last picture is as wide as a hill, and some of it comes round to his back: two stops of it from the side of the longest row of arches, a third of that on what one
- *  sees of him, nothing from the other side, or his folds are gone again. */
-const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 3.6], [7, 3.6], [4, 1.1], [10, 1.5]] as const) { out[i].r += l * k * 1.4; out[i].g += l * k * 0.95; out[i].b += l * k * 0.65; }
+/** All that he looks at in the last picture is as wide as a hill, and some of it comes round to his back: two stops of it from the side of the longest row of arches, a tenth of that on what one
+ *  sees of him, nothing from the other side. With a third of it he was an illustration laid over a photograph: who looks at something bright is dark from behind, with a line of light round him. */
+const shoulder = (out: Color[]) => { let l = 0; for (const c of out) l += (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 12; for (const [i, k] of [[1, 3.4], [7, 4.2], [4, 0.3], [10, 0.5]] as const) { out[i].r += l * k * 1.4; out[i].g += l * k * 0.95; out[i].b += l * k * 0.65; }
   // orange stone on navy wool makes grey: what faces the monument is seen as a strip of cuff between his arm and his knee, and it looked cut from another cloth
   for (const [i, k] of [[5, 1], [11, 1], [3, 0.6], [9, 0.6]] as const) { out[i].r *= 1 - 0.62 * k; out[i].g *= 1 - 0.46 * k; out[i].b *= 1 + 0.15 * k; } return 0; };
 /** The bulb of the garage, as strong a metre away as it is on the bench under it. */

@@ -43,6 +43,8 @@ export const TAKES: Record<PlaceName, Take[]> = {
   ],
   colosseo: [
     { from: -118, to: -52, yaw: -0.55, dist: 0.98, low: 0.25, side: 0.35, lens: -4 },
+    // out of the tunnel, and there it is. From right behind him the cat's head was in front of his helmet: two heads made one that was nobody's
+    { from: -14, to: 52, yaw: -0.24, dist: 1, low: 0.12, side: 0.42, ease: 12 },
     // three names, three ways to read them: from beside the wheel, from across the square, and over the shoulder of a cat who is reading too.
     // They cross, one into the other: to go home in between would rock the picture. From the fourth on the eye rides behind him again
     { from: 256, to: 296, yaw: 0.16, dist: 0.8, low: 0.62, up: 0.1, side: -0.35, lens: 3, ease: 8 },
