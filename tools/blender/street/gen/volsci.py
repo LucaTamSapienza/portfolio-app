@@ -191,7 +191,9 @@ def palace(S, b):
                 if bay in HERO: S.anchors.setdefault("shops", []).append([bay, *(round(float(q), 3) for q in o.at(u, fl - .1)), round(o.yaw, 4)]); o.part("shop_hollow", hollow(sw, 3.0), u, fl - .1); opened(S, o, u, fl, bay, b, rng); continue
                 o.part("shop_mural", mural(sw, 3.0), u, fl - .1, 0, "#8d8f8b") if bay == "M" else o.part("shop_half2", soffit(sw, 3.0, "half"), u, fl - .1, 0, steel) if bay == "H" else o.part("shop_shut", K.shop(sw, 3.0, "shut"), u, fl - .1, 0, steel)
                 if rng.random() < .75: board(S, o, u, fl + 2.9, rng, b.get("pharmacy") and k == 0)
-                if bay == "S": [S.decal(int(rng.choice([8, 9, 10, 11, 6, 7])), o.at(u + rng.uniform(-.45, .45), fl + q, -.235), o.U, UP, *(lambda q: (q, q * .8))(rng.uniform(1.1, 1.9))) for q in rng.uniform(.75, 1.7, rng.integers(1, 3))]
+                for q in rng.uniform(.75, 1.7, rng.integers(1, 3)) if bay == "S" else ():
+                    cell, off, broad = int(rng.choice([8, 9, 10, 11, 6, 7])), rng.uniform(-.45, .45), rng.uniform(1.1, 1.9); room = sw / 2 - .06 - broad * .56      # nobody writes past the edge of the shutter, into the wall
+                    S.decal(cell, o.at(u + float(np.clip(off, -room, room)), fl + q, -.235), o.U, UP, broad, broad * .8)
                 continue
             o.hole(u, fl + 1.55, 1.0, 1.65); o.part("win_g2", grille(1.0, 1.65), u, fl + 1.55, 0, iron); o.part("sur_g", K.surround(1.0, 1.65, "flat"), u, fl + 1.55, 0, stone)
             if rng.random() < .7 and pl > fl + .75: o.hole(u, fl + .20, .7, .36, .2); o.part("cellar2", cellar if close else K.cellar, u, fl + .20, .05, stone)

@@ -75,8 +75,8 @@ def city(S, A, base):
             if tiled: hipped(S, v3(cx, y + h + .30, cz), U, W, w, d, odd)
             near_ = rng.random() < .75; bal = rng.uniform(.7, .98) * np.array([1, .98, .95])
             for sg, ax, l, dd in ((1, W, w, d), (-1, W, w, d), (1, U, d, w), (-1, U, d, w)):       # columns of balconies and the storey lines
-                V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2
-                S.bag.box("farb", "far", fr + UP * (y + h + .15) + ax * sg * .15, V_, UP, np.cross(V_, UP), (l + .5, .5, .5) , tint=(*np.clip(col * .92, 0, 1), 0), mask=(1, 0, 0, 0), faces="fd", lm=False)
+                V_ = U if ax is W else W; fr = v3(cx, 0, cz) + ax * sg * dd / 2; R_ = V_ if np.cross(V_, UP) @ (ax * sg) > 0 else -V_; S.__dict__.setdefault("eaves", []).append((fr + UP * (y + h), ax * sg))      # the cornice looks outwards on all four sides: on two it looked into the house, and one saw the sky between the wall and its roof
+                S.bag.box("farb", "far", fr + UP * (y + h + .15) + ax * sg * .15, R_, UP, np.cross(R_, UP), (l + .8, .5, .5) , tint=(*np.clip(col * .92, 0, 1), 0), mask=(1, 0, 0, 0), faces="fd", lm=False)
                 first, every = int(rng.integers(0, 2)), int(rng.choice([3.0, 6.0, 6.0, 9.0]) / 3); there = bool(near_ and l > 9 and out < A.get("balconies", 55)); k = round(l / 3); flip = (ax is W) == (sg < 0)
                 # the shader draws the windows, the slabs are real: this tells it in which columns to draw doors, counted as its own columns are
                 at0 = int(uv[0] / 3) + (k - 1 - first - every * ((k - 1 - first) // every) if flip else first); S.bag.box("far", "far", v3(cx, y + h / 2, cz), U, UP, np.cross(U, UP), (w, h, d), tint=(*np.clip(col, 0, 1), seed), mask=(0, ((uv[1] + h) % 32) / 32, (at0 % every) / 8 if there else 0, every / 8 if there else 0), faces={(1, 1): "f", (1, 0): "b", (0, 1): "r", (0, 0): "l"}[(int(ax is W), int(sg > 0))], lm=False, uv0=uv)
@@ -101,8 +101,8 @@ def hipped(S, O, U, W, w, d, rng):
         if N[1] < 0: N, F = -N, [f[::-1] for f in F]
         S.bag.add("far", "far", V, N, F, [(q[0] + O[0], q[2] + O[2]) for q in quad], (*np.clip(t, 0, 1), 0), (1, 0, 0, 0), (0, 0), -1)
     for sg, ax, al, l, off in ((1, W, U, 2 * a, b), (-1, W, U, 2 * a, b), (1, U, W, 2 * b, a), (-1, U, W, 2 * b, a)):
-        c = O + ax * sg * off; S.bag.box("farb", "far", c - UP * .05, al, UP, np.cross(al, UP), (l, .15, .15), tint=(.13, .075, .05, 0), mask=(1, 0, 0, 0), faces="fbd", lm=False)
-        S.bag.box("farb", "far", c - ax * sg * (e / 2 + .02) - UP * .10, al, UP, np.cross(al, UP), (l - .1, .05, e), tint=(.16, .11, .08, 0), mask=(1, 0, 0, 0), faces="d", lm=False)
+        c = O + ax * sg * off; S.bag.box("farb", "far", c - UP * .05, al, UP, np.cross(al, UP), (l, .15, .15), tint=(.27, .165, .11, 0), mask=(1, 0, 0, 0), faces="fbd", lm=False)
+        S.bag.box("farb", "far", c - ax * sg * (e / 2 + .02) - UP * .10, al, UP, np.cross(al, UP), (l - .1, .05, e), tint=(.33, .25, .18, 0), mask=(1, 0, 0, 0), faces="d", lm=False)
     for _ in range(int(rng.integers(1, 3))): q = P(rng.uniform(-.6, .6) * r, rise * .8, rng.uniform(-.3, .3) * b); S.bag.box("farb", "far", q + UP * .5, U, UP, np.cross(U, UP), (.9, 1.5, .55), tint=(.42, .30, .22, 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
 def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
     """The balconies of one front: a slab, and on it either a parapet or a railing one looks through. Side by side they are one balcony from end to end, with a panel

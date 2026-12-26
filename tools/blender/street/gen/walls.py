@@ -68,7 +68,7 @@ def garden(S, w, seed):
                 parts.place(f"netpost{rh:.1f}", K.netpost(rh), O + UP * (top + .03), yaw, 1, iron, rng.random()); bag.panel(ch, "net", O + UP * (top + .05), U, UP, [0, l], [0, rh], None, (*hexrgb(iron), .5), None, 1, lm=False)
                 if green: clip.append(rng.uniform(.9, 1.6)); S.hedge(O - N * .5, U, l, top, clip[0], g, rng, on)
             elif rng.random() < .5: S.over(O, U, N, l, top, rng)
-            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); u_, y_ = rng.uniform(w / 2, l - w / 2), rng.uniform(.75, 1.1); said.append(k); word = SAID[(len(said) - 1) % len(SAID)] if plan.name == "borgata" else None; k = k if k not in said[:-1] else 8 + (len(said) - 1) % 4; scrawl(S, "rich_" + ch, *word, O + U * u_ + UP * (g + y_) + N * (th / 2), U, N, w, np.random.default_rng(len(said))) if word else S.decal(k, O + U * u_ + UP * (g + y_) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
+            if kind in ('plaster', 'block') and l > 2.2 and rng.random() < .13: w = rng.uniform(1.0, 1.7); k = 6 + int(rng.integers(2)); said = S.__dict__.setdefault('said', []); u_, y_ = float(np.clip(rng.uniform(w / 2, l - w / 2), w * .57, l - w * .57)), min(rng.uniform(.75, 1.1), top - g - w * .4 - .04); said.append(k); word = SAID[(len(said) - 1) % len(SAID)] if plan.name == "borgata" else None; k = k if k not in said[:-1] else 8 + (len(said) - 1) % 4; scrawl(S, "rich_" + ch, *word, O + U * u_ + UP * (g + y_) + N * (th / 2), U, N, w, np.random.default_rng(len(said))) if word else y_ > w * .4 + .02 and S.decal(k, O + U * u_ + UP * (g + y_) + N * (th / 2 + .004), U, UP, w, w * .8)      # a word is written once in a place, then only signatures
             if (long or (plan.name == 'martes' and np.random.default_rng(int(abs(O[0] * 71 + O[2] * 37))).random() < .5)) and kind in ('plaster', 'block') and l > 1.6: story(S, "rich_" + ch, O + N * th / 2, U, N, l, lambda u: ga + (gb - ga) * u / l, y0, top, front_, np.array(tint), 'cement' if kind == 'block' else 'plaster', uvo)
         # a hedge ends where the mason built something for it to end against: a return as deep as the hedge and as high. Without it one looks into its dark side
         if kind in ('fence', 'net') and green:
@@ -119,7 +119,9 @@ def story(S, ch, O, U, N, l, ground, y0, top, chart, tint, mat, uvo, only=None):
         S.desk = "rich_"; along = -U if flip else U
         for k in range(n):
             if k and rng.random() < .3: continue
-            a = np.radians(rng.normal(0, 1.4)); S.decal(12, at(x + k * W + rng.normal(0, .03), ground(u) + .72 + H / 2 + rng.normal(0, .05), .0235 + .001 * k), along * np.cos(a) + UP * np.sin(a), UP * np.cos(a) - along * np.sin(a), W * .93, W * 1.32)
+            a = np.radians(rng.normal(0, 1.4)); x_, y_, half = x + k * W + rng.normal(0, .03), ground(u) + .72 + H / 2 + rng.normal(0, .05), W * .66; y_ = min(y_, top - .06 - half)      # on a low wall it goes lower, and on a very low one there is none: from the road one read its back above the coping
+            if y_ - half < ground(x_) + .08: continue
+            S.decal(12, at(x_, y_, .0235 + .001 * k), along * np.cos(a) + UP * np.sin(a), UP * np.cos(a) - along * np.sin(a), W * .93, W * 1.32)
         S.desk = ""
         crowd(u + rng.choice([-1, 1]) * n * W * .6, int(rng.integers(1, 3)))
     elif what < .68:      # somebody filled a hole and never came back to paint it: the marks of the trowel are straight, more or less

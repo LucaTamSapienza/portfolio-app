@@ -107,6 +107,25 @@ def folds(S, most=.2):
     from shapely.geometry import LineString
     A = S.plan.areas["sampietrini"].difference(shapely.unary_union([LineString(w["pts"]) for w in S.plan.d["walls"]]).buffer(1.2)).buffer(-.6); shapely.prepare(A); x0, z0, x1, z1 = A.bounds; X, Z = (q.ravel() for q in np.meshgrid(np.arange(x0, x1, .5), np.arange(z0, z1, .5))); k = shapely.contains_xy(A, X, Z); X, Z, e, y = X[k], Z[k], .75, S.plan.y
     lean = np.hypot(y(X + e, Z) - y(X - e, Z), y(X, Z + e) - y(X, Z - e)) / (2 * e); return np.stack([X, Z, lean], 1)[lean > most], lean.max()
+def overhang(S, deep=.5):
+    """A poster has a wall, or a shutter, behind it up to its upper corners. Where there is none one reads its back from the other side."""
+    soup = lambda bag, keep: np.concatenate([P[F] for k, v in bag.items.items() if keep(k) for P, _, F, *_ in v])
+    def behind(T, q, n):
+        k = ((T.min(1) <= q + deep) & (T.max(1) >= q - deep)).all(1); a, b, d = T[k, 0], T[k, 1] - T[k, 0], T[k, 2] - T[k, 0]; h = np.cross(-n, d); det = (b * h).sum(1); f = 1 / np.where(np.abs(det) < 1e-12, np.inf, det); s = q + n * .02 - a; x = f * (s * h).sum(1); g = np.cross(s, b); y = f * (g @ -n); far = f * (d * g).sum(1)
+        return bool(((f != 0) & (x >= -1e-6) & (y >= -1e-6) & (x + y <= 1 + 1e-6) & (far > 0) & (far < deep)).any())
+    walls = soup(S.bag, lambda k: k[1] != "decal"); lo, hi = walls.min(1), walls.max(1); names = [(n, p, yaw, sc) for n, v in S.parts.items.items() for p, yaw, sc, *_ in v]; where = np.array([p for _, p, _, _ in names]).reshape(-1, 3); made, bad = {}, []
+    def part(q, n):
+        for i in np.nonzero(np.abs(where - q).max(1) < 3.2)[0]:
+            name, p, yaw, sc = names[i]; made.setdefault(name, soup(S.parts.bag, lambda k: k[0] == name)); T = made[name] * sc; c, s = np.cos(yaw), np.sin(yaw); T = np.stack([T[..., 0] * c + T[..., 2] * s, T[..., 1], T[..., 2] * c - T[..., 0] * s], -1) + p
+            if behind(T, q, n): return True
+        return False
+    for (c, m), v in S.bag.items.items():
+        for P, N, F, uv, tint, mask, *_ in v if m == "decal" else ():
+            if len(P) != 4 or abs(N[0][1]) > .5: continue
+            near = ((lo <= P.max(0) + deep) & (hi >= P.min(0) - deep)).all(1)
+            for q in (P[3] + (P[1] - P[3]) * .02, P[2] + (P[0] - P[2]) * .02):
+                if not behind(walls[near], q, N[0]) and not part(q, N[0]): bad.append((round(mask[0][0] * 255), *q.round(2).tolist())); break
+    return bad
 def check(S):
     if S.plan.name == "colosseo" and S.only is None:
         bad, most = folds(S); print(f"ground: the cobbles fold in {len(bad)} places, they lean {most:.0%} at most")
@@ -132,6 +151,14 @@ def check(S):
     if np.abs(stones / stones.mean() - 1).max() > .09: raise SystemExit("a low wall made of stones of different colours")
     holes = S.g.gaps() if hasattr(S.g, "laid") else []
     if holes: raise SystemExit(f"pavements without a kerb (metres, x, z): {holes[:30]}")
+    eaves = S.__dict__.get("eaves", [])
+    if eaves:
+        UP = np.array([0.0, 1.0, 0.0])      # a wall and its roof meet: in front of the top of every far wall there is stone that faces the street, or one sees the sky between them
+        T = np.concatenate([q[0][q[2]] for (c, m), v in S.bag.items.items() if m == "far" and c.startswith("farb") for q in v]); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); lo, hi = T.min(1) - .01, T.max(1) + .01
+        open_ = [p.round(1).tolist() for p, o in eaves if not ((N @ o > .95) & (lo <= p + o * .4 + UP * .1).all(1) & (hi >= p + o * .4 + UP * .1).all(1)).any()]; print(f"far: {len(eaves)} eaves, {len(open_)} open")
+        if open_: raise SystemExit(f"sky between a wall and its roof: {open_[:12]}")
+    out = overhang(S); print(f"walls: {len(out)} pictures stick out of what they are glued to")
+    if out: raise SystemExit(f"a picture above its wall, its back is read from the other side: {out[:12]}")
     linen = S.__dict__.get("linen", []); print(f"washing: {len(linen)} lines, {len({k for _, k, _ in linen})} different"); twice = [(h, k) for i, (h, k, p) in enumerate(linen) for g, j, q in linen[:i] if j == k and (g == h or np.linalg.norm(p - q) < 30)]
     if twice: raise SystemExit(f"the same washing twice on one house, or in sight of itself: {twice[:9]}")
     from .potted import check as pots; bad = faults(S.fronts) + wires(S) + pots(S); print(f"wires: {len(S.wires)}, hooks: {len(S.hooks)}"); print(f"audit: {len(S.fronts)} fronts, {sum(len(f.slabs) for f in S.fronts)} balconies, {sum(len(f.hung) for f in S.fronts)} boxes, {len(bad)} faults")
