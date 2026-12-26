@@ -18,17 +18,29 @@ export function above(root: Object3D, points: [number, number][], lo: number, hi
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     const m = o as Mesh;
-    if (!m.isMesh || (m as any).isSkinnedMesh || (m as any).isInstancedMesh || !m.visible || m.userData.unseen) return;
+    if (!m.isMesh || (m as any).isSkinnedMesh || (m as any).isInstancedMesh || m.userData.unseen) return;
     const g = m.geometry,
       P = g.attributes.position,
       I = g.index;
     if (!P || !I) return;
-    g.boundingBox ?? g.computeBoundingBox();
-    const b = g.boundingBox!.clone().applyMatrix4(m.matrixWorld);
-    if (b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1 || b.max.y < lo || b.min.y > hi) return;
-    const e = m.matrixWorld,
-      still = e.elements.every((q, i) => Math.abs(q - (i % 5 ? 0 : 1)) < 1e-6);
-    for (let i = 0; i < I.count; i += 3) {
+    // on a phone all the blocks of a street share one list, and each has a stretch of it (sweep.ts). Read whole for every block, a street was read
+    // hundreds of times: six seconds without a frame in Safari. A block that is out of sight now is still there to sit on
+    const from = g.drawRange.start,
+      to = Math.min(I.count, from + g.drawRange.count),
+      whole = !from && to === I.count,
+      e = m.matrixWorld;
+    if (whole) {
+      if (!m.visible) return;
+      g.boundingBox ?? g.computeBoundingBox();
+      const b = g.boundingBox!.clone().applyMatrix4(e);
+      if (b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1 || b.max.y < lo || b.min.y > hi) return;
+    } else {
+      g.boundingSphere ?? g.computeBoundingSphere();
+      const { center: c, radius: r } = g.boundingSphere!.clone().applyMatrix4(e);
+      if (c.x + r < x0 || c.x - r > x1 || c.z + r < z0 || c.z - r > z1 || c.y + r < lo || c.y - r > hi) return;
+    }
+    const still = e.elements.every((q, i) => Math.abs(q - (i % 5 ? 0 : 1)) < 1e-6);
+    for (let i = from; i < to; i += 3) {
       for (let k = 0; k < 3; k++) {
         v[k].fromBufferAttribute(P, I.getX(i + k));
         if (!still) v[k].applyMatrix4(e);
