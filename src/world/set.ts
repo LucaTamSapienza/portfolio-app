@@ -318,6 +318,7 @@ export async function loadSet(name: string, ctx: SetContext): Promise<Room> {
   scene.traverse((o) => {
     const q = o as Mesh;
     if (q.isMesh) {
+      q.userData.whole = true;
       q.castShadow = false;
       if (/^glass_shade/.test((q.material as Material).name)) q.renderOrder = 1;
     }

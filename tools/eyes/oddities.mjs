@@ -489,37 +489,48 @@ if (does("horn")) {
   say("the horn", a === -99 || z > a + 1.5, { a: +a.toFixed(1), z: +z.toFixed(1), wrong: clean(p) });
   await p.close();
 }
-if (does("again")) {
-  const p = await open("colosseo");
-  await p.evaluate(() => {
-    const g = window.roma,
-      l = g.playing.flatMap((q) => q.spots),
-      s = l.find((q) => q.id === "muretto");
-    for (const o of l) if (o !== s) o.done = true;
-    g.stand(s.s - g.journey.place.open[0] - 14);
-    g.auto = g.alone = true;
-  });
-  const a = await until(p, (r) => /come say hi/i.test(r.said), 60);
-  await live(p, 1.5);
-  const b2 = await p.evaluate(
-    () =>
-      [...document.querySelectorAll("button,a")].filter((e) => /one more ride/i.test(e.textContent) && e.getClientRects().length).length,
-  );
-  await p.screenshot({ path: `${out}/odd-end${opt.phone ? "-phone" : ""}.jpg`, type: "jpeg", quality: 80 });
-  if (b2)
-    await p.evaluate(() =>
-      [...document.querySelectorAll("button,a")].find((e) => /one more ride/i.test(e.textContent) && e.getClientRects().length).click(),
+if (does("again"))
+  for (const by of ["autopilot", "hand"]) {
+    const p = await open("colosseo");
+    await p.evaluate((by) => {
+      const g = window.roma,
+        l = g.playing.flatMap((q) => q.spots),
+        s = l.find((q) => q.id === "muretto");
+      for (const o of l) if (o !== s) o.done = true;
+      g.stand(s.s - g.journey.place.open[0] - 14);
+      if (by === "hand") {
+        g.gone = true;
+        void g.perform(s);
+      } else g.auto = g.alone = true;
+    }, by);
+    const a = await until(p, (r) => /come say hi/i.test(r.said), 60);
+    await live(p, 1.5);
+    const b2 = await p.evaluate(
+      () =>
+        [...document.querySelectorAll("button,a")].filter((e) => /one more ride/i.test(e.textContent) && e.getClientRects().length).length,
     );
-  const z = await until(p, (r) => r.place === "borgata" && !r.scene, 80, 1);
-  say("one more ride", !!a.after && b2 > 0 && z.place === "borgata" && !z.scene && !p.wrong.length, {
-    end: a.after,
-    button: b2,
-    after: z.after,
-    then: `${z.place} ${z.s}`,
-    wrong: clean(p),
-  });
-  await p.close();
-}
+    await p.screenshot({ path: `${out}/odd-end${opt.phone ? "-phone" : ""}.jpg`, type: "jpeg", quality: 80 });
+    if (b2)
+      await p.evaluate(() =>
+        [...document.querySelectorAll("button,a")].find((e) => /one more ride/i.test(e.textContent) && e.getClientRects().length).click(),
+      );
+    const z = await until(p, (r) => r.place === "borgata" && !r.scene, 80, 1);
+    /* and there it is the first morning again: nobody touches anything, and it leaves by itself */ const w = await until(
+      p,
+      (r) => r.place === "borgata" && r.v > 3,
+      12,
+      1,
+    );
+    say(`one more ride, there by ${by}`, !!a.after && b2 > 0 && z.place === "borgata" && !z.scene && !!w.after && !p.wrong.length, {
+      end: a.after,
+      button: b2,
+      after: z.after,
+      leaves: w.after,
+      then: `${w.place} ${w.s}`,
+      wrong: clean(p),
+    });
+    await p.close();
+  }
 await b.close();
 await s.close();
 process.exit(bad ? 1 : 0);

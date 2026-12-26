@@ -9,11 +9,20 @@ const SPECK = 0.0075;
 export class Thrift {
   private list: { o: Mesh; x: number; z: number; r: number }[] = [];
   private hidden = new Set<Mesh>();
+  /** Who rides, and who looks: in a scene they stand in two different places, and what counts is the closer of the two. */
   private x = 1e9;
   private z = 1e9;
+  private ex = 1e9;
+  private ez = 1e9;
   private seen = 0;
   private ball = new Sphere();
-  constructor(readonly root: Object3D) {}
+  constructor(
+    readonly root: Object3D,
+    readonly eye: { x: number; z: number },
+  ) {}
+  private far(x: number, z: number) {
+    return Math.min(Math.hypot(x - this.x, z - this.z), Math.hypot(x - this.ex, z - this.ez));
+  }
   /** Whatever stands still and is drawn on its own. Scenes add theirs later, so it is asked again along the way. */
   private look() {
     this.list = [];
@@ -37,13 +46,14 @@ export class Thrift {
   }
   /** Single things made for close up, like the scooter that waits at the kerb: across the road a fifth of their triangles is enough. */
   private heavy = new Map<Mesh, { full: BufferGeometry; thin: BufferGeometry | null }>();
-  private weigh(x: number, z: number) {
+  private weigh() {
     this.root.traverse((c) => {
       const o = c as Mesh;
       if (
         !o.isMesh ||
         this.heavy.has(o) ||
         o.userData.unseen ||
+        /* a room is looked at from inside, while the scooter waits at the gate */ o.userData.whole ||
         (o as any).isInstancedMesh ||
         (o as any).isSkinnedMesh ||
         Object.keys(o.geometry.morphAttributes).length ||
@@ -54,7 +64,8 @@ export class Thrift {
       )
         return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      if (o.geometry.boundingSphere!.radius > 1.6) return;
+      // packed shapes are a metre wide until they are put in their place: without the scale a whole garage was a small thing
+      if (o.geometry.boundingSphere!.radius * o.matrixWorld.getMaxScaleOnAxis() > 1.6) return;
       const h = { full: o.geometry, thin: null as BufferGeometry | null };
       this.heavy.set(o, h);
       void slim([o.geometry], 0.2).then(([g]) => {
@@ -69,21 +80,24 @@ export class Thrift {
       }
       if (!h.thin) continue;
       const e = o.matrixWorld.elements,
-        g = Math.hypot(e[12] - x, e[14] - z) > 8 ? h.thin : h.full;
+        g = this.far(e[12], e[14]) > 8 ? h.thin : h.full;
       if (o.geometry !== g && (o.geometry === h.thin || o.geometry === h.full)) o.geometry = g;
     }
   }
   update(x: number, z: number) {
-    if (Math.hypot(x - this.x, z - this.z) < 1.5) return;
+    const { x: ex, z: ez } = this.eye;
+    if (Math.hypot(x - this.x, z - this.z) < 1.5 && Math.hypot(ex - this.ex, ez - this.ez) < 1.5) return;
     this.x = x;
     this.z = z;
+    this.ex = ex;
+    this.ez = ez;
     if (this.seen-- <= 0) {
       this.seen = 12;
       this.look();
     }
-    if (pack.riding) this.weigh(x, z);
+    if (pack.riding) this.weigh();
     for (const { o, x: a, z: b, r } of this.list) {
-      const far = r < SPECK * Math.hypot(a - x, b - z);
+      const far = r < SPECK * this.far(a, b);
       if (far && o.layers.isEnabled(0)) {
         o.layers.disable(0);
         this.hidden.add(o);
