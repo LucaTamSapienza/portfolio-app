@@ -9,4 +9,9 @@ for l in 0 1; do
   o=$OUT/car_$N; [[ $l == 1 ]] && o=${o}_lod1
   r=$(npx -y gltfpack@0.24 -i $W/${N}_$l.glb -o $o.glb -si 0.05 -se $E[l+1] -kn -km -ke -noq -cc -v | grep 'draw calls' | tail -1); print "$o $r $(stat -f %z $o.glb) bytes"
 done
+# lighter, but the same car: Blender does not read the packed files, so they are opened first
+for l in 0 1; do
+  o=$OUT/car_$N; far=1.5; [[ $l == 1 ]] && o=${o}_lod1 far=2.5
+  npx -y gltfpack@0.24 -i $o.glb -o $W/open_$N$l.glb -noq -kn -km -ke > /dev/null; $B -b --factory-startup -P $H/same.py -- $W/${N}_$l.glb $W/open_$N$l.glb $far 2>&1 | grep -E '^SAME|Error' | tee $W/same_$N$l.txt; grep -q ' ok ' $W/same_$N$l.txt; rm $W/open_$N$l.glb
+done
 $H/whole.sh $OUT/car_$N.glb
