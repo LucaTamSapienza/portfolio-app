@@ -13,7 +13,7 @@ const FLY = [-0.215, 0.1, -0.14, 0.1, -0.085, 0.1, -0.035, 0.1, 0.015, 0.1, 0.06
 const WIDE = [0.03, 0.026, 0.036, 0.05, 0.056, 0.052, 0.036, 0.023, 0.021, 0.021, 0.006, 0.001], THICK = [0.004, 0.01, 0.028, 0.046, 0.054, 0.05, 0.036, 0.024, 0.022, 0.019, 0.006, 0.001];
 const RINGS = WIDE.length, SIDES = 9, STATIONS = 5, CHORDS = 5;
 /** Along an open wing: distance from the shoulder, chord, how far ahead its front edge is. */
-const SPAN = [0, 0.055, 0.115, 0.225, 0.335], CHORD = [0.125, 0.13, 0.125, 0.095, 0.02], FRONT = [0.055, 0.072, 0.088, 0.052, -0.05], ACROSS = [0, 0.22, 0.5, 0.78, 1];
+const SPAN = [0, 0.065, 0.14, 0.235, 0.325], CHORD = [0.13, 0.13, 0.118, 0.088, 0.018], FRONT = [0.048, 0.075, 0.1, 0.045, -0.075], ACROSS = [0, 0.22, 0.5, 0.78, 1];
 /** Where the stations of a folded wing lie on the body, in rings. */
 const REST = [5, 4.1, 3, 1.9, 0.5];
 const BODY = RINGS * SIDES, WING = STATIONS * CHORDS, LEG = 9, COUNT = BODY + WING * 2 + LEG * 2;
@@ -43,11 +43,11 @@ function plumage(kind: Species): DataTexture {
   const t = new DataTexture(px, N, N, RGBAFormat); t.colorSpace = SRGBColorSpace; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; t.userData.shared = true; return t;
 }
 const coats = new Map<Species, MeshStandardNodeMaterial>();
-const coat = (k: Species) => { let m = coats.get(k); if (!m) { coats.set(k, (m = solid({ map: plumage(k), rough: 0.82, specular: 0.16, fuzz: new Color(0.2, 0.2, 0.2) }, "feathers"))); m.userData.shared = true; } return m; };
+const coat = (k: Species) => { let m = coats.get(k); if (!m) { coats.set(k, (m = solid({ map: plumage(k), rough: 0.82, specular: 0.16, fuzz: new Color(0.07, 0.07, 0.07) }, "feathers"))); m.userData.shared = true; } return m; };
 
 export class Bird {
   readonly mesh: Mesh; readonly soft: Soft = softly();
-  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12; /** How much the hand hangs below the arm: a pigeon keeps its wings flat, a gull is an M. */ droop = 0; /** How much the front edge stands above the back one, and how much broader the wing is drawn: seen from behind, or from far, a wing is a line. */ twist = 0; wide = 1;
+  /** 0 standing, 1 head down on a crumb. */ peck = 0; /** 0 on its feet, 1 stretched in the air. */ air = 0; /** 0 folded, 1 open. */ open = 0; /** The beat of the wings in turns, and how wide it is in radians. */ beat = 0; reach = 0.8; /** The angle at which open wings rest: gliding. */ held = 0.12; /** How much the hand hangs below the arm: a pigeon keeps its wings flat, a gull is an M. */ droop = 0; /** How much the front edge stands above the back one, and how much broader the wing is drawn: seen from behind, or from far, a wing is a line. */ twist = 0; wide = 1; /** How much stouter the body is drawn: from far away it is what tells a bird from a boomerang. */ plump = 1;
   /** The tail as a fan: braking, turning. */ fan = 0; /** Neck pushed ahead while walking, metres. */ bob = 0; /** Steps, in turns. */ step = 0; stride = 0;
   private pos: Float32Array; private nor: Int16Array; private zy = new Float32Array(RINGS * 2);
   constructor(readonly kind: Species, readonly size = 1, tint = 0xffffff) {
@@ -64,7 +64,7 @@ export class Bird {
     const { pos, nor, zy, air, peck } = this, on = 1 - air, stand = on * (1 - peck), down = on * peck;
     for (let r = 0; r < RINGS; r++) { zy[r * 2] = STAND[r * 2] * stand + PECK[r * 2] * down + FLY[r * 2] * air + this.bob * smooth(5, 8, r); zy[r * 2 + 1] = STAND[r * 2 + 1] * stand + PECK[r * 2 + 1] * down + FLY[r * 2 + 1] * air; }
     for (let r = 0; r < RINGS; r++) {
-      const a = Math.max(0, r - 1), b = Math.min(RINGS - 1, r + 1), dz = zy[b * 2] - zy[a * 2], dy = zy[b * 2 + 1] - zy[a * 2 + 1], l = Math.hypot(dz, dy) || 1, ny = dz / l, nz = -dy / l, w = WIDE[r] * (r < 2 ? 1 + this.fan * (r ? 0.9 : 2.1) : 1), t = THICK[r];
+      const a = Math.max(0, r - 1), b = Math.min(RINGS - 1, r + 1), dz = zy[b * 2] - zy[a * 2], dy = zy[b * 2 + 1] - zy[a * 2 + 1], l = Math.hypot(dz, dy) || 1, ny = dz / l, nz = -dy / l, w = WIDE[r] * (r < 2 ? 1 + this.fan * (r ? 0.9 : 2.1) : 1) * this.plump, t = THICK[r] * this.plump;
       for (let i = 0; i < SIDES; i++) { const q = (i / (SIDES - 1)) * Math.PI * 2, c = Math.cos(q), s = Math.sin(q), o = (r * SIDES + i); pos[o * 3] = c * w; pos[o * 3 + 1] = zy[r * 2 + 1] + s * t * ny; pos[o * 3 + 2] = zy[r * 2] + s * t * nz; const m = 32767 / Math.hypot(c * t, s * w); nor[o * 4] = c * t * m; nor[o * 4 + 1] = s * w * ny * m; nor[o * 4 + 2] = s * w * nz * m; }
     }
     // down is quicker than up, and the hand always comes after the arm
