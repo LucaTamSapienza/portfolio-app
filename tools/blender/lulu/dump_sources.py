@@ -2,10 +2,11 @@
 
 blender -b -P dump_sources.py -- <sphynx.glb> <curious.glb> <out dir>
 """
+
 import bpy, sys, numpy as np
 from os.path import join
 
-sphynx, curious, out = sys.argv[sys.argv.index("--") + 1:]
+sphynx, curious, out = sys.argv[sys.argv.index("--") + 1 :]
 
 
 def load(path):

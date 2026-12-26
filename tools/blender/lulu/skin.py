@@ -3,6 +3,7 @@
 python skin.py <work dir> <mesh.npz> <out.npz>
 Weights of the trunk come from the sphynx, everything on the head is worked out here.
 """
+
 import sys
 from os.path import join
 import numpy as np, trimesh, scipy.sparse as sp, igl
@@ -13,7 +14,7 @@ import shape as sh
 
 W, SRC, OUT = sys.argv[1:4]
 JAW_CLOSE = np.radians(18.5)
-JAW_SLIDE = np.array([0, -0.0052, 0.0012])   # the source chin is short: shut, it has to come forward too
+JAW_SLIDE = np.array([0, -0.0052, 0.0012])  # the source chin is short: shut, it has to come forward too
 JAW_PIVOT = sh.head([0, -0.665, 0.245])
 
 d = np.load(SRC)
@@ -26,8 +27,26 @@ smooth = lambda t: t * t * (3 - 2 * t)
 fit = np.load(join(W, "fit.npz"))
 L0, L1 = sh.head(fit["src"]), sh.head(fit["src"] + 0.9 * (fit["dst"] - fit["src"]))
 names = [str(x) for x in fit["names"]]
-pins = sh.head(np.array([[0, -0.70, 0.45], [0, -0.80, 0.42], [0.13, -0.60, 0.42], [0.15, -0.66, 0.2], [0.1, -0.6, 0.1], [0, -0.6, 0.02], [0, -0.80, 0.10],
-                         [0.05, -0.80, 0.12], [0.176, -0.74, 0.30], [0.14, -0.76, 0.20], [0, -0.885, 0.36], [0.2, -0.45, 0.3], [0, -0.45, 0.5], [0, -0.45, -0.05]]))
+pins = sh.head(
+    np.array(
+        [
+            [0, -0.70, 0.45],
+            [0, -0.80, 0.42],
+            [0.13, -0.60, 0.42],
+            [0.15, -0.66, 0.2],
+            [0.1, -0.6, 0.1],
+            [0, -0.6, 0.02],
+            [0, -0.80, 0.10],
+            [0.05, -0.80, 0.12],
+            [0.176, -0.74, 0.30],
+            [0.14, -0.76, 0.20],
+            [0, -0.885, 0.36],
+            [0.2, -0.45, 0.3],
+            [0, -0.45, 0.5],
+            [0, -0.45, -0.05],
+        ]
+    )
+)
 A = np.vstack([L0, L0 * [-1, 1, 1], pins, pins * [-1, 1, 1]])
 D = np.vstack([L1 - L0, (L1 - L0) * [-1, 1, 1], np.zeros((2 * len(pins), 3))])
 A, u = np.unique(A.round(6), axis=0, return_index=True)
@@ -73,7 +92,8 @@ def put(name, w):
     if name in bones:
         cols[bones.index(name)] += w
     else:
-        bones.append(name); cols.append(w.copy())
+        bones.append(name)
+        cols.append(w.copy())
 
 
 for g, w in zip(groups, raw.T):
@@ -110,7 +130,10 @@ def over(name, w):
 # ---- paws: one bone for all toes
 for sgn, q in ((1, "l"), (-1, "r")):
     on = side * sgn > 0
-    over(f"toes_f_{q}", on * (V[:, 1] < -0.1) * (V[:, 1] > -0.215) * smooth(ramp(-V[:, 1] - 0.55 * (V[:, 2] - 0.014), 0.156, 0.176)) * (V[:, 2] < 0.05))
+    over(
+        f"toes_f_{q}",
+        on * (V[:, 1] < -0.1) * (V[:, 1] > -0.215) * smooth(ramp(-V[:, 1] - 0.55 * (V[:, 2] - 0.014), 0.156, 0.176)) * (V[:, 2] < 0.05),
+    )
     over(f"toes_h_{q}", on * (V[:, 1] > 0.03) * smooth(ramp(-V[:, 1] - 0.55 * (V[:, 2] - 0.014), -0.096, -0.076)) * (V[:, 2] < 0.045))
 
 # ---- the breast between the arms belongs to the chest, or a raised paw pulls it out like a beak
@@ -142,7 +165,7 @@ for k in range(9):
 
 # ---- head: rigid from behind the ears on, soft on the neck
 f = (-(V[:, 1] + 0.183) + 0.25 * (V[:, 2] - 0.285)) / np.hypot(1, 0.25)
-hw = smooth(ramp(f, -0.034, 0.014)) * smooth(ramp(V[:, 2], 0.212, 0.250))          # the throat is neck, not head
+hw = smooth(ramp(f, -0.034, 0.014)) * smooth(ramp(V[:, 2], 0.212, 0.250))  # the throat is neck, not head
 
 
 over("head", relax(hw, 8))
@@ -163,7 +186,21 @@ def both(p):
 
 # ---- jaw, while the mouth is still open: who is nearer along the skin, the chin or the skull
 chin = geo(both(sh.head([[0.0, -0.80, 0.105], [0.02, -0.825, 0.125], [0.0, -0.80, 0.150], [0.03, -0.76, 0.13]])))
-skull = geo(both(sh.head([[0.0, -0.90, 0.165], [0.05, -0.87, 0.155], [0.085, -0.83, 0.18], [0.12, -0.74, 0.22], [0.09, -0.62, 0.10], [0.0, -0.63, 0.09], [0.0, -0.80, 0.20]])))
+skull = geo(
+    both(
+        sh.head(
+            [
+                [0.0, -0.90, 0.165],
+                [0.05, -0.87, 0.155],
+                [0.085, -0.83, 0.18],
+                [0.12, -0.74, 0.22],
+                [0.09, -0.62, 0.10],
+                [0.0, -0.63, 0.09],
+                [0.0, -0.80, 0.20],
+            ]
+        )
+    )
+)
 jaw = smooth(ramp(skull / (skull + chin), 0.36, 0.64)) * (V[:, 1] < -0.17) * (V[:, 2] > 0.215)
 jaw = relax(jaw, 4)
 over("jaw", jaw)
@@ -189,11 +226,14 @@ for sgn, q in ((1, "l"), (-1, "r")):
     c0 = eye * m
     ci, co, top, bot = (LM[k] * m for k in ("eye_in", "eye_out", "eye_top", "eye_bot"))
     axis = (co - ci) / np.linalg.norm(co - ci)
-    look = np.cross(axis, top - bot); look *= np.sign(look @ (np.mean([ci, co, top, bot], 0) - c0)); look /= np.linalg.norm(look)
-    upv = np.cross(look, axis); upv *= np.sign(upv[2])
+    look = np.cross(axis, top - bot)
+    look *= np.sign(look @ (np.mean([ci, co, top, bot], 0) - c0))
+    look /= np.linalg.norm(look)
+    upv = np.cross(look, axis)
+    upv *= np.sign(upv[2])
     r = V - c0
     rho = np.linalg.norm(r, axis=1)
-    ang = np.degrees(np.arctan2(r @ upv, r @ look))          # 0 at the line of the corners
+    ang = np.degrees(np.arctan2(r @ upv, r @ look))  # 0 at the line of the corners
     across = np.degrees(np.arctan2(r @ axis, np.hypot(r @ look, r @ upv)))
     a_top = np.degrees(np.arctan2((top - c0) @ upv, (top - c0) @ look))
     a_bot = np.degrees(np.arctan2((bot - c0) @ upv, (bot - c0) @ look))
@@ -205,11 +245,14 @@ for sgn, q in ((1, "l"), (-1, "r")):
     over(f"lid_lo_{q}", lo)
     lids[q] = np.array([c0, axis, look, upv])
     # at rest she is calm, not startled: the upper lid cuts the top of the iris
-    droop.append((up, sgn * axis, 6.0, c0)); droop.append((lo, sgn * axis, -2.0, c0))
-    print("lids", q, "open from", round(a_bot), "to", round(a_top), "verts", (up > .5).sum(), (lo > .5).sum())
+    droop.append((up, sgn * axis, 6.0, c0))
+    droop.append((lo, sgn * axis, -2.0, c0))
+    print("lids", q, "open from", round(a_bot), "to", round(a_top), "verts", (up > 0.5).sum(), (lo > 0.5).sum())
 
 for w_, ax_, deg, c_ in droop:
-    ax_ = ax_ / np.linalg.norm(ax_); t_ = np.radians(deg) * np.clip(w_, 0, 1)[:, None]; r_ = V - c_
+    ax_ = ax_ / np.linalg.norm(ax_)
+    t_ = np.radians(deg) * np.clip(w_, 0, 1)[:, None]
+    r_ = V - c_
     V = c_ + r_ * np.cos(t_) + np.cross(ax_, r_) * np.sin(t_) + ax_ * (r_ @ ax_)[:, None] * (1 - np.cos(t_))
 T = np.clip(T, 0, None)
 # four bones per vertex, as every engine wants
@@ -223,5 +266,19 @@ R = Rot.from_euler("x", -JAW_CLOSE)
 open_ = V.copy()
 V = V * (1 - wj) + (R.apply(V - JAW_PIVOT) + JAW_PIVOT + JAW_SLIDE) * wj
 print("bones", len(bones), "empty", [b for b, x in zip(bones, T.sum(0)) if x < 1e-3])
-np.savez(OUT, v=V, f=F, mirror=mirror, open=open_, weights=T.astype(np.float32), bones=np.array(bones), jaw_pivot=JAW_PIVOT + JAW_SLIDE, eye=eye, eye_r=eye_r,
-         lids_l=lids["l"], lids_r=lids["r"], names=np.array(names), landmarks=np.array([LM[k] for k in names]))
+np.savez(
+    OUT,
+    v=V,
+    f=F,
+    mirror=mirror,
+    open=open_,
+    weights=T.astype(np.float32),
+    bones=np.array(bones),
+    jaw_pivot=JAW_PIVOT + JAW_SLIDE,
+    eye=eye,
+    eye_r=eye_r,
+    lids_l=lids["l"],
+    lids_r=lids["r"],
+    names=np.array(names),
+    landmarks=np.array([LM[k] for k in names]),
+)

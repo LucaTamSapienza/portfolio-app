@@ -1,4 +1,5 @@
 """Cut both halves on the same plane and on the midline, sew them together, smooth the seam."""
+
 import sys
 from os.path import join
 import numpy as np, trimesh, scipy.sparse as sp
@@ -46,9 +47,11 @@ i = j = 0
 Z = []
 while i < len(A) - 1 or j < len(C) - 1:
     if j == len(C) - 1 or (i < len(A) - 1 and sa[i + 1] <= sc[j + 1]):
-        Z.append([A[i + 1], A[i], C[j] + k]); i += 1
+        Z.append([A[i + 1], A[i], C[j] + k])
+        i += 1
     else:
-        Z.append([A[i], C[j] + k, C[j + 1] + k]); j += 1
+        Z.append([A[i], C[j] + k, C[j + 1] + k])
+        j += 1
 F = np.vstack([a.faces, b.faces + k, Z])
 m = trimesh.Trimesh(V, F, process=False)
 V, F = np.array(m.vertices), np.array(m.faces)
@@ -73,7 +76,7 @@ def knead(V, w, steps, lam=0.6, mu=0.0):
 
 ramp = lambda t, a, b: np.clip((t - a) / (b - a), 0, 1)
 f = (V - o) @ n
-V = knead(V, ramp(V[:, 2], 0.12, 0.15) * ramp(f, -0.045, -0.015) * (1 - ramp(f, 0.004, 0.016)) , 260)
+V = knead(V, ramp(V[:, 2], 0.12, 0.15) * ramp(f, -0.045, -0.015) * (1 - ramp(f, 0.004, 0.016)), 260)
 hind = V[:, 1] > 0
 top = np.where(hind, 0.085, 0.115)
 V = knead(V, ramp(V[:, 2], 0.027, 0.038) * (1 - ramp(V[:, 2], top - 0.02, top)), 110)

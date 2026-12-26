@@ -2,13 +2,15 @@
 
 blender -b -P rig.py -- <sphynx.glb> <skin.npz> <out.blend>
 """
+
 import bpy, sys, math, numpy as np
 from os.path import dirname, abspath
 from mathutils import Matrix, Vector, Quaternion
+
 sys.path.insert(0, dirname(abspath(__file__)))
 import shape as sh
 
-SRC, SKIN, OUT = sys.argv[sys.argv.index("--") + 1:]
+SRC, SKIN, OUT = sys.argv[sys.argv.index("--") + 1 :]
 FPS = 30
 bpy.ops.wm.read_factory_settings(use_empty=True)
 S = bpy.context.scene
@@ -24,7 +26,7 @@ length = {k: old.data.bones[b].length for k, b in src.items()}
 LM = dict(zip([str(x) for x in d["names"]], d["landmarks"]))
 eye, eye_r = d["eye"], float(d["eye_r"])
 side = lambda v, q: Vector((v[0] if q == "l" else -v[0], v[1], v[2]))
-place = {}                                    # name -> (parent, head, source bone or None)
+place = {}  # name -> (parent, head, source bone or None)
 order = []
 
 
@@ -38,7 +40,8 @@ bone("root", None, (0, 0, 0), "GLTF_created_0")
 bone("hips", "root", at("hips"))
 prev = "hips"
 for b in ("spine_01", "spine_02", "spine_03", "chest", "neck_01", "neck_02", "head"):
-    bone(b, prev, at(b)); prev = b
+    bone(b, prev, at(b))
+    prev = b
 bone("jaw", "head", d["jaw_pivot"])
 base = (LM["ear_in"] + LM["ear_out"]) / 2
 for q in "lr":
@@ -51,8 +54,21 @@ for q in "lr":
     m = Matrix((x, look, x.cross(look))).transposed().to_4x4()
     for l in ("up", "lo"):
         bone(f"lid_{l}_{q}", "head", c, None, m, 0.012)
-    for b, p in (("scapula", "chest"), ("upperarm", "scapula"), ("forearm", "upperarm"), ("hand", "forearm"), ("jnt_shoulder", "scapula"), ("jnt_elbow", "upperarm"), ("jnt_wrist", "forearm"),
-                 ("thigh", "hips"), ("shin", "thigh"), ("foot", "shin"), ("jnt_hip", "hips"), ("jnt_knee", "thigh"), ("jnt_hock", "shin")):
+    for b, p in (
+        ("scapula", "chest"),
+        ("upperarm", "scapula"),
+        ("forearm", "upperarm"),
+        ("hand", "forearm"),
+        ("jnt_shoulder", "scapula"),
+        ("jnt_elbow", "upperarm"),
+        ("jnt_wrist", "forearm"),
+        ("thigh", "hips"),
+        ("shin", "thigh"),
+        ("foot", "shin"),
+        ("jnt_hip", "hips"),
+        ("jnt_knee", "thigh"),
+        ("jnt_hock", "shin"),
+    ):
         # the two sides of the source differ by a hair: average them
         a, b_ = at(f"{b}_l"), at(f"{b}_r")
         mean = (a + b_ * [-1, 1, 1]) / 2
@@ -62,7 +78,8 @@ for q in "lr":
 prev = "hips"
 for k in range(1, 10):
     b = f"tail_0{k}"
-    bone(b, prev, sh.tail(at(b))); prev = b
+    bone(b, prev, sh.tail(at(b)))
+    prev = b
 bone("bell", "neck_02", d["bell"] if "bell" in d else (0, -0.232, 0.205), None, Matrix(((1, 0, 0), (0, 0, 1), (0, -1, 0))).to_4x4(), 0.02)
 
 arm = bpy.data.objects.new("lulu", bpy.data.armatures.new("lulu"))
@@ -100,7 +117,14 @@ ob.parent = arm
 ob.modifiers.new("skin", "ARMATURE").object = arm
 
 # ---- clips of the sphynx, sampled again on the new skeleton
-CLIPS = {"Cat_Idle": "idle", "Cat_Walk": "walk", "Cat_Trot": "trot", "Cat_Gallop_Run": "run", "Cat_Leap_Jump": "jump", "Cat_Lick_Paw": "lick"}
+CLIPS = {
+    "Cat_Idle": "idle",
+    "Cat_Walk": "walk",
+    "Cat_Trot": "trot",
+    "Cat_Gallop_Run": "run",
+    "Cat_Leap_Jump": "jump",
+    "Cat_Lick_Paw": "lick",
+}
 SKIP = {"jaw", "bell", "root"} | {b for b in order if b.startswith(("lid", "ear", "eye"))}
 for pb in arm.pose.bones:
     pb.rotation_mode = "QUATERNION"

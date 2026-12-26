@@ -3,11 +3,12 @@
 blender -b -P uv.py -- <rig.blend> <skin.npz> <out.blend>
 Regions are kept as a face attribute: 0 coat, 1 head, 2 inner ear, 3 mouth, 4 socket, 5 sole.
 """
+
 import bpy, bmesh, sys, heapq, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-SRC, SKIN, OUT = sys.argv[sys.argv.index("--") + 1:]
+SRC, SKIN, OUT = sys.argv[sys.argv.index("--") + 1 :]
 bpy.ops.wm.open_mainfile(filepath=SRC)
 ob = bpy.data.objects["body"]
 me = ob.data
@@ -19,7 +20,8 @@ C = np.array([p.center for p in me.polygons])
 N = np.array([p.normal for p in me.polygons])
 tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices[:] for p in me.polygons])
 rng = np.random.default_rng(1)
-dirs = rng.normal(size=(40, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+dirs = rng.normal(size=(40, 3))
+dirs /= np.linalg.norm(dirs, axis=1)[:, None]
 
 
 def ball(p, u):
@@ -27,7 +29,7 @@ def ball(p, u):
     for sx in (1, -1):
         c = np.array([eye[0] * sx, eye[1], eye[2]]) - p
         t = c @ u
-        if t > 0 and c @ c - t * t < eye_r ** 2:
+        if t > 0 and c @ c - t * t < eye_r**2:
             return True
     return False
 
@@ -57,15 +59,27 @@ for sx in (1, -1):
     region[(r < eye_r + 0.0012) & inward] = 4
     tip, a, b = LM["ear_tip"] * m, LM["ear_in"] * m, LM["ear_out"] * m
     base = (a + b) / 2
-    front = np.cross(b - a, tip - base); front *= -np.sign(front[1]) if front[1] else 1; front /= np.linalg.norm(front)
+    front = np.cross(b - a, tip - base)
+    front *= -np.sign(front[1]) if front[1] else 1
+    front /= np.linalg.norm(front)
     h = (C - base) @ (tip - base) / ((tip - base) @ (tip - base))
     w = np.abs((C - base) @ (b - a)) / ((b - a) @ (b - a))
-    region[(h > 0.0) & (h < 1.1) & (w < 0.75) & (N @ front > 0.12) & (np.linalg.norm(C - (tip + base) / 2, axis=1) < 0.036) & ((C - base) @ front < 0.012)] = 2
+    region[
+        (h > 0.0)
+        & (h < 1.1)
+        & (w < 0.75)
+        & (N @ front > 0.12)
+        & (np.linalg.norm(C - (tip + base) / 2, axis=1) < 0.036)
+        & ((C - base) @ front < 0.012)
+    ] = 2
 mouth = head & (view < 0.13) & (np.abs(C[:, 0]) < 0.026) & (C[:, 2] < LM["nose_b"][2] + 0.004) & (C[:, 1] < -0.19)
 region[mouth & (region != 4)] = 3
 region[(C[:, 2] < 0.010) & (N[:, 2] < -0.80)] = 5
 
-bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bm.verts.ensure_lookup_table()
+bm = bmesh.new()
+bm.from_mesh(me)
+bm.faces.ensure_lookup_table()
+bm.verts.ensure_lookup_table()
 # majority vote cleans the borders
 nb = [[g.index for e in fc.edges for g in e.link_faces if g != fc] for fc in bm.faces]
 for _ in range(4):
@@ -81,11 +95,14 @@ seen = np.full(nf, -1)
 for i in range(nf):
     if seen[i] >= 0:
         continue
-    st, comp = [i], [i]; seen[i] = i
+    st, comp = [i], [i]
+    seen[i] = i
     while st:
         for j in nb[st.pop()]:
             if seen[j] < 0 and region[j] == region[i]:
-                seen[j] = i; st.append(j); comp.append(j)
+                seen[j] = i
+                st.append(j)
+                comp.append(j)
     if len(comp) < 40:
         out = [region[j] for k in comp for j in nb[k] if region[j] != region[i]]
         if out:
@@ -121,7 +138,9 @@ def path(a, b, cost=lambda p: 1.0):
             j = e.other_vert(bm.verts[i]).index
             w = c + e.calc_length() * cost((P[i] + P[j]) / 2)
             if w < D.get(j, 1e9):
-                D[j] = w; prev[j] = (i, e.index); heapq.heappush(Q, (w, j))
+                D[j] = w
+                prev[j] = (i, e.index)
+                heapq.heappush(Q, (w, j))
     while b != a:
         b, e = prev[b]
         seam.add(e)
@@ -133,7 +152,7 @@ path((0, -0.187, 0.205), (0, -0.05, 0.13), mid)
 path((0, -0.05, 0.13), (0, 0.06, 0.14), low)
 path((0, 0.06, 0.14), (0, 0.125, 0.205), mid)
 path((0, 0.125, 0.205), (0, 0.385, 0.222), lambda p: 1 + 400 * abs(p[0]) + 60 * max(0, p[2] - 0.225))
-path((0, -0.187, 0.205), tuple(np.array([0, LM["nose_b"][1] + 0.010, LM["nose_b"][2] - 0.022])), mid)       # throat to chin
+path((0, -0.187, 0.205), tuple(np.array([0, LM["nose_b"][1] + 0.010, LM["nose_b"][2] - 0.022])), mid)  # throat to chin
 for sx in (1, -1):
     path((0, -0.125, 0.14), (0.014 * sx, -0.150, 0.09), lambda p: 1 + 20 * abs(p[2] - 0.13))
     path((0.014 * sx, -0.150, 0.09), (0.026 * sx, -0.150, 0.006), lambda p: 1 + 60 * max(0, abs(p[0]) - 0.022))
@@ -141,14 +160,15 @@ for sx in (1, -1):
     path((0.020 * sx, 0.070, 0.11), (0.028 * sx, 0.100, 0.006), lambda p: 1 + 60 * max(0, abs(p[0]) - 0.028))
     m = np.array([sx, 1, 1])
     tip, base = LM["ear_tip"] * m, (LM["ear_in"] + LM["ear_out"]) / 2 * m
-    path(tip, base + [0, 0.028, 0.004])                                                                          # behind the ear
+    path(tip, base + [0, 0.028, 0.004])  # behind the ear
     path(base + [0, 0.028, 0.004], (0.012 * sx, -0.176, 0.318))
 for e in bm.edges:
     e.seam = e.index in seam
 a = bm.faces.layers.int.get("region") or bm.faces.layers.int.new("region")
 for fc in bm.faces:
     fc[a] = int(region[fc.index])
-bm.to_mesh(me); bm.free()
+bm.to_mesh(me)
+bm.free()
 
 bpy.context.view_layer.objects.active = ob
 ob.select_set(True)
@@ -165,7 +185,7 @@ bpy.ops.object.mode_set(mode="OBJECT")
 uv = np.array([x.uv for x in me.uv_layers[0].data])
 gain = {0: 1.0, 1: 1.45, 2: 1.2, 3: 0.7, 4: 0.4, 5: 0.8}
 for p in me.polygons:
-    uv[p.loop_start:p.loop_start + 3] *= gain[int(region[p.index])]
+    uv[p.loop_start : p.loop_start + 3] *= gain[int(region[p.index])]
 me.uv_layers[0].data.foreach_set("uv", uv.ravel())
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
@@ -182,6 +202,15 @@ print("UV used", round(np.abs(A2).sum(), 3), "flipped", int((A2 < 0).sum()), "ar
 for r in range(6):
     q = den[region == r]
     if len(q):
-        print("  region", r, "texels per mm at 2K: median", round(np.median(q) * 2.048, 2), "p5", round(np.percentile(q, 5) * 2.048, 2), "p95", round(np.percentile(q, 95) * 2.048, 2))
+        print(
+            "  region",
+            r,
+            "texels per mm at 2K: median",
+            round(np.median(q) * 2.048, 2),
+            "p5",
+            round(np.percentile(q, 5) * 2.048, 2),
+            "p95",
+            round(np.percentile(q, 95) * 2.048, 2),
+        )
 np.savez(OUT.replace(".blend", "_uv.npz"), uv=uv, region=region, view=view)
 bpy.ops.wm.save_as_mainfile(filepath=OUT)

@@ -2,7 +2,8 @@
 
 My personal site is a small open world: Rome, one day, a scooter, and a cat in the backpack.
 
-- **Ride:** arrow keys or WASD. On a phone it rides by itself: tap to stop, drag to look around.
+- **Ride:** WASD or the arrow keys. On a phone, hold to ride and slide to steer. If you touch nothing, it rides by itself.
+- **Get off:** E, or tap, wherever a place offers something to do.
 - **In a hurry:** there is a button that takes you straight to the Colosseum, and a text version.
 
 ## Run it

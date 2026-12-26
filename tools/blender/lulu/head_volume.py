@@ -2,13 +2,14 @@
 
 Works in source units (one unit is about 24 cm). Output: a signed distance grid of the +X half.
 """
+
 import sys
 import numpy as np, igl
 from scipy import ndimage as nd
 
 src, out = sys.argv[1:3]
-MIDLINE = 0.5283484          # the head is upright in the source, its symmetry plane is x = MIDLINE
-H = 0.002                    # half a millimetre once scaled
+MIDLINE = 0.5283484  # the head is upright in the source, its symmetry plane is x = MIDLINE
+H = 0.002  # half a millimetre once scaled
 LO, HI = np.array([-0.01, -0.95, -0.12]), np.array([0.34, -0.40, 0.60])
 
 d = np.load(src)
