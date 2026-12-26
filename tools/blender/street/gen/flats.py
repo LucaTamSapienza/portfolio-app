@@ -224,7 +224,7 @@ def palazzina(S, b):
             continue
         if front and pil:       # open ground floor on square pillars, the glass door set back in the shade.
             r = Wall(S, ch, a - N[[0, 2]] * back, U, w, N, TRAVERTINE, age, o.uvo, 5); r.hole(us[di], fl, 2.4, 2.6, .9); r.part("door_hall", hall(2.4, 2.6), us[di], fl); S.lit.append(["door_hall", len(S.parts.items["door_hall"]) - 1, .9, .58, .28]); r.skin(y0, fl + H - .3, "slab", TRAVERTINE, foot=True); S.bag.quad(ch, "cement", o.at(0, fl + H - .3, -back), U, N, w, back, tint=(*CONCRETE, .4), dens=4); S.bag.quad(ch, "cement", o.at(0, fl, .0), U, -N, w, back, tint=(.50, .46, .44, .7), dens=5); S.bag.quad(ch, "slab", o.at(0, y0, 0), U, UP, w, fl - y0, tint=(*(np.array(TRAVERTINE) * .86), .8), mask=lambda u, v: (.1, .75 if v < .1 else .3, 0, 0), dens=5)
-            for k in range(nb + 1): u = np.clip(EDGE + k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, .2, .2, 0), dens=6, faces="fblr")
+            for k in range(nb + 1): u = np.clip(EDGE + k * m, .3, w - .3); o.box(u, fl + (H - .3) / 2, -.3, .5, H - .3, .5, "slab", TRAVERTINE, bevel=.01, mask=(0, 0, 0, 0), dens=6, faces="fblr"); o.box(u, fl + .08, -.3, .54, .18, .54, "slab", np.array(TRAVERTINE) * .66, bevel=.008, mask=(0, .5, 0, 0), dens=6, faces="fblru")      # no soot in the mask: it is for what stands under a cornice
             legs = [float(np.clip(EDGE + k * m, .3, w - .3)) for k in range(nb + 1)]; o.voids += [(p + .29, q - .29, y0, fl + H - .3) for p, q in zip(legs, legs[1:])]      # between two pillars nothing hangs and nobody writes: it would float in the air
             if office: porch.entry(S, o, r, us[di], fl, back, H - .3, legs)
         elif front: foot(S, o, F, rng, us, m, fl, b)
@@ -265,7 +265,8 @@ def faded(S, o, rng, us, y0, T, fl):
         for q in (b + .07, c - .05): D_.run(q, fl + f * H - .16, rng.uniform(.8, 2.0), .09, rng.uniform(.3, .5))
     D_.run(pipe, T - .05, 5.4, .22, .52).run(pipe + .02, fl + 2 * H + 1.7, 2.6, .12, .45, 1); D_.run(b + 1.0, T - .05, 2.2, .20, .32); D_.run(us[0] + 3.1, T - .05, 1.7, .26, .34); D_.run(us[-1] - 2.2, T - .05, 2.4, .20, .38)
     for x0, x1, tint in ((0.0, a, o.tint), (a, b, OCHRE), (b, c, o.tint), (c, d, OCHRE), (d, w, o.tint)): skin.wall(o, y0, T, "plaster", tint, damp=D_ if x1 - x0 > 1 else None, fine=T - .1, step=.85, u0=x0, u1=x1, eaves=True, foot=0)
-    y = min(o.g0, o.g1) + .1      # down the face of a pillar, to the ground
+    # As far as the band of the first floor, then into the pillar, as in many houses of these years. Down the face of the pillar it threw a wide soft shadow on it, blue as the sky, and that was the stain nobody could explain
+    y = fl + H + .10; o.box(pipe, fl + H + .05, .07, .15, .13, .15, "cement", "#6f5e4b", bevel=.012, dens=6); o.inlets.append((pipe, y))
     while y < T - .4: l = min(3.0, T - .3 - y); o.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), pipe, y, .02, "#7d6a55"); y += l
 
 def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office, f=1):

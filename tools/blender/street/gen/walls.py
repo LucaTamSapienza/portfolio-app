@@ -5,6 +5,11 @@ from .mesh import LENT, UP, v3, unit, hexrgb
 from . import parts as K
 from .borgata import PLASTER, IRON, shade
 
+def fencepost(h):
+    """Six centimetres of iron tube with its cap: what a railing leans on at its two ends."""
+    def b(p):
+        p.box((0, h / 2 + .02, 0), (.06, h + .10, .06), rough=.55, grime=K.GRIME, faces="lrfb"); p.box((0, h + .08, 0), (.072, .02, .072), rough=.55, grime=K.GRIME, faces="udlrfb"); p.box((0, -.02, 0), (.13, .02, .13), rough=.7, grime=1, faces="ulrfb")
+    return b
 def doors(plan, w):
     """Where a car goes through a garden wall: the same sum that `garden` does, for whoever lays the kerb first."""
     pts = np.array(w["pts"], float); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]); L = s[-1]; k = np.linspace(0, L, max(3, int(L / .5))); at = np.stack([np.interp(k, s, pts[:, 0]), np.interp(k, s, pts[:, 1])], 1); out = []
@@ -67,6 +72,8 @@ def garden(S, w, seed):
             if kind == "fence":
                 k = max(1, round(l / 1.7))
                 for i in range(k): r = round(l / k, 1); parts.place(f"fence_{r}_{rh:.2f}", K.rail(r, rh), O + U * (i * l / k) + UP * (top + .05), yaw, (l / k / r, 1, 1), iron, rng.random())
+                for x, more in ((0, on[0]), (l, on[1])):      # each piece brings the post it starts from: where nobody carries on, the last bar would end in nothing
+                    if x or not more: parts.place(f"fencepost_{rh:.2f}", fencepost(rh), O + U * (x - .03 if x and not more else x) + UP * (top + .05), yaw, 1, iron, .5)
                 if green: clip.append(rng.uniform(1.0, 1.7) if style == "garden" else H - .9); S.hedge(O - N * .45, U, l, top + .2, clip[0], g, rng, on)
             elif kind == "hedge": S.hedge(O, U, l, g, H + .25, g, rng, on)
             elif kind == "net":

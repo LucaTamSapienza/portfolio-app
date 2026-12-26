@@ -2,14 +2,14 @@
 import numpy as np
 from shapely.geometry import box as sbox, LineString, Polygon, Point
 from shapely.ops import unary_union
-from .mesh import UP, v3, unit, hexrgb
+from .mesh import Bag, UP, v3, unit, hexrgb
 from . import block, parts as K, landmarks
 
 # how the city around looks: distance where it starts, spacing, storeys, how many plots are built, trees per hundred metres
 AROUND = {
     "borgata": dict(open=True, near=34, step=30, floors=(4, 9), built=.42, pines=.5, colors=["#d3ab8a", "#cc9a74", "#c9b0a0", "#d9c5b2", "#bd8263", "#bba79a"]),
-    "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, balconies=1, colors=["#b8957a", "#bda68e", "#ab8570", "#bdb1a2", "#a07a68", "#c0a68f"]),
-    "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#ad877c", "#99705f", "#b0937f", "#875c50", "#b3a08e", "#7c5248"]),      # against the light walls go to rose and warm grey
+    "sanlorenzo": dict(near=9, step=19, floors=(4, 7), built=.96, pines=.05, balconies=1, colors=["#a8713f", "#b08a4a", "#8c4c38", "#8f8a7c", "#a5663f", "#b39c70", "#7c5a48"]),
+    "martes": dict(near=20, step=27, floors=(4, 7), built=.62, pines=.9, colors=["#b08a6e", "#8a5340", "#b89a72", "#7a4a3a", "#b7a68c", "#94604a"]),      # against the light walls go to rose and warm grey
     "minerva": dict(near=18, step=30, floors=(4, 7), built=.66, pines=.5, colors=["#cdbcae", "#b98a72", "#cbb4a2", "#a5735c"]),
     "colosseo": dict(near=30, step=26, floors=(2, 4), built=.5, pines=1.0, colors=["#bf9f86", "#cdb498", "#b18f79", "#c9bbab"]),      # the lamps are orange already: a house as red as by day comes out like a brick
 }
@@ -40,7 +40,7 @@ def ground(S, A):
     S.bag.add("far", "land", V, up, up_facing(V[:, [0, 2]], np.array(F)), V[:, [0, 2]], tint)
     return base
 
-SEEN = 78.0      # metres from the road the ride follows
+SEEN = {"borgata": 78.0, "martes": 71.0}      # metres from the road the ride follows within which a block is built and not painted
 def open_(plan, eyes, q):
     """From how many of these places on the road (one every three metres) a block stands in the open. Behind a row of low houses only its top shows, and a painted one will do."""
     H = unary_union([Polygon(b["poly"]) for b in plan.d["buildings"]]); return sum(not LineString([e, q]).intersects(H) for e in eyes)
@@ -67,7 +67,11 @@ def city(S, A, base):
                 if green.random() < .62 and not keep.contains(Point(q[0], q[2])): k_ = green.uniform(.72, 1.25); S.parts.place(f"farpine{green.integers(2)}", pine(int(green.integers(2))), (q[0], ground_y(S, q[0], q[2], base), q[2]), green.uniform(0, 6), (k_, k_ * green.uniform(.94, 1.1), k_), "#ffffff", green.random())
             if A.get("open"):      # the few that whoever rides past looks at are built, not painted
                 line = np.concatenate([r.at(np.arange(0, r.length, 3.0)) for k, r in S.plan.roads.items() if k == "main"]); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
-                if gap[i] < SEEN and open_(S.plan, line[gap < SEEN + 25], (cx, cz)) >= 5: print(f"  built block at {cx:.0f} {cz:.0f}, {gap[i]:.0f} m from the road"); block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue
+                if gap[i] < SEEN["borgata"] and open_(S.plan, line[gap < SEEN["borgata"] + 25], (cx, cz)) >= 5: print(f"  built block at {cx:.0f} {cz:.0f}, {gap[i]:.0f} m from the road"); block.block(S, cx, cz, U, W, w, d, y, fl_, col, rng.random(), line[i]); garden(S, cx, cz, U, W, w, d, base, rng); n += 1; continue
+            ghost = None
+            if S.plan.name in SEEN and not A.get("open"):      # here too, but whatever else stands around stays where it was: the painted one is drawn on a sheet that is thrown away
+                line = S.plan.roads["viale"].at(np.arange(0, S.plan.roads["viale"].length, 3.0)); gap = np.hypot(*(line - (cx, cz)).T); i = int(gap.argmin())
+                if gap[i] < SEEN[S.plan.name] and open_(S.plan, line[gap < SEEN[S.plan.name] + 40], (cx, cz)) >= 20 and cz > 100: ghost = S.bag, S.parts, list(S.__dict__.setdefault("eaves", [])), line[i]; S.bag, S.parts = Bag(), K.Parts()
             if out < 75:      # a house stands on something: a darker foot, painted when the rest was, and splashed since. It ends a finger under the lowest sills: any higher it cut the windows in half
                 S.bag.box("farb", "far", v3(cx, y + .05, cz), U, UP, np.cross(U, UP), (w + .10, 1.9, d + .10), tint=(*np.clip(col * [.60, .60, .62], 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
             seed = rng.random(); S.bag.box("far", "far", v3(cx, y + h + .1, cz), U, UP, np.cross(U, UP), (w, .4, d), tint=(.55, .5, .45, 0), mask=(1, 0, 0, 0), faces="u", lm=False)
@@ -90,6 +94,7 @@ def city(S, A, base):
             if A.get("open") and out < 170:      # at its feet: garages, a wall, trees nobody planted
                 for _ in range(7): sg = rng.choice([-1, 1]); t = rng.uniform(-.75, .75); q = v3(cx, 0, cz) + (U * t * w + W * sg * (d / 2 + rng.uniform(3, 9)) if rng.random() < .6 else W * t * d + U * sg * (w / 2 + rng.uniform(3, 9))); tree(S, q[[0, 2]], base, rng.uniform(.9, 1.9), rng)
                 if rng.random() < .7: q = v3(cx, 0, cz) - W * (d / 2 + rng.uniform(11, 16)); l = rng.uniform(12, 26); S.bag.box("far", "far", q + UP * (ground_y(S, q[0], q[2], base) + 1.1), U, UP, W, (l, 2.8, 5), tint=(*np.clip(col * .9, 0, 1), 0), mask=(1, 0, 0, 0), faces="lrfbu", lm=False)
+            if ghost: S.bag, S.parts, S.eaves, eye = ghost; print(f"  built block at {cx:.0f} {cz:.0f}, {np.hypot(*(eye - (cx, cz))):.0f} m from the road"); block.block(S, cx, cz, U, W, w, d, y, fl_, col, (np.abs(np.sin(cx * 12.9 + cz * 78.2)) * 43758.5) % 1, eye)
             n += 1
     return n
 def hipped(S, O, U, W, w, d, rng):
@@ -118,6 +123,7 @@ def balconies(S, rng, fr, N, U, l, y, floors, first, every, col, seed, out):
         for a, b in runs:
             c, w = (a + b) / 2, b - a + 2.7; tone = rng.uniform(.88, 1.07)
             S.bag.box("farb", "far", fr + U * c + UP * (g + .08) + N * .57, U, UP, N, (w + .08, .16, 1.14), tint=clip(slab * tone), mask=(1, 0, 0, 0), faces="lrfd", **F)
+            S.bag.box("farb", "far", fr + U * c + UP * (g - .19) + N * .012, U, UP, N, (w + .3, .36, .02), tint=clip(col * .42), mask=(1, 0, 0, 0), faces="f", **F)      # what a slab throws on the wall below it
             if rails:
                 S.bag.box("farb", "far", fr + U * c + UP * (g + .66) + N * .53, U, UP, N, (w, 1.0, 1.06), tint=clip(col), mask=(1, 0, 1, 1), faces="f", uv0=(.15, 0), **F); S.bag.box("farb", "far", fr + U * c + UP * (g + .66) + N * .53, U, UP, N, (w, 1.0, 1.06), tint=clip(col), mask=(1, 0, 1, 0), faces="lr", **F)
             else: S.bag.box("farb", "far", fr + U * c + UP * (g + .62) + N * .53, U, UP, N, (w, .92, 1.06), tint=clip(wall * tone), mask=(1, 0, 0, 0), faces="lrf", **F)      # its back would lie on the wall of the house

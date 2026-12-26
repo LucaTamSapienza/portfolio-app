@@ -10,7 +10,7 @@ from figures import SKINS, draw_hand, head, shaded
 from letters import letter, write
 from paint import BONE, BRICK, CELADON, INK, LONG, NIGHT, PETROL, ROSE, SAFFRON, SHADE, TALL, UMBER, Wall, picture
 from pen import Move, box, limb, oval, poly, sharp, smooth, solid
-from shapely import affinity
+from shapely import Point, affinity
 from shapely.ops import unary_union
 from things import *
 
@@ -149,8 +149,34 @@ def relay(w):
     draw_hand(w, Move(100.42, 1.30, .74, 1.57), "olive", "fist", sleeve=two(NIGHT), reach=[(99.6, -.8), (100.15, .0)], fill=(.56, .66), draw=(.68, .8))
 
 
+LOST = ((17.5, 3.6, .82), (47.0, 4.4, .66), (74.2, 3.4, .92), (25.6, 1.5, .42), (102.5, 2.4, .58))      # metres of ride, width, height over the plinth: the same holes that tools/blender/street/gen/works.py fills with bricks
+GLYPHS = ([(0, 1), (.1, 0), (.5, .9), (.8, .05)], [(.7, .9), (.05, .75), (.6, .45), (0, .05), (.8, .0)], [(0, 0), (.35, 1), (.7, 0), (.5, .42), (.1, .40)], [(.1, 1), (.0, .1), (.55, .0), (.8, .5), (.4, .75), (.05, .5)], [(0, .95), (.45, .4), (.85, 1), (.45, .4), (.4, -.15)], [(.75, .85), (.2, 1), (0, .4), (.35, 0), (.8, .25), (.5, .5)], [(0, 0), (.08, 1), (.6, .8), (.1, .5), (.8, 0)])
+def signature(w, r, x, y, h, colour, thick):
+    """A name written in two seconds by somebody who was looking over his shoulder: nobody can read it, and that is how it looks from a scooter."""
+    was, w.flip = w.flip, False; u, lean = x, r.uniform(.05, .3)
+    for g in r.permutation(len(GLYPHS))[:int(r.integers(3, 6))]:
+        k = h * r.uniform(.72, 1.1); P = np.array(GLYPHS[g]) * [k * .74, k] + r.normal(0, h * .035, (len(GLYPHS[g]), 2)); P[:, 0] += P[:, 1] * lean + u; P[:, 1] += y + r.normal(0, h * .04); w.line(smooth([tuple(q) for q in P]), thick, colour, (.93, .985), load=1.25, ends=(.95, .8), shake=.5); u += k * r.uniform(.66, .86)
+        if r.random() < .22: w.drip(u - k * .4, y + .03, r.uniform(.08, .3), colour, thick * .4, (.96, 1))
+    if r.random() < .6: w.line(smooth([(x - .1, y - .10 * h), ((x + u) / 2, y - .2 * h), (u + .15, y - .06 * h), (u - .1, y - .20 * h)]), thick * .8, colour, (.95, .99), load=1.0, ends=(.9, .5))
+    w.flip = was
+def nights(w):
+    """What the painters did not do. The first metre and a half belongs to whoever passes: names one over the other, paint that left with the plaster, and black water from every joint of the coping. What is written stays clean."""
+    r = np.random.default_rng(4100); words = unary_union([k.buffer(.22) for k in w.kept]); was, w.flip = w.flip, False; clear = lambda a, b, c, d: not box(a, b, c, d).intersects(words)
+    for c, m in ((8.7, 2), (13.2, 2), (22.4, 3), (42.5, 3), (51.5, 2), (71.4, 2), (78.4, 3), (100.0, 2)):
+        for j in range(m):
+            h = r.uniform(.34, .62); x = LONG - c + (j - m / 2) * r.uniform(.8, 1.2); y = r.uniform(.12, .55); ink = r.choice([INK, "#24242a", "#d8d8d4", "#23408c", "#a32530", "#5b3a86", "#1f7a55"])
+            if clear(x - .15, y - .15, x + h * 3.6, y + h * 1.15): signature(w, r, x, y, h, str(ink), h * r.uniform(.085, .15))
+    for x in np.arange(1.0, LONG - 1, 1.55):
+        x += r.uniform(-.6, .6); l = r.uniform(.5, 2.3)
+        if r.random() < .3 or not clear(x - .25, TALL - l - .1, x + .25, TALL): continue
+        for q in range(int(r.integers(1, 4))): u = x + r.normal(0, .12); e = l * r.uniform(.4, 1); w.spray(smooth([(u, TALL + .1), (u + r.normal(0, .015), TALL - e * .5), (u + r.normal(0, .02), TALL - e)]), r.uniform(.05, .15), "#3b352c", (.97, 1.0), r.uniform(.22, .48))
+    for c, a, b in LOST:
+        x = LONG - c; t = np.linspace(0, 1, 34); top = b * (.30 + .70 * np.sin(np.pi * np.clip(t * r.uniform(.8, 1.1) + .05, 0, 1)) ** .7) * np.interp(t, np.linspace(0, 1, 9), r.uniform(.45, 1.15, 9)) + r.normal(0, .022, 34); hole = sharp([(x - a / 2, -.05), *zip(x - a / 2 + a * t + r.normal(0, .02, 34), top), (x + a / 2, -.05)]).buffer(0); lime = hole.buffer(.10).union(hole.buffer(.17).intersection(unary_union([Point(x + r.normal(0, a * .4), r.uniform(0, b)).buffer(r.uniform(.12, .4)) for _ in range(9)]))); w.fill(lime, "#c6bba6", (.985, 1), dry=.1); w.lose(hole)
+        for _ in range(int(3 + a * 2)): u, y, k = x + r.normal(0, a * .55), abs(r.normal(b * .7, .4)), r.uniform(.05, .17); clear(u - k, y - k, u + k, y + k) and w.lose(sharp([(u + np.cos(q) * k * r.uniform(.5, 1.3) * 1.3, y + np.sin(q) * k * r.uniform(.5, 1.3)) for q in np.linspace(0, 6.28, 8, endpoint=False)]))
+    w.flip = was
+
 def wall():
-    w = Wall(); grounds(w); table(w); night(w); relay(w)
+    w = Wall(); grounds(w); table(w); night(w); relay(w); nights(w)
     # two places where the plaster has been opened and closed again
     for x, y, a, b, n in ((99.35, 3.62, .34, .2, 7), (41.7, 3.72, .3, .24, 8)): r = np.random.default_rng(int(x * 10)); w.lose(sharp([(x + np.cos(t) * a * r.uniform(.45, 1.25), y + np.sin(t) * b * r.uniform(.45, 1.25)) for t in np.linspace(0, 6.28, n, endpoint=False)]))
     return w

@@ -47,6 +47,7 @@ def house(S, b):
         if front and b.get("garage"):
             # a true opening: the door and the room behind it are a set of their own (tools/blender/sets/garage.py). The throw of the dice stays, or the whole street would change
             us = []; gy = max(float(plan.y(*(a + U[[0, 2]] * (w * .3 + q)))) for q in (-1.25, 1.25)) + .03; holes.append((w * .3 - 1.25, w * .3 + 1.25, gy, gy + 2.4, .2)); rng.random(); S.anchors["garage"] = [*map(float, at(w * .3, gy)), yaw]; S.yard.gate = (w * .3 - 1.25, w * .3 + 1.25, gy); put(w * .58, fl, 1.0, 2.25, "door_w1", K.door(1.0, 2.25, "wood"), .2, "#5a4030"); win(w * .8, 0); parts.place("lamp", K.lamp, at(w * .58 + .75, fl + 2.1), yaw)
+        if n > 2 and near and not front: us = openings(w, rng, 2.45, ww, .07)      # three storeys of flats have a room behind every stretch of wall
         stairs = front and b.get("stairs") and n > 1
         for f in range(n):
             for j, u in enumerate(us):
@@ -56,7 +57,7 @@ def house(S, b):
                 if front and f > 0 and n > 1 and j == di and not stairs: put(u, fl + f * H + .02, 1.05, 2.3, f"french_{'r' if roll else 's'}", K.window(1.05, 2.3, "roll:0.35" if roll else "shut:2.9,2.95"), .2, shutter); balc = (u, f); l = rng.uniform(2.2, 3.4); side.slabs.append((u - l / 2, u + l / 2, fl + f * H)); balcony(S, ch, at, U, N, yaw, u, fl + f * H, l, rng, iron, tint); continue
                 if stairs and f == 1 and j == len(us) - 1: put(u, fl + H + .02, .95, 2.2, "door_up", K.door(.95, 2.2, "glass"), .2, iron); side.slabs.append((u - .80, u + .80, fl + H)); staircase(S, ch, at, U, N, yaw, u, fl, H, w, rng, iron, tint, plan); continue
                 if not near and rng.random() < .35: continue
-                if not front and rng.random() < .3: put(u, fl + f * H + 1.5, .6, .75, "win_small", K.window(.6, .75, "bars" if f == 0 else "plain"), .2, iron); continue
+                if not front and rng.random() < (.3 if n < 3 else .12): put(u, fl + f * H + 1.5, .6, .75, "win_small", K.window(.6, .75, "bars" if f == 0 else "plain"), .2, iron); continue
                 win(u, f)
         # the wall itself, cut by its holes, painted where water runs
         T = top + par; lines_u = {0, w}; lines_v = {y0, min(g0, g1), max(g0, g1) + .9, T - .5, T}
@@ -66,7 +67,7 @@ def house(S, b):
             leak = max([1.0 for h in holes if h[0] - .02 <= u <= h[1] + .02 and abs(v - h[2]) < .01 and h[2] > fl + .3] + [0.0]); gy = g0 + (g1 - g0) * u / w
             return (leak, float(np.clip(1 - (v - gy) / .9, 0, 1)), float(np.clip(1 - (T - v) / .5, 0, 1)), 0)
         skip = lambda u, v: any(h[0] < u < h[1] and h[2] < v < h[3] for h in holes); c = .022
-        rich = front and w > 3
+        rich = (front or (near and N[2] < -.4 and b["id"].startswith("main"))) and w > 3      # and the side that whoever rides by has in front of the eyes before the front
         full = None if not rich else skin.lived(S, side, "rich_" + ch, O, U, N, w, y0, T, fl, (g0, g1), tint, age, uvo + i * 7.3, 9, c, np.random.default_rng(b["seed"] * 31 + i + 11), ("coat",) if b.get("garage") else None)
         bag.panel("lite_" + ch if full else ch, "plaster", O, U, UP, [max(c, min(w - c, x)) for x in us_], vs_, skip, (*tint, age), mask, 9 if near else 5, uv0=uvo + i * 7.3, chart=full.chart + LENT if full else None)      # the same wall twice: one that has lived, one that a phone can afford
         n2 = walls[(i + 1) % k][4] if (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) @ (walls[(i + 1) % k][1] - (a + U[[0, 2]] * w)) < .01 else walls[(i - 1) % k][4]
@@ -78,8 +79,8 @@ def house(S, b):
         # cement skirting, broken where the doors are
         xs = sorted([(h[0] - .03, h[1] + .03) if h[1] - h[0] < 2.4 else (h[0] + .015, h[1] - .015) for h in holes if h[2] < fl + dado]); x = 0.0  # around a garage it runs up to the frame
         for x0, x1 in xs + [(w, w)]:
-            if x0 - x > .05 and full: skin.plinth(full, x, min(x0, w), y0, fl + dado, dcol, np.random.default_rng(int(b["seed"]) * 17 + i * 5 + int(x * 10)))
-            if x0 - x > .05: bag.sweep("lite_" + ch if full else ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
+            if x0 - x > .05 and full and front: skin.plinth(full, x, min(x0, w), y0, fl + dado, dcol, np.random.default_rng(int(b["seed"]) * 17 + i * 5 + int(x * 10)))
+            if x0 - x > .05: bag.sweep("lite_" + ch if full and front else ch, "cement", [at(x, 0), at(min(x0, w), 0)], [(.0 + .024, y0), (.024, fl + dado - .02), (0, fl + dado)], side=N, tint=(*dcol, age), mask=[(0, 1, 0, 0), (0, .15, 0, 0), (0, .1, 0, 0)], dens=8 if near else 4, uv0=uvo, caps=x > 0 or x0 < w)
             x = x1
         for h in holes:      # under doors the skirting carries on
             if h[2] < fl + dado and h[2] - y0 > .1: bag.quad(ch, "cement", at(h[0] - .03, y0, .012), U, UP, h[1] - h[0] + .06, h[2] - y0, tint=(*dcol, age), dens=6)
@@ -92,7 +93,7 @@ def house(S, b):
         # what people hang on a house
         if near:
             for u in (0.18, w - .18):
-                if rng.random() < .55:
+                if rng.random() < .80:
                     y = g + .1
                     while y < T - .3: l = min(3.0, T - .25 - y); side.part(f"pipe_{l:.1f}", K.pipe(round(l, 1)), u, y, 0, "#8d7f6c" if rng.random() < .5 else "#a29a8c", 1, rng.random()); y += l
             free = [(us[j] + us[j + 1]) / 2 for j in range(len(us) - 1)] or [w * .5]
@@ -100,8 +101,25 @@ def house(S, b):
                 if any(h[0] - .5 < u < h[1] + .5 and h[2] < fl + .5 for h in holes): continue
                 if rng.random() < (.22): side.hang("aircon", K.aircon, u, fl + (n - 1) * H + rng.uniform(1.5, 2.1) - .2, seed=.5)
             if front: side.hang("meter", K.meter, rng.uniform(.6, 1.1), fl + .35, seed=rng.random()); (rng.random() < .5) and side.hang("meter", K.meter, rng.uniform(1.2, 1.7), fl + .35, scale=.8, seed=.5)
+            if rich and not b.get("garage"): wired(S, side, w, n, fl, H, T, top, holes, np.random.default_rng(b["seed"] * 41 + i))
             if front and b.get("garage"): S.yard.pour(); S.yard.furnish(side, *(((h[0] + h[1]) / 2, h[1] - h[0], h[2]) for h in holes[1:3]))
-    roof(S, ch, poly, walls, top, par, tiled, tint, age, rng)
+    roof(S, ch, poly, walls, top, par, tiled, tint, age, rng); aerials(S, poly, top, par, tiled, n, np.random.default_rng(b["seed"] * 43 + 5))
+
+def wired(S, o, w, n, fl, H, T, top, holes, rng):
+    """Every tenant paid for his own line: two bundles along the wall, a box where they meet, and the conduit that goes down to the meters."""
+    from .volsci import cable, drop
+    for y in (fl + (n - 1) * H + 2.62 + rng.uniform(-.06, .06), fl + 2.60 + rng.uniform(-.05, .08) if n > 1 else fl + 2.44):
+        k = max(1, round((w - .1) / 3.2)); l = (w - .1) / k
+        for j in range(k): q = int(rng.integers(3)); o.part(f"pipecable{q}", cable(3.2, q), .05 + j * l, y, 0, scale=(l / 3.2, 1, 1), seed=rng.random())
+    k = int(rng.integers(3)); l = round(float(rng.uniform(1.0, 1.7)), 1); free = [u for u in np.arange(.55, w - .5, .2) if not any(h[0] - .25 < u < h[1] + .25 and h[2] < fl + 2.6 for h in holes) and not any(q[0] - .2 < u < q[1] + .2 and q[2] < fl + 2.8 and q[3] > fl + .6 for q in o.bars())]
+    if free: o.part(f"pipedrop{k}_{l}", drop(l, k), float(rng.choice(free)), fl + 2.52 - l, 0, seed=rng.random())
+def aerials(S, poly, top, par, tiled, n, rng):
+    """One for each family, and nobody ever took the old ones down."""
+    c = poly.mean(0)
+    for _ in range(int(rng.integers(1, 3)) if tiled else int(rng.integers(3, 7)) if n > 1 else 2):
+        q = c + (poly[rng.integers(4)] - c) * rng.uniform(.1, .45 if tiled else .82); S.parts.place("antenna_far", K.aerial, v3(q[0], top + (.35 if tiled else 0), q[1]), rng.uniform(0, 6), float(rng.uniform(.75, 1.25)), "#ffffff", rng.random())
+    if not tiled and n > 1:
+        for _ in range(int(rng.integers(1, 3))): q = c + (poly[rng.integers(4)] - c) * rng.uniform(.6, .85); S.parts.place("dish", K.dish, v3(q[0], top + par * .6, q[1]), 2.4 + rng.normal(0, .1), 1, "#ffffff", rng.random())
 
 def balcony(S, ch, at, U, N, yaw, u, y, w, rng, iron, tint):
     d = rng.uniform(.8, 1.05); S.bag.box(ch, "cement", at(u, y - .07, d / 2), U, UP, N, (w, .15, d), bevel=.012, tint=(.68, .65, .6, .6), mask=(.6, 0, 1, 0), dens=8)

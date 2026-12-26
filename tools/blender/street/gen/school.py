@@ -23,7 +23,9 @@ def window(w, h, state, d=.24, drawings=0):
         for k, v in enumerate(state.split(",")):
             x0 = -hw + .06 if k == 0 else .03; l = hw - .09
             if v == "open":      # the pane stands at a right angle to where it should be, and the room is dark
-                p.quad((x0, .06, z - .55), K.X, K.Y, l, h - .12, tint=(.035, .033, .03, .5), rough=1, own=0); s = -1 if k else 1; e = x0 + (l if k else 0); U = unit(v3(s * .45, 0, -.9)); N = np.cross(U, K.Y); p.quad(v3(e, .06, z), U, K.Y, l * .95, h - .12, mat="glass", rough=.06)
+                D = l * .95 * .9 + .08; dark = lambda O, A, B, a, b: p.quad(O, A, B, a, b, N=np.cross(A, B), tint=(.035, .033, .03, .5), rough=1, own=0); y1 = h - .12; dark((x0, .06, z - D), K.X, K.Y, l, y1)
+                # a room has a ceiling and two sides: with only a back wall, who looks up from the road sees the sky through the school
+                dark((x0, .06, z), -K.Z, K.Y, D, y1); dark((x0 + l, .06, z - D), K.Z, K.Y, D, y1); dark((x0, .06 + y1, z - D), K.X, K.Z, l, D); dark((x0, .06, z), K.X, -K.Z, l, D); s = -1 if k else 1; e = x0 + (l if k else 0); U = unit(v3(s * .45, 0, -.9)); N = np.cross(U, K.Y); p.quad(v3(e, .06, z), U, K.Y, l * .95, h - .12, mat="glass", rough=.06)
                 for a in (0, l * .95): p.box(v3(e, h / 2, z) + U * a, (.05, h - .1, .05), **F)
                 for y in (.08, h - .08): p.box(v3(e, y, z) + U * l * .47, (l * .95, .05, .045), rot=(U, K.Y, N), faces="udfb", **F)
                 continue
@@ -33,6 +35,20 @@ def window(w, h, state, d=.24, drawings=0):
             for _ in range(drawings if float(v) < .3 else 0):      # what the first year made with paint, on the inside of the glass
                 q = rng.uniform(.18, .30); p.quad((x0 + rng.uniform(.05, l - .35), h * .34 + rng.uniform(.05, .45), z + .012), unit(v3(1, rng.normal(0, .06), 0)), K.Y, q, q * rng.uniform(.7, 1.3), tint=K.col(rng.choice(["#d8c24e", "#c65b45", "#5d8fb0", "#e4dfd0", "#7ba05b"])), own=0, rough=.9, grime=.1)
     return b
+def sealed(w=2.6, h=1.9):
+    """Whoever looks at the school from the road, from below and from both sides, must find a room behind every window and never the sky. Counts the glances that go through."""
+    from .mesh import Bag
+    out = 0; ex, ez, tx, ty = (q.ravel() for q in np.meshgrid(np.linspace(-14, 14, 9), (2.5, 6, 14), np.linspace(-w / 2 + .1, w / 2 - .1, 11), np.linspace(.12, h - .12, 7))); T = np.stack([tx, ty, 0 * tx - .21], 1)
+    for up in (1.2, 5.0, 9.0):
+        E = np.stack([ex, 0 * ex - up, ez], 1); d = T - E
+        for state in [q for q in STATES if "open" in q]:
+            bag = Bag(); window(w, h, state)(K.P(bag, "w")); hit = np.zeros(len(d), bool)
+            for q in bag.items.values():
+                for P, _, F, *_ in q:
+                    for a, b, c in np.asarray(P, float)[np.asarray(F, int)]:
+                        n = np.cross(b - a, c - a); k = d @ n; on = k < -1e-9; t = np.where(on, ((a - E) @ n) / np.where(on, k, 1), -1); X = E + d * t[:, None]; hit |= on & (t > .5) & np.all([np.cross(v - u, X - u) @ n > -1e-9 for u, v in ((a, b), (b, c), (c, a))], 0)
+            out += int((~hit).sum())
+    return out
 def hoop(p):
     """The basket in the yard: a bent pole, a board that has seen rain, a ring without its net."""
     R = dict(tint=K.col("#6f7f86"), own=0, rough=.5, grime=.7); p.tube([(0, 0, 0), (0, 2.7, 0), (0, 3.2, .3), (0, 3.35, 1.0)], .055, 8, **R); p.box((0, 3.35, 1.05), (1.8, 1.05, .04), tint=K.col("#cfccc0"), own=0, rough=.7, grime=.9)
@@ -57,6 +73,7 @@ def stair(o, u0, y0, run=4.6, n=1):
         yield e, f + 1
 
 def school(S, b):
+    if not hasattr(S, "sealed"): S.sealed = sealed(); print(f"school: {S.sealed} glances go through an open window")
     rng = np.random.default_rng(6100 + b["seed"] * 23 + sum(map(ord, b["id"]))); S.rng = rng; poly, W = sides(S, b); ch = S.chunk(b["poly"], 40); n = b["floors"]; fl = max(float(S.plan.y(*p)) for p in poly) + .18; T = fl + n * H; bricks = b.get("color") == "brick"; base = WALLS.get(b.get("color"), "#c39a68"); tint = shade(base, rng, .03); age = .82; name = b["id"] == "school"
     for i, a, U, w, N, kind, by in W:
         front = kind == "front"; seen = kind != "back"; o = Wall(S, ch, a, U, w, N, (.93, .88, .84) if bricks else tint, age, rng.uniform(0, 40, 2), 7 if seen else 2.5); y0 = min(o.g0, o.g1) - .45; nb = max(2, round(w / 3.6)); m = w / nb; di = nb // 2 if front else -1; way = {}
