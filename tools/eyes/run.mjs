@@ -289,7 +289,7 @@ try {
   } else if (cmd === "share") {
     // share <place:s[:yaw[:far]]> [seconds]   the picture that travels with the link: a card with no words on it, taken while riding
     const [p, s = "0", yaw = "", far = ""] = (rest[0] ?? "borgata:60").split(":"),
-      to = opt.to ?? ".lavoro/assets/stills/share.jpg";
+      to = opt.to ?? "public/share.jpg";
     await page.setViewportSize({ width: 1200, height: 630 });
     await open(p);
     await page.addStyleTag({ content: "body > *:not(#game) { display: none !important; }" });
