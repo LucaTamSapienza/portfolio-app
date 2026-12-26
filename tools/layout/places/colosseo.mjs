@@ -158,7 +158,10 @@ for (const [x, z] of [[134.5, 78], [135, 85]]) p.prop("cypress", x, z);
 { const arcs = [[7, 33, 17, 2.7], [57, 93, 31, 2.7], [131, 152, 31, 2.7]], w = 94, h = 78, posts = p.out.zones.posts; let n = 0;
   for (const [a, b, off, every] of arcs) for (let d = a, last = null; d <= b; d += 0.1) { const q = E(d, off); if (last && Math.hypot(q[0] - last[0], q[1] - last[1]) < every) continue; last = q; if (++n % 9 === 0) continue; /* one that a van has taken away */ posts.push(q.map((v) => Math.round(v * 100) / 100)); p.out.colliders.circles.push([Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100, 0.14]); }
   for (const [d, off] of [[24, 14.6], [47, 32.4], [69, 32.6], [84, 32.4], [108, 32.2], [139, 32.4]]) { const [x, z] = E(d, off); p.prop("bin", x, z, Math.atan2(-x / (w * w), -z / (h * h)), { r: 0.3 }); }
-  for (const [d, off] of [[114.2, 33.6], [119.6, 33.6], [60.5, 34], [63, 34]]) { const [x, z] = E(d, off); p.prop("oleander", x, z, d, { r: 0.6 }); } }
+  // built with the square (gen/arena.py) and not with the trees: no two as tall
+  p.zone("tubs", [[114.2, 33.6, 1.12], [119.6, 33.6, 0.74], [60.5, 34, 0.8], [63, 34.3, 1.2]].map(([d, off, tall]) => { const [x, z] = E(d, off).map((v) => Math.round(v * 100) / 100); p.out.colliders.circles.push([x, z, 0.6]); return [x, z, d, tall]; })); }
+// where the day arrives and where it leaves the road at his wheels was black, and so was the parapet at the top of the way down: a lamp behind the eye at each of these places
+p.line("lamp_roman", "arrivo", "R", 31, 32, 9, 0.42, { r: 0.18 }).line("lamp_roman", "arrivo", "L", 50.6, 51, 9, 1.3, { r: 0.18 }).line("lamp_roman", "uscita", "L", 14, 40, 22, 0.42, { r: 0.18 }).line("lamp_roman", "salita_o", "L", 3, 4, 25, 0.42, { r: 0.18 });
 
 const bays = Array.from({ length: 8 }, (_, k) => 30.5 - k * 2.41);
 p.zone("arches", { projects: bays.map((b) => Math.round(angle(b) * 100) / 100) });
