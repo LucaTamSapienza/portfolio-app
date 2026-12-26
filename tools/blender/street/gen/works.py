@@ -102,7 +102,8 @@ def wall(S, w, seed):
             clear = not bends or min(H - .55, 3.0) + g0 + slope * step / 2 - max(float(S.plan.y(*(O + U3 * step / 2 + N3 * e)[[0, 2]])) for e in (-1.6, -.8, .8, 1.6)) > .95      # not where the bank buries the wall up to its lamp: it would be a lantern planted in the earth
             if w["style"] == "tuff" and S.night and since > 15 and clear:      # the old walls are lit by a lantern here and there, with dark between them
                 since = 0.0; q = o.at(step / 2, g0 + slope * step / 2 + min(H - .55, 3.0)); S.parts.place("lantern", K.lantern(), q, float(np.arctan2(N3[0], N3[2])), 1, "#ffffff", rng.random()); S.lit.append(["lantern", len(S.parts.items["lantern"]) - 1, 5.2, 2.7, 0.95]); S.lamps.append(["lantern", *map(float, q + N3 * .72 - UP * .05), 0])
-            if H > 3 and not mural: S.tags(o, (g0 + g1) / 2, step, [(x - .5, x + .5, 0, 99, 0) for x in np.arange(butt / 2, step, butt)] if butt else [], rng, 1.3)
+            # the wall goes down the hill and its top with it: above the top there is an opening, and nobody writes on an opening
+            if H > 3 and not mural: S.tags(o, (g0 + g1) / 2, step, ([(x - .5, x + .5, 0, 99, 0) for x in np.arange(butt / 2, step, butt)] if butt else []) + [(x, x + 1, min(g0 + slope * x, g0 + slope * (x + 1)) + H + .25, 999, 0) for x in range(int(step) + 1)], rng, 1.3)
             if H > 3 and rng.random() < .35: S.over(O, U3, N3, step * .6, g0 + H + .1, rng)
             if H > 3 and not mural and rng.random() < .5: S.parts.place("aircon", K.aircon, O, 0, 0) if False else None
 

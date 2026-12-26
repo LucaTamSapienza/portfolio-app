@@ -89,7 +89,9 @@ def build(S):
         S.bag.sweep(ch, "sill", [O + U * -7.0 + UP * 6.75, O + U * 7.0 + UP * 6.75], [(0, 0), (.06, .02), (.08, .14), (.2, .2), (.21, .3), (0, .34)], side=N, tint=(*col, .85), mask=(.4, 0, .4, 0), dens=7, caps=True)
         for x in (-6.3, 6.3): S.bag.box(ch, "cement", O + U * x + UP * 3.2 + N * .1, U, UP, N, (.95, 7.4, .3), bevel=.02, tint=(*(col * .88), .4), mask=(.4, .15, .2, 0), dens=7, faces="flr", uv0=(x + 7, 7))
         o = type("o", (), {})(); o.S, o.U, o.N = S, U, N; o.at = lambda u, y, q=0.0: O + U * u + UP * (y - B.y) + N * q; w = 9.0
-        for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, [], rng, 1.4)
+        # the wing of the wall comes down and ends: above its top and past its end there is no wall to write on
+        def air(sg): return [(k * .4, k * .4 + .4, -99 if max(abs(q) for q in e) > reach[sg] - .1 else B.y + min(float(prof(q)) for q in e) + .25, 999) for k in range(12) for e in [(sg * 9.6 - 2.4 + k * .4, sg * 9.6 - 2 + k * .4)]]
+        for sg in (-1, 1): p = type("o", (), {})(); p.S, p.U, p.N = S, U, N; p.at = (lambda sg: lambda u, y, q=0.0: O + U * (sg * 9.6 - 2.4 + u) + UP * (y - B.y) + N * q)(sg); S.tags(p, B.y, 4.8, air(sg), rng, 1.4)
         # an iron railing where somebody could fall on the road, the green that comes over the wall, and the hill the road goes under
         for a in np.arange(-7.2, 7.1, 2.4): S.parts.place("mouthrail", K.rail(2.4, 1.05, .13), O + U * (a if U @ np.cross(UP, N) > 0 else a + 2.4) + UP * (float(prof(a + 1.2)) + .13) - N * .22, float(np.arctan2(N[0], N[2])), 1, IRON[1], rng.random())
         for a in np.arange(-reach[-1] + .5, reach[1] - .6, 2.4):
