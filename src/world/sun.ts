@@ -5,7 +5,7 @@ import { Fn, If, float, max, mix, positionWorld, property, shadow, smoothstep, u
 import { knob } from "../core/family.ts";
 import { alone } from "../core/grain.ts";
 import { DISC, Sheet, penumbra, plain } from "./penumbra.ts";
-import { stripes, within } from "./slats.ts";
+import { spared, stripes, within } from "./slats.ts";
 
 /** Things that never move cast into the first two maps, things that move into the third; puddles show everything that is not wet itself.
  *  `userData.unseen` keeps something out of all of them, `userData.shadeOnly` out of every picture: only its shadow is there. */
@@ -29,7 +29,7 @@ export const away = (o: Object3D, far: boolean) => o.traverse((c) => { const d =
 /** 0 to 1: how much of the sun this point sees. Written while the light of the sun is worked out, for whoever comes after. */
 export const sunlit = property("float", "SunLit");
 /** In a room, whose sun is painted on the walls: how much of the light is left where somebody stands in its way. */
-export const kept = property("float", "SunKept"); const PAINTED = 0.72;
+export const kept = property("float", "SunKept");
 
 /** The lowest floor of any place, in metres. */
 const LOW = -4;
@@ -104,8 +104,8 @@ export class SunShadow extends ShadowBaseNode {
       const [far, near, moving] = this.maps, o = this.casters[1].sheet, d = positionWorld.sub(this.centre), half = (o.span as any).mul(0.5);
       const world = mix(float(near), float(far), smoothstep(0.76, 0.94, max(d.dot(o.right).abs().div(half.x), d.dot(o.up).abs().div(half.y))));
       // In a room the maps of the street know nothing: the blinds decide, and whoever stands in between. What is painted already gets no second sun, only the shadow.
-      const stood = float(moving).toVar(), seen = float(0).toVar(), bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any;
-      If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); (kept as any).assign(float(1).sub(stood.oneMinus().mul(s).mul(PAINTED).mul(bare.oneMinus()))); seen.assign(s.min(stood).mul(bare)); }).Else(() => { seen.assign((world as any).min(stood)); });
+      const stood = float(moving).toVar(), seen = float(0).toVar(), bare = knob(1, (l: any) => (l.bake ? 0 : 1)) as any, left = spared(b.material);
+      If(within.greaterThan(0.5), () => { const s = (stripes as any)().toVar(); if (left) (kept as any).assign(mix(float(1), left, stood.oneMinus().mul(bare.oneMinus()))); seen.assign(s.min(stood).mul(bare)); }).Else(() => { seen.assign((world as any).min(stood)); });
       (sunlit as any).assign(seen); return vec4(mix(float(1), seen, this.strength));
     })();
   }

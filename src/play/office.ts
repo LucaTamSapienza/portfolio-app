@@ -7,6 +7,7 @@ import { arrange, solid, type Look } from "../core/matter.ts";
 import { clamp, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
+import { strengths } from "../world/slats.ts";
 import { shades } from "./crowd.ts";
 import { Glimpse } from "./glimpse.ts";
 import { BALL, fly, launch, RIGHT, slack, type Touch } from "./shot.ts";
@@ -89,12 +90,13 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.office, b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, /** The glass door is at the back of the porch: the level knows where, the plan only guesses. */ door = (L?.info.anchors.door as number[] | undefined) ?? ((q) => [q[0], m.y, q[1]])((m as { door?: number[] }).door ?? [m.x - 3.5, m.z]), panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
   // the lit one is on the second floor, right above the door
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], hero = L?.info.anchors.office_lit as [number, number, number] | undefined, far = (w: number[]) => (hero ? Math.hypot(w[2] - hero[0], w[3] - hero[1], w[4] - hero[2]) : Math.abs(w[4] - m.z)), lit = panes.filter((w) => w[1] === LIT).sort((a, c) => far(a) - far(c))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
-  const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward) : null; if (glimpse) place.root.add(glimpse.mesh);
+  const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward, g.assets) : null; if (glimpse) place.root.add(glimpse.mesh);
   const ready = pack.soon(() => Promise.all([loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base }), g.rider.cast.practise?.("actors/luca_hoop.glb").catch(() => {})])).then(async ([r]) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.geometry.dispose(); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
   }).catch((e) => console.warn("office:", e));
-  const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 5] : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
+  // at sunset nobody needs the ceiling: its panels are opal plastic with the sky in it, and wake up with the evening and with a ball that goes in
+  const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 1.1 * Math.min(4.5, (r.lamps.bulb.r / 0.7) ** 1.5)] as const : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
   /** The desk on the right has its own work on it. */
   const shown: { dispose(): void }[] = [], screens = (r: Room) => {
     const pics = [picture(1), picture(2)], mats = pics.map((map) => solid({ map, lit: 0, shine: 0.62, specular: 0 }, "display")); shown.push(...pics, ...mats);
@@ -141,7 +143,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       // first the eye goes up, then he speaks: "that window" means nothing if the window is not in the picture
       if (still) { waited += dt; const e = tmp.copy(sill).project(g.stage.camera); if (waited > 1.2 && e.z < 1 && Math.abs(e.x) < 0.8 && Math.abs(e.y) < 0.72) { told = true; said = 0; g.hud.say("That window with the light on is where I work."); peek(true); } } else if (!told) waited = 0; lifts = still ? waited > 0.35 : lifts && said < 4.4; if (looks && (said > 4.6 || Math.abs(g.rider.bike.speed) > 0.5)) peek(false);
       const V = g.stage.look.vignette; V.value = damp(V.value as number, !on && (looks || g.scene === "office") ? 0.92 : LENS, 2.4, dt);
-      const R = room; if (glimpse) { const e = g.stage.camera.position, near = !on && Math.hypot(e.x - sill.x, e.z - sill.z) < 75; glimpse.mesh.visible = near; if (near) glimpse.update(dt); } if (!R || !on) return; net?.update(dt); /* nobody at the ball: he takes the shot himself, and he has had practice */ if (!own) { own = live && !flying && !held && letting < 0 && !won && waiting > 2 && g.input.quiet > 5.5; taught ||= own; } else if (!live || g.input.quiet < 0.5 || power >= RIGHT - 0.006) own = false; const ball = R.nodes.ball, press = live && (own || g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.05, 1.73, 2.6);
+      const R = room; if (glimpse) { const e = g.stage.camera.position, near = !on && Math.hypot(e.x - sill.x, e.z - sill.z) < 75; glimpse.update(dt, near); } if (!R || !on) return; net?.update(dt); /* nobody at the ball: he takes the shot himself, and he has had practice */ if (!own) { own = live && !flying && !held && letting < 0 && !won && waiting > 2 && g.input.quiet > 5.5; taught ||= own; } else if (!live || g.input.quiet < 0.5 || power >= RIGHT - 0.006) own = false; const ball = R.nodes.ball, press = live && (own || g.input.pointer.down || g.input.held("KeyE", "Space", "Enter")), cast = g.rider.cast; g.rider.cast.palms?.(hand); R.root.worldToLocal(hand); if (!cast.palms) hand.set(0.05, 1.73, 2.6);
       if (!flying) {
         // hold: he bends his knees and the dots reach further; let go: he throws
         if (letting < 0) { if (press && party < 0 && back >= 1) { held = true; power = Math.min(1, power + dt * 0.62); cast.act?.("hoop_throw", { from: WIND * smooth(0, 0.75, power), speed: 0.0001 }); g.rider.doing = "hoop_throw"; } else if (held && power > 0.1) { letting = WIND * smooth(0, 0.75, power); cast.act?.("hoop_throw", { from: letting }); } else if (held) { held = false; power = 0; g.rider.doing = "hoop_aim"; } }
@@ -158,7 +160,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? smooth(0, 0.26, beat) * Math.exp(-Math.max(0, beat - 0.26) * 3.4) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 2.4 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
       // one basket: the lamps blink once, and she looks at who made it
       else if (joy > 0 && live) { if (joy === 1) g.rider.glimpse(2.2, g.rider.cast.luca.position.clone().setY(g.rider.cast.luca.position.y + 1.6)); joy = Math.max(0, joy - dt / 0.7); R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 1.5 * joy * joy); shine(R); }
-      R.relight();
+      R.relight(); const lum = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; (strengths.value as Vector3).set(lum(R.lamps.bulb), lum(R.lamps.screen), lum(R.lamps.day));
     },
   };
 };
