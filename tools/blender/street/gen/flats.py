@@ -271,7 +271,6 @@ def flank(S, b, o, F, us, m, fl, n, void, i, look):
             for x in (u - wide / 2 + .02, u + wide / 2 - .02): S.parts.place("rail_1.3", K.rail(1.3, 1.0, .12), o.at(x, y, D - .17), o.yaw + np.pi / 2, ((D - .17) / 1.3, 1, 1), look["iron"], rng.random())
             if rng.random() < .4: o.part("awning", K.awning, u, y + 2.72, .02, look["awn"], (wide / 3.1, rng.uniform(.6, 1.2), rng.uniform(.6, .75)))
             elif rng.random() < .4: K.laundry(S, o.name, o.at, o.yaw, u, y + 1.0, D - .1)
-            if rng.random() < .5: potted.put(S, o.at(u + rng.uniform(-1, 1), y + .01, D - .42), rng.uniform(0, 6), rng.uniform(.8, 1.1), rng)
     return (us[cook] - m / 2 + .05, us[cook] + m / 2 - .05, look["tint"]) if cook >= 0 and look["tint"] is not None else (0.0, 0.0, o.tint)
 def painted(o, turn, y0, T, foot, seed):
     """That wall in its two paints, as on the front, with sixty years of rain under the sills."""
@@ -281,7 +280,7 @@ def painted(o, turn, y0, T, foot, seed):
             for q in (h[0] - .02, h[1] + .02): rng.random() < .75 and D_.run(q, h[2] - .05, rng.uniform(.5, 1.7), rng.uniform(.05, .11), rng.uniform(.25, .5))
     for _ in range(3): D_.run(rng.uniform(.4, o.w - .4), T - .05, rng.uniform(1.2, 3.4), rng.uniform(.14, .30), rng.uniform(.25, .42))
     for x0, x1, tint in ((0.0, a, o.tint), (a, b, light), (b, o.w, o.tint)):
-        if x1 - x0 > .05: skin.wall(o, y0, T, "plaster", tint, damp=D_, fine=T - .1, step=1.0, u0=x0, u1=x1, eaves=True, foot=0)
+        if x1 - x0 > .05: skin.wall(o, y0, T, "plaster", tint, damp=D_, fine=T - .1, step=1.7, u0=x0, u1=x1, eaves=True, foot=0)
 def faded(S, o, rng, us, y0, T, fl):
     """The front of the office: two paints, as the sixties wanted, the deep one on the parts that stand alone and a lighter one behind the balconies. Then
     sixty years of rain: under every sill, at the ends of the slabs, and along the gutter that leaks where the two paints meet."""
@@ -323,5 +322,5 @@ def balcony(S, o, y, us, m, rng, solid, bal, age, iron, awn, office, f=1):
                 if not u0 + .2 < x < u1 - .2: continue
                 p = o.at(x, y + .01, D - .3)
                 if rng.random() < .2: continue
-                potted.put(S, p, o.yaw + rng.uniform(0, 6), rng.uniform(.8, 1.3), rng)
+                turn, big = o.yaw + rng.uniform(0, 6), rng.uniform(.8, 1.3); np.hypot(*(np.array([q[:2] for q in S.plan.d["route"]]) - p[[0, 2]]).T).min() < 32 and potted.put(S, p, turn, big, rng)      # a geranium behind another house is a thousand triangles that nobody meets
     if office: porch.lived(S, o, y, f, us, seg, D, {"cooler": cooler}, awn)

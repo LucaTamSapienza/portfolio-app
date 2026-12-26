@@ -23,7 +23,7 @@ py sheets "$W" "$OUT"
 b hand "$HANDS" "$W" .0095
 py plain "$W"
 node $HERE/refit.mjs "$OUT/colossus.glb" "$OUT/colossus_far.glb" "$W/bronze.json" "$OUT" "$W/solid.json"
-b fist "$W" 1024
+b fist "$W" 1024 8600 gpu
 py fist_paint "$W" "$OUT/colossus.json" "$OUT"
 # the bronze once more, with every sheet it has now
 py bronze_pack "$W" "$OUT"

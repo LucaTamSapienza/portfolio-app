@@ -235,7 +235,7 @@ def palace(S, b):
                 name = f"w_{ww}_{hg}_{st}{lod}"; o.hole(u, yf + .95, ww, hg); o.part(name if not front or b.get("lean") != [f, k] else name + "_out", window(ww, hg, st, far) if not front or b.get("lean") != [f, k] else wide(ww, hg), u, yf + .95, 0, shut); o.part(f"s_{ww}_{hg}_{kindw}", K.surround(ww, hg, kindw), u, yf + .95, 0, stone)
                 if front and b.get("lean") == [f, k]: continue
                 if st in ("open", "ajar") and rng.random() < .30: rng.integers(1, 5); K.laundry(S, o.name, o.at, o.yaw, u, yf + .85, .16)
-                elif st not in ("flap", "flap1") and rng.random() < .12: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in (-.3, .05, .32)]
+                elif st not in ("flap", "flap1") and rng.random() < .12: [potted.put(S, o.at(u + q, yf + .97, .02), o.yaw + 9 * q, .62, rng, potted.pick(rng, True)) for q in ((-.3, .05, .32) if f < 3 else (.05,))]
         weather(o, y1 - .12, T, tint, us, ww, front or b["id"] in SEEN)
         o.band(y1 - .16, [(0, 0), (.05, .02), (.07, .12), (.16, .17), (.17, .27), (.03, .31), (0, .32)], col=stone, mask=(.25, 0, .3, 0), worn=close); o.band(y1 + .82, [(0, 0), (.05, .015), (.055, .09), (0, .11)], col=stone, mask=(.2, 0, 0, 0))
         for f in range(2, n): o.band(fl + H0 + (f - 1) * H - .03, [(0, 0), (.045, .015), (.05, .12), (0, .14)], col=stone if rng.random() < .6 else tint, mask=(.2, 0, 0, 0), dens=4)

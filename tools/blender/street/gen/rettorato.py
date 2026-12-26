@@ -10,7 +10,7 @@ from .stairs import stairs
 TRAV = (.80, .775, .712)      # travertine is nearly white: what is gold about it at night is the lamps
 # letters of the same stone and of the same colour, seven centimetres proud of the wall, thin and wide apart as on the real one: one reads them by the shadow that the lamps at the foot throw upwards
 CUT = dict(deep=.075, off=0, tint=(*np.clip(np.array(TRAV) * 1.2, 0, .98), .15), mask=(0, 0, 0, .1), thick=.105, gap=.36, shadow=(*(np.array(TRAV) * .07), .5))
-ROSE, D_ = (.60, .435, .375), .30      # the marble between two windows, and how deep they stand in the wall
+ROSE, D_ = (.655, .56, .505), .30      # the marble between two windows, and how deep they stand in the wall
 WIDE = 12.0      # half of the top step: it goes past the frame on both sides, a hill and not a plinth
 SIDE = 1      # which wing has the sentence: the one on the left of whoever comes up the avenue
 SOOT = tuple(np.array(TRAV) * np.array([.47, .45, .42]))      # the coping: ninety years of rain have left their black there, and only there

@@ -197,11 +197,11 @@ def yard(S, b, o, w, n, fl, H0, H, T, y0, shut, iron, stone, i, half=None):
         y = fl + (0 if f == 0 else H0 + (f - 1) * H)
         for k, u in enumerate(us):
             if k == bath: o.hole(u, y + 1.75, .6, .95, .24); o.part("win_bath", K.window(.6, .95, "plain", .24), u, y + 1.75, 0, shut); o.part("sill_0.6", K.sill(.6), u, y + 1.75, 0, stone); continue
-            if k == cook and f: o.hole(u, y + .06, 1.0, 2.6, .24); o.part("win_kitchen", K.window(1.0, 2.6, "roll:0.3", .24), u, y + .06, 0, shut); balcony(o, u, y, 2.6, rng, iron, stone, 1.15); rng.random() < .4 and K.laundry(S, o.name, o.at, o.yaw, u, y + 1.02, 1.17); continue
+            if k == cook and f: o.hole(u, y + .06, 1.0, 2.6, .24); o.part("win_kitchen", K.window(1.0, 2.6, "roll:0.3", .24), u, y + .06, 0, shut); balcony(o, u, y, 2.6, rng, iron, stone, 1.15, False); rng.random() < .4 and K.laundry(S, o.name, o.at, o.yaw, u, y + 1.02, 1.17); continue
             r = str(rng.choice([q for q in ("0", "0.4", "1") if q != last])); last = r; o.hole(u, y + 1, 1.0, 1.7, .24); o.part(*(half if r == "0.4" else ("win_back" + r, K.window(1.0, 1.7, "roll:" + r, .24))), u, y + 1, 0, shut); [rng.random() < .6 and D_.run(u + q, y + .95, rng.uniform(.5, 1.8), rng.uniform(.05, .12), rng.uniform(.25, .5)) for q in (-.54, .54)]; o.part("sill_1.0", K.sill(1.0), u, y + 1, 0, stone)
             if f and rng.random() < .16 and u + 1.5 < w: o.hang("aircon", K.aircon, u + 1.1, y + .5)
     for _ in range(3): D_.run(rng.uniform(.4, w - .4), T - .05, rng.uniform(1.4, 4.0), rng.uniform(.14, .32), rng.uniform(.25, .42))
-    skin.wall(o, y0, T, damp=D_, fine=T - .1, step=1.1, eaves=True); o.band(fl + H0 - .2, [(0, 0), (.05, .015), (.06, .15), (0, .17)], col=stone, mask=(.2, 0, .2, 0), dens=4)
+    skin.wall(o, y0, T, damp=D_, fine=T - .1, step=1.7, eaves=True); o.band(fl + H0 - .2, [(0, 0), (.05, .015), (.06, .15), (0, .17)], col=stone, mask=(.2, 0, .2, 0), dens=4)
     o.band(T - .30, [(0, 0), (.06, .01), (.08, .14), (.34, .18), (.36, .34), (.30, .37), (0, .60)], col=stone, mask=(.35, 0, .4, 0), dens=4)
     if bath >= 0:
         u, y = us[bath] + .62, o.g0 + .1
@@ -218,12 +218,12 @@ def slabs(S, o, ch, x0, x1, y0, top, col, seed):
         slab((y0 + top - C) / 2, top - C - y0, 2 * (D + rng.uniform(-.004, .003)), t, .007, (.1, .5, 0, 0), f)
         slab(top - C / 2 + .003, C, 2 * (D + .016), t * 1.08, .01, (.35, 0, .1, 0), f + "d")
 
-def balcony(o, u, y, w, rng, iron, stone, d=.95):
+def balcony(o, u, y, w, rng, iron, stone, d=.95, pots=True):
     o.slabs.append((u - w / 2, u + w / 2, y + .045)); o.box(u, y - .02, d / 2, w, .13, d, col=stone, mask=(.6, 0, 1, 0), dens=8)
     for q in (-1, 1): o.part("bracket", K.bracket, u + q * (w / 2 - .35), y - .09, 0, stone)
     r = round(w, 1); o.part(f"rail_{r}", K.rail(r, 1.0, .12), u - w / 2, y + .04, d - .05, iron); r = round(d - .05, 1)
     for q in (-1, 1): S = o.S; S.parts.place(f"rail_{r}", K.rail(r, 1.0, .12), o.at(u + q * (w / 2 - .02), y + .04, d - .05), o.yaw + np.pi / 2, ((d - .05) / r, 1, 1), iron, rng.random())
-    for _ in range(rng.integers(0, 4)): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); potted.put(o.S, o.at(x, y + .05, d - .28), o.yaw + 5 * x, rng.uniform(.8, 1.1), rng)
+    for _ in range(rng.integers(0, 4) if pots else 0): x = u + rng.uniform(-w / 2 + .25, w / 2 - .25); potted.put(o.S, o.at(x, y + .05, d - .28), o.yaw + 5 * x, rng.uniform(.8, 1.1), rng)
 
 def written(S, o, fl, pt, w, us, door):
     """Travertine does not flake, but in this neighbourhood nobody spares it: names on the plinth, on the pilasters, in the strip next to a window. Each one lies on a single plane, or it would float where the stone steps back. Computers only."""
