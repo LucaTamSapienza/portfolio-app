@@ -1,5 +1,5 @@
 // Martes AI, at sunset. One window is lit in a dark building. Upstairs there is a hoop, and Lulù keeps the score.
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, SRGBColorSpace, SphereGeometry, Vector3, type Object3D, type Vector4 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, Mesh, PlaneGeometry, SRGBColorSpace, SphereGeometry, Vector3, type Object3D, type Vector4 } from "three/webgpu";
 import * as TSL from "three/tsl";
 import type { Game, Play, PlayMaker } from "../game.ts";
 import type { Place } from "../world/place.ts";
@@ -87,11 +87,20 @@ function leather() {
   x.putImageData(im, 0, 0); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+/** The name down the side of the pillar by the door, a letter under the other, on dark enamel with a lamp on it: dark letters on brass in the shade of a porch are read by nobody. */
+function blade() {
+  const c = document.createElement("canvas"), w = (c.width = 128), h = (c.height = 740), x = c.getContext("2d")!, word = "MARTES AI", /* the foot of it stays empty: a parked car hides it */ step = (h * 0.8) / (word.length - 0.4); x.fillStyle = "#1b1d1f"; x.fillRect(0, 0, w, h); x.strokeStyle = "#8d7a55"; x.lineWidth = 3; x.strokeRect(7, 7, w - 14, h - 14);
+  x.fillStyle = "#f3e6cb"; x.font = `700 ${Math.round(step * 0.98)}px 'Helvetica Neue', Helvetica, Arial, sans-serif`; x.textAlign = "center"; x.textBaseline = "alphabetic"; let y = 17 + step * 0.5; for (const l of word) { if (l === " ") { y += step * 0.6; continue; } x.fillText(l, w / 2, y + step * 0.35); y += step; }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; const m = new Mesh(arrange(new PlaneGeometry(0.38, 2.2)), solid({ map: t, lit: 0, shine: 0.5, specular: 0 }, "blade")); m.name = "blade"; m.rotation.y = Math.PI; m.userData.map = t; return m;
+}
+
 export const office: PlayMaker = (g: Game, place: Place): Play => {
   const m = place.plan.markers.office, b = place.plan.buildings.find((q) => q.id === "office")!, [p, q] = b.poly, L = place.level, /** The glass door is at the back of the porch: the level knows where, the plan only guesses. */ door = (L?.info.anchors.door as number[] | undefined) ?? ((q) => [q[0], m.y, q[1]])((m as { door?: number[] }).door ?? [m.x - 3.5, m.z]), panes = (L?.info.anchors.office ?? []) as [number, number, number, number, number][];
   // the lit one is on the second floor, right above the door
   const mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], hero = L?.info.anchors.office_lit as [number, number, number] | undefined, far = (w: number[]) => (hero ? Math.hypot(w[2] - hero[0], w[3] - hero[1], w[4] - hero[2]) : Math.abs(w[4] - m.z)), lit = panes.filter((w) => w[1] === LIT).sort((a, c) => far(a) - far(c))[0] ?? [0, LIT, mid[0], b.y + LIT * 3.2 + 2.2, mid[1]], sill = new Vector3(lit[2], lit[3], lit[4]), warm = (piece: number, k: number, cold = 0) => L?.glow(piece, 2.7 * k, (1.45 + cold * 0.3) * k, (0.52 + cold * 0.4) * k); if (L) warm(lit[0], 1.7);
   const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward, g.assets) : null; if (glimpse) place.root.add(glimpse.mesh);
+  /** Two metres before the door, on the side of the pillar that whoever arrives has in front of him. */
+  const sign = L?.info.anchors.door ? blade() : null; if (sign) { sign.position.set(door[0] + 4.93, door[1] + 1.465, door[2] - 1.862); place.root.add(sign); }
   const ready = pack.soon(() => Promise.all([loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base }), g.rider.cast.practise?.("actors/luca_hoop.glb").catch(() => {})])).then(async ([r]) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
     if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.castShadow = false; /* its shadow is worked out: see `past` in world/slats.ts */ q.geometry.dispose(); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
@@ -143,7 +152,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
     spots: [{ id: "office", x: m.x + 5.2, z: m.z, r: 7.5, s: place.route.project(m.x + 8, m.z).s, label: "Visit Martes AI, where I work", act, on: () => ({ x: door[0], y: door[1] + 2.2, z: door[2] }), aside: true, /* while he says which window it is the eye goes up to it, then comes back to him */ get high() { return lifts ? 0.47 : 0.2; } }],
     /** She does not lose sight of the ball. In the street she looks where he looks: up, at the window with the light on. */
     compass: () => (on ? (room ? tmp.copy(pos).applyMatrix4(room.root.matrixWorld) : null) : beside(26) ? tmp.copy(sill) : null),
-    dispose() { gone = true; grey(false); restless.value = 0; g.stage.look.vignette.value = LENS; glimpse?.dispose(); indoors(g, place, null); g.air.let(null); end = null; bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); },
+    dispose() { gone = true; grey(false); restless.value = 0; g.stage.look.vignette.value = LENS; glimpse?.dispose(); indoors(g, place, null); g.air.let(null); end = null; bathe(g.rider.cast.luca, null); bathe(g.rider.cast.lulu, null); room?.dispose(); shown.forEach((q) => q.dispose()); chalk.dispose(); arc.mesh.geometry.dispose(); if (sign) { sign.geometry.dispose(); (sign.material as { dispose(): void }).dispose(); (sign.userData.map as CanvasTexture).dispose(); } },
     update(dt) {
       said += dt; const still = !told && !g.scene && g.rider.mode === "ride" && Math.abs(g.rider.bike.speed) < 0.4 && beside(9);
       // first the eye goes up, then he speaks: "that window" means nothing if the window is not in the picture
