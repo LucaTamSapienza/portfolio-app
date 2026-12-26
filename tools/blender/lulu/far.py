@@ -79,37 +79,48 @@ half = near.reshape(M, S // M, M, S // M, 3).mean((1, 3)) if S > M else near
 side = P[..., 0]
 near_to = lambda c, s=(1, 1, 1): np.sqrt(((x - c[0]) * s[0]) ** 2 + ((y - c[1]) * s[1]) ** 2 + ((z - c[2]) * s[2]) ** 2)
 over = lambda col, c, k: col * (1 - k[..., None]) + np.array(c) * k[..., None]
-STRAW, DARK, CREAM = (.135, .116, .090), (.013, .012, .011), (.34, .30, .245)
+STRAW, DARK, CREAM = (.150, .128, .098), (.040, .030, .022), (.34, .30, .245)    # her stripes are brown: in no photograph of her, not even under a lamp, is there a black
 
 col = soft(half, 9); l = (col @ LUM)[..., None]
 col = col / np.maximum(l, .01) * (np.clip(l, .04, .24) * .66 + .014)       # the body as a calm middle tone, its own drawing underneath
-wob = .004 * np.sin(z * 95 + side * 40) + .003 * np.sin(side * 160 + y * 50)
+wob = .0045 * np.sin(z * 95 + side * 40) + .0035 * np.sin(side * 160 + y * 50) + .0022 * np.sin(z * 310 + side * 170 + 40 * y) + .0018 * np.sin(y * 420 - z * 230 + 2)
+# no stripe is as strong at one end as at the other
+faint = .62 + .38 * np.sin(z * 130 + side * 95 + 1.7 * np.sin(y * 85)) * np.sin(y * 74 + 2.1 * np.sin(z * 60))
 head = step(-y, .195, .215) * step(z, .235, .262)
 trunk = (1 - head) * step(z, .13, .17)
 bars = lambda t, per, duty: step(np.cos(2 * np.pi * t / per), duty - .35, duty + .35)
 flank = trunk * step(np.abs(N[..., 0]), .1, .5) * (1 - step(-y, .13, .16))
-col = over(col, DARK, flank * bars(y + wob, .040, .15) * .72)
+col = over(col, DARK, flank * bars(y + wob, .0315, .42) * .85 * faint)
 col = over(col, DARK, trunk * step(N[..., 2], .5, .85) * step(.016 - x, -.004, .004) * .8)       # line down the back
 leg = (1 - trunk) * (1 - head) * step(z, .035, .055) * (y < .2)
-col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .034, .05) * (.82 - .62 * step(z, .085, .125)))     # the bars fade out towards the elbow, where leg becomes chest
-paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.165, .140, .108), paw * .85)
+col = over(col, STRAW, leg * .7); col = over(col, DARK, leg * bars(z + wob, .0235, .30) * (.82 - .5 * step(z, .085, .125)) * faint)     # the bars fade out towards the elbow, where leg becomes chest
+paw = step(.036 - z, -.006, .006) * (y < .2); col = over(col, (.175, .150, .116), paw * .6)
+# between one toe and the next, behind the heel and round the pads there is no light, and a speckle of dark hairs goes on down to the claws
+paws = step(.075 - z, -.012, .012) * (y < .2) * (z > -1); dip = np.zeros((M, M))
+for r_ in (3, 7): dip = np.maximum(dip, step(((soft(P, r_) - P) * N).sum(-1), .0003 * r_ / 3, .0014 * r_ / 3))
+speck = np.sin(side * 900 + 3 * np.sin(z * 500)) * np.sin(y * 800 + 3 * np.sin(side * 600)) * np.sin(z * 700 + 2 * np.sin(y * 450))
+col = over(col, DARK, paws * np.clip(.85 * dip + .4 * step(speck, .1, .6), 0, .9))
 # throat and chest: tawny, a shade above the flanks, and it fades out everywhere: an edge here is a shawl around her neck
 bib = step(-y, .135, .20) * step(z, .09, .19) * (1 - step(z, .255, .275)) * step(-N[..., 1], -.35, .75) * (1 - step(x, .012, .052)) * (1 - leg)
 col = over(col, (.175, .150, .116), bib * .7)
 front = step(-y, .11, .16) * step(z, .13, .17) * (1 - step(z, .255, .27)) * (1 - leg)
 for h, k in ((.236, .75), (.208, .95), (.180, .95), (.153, .85)):                                     # necklaces, broken at the front
-    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0082) ** 2) * k * (.7 + .3 * step(x, .003, .018)))
+    col = over(col, DARK, front * np.exp(-((z - h - 5 * x * x + wob * .7) / .0056) ** 2) * k * faint * (.7 + .3 * step(x, .003, .018)))
 # Out of the bag she shows whoever follows her the breast and the belly: the same bars go on down there, each broken in the
 # middle and out of step with its other half. Plain, she was a statuette in the sun
 under = (1 - head) * step(-.75 * N[..., 1] - .66 * N[..., 2], .1, .5) * step(z, .092, .112) * (1 - step(z, .150, .166)) * (1 - step(x, .062, .075))
-col = over(col, DARK, under * bars(y - z + wob * 1.3 + .0045 * np.sign(side) + 3 * x * x, .031, .12) * .8 * (.25 + .75 * step(x, .003, .012)))
+col = over(col, DARK, under * bars(y - z + wob * 1.3 + .0045 * np.sign(side) + 3 * x * x, .026, .38) * .8 * (.25 + .75 * step(x, .003, .012)))
+# the tail lies along her side when she sits: of one colour it was a slab she had been put on. Rings, open underneath, closer and darker towards a dark tip
+tail = step(y, .118, .142) * step(z, .185, .200) * step(.034 - x, -.003, .003)
+col = over(col, STRAW, tail * .85)
+col = over(col, DARK, tail * np.maximum(bars(y + .5 * wob + 1.1 * (y - .14) ** 2, .0335, .40) * (.70 + .28 * step(y, .16, .30)) * (.55 + .45 * step(N[..., 2], -.8, .1)), step(y, .326, .338)))
 # the face. Her eye is an almond that climbs outwards: a thin dark line around it, a pale crescent above and one below, never a ring. With
 # a ring of cream around a round black patch she was an owl
 face = head * step(-y, .222, .238)
 col = over(col, STRAW, head * .75)
-cap = head * step(z, .309, .319); col = over(col, DARK, cap * .88)
+cap = head * step(z, .309, .319); col = over(col, DARK, cap * .55)
 brow = head * step(z, .2990, .3030) * step(-N[..., 1] + N[..., 2], .2, .7) * step(.026 - x, -.004, .004)
-col = over(col, DARK, brow * bars(side, .0125, .02) * .95)                                    # the M, as four strokes
+col = over(col, DARK, brow * bars(side, .0125, .30) * .85)                                    # the M, as four strokes
 for a, b in (((.027, -.236, .2925), (.046, -.205, .279)), ((.021, -.238, .2775), (.043, -.205, .259))):   # two lines across each cheek
     a, b = np.array(a)[1:], np.array(b)[1:]; Q = np.stack([y, z], -1); t = np.clip(((Q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
     col = over(col, DARK, head * step(x, .018, .024) * np.exp(-(np.linalg.norm(Q - a - t[..., None] * (b - a), axis=-1) / .0036) ** 2) * .85)
@@ -153,4 +164,4 @@ def look(c, name, back=0, w=420):
     im = np.vstack([np.hstack(out[::2]), np.hstack(out[1::2])]); write(np.pad(im, ((0, 3 * w - 2 * w), (0, 0), (0, 0)))[::-1], name, 3 * w)
 
 
-look(col, "look_far"); write(col, "coat_far", 512); write(np.clip(near, .012, .85), "coat_near", S)
+look(col, "look_far"); write(col, "coat_far", 512); deep = large(paws * dip)[..., None]; bar = large(paws * bars(z + wob, .0235, .36) * faint)[..., None]; near = near * (1 - .72 * deep) * (1 - .5 * bar * (1 - deep)); write(np.clip(near, .012, .85), "coat_near", S)

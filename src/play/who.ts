@@ -49,9 +49,9 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       stay: [
         { cast: "lady", wear: { skin: OLD, hair: [0.12, 0.05, 0.03], top: [0.38, 0.27, 0.33], shoe: WINE }, kit: "beater", move: "beat", at: [-8.44, 28.35], yaw: 1.57, y: 11.67, carpet: true, nosy: 0.25 },
         { cast: "big", wear: { skin: OLD, hair: SILVER, top: NAVY, legs: NAVY, second: CREAM, shoe: BLACK }, kit: "cup", move: "cup", at: [8.75, 105.55], yaw: -2.35, nosy: 0.8 },
-        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen", "chat"], each: 9, at: [7.55, 104.55], yaw: 0.95, nosy: 0.6 },
+        { cast: "man", wear: { hair: BLACK, top: GREY, legs: DENIM, shoe: BROWN }, move: ["listen+hip", "chat"], each: 9, at: [7.55, 104.55], yaw: 0.95, nosy: 0.6 },
         { cast: "girl", wear: { hair: CHESTNUT, top: [0.30, 0.09, 0.07], legs: DENIM, shoe: WHITE, second: NAVY }, kit: "phone", move: "phone", at: at(167.6, 3.5), yaw: -1.9, nosy: 0.4 },
-        { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait", at: at(169.6, 3.7), yaw: -2.5, nosy: 0.7 },
+        { cast: "suit", wear: { skin: SKIN2, hair: BLACK, top: SAND, legs: GREY, second: WHITE, shoe: BROWN }, move: "wait+clasp", at: at(169.6, 3.7), yaw: -2.5, nosy: 0.7 },
       ], stop: at(168.6, 3.75) as P2, bar: [9.52, 106.75, -1.53] };
   },
   martes: (p) => {
@@ -78,13 +78,13 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
     stay: [
       // she is five metres of marble and books fly out of her: he takes a picture, his friend counts the books
       { cast: "man", wear: { hair: BLACK, top: SAND, legs: BLACK, shoe: WHITE }, kit: "camera", move: "photo", at: [-10.9, 90.2], yaw: 0.82, nosy: 0.3 },
-      { cast: "girl", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: DENIM, shoe: WHITE, second: CREAM }, move: ["lookup", "point"], each: 9, at: [-12.0, 91.6], yaw: 0.95, nosy: 0.6 },
+      { cast: "girl", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: DENIM, shoe: WHITE, second: CREAM }, move: ["lookup+shade", "point"], each: 9, at: [-12.0, 91.6], yaw: 0.95, nosy: 0.6 },
       // on the rim, one looks at the ground and the other at the sky
       { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "perch_b", at: [8.42, 101.6], y: 0, yaw: Math.PI / 2 - 0.12, nosy: 0.8, still: true },
       { cast: "tourist", wear: { hair: CHESTNUT, top: CREAM, legs: DENIM, shoe: WHITE }, move: "perch_a", at: [8.42, 102.7], y: 0, yaw: Math.PI / 2 + 0.15, nosy: 0.6, still: true },
       // the same three who said good night twenty minutes ago
-      { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [15.7, 84.4], yaw: 1.0, nosy: 0.5 },
-      { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
+      { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["chat", "listen+pocket"], each: 8, at: [15.7, 84.4], yaw: 1.0, nosy: 0.5 },
+      { cast: "girl", wear: { hair: CHESTNUT, top: CAMEL, legs: BLACK, shoe: BLACK, second: WINE }, move: ["listen+clasp", "chat"], each: 8, at: [17.0, 84.9], yaw: -2.0, nosy: 0.6 },
       { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: DENIM, shoe: WHITE }, kit: "phone", move: "phone", at: [15.9, 85.8], yaw: 2.4, nosy: 0.3 },
       { cast: "girl", wear: { hair: BLACK, top: SKY, legs: GREY, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", at: [-9.4, 79.6], yaw: 1.3, nosy: 0.5 },
       { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BROWN }, move: ["lookup", "wait"], each: 7, at: [23.6, 114.6], yaw: -2.2, nosy: 0.8 },
@@ -95,11 +95,11 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       // on the rim, their backs to the goddess: one tells how it went, two have not been asked yet
       { close: true, cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE, second: OLIVE }, move: "perch_a", at: [-4.7, 91.08], y: 0, yaw: Math.PI - 0.2, still: true },
       { close: true, cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: BLACK, shoe: WHITE }, move: "perch_b", at: [-5.7, 91.08], y: 0, yaw: Math.PI + 0.12, still: true },
-      { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BLACK }, move: ["chat", "listen"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
+      { close: true, cast: "jacket", wear: { hair: CHESTNUT, top: SAND, legs: DENIM, second: NAVY, shoe: BLACK }, move: ["chat", "listen+hip"], each: 8, at: [-5.5, 89.7], yaw: 0.25 },
       // the bench by the barriers: two and a half pages to go, and somebody who has already finished
       { close: true, cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "seat_a", at: [-22.27, 85.5], yaw: Math.PI / 2 + 0.2, still: true },
       { close: true, cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CREAM, legs: BLACK, shoe: BROWN, second: RUST }, move: "seat_a", at: [-22.27, 86.5], yaw: Math.PI / 2 - 0.25, still: true },
-      { close: true, cast: "man", wear: { skin: PALE, hair: FAIR, top: GREY, legs: SAND, shoe: WHITE }, move: ["listen", "chat"], each: 9, at: [-20.9, 86.5], yaw: -Math.PI / 2 - 0.2 },
+      { close: true, cast: "man", wear: { skin: PALE, hair: FAIR, top: GREY, legs: SAND, shoe: WHITE }, move: ["listen+pocket", "chat"], each: 9, at: [-20.9, 86.5], yaw: -Math.PI / 2 - 0.2 },
       { close: true, cast: "youth", wear: { skin: DARKER, hair: BLACK, top: RUST, legs: DENIM, shoe: WHITE }, move: "seat_b", at: [-22.27, 100.1], yaw: Math.PI / 2, still: true },
       { close: true, cast: "tourist", wear: { hair: BLACK, top: NAVY, legs: SAND, shoe: BLACK }, move: "seat_a", at: [-22.27, 101.1], yaw: Math.PI / 2 + 0.1, still: true },
       // and the one on the other side, where the scooters are
@@ -114,9 +114,9 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       step({ cast: "jacket", wear: { skin: TAWNY, hair: BLACK, top: OLIVE, legs: GREY, second: CREAM, shoe: BLACK }, move: "step_a", at: [6.4, 3], yaw: 3.0 }),
       step({ cast: "youth", wear: { skin: PALE, hair: CHESTNUT, top: GREY, legs: BLACK, shoe: WHITE }, move: "step_b", at: [-10.6, 7], yaw: 3.1 }),
       // standing: one with a foot on the first step, and those who have been saying goodbye since seven
-      { cast: "jacket", wear: { hair: CHESTNUT, top: NAVY, legs: DENIM, second: WHITE, shoe: BROWN }, move: ["chat", "listen"], each: 8, at: [-5.9, 136.6], yaw: 0.1 },
-      { cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: BLACK, shoe: BLACK, second: CAMEL }, move: ["listen", "chat"], each: 8, at: [-1.6, 134.2], yaw: 1.2 },
-      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: SAND, legs: DENIM, shoe: WHITE }, move: ["chat", "listen"], each: 9, at: [-0.3, 134.6], yaw: -1.9 },
+      { cast: "jacket", wear: { hair: CHESTNUT, top: NAVY, legs: DENIM, second: WHITE, shoe: BROWN }, move: ["chat", "listen+clasp"], each: 8, at: [-5.9, 136.6], yaw: 0.1 },
+      { cast: "girl", wear: { skin: PALE, hair: CHESTNUT, top: WINE, legs: BLACK, shoe: BLACK, second: CAMEL }, move: ["listen+hip", "chat"], each: 8, at: [-1.6, 134.2], yaw: 1.2 },
+      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: SAND, legs: DENIM, shoe: WHITE }, move: ["chat", "listen+pocket"], each: 9, at: [-0.3, 134.6], yaw: -1.9 },
       { cast: "woman", wear: { hair: BLACK, top: BLACK, shoe: BLACK }, move: "arms", at: [-0.8, 135.6], yaw: 2.9 },
       { cast: "tourist", wear: { skin: PALE, hair: FAIR, top: SKY, legs: DENIM, shoe: WHITE }, move: "phone", kit: "phone", at: [8.7, 134.6], yaw: 2.6 },
       { cast: "suit", wear: { skin: OLD, hair: GREY, top: NAVY, legs: NAVY, second: WHITE, shoe: BROWN }, move: "listen", at: [-12.9, 133.1], yaw: 0.9 },
@@ -133,25 +133,25 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
     stay: [
       // under the wall: he takes the picture, she has seen better ones
       { cast: "man", wear: { hair: BLACK, top: SKY, legs: BLACK, shoe: WHITE }, kit: "camera", move: "photo", at: [-41.6, 84.2], yaw: 2.75, nosy: 0.3 },
-      { cast: "girl", wear: { hair: FAIR, top: CREAM, legs: DENIM, shoe: WHITE, second: WINE }, move: "lookup", at: [-40.1, 85.4], yaw: 2.9, nosy: 0.7 },
-      { cast: "elder", wear: { skin: PALE, hair: SILVER, top: GREY, legs: SAND, second: CAMEL, shoe: BROWN }, move: ["point", "lookup"], each: 9, at: [-38.6, 84.3], yaw: 2.6, nosy: 0.3 },
+      { cast: "girl", wear: { hair: FAIR, top: CREAM, legs: DENIM, shoe: WHITE, second: WINE }, move: "lookup+hip", at: [-40.1, 85.4], yaw: 2.9, nosy: 0.7 },
+      { cast: "elder", wear: { skin: PALE, hair: SILVER, top: GREY, legs: SAND, second: CAMEL, shoe: BROWN }, move: ["point", "lookup+pocket"], each: 9, at: [-38.6, 84.3], yaw: 2.6, nosy: 0.3 },
       // the low wall across the road, two who have finished talking and two who have not
       { cast: "youth", wear: { hair: CHESTNUT, top: WINE, legs: DENIM, shoe: WHITE }, move: "seat_a", ...round(88.6, BENCH), nosy: 0.8, still: true },
       { cast: "tourist", wear: { skin: PALE, hair: FAIR, top: TEAL, legs: SAND, shoe: WHITE }, move: "seat_b", ...round(88.0, BENCH, -0.1), nosy: 0.6, still: true },
-      { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: GREY, second: WHITE, shoe: BLACK }, move: ["chat", "listen"], each: 8, at: [10.6, 89.4], yaw: 1.2, nosy: 0.4 },
-      { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: ["listen", "chat"], each: 8, at: [11.8, 89.85], yaw: -1.9, nosy: 0.5 },
-      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BLACK }, kit: "roses", move: "sell", at: [16.4, 92.4], yaw: -1.2, nosy: 1 },
+      { cast: "jacket", wear: { hair: BLACK, top: BLACK, legs: GREY, second: WHITE, shoe: BLACK }, move: ["chat", "listen+hip"], each: 8, at: [10.6, 89.4], yaw: 1.2, nosy: 0.4 },
+      { cast: "woman", wear: { hair: CHESTNUT, top: CAMEL, shoe: BROWN }, move: ["listen+clasp", "chat"], each: 8, at: [11.8, 89.85], yaw: -1.9, nosy: 0.5 },
+      { cast: "man", wear: { skin: TAWNY, hair: BLACK, top: RUST, legs: BLACK, shoe: BLACK }, kit: "roses", move: "sell+bunch", at: [16.4, 92.4], yaw: -1.2, nosy: 1 },
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: SKY, legs: BLACK, shoe: WHITE, second: RUST }, kit: "camera", move: "photo", at: [4.2, 89.6], yaw: 2.9, nosy: 0.3 },
-      { cast: "tourist", wear: { hair: CHESTNUT, top: RUST, legs: SAND, shoe: WHITE }, move: ["lookup", "point"], each: 9, at: [5.5, 88.9], yaw: 3.1, nosy: 0.5 },
+      { cast: "tourist", wear: { hair: CHESTNUT, top: RUST, legs: SAND, shoe: WHITE }, move: ["lookup+pocket", "point"], each: 9, at: [5.5, 88.9], yaw: 3.1, nosy: 0.5 },
       // round the corner, where the wall is broken: a whole family of cousins
       { cast: "tourist", wear: { hair: BLACK, top: WHITE, legs: DENIM, shoe: BROWN }, kit: "camera", move: "photo", at: [92.6, 50.2], yaw: -2.2, nosy: 0.4 },
       { cast: "youth", wear: { skin: PALE, hair: FAIR, top: NAVY, legs: SAND, shoe: WHITE }, move: "point", at: [94.1, 51.4], yaw: -2.05, nosy: 0.5 },
-      { cast: "big", wear: { skin: PALE, hair: FAIR, top: DENIM, legs: DENIM, second: WHITE, shoe: BROWN }, move: "lookup", at: [95.3, 50.4], yaw: -2.0, nosy: 0.5 },
-      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.09, 0.14, 0.12], shoe: BLACK }, move: "wait", at: [95.7, 51.6], yaw: -1.6, nosy: 0.9 },
+      { cast: "big", wear: { skin: PALE, hair: FAIR, top: DENIM, legs: DENIM, second: WHITE, shoe: BROWN }, move: "lookup+pocket", at: [95.3, 50.4], yaw: -2.0, nosy: 0.5 },
+      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: [0.09, 0.14, 0.12], shoe: BLACK }, move: "wait+pocket", at: [95.7, 51.6], yaw: -1.6, nosy: 0.9 },
       { cast: "suit", wear: { hair: BLACK, top: NAVY, legs: NAVY, second: WHITE, shoe: BLACK }, kit: "phone", move: "phone", at: [101.8, 59.4], yaw: -2.6, nosy: 0.3 },
       { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: [0.34, 0.24, 0.04], legs: BLACK, shoe: WHITE, second: BLACK }, move: ["chat", "listen"], each: 8, at: [103.0, 60.4], yaw: -2.3, nosy: 0.5 },
       // the terrace: elbows, a last picture
-      { cast: "man", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, shoe: BROWN }, move: "lookup", at: [15.2, 160.5], yaw: 3.05, nosy: 0.5 },
+      { cast: "man", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, shoe: BROWN }, move: "lookup+shade", at: [15.2, 160.5], yaw: 3.05, nosy: 0.5 },
       { cast: "woman", wear: { skin: PALE, hair: FAIR, top: GREY, shoe: BLACK }, kit: "camera", move: "photo", at: [14.1, 160.55], yaw: 3.25, nosy: 0.4 },
       { cast: "jacket", wear: { hair: SILVER, top: BROWN, legs: GREY, second: CREAM, shoe: BLACK }, move: ["point", "listen"], each: 9, at: [-15, 160.4], yaw: 3.0, nosy: 0.3 },
       { cast: "girl", wear: { hair: BLACK, top: TEAL, legs: GREY, shoe: WHITE, second: SAND }, move: ["listen", "lookup"], each: 9, at: [-14.0, 160.9], yaw: 3.3, nosy: 0.6 },
@@ -167,27 +167,27 @@ export const WHO: Partial<Record<PlaceName, (p: Place) => { stay: Stay[]; go: Go
       // a night tour: she has her back to the arches because she has seen them, they do not look at her for the same reason
       { cast: "woman", wear: { hair: CHESTNUT, top: RUST, shoe: BLACK }, move: ["point", "chat"], each: 7, ...round(104, 7.2, Math.PI - 0.2) },
       { cast: "elder", wear: { skin: PALE, hair: SILVER, top: SAND, legs: GREY, second: CAMEL, shoe: BROWN }, move: ["listen", "lookup"], each: 9, ...round(105.3, 9.5, -0.35) },
-      { cast: "lady", wear: { skin: PALE, hair: FAIR, top: TEAL, shoe: BLACK }, move: "lookup", ...round(104.7, 9.9, -0.1) },
+      { cast: "lady", wear: { skin: PALE, hair: FAIR, top: TEAL, shoe: BLACK }, move: "lookup+hip", ...round(104.7, 9.9, -0.1) },
       { cast: "tourist", wear: { hair: BLACK, top: WHITE, legs: SAND, shoe: WHITE }, move: ["lookup", "listen"], each: 8, ...round(104.0, 9.3, 0.1) },
       { cast: "big", wear: { skin: PALE, hair: FAIR, top: SKY, legs: DENIM, second: WHITE, shoe: BROWN }, move: "arms", ...round(103.3, 9.9, 0.2) },
       { cast: "girl", wear: { skin: TAWNY, hair: BLACK, top: CAMEL, legs: BLACK, shoe: WHITE, second: BLACK }, kit: "camera", move: "photo", ...round(102.6, 9.2, 0.45) },
       // further along, friends who cannot decide where to eat
-      { cast: "jacket", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, second: WHITE, shoe: BROWN }, move: ["chat", "listen"], each: 8, ...round(70.2, 9.4, 1.4) },
-      { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: BLACK, shoe: WHITE }, move: ["listen", "chat"], each: 8, ...round(69.5, 9.7, -1.5) },
+      { cast: "jacket", wear: { hair: CHESTNUT, top: OLIVE, legs: DENIM, second: WHITE, shoe: BROWN }, move: ["chat", "listen+clasp"], each: 8, ...round(70.2, 9.4, 1.4) },
+      { cast: "youth", wear: { skin: DARKER, hair: BLACK, top: WHITE, legs: BLACK, shoe: WHITE }, move: ["listen+pocket", "chat"], each: 8, ...round(69.5, 9.7, -1.5) },
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: BLACK, legs: DENIM, shoe: WHITE, second: SAND }, kit: "phone", move: "phone", ...round(69.8, 10.5, 0.2) },
-      { cast: "suit", wear: { hair: GREY, top: GREY, legs: GREY, second: WHITE, shoe: BLACK }, move: "lookup", ...round(57.2, 9.2, 0.1) },
+      { cast: "suit", wear: { hair: GREY, top: GREY, legs: GREY, second: WHITE, shoe: BLACK }, move: "lookup+pocket", ...round(57.2, 9.2, 0.1) },
       { cast: "woman", wear: { skin: PALE, hair: BLACK, top: NAVY, shoe: BLACK }, move: "arms", ...round(56.6, 9.5, -0.2) },
       { cast: "man", wear: { skin: OLD, hair: SILVER, top: BROWN, legs: BLACK, shoe: BROWN }, move: ["wait", "lookup"], each: 10, ...round(122.5, 9.0, 0.2) },
       { cast: "tourist", wear: { hair: CHESTNUT, top: TEAL, legs: DENIM, shoe: WHITE }, move: "point", ...round(121.8, 9.4, 0.0) },
       // on the other pavement, where the ramps come down: people who have had dinner and are in no hurry to go home
-      { cast: "man", wear: { hair: BLACK, top: NAVY, legs: SAND, shoe: BROWN }, move: ["chat", "listen"], each: 9, ...round(151.2, 35.0, 1.1) },
-      { cast: "woman", wear: { skin: PALE, hair: CHESTNUT, top: RUST, shoe: BLACK }, move: ["listen", "chat"], each: 9, ...round(150.7, 35.3, -1.6) },
+      { cast: "man", wear: { hair: BLACK, top: NAVY, legs: SAND, shoe: BROWN }, move: ["chat", "listen+pocket"], each: 9, ...round(151.2, 35.0, 1.1) },
+      { cast: "woman", wear: { skin: PALE, hair: CHESTNUT, top: RUST, shoe: BLACK }, move: ["listen+hip", "chat"], each: 9, ...round(150.7, 35.3, -1.6) },
       { cast: "youth", wear: { skin: TAWNY, hair: BLACK, top: GREY, legs: BLACK, shoe: WHITE }, move: ["lookup", "wait"], each: 8, ...round(150.3, 34.6, 0.1) },
-      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: CAMEL, shoe: BLACK }, move: "lookup", ...round(163.0, 34.2, -0.1) },
-      { cast: "elder", wear: { skin: PALE, hair: SILVER, top: OLIVE, legs: GREY, second: SAND, shoe: BROWN }, move: ["point", "lookup"], each: 10, ...round(162.5, 34.5, 0.3) },
+      { cast: "lady", wear: { skin: PALE, hair: SILVER, top: CAMEL, shoe: BLACK }, move: "lookup+shade", ...round(163.0, 34.2, -0.1) },
+      { cast: "elder", wear: { skin: PALE, hair: SILVER, top: OLIVE, legs: GREY, second: SAND, shoe: BROWN }, move: ["point", "lookup+hip"], each: 10, ...round(162.5, 34.5, 0.3) },
       { cast: "girl", wear: { skin: PALE, hair: FAIR, top: WHITE, legs: DENIM, shoe: WHITE, second: BLACK }, kit: "phone", move: "phone", ...round(31.4, 34.8, 2.2) },
       { cast: "jacket", wear: { hair: CHESTNUT, top: BLACK, legs: DENIM, second: GREY, shoe: BROWN }, move: ["arms", "wait"], each: 9, ...round(30.9, 35.1, -0.4) },
-      { cast: "tourist", wear: { hair: FAIR, top: SKY, legs: SAND, shoe: WHITE }, move: ["lookup", "point"], each: 8, ...round(30.3, 34.5, 0.0) },
+      { cast: "tourist", wear: { hair: FAIR, top: SKY, legs: SAND, shoe: WHITE }, move: ["lookup+hip", "point"], each: 8, ...round(30.3, 34.5, 0.0) },
     ],
     // two bicycles where the day arrives
     bikes: BIKES,

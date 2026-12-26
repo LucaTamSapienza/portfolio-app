@@ -27,7 +27,8 @@ export class Contact {
     const blob = (p: N, half: number, r: number, k: number) => { const d = length(vec2(p.x, max(p.y.abs().sub(half), 0))).div(r); return exp(d.mul(d).negate()).mul(k); };
     // where a tyre stands not even a finger of light gets in: without that dark the wheel hovers
     const press = (z: number) => { const d = vec2(w.x.div(0.09), max(w.y.sub(z).abs().sub(0.06), 0).div(0.15)); return float(1).sub(exp(dot(d, d).negate()).mul(0.84)); }, held = press(0.667).mul(press(-0.667));
-    const shoe = (s: Spot) => { const f = s.local(); return float(1).sub(blob(f, 0.085, 0.1, 0.66).add(blob(f, 0.05, 0.3, 0.24)).mul(s.near())); }, cat = (s: Spot) => { const c = s.local(); return float(1).sub(blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2)).mul(s.near())); };
+    // the spot is under the ball of the foot, the shoe goes on behind it. What says that it stands is the dark two fingers wide all around, not the haze
+    const shoe = (s: Spot) => { const f = s.local().add(vec2(0, 0.052)).toVar(), near = s.near(); return float(1).sub(blob(f, 0.092, 0.064, 0.88).mul(near)).mul(float(1).sub(blob(f, 0.05, 0.24, 0.34).mul(near))); }, cat = (s: Spot) => { const c = s.local(); return float(1).sub(blob(c, 0.13, 0.1, 0.6).add(blob(c, 0.14, 0.24, 0.2)).mul(s.near())); };
     this.node = mix(1, under.mul(held), this.wheels.near()).mul(shoe(this.soles[0])).mul(shoe(this.soles[1])).mul(cat(this.paws)).mul(cat(this.guest));
   }
   set picture(t: Texture) { t.minFilter = t.magFilter = LinearFilter; t.generateMipmaps = false; this.map.value = t; }

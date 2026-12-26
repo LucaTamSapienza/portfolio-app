@@ -43,8 +43,9 @@ const mood = (f: number, i: number) => { const h = Math.abs(Math.sin(i * 12.9898
 /** Somebody is always at work in there: these are on before you arrive, and tell from far away what the rest will be like. */
 const AWAKE = [[20, 30, 35], [13, 15, 16, 18, 21, 23, 24, 28, 29, 31, 34, 36, 39], [14, 15, 16, 20, 21, 22, 27, 28, 33, 34, 37, 39], [17, 18, 24, 25, 30, 33, 38]];
 
-/** Height of the wall on the terrace, measured on the stone where he sits (it goes down a centimetre for every metre to his right), and of the one his clips were made for. */
-const WALL = 0.84, SEAT = 0.48;
+/** Height of the wall on the terrace, measured on the stone where he sits (it goes down six millimetres for every metre to his right), and of the one his clips were
+ *  made for. Built in cut stone it is 2.3 cm over what the plan says: with the old number whoever sat on it sat in it, and every shade was under the stone. */
+const WALL = 0.863, SEAT = 0.48;
 /** From how many bays away a name lights up: from further it is seen along the wall, and its letters are sticks. */
 const SEEN = 4.6;
 /** How far from him Lulù sits: his arm is made for this. */
@@ -73,7 +74,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
       void change(); const r = g.rider, y = place.ground.height(m.x, m.z), top = y + WALL, tall = upright(); all = true; if (touch) touch.visible = true; g.rig.play(view([m.x + 2.4, y + 2.1, m.z + 7], [m.x * 0.6, y + 6, 90], 50), 2.6);
       await g.clock.wait(r.dismount(g.journey.world) + 0.5); await g.fade(true, 0.4); await g.clock.until(() => changed, 2.5);
       Object.assign(r, { doing: "sit_wall", x: m.x, z: edge, y: top - SEAT - 0.01, yaw: Math.PI, pace: 0 }); Object.assign(r.cat, { x: m.x + HER, z: edge - 0.02, y: top - 0.012, yaw: Math.PI, pace: 0, sit: 1 }); rest = 0;
-      g.rig.play(tall ? view([m.x + 0.55, y + 1.4, edge + 3.3], [m.x - 1, y + 11, 60], 44) : view([m.x + 1.2, y + 1.3, edge + 2.5], [m.x - 6.5, y + 9.5, 60], 38), 0.01); await g.clock.wait(0.5); await g.fade(false, 0.9); g.rig.play(tall ? view([m.x + 0.7, y + 1.9, edge + 4.9], [m.x - 1, y + 14, 60], 50) : view([m.x + 1.75, y + 1.42, edge + 3.35], [m.x - 5, y + 12.8, 60], 43), tall ? 5 : 11); await g.clock.wait(2.4); g.hud.end(true); g.hud.say("That's my day. Come say hi.", 1e6); await g.clock.wait(1.2); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.enough((d) => { const stops = [g.input.on("act", d), g.input.on("tap", d)]; g.hud.leave(null); g.hud.onAct = d; return () => stops.forEach((f) => f()); }, true); g.hud.end(false); g.hud.hint(null); await g.fade(true, 0.35); rest = -1; if (touch) touch.visible = false; r.mount(); g.rig.play(null, 0.01); g.rig.snap(r.subject()); await g.fade(false, 0.5);
+      g.rig.play(tall ? view([m.x + 0.46, y + 1.4, edge + 3.3], [m.x - 1, y + 11, 60], 44) : view([m.x + 1.04, y + 1.3, edge + 2.5], [m.x - 6.5, y + 9.5, 60], 38), 0.01); await g.clock.wait(0.5); await g.fade(false, 0.9); g.rig.play(tall ? view([m.x + 0.6, y + 1.9, edge + 4.9], [m.x - 1, y + 14, 60], 50) : view([m.x + 1.74, y + 1.42, edge + 3.35], [m.x - 5, y + 12.8, 60], 43), tall ? 5 : 11); await g.clock.wait(2.4); g.hud.end(true); g.hud.say("That's my day. Come say hi.", 1e6); await g.clock.wait(1.2); g.hud.hint(g.input.touch ? "" : "E", "One more ride"); await g.enough((d) => { const stops = [g.input.on("act", d), g.input.on("tap", d)]; g.hud.leave(null); g.hud.onAct = d; return () => stops.forEach((f) => f()); }, true); g.hud.end(false); g.hud.hint(null); await g.fade(true, 0.35); rest = -1; if (touch) touch.visible = false; r.mount(); g.rig.play(null, 0.01); g.rig.snap(r.subject()); await g.fade(false, 0.5);
     },
   };
   sit.s = place.route.project(m.x, m.z + 4, place.open[1] - 60, 60).s; spots.push(sit);
@@ -85,7 +86,7 @@ export const arches: PlayMaker = (g: Game, place: Place): Play => {
   // the moon has just come up where the wall is broken, and nobody has mentioned it
   let silver = 0; const luna = C ? moon(11, 17, 0.6) : null, cars = C ? traffic(place) : null; if (luna) { place.root.add(luna.mesh); void gather(g, place); }
 
-  const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0095 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.34, 0.1, 0.15, 0.12), shade(-0.6, -0.09, 0.27, 0.21), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
+  const stone = (dx: number) => place.ground.height(m.x, m.z) + WALL + 0.003 - 0.0062 * dx, shade = (dx: number, dz: number, w: number, d: number) => [m.x + dx, stone(dx), edge + dz, w, d], touch = C ? shades([shade(0, -0.06, 0.36, 0.25), shade(0, -0.05, 0.28, 0.19), shade(-0.47, -0.1, 0.27, 0.2), shade(HER, -0.035, 0.16, 0.17)]) : null; if (touch) { touch.visible = false; place.root.add(touch); }
 
   const lamps = (dt: number, here: number) => {
     if (inYard > 0.15) {

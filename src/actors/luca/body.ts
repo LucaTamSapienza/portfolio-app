@@ -4,17 +4,19 @@ import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { clamp, damp, lerp, noise1, smooth } from "../../core/math.ts";
 import { outfit } from "../../core/matter.ts";
 import type { ScooterBody } from "../bodies.ts";
-import { creases, welts } from "./denim.ts";
-import { against } from "./hair.ts";
-import { forearms, ribs } from "./wrist.ts";
+import { creases, hems, welts } from "./denim.ts";
+import { against, dye } from "./hair.ts";
+import { strain } from "./pull.ts";
+import { forearms, knuckles, ribs } from "./wrist.ts";
 import { Grip, orient, reach, turn } from "../ik.ts";
 import type { Scooter } from "../scooter.ts";
+import { touch, tread, weigh } from "../touch.ts";
 import { cuffs, Falls, Fold, hairdresser, heels, lap as inLap, leather, legs, round, soles, tailor, type Fabrics, wool } from "./cloth.ts";
 
 /** Metres covered by one second of each gait, as it was animated. */
 const GAITS = { walk: 1.155, jog: 2.95 } as const;
 /** Under warm lamps a navy shirt keeps some of its blue only if there is some to keep: some, not the blue of a neon. */
-const NAVY = new Color(1.22, 1.32, 1.52);
+const NAVY = new Color(0.86, 1.1, 1.72);
 /** The seat of the jeans is their palest part, and on the wall it is all one sees of them: washed as they are they look white. */
 const DENIM = new Color(0.56, 0.6, 0.7);
 type Clip = "ride" | "idle" | "walk" | "jog" | "mount" | "dismount" | "sit_wall" | "pet" | "hoop_aim" | "hoop_throw" | "reach";
@@ -23,6 +25,10 @@ type Suit = "sit" | "hoop";
 const WORN: Partial<Record<Clip, Suit>> = { sit_wall: "sit", pet: "sit", hoop_aim: "hoop", hoop_throw: "hoop" };
 /** The shirt while he throws, at so many frames of the clip: how much of the fall as the ball leaves, of the one with the arm up, of the one with the hands down. tools/blender/luca/shot.py has the same moments. */
 const SHOT: [number, [number, number, number]][] = [[0, [0, 0, 0]], [9, [0, 0, 0]], [17, [1, 0, 0]], [22, [0, 1, 0]], [52, [0, 1, 0]], [74, [0, 0, 1]]];
+/** How high the ankle is over the road when the sole is pressed on it, metres. */
+const SOLE = 0.0998 - 0.004;
+/** The wall of the last picture in the frame of whoever sits on it: its top, a finger over that of tools/blender/luca/seat.py because he sinks into it (arches.ts), where it ends in front, and how much it climbs towards his left. */
+const STONE = { top: 0.49, front: 0.27, slope: 0.0055 };
 const Z = new Vector3(0, 0, 1), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0);
 
 export class Luca {
@@ -37,9 +43,9 @@ export class Luca {
   readonly seconds: Record<string, number> = {};
   constructor(gltf: GLTF, private cloth: Fabrics | null = null, layers = 14) {
     this.root = gltf.scene; const get = (n: string) => this.root.getObjectByName(n)!;
-    hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); soles(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); creases(this.root); welts(this.root); forearms(this.root); ribs(this.root, this.root);
+    hairdresser(this.root, layers); wool(this.root); cuffs(this.root); heels(this.root); soles(this.root); leather(this.root); outfit(this.root, tailor(cloth)); round(this.root); legs(this.root); hems(this.root); creases(this.root); welts(this.root); knuckles(this.root); forearms(this.root); ribs(this.root, this.root);
     this.root.traverse((o) => { o.frustumCulled = false; });
-    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
+    for (const n of ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_l", "ball_r", "ride", "walk", "helmet", "hair", "hair_nape"]) this.bones.set(n, get(n));
     this.folds = Fold.take(get("ride"), true); for (const n of ["hair", "hair_nape"]) get(n).castShadow = false;
     this.socket = get("socket_backpack"); this.mixer = new AnimationMixer(this.root);
     this.lessons(gltf.animations);
@@ -59,11 +65,26 @@ export class Luca {
     // his own bones, taken from what he wears: Lulù sits in his backpack, and she has a thigh_l too
     const own = new Map<string, Bone>(); this.root.traverse((o) => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && !own.size && q.skeleton.bones.some((b) => b === this.bone("pelvis"))) for (const b of q.skeleton.bones) own.set(b.name, b); });
     let same: Skeleton | null = null; on.traverse((o) => { const q = o as SkinnedMesh; if (!q.isSkinnedMesh) return; q.frustumCulled = false; const s = (same ??= new Skeleton(q.skeleton.bones.map((b) => own.get(b.name)!), q.skeleton.boneInverses)); q.bind(s, q.bindMatrix); });
-    on.visible = false; this.suits.set(kind, { on, turns: sat ? Fold.take(on) : [], falls: sat ? [] : Falls.take(on) }); this.bone("walk").parent!.add(on); return on;
+    if (sat) { round(on, 2, /^(denim|knit)_sit/); this.sink(on); }
+    const falls = sat ? [] : Falls.take(on); if (falls.length) { const back = this.posed("hoop_aim", 0); strain(falls, this.root, (k) => void (k ? this.posed("hoop_throw", 1.1) : 0)); back(); }
+    on.visible = false; this.suits.set(kind, { on, turns: sat ? Fold.take(on) : [], falls }); this.bone("walk").parent!.add(on); return on;
   }
+  /** Puts him in one moment of one clip, for whoever has to look at it before the first picture. Calling what comes back undoes it. */
+  private posed(name: Clip, at: number) {
+    const was = [...this.clips.values()].map((a) => [a, a.weight, a.time, a.paused] as const); for (const [a] of was) a.weight = a.getClip().name === name ? 1 : 0; const mine = this.clips.get(name)!; mine.paused = false; mine.time = at; this.mixer.update(0); this.root.updateMatrixWorld(true);
+    return () => { for (const [a, w, t, p] of was) { a.weight = w; a.time = t; a.paused = p; } this.mixer.update(0); this.root.updateMatrixWorld(true); };
+  }
+  /** Seen once in the pose, before anybody else does: his weight on the stone, and the dark that he keeps under him and under his hand. */
+  private sink(on: Object3D) {
+    const back = this.posed("sit_wall", 0); weigh(on, this.root, STONE.top, -0.2, STONE.front);
+    const under: SkinnedMesh[] = [this.root.getObjectByName("body") as SkinnedMesh]; on.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh && /^denim/.test(((o as Mesh).material as any).name)) under.push(o as SkinnedMesh); });
+    this.shade = touch(under, this.root, { mid: [0.12, 0], half: [0.6, 0.36], floor: STONE.top, cell: 0.0075, near: [0.013, 0.016], wide: [0.05, 0.1], dark: [0.86, 0.62] }, 0.005); this.shade.rotation.z = STONE.slope; this.root.add(this.shade);
+    back();
+  }
+  private shade: ReturnType<typeof touch> | null = null;
   /** What he has on in place of the clothes he walks in: the backpack is off then. */
   get wearing() { return this.suit; }
-  private settle(on: Suit | null) { if (on && !this.suits.has(on)) on = null; if (on === this.suit) return; if (this.suit) this.suits.get(this.suit)!.on.visible = false; if (on) this.suits.get(on)!.on.visible = true; this.suit = on; this.bone("walk").visible = !on; /* on the wall the brightest thing in Rome is in front of him: it draws a thread around his neck and through the ends of his hair */ const skin = (this.root.getObjectByName("body") as Mesh | undefined)?.material as any; if (skin?.userData.look) skin.userData.look.hem = on === "sit" ? 0.16 : 0; against(on === "sit" ? 1.5 : 0.35); }
+  private settle(on: Suit | null) { if (on && !this.suits.has(on)) on = null; if (on === this.suit) return; if (this.suit) this.suits.get(this.suit)!.on.visible = false; if (on) this.suits.get(on)!.on.visible = true; this.suit = on; this.bone("walk").visible = !on; /* on the wall the brightest thing in Rome is in front of him: it draws a thread around his neck and through the ends of his hair */ const skin = (this.root.getObjectByName("body") as Mesh | undefined)?.material as any; if (skin?.userData.look) skin.userData.look.hem = on === "sit" ? 0.16 : 0; against(on === "sit" ? 1.5 : 0.35); dye(on === "hoop" ? 0.62 : 1); }
   /** In the saddle or on foot: another fall of the same clothes, and the helmet on or off. */
   dress(riding: boolean) { this.settle(null); for (const [n, on] of [["ride", riding], ["walk", !riding], ["helmet", riding], ["hair", !riding], ["hair_nape", riding]] as const) this.bone(n).visible = on; }
   /** The middle of a small ball held on the fingers of the right hand: so far along them, so far out of the palm. tools/blender/luca/12_shot.py has the same two numbers. */
@@ -111,11 +132,22 @@ export class Luca {
     this.down = damp(this.down, v < 0.55 && b.stand < 0.5 ? 1 : 0, v < 0.55 ? 5.5 : 11, dt);
     if (this.down > 0.01) {
       const foot = this.bone("foot_l"), k = this.down * this.down * (3 - 2 * this.down), lift = Math.sin(this.down * Math.PI) * 0.05; foot.updateWorldMatrix(true, false); this.v.setFromMatrixPosition(foot.matrixWorld); foot.getWorldQuaternion(this.q);
-      const from = this.v.clone(), s = Math.sin(b.yaw), c = Math.cos(b.yaw), to = new Vector3(b.x + c * 0.335 + s * 0.12, b.y + 0.092, b.z - s * 0.335 + c * 0.12);
-      from.lerp(to, k); from.y += lift; this.w.setFromAxisAngle(this.v.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), lerp(0, 0.02, k)); reach(this.bone("thigh_l"), this.bone("calf_l"), foot, from, this.w.multiply(this.q));
+      const from = this.v.clone(), s = Math.sin(b.yaw), c = Math.cos(b.yaw), to = new Vector3(b.x + c * 0.335 + s * 0.12, 0, b.z - s * 0.335 + c * 0.12), ball = this.bone("ball_l"), h = this.street?.(to.x, to.z) ?? b.y; to.y = (Math.abs(h - b.y) < 0.13 ? h : b.y) + SOLE;
+      from.lerp(to, k); from.y += lift; /* flat, as it was made, toes a little out: a sole that keeps the slant it had on the footboard touches the road in one point */ const [flat, toes] = this.level();
+      // and roads lean: along the shoe, across it. A kerb under its edge is not a slope
+      const g = b.yaw + 0.14, fs = Math.sin(g), fc = Math.cos(g), rise = (dx: number, dz: number) => { const d = (this.street?.(to.x + dx, to.z + dz) ?? h) - (this.street?.(to.x - dx, to.z - dz) ?? h); return Math.abs(d) > 0.05 ? 0 : d; }, along = rise(fs * 0.1, fc * 0.1) / 0.2, aside = rise(fc * 0.04, -fs * 0.04) / 0.08;
+      this.tilt.setFromUnitVectors(Y, this.v.set(-along * fs - aside * fc, 1, -along * fc + aside * fs).normalize());
+      reach(this.bone("thigh_l"), this.bone("calf_l"), foot, from, this.q.slerp(this.w.setFromAxisAngle(Y, g).premultiply(this.tilt).multiply(flat), k)); ball.quaternion.slerp(toes, k);
     }
     this.slack();
     void orient; void this.once;
+  }
+  /** Where the road is, for the foot that goes down to it. */
+  street: ((x: number, z: number) => number) | null = null; private readonly tilt = new Quaternion(); private rest: [Quaternion, Quaternion] | null = null;
+  /** The left foot as it was modelled, standing on a floor: how it is turned, and how its toes are on it. */
+  private level() {
+    if (this.rest) return this.rest; let worn: SkinnedMesh | null = null; this.root.traverse((o) => { if ((o as SkinnedMesh).isSkinnedMesh && /^sneaker/.test(((o as Mesh).material as any).name)) worn ??= o as SkinnedMesh; });
+    const s = worn!.skeleton, [foot, toes] = ["foot_l", "ball_l"].map((n) => { const q = new Quaternion(); s.boneInverses[s.bones.findIndex((b) => b.name === n)].clone().invert().decompose(new Vector3(), q, new Vector3()); return q; }); return (this.rest = [foot, foot.clone().invert().multiply(toes)]);
   }
   /** A point in the world worth a look while he is on foot, or nothing. */
   regard(p: Vector3 | null) { this.seen = p; } private seen: Vector3 | null = null; private yaw = 0; private pitch = 0; private hips: Vector3 | null = null;
@@ -133,9 +165,19 @@ export class Luca {
     this.yaw = damp(this.yaw, yaw, 3, dt); this.pitch = damp(this.pitch, pitch, 3, dt); if (Math.abs(this.yaw) + Math.abs(this.pitch) < 0.004) return;
     const across = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); for (const [n, a] of [["spine_03", 0.14], ["neck_01", 0.36], ["head", 0.5]] as const) { const o = this.bone(n); turn(o, about(this.yaw * a, Y)); turn(o, about(this.pitch * a, across)); o.updateWorldMatrix(false, true); }
   }
+  private readonly treads = [tread(), tread()];
+  /** The dark under each shoe that stands on the street. Nothing in a room, whose floor the street does not know. */
+  private press() {
+    const h = this.street; for (const n of ["foot_l", "ball_l", "foot_r", "ball_r"]) this.bone(n).updateWorldMatrix(true, false); this.treads.forEach((m, i) => {
+      if (!h || !this.root.visible) { m.visible = false; return; } if (m.parent !== this.root) this.root.add(m); const s = i ? "r" : "l", a = this.v.setFromMatrixPosition(this.bone(`foot_${s}`).matrixWorld), x = a.x, z = a.z, y = a.y, b = this.v.setFromMatrixPosition(this.bone(`ball_${s}`).matrixWorld), yaw = Math.atan2(b.x - x, b.z - z), l = Math.hypot(b.x - x, b.z - z) || 1, mx = x + ((b.x - x) / l) * 0.062, mz = z + ((b.z - z) / l) * 0.062, on = h(mx, mz), up = Math.max(y - on - 0.1, b.y - on - 0.036);
+      m.set(mx, mz, yaw, up < -0.12 ? 0 : 0.92 * smooth(0.035, 0.006, up), h);
+    });
+  }
   /** Lets the left trouser leg follow the knee, whoever bent it: a clip or the foot going down. */
   private slack() {
+    this.press();
     const s = this.suit && this.suits.get(this.suit); if (s) { for (const f of s.turns) f.set(this.clips.get("pet")!.getEffectiveWeight()); if (s.falls.length) { const k = this.shot(); for (const f of s.falls) f.set(k); } }
+    this.shade?.rest(this.suit === "sit" ? (this.clips.get("sit_wall")?.weight ?? 0) + (this.clips.get("pet")?.weight ?? 0) : 0);
     if (!this.folds.length || !this.bone("ride").visible) return;
     const bend = 2 * Math.acos(Math.min(1, Math.abs(this.bone("calf_l").quaternion.w))), k = smooth(1.35, 0.7, bend);
     for (const f of this.folds) f.set(k);

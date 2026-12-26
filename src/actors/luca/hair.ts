@@ -13,7 +13,7 @@ const { Fn, attribute, cameraViewMatrix, clamp, dot, float, floor, fract, fwidth
 type N = any;
 
 /** The longest hair on his head, and metres covered by one tile of strands. */
-const LONGEST = 0.034, TILE = 0.105;
+const LONGEST = 0.041, TILE = 0.105;
 /** Where the hair turns round itself, and the middle of the skull: metres, in the pose the body was modelled in. */
 const CROWN = new Vector3(0.012, 1.8, -0.02), SKULL = new Vector3(0, 1.705, 0.045);
 /** Which way it lies: away from the crown, forwards and a little to one side on top, down on the sides and the nape. */
@@ -31,6 +31,9 @@ function clipped(p: Vector3) {
 /** How much light comes through the ends of his hair from behind: a floodlit wall in front of him wants more of it. */
 export const against = (k: number) => { if (lamp) lamp.value = k; };
 let lamp: { value: number } | null = null;
+/** The same hair in every light: striped by a low sun, in the frame of a film that opens for a room, brown went ginger. `k`: how much of its colour it keeps. */
+export const dye = (k: number) => { ink.value = k; };
+const ink = uniform(1);
 /** Skin under short hair is not bare: the clippers leave a shadow on it, dark where the scissors begin and gone two fingers below the last hair. Written on the
  *  points of the body, which were white until now. Without it the hair was a lid put down on a neck. */
 export function shaved(body: SkinnedMesh, cards: Mesh) {
@@ -39,12 +42,24 @@ export function shaved(body: SkinnedMesh, cards: Mesh) {
     v.fromBufferAttribute(P, i); if (v.y < 1.56) continue; let d = 1; for (const q of roots) d = Math.min(d, q.distanceTo(v)); const low = 1.583 + 0.032 * smooth(0.028, 0.062, Math.abs(v.x)), behind = smooth(0.03, 0.005, v.z), k = 0.86 * Math.max(behind * smooth(low - 0.03, low + 0.014, v.y) * smooth(0.055, 0.03, d), smooth(0.016, 0.003, d) * smooth(low - 0.012, low + 0.02, v.y));
     // blood is near the skin on the nose, the cheeks and the ears: a face of one colour is wax
     const spot = (x: number, y: number, z: number, r: number) => smooth(r, r * 0.25, Math.hypot(Math.abs(v.x) - x, v.y - y, v.z - z)), red = Math.max(0.75 * spot(0, 1.66, 0.174, 0.03), 0.6 * spot(0.046, 1.656, 0.122, 0.042), 0.8 * smooth(0.074, 0.084, Math.abs(v.x)) * smooth(0.09, 0.07, v.z));
-    col[i * 3] = 1 - k * 0.74; col[i * 3 + 1] = (1 - k * 0.7) * (1 - 0.24 * red); col[i * 3 + 2] = (1 - k * 0.62) * (1 - 0.2 * red);
+    col[i * 3] = 1 - k * 0.74; col[i * 3 + 1] = (1 - k * 0.7) * (1 - 0.36 * red); col[i * 3 + 2] = (1 - k * 0.62) * (1 - 0.38 * red);
   }
-  g.setAttribute("color", new BufferAttribute(col, 3));
+  g.setAttribute("color", new BufferAttribute(col, 3)); settled(body);
+}
+/** Hair hangs from the head alone, while the skin of the nape also follows the neck: whenever he looked down the skin, painted dark for what grows on it, came
+ *  out through the short hair as a black patch. Where hair grows the skin goes with the head, and the neck bends below it. */
+function settled(body: SkinnedMesh) {
+  const g = body.geometry, P = g.attributes.position, J = g.attributes.skinIndex, W = g.attributes.skinWeight, head = body.skeleton.bones.findIndex((b) => /head$/i.test(b.name)); if (head < 0 || !J || !W) return;
+  const w = new Float32Array(P.count * 4), id = new Uint16Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) {
+    const own: [number, number][] = [0, 1, 2, 3].map((c) => [J.getComponent(i, c), W.getComponent(i, c)]), y = P.getY(i), low = 1.592 + 0.018 * smooth(0.028, 0.062, Math.abs(P.getX(i))), k = smooth(low, low + 0.034, y) * smooth(0.05, 0.02, P.getZ(i));
+    if (k > 0) { for (const o of own) o[1] *= 1 - k; const at = own.find((o) => o[0] === head) ?? own.reduce((a, b) => (b[1] < a[1] ? b : a)); at[1] = at[0] === head ? at[1] + k : k; at[0] = head; const sum = own.reduce((a, o) => a + o[1], 0) || 1; for (const o of own) o[1] /= sum; }
+    own.forEach(([j, v], c) => { id[i * 4 + c] = j; w[i * 4 + c] = v; });
+  }
+  g.setAttribute("skinIndex", new BufferAttribute(id, 4)); g.setAttribute("skinWeight", new BufferAttribute(w, 4));
 }
 /** How long it is, metres. */
-const long = (p: Vector3) => (0.0055 + 0.0245 * smooth(1.69, 1.785, p.y) + 0.004 * smooth(0.08, 0.14, p.z)) * (0.3 + 0.7 * clipped(p) ** 1.2);
+const long = (p: Vector3) => (0.0055 + 0.0305 * smooth(1.69, 1.785, p.y) + 0.005 * smooth(0.08, 0.14, p.z)) * (0.3 + 0.7 * clipped(p) ** 1.2);
 
 let coat: { m: MeshStandardNodeMaterial; layers: { value: number } } | null = null;
 function material(layers: number) {
@@ -55,16 +70,17 @@ function material(layers: number) {
     dir.assign(cameraViewMatrix.mul(modelWorldMatrix.mul(vec4(tip, 0))).xyz); if (builder.needsPreviousData()) positionPrevious.addAssign(off); return positionLocal.add(off);
   })();
   // hairs hold together in locks a finger wide, and every lock leans its own way. Thinner than a pixel they only flicker: from further away they come in thicker bunches
-  const s512 = strandTexture(), st = uv().div(TILE).toVar(), lock = texture(s512, st.mul(0.085)).toVar(), lock2 = texture(s512, st.mul(0.19).add(0.31)).toVar(), lean = vec2(fract(lock.g.mul(5.7)).sub(0.5), fract(lock.g.mul(11.3)).sub(0.5)).mul(h.mul(h)).mul(0.045);
+  const s512 = strandTexture(), st = uv().div(TILE).toVar(), lock = texture(s512, st.mul(0.085)).toVar(), lock2 = texture(s512, st.mul(0.19).add(0.31)).toVar(), lean = vec2(fract(lock.g.mul(5.7)).sub(0.5), fract(lock.g.mul(11.3)).sub(0.5)).mul(h.mul(h)).mul(0.075);
   const at0 = st.add(lean), wide = max(fwidth(st.x), fwidth(st.y)).mul(512 / 4), step = clamp(log2(max(wide, 1e-4)).add(0.35), 0, 4).toVar(), k = floor(step), f = smoothstep(0.25, 0.75, fract(step)), at = (e: N) => texture(s512, at0.div(pow(2, e)).add(e.mul(0.37))).level(float(0.5)), s = mix(at(k), at(k.add(1)), f).toVar();
-  const here = varying(grow.g) as N, reach = varying(grow.r) as N, tall = s.r.mul(mix(0.44, 1.26, lock.b)).mul(mix(0.68, 1.18, lock2.b)) /* locks end where they like, and the outline of a head is made of them */, left = tall.sub(h.mul(0.86)).toVar();
+  const here = varying(grow.g) as N, reach = varying(grow.r) as N, tall = s.r.mul(mix(0.34, 1.36, lock.b)).mul(mix(0.6, 1.24, lock2.b)) /* locks end where they like, and the outline of a head is made of them */, left = tall.sub(h.mul(0.86)).toVar();
   // near the edge fewer hairs, not shorter ones: the skin shows between them
   m.maskNode = left.greaterThan(0.02).and(fract(s.g.mul(3.7).add(0.13)).lessThan(here.mul(1.25).sub(0.12))).and(here.greaterThan(0.03));
-  const tone = mix(0.62, 1.5, s.g).mul(mix(0.62, 1.3, fract(lock.g.mul(3.1)))).mul(mix(0.8, 1.15, fract(lock2.g.mul(4.3)))), root = mix(0.42, 1.12, pow(h, 0.7));
-  m.colorNode = vec4(vec3(0.037, 0.027, 0.0205).mul(tone).mul(root), 1);
+  const tone = mix(0.74, 1.3, s.g).mul(mix(0.68, 1.26, fract(lock.g.mul(3.1)))).mul(mix(0.8, 1.15, fract(lock2.g.mul(4.3)))), root = mix(mix(0.8, 0.46, reach), 1.12, pow(h, 0.7));
+  // where the clippers went the skin shines through: without it the nape in the shade was a hole
+  m.colorNode = vec4(mix(vec3(0.078, 0.054, 0.041), vec3(0.037, 0.0272, 0.021), smoothstep(0.1, 0.42, reach)).mul(ink).mul(tone).mul(root), 1);
   // every lock turns its own way to the light: one lit, the next not. A head that shines all together is a ball
   m.normalNode = normalize(negateOnBackSide(normalViewGeometry).add(vec3(fract(lock.g.mul(7.9)).sub(0.5), fract(lock.g.mul(13.3)).sub(0.5), 0).mul(1.1)).add(vec3(fract(lock2.g.mul(6.1)).sub(0.5), fract(lock2.g.mul(9.7)).sub(0.5), 0).mul(0.6)));
-  const jitter = vec3(s.g.sub(0.5), fract(s.g.mul(7.3)).sub(0.5), fract(s.g.mul(13.7)).sub(0.5)).mul(0.5), strand = normalize(normalize(dir).add(jitter)), occ = mix(mix(0.9, 0.34, reach), 1.05, pow(h, 0.75)), alone = mix(float(0.15), float(1), smoothstep(0.04, 0.35, left));
+  const jitter = vec3(s.g.sub(0.5), fract(s.g.mul(7.3)).sub(0.5), fract(s.g.mul(13.7)).sub(0.5)).mul(0.5), strand = normalize(normalize(dir).add(jitter)), occ = mix(mix(1.15, 0.38, reach), 1.05, pow(h, 0.75)), alone = mix(float(0.15), float(1), smoothstep(0.04, 0.35, left));
   m.setupLightingModel = () => new FurLighting(strand, h, float(0), occ, u, mix(0.7, 0.35, smoothstep(0, 2.5, step)), alone) as any; m.receivedShadowPositionNode = positionWorld.add(normalWorld.mul(0.014)); m.side = DoubleSide; m.userData.look = {}; underSky(m);
   return (coat = { m, layers: count });
 }

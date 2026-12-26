@@ -35,11 +35,13 @@ export const tailor = (f: Fabrics | null) => (l: Look, name: string, m?: { color
   // Cloth is a coarse grid with fine light on it: where the sun grazes, its own triangles would show up as a chessboard of
   // shadow. Asking for the shadow a finger above the cloth hides them.
   // The folds of the knit are deeper than that, and a fold that shades its neighbour on so coarse a map is a stain.
-  if (kind === "denim") l.lift = 0.012; if (kind === "knit") l.lift = 0.024;
+  if (kind === "denim") l.lift = 0.026; if (kind === "knit") l.lift = 0.024;
   // Matt wool and matt nylon: with the shine of plastic a black cloth is grey as soon as the sun comes out.
   // The oven made every fold as sharp as a crease, and each crease caught its own thread of light: from behind, two metres of satin.
   if (kind === "knit") { l.specular = 0.26; l.rough = 1.1; l.bump = 0.62; } if (kind === "denim") { l.specular = 0.07; l.rough = 1.3; l.bump = 0.3; } if (kind === "backpack_fabric" || kind === "strap_pad" || kind === "strap") l.specular = 0.32;
   if (kind === "tan") { l.map = l.orm = null; l.rough = 0.5; l.metal = 0; l.ao = 0; l.specular = 0.7; m?.color.setRGB(0.2, 0.078, 0.028); } if (kind === "helmet_rubber") { l.rough = 0.8; l.specular = 0.45; }
+  // moulded, not woven: with the grain of the cloth on it and as black as the bag, a buckle was a square hole
+  if (kind === "plastic") { l.bump = 0; l.rough = 0.42; l.specular = 1; m?.color.multiplyScalar(2.3); }
   if (kind === "helmet_shell") { l.coat = 0.55; l.coatRough = 0.18; } if (kind === "eye") l.rough = 0.12; if (kind === "skin") l.specular = 0.7;
 };
 
@@ -92,12 +94,14 @@ export function heels(o: Object3D) {
 /** From five metres a white shoe was a white slipper: what makes it a shoe is where the light does not get, and where the street does. The parts are told apart by where
  *  they are on their picture (tools/blender/luca/shoes.py, BOX): the rubber is greyer than the leather and worn under the toe, between the two there is a line, behind the laces it is dark. */
 export function soles(o: Object3D) {
+  // made with the toe up, as a new shoe is. Under seventy kilos, and after a year, it lies on the road for nearly all its length
+  o.traverse((c) => { const m = c as Mesh; if (!m.isMesh || !/^sneaker/.test((m.material as Material).name)) return; const p = m.geometry.attributes.position as BufferAttribute; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setY(i, y - 0.115 * Math.max(0, p.getZ(i) - 0.165) * smooth(0.075, 0.02, y)); } p.needsUpdate = true; });
   o.traverse((c) => {
     const m = c as Mesh; if (!m.isMesh || !/^sneaker/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, t = g.attributes.uv, col = new Float32Array(p.count * 3), wear = (i: number) => 0.5 + 0.5 * Math.sin(p.getX(i) * 90 + p.getZ(i) * 47) * Math.sin(p.getZ(i) * 71 + 1.3);
     for (let i = 0; i < p.count; i++) {
       const u = t.getX(i), v = 1 - t.getY(i), y = p.getY(i); let r = 1, gr = 1, b = 1; const set = (x: number, h: number, z: number) => { r = x; gr = h; b = z; };
-      if (v > 0.458) { const line = smooth(0.036, 0.027, y), toe = smooth(0.07, 0.035, y) * wear(i) * 0.24, k = (0.94 - 0.5 * line) * (1 - toe); set(k, k * 0.985, k * 0.955); } else if (v > 0.4) set(0.34, 0.32, 0.3); else if (v > 0.22) { const k = 0.74 - 0.26 * smooth(0.016, 0.003, y) - 0.14 * wear(i), gap = 1 - 0.55 * smooth(0.024, 0.03, y); set(k * gap, k * 0.95 * gap, k * 0.86 * gap); }
-      else if (u < 0.51) set(0.4, 0.38, 0.35); else if (u < 0.69) set(0.52, 0.51, 0.49); else if (u < 0.85) set(1, 1, 1); else set(0.9, 0.9, 0.9);
+      if (v > 0.458) { const line = smooth(0.037, 0.027, y), low = smooth(0.085, 0.034, y), k = (0.52 - 0.3 * line) * (1 - low * (0.16 + 0.26 * wear(i))) * (1 - 0.12 * wear(i + 7)); set(k, k * 0.972, k * 0.915); } else if (v > 0.4) set(0.24, 0.225, 0.21); else if (v > 0.22) { const k = 0.44 - 0.36 * smooth(0.021, 0.004, y) - 0.13 * wear(i) * smooth(0.002, 0.012, y), gap = 1 - 0.55 * smooth(0.024, 0.03, y); set(k * gap, k * 0.95 * gap, k * 0.86 * gap); }
+      else if (u < 0.51) set(0.4, 0.38, 0.35); else if (u < 0.69) set(0.52, 0.51, 0.49); else if (u < 0.85) set(0.86, 0.845, 0.8); else set(0.78, 0.76, 0.72); // laces go in the wash, shoes do not
       col.set([r, gr, b], i * 3);
     }
     g.setAttribute("color", new BufferAttribute(col, 3));
@@ -112,9 +116,9 @@ export function leather(o: Object3D) {
 
 /** A fold of denim is as round as a finger. The ones that fell on him are as thin as the points they are made of, and each caught the lamps along its ridge: satin with
  *  stripes. The light sees them rounder; the outline stays what it is. */
-export function round(o: Object3D, turns = 4) {
+export function round(o: Object3D, turns = 4, which = /^(denim|knit)_walk/) {
   o.traverse((c) => {
-    const m = c as Mesh; if (!m.isMesh || !/^(denim|knit)_walk/.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, I = g.index!.array, all = new Map<string, number>(), id = new Int32Array(p.count);
+    const m = c as Mesh; if (!m.isMesh || !which.test((m.material as Material).name)) return; const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, I = g.index!.array, all = new Map<string, number>(), id = new Int32Array(p.count);
     for (let i = 0; i < p.count; i++) { const key = `${Math.round(p.getX(i) * 2e4)},${Math.round(p.getY(i) * 2e4)},${Math.round(p.getZ(i) * 2e4)}`; let k = all.get(key); if (k === undefined) all.set(key, (k = all.size)); id[i] = k; }
     let N: Float32Array = new Float32Array(all.size * 3); for (let i = 0; i < p.count; i++) { const k = id[i] * 3; N[k] += n.getX(i); N[k + 1] += n.getY(i); N[k + 2] += n.getZ(i); }
     const even = (a: Float32Array) => { for (let k = 0; k < a.length; k += 3) { const l = Math.hypot(a[k], a[k + 1], a[k + 2]) || 1; a[k] /= l; a[k + 1] /= l; a[k + 2] /= l; } return a; }; even(N);
@@ -184,14 +188,26 @@ export class Fold {
 /** Clothes with several falls in them, one for each moment of a gesture: a sleeve that climbs up an arm does not go from here to there on a straight line of
  *  bones. The first three channels of the colour are how dark the folds are: as the file has it, as the ball leaves, with the arm up. With the hands down it is the first again. */
 export class Falls {
-  private now: number[]; private constructor(private pos: BufferAttribute, private nor: BufferAttribute, private ink: BufferAttribute, private at: Float32Array, private n: Float32Array, private shade: Float32Array, private by: Float32Array[], private nby: Float32Array[]) { this.now = by.map(() => 0); this.write(); }
+  private now: number[]; private constructor(readonly mesh: Mesh, private pos: BufferAttribute, private nor: BufferAttribute, private ink: BufferAttribute, private at: Float32Array, private n: Float32Array, private shade: Float32Array, private by: Float32Array[], private nby: Float32Array[]) { this.now = by.map(() => 0); this.write(); }
   static take(o: Object3D) {
     const out: Falls[] = [], list = (a: BufferAttribute, z = 3) => { const l = new Float32Array(a.count * z); for (let i = 0; i < a.count; i++) for (let c = 0; c < z; c++) l[i * z + c] = a.getComponent(i, c); return l; };
     o.traverse((c) => {
       const m = c as Mesh, g = m.geometry; if (!m.isMesh || !g.morphAttributes.position?.length) return; const { position: P, normal: N, color: C } = g.attributes as Record<string, BufferAttribute>, by = g.morphAttributes.position.map((a) => list(a as BufferAttribute)), nby = (g.morphAttributes.normal ?? []).map((a) => list(a as BufferAttribute));
       const shade = C.itemSize === 4 ? list(C, 4) : new Float32Array(P.count * 4).fill(1), pos = new BufferAttribute(new Float32Array(P.count * 3), 3), nor = new BufferAttribute(new Int16Array(P.count * 4), 4, true), ink = new BufferAttribute(new Uint8Array(P.count * 4).fill(255), 4, true);
-      out.push(new Falls(pos, nor, ink, list(P), list(N), shade, by, nby)); g.setAttribute("position", pos); g.setAttribute("normal", nor); g.setAttribute("color", ink); g.morphAttributes = {}; m.updateMorphTargets();
+      out.push(new Falls(m, pos, nor, ink, list(P), list(N), shade, by, nby)); g.setAttribute("position", pos); g.setAttribute("normal", nor); g.setAttribute("color", ink); g.morphAttributes = {}; m.updateMorphTargets();
     }); return out;
+  }
+  /** A point as it is now, and which way it looks. */
+  point(i: number, at: Vector3, out: Vector3) { at.fromBufferAttribute(this.pos, i); out.fromBufferAttribute(this.nor, i); }
+  /** Changes the falls themselves: `a` is what is done to the one with the ball held, `b` to the one with the arm up. In between, and with the hands down again, some of the first stays. */
+  pull(a: { to: Float32Array; turn: Float32Array; ink: Float32Array }, b: typeof a) {
+    const { at, n, by, nby, shade } = this; if (by.length < 3) return;
+    for (let i = 0; i < a.ink.length; i++) {
+      const long = Math.hypot(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]) || 1;
+      for (let o = i * 3; o < i * 3 + 3; o++) { at[o] += a.to[o]; by[1][o] += b.to[o] - a.to[o]; by[2][o] -= 0.6 * a.to[o]; n[o] = a.turn[o] * long; if (nby[1]) nby[1][o] = b.turn[o] * long - n[o]; }
+      shade[i * 4] *= a.ink[i]; shade[i * 4 + 1] *= (a.ink[i] + b.ink[i]) / 2; shade[i * 4 + 2] *= b.ink[i];
+    }
+    this.now = by.map(() => 0); this.write();
   }
   /** How much of each other shape; what is left is the one in the file. */
   set(k: number[]) { if (k.every((v, i) => Math.abs(v - this.now[i]) < 0.004)) return; k.forEach((v, i) => (this.now[i] = v)); this.write(); }

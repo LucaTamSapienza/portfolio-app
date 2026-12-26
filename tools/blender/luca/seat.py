@@ -7,7 +7,8 @@ from act import Ctl, mound, ease, rot, X, Y, Z
 
 WALL = .48                      # top of the stone in these clips
 STONE = (-.29, .29)             # its front and back edges, from the hips
-HIPS = .098                     # hip joints above the stone, flesh pressed under them
+HIPS = .088                     # hip joints above the stone, flesh pressed under them
+HAND = [.372, .125, WALL + .0595]   # the wrist of the arm he leans on
 CAT = np.array([-.56, -.02])    # where she sits: his right, and her tail towards whoever looks
 W = 2 * math.pi
 
@@ -21,16 +22,16 @@ def rest(sk):
     c.v['pelvis'] = np.array([0, .015, WALL + HIPS]) - hip
     # weight on the left hand and a little on that side: hips go one way, shoulders come back the other
     c.r['pelvis'] = act.q(rot(X, -15) @ rot(Y, 1.5))
-    for n, p, r in (('spine_01', 14, -2), ('spine_02', 14, -2.5), ('spine_03', 13, -2)):
+    for n, p, r in (('spine_01', 15, -1), ('spine_02', 15, 0), ('spine_03', 13, 0)):
         c.r[n] = act.q(rot(X, p) @ rot(Y, r) @ rot(Z, -1.5))
-    c.r['neck_01'], c.r['head'] = act.q(rot(X, -6)), act.q(rot(X, -13) @ rot(Z, -4))
-    c.bend('clavicle_l', roll=-5).bend('clavicle_r', roll=2)
+    c.r['neck_01'], c.r['head'] = act.q(rot(X, -6) @ rot(Y, -1)), act.q(rot(X, -13) @ rot(Z, -4) @ rot(Y, -2.5))
+    c.bend('clavicle_l', roll=-3).bend('clavicle_r', roll=2)
     for s, sg in (('l', 1), ('r', -1)):
         # legs hang over the edge, one shoe a little further in
         c.foot(s, pos=[sg * (.165 if s == 'l' else .150), -.452 + (.045 if s == 'l' else -.02), .092], yaw=sg * 11, pitch=12, toe=0, knee=[sg * .26, -1, .5])
-# The arm leans out over the hand and the heel of the hand is off the stone: a wrist gives sixty degrees, not ninety. The rest is in the elbow and in the fingers.
-    c.hand('l', pos=[.330, .090, WALL + .075], fingers=[.78, .55, -.25], palm=[.2, .1, -1], elbow=[.6, .9, .1]).fingers('l', -.12, -.4)
-    for i, (n, side) in enumerate((('index', 7), ('middle', 2), ('ring', -3), ('pinky', -9))):       # and they are spread, as they are when they carry something
+# The arm stands a little outside the hip and the whole palm is on the stone: heel of the hand, pads and fingertips. What does not fit in the wrist is in the lean of the arm.
+    c.hand('l', pos=HAND, fingers=[.86, .50, -.03], palm=[-.03, -.02, -1], elbow=[.75, .75, .1]).fingers('l', -.15, -.9)
+    for i, (n, side) in enumerate((('index', 9), ('middle', 2), ('ring', -5), ('pinky', -13))):       # and they are spread, as they are when they carry something
         j = f'{n}_01_l'; c.r[j] = act.q(Quaternion(c.r[j]).to_matrix() @ rot(Z, side))
     c.hand('r', pos=[-.125, -.330, WALL + .185], fingers=[.42, -.80, -.42], palm=[.25, -.30, -.92], elbow=[-.62, .55, -.55]).fingers('r', .30, .35)
     return c

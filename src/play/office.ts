@@ -8,6 +8,7 @@ import { clamp, damp, smooth } from "../core/math.ts";
 import { pack } from "../core/pack.ts";
 import { loadSet, type Room } from "../world/set.ts";
 import { strengths } from "../world/slats.ts";
+import { asMoving } from "../world/sun.ts";
 import { shades } from "./crowd.ts";
 import { Glimpse } from "./glimpse.ts";
 import { BALL, fly, launch, RIGHT, slack, type Touch } from "./shot.ts";
@@ -93,7 +94,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
   const inward = Math.atan2(b.poly[2][0] - q[0], b.poly[2][1] - q[1]); let room: Room | null = null, net: Net | null = null, gone = false; const soften = new Set<Object3D>(), glimpse = hero ? new Glimpse(sill, inward, g.assets) : null; if (glimpse) place.root.add(glimpse.mesh);
   const ready = pack.soon(() => Promise.all([loadSet("office", { ktx2: g.assets.ktx2, base: g.assets.base }), g.rider.cast.practise?.("actors/luca_hoop.glb").catch(() => {})])).then(async ([r]) => {
     if (gone) { r.dispose(); return; } r.root.position.set(sill.x + Math.sin(inward) * 0.5, sill.y - SILL, sill.z + Math.cos(inward) * 0.5); r.root.rotation.y = inward; r.root.updateMatrixWorld(true); r.nodes.net?.traverse((o) => { if ((o as Mesh).isMesh && !net) net = new Net(o as Mesh); });
-    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.geometry.dispose(); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
+    if (g.started) await g.stage.compile(r.root).catch(() => {}); if (gone) { r.dispose(); return; } screens(r); shine(r); r.nodes.ball?.traverse((o) => { const q = o as Mesh; if (!q.isMesh) return; const skin = leather(); shown.push(skin); q.castShadow = true; asMoving(q); /* the same sun that draws the blinds draws him on the wood, and he had nothing in his hands */ q.geometry.dispose(); q.geometry = arrange(new SphereGeometry(BALL, 32, 20)); /* packed files keep the size of a thing in its node */ q.scale.setScalar(1); if (q !== r.nodes.ball) q.position.set(0, 0, 0); q.material = solid({ map: skin, rough: 0.58, specular: 0.55 }, "ball"); }); r.root.add(under); r.root.visible = false; place.root.add(r.root); r.root.add(arc.mesh); room = r;
   }).catch((e) => console.warn("office:", e));
   // at sunset nobody needs the ceiling: its panels are opal plastic with the sky in it, and wake up with the evening and with a ball that goes in
   const shine = (r: Room) => { for (const n of Object.keys(r.nodes)) { const k = /^light_ceiling/.test(n) ? ["bulb", 0.42 * Math.min(12, (r.lamps.bulb.r / 0.7) ** 2.4)] as const : null; if (k) r.nodes[n].traverse((o) => { const a = (o as Mesh).material as any; if (a?.emissive) { a.emissive.copy(r.lamps[k[0] as "bulb"]); a.emissiveIntensity = k[1]; } }); } };
@@ -157,7 +158,7 @@ export const office: PlayMaker = (g: Game, place: Place): Play => {
       } else {
         arc.mesh.visible = false; sim(dt); rest += dt; ball?.rotateX(dt * 7); swish = damp(swish, 0, 2, dt); if (scored && rest > 1.2) { if (streak >= 3) { party = 0; streak = 0; } tries = 2; if (live) again(); } else if (rest > 1.75 && !scored) { streak = 0; if (tries >= 6) { end?.(); rest = -99; } else if (live) again(); }
       }
-      if (ball) ball.position.copy(pos); under.position.set(pos.x, 0, pos.z); under.scale.setScalar(1 + pos.y * 0.5); under.visible = pos.y < 3.2;
+      if (ball) ball.position.copy(pos); under.position.set(pos.x, 0, pos.z); under.scale.setScalar(0.62 + pos.y * 0.9); under.visible = pos.y < 0.4; (under.material.userData.look as Look).opacity = smooth(0.4, 0.09, pos.y);
       // three in a row: the whole floor finds out. The ceiling beats like an arena, and Lulù gets up
       if (party >= 0) { const was = party; party += dt; const beat = (party % 0.5) / 0.5, k = party < 3 ? smooth(0, 0.26, beat) * Math.exp(-Math.max(0, beat - 0.26) * 3.4) : 0; if (Math.floor(was / 0.5) !== Math.floor(party / 0.5) && party < 3) { g.sound.hit("switch"); net?.hit(0.5); } R.moment("enter"); R.lamps.bulb.multiplyScalar(1 + 2.4 * k); shine(R); g.rider.cat.sit = party < 3 ? 0 : 1; if (party >= 3.1) { party = -1; idle = 0; } }
       // one basket: the lamps blink once, and she looks at who made it
